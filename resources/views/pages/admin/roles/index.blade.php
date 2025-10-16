@@ -1,6 +1,7 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @push('styles')
+ 
 @endpush
 @section('content')
     <div class="row">
@@ -17,41 +18,21 @@
                             </a>
                         </div>
                     @else
-                        <p class="text-muted">Anda tidak memiliki izin untuk menambah role.</p>
+                        <div class="panel-action">
+                            <p class="text-muted">Anda tidak memiliki izin untuk menambah role.</p>
+                        </div>
                     @endcan
 
                     @can('manage roles')
-                        <table id="datatable-responsive" class="table table-striped table-bordered dt-responsive nowrap" cellspacing="0" width="100%">
+                        <table id="roles-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                             <thead>
                                 <tr>
                                     <th>No</th>
                                     <th>Nama</th>
+                                    <th>Dibuat Pada</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                @foreach ($roles as $role)
-                                    <tr>
-                                        <td>{{ $loop->iteration  }}</td>
-                                        <td>{{ $role->name }}</td>
-                                        <td>
-                                            @can('manage roles')
-                                                <a href="{{ route('roles.edit', $role->id) }}" class="btn btn-primary btn-xs">
-                                                    <i class="fa fa-edit"></i> Edit
-                                                </a>
-                                                <form action="{{ route('roles.destroy', $role->id) }}" method="POST" style="display: inline;"
-                                                    onsubmit="return confirmDelete(this)">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-danger btn-xs">
-                                                        <i class="fa fa-trash"></i> Hapus
-                                                    </button>
-                                                </form>
-                                            @endcan
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
                         </table>
                     @else
                         <p class="text-danger">Anda tidak memiliki izin untuk melihat daftar role.</p>
@@ -61,3 +42,67 @@
         </div>
     </div>
 @endsection
+@push('scripts')
+    <script>
+        $(document).ready(function() {
+            const table = $('#roles-table').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: '{{ route('roles.index') }}',
+                columns: [
+                    { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                    { data: 'name', name: 'name' },
+                    { data: 'created_at', name: 'created_at' },
+                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                ]
+            });
+
+            $(document).on('click', '.delete-user', function(e) {
+                e.preventDefault();
+                const $form = $(this).closest('form');
+                const $btn = $(this);
+                $btn.addClass('btn-loading').prop('disabled', true);
+
+                Swal.fire({
+                    title: "Apakah Anda yakin?",
+                    text: "Data yang dihapus tidak dapat dikembalikan!",
+                    icon: "warning",
+                    showCancelButton: true,
+                    confirmButtonColor: "#d33",
+                    cancelButtonColor: "#3085d6",
+                    confirmButtonText: "Ya, hapus!",
+                    cancelButtonText: "Batal"
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: $form.attr('action'),
+                            method: 'DELETE',
+                            data: $form.serialize(),
+                            success: function(response) {
+                                table.ajax.reload();
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Berhasil',
+                                    text: response.message,
+                                    timer: 2000
+                                });
+                            },
+                            error: function(xhr) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
+                                });
+                            },
+                            complete: function() {
+                                $btn.removeClass('btn-loading').prop('disabled', false);
+                            }
+                        });
+                    } else {
+                        $btn.removeClass('btn-loading').prop('disabled', false);
+                    }
+                });
+            });
+        });
+    </script>
+@endpush

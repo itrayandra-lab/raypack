@@ -96,3 +96,34 @@ body .uwy.userway_p1 .userway_buttons_wrapper {
 
 /* end scroll header */
 
+
+.modal-content {
+    border-radius: 8px;
+}
+.btn-loading i {
+    display: none;
+}
+.btn-loading span {
+    display: none;
+}
+.btn-loading::after {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+    margin: 0 5px;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+.action-buttons {
+    display: flex;
+    gap: 5px;
+}
+.table-danger {
+    background-color: #ffcccc !important;
+}

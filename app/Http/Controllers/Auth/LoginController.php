@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Models\User;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Facades\RateLimiter;
 
 class LoginController extends Controller
@@ -44,7 +47,7 @@ class LoginController extends Controller
             return back()->with('error', 'Email atau password salah. Silakan coba lagi.');
         }
 
-        if ($user->status !== 'active') {
+        if ($user->is_active == false) {
             return back()->with('error', 'Akun Anda tidak aktif. Silakan hubungi admin.');
         }
 
@@ -80,6 +83,43 @@ class LoginController extends Controller
     protected function throttleKey(Request $request)
     {
         return strtolower($request->input('email')) . '|' . $request->ip();
+    }
+
+    public function redirectToGoogle()
+    {
+        return Socialite::driver('google')->redirect();
+    }
+
+    public function handleGoogleCallback()
+    {
+        try {
+            $googleUser = Socialite::driver('google')->user();
+
+            $user = User::where('email', $googleUser->getEmail())->first();
+
+            if (!$user) {
+                $user = User::create([
+                    'id' => (string) Str::uuid(),
+                    'name' => $googleUser->getName(),
+                    'email' => $googleUser->getEmail(),
+                    'password' => Hash::make('R4ycorp123'),
+                    'avatar' => $googleUser->getAvatar(),
+                    'email_verified_at' => now(),
+                    'is_active' => false,
+                ]);
+            }
+
+            if (!$user->is_active) {
+                return redirect('/pending')->with('error', 'Your account is not active yet. Please contact the administrator.');
+            }
+
+            $user->updateLoginInfo();
+            Auth::login($user);
+
+            return redirect("/portal/home")->with('success', 'Welcome back, ' . $user->name . '!');
+        } catch (\Exception $e) {
+            return redirect('/')->with('error', 'Failed to login with Google: ' . $e->getMessage());
+        }
     }
 
     public function logout(Request $request)

@@ -15,17 +15,13 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $totalUsers = User::count();
-        $totalNews = Posts::count();
-        $newsThisYear = Posts::whereYear('created_at', date('Y'))->count();
-        $newsToday = Posts::whereDate('created_at', date('Y-m-d'))->count();
-    
+        $user = auth()->user();
+        $welcomeMessage = "Welcome, {$user->name}! Begin your work with the guidance of Al-Fatihah, seeking blessings and success.";
+
         return view('pages.admin.home.index', [
-            'totalUsers' => $totalUsers,
-            'totalNews' => $totalNews,
-            'newsThisYear' => $newsThisYear,
-            'newsToday' => $newsToday,
             'page' => 'Dashboard',
+            'user' => $user,
+            'welcomeMessage' => $welcomeMessage,
         ]);
     }
     

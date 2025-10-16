@@ -2,9 +2,9 @@
 @section('content')
     <div class="panel-body">
         <h3 class="text-center m-t-0 m-b-30">
-            <span class=""><img src="{{ asset('assets/img/kuliit.png') }}" alt="logo" height="32"></span>
+            <span class=""><img src="{{ asset('assets/logo.png') }}" alt="logo" height="32"></span>
         </h3>
-        <h4 class="text-muted text-center m-t-0"><b>Sign In Portal</b></h4>
+        <h4 class="text-muted text-center m-t-0"><b>Sign In Portal ERP</b></h4>
         @include('components.alert-basic')
         <form class="form-horizontal m-t-20" action="{{ route('portal.login.submit') }}" method="POST">
             @csrf
@@ -38,14 +38,12 @@
                     </button>
                 </div>
             </div>
-
-
-            <div class="form-group m-t-30 m-b-0">
-                <div class="col-sm-7">
-                    <a href="/" class="text-muted"><i class="fa fa-long-arrow-left m-r-5"></i> Back To Landing
-                        Page</a>
+            <div class="form-group text-center m-t-20">
+                <div class="col-xs-12">
+                    <a href="{{ route('google.login') }}" class="btn btn-danger btn-block waves-effect waves-light" type="submit">
+                        <i class="fa fa-lock"></i> Log In With Google
+                    </a>
                 </div>
-
             </div>
         </form>
     </div>

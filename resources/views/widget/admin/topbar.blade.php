@@ -3,8 +3,8 @@
     <!-- LOGO -->
     <div class="topbar-left">
         <div class="text-center">
-            <a class="logo"><img src="{{ $meta->logo }}" height="50"></a>
-            <a class="logo-sm"><img src="{{ $meta->favicon }}" height="36"></a>
+            <a class="logo">PORTAL ERP</a>
+            <a class="logo-sm">ERP</a>
         </div>
     </div>
     <!-- Button mobile view to collapse sidebar menu -->
@@ -20,7 +20,29 @@
 
 
                 <ul class="nav navbar-nav navbar-right pull-right">
-                    
+                    <li class="dropdown hidden-xs">
+                        <a href="#" data-target="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="true">
+                            <i class="fa fa-bell"></i> <span class="badge badge-xs badge-danger">3</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-lg">
+                            <li class="text-center notifi-title">Notification <span class="badge badge-xs badge-success">3</span></li>
+                            <li class="list-group">
+                                <!-- list item-->
+                                <a href="javascript:void(0);" class="list-group-item">
+                                    <div class="media">
+                                        <div class="media-heading">Your order is placed</div>
+                                        <p class="m-0">
+                                        <small>Dummy text of the printing and typesetting industry.</small>
+                                        </p>
+                                    </div>
+                                </a>
+                                <!-- last list item -->
+                                <a href="javascript:void(0);" class="list-group-item">
+                                    <small class="text-primary">See all notifications</small>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
                     <li class="hidden-xs">
                         <a href="#" id="btn-fullscreen" class="waves-effect waves-light"><i
                                 class="fa fa-crosshairs"></i></a>
@@ -28,7 +50,7 @@
                     <li class="dropdown">
                         <a href="" class="dropdown-toggle profile waves-effect waves-light"
                             data-toggle="dropdown" aria-expanded="true"><img
-                                src="{{ Auth::user()->image ? getFile(Auth::user()->image) : asset('dist/images/users/avatar-1.jpg') }}"
+                                src="{{ Auth::user()->avatar ? Auth::user()->avatar : asset('dist/images/users/avatar-1.jpg') }}"
                                 alt="user-img" class="img-circle">
                         </a>
                         <ul class="dropdown-menu">

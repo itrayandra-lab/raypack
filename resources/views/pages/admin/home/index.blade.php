@@ -2,79 +2,66 @@
 @section('title', $page)
 @push('styles')
     <style>
-        .dashboard-card {
-            border-radius: 10px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s;
+        .arabic-quote {
+            font-family: 'Amiri', 'Arial', sans-serif;
+            font-size: 1.9rem;
+            direction: rtl;
+            text-align: right;
+            color: #2c3e50;
+            margin-bottom: 10px;
         }
-
-        .dashboard-card:hover {
-            transform: translateY(-5px);
+        .transliteration {
+            font-style: italic;
+            color: #555;
         }
-
-        .card-icon {
-            font-size: 2rem;
-            color: #fff;
+        .translation {
+            color: #777;
         }
-
-        .card-title {
+        .alert-success {
             font-size: 1.2rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .card-value {
-            font-size: 2rem;
-            font-weight: bold;
         }
     </style>
 @endpush
 @section('content')
     <div class="row">
-        <div class="row">
-            <div class="col-sm-6 col-lg-3">
-                <div class="panel panel-primary text-center">
-                    <div class="panel-heading">
-                        <h4 class="panel-title">Jumlah Pengguna</h4>
-                    </div>
-                    <div class="panel-body">
-                        <h3 class=""><b>{{ $totalUsers }}</b></h3>
-                        <p class="text-muted">Total akun pengguna terdaftar</p>
-                    </div>
-                </div>
+        <div class="col-md-12">
+            <!-- Welcome Message -->
+            <div class="alert alert-success">
+                {{ $welcomeMessage }}
             </div>
 
-            <div class="col-sm-6 col-lg-3">
-                <div class="panel panel-primary text-center">
+            <div class="col-md-6">
+                <div class="panel panel-primary">
                     <div class="panel-heading">
-                        <h4 class="panel-title">Jumlah Berita</h4>
+                        <h3 class="panel-title">Surah Al-Fatihah</h3>
                     </div>
                     <div class="panel-body">
-                        <h3 class=""><b>{{ $totalNews }}</b></h3>
-                        <p class="text-muted">Total publikasi berita</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-sm-6 col-lg-3">
-                <div class="panel panel-primary text-center">
-                    <div class="panel-heading">
-                        <h4 class="panel-title">Berita Tahun Ini</h4>
-                    </div>
-                    <div class="panel-body">
-                        <h3 class=""><b>{{ $newsThisYear }}</b></h3>
-                        <p class="text-muted">Publikasi tahun {{ now()->format('Y') }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-sm-6 col-lg-3">
-                <div class="panel panel-primary text-center">
-                    <div class="panel-heading">
-                        <h4 class="panel-title">Berita Hari Ini</h4>
-                    </div>
-                    <div class="panel-body">
-                        <h3 class=""><b>{{ $newsToday }}</b></h3>
-                        <p class="text-muted">Publikasi tanggal {{ now()->translatedFormat('d F Y') }}</p>
+                        <blockquote>
+                            <p class="arabic-quote">
+                                بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ<br>
+                                ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ<br>
+                                ٱلرَّحْمَٰنِ ٱلرَّحِيمِ<br>
+                                مَٰلِكِ يَوْمِ ٱلدِّينِ<br>
+                                إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ<br>
+                                ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ<br>
+                                صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّالِّينَ
+                            </p>
+                            <p class="transliteration">
+                                Bismillahir-Rahmanir-Rahim<br>
+                                Al-hamdu lillahi rabbil-'alamin<br>
+                                Ar-Rahmanir-Rahim<br>
+                                Maliki yawmiddin<br>
+                                Iyyaka na'budu wa iyyaka nasta'in<br>
+                                Ihdinas-siratal-mustaqim<br>
+                                Siratal-ladhina an'amta 'alayhim ghayril-maghdubi 'alayhim walad-dallin
+                            </p>
+                            
+                            <footer>Surah Al-Fatihah, Verses 1-7 <cite title="Source Title">The Holy Quran</cite></footer>
+                        </blockquote>
+                        <blockquote class="blockquote-reverse">
+                            <p>Recite Al-Fatihah before starting your work to seek Allah's guidance and blessings in managing your responsibilities.</p>
+                            <footer>Inspired by <cite title="Source Title">Islamic Teachings</cite></footer>
+                        </blockquote>
                     </div>
                 </div>
             </div>
@@ -82,4 +69,5 @@
     </div>
 @endsection
 @push('scripts')
+    <!-- Add any custom scripts if needed -->
 @endpush

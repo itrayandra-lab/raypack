@@ -14,14 +14,14 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('slug');
             $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('image')->nullable();
-            $table->string('status')->default('active');
-            $table->string('phone_number')->nullable()->unique();
-            $table->string('password');
-            $table->rememberToken();
+            $table->timestamp('email_verified_at')->nullable()->comment('Waktu verifikasi email');
+            $table->string('password')->nullable()->comment('Nullable jika login via OAuth');
+            $table->string('avatar')->nullable();
+            $table->rememberToken()->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->integer('login_count')->default(0);
+            $table->boolean('is_active')->default(false);
             $table->timestamps();
         });
 
