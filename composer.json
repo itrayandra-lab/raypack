@@ -35,7 +35,8 @@
             "app/Helpers/SlugHelper.php",
             "app/Helpers/GetFileHelper.php",
             "app/Helpers/FileHelper.php",
-            "app/Helpers/CodeHelper.php"
+            "app/Helpers/CodeHelper.php",
+            "app/Helpers/EmailHelper.php"
         ]
     },
     "autoload-dev": {
