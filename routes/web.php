@@ -88,6 +88,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Supplier
     Route::group(['prefix' => 'supplier', 'controller' => SupplierController::class], function () {
         Route::get('/', 'index')->name('supplier.index')->middleware('permission:view supplier');
+        Route::get('/autocomplete', 'autocomplete')->name('supplier.autocomplete')->middleware('permission:view supplier');
         Route::post('/', 'store')->name('supplier.store')->middleware('permission:create supplier');
         Route::get('/{user}/edit', 'edit')->name('supplier.edit')->middleware('permission:edit supplier');
         Route::put('/{id}', 'update')->name('supplier.update')->middleware('permission:edit supplier');

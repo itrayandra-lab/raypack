@@ -17,7 +17,7 @@ class SupplierController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Supplier::select(['id', 'supplier_type', 'name', 'type', 'phone', 'email', 'address', 'code', 'created_at']);
+            $query = Supplier::select(['id', 'code', 'supplier_type', 'name', 'phone', 'email', 'address', 'created_at']);
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -27,13 +27,12 @@ class SupplierController extends Controller
                     $editButton = auth()->user()->hasPermissionTo('edit supplier')
                         ? '<button class="btn btn-xs btn-primary edit-supplier" 
                             data-id="' . $row->id . '" 
+                            data-code="' . $row->code . '"
                             data-supplier_type="' . $row->supplier_type . '" 
                             data-name="' . $row->name . '" 
-                            data-type="' . $row->type . '" 
                             data-phone="' . $row->phone . '" 
                             data-email="' . $row->email . '" 
-                            data-address="' . $row->address . '" 
-                            data-code="' . $row->code . '">
+                            data-address="' . $row->address . '">
                             <i class="fa fa-edit"></i>
                           </button>'
                         : '';
@@ -54,28 +53,41 @@ class SupplierController extends Controller
     }
 
     /**
+     * Return supplier names for autocomplete.
+     */
+    public function autocomplete(Request $request)
+    {
+        $term = strtoupper(trim(preg_replace('/\s+/', ' ', $request->input('term'))));
+        $suppliers = Supplier::where('name', 'LIKE', "%{$term}%")
+            ->pluck('name')
+            ->map(fn($name) => ['label' => $name, 'value' => $name])
+            ->toArray();
+
+        return response()->json($suppliers);
+    }
+
+    /**
      * Store a newly created supplier in storage.
      */
     public function store(Request $request)
     {
         $request->validate([
+            'code' => 'required|string|max:50|unique:suppliers,code',
             'supplier_type' => 'required|in:raw_material,packaging',
-            'name' => 'required|string|max:255',
-            'type' => 'required|in:internal,external',
+            'name' => 'required|string|max:255|unique:suppliers,name',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'address' => 'nullable|string',
-            'code' => 'required|string|max:50|unique:suppliers,code',
         ]);
 
         $supplier = Supplier::create([
+            'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->code))),
             'supplier_type' => $request->supplier_type,
-            'name' => $request->name,
-            'type' => $request->type,
-            'phone' => $request->phone,
-            'email' => $request->email,
-            'address' => $request->address,
-            'code' => $request->code,
+            'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->name))),
+            'type' => 'external',
+            'phone' => $request->phone ? trim(preg_replace('/\s+/', ' ', $request->phone)) : null,
+            'email' => $request->email ? trim(preg_replace('/\s+/', ' ', $request->email)) : null,
+            'address' => $request->address ? trim(preg_replace('/\s+/', ' ', $request->address)) : null,
         ]);
 
         return response()->json([
@@ -101,23 +113,22 @@ class SupplierController extends Controller
         $supplier = Supplier::findOrFail($id);
 
         $request->validate([
+            'code' => 'required|string|max:50|unique:suppliers,code,' . $id,
             'supplier_type' => 'required|in:raw_material,packaging',
-            'name' => 'required|string|max:255',
-            'type' => 'required|in:internal,external',
+            'name' => 'required|string|max:255|unique:suppliers,name,' . $id,
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'address' => 'nullable|string',
-            'code' => 'required|string|max:50|unique:suppliers,code,' . $id,
         ]);
 
         $supplier->update([
+            'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->code))),
             'supplier_type' => $request->supplier_type,
-            'name' => $request->name,
-            'type' => $request->type,
-            'phone' => $request->phone,
-            'email' => $request->email,
-            'address' => $request->address,
-            'code' => $request->code,
+            'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->name))),
+            'type' => 'external',
+            'phone' => $request->phone ? trim(preg_replace('/\s+/', ' ', $request->phone)) : null,
+            'email' => $request->email ? trim(preg_replace('/\s+/', ' ', $request->email)) : null,
+            'address' => $request->address ? trim(preg_replace('/\s+/', ' ', $request->address)) : null,
         ]);
 
         return response()->json([
@@ -153,24 +164,26 @@ class SupplierController extends Controller
             $sheet = $spreadsheet->getActiveSheet();
             $rows = $sheet->toArray();
 
-            // Skip header row
             unset($rows[0]);
 
             foreach ($rows as $row) {
-                if (!empty($row[0]) && !empty($row[1]) && !empty($row[2]) && !empty($row[6])) {
-                    // Validate enum values
-                    $supplier_type = in_array($row[0], ['raw_material', 'packaging']) ? $row[0] : null;
-                    $type = in_array($row[2], ['internal', 'external']) ? $row[2] : null;
+                if (!empty($row[0]) && !empty($row[1]) && !empty($row[2])) {
+                    $supplier_type = in_array($row[1], ['raw_material', 'packaging']) ? $row[1] : null;
 
-                    if ($supplier_type && $type) {
+                    $existingSupplier = Supplier::where('name', strtoupper(trim(preg_replace('/\s+/', ' ', $row[2]))))->first();
+                    if ($existingSupplier) {
+                        continue;
+                    }
+
+                    if ($supplier_type) {
                         Supplier::create([
+                            'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $row[0]))),
                             'supplier_type' => $supplier_type,
-                            'name' => trim($row[1]),
-                            'type' => $type,
-                            'phone' => !empty($row[3]) ? trim($row[3]) : null,
-                            'email' => !empty($row[4]) ? trim($row[4]) : null,
-                            'address' => !empty($row[5]) ? trim($row[5]) : null,
-                            'code' => trim($row[6]),
+                            'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $row[2]))),
+                            'type' => 'external',
+                            'phone' => !empty($row[3]) ? trim(preg_replace('/\s+/', ' ', $row[3])) : null,
+                            'email' => !empty($row[4]) ? trim(preg_replace('/\s+/', ' ', $row[4])) : null,
+                            'address' => !empty($row[5]) ? trim(preg_replace('/\s+/', ' ', $row[5])) : null,
                         ]);
                     }
                 }
