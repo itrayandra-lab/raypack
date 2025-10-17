@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\BrandsController;
 use App\Http\Controllers\Admin\FunctionMaterialController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\RawMaterialController;
@@ -97,16 +96,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/import', 'import')->name('supplier.import')->middleware('permission:import supplier');
     });
 
-    # Brand
-    Route::group(['prefix' => 'brands', 'controller' => BrandsController::class], function () {
-        Route::get('/', 'index')->name('brands.index')->middleware('permission:view brands');
-        Route::get('/autocomplete', 'autocomplete')->name('brands.autocomplete')->middleware('permission:view brands');
-        Route::post('/', 'store')->name('brands.store')->middleware('permission:create brands');
-        Route::get('/{user}/edit', 'edit')->name('brands.edit')->middleware('permission:edit brands');
-        Route::put('/{id}', 'update')->name('brands.update')->middleware('permission:edit brands');
-        Route::delete('/{id}', 'destroy')->name('brands.destroy')->middleware('permission:delete brands');
-        Route::post('/import', 'import')->name('brands.import')->middleware('permission:import brands');
-    });
 });
 
 

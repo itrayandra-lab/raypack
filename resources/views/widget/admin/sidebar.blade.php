@@ -58,9 +58,9 @@
                 @endif
 
                 <!-- Dropdown menu for master data -->
-                @if (auth()->user()->hasAnyPermission(['view material', 'view funcmaterial', 'view supplier', 'view brands']))
+                @if (auth()->user()->hasAnyPermission(['view material', 'view funcmaterial', 'view supplier']))
                     <li class="has_sub">
-                        <a href="javascript:void(0);" class="waves-effect {{ isActive($page, ['Bahan Baku', 'Fungsi BB', 'Supplier', 'Brand']) }}">
+                        <a href="javascript:void(0);" class="waves-effect {{ isActive($page, ['Bahan Baku', 'Fungsi BB', 'Supplier']) }}">
                             <i class="fa fa-database"></i> <span>Data Master</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                         </a>
                         <ul class="list-unstyled">
@@ -85,18 +85,9 @@
                                     </a>
                                 </li>
                             @endcan
-                            @can('view brands')
-                                <li>
-                                    <a class="{{ isActive($page, 'Brand') }}" href="{{ route('brands.index') }}">
-                                        Product Brands
-                                    </a>
-                                </li>
-                            @endcan
                         </ul>
                     </li>
                 @endif
-
-                
             </ul>
         </div>
         <div class="clearfix"></div>
