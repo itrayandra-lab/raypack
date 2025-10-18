@@ -47,7 +47,7 @@ class LoginController extends Controller
             return back()->with('error', 'Email atau password salah. Silakan coba lagi.');
         }
 
-        if ($user->is_active == false) {
+        if (!$user->is_active) {
             return back()->with('error', 'Akun Anda tidak aktif. Silakan hubungi admin.');
         }
 
@@ -55,7 +55,7 @@ class LoginController extends Controller
 
         if (Auth::attempt($credentials, $remember)) {
             $request->session()->regenerate();
-
+            $user->updateLoginInfo();
             RateLimiter::clear($this->throttleKey($request));
 
             return redirect()->intended('/portal/home')->with('success', 'Login berhasil! Selamat datang kembali.');
@@ -110,15 +110,15 @@ class LoginController extends Controller
             }
 
             if (!$user->is_active) {
-                return redirect('/pending')->with('error', 'Your account is not active yet. Please contact the administrator.');
+                return redirect('/pending')->with('error', 'Akun Anda belum aktif. Silakan hubungi admin.');
             }
 
-            $user->updateLoginInfo();
+            $user->updateLoginInfo(); 
             Auth::login($user);
 
-            return redirect("/portal/home")->with('success', 'Welcome back, ' . $user->name . '!');
+            return redirect("/portal/home")->with('success', 'Selamat datang kembali, ' . $user->name . '!');
         } catch (\Exception $e) {
-            return redirect('/')->with('error', 'Failed to login with Google: ' . $e->getMessage());
+            return redirect('/')->with('error', 'Gagal login dengan Google: ' . $e->getMessage());
         }
     }
 

@@ -15,4 +15,17 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'is_active' => 'boolean',
+    ];
+
+    public function updateLoginInfo()
+    {
+        $this->increment('login_count');
+        $this->last_login_at = now();
+        $this->save();
+    }
 }

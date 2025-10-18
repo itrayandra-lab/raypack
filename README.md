@@ -98,4 +98,10 @@ Sebelum memulai, pastikan sistem Anda telah memenuhi persyaratan berikut:
     ```
     Aplikasi Anda akan dapat diakses di **http://127.0.0.1:8000**. Selamat mencoba! ✅
 
+10.  **Diagram database**
+
+    ```bash
+    https://runsql.com/r/2b914e3875b4613b
+    ```
+
 ---

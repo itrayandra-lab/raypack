@@ -66,9 +66,17 @@ class RawMaterialDetailController extends Controller
             $this->uploadFiles($request, $materialDetail);
 
             DB::commit();
+            
+            if ($request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Detail Bahan Baku berhasil ditambahkan.']);
+            }
+            
             return redirect()->route('materialdetail.index')->with('success', 'Detail Bahan Baku berhasil ditambahkan.');
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Gagal menambahkan data: ' . $e->getMessage()], 422);
+            }
             return redirect()->back()->with('error', 'Gagal menambahkan data: ' . $e->getMessage())->withInput();
         }
     }
@@ -106,9 +114,17 @@ class RawMaterialDetailController extends Controller
             $this->uploadFiles($request, $materialdetail);
 
             DB::commit();
+            
+            if ($request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Detail Bahan Baku berhasil diperbarui.']);
+            }
+            
             return redirect()->route('materialdetail.index')->with('success', 'Detail Bahan Baku berhasil diperbarui.');
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Gagal memperbarui data: ' . $e->getMessage()], 422);
+            }
             return redirect()->back()->with('error', 'Gagal memperbarui data: ' . $e->getMessage())->withInput();
         }
     }
@@ -202,7 +218,6 @@ class RawMaterialDetailController extends Controller
         }
     }
 
-    // --- Endpoints untuk Select2 AJAX Search ---
     public function searchSuppliers(Request $request)
     {
         $term = $request->input('term', '');

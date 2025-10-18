@@ -11,6 +11,10 @@ class RawMaterialDetail extends Model
 
     protected $guarded = ['id'];
 
+    protected $casts = [
+        'halal_certificate_expiry' => 'date:Y-m-d',
+    ];
+
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);
