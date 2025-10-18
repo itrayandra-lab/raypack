@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\FunctionMaterialController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\RawMaterialController;
+use App\Http\Controllers\Admin\RawMaterialDetailController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
@@ -94,6 +95,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/{id}', 'update')->name('supplier.update')->middleware('permission:edit supplier');
         Route::delete('/{id}', 'destroy')->name('supplier.destroy')->middleware('permission:delete supplier');
         Route::post('/import', 'import')->name('supplier.import')->middleware('permission:import supplier');
+    });
+
+    # Detail Material
+    Route::group(['prefix' => 'materialdetail', 'controller' => RawMaterialDetailController::class], function () {
+        Route::get('/', 'index')->name('materialdetail.index')->middleware('permission:view materialdetail');
+        Route::get('/create', 'create')->name('materialdetail.create')->middleware('permission:create materialdetail');
+        Route::post('/', 'store')->name('materialdetail.store')->middleware('permission:create materialdetail');
+        Route::get('/{materialdetail}', 'show')->name('materialdetail.show')->middleware('permission:view materialdetail');
+        Route::get('/{materialdetail}/edit', 'edit')->name('materialdetail.edit')->middleware('permission:edit materialdetail');
+        Route::put('/{materialdetail}', 'update')->name('materialdetail.update')->middleware('permission:edit materialdetail');
+        Route::delete('/{materialdetail}', 'destroy')->name('materialdetail.destroy')->middleware('permission:delete materialdetail');
+
+        // Routes for Select2 Ajax Search
+        Route::get('/select/suppliers', 'searchSuppliers')->name('materialdetail.search.suppliers');
+        Route::get('/select/raw-materials', 'searchRawMaterials')->name('materialdetail.search.raw_materials');
+        Route::get('/select/function-materials', 'searchFunctionMaterials')->name('materialdetail.search.function_materials');
     });
 
 });

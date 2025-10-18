@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\RawMaterialDetail;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
 {
@@ -20,4 +22,9 @@ class Supplier extends Model
         'supplier_type' => 'string',
         'type' => 'string',
     ];
+
+    public function rawMaterialDetails(): HasMany
+    {
+        return $this->hasMany(RawMaterialDetail::class, 'supplier_id');
+    }
 }

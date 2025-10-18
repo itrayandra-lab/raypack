@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Supplier;
+use App\Helpers\EmailHelper;
 use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Log;
+use App\Http\Controllers\Controller;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -140,8 +141,9 @@ class SupplierController extends Controller
     /**
      * Remove the specified supplier from storage.
      */
-    public function destroy(Supplier $supplier)
+    public function destroy($id)
     {
+        $supplier = Supplier::find($id);
         $supplier->delete();
         return response()->json([
             'success' => true,
