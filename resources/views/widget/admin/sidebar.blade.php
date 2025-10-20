@@ -96,9 +96,17 @@
                     </li>
                 @endif
 
-                
+            <!-- Material detail -->
+            @can('view materialdetail')
+                <li>
+                    <a href="{{ route('materialdetail.index') }}" class="waves-effect">
+                        <i class="ti-home"></i><span>Detail Bahan Baku</span>
+                    </a>
+                </li>
+            @endcan
             </ul>
-        </div>
+            </div>
+
         <div class="clearfix"></div>
     </div> <!-- end sidebarinner -->
 </div>

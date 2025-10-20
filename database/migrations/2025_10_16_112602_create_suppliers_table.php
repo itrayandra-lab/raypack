@@ -21,8 +21,11 @@ class CreateSuppliersTable extends Migration
             $table->string('phone', 20)->nullable()->comment('Supplier phone number');
             $table->string('email', 255)->nullable()->comment('Supplier email address');
             $table->text('address')->nullable()->comment('Supplier address');
-            $table->string('code', 50)->unique()->comment('Unique supplier code');
+            $table->string('code', 50)->unique('suppliers_code_unique')->comment('Unique supplier code');
             $table->timestamps();
+
+            // Additional index for name
+            $table->index('name', 'suppliers_name_index');
         });
     }
 

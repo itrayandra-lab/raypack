@@ -49,7 +49,6 @@
         </div>
     </div>
 
-    <!-- Create Supplier Modal -->
     <div class="modal fade" id="createSupplierModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -72,7 +71,7 @@
                         </div>
                         <div class="form-group">
                             <label>Nama</label>
-                            <input type="text" name="name" id="create_name" class="form-control" placeholder="Masukkan nama supplier" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
+                            <input type="text" name="name" id="create_name" class="form-control" placeholder="Masukkan nama supplier" required oninput="this.value = this.value.toUpperCase()">
                             <small id="name-status" class="form-text text-muted"></small>
                         </div>
                         <input type="hidden" name="type" value="external">
@@ -100,7 +99,6 @@
         </div>
     </div>
 
-    <!-- Edit Supplier Modal -->
     <div class="modal fade" id="editSupplierModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -113,7 +111,7 @@
                     <div class="modal-body">
                         <div class="form-group">
                             <label>Kode</label>
-                            <input type="text" name="code" id="edit_code" class="form-control" placeholder="Masukkan kode supplier" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
+                            <input type="text" name="code" id="edit_code" class="form-control" placeholder="Masukkan kode supplier" required oninput="this.value = this.value.toUpperCase()">
                         </div>
                         <div class="form-group">
                             <label>Tipe Supplier</label>
@@ -124,7 +122,7 @@
                         </div>
                         <div class="form-group">
                             <label>Nama</label>
-                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama supplier" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
+                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama supplier" required oninput="this.value = this.value.toUpperCase()">
                             <small id="edit-name-status" class="form-text text-muted"></small>
                         </div>
                         <input type="hidden" name="type" value="external">
@@ -152,7 +150,6 @@
         </div>
     </div>
 
-    <!-- Import Supplier Modal -->
     <div class="modal fade" id="importSupplierModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -192,6 +189,8 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    $('form input, form textarea').attr('autocomplete', 'off');
+
     const table = $('#suppliers-table').DataTable({
         processing: true,
         serverSide: true,
@@ -209,7 +208,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ]
     });
 
-    // AUTOCOMPLETE 
     function setupAutocomplete(inputId, url, statusId) {
         const input = document.getElementById(inputId);
         const status = document.getElementById(statusId);
@@ -314,7 +312,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setupAutocomplete('create_name', '{{ route('supplier.autocomplete') }}', 'name-status');
     setupAutocomplete('edit_name', '{{ route('supplier.autocomplete') }}', 'edit-name-status');
 
-    // FORM CREATE SUPPLIER
     $('#create-supplier-form').on('submit', function(e) {
         e.preventDefault();
         const $btn = $('#create-submit-btn');
@@ -333,6 +330,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     text: response.message,
                     timer: 2000
                 });
+                $('#create-supplier-form')[0].reset();
+                $('#name-status').text('');
             },
             error: function(xhr) {
                 Swal.fire({
@@ -347,7 +346,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // FORM EDIT SUPPLIER
     $(document).on('click', '.edit-supplier', function() {
         var supplierId = $(this).data('id');
         $('#edit-supplier-form').attr('action', '/portal/supplier/' + supplierId);
@@ -357,8 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#edit_phone').val($(this).data('phone'));
         $('#edit_email').val($(this).data('email'));
         $('#edit_address').val($(this).data('address'));
-        $('#edit-name-status').text('Nama ini sudah terdaftar!');
-        $('#edit-name-status').addClass('text-danger');
+        $('#edit-name-status').text('');
         $('#editSupplierModal').modal('show');
     });
 
@@ -394,7 +391,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // HAPUS SUPPLIER
     $(document).on('click', '.delete-supplier', function(e) {
         e.preventDefault();
         const $form = $(this).closest('form');
@@ -442,7 +438,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // IMPOR SUPPLIER
     $('#import-supplier-form').on('submit', function(e) {
         e.preventDefault();
         const $btn = $('#import-submit-btn');

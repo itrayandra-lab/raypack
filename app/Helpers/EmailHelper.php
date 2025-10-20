@@ -4,6 +4,7 @@ namespace App\Helpers;
 
 use Illuminate\Support\Facades\Mail;
 use App\Mail\GeneralEmail;
+use App\Models\Notification;
 use Illuminate\Support\Facades\Log;
 
 class EmailHelper
@@ -50,6 +51,8 @@ class EmailHelper
             }
             $mail->send(new GeneralEmail($emailData, $attachments));
 
+            Notification::createNotification($body, $to);
+
             return [
                 'success' => true,
                 'message' => 'Email sent successfully to ' . (is_array($to) ? implode(', ', $to) : $to),
@@ -67,6 +70,13 @@ class EmailHelper
             ];
         }
     }
+
+
+    // EmailHelper::sendEmail(
+    //     to: 'rizkikuliit@gmail.com',
+    //     subject: 'Welcome to Our Application',
+    //     body: '<h1>Hello!</h1><p>Thank you for joining our platform. This is a confirmation email.</p>'
+    // );
 
    
 }
