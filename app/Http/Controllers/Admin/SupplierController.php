@@ -18,18 +18,23 @@ class SupplierController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Supplier::select(['id', 'code', 'supplier_type', 'name', 'phone', 'email', 'address', 'created_at']);
+            $query = Supplier::select(['id','prefix', 'code', 'name', 'supplier_type', 'phone', 'email', 'address']);
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->editColumn('created_at', fn ($row) => $row->created_at->translatedFormat('d F Y H:i'))
-                ->editColumn('supplier_type', fn ($row) => ucfirst(str_replace('_', ' ', $row->supplier_type)))
+                ->addColumn('code', function ($row) {
+                    return '<a href="#" class="show-supplier text-primary font-weight-bold" data-id="'.$row->id.'">#'.$row->code.'</a>';
+                })
+                ->editColumn('name', function ($row) {
+                    return $row->prefix ? $row->prefix . ' ' . $row->name : $row->name;
+                })
                 ->addColumn('action', function ($row) {
                     $editButton = auth()->user()->hasPermissionTo('edit supplier')
                         ? '<button class="btn btn-xs btn-primary edit-supplier" 
                             data-id="' . $row->id . '" 
                             data-code="' . $row->code . '"
                             data-supplier_type="' . $row->supplier_type . '" 
+                            data-prefix="' . $row->prefix . '" 
                             data-name="' . $row->name . '" 
                             data-phone="' . $row->phone . '" 
                             data-email="' . $row->email . '" 
@@ -46,11 +51,11 @@ class SupplierController extends Controller
                         : '';
                     return '<div class="action-buttons">' . $editButton . ' ' . $deleteButton . '</div>';
                 })
-                ->rawColumns(['action'])
+                ->rawColumns(['action', 'code'])
                 ->make(true);
         }
 
-        return view('pages.admin.suppliers.index')->with('page', 'Supplier');
+        return view('pages.admin.master_data.suppliers.index')->with('page', 'Supplier');
     }
 
     /**
@@ -82,6 +87,7 @@ class SupplierController extends Controller
         ]);
 
         $supplier = Supplier::create([
+            'prefix' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->prefix))),
             'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->code))),
             'supplier_type' => $request->supplier_type,
             'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->name))),
@@ -123,6 +129,7 @@ class SupplierController extends Controller
         ]);
 
         $supplier->update([
+            'prefix' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->prefix))),
             'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->code))),
             'supplier_type' => $request->supplier_type,
             'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $request->name))),
@@ -135,6 +142,22 @@ class SupplierController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Supplier berhasil diperbarui',
+        ]);
+    }
+
+    public function show($id)
+    {
+        $supplier = Supplier::findOrFail($id);
+        return response()->json([
+            'id' => $supplier->id,
+            'prefix' => $supplier->prefix,
+            'code' => $supplier->code,
+            'supplier_type' => $supplier->supplier_type,
+            'name' => $supplier->name,
+            'phone' => $supplier->phone,
+            'email' => $supplier->email,
+            'address' => $supplier->address,
+            'type' => $supplier->type,
         ]);
     }
 

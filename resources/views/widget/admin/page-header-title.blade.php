@@ -2,7 +2,17 @@
 <div class="row">
     <div class="col-sm-12">
         <div class="page-header-title">
-            <h4 class="pull-left page-title">{{ ucwords(str_replace('-', ' ', $page ?? Request::segment(1))) }}</h4>
+            <h4 class="pull-left page-title">
+                @if (count(Request::segments()) >= 3)
+                    <a href="javascript:history.back()">
+                        <i class="fa fa-arrow-circle-o-left" style="font-size: 20px;"></i>
+                    </a>
+                    {{ $page ?? ucwords(str_replace('-', ' ', Request::segment(2))) }}
+                @else
+                    {{ $page ?? ucwords(str_replace('-', ' ', Request::segment(2))) }}
+                @endif
+
+            </h4>
             <ol class="breadcrumb pull-right">
                 <li><a href="{{ url('/portal/home') }}"><i class="fas fa fa-home"></i></a></li>
                 @for($i = 2; $i <= count(Request::segments()); $i++)

@@ -26,9 +26,9 @@
 </head>
 
 
-<body class="fixed-left">
+<body class="widescreen fixed-left-void">
 
-    <div id="wrapper">
+    <div id="wrapper" class="forced enlarged">
         @include('widget.admin.topbar')
         @include('widget.admin.sidebar')
         <div class="content-page">
@@ -60,7 +60,6 @@
     <script src="{{ asset('dist/plugins/datatables/responsive.bootstrap.min.js') }}"></script>
     <script src="{{ asset('dist/pages/dashborad.js') }}"></script>
     <script src="{{ asset('dist/plugins/parsleyjs/parsley.min.js') }}"></script>
-
     <script src="{{ asset('dist/js/app.js') }}"></script>
 
     @include('components.confrm_session_swal')

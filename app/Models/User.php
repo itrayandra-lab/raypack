@@ -28,4 +28,9 @@ class User extends Authenticatable
         $this->last_login_at = now();
         $this->save();
     }
+
+    public function employee()
+    {
+        return $this->hasOne(Employee::class, 'user_id');
+    }
 }

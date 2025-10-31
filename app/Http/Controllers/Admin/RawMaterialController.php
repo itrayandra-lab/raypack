@@ -39,7 +39,7 @@ class RawMaterialController extends Controller
                 ->make(true);
         }
 
-        return view('pages.admin.raw_materials.index')->with('page', 'Material');
+        return view('pages.admin.master_data.raw_materials.index')->with('page', 'Material');
     }
 
     /**

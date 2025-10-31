@@ -39,7 +39,7 @@ class FunctionMaterialController extends Controller
                 ->make(true);
         }
 
-        return view('pages.admin.function_materials.index')->with('page', 'Fungsi BB');
+        return view('pages.admin.master_data.function_materials.index')->with('page', 'Fungsi BB');
     }
 
     /**

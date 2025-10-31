@@ -127,3 +127,120 @@ body .uwy.userway_p1 .userway_buttons_wrapper {
 .table-danger {
     background-color: #ffcccc !important;
 }
+
+.select2-container--default .select2-selection--single {
+    height: 38px !important; 
+    display: flex !important;
+    border-radius: 0px !important;
+    align-items: center !important;
+    width: 100% !important;
+
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 38px !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 46px !important;
+}
+
+
+/* === CUSTOM SELECT2 (TANPA LIBRARY) === */
+.custom-select2 {
+    position: relative;
+    font-family: inherit;
+    font-size: 14px;
+}
+.custom-select2 .select2-selection {
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    min-height: 38px;
+    padding: 6px 30px 6px 10px;
+    background: white;
+    cursor: text;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.custom-select2 .select2-selection:focus {
+    outline: none;
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25);
+}
+.custom-select2 .select2-selection__choice {
+    background: #007bff;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.custom-select2 .select2-selection__choice__remove {
+    cursor: pointer;
+    font-weight: bold;
+    margin-left: 5px;
+}
+.custom-select2 .select2-selection__choice__remove:hover {
+    opacity: 0.8;
+}
+.custom-select2 .select2-search {
+    flex: 1;
+    min-width: 100px;
+}
+.custom-select2 .select2-search input {
+    border: none;
+    outline: none;
+    width: 100%;
+    font-size: 14px;
+    padding: 0;
+    margin: 0;
+}
+.custom-select2 .select2-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #ced4da;
+    border-top: none;
+    border-radius: 0 0 0.25rem 0.25rem;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 1050;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    display: none;
+}
+.custom-select2 .select2-dropdown.open {
+    display: block;
+}
+.custom-select2 .select2-results {
+    padding: 5px 0;
+}
+.custom-select2 .select2-results__option {
+    padding: 8px 12px;
+    cursor: pointer;
+}
+.custom-select2 .select2-results__option:hover,
+.custom-select2 .select2-results__option.highlighted {
+    background: #f8f9fa;
+}
+.custom-select2 .select2-arrow {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #6c757d;
+}
+.custom-select2 .select2-arrow b {
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid currentColor;
+}

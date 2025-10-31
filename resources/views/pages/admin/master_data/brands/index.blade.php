@@ -1,12 +1,6 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-    <style>
-        .autocomplete-suggestions { position: absolute; background: #fff; border: 1px solid #ddd; z-index: 9999; width: 100%; max-height: 150px; overflow-y: auto; display: none; }
-        .autocomplete-suggestions div { padding: 6px 10px; cursor: pointer; }
-        .autocomplete-suggestions div:hover { background: #f0f0f0; }
-    </style>
-
     <div class="row">
         <div class="col-md-12">
             <div class="panel panel-primary">
@@ -36,7 +30,9 @@
                             <thead>
                                 <tr>
                                     <th>No</th>
+                                    <th>Kode</th>
                                     <th>Nama Brand</th>
+                                    <th>Customer</th>
                                     <th>Dibuat Pada</th>
                                     <th>Aksi</th>
                                 </tr>
@@ -58,12 +54,19 @@
                 <form id="create-brands-form" action="{{ route('brands.store') }}" method="POST">
                     @csrf
                     <div class="modal-body">
+                        <div class="form-group">
+                            <label>Kode <span class="text-danger">*</span></label>
+                            <input type="text" name="code" class="form-control" placeholder="Masukkan kode unik" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
+                        </div>
                         <div class="form-group" style="position: relative;">
-                            <label>Nama</label>
+                            <label>Nama <span class="text-danger">*</span></label>
                             <input type="text" name="name" id="create_name" class="form-control" placeholder="Masukkan nama brands" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
                             <small id="name-status" class="form-text text-muted"></small>
                         </div>
-                        {{-- jika Anda ingin isi otomatis last_user_id di backend, tidak perlu field disini --}}
+                        <div class="form-group">
+                            <label>Customer</label>
+                            <select name="customer_id" class="form-control select2-customer" style="width: 100%;"></select>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -85,10 +88,18 @@
                     @csrf
                     @method('PUT')
                     <div class="modal-body">
+                        <div class="form-group">
+                            <label>Kode <span class="text-danger">*</span></label>
+                            <input type="text" name="code" id="edit_code" class="form-control" required oninput="this.value = this.value.toUpperCase()">
+                        </div>
                         <div class="form-group" style="position: relative;">
-                            <label>Nama</label>
-                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama brands" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
+                            <label>Nama <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="edit_name" class="form-control" required oninput="this.value = this.value.toUpperCase()" autocomplete="off">
                             <small id="edit-name-status" class="form-text text-muted"></small>
+                        </div>
+                        <div class="form-group">
+                            <label>Customer</label>
+                            <select name="customer_id" id="edit_customer_id" class="form-control select2-customer" style="width: 100%;"></select>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -115,10 +126,11 @@
                             <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
                             <p class="help-block">
                                 <strong>Keterangan:</strong><br>
-                                - File .xlsx / .xls<br>
-                                - Kolom A: <strong>ID</strong> (opsional, integer; jika kosong akan auto-increment).<br>
-                                - Kolom B: <strong>Nama</strong> (wajib, unik; akan di-uppercase).<br>
-                                - Baris pertama dianggap header dan akan diabaikan.<br>
+                                - Kolom A: <strong>ID</strong> (opsional)<br>
+                                - Kolom B: <strong>Nama</strong> (wajib)<br>
+                                - Kolom C: <strong>Kode</strong> (wajib, unik)<br>
+                                - Kolom D: <strong>Customer ID</strong> (opsional, harus ada di tabel customers)<br>
+                                - Baris pertama adalah header.
                             </p>
                         </div>
                     </div>
@@ -134,22 +146,82 @@
     </div>
 @endsection
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+    .autocomplete-suggestions { position: absolute; background: #fff; border: 1px solid #ddd; z-index: 9999; width: 100%; max-height: 150px; overflow-y: auto; display: none; }
+    .autocomplete-suggestions div { padding: 6px 10px; cursor: pointer; }
+    .autocomplete-suggestions div:hover { background: #f0f0f0; }
+    
+    .select2-container { z-index: 9999 !important; }
+    .select2-dropdown { z-index: 9999 !important; }
+    .select2-close-mask { z-index: 9998 !important; }
+</style>
+@endpush
+
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    
+    $.fn.modal.Constructor.prototype._enforceFocus = function() {};
+    
     const table = $('#brands-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: '{{ route('brands.index') }}',
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'code', name: 'code' },
             { data: 'name', name: 'name' },
+            { data: 'customer_id', name: 'customer_id' },
             { data: 'created_at', name: 'created_at' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });
 
-    // ===== AUTOCOMPLETE (cek duplikasi nama) =====
+    function initSelect2(modalId, selectId, selectedId = null) {
+        $(modalId).on('shown.bs.modal', function () {
+            if ($(selectId).hasClass("select2-hidden-accessible")) {
+                $(selectId).select2('destroy');
+            }
+
+            $(selectId).select2({
+                placeholder: "Pilih Customer",
+                allowClear: true,
+                dropdownParent: $(modalId).find('.modal-content'),
+                ajax: {
+                    url: '{{ route('brands.customers') }}',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        return { q: params.term };
+                    },
+                    processResults: function (data) {
+                        return { results: data };
+                    }
+                }
+            });
+
+            if (selectedId) {
+                $.ajax({
+                    url: '{{ route('brands.customers') }}',
+                    data: { q: '' },
+                    success: function(data) {
+                        const option = data.find(c => c.id == selectedId);
+                        if (option) {
+                            const newOption = new Option(option.text, option.id, true, true);
+                            $(selectId).append(newOption).trigger('change');
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    initSelect2('#createBrandModal', '.select2-customer');
+    initSelect2('#editBrandModal', '#edit_customer_id');
+
     function setupAutocomplete(inputId, url, statusId) {
         const input = document.getElementById(inputId);
         const status = document.getElementById(statusId);
@@ -157,7 +229,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const suggestionBox = document.createElement('div');
         suggestionBox.classList.add('autocomplete-suggestions');
-
         input.parentNode.style.position = 'relative';
         input.parentNode.appendChild(suggestionBox);
 
@@ -198,23 +269,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (error) {
                 console.error('Autocomplete error:', error);
-                status.textContent = 'Terjadi kesalahan saat memeriksa nama';
+                status.textContent = 'Terjadi kesalahan';
                 status.className = 'form-text text-danger';
             }
         });
 
         input.addEventListener('keydown', function(e) {
             const items = suggestionBox.querySelectorAll('div');
-            if (e.key === 'ArrowDown') {
-                currentFocus++;
-                addActive(items);
-            } else if (e.key === 'ArrowUp') {
-                currentFocus--;
-                addActive(items);
-            } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (currentFocus > -1 && items[currentFocus]) items[currentFocus].click();
-            }
+            if (e.key === 'ArrowDown') { currentFocus++; addActive(items); }
+            else if (e.key === 'ArrowUp') { currentFocus--; addActive(items); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (currentFocus > -1) items[currentFocus].click(); }
         });
 
         document.addEventListener('click', function(e) {
@@ -226,83 +290,89 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function addActive(items) {
             if (!items.length) return;
-            removeActive(items);
+            items.forEach(i => i.style.background = '#fff');
             if (currentFocus >= items.length) currentFocus = 0;
             if (currentFocus < 0) currentFocus = items.length - 1;
             items[currentFocus].style.background = '#f0f0f0';
-        }
-
-        function removeActive(items) {
-            items.forEach(i => i.style.background = '#fff');
         }
     }
 
     setupAutocomplete('create_name', '{{ route('brands.autocomplete') }}', 'name-status');
     setupAutocomplete('edit_name', '{{ route('brands.autocomplete') }}', 'edit-name-status');
 
-    // ===== FORM CREATE =====
+    function resetCreateForm() {
+        $('#create-brands-form')[0].reset();
+        $('.select2-customer').val(null).trigger('change');
+        $('#name-status').text('').removeClass('text-danger text-success');
+    }
+
+    function resetEditForm() {
+        $('#edit-brands-form')[0].reset();
+        $('#edit_customer_id').val(null).trigger('change');
+        $('#edit-name-status').text('').removeClass('text-danger text-success');
+    }
+
     $('#create-brands-form').on('submit', function(e) {
         e.preventDefault();
         const $btn = $('#create-submit-btn').addClass('btn-loading').prop('disabled', true);
-
         $.ajax({
             url: $(this).attr('action'),
             method: 'POST',
             data: $(this).serialize(),
             success: function(res) {
                 $('#createBrandModal').modal('hide');
-                $('#create-brands-form')[0].reset();
+                resetCreateForm();
                 table.ajax.reload();
                 Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 2000 });
             },
             error: function(xhr) {
                 Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Terjadi kesalahan!' });
             },
-            complete: function() {
-                $btn.removeClass('btn-loading').prop('disabled', false);
-            }
+            complete: function() { $btn.removeClass('btn-loading').prop('disabled', false); }
         });
     });
 
-    // ===== OPEN EDIT MODAL =====
     $(document).on('click', '.edit-brands', function() {
         const id = $(this).data('id');
-        $('#edit-brands-form').attr('action', '/portal/brands/' + id); // sesuaikan base path Anda
+        $('#edit-brands-form').attr('action', `/portal/brands/${id}`);
         $('#edit_name').val($(this).data('name'));
+        $('#edit_code').val($(this).data('code'));
         $('#edit-name-status').text('Nama ini sudah terdaftar!').addClass('text-danger');
+
+        const customerId = $(this).data('customer-id');
+        $('#edit_customer_id').empty();
+
         $('#editBrandModal').modal('show');
+
+        setTimeout(() => {
+            initSelect2('#editBrandModal', '#edit_customer_id', customerId);
+        }, 300);
     });
 
-    // ===== SUBMIT EDIT =====
     $('#edit-brands-form').on('submit', function(e) {
         e.preventDefault();
-        const $btn = $('#edit-submit-btn');
-        $btn.addClass('btn-loading').prop('disabled', true);
-
+        const $btn = $('#edit-submit-btn').addClass('btn-loading').prop('disabled', true);
         $.ajax({
             url: $(this).attr('action'),
-            method: 'POST', // spoof PUT
+            method: 'POST',
             data: $(this).serialize(),
             success: function(res) {
                 $('#editBrandModal').modal('hide');
+                resetEditForm();
                 table.ajax.reload();
                 Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 2000 });
             },
             error: function(xhr) {
                 Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Terjadi kesalahan!' });
             },
-            complete: function() {
-                $btn.removeClass('btn-loading').prop('disabled', false);
-            }
+            complete: function() { $btn.removeClass('btn-loading').prop('disabled', false); }
         });
     });
 
-    // ===== HAPUS =====
     $(document).on('click', '.delete-brands', function(e) {
         e.preventDefault();
         const $form = $(this).closest('form');
         const $btn = $(this).addClass('btn-loading').prop('disabled', true);
-
         Swal.fire({
             title: "Apakah Anda yakin?",
             text: "Data yang dihapus tidak dapat dikembalikan!",
@@ -316,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (result.isConfirmed) {
                 $.ajax({
                     url: $form.attr('action'),
-                    method: 'POST', // spoof DELETE
+                    method: 'POST',
                     data: $form.serialize(),
                     success: function(res) {
                         table.ajax.reload();
@@ -333,11 +403,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // ===== IMPOR =====
     $('#import-brands-form').on('submit', function(e) {
         e.preventDefault();
         const $btn = $('#import-submit-btn').addClass('btn-loading').prop('disabled', true);
-
         $.ajax({
             url: $(this).attr('action'),
             method: 'POST',

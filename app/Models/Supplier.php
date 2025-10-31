@@ -12,6 +12,7 @@ class Supplier extends Model
     use SoftDeletes;
     protected $fillable = [
         'supplier_type',
+        'prefix',
         'name',
         'type',
         'phone',
@@ -28,5 +29,15 @@ class Supplier extends Model
     public function rawMaterialDetails(): HasMany
     {
         return $this->hasMany(RawMaterialDetail::class, 'supplier_id');
+    }
+
+    public function picDetails()
+    {
+        return $this->hasMany(PicDetail::class);
+    }
+
+    public function bankAccounts()
+    {
+        return $this->hasMany(BankAccount::class);
     }
 }

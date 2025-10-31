@@ -1,7 +1,7 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @push('styles')
-
+   
 @endpush
 @section('content')
     <div class="row">
@@ -11,83 +11,55 @@
                     <h3 class="panel-title">Manajemen {{ $page }}</h3>
                 </div>
                 <div class="panel-body">
-                    @can('create users')
+                    @can('manage permissions')
                         <div class="panel-action">
-                            <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createUserModal" id="create-user-btn">
-                                <i class="fa fa-plus"></i> <span>Tambah Data</span>
+                            <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createPermissionModal" id="create-permission-btn">
+                                <i class="fa fa-plus"></i> <span>Tambah Permission</span>
                             </button>
                         </div>
                     @else
                         <div class="panel-action">
-                            <p class="text-muted">Anda tidak memiliki izin untuk menambah data user.</p>
+                            <p class="text-muted">Anda tidak memiliki izin untuk menambah permission.</p>
                         </div>
                     @endcan
 
-                    @can('view users')
-                        <table id="users-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    @can('manage permissions')
+                        <table id="permissions-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                             <thead>
                                 <tr>
                                     <th>No</th>
                                     <th>Nama</th>
-                                    <th>Email</th>
-                                    <th>Status</th>
-                                    <th>Role</th>
+                                    <th>Tabel</th>
                                     <th>Dibuat Pada</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
                         </table>
                     @else
-                        <p class="text-danger">Anda tidak memiliki izin untuk melihat data user.</p>
+                        <p class="text-danger">Anda tidak memiliki izin untuk melihat daftar permission.</p>
                     @endcan
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Create User Modal -->
-    <div class="modal fade" id="createUserModal" tabindex="-1" role="dialog">
+    <!-- Create Permission Modal -->
+    <div class="modal fade" id="createPermissionModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title">Tambah User</h4>
+                    <h4 class="modal-title">Tambah Permission</h4>
                 </div>
-                
-                <form id="create-user-form" action="{{ route('users.store') }}" method="POST">
+                <form id="create-permission-form" action="{{ route('permissions.store') }}" method="POST">
                     @csrf
                     <div class="modal-body">
                         <div class="form-group">
-                            <label>Nama</label>
-                            <input type="text" name="name" class="form-control" placeholder="Masukkan nama" required>
+                            <label>Nama Permission</label>
+                            <input type="text" name="name" class="form-control" placeholder="Masukkan nama permission" required>
                         </div>
                         <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" name="email" class="form-control" placeholder="Masukkan email" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Konfirmasi Password</label>
-                            <input type="password" name="password_confirmation" class="form-control" placeholder="Konfirmasi password" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Status</label>
-                            <select name="is_active" class="form-control" required>
-                                <option value="" disabled selected>Pilih status</option>
-                                <option value="1">Aktif</option>
-                                <option value="0">Tidak Aktif</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Role</label>
-                            <select name="role" class="form-control" required>
-                                <option value="" disabled selected>Pilih role</option>
-                                @foreach($roles as $role)
-                                    <option value="{{ $role }}">{{ ucfirst($role) }}</option>
-                                @endforeach
-                            </select>
+                            <label>Nama Tabel/Prefix</label>
+                            <input type="text" name="tabel" class="form-control" placeholder="Masukkan nama tabel (opsional)">
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -101,49 +73,24 @@
         </div>
     </div>
 
-    <!-- Edit User Modal -->
-    <div class="modal fade" id="editUserModal" tabindex="-1" role="dialog">
+    <!-- Edit Permission Modal -->
+    <div class="modal fade" id="editPermissionModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title">Edit User</h4>
+                    <h4 class="modal-title">Edit Permission</h4>
                 </div>
-                <form id="edit-user-form" method="POST">
+                <form id="edit-permission-form" method="POST">
                     @csrf
                     @method('PUT')
                     <div class="modal-body">
                         <div class="form-group">
-                            <label>Nama</label>
-                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama" required>
+                            <label>Nama Permission</label>
+                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama permission" required>
                         </div>
                         <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password (Kosongkan jika tidak ingin mengubah)</label>
-                            <input type="password" name="password" class="form-control" placeholder="Masukkan password baru">
-                        </div>
-                        <div class="form-group">
-                            <label>Konfirmasi Password</label>
-                            <input type="password" name="password_confirmation" class="form-control" placeholder="Konfirmasi password baru">
-                        </div>
-                        <div class="form-group">
-                            <label>Status</label>
-                            <select name="is_active" id="edit_is_active" class="form-control" required>
-                                <option value="" disabled selected>Pilih status</option>
-                                <option value="1">Aktif</option>
-                                <option value="0">Tidak Aktif</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Role</label>
-                            <select name="role" id="edit_role" class="form-control" required>
-                                <option value="" disabled selected>Pilih role</option>
-                                @foreach($roles as $role)
-                                    <option value="{{ $role }}">{{ ucfirst($role) }}</option>
-                                @endforeach
-                            </select>
+                            <label>Nama Tabel/Prefix</label>
+                            <input type="text" name="tabel" id="edit_tabel" class="form-control" placeholder="Masukkan nama tabel (opsional)">
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -160,22 +107,20 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
-            const table = $('#users-table').DataTable({
+            const table = $('#permissions-table').DataTable({
                 processing: true,
                 serverSide: true,
-                ajax: '{{ route('users.index') }}',
+                ajax: '{{ route('permissions.index') }}',
                 columns: [
                     { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                     { data: 'name', name: 'name' },
-                    { data: 'email', name: 'email' },
-                    { data: 'is_active', name: 'is_active' },
-                    { data: 'role', name: 'role' },
+                    { data: 'tabel', name: 'tabel' },
                     { data: 'created_at', name: 'created_at' },
                     { data: 'action', name: 'action', orderable: false, searchable: false }
                 ]
             });
 
-            $('#create-user-form').on('submit', function(e) {
+            $('#create-permission-form').on('submit', function(e) {
                 e.preventDefault();
                 const $btn = $('#create-submit-btn');
                 $btn.addClass('btn-loading').prop('disabled', true);
@@ -185,7 +130,7 @@
                     method: 'POST',
                     data: $(this).serialize(),
                     success: function(response) {
-                        $('#createUserModal').modal('hide');
+                        $('#createPermissionModal').modal('hide');
                         table.ajax.reload();
                         Swal.fire({
                             icon: 'success',
@@ -207,22 +152,18 @@
                 });
             });
 
-            $(document).on('click', '.edit-user', function() {
-                var userId = $(this).data('id');
+            $(document).on('click', '.edit-permission', function() {
+                var permissionId = $(this).data('id');
                 var name = $(this).data('name');
-                var email = $(this).data('email');
-                var is_active = $(this).data('is_active');
-                var role = $(this).data('role');
+                var tabel = $(this).data('tabel');
 
-                $('#edit-user-form').attr('action', '/portal/users/' + userId);
+                $('#edit-permission-form').attr('action', '/portal/permissions/' + permissionId);
                 $('#edit_name').val(name);
-                $('#edit_email').val(email);
-                $('#edit_is_active').val(is_active ? '1' : '0');
-                $('#edit_role').val(role);
-                $('#editUserModal').modal('show');
+                $('#edit_tabel').val(tabel);
+                $('#editPermissionModal').modal('show');
             });
 
-            $('#edit-user-form').on('submit', function(e) {
+            $('#edit-permission-form').on('submit', function(e) {
                 e.preventDefault();
                 const $btn = $('#edit-submit-btn');
                 $btn.addClass('btn-loading').prop('disabled', true);
@@ -232,7 +173,7 @@
                     method: 'PUT',
                     data: $(this).serialize(),
                     success: function(response) {
-                        $('#editUserModal').modal('hide');
+                        $('#editPermissionModal').modal('hide');
                         table.ajax.reload();
                         Swal.fire({
                             icon: 'success',
@@ -254,7 +195,7 @@
                 });
             });
 
-            $(document).on('click', '.delete-user', function(e) {
+            $(document).on('click', '.delete-permission', function(e) {
                 e.preventDefault();
                 const $form = $(this).closest('form');
                 const $btn = $(this);

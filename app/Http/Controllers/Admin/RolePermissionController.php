@@ -35,7 +35,7 @@ class RolePermissionController extends Controller
                 ->make(true);
         }
 
-        return view('pages.admin.roles.index')->with('page', 'Roles');
+        return view('pages.admin.master_data.roles.index')->with('page', 'Roles');
     }
 
     # Menampilkan daftar permission
@@ -65,14 +65,14 @@ class RolePermissionController extends Controller
                 ->make(true);
         }
 
-        return view('pages.admin.permissions.index')->with('page', 'Permissions');
+        return view('pages.admin.master_data.permissions.index')->with('page', 'Permissions');
     }
 
     # Menampilkan form untuk membuat role baru
     public function createRole()
     {
         $permissions = Permission::all();
-        return view('pages.admin.roles.create', compact('permissions'))->with('page', 'Roles');
+        return view('pages.admin.master_data.roles.create', compact('permissions'))->with('page', 'Roles');
     }
 
     # Menyimpan role baru ke database
@@ -96,7 +96,7 @@ class RolePermissionController extends Controller
     public function editRole(Role $role)
     {
         $permissions = Permission::all();
-        return view('pages.admin.roles.edit', compact('role', 'permissions'))->with('page', 'Roles');
+        return view('pages.admin.master_data.roles.edit', compact('role', 'permissions'))->with('page', 'Roles');
     }
 
     # Memperbarui data role di database
@@ -121,7 +121,10 @@ class RolePermissionController extends Controller
     {
         $role->delete();
 
-        return redirect()->route('roles.index')->with('success', 'Role berhasil dihapus.');
+        return response()->json([
+            'success' => true,
+            'message' => 'Role berhasil dihapus'
+        ]);
     }
 
     # Menampilkan form untuk membuat permission baru
@@ -148,11 +151,6 @@ class RolePermissionController extends Controller
         ]);
     }
 
-    # Menampilkan form untuk mengedit permission
-    public function editPermission(Permission $permission)
-    {
-        return view('pages.admin.permissions.edit', compact('permission'))->with('page', 'Permissions');
-    }
 
     # Memperbarui data permission di database
     public function updatePermission(Request $request, Permission $permission)

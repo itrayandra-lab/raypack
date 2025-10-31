@@ -36,6 +36,7 @@
             "app/Helpers/GetFileHelper.php",
             "app/Helpers/FileHelper.php",
             "app/Helpers/CodeHelper.php",
+            "app/Helpers/EnumHelper.php",
             "app/Helpers/EmailHelper.php"
         ]
     },
