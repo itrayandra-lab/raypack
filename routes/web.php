@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\CategoryProductController;
 use App\Http\Controllers\Admin\CompaniesController;
 use App\Http\Controllers\Admin\EmployeesController;
+use App\Http\Controllers\Admin\FormulationController;
 use App\Http\Controllers\Admin\FunctionMaterialController;
 use App\Http\Controllers\Admin\RawMaterialDetailController;
 
@@ -235,23 +236,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/{id}/check', 'check')->name('request-samples.check')->middleware('permission:check request sample');
         Route::put('/{id}/update-status', 'updateStatus')->name('request-samples.update-status')->middleware('permission:update status request sample');
     });
+    #formulation
+    Route::group(['prefix' => 'rnd/formulation', 'controller' => FormulationController::class], function () {
+        Route::get('/list', 'index')->name('formulation.index')->middleware('permission:view formulation');
+        Route::get('/{request_id}/show', 'show')->name('formulation.show')->middleware('permission:show formulation');
+        Route::get('/{request_id}/create', 'create')->name('formulation.create')->middleware('permission:create formulation');
+    });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-     # Detail Material
+    # Detail Material
     Route::group(['prefix' => 'materialdetail', 'controller' => RawMaterialDetailController::class], function () {
         Route::get('/', 'index')->name('materialdetail.index')->middleware('permission:view materialdetail');
         Route::get('/create', 'create')->name('materialdetail.create')->middleware('permission:create materialdetail');

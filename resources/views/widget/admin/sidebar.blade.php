@@ -202,6 +202,14 @@
                     </li>
                 @endcan
 
+                @can('view formulation')
+                    <li>
+                        <a class="waves-effect {{ isActive($page, 'Formulation') }}" href="{{ route('formulation.index') }}">
+                            <i class="fa fa-puzzle-piece"></i><span>Formulation</span>
+                        </a>
+                    </li>
+                @endcan
+
             </ul>
         </div>
         <div class="clearfix"></div>

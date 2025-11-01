@@ -15,9 +15,7 @@ use Yajra\DataTables\Facades\DataTables;
 
 class RawMaterialDetailController extends Controller
 {
-    /**
-     * Menampilkan halaman utama manajemen detail bahan baku.
-     */
+    
     public function index(Request $request)
     {
         if ($request->ajax()) {
@@ -25,9 +23,9 @@ class RawMaterialDetailController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('supplier_name', fn ($row) => $row->supplier->name ?? '-')
-                ->addColumn('raw_material_name', fn ($row) => $row->rawMaterial->name ?? '-')
-                ->addColumn('function_name', fn ($row) => $row->functionMaterial->name ?? $row->function ?? '-')
+                ->addColumn('supplier_name', fn ($row) => $row?->supplier?->prefix . ' ' . $row?->supplier?->name ?? '-')
+                ->addColumn('raw_material_name', fn ($row) => $row?->rawMaterial?->name ?? '-')
+                ->addColumn('function_name', fn ($row) => $row?->functionMaterial?->name ?? $row->function ?? '-')
                 ->editColumn('code', function ($row) {
                     return '<a href="javascript:void(0)" class="text-primary detail-trigger" data-id="' . $row->id . '">' . $row->code . '</a>';
                 })
@@ -44,17 +42,11 @@ class RawMaterialDetailController extends Controller
         return view('pages.admin.materialdetail.index')->with('page', 'Detail Bahan Baku');
     }
 
-    /**
-     * Menampilkan halaman formulir tambah data.
-     */
     public function create()
     {
         return view('pages.admin.materialdetail.create')->with('page', 'Detail Bahan Baku');
     }
 
-    /**
-     * Menyimpan data baru ke database.
-     */
     public function store(Request $request)
     {
         $validated = $this->validateRequest($request);
@@ -81,9 +73,6 @@ class RawMaterialDetailController extends Controller
         }
     }
 
-    /**
-     * Menampilkan detail data untuk modal.
-     */
     public function show(RawMaterialDetail $materialdetail)
     {
         $materialdetail->load(['supplier', 'rawMaterial', 'functionMaterial', 'files']);
@@ -91,18 +80,12 @@ class RawMaterialDetailController extends Controller
     }
 
 
-    /**
-     * Menampilkan halaman formulir edit data.
-     */
     public function edit(RawMaterialDetail $materialdetail)
     {
         $materialdetail->load(['supplier', 'rawMaterial', 'functionMaterial', 'files']);
         return view('pages.admin.materialdetail.edit', compact('materialdetail'))->with('page', 'Detail Bahan Baku');
     }
 
-    /**
-     * Memperbarui data di database.
-     */
     public function update(Request $request, RawMaterialDetail $materialdetail)
     {
         $validated = $this->validateRequest($request, $materialdetail->id);
@@ -129,9 +112,6 @@ class RawMaterialDetailController extends Controller
         }
     }
 
-    /**
-     * Menghapus data dari database.
-     */
     public function destroy(RawMaterialDetail $materialdetail)
     {
         try {
@@ -149,9 +129,6 @@ class RawMaterialDetailController extends Controller
         }
     }
 
-    /**
-     * Validasi request untuk store dan update.
-     */
     private function validateRequest(Request $request, $id = null)
     {
         $rules = [
@@ -177,19 +154,16 @@ class RawMaterialDetailController extends Controller
         return $request->validate($rules);
     }
 
-    /**
-     * Helper untuk mengunggah file.
-     */
     private function uploadFiles(Request $request, RawMaterialDetail $materialDetail)
     {
         $fileTypes = [
             'file_msds' => 'MSDS',
-            'file_halal' => 'Sertifikat Halal'
+            'file_halal' => 'Sertifikat Halal',
+            'file_spesifikasi' => 'Spesifikasi'
         ];
 
         foreach ($fileTypes as $inputName => $typeName) {
             if ($request->hasFile($inputName)) {
-                // Hapus file lama jika ada
                 $oldFile = $materialDetail->files()->where('type', $typeName)->first();
                 if ($oldFile) {
                     Storage::disk('public')->delete($oldFile->file_path);
@@ -221,12 +195,19 @@ class RawMaterialDetailController extends Controller
     public function searchSuppliers(Request $request)
     {
         $term = $request->input('term', '');
-        $suppliers = Supplier::where('name', 'LIKE', '%' . $term . '%')
-            ->orWhere('code', 'LIKE', '%' . $term . '%')
-            ->select('id', 'name as text')
-            ->limit(20)->get();
+
+        $suppliers = Supplier::where(function ($query) use ($term) {
+                $query->where('name', 'LIKE', '%' . $term . '%')
+                    ->orWhere('code', 'LIKE', '%' . $term . '%')
+                    ->orWhere('prefix', 'LIKE', '%' . $term . '%');
+            })
+            ->select('id', DB::raw("CONCAT(COALESCE(prefix, ''), ' ', name) as text"))
+            ->limit(20)
+            ->get();
+
         return response()->json(['results' => $suppliers]);
     }
+
 
     public function searchRawMaterials(Request $request)
     {

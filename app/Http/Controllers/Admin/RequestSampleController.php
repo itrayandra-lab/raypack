@@ -368,9 +368,11 @@ class RequestSampleController extends Controller
     public function updateStatus(Request $request, $id) {
         $request->validate([
             'status'   => 'required',
-            'note_rnd' => 'nullable|string'
+            'note_rnd' => 'nullable|string',
+            'updated_by' => 'nullable'
         ]);
         $requestSample = RequestSample::findOrFail($id);
+        $request['updated_by'] = Auth::id();
         $requestSample->update($request->all());
         return response()->json([
             'status' => true,

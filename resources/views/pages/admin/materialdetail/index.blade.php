@@ -21,7 +21,7 @@
                         <tr>
                             <th>No</th>
                             <th>Kode</th>
-                            <th>Nama Pemasok</th>
+                            <th>Nama Supplier</th>
                             <th>Nama Bahan Baku</th>
                             <th>Fungsi</th>
                             <th>Aksi</th>
@@ -43,7 +43,7 @@
             <div class="modal-body">
                 <table class="table table-bordered">
                     <tr><th width="30%">Kode</th><td id="detail_code"></td></tr>
-                    <tr><th>Nama Pemasok</th><td id="detail_supplier"></td></tr>
+                    <tr><th>Nama Supplier</th><td id="detail_supplier"></td></tr>
                     <tr><th>Tipe</th><td id="detail_type"></td></tr>
                     <tr><th>Nama Bahan Baku</th><td id="detail_raw_material"></td></tr>
                     <tr><th>Fungsi Bahan Baku</th><td id="detail_function"></td></tr>
@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
             $('#detail_type').text(data.type == 1 ? 'Detail Material' : 'Antara');
             $('#detail_raw_material').text(data.raw_material ? data.raw_material.name : '-');
             $('#detail_function').text(data.function_material ? data.function_material.name : (data.function || '-'));
-            $('#detail_is_halal').html(data.is_halal ? '<span class="label label-success">HALAL</span>' : '<span class="label label-danger">TIDAK HALAL</span>');
+            $('#detail_is_halal').html(data.is_halal ? '<span class="label label-success">HALAL</span>' : '<span class="label label-danger">Belum</span>');
             $('#detail_stock_type').text(data.stock_type || '-');
             $('#detail_stock_quantity').text(data.stock_quantity || '-');
             $('#detail_manufacturer').text(data.manufacturer || '-');
