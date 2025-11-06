@@ -197,7 +197,7 @@
                 @can('listRnd request sample')
                     <li>
                         <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.listRnd') }}">
-                            <i class="fa fa-flask"></i><span>Request Sample</span>
+                            <i class="fa fa-flask"></i><span>Request Sample @if (auth()->user()->getRoleNames()->first() === 'Admin IT') RND @endif</span> 
                         </a>
                     </li>
                 @endcan
@@ -206,6 +206,14 @@
                     <li>
                         <a class="waves-effect {{ isActive($page, 'Formulation') }}" href="{{ route('formulation.index') }}">
                             <i class="fa fa-puzzle-piece"></i><span>Formulation</span>
+                        </a>
+                    </li>
+                @endcan
+
+                @can('view delivery-note')
+                    <li>
+                        <a class="waves-effect {{ isActive($page, 'Surat Jalan') }}" href="{{ route('delivery-note.index') }}">
+                            <i class="fa fa-truck"></i><span>Surat Jalan</span>
                         </a>
                     </li>
                 @endcan

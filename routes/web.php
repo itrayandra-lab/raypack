@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\RequestSampleController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\CategoryProductController;
 use App\Http\Controllers\Admin\CompaniesController;
+use App\Http\Controllers\Admin\DeliveryNoteController;
 use App\Http\Controllers\Admin\EmployeesController;
 use App\Http\Controllers\Admin\FormulationController;
 use App\Http\Controllers\Admin\FunctionMaterialController;
@@ -239,9 +240,37 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     #formulation
     Route::group(['prefix' => 'rnd/formulation', 'controller' => FormulationController::class], function () {
         Route::get('/list', 'index')->name('formulation.index')->middleware('permission:view formulation');
-        Route::get('/{request_id}/show', 'show')->name('formulation.show')->middleware('permission:show formulation');
         Route::get('/{request_id}/create', 'create')->name('formulation.create')->middleware('permission:create formulation');
+        Route::get('/checkRawMaterialDetail', 'checkRawMaterialDetail')->name('checkRawMaterialDetail');
+        Route::post('/{request_id}/store', 'store')->name('formulation.store')->middleware('permission:create formulation');
+        Route::get('/{request_id}/show', 'show')->name('formulation.show')->middleware('permission:show formulation');
+
+        #detail
+        Route::get('details/data/by-request/{request_id}', 'getDetailsData')->name('formulation.details.data.by_request'); 
+        Route::get('details/get/{detail_id}', 'getDetail')->name('formulation.details.get');
+        Route::post('details/update/{detail_id}', 'updateDetail')->name('formulation.details.update');
+        Route::delete('details/destroy/{detail_id}', 'destroyDetail')->name('formulation.details.destroy');
+        Route::post('details/get/formulation', 'getDetailFormulation')->name('formulation.details.get');
     });
+    #delivery note
+    Route::group(['prefix' => 'rnd/delivery-note', 'as' => 'delivery-note.', 'controller' => DeliveryNoteController::class], function () {
+        Route::get('/', 'index')->name('index')->middleware('permission:view delivery-note');
+        Route::get('/create', 'create')->name('create')->middleware('permission:create delivery-note');
+        Route::post('/store', 'store')->name('store')->middleware('permission:create delivery-note');
+        Route::get('/{delivery_note}/edit', 'edit')->name('edit')->middleware('permission:edit delivery-note');
+        Route::get('/{delivery_note}/show', 'show')->name('show')->middleware('permission:show delivery-note');
+        Route::put('/{delivery_note}', 'update')->name('update')->middleware('permission:edit delivery-note');
+        Route::delete('/{delivery_note}', 'destroy')->name('destroy')->middleware('permission:delete delivery-note');
+        
+        Route::get('/{delivery_note}/print', 'print')->name('print')->middleware('permission:print delivery-note');
+        Route::get('/customers/{customer}/formulations','getFormulationsByCustomer')->name('customer-formulations');
+        Route::put('/{delivery_note}/feedback/update', 'feedbackUpdate')->name('feedbackUpdate');
+    });
+
+
+
+
+    
 
     # Detail Material
     Route::group(['prefix' => 'materialdetail', 'controller' => RawMaterialDetailController::class], function () {

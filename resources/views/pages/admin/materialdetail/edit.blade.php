@@ -103,7 +103,7 @@
                                         </div>
                                         <div class="radio">
                                             <input type="radio" name="is_halal" id="is_halal_no" value="0" {{ old('is_halal', $materialdetail->is_halal) == '0' ? 'checked' : '' }}>
-                                            <label for="is_halal_no">Tidak Halal</label>
+                                            <label for="is_halal_no">Belum</label>
                                         </div>
                                     </div>
                                 </div>

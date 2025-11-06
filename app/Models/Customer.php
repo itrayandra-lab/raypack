@@ -20,4 +20,9 @@ class Customer extends Model
     {
         return $this->hasMany(BankAccount::class);
     }
+
+    public function requestSamples()
+    {
+        return $this->hasMany(RequestSample::class, 'customer_id');
+    }
 }

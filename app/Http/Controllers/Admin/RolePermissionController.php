@@ -13,7 +13,7 @@ class RolePermissionController extends Controller
     public function indexRoles(Request $request)
     {
         if ($request->ajax()) {
-            $query = Role::select(['id', 'name', 'created_at'])->orderBy('id', 'desc');
+            $query = Role::select(['id', 'name', 'created_at'])->orderBy('updated_at', 'desc');
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -42,7 +42,7 @@ class RolePermissionController extends Controller
     public function indexPermissions(Request $request)
     {
         if ($request->ajax()) {
-            $query = Permission::select(['id', 'name', 'tabel', 'created_at'])->orderBy('id', 'desc');
+            $query = Permission::select(['id', 'name', 'tabel', 'created_at'])->orderBy('updated_at', 'desc');
 
             return DataTables::of($query)
                 ->addIndexColumn()

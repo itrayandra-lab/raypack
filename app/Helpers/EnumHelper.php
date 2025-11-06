@@ -80,3 +80,20 @@ if (!function_exists('form_types')) {
     }
 }
 
+
+# === ENUM STATUS RND CHECK) ===
+if (!function_exists('rnd_checked')) {
+    function rnd_checked(): array
+    { 
+        return [
+            'pending',
+            'Cancel',
+            'Proses RND',
+            'Selesai RND',
+            'Release',
+            'Proses Stabtest',
+            'Selesai Stabtest',
+        ];
+    }
+}
+

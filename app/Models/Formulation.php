@@ -14,15 +14,9 @@ class Formulation extends Model
         'trial',
         'request_id',
         'sales_id',
-        'phase',
-        'raw_material_detail_id',
         'analyst_id',
         'formulator_id',
-        'weighing_qty',
-        'raw_material_percentage',
         'formulation_type',
-        'netto',
-        'unit',
     ];
 
     
@@ -34,11 +28,6 @@ class Formulation extends Model
     public function request(): BelongsTo
     {
         return $this->belongsTo(RequestSample::class, 'request_id');
-    }
-
-    public function rawMaterialDetail(): BelongsTo
-    {
-        return $this->belongsTo(RawMaterialDetail::class, 'raw_material_detail_id');
     }
 
     public function analyst(): BelongsTo
@@ -56,6 +45,12 @@ class Formulation extends Model
         return $this->belongsTo(Employee::class, 'sales_id');
     }
 
+    public function details()
+    {
+        return $this->hasMany(FormulationDetail::class, 'formulations_id');
+    }
+
+
 
     public static function generateCode($companyId, $trial)
     {
@@ -68,7 +63,7 @@ class Formulation extends Model
         $companyCode = strtoupper($company->company_code ?? 'MYK');
 
         $lastFormulation = self::where('company_id', $companyId)
-            ->orderBy('id', 'desc')
+            ->orderBy('updated_at', 'desc')
             ->first();
 
         if ($lastFormulation) {
