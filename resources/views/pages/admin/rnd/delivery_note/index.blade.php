@@ -11,8 +11,8 @@
             </div>
             <div class="panel-body">
                 <div class="panel-action">
-                    @can('create delivery-note')
-                        <a href="{{ route('delivery-note.create') }}" class="btn btn-success btn-sm" id="add-data">
+                    @can('create delivery-note-rnd')
+                        <a href="{{ route('rnd-delivery-note.create') }}" class="btn btn-success btn-sm" id="add-data">
                             <i class="fa fa-plus"></i> <span>Tambah Data</span>
                         </a>
                     @endcan
@@ -25,8 +25,8 @@
                             <th>Delivery Number</th>
                             <th>Customer</th>
                             <th>Tanggal</th>
-                            <th>Status</th>
                             <th>Feedback</th>
+                            <th>Notifikasi</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -45,7 +45,7 @@
         const table = $('#table-list').DataTable({
             processing: true,
             serverSide: true,
-            ajax: '{{ route('delivery-note.index') }}',
+            ajax: '{{ route('rnd-delivery-note.index') }}',
             columns: [
                 {
                     data: 'DT_RowIndex',
@@ -67,12 +67,14 @@
                     name: 'date'
                 },
                 {
-                    data: 'status',
-                    name: 'status'
-                },
-                {
                     data: 'feedback',
                     name: 'feedback'
+                },
+                {
+                    data: 'notif_system',
+                    name: 'notif_system',
+                    orderable: false,
+                    searchable: true
                 },
                 {
                     data: 'action',

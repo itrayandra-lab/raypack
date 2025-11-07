@@ -17,7 +17,7 @@
 @endpush
 
 @section('content')
-<form id="deliveryNoteForm" action="{{ route('delivery-note.update', $deliveryNote->id) }}" method="POST">
+<form id="deliveryNoteForm" action="{{ route('rnd-delivery-note.update', $deliveryNote->id) }}" method="POST">
     @csrf
     @method('PUT')
     <div id="details-container" style="display:none;"></div>
@@ -170,7 +170,6 @@
         </div>
     </div>
 
-    <!-- === DAFTAR ITEM (Responsif + Edit/Delete) === -->
     <div class="row">
         <div class="col-md-12">
             <div class="panel panel-color panel-success">
@@ -188,6 +187,7 @@
                                     <th width="8%">Satuan</th>
                                     <th width="8%">Jumlah</th>
                                     <th width="20%">Deskripsi</th>
+                                    <th width="20%">Notif</th>
                                     <th width="10%">Aksi</th>
                                 </tr>
                             </thead>
@@ -204,7 +204,7 @@
         <div class="col-md-12">
             <div class="panel">
                 <div class="panel-body text-right">
-                    <a href="{{ route('delivery-note.index') }}" class="btn btn-default">Kembali</a>
+                    <button type="button" onclick="history.back()" class="btn btn-default">Kembali</button>
                     <button type="submit" id="submitFormButton" class="btn btn-primary">
                         Update Delivery Note
                     </button>
@@ -282,8 +282,7 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
+<script src="https://cdn.jsdeli.vr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
     $(document).ready(function() {
         $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } });
@@ -293,7 +292,6 @@
         let itemIndex = 0;
         const existingDetails = @json($deliveryNote->details);
 
-        // Load existing details
         existingDetails.forEach(detail => {
             const formulationName = detail.formulation?.code ?? 'Unknown';
             addItemToTable({
@@ -303,7 +301,8 @@
                 netto: detail.netto,
                 unit: detail.unit,
                 quantity: detail.quantity,
-                description: detail.description
+                description: detail.description,
+                status: detail.sample_status
             }, true);
         });
 
@@ -314,6 +313,39 @@
             if (hasUnsavedData) {
                 e.preventDefault();
                 e.returnValue = 'Data belum disimpan.';
+            }
+        });
+
+        $(document).on('click', 'a', function(e) {
+            if (hasUnsavedData) {
+                const href = $(this).attr('href');
+                const target = $(this).attr('target');
+                const dataToggle = $(this).data('bs-toggle') || $(this).data('toggle');
+
+                if (!href || href === '#' || href.startsWith('javascript:') || target === '_blank' || dataToggle) {
+                    return;
+                }
+
+                if ($(this).closest('form').length > 0 || $(this).hasClass('btn-submit')) {
+                    return;
+                }
+
+                e.preventDefault();
+                Swal.fire({
+                    title: 'Data Belum Disimpan',
+                    text: "Anda memiliki perubahan yang belum disimpan. Yakin ingin meninggalkan halaman?",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Tinggalkan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        markSaved();
+                        window.location.href = href;
+                    }
+                });
             }
         });
 
@@ -369,7 +401,7 @@
                 return Swal.fire('Lengkapi field wajib!', '', 'error');
             }
 
-            addItemToTable({ formulation_id: formulationId, formulation_name: formulationName, netto, unit, quantity, description });
+            addItemToTable({ formulation_id: formulationId, formulation_name: formulationName, netto, unit, quantity, description, status });
             resetAddForm();
         });
 
@@ -383,6 +415,19 @@
 
         function addItemToTable(item, isExisting = false) {
             const index = isExisting ? `existing_${item.id}` : itemIndex++;
+            const getStatusBadge = (status) => {
+                switch (status) {
+                    case 'reject':
+                        return '<span class="text-danger fw-semibold">Sample ditolak oleh customer</span>';
+                    case 'revision':
+                        return '<span class="text-warning fw-semibold">Sample direvisi oleh customer</span>';
+                    case 'success':
+                        return '<span class="text-success fw-semibold">Sample diterima</span>';
+                    default:
+                        return '<span class="text-muted fst-italic">Menunggu respon customer</span>';
+                }
+            };
+
             const row = `
                 <tr data-index="${index}" data-id="${item.id || ''}">
                     <td class="no">${$('#details-table-body tr').length + 1}</td>
@@ -391,6 +436,7 @@
                     <td>${item.unit}</td>
                     <td>${item.quantity}</td>
                     <td>${item.description || '-'}</td>
+                    <td>${getStatusBadge(item.status)}</td>
                     <td>
                         <button type="button" class="btn btn-xs btn-warning edit-item" title="Edit">
                             <i class="fa fa-edit"></i>
@@ -399,8 +445,11 @@
                             <i class="fa fa-trash"></i>
                         </button>
                     </td>
-                </tr>`;
+                </tr>
+            `;
+
             $('#details-table-body').append(row);
+
 
             const hidden = `
                 <input type="hidden" name="details[${index}][formulation_id]" value="${item.formulation_id}">
@@ -415,7 +464,6 @@
             if (!isExisting) markUnsaved();
         }
 
-        // EDIT ITEM
         $('#details-table-body').on('click', '.edit-item', function() {
             const $row = $(this).closest('tr');
             const index = $row.data('index');
@@ -447,7 +495,6 @@
             $row.find('td:eq(4)').text(quantity);
             $row.find('td:eq(5)').text(description || '-');
 
-            // Update hidden inputs
             $(`#details-container input[name="details[${index}][netto]"]`).val(netto);
             $(`#details-container input[name="details[${index}][unit]"]`).val(unit);
             $(`#details-container input[name="details[${index}][quantity]"]`).val(quantity);
@@ -457,7 +504,6 @@
             markUnsaved();
         });
 
-        // DELETE ITEM
         $('#details-table-body').on('click', '.delete-item', function() {
             const $row = $(this).closest('tr');
             const index = $row.data('index');
@@ -490,7 +536,7 @@
                     if (res.success) {
                         markSaved();
                         Swal.fire('Sukses!', res.message, 'success').then(() => {
-                            location.href = "/portal/rnd/delivery-note";
+                            history.back();
                         });
                     }
                 },
@@ -509,7 +555,6 @@
         $('input, select, textarea').on('change input', markUnsaved);
     });
 
-    // Shortcut
     document.addEventListener('keydown', e => {
         if (e.ctrlKey) {
             if (e.key === '+' || e.key === '=') { e.preventDefault(); $('#addItemButton').click(); }

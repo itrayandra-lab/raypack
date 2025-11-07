@@ -228,6 +228,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('/{id}', 'destroy')->name('request-samples.destroy')->middleware('permission:delete request sample');
     });
 
+    #delivery note
+    Route::group(['prefix' => 'sales/delivery-note', 'as' => 'sales-delivery-note.', 'controller' => DeliveryNoteController::class], function () {
+        Route::get('/', 'indexMarketing')->name('index')->middleware('permission:view delivery-note-sales');
+
+        Route::get('/create', 'create')->name('create')->middleware('permission:create delivery-note-sales');
+        Route::get('/{delivery_note}/edit', 'edit')->name('edit')->middleware('permission:edit delivery-note-sales');
+        Route::get('/{delivery_note}/show', 'showFeedbackSales')->name('show')->middleware('permission:show delivery-note-sales');
+    });
+
 
 
     #---------------------- Role RND ----------------------#
@@ -253,15 +262,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('details/get/formulation', 'getDetailFormulation')->name('formulation.details.get');
     });
     #delivery note
-    Route::group(['prefix' => 'rnd/delivery-note', 'as' => 'delivery-note.', 'controller' => DeliveryNoteController::class], function () {
-        Route::get('/', 'index')->name('index')->middleware('permission:view delivery-note');
-        Route::get('/create', 'create')->name('create')->middleware('permission:create delivery-note');
-        Route::post('/store', 'store')->name('store')->middleware('permission:create delivery-note');
-        Route::get('/{delivery_note}/edit', 'edit')->name('edit')->middleware('permission:edit delivery-note');
-        Route::get('/{delivery_note}/show', 'show')->name('show')->middleware('permission:show delivery-note');
-        Route::put('/{delivery_note}', 'update')->name('update')->middleware('permission:edit delivery-note');
+    Route::group(['prefix' => 'rnd/delivery-note', 'as' => 'rnd-delivery-note.', 'controller' => DeliveryNoteController::class], function () {
+        Route::get('/', 'indexRnd')->name('index')->middleware('permission:view delivery-note-rnd');
+        Route::get('/create', 'create')->name('create')->middleware('permission:create delivery-note-rnd');
+        Route::post('/store', 'store')->name('store');
+        Route::get('/{delivery_note}/edit', 'edit')->name('edit')->middleware('permission:edit delivery-note-rnd');
+        Route::get('/{delivery_note}/show', 'showFeedbackRnd')->name('show')->middleware('permission:show delivery-note-rnd');
+        Route::put('/{delivery_note}', 'update')->name('update');
+
         Route::delete('/{delivery_note}', 'destroy')->name('destroy')->middleware('permission:delete delivery-note');
-        
         Route::get('/{delivery_note}/print', 'print')->name('print')->middleware('permission:print delivery-note');
         Route::get('/customers/{customer}/formulations','getFormulationsByCustomer')->name('customer-formulations');
         Route::put('/{delivery_note}/feedback/update', 'feedbackUpdate')->name('feedbackUpdate');

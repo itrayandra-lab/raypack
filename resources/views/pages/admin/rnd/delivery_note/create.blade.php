@@ -189,7 +189,7 @@
         <div class="col-md-12">
             <div class="panel">
                 <div class="panel-body text-right">
-                    <a href="{{ route('delivery-note.index') }}" class="btn btn-default">Kembali</a>
+                    <button type="button" onclick="history.back()" class="btn btn-default">Kembali</button>
                     <button type="submit" id="submitFormButton" class="btn btn-primary">
                         Simpan Delivery Note
                     </button>
@@ -222,7 +222,6 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
 <script>
     $(document).ready(function() {
         $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } });
@@ -238,6 +237,39 @@
             if (hasUnsavedData) {
                 e.preventDefault();
                 e.returnValue = 'Data belum disimpan. Yakin ingin meninggalkan halaman?';
+            }
+        });
+
+        $(document).on('click', 'a', function(e) {
+            if (hasUnsavedData) {
+                const href = $(this).attr('href');
+                const target = $(this).attr('target');
+                const dataToggle = $(this).data('bs-toggle');
+
+                if (!href || href === '#' || href.startsWith('javascript:') || target === '_blank' || dataToggle) {
+                    return;
+                }
+
+                if ($(this).closest('form').length > 0 || $(this).hasClass('btn-submit')) {
+                    return;
+                }
+
+                e.preventDefault();
+                Swal.fire({
+                    title: 'Data Belum Disimpan',
+                    text: "Anda memiliki perubahan yang belum disimpan. Yakin ingin meninggalkan halaman?",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Tinggalkan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        markSaved();
+                        window.location.href = href;
+                    }
+                });
             }
         });
 
@@ -343,7 +375,7 @@
             $('#submitFormButton').prop('disabled', true).html('Menyimpan...');
 
             $.ajax({
-                url: '{{ route('delivery-note.store') }}',
+                url: '{{ route('rnd-delivery-note.store') }}',
                 method: 'POST',
                 data: formData,
                 processData: false,

@@ -206,7 +206,7 @@
     <div class="col-md-12">
         <div class="panel">
             <div class="panel-body text-right">
-                <a href="{{ route('delivery-note.index') }}" class="btn btn-default">Kembali</a>
+                <button type="button" onclick="history.back()" class="btn btn-default">Kembali</button>
             </div>
         </div>
     </div>

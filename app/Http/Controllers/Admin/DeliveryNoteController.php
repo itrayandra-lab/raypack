@@ -18,11 +18,18 @@ use Illuminate\Support\Facades\Log;
 
 class DeliveryNoteController extends Controller
 {
-    public function index(Request $request)
+
+    #----------------------rnd view---------------------------
+    public function indexRnd(Request $request)
     {
         if ($request->ajax()) {
-            $query = DeliveryNote::with(['customer:id,name', 'details:id,delivery_note_id,sample_status'])
-                ->select('id', 'delivery_number', 'date', 'customer_id', 'status')->orderBy('updated_at', 'desc');
+            $query = DeliveryNote::with([
+                'customer:id,name',
+                'details:id,delivery_note_id,sample_status,formulations_id', 
+                'details.formulation:id,code' 
+            ])
+            ->select('id', 'delivery_number', 'date', 'customer_id') 
+            ->orderBy('updated_at', 'desc');
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -35,51 +42,92 @@ class DeliveryNoteController extends Controller
 
                 ->addColumn('feedback', function ($row) {
                     $details = $row->details;
+                    $total = $details->count();
+                    $btnClass = 'btn-secondary'; 
 
-                    $countRevision = $details->where('sample_status', 'revision')->count();
-                    $countReject   = $details->where('sample_status', 'reject')->count();
-                    $countSuccess  = $details->where('sample_status', 'success')->count();
-                    $total         = $details->count();
+                    if ($total > 0) {
+                        $newSamples = $details->whereNull('sample_status');
+                        $revisionSamples = $details->where('sample_status', 'revision');
+                        $rejectSamples = $details->where('sample_status', 'reject');
+                        $successSamples = $details->where('sample_status', 'success');
 
-                    $btnClass = 'btn-secondary';
-                    $noteText = '';
+                        if ($revisionSamples->count() > 0 || $rejectSamples->count() > 0) {
+                            $btnClass = 'btn-danger'; 
+                        } elseif ($newSamples->count() > 0) {
+                            $btnClass = 'btn-info'; 
+                        } elseif ($successSamples->count() === $total) {
+                            $btnClass = 'btn-success';
+                        }
+                    }
+                    
+                    $showUrl = route('rnd-delivery-note.show', $row->id);
 
-                    if ($countRevision > 0 && $countReject > 0) {
-                        $btnClass = 'btn-danger';
-                        $noteText  = "<small class='text-danger d-block mt-1'>- {$countRevision} sample direvisi</small> <br>";
-                        $noteText .= "<small class='text-warning d-block'>- {$countReject} sample ditolak</small>";
-                    } elseif ($countRevision > 0) {
-                        $btnClass = 'btn-danger';
-                        $noteText = "<small class='text-danger d-block mt-1'>{$countRevision} sample direvisi</small>";
-                    } elseif ($countReject > 0) {
-                        $btnClass = 'btn-warning';
-                        $noteText = "<small class='text-warning d-block mt-1'>{$countReject} sample ditolak</small>";
-                    } elseif ($countSuccess === $total && $total > 0) {
-                        $btnClass = 'btn-success';
-                        $noteText = "<small class='text-success d-block mt-1'>Semua sample di ACC</small>";
+                    return '<a href="'.$showUrl.'" class="btn btn-sm '.$btnClass.'">
+                                Lihat Detail
+                            </a>';
+                })
+
+                ->addColumn('notif_system', function ($row) {
+                    $details = $row->details;
+                    $total = $details->count();
+                    
+                    if ($total == 0) {
+                        return '<span class="label label-default">Belum Ada Sample</span>';
                     }
 
-                    $showUrl = route('delivery-note.show', $row->id);
+                    $newSamples = $details->whereNull('sample_status');
+                    $revisionSamples = $details->where('sample_status', 'revision');
+                    $rejectSamples = $details->where('sample_status', 'reject');
+                    $successSamples = $details->where('sample_status', 'success');
 
-                    return '
-                        <div class="">
-                            <a href="'.$showUrl.'" class="btn btn-sm '.$btnClass.'">
-                                Lihat Detail Feedback
-                            </a>
-                            <br>
-                            '.$noteText.'
-                        </div>
-                    ';
+                    $summaryText = '';
+                    if ($revisionSamples->count() > 0 || $rejectSamples->count() > 0) {
+                        $summaryText = '<span class="label label-danger">Ada Feedback Customer</span>';
+                    } elseif ($newSamples->count() === $total) {
+                        $summaryText = '<span class="label label-warning">Menunggu Feedback Customer</span>';
+                    } elseif ($newSamples->count() > 0) {
+                        $summaryText = '<span class="label label-info">Sebagian Direview Customer</span>';
+                    } elseif ($successSamples->count() === $total) {
+                        $summaryText = '<span class="label label-success">Semua Sample di-ACC</span>';
+                    } else {
+                        $summaryText = '<span class="label label-primary">Semua Telah Direview</span>';
+                    }
+
+                    $noteText = ''; 
+
+                    $createTable = function($samples, $title, $textColor) {
+                        $codes = $samples->pluck('formulation.code')->filter();
+                        if ($codes->isEmpty()) {
+                            return '';
+                        }
+                        
+                        $html = "<small class='{$textColor} d-block'><b>{$title}:</b></small>";
+                        $html .= "<table class='table-borderless table-sm' style='margin-left: 10px; margin-bottom: 5px;'><tbody>"; 
+                        foreach ($codes as $code) {
+                            $html .= "<tr><td style='padding: 0 5px;'>
+                                        <small>⮑ <span class='{$textColor}'>{$code}</span></small>
+                                    </td></tr>";
+                        }
+                        $html .= "</tbody></table>";
+                        return $html;
+                    };
+
+                    $noteText .= $createTable($newSamples, 'Menunggu Feedback', 'text-info');
+                    $noteText .= $createTable($revisionSamples, 'Revisi', 'text-danger');
+                    $noteText .= $createTable($rejectSamples, 'Ditolak', 'text-danger'); 
+                    $noteText .= $createTable($successSamples, 'ACC', 'text-success');
+
+                    return $summaryText . '<div class="mt-1">' . $noteText . '</div>';
                 })
 
                 ->addColumn('action', function ($row) {
-                    $editUrl = route('delivery-note.edit', $row->id);
-                    $showUrl = route('delivery-note.show', $row->id);
-                    $printUrl = route('delivery-note.print', $row->id);
-                    $deleteUrl = route('delivery-note.destroy', $row->id);
+                    $editUrl = route('rnd-delivery-note.edit', $row->id);
+                    $showUrl = route('rnd-delivery-note.show', $row->id);
+                    $printUrl = route('rnd-delivery-note.print', $row->id);
+                    $deleteUrl = route('rnd-delivery-note.destroy', $row->id);
 
                     $editButton = '';
-                    if (auth()->user()->hasPermissionTo('edit delivery-note')) {
+                    if (auth()->user()->hasPermissionTo('edit delivery-note-rnd')) {
                         $editButton = '<a href="' . $editUrl . '" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>';
                     }
 
@@ -99,18 +147,172 @@ class DeliveryNoteController extends Controller
 
                     return '<div class="action-buttons">' . $editButton . $printButton . ' ' . $deleteButton . '</div>';
                 })
-                ->rawColumns(['action', 'feedback'])
+                ->filterColumn('date', function($query, $keyword) {
+                    $query->where('date', 'like', "%{$keyword}%");
+                })
+                
+                ->filterColumn('notif_system', function($query, $keyword) {
+                    $query->whereHas('details.formulation', function($q) use ($keyword) {
+                        $q->where('code', 'like', "%{$keyword}%");
+                    });
+                })
+
+                ->rawColumns(['action', 'feedback', 'notif_system'])
                 ->make(true);
         }
 
         return view('pages.admin.rnd.delivery_note.index')->with('page', 'Surat Jalan');
     }
 
+    #----------------------sales view---------------------------
+    public function indexMarketing(Request $request)
+    {
+        if ($request->ajax()) {
+            
+            $query = DeliveryNote::with([
+                'customer:id,name',
+                'details:id,delivery_note_id,sample_status,formulations_id', 
+                'details.formulation:id,code' 
+            ])
+            ->select('id', 'delivery_number', 'date', 'customer_id') 
+            ->orderBy('updated_at', 'desc');
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('customer_name', function ($row) {
+                    return $row->customer->name ?? 'N/A';
+                })
+                ->editColumn('date', function ($row) {
+                    return $row->date->translatedFormat('d F Y');
+                })
+                ->addColumn('feedback', function ($row) {
+                    $details = $row->details;
+                    $total = $details->count();
+                    $btnClass = 'btn-secondary'; 
+
+                    if ($total > 0) {
+                        $newSamples = $details->whereNull('sample_status');
+                        $revisionSamples = $details->where('sample_status', 'revision');
+                        $rejectSamples = $details->where('sample_status', 'reject');
+                        $successSamples = $details->where('sample_status', 'success');
+
+                        if ($revisionSamples->count() > 0 || $rejectSamples->count() > 0) {
+                            $btnClass = 'btn-danger'; 
+                        } elseif ($newSamples->count() > 0) {
+                            $btnClass = 'btn-info'; 
+                        } elseif ($successSamples->count() === $total) {
+                            $btnClass = 'btn-success';
+                        }
+                    }
+                    
+                    $showUrl = route('sales-delivery-note.show', $row->id);
+
+                    return '<a href="'.$showUrl.'" class="btn btn-sm '.$btnClass.'">
+                                Lihat Detail
+                            </a>';
+                })
+
+                ->addColumn('notif_system', function ($row) {
+                    $details = $row->details;
+                    $total = $details->count();
+                    
+                    if ($total == 0) {
+                        return '<span class="label label-default">Belum Ada Sample</span>';
+                    }
+
+                    $newSamples = $details->whereNull('sample_status');
+                    $revisionSamples = $details->where('sample_status', 'revision');
+                    $rejectSamples = $details->where('sample_status', 'reject');
+                    $successSamples = $details->where('sample_status', 'success');
+
+                    $summaryText = '';
+                    if ($revisionSamples->count() > 0 || $rejectSamples->count() > 0) {
+                        $summaryText = '<span class="label label-danger">Ada Feedback Customer</span>';
+                    } elseif ($newSamples->count() === $total) {
+                        $summaryText = '<span class="label label-warning">Menunggu Feedback Customer</span>';
+                    } elseif ($newSamples->count() > 0) {
+                        $summaryText = '<span class="label label-info">Sebagian Direview Customer</span>';
+                    } elseif ($successSamples->count() === $total) {
+                        $summaryText = '<span class="label label-success">Semua Sample di-ACC</span>';
+                    } else {
+                        $summaryText = '<span class="label label-primary">Semua Telah Direview</span>';
+                    }
+
+                    $noteText = ''; 
+
+                    $createTable = function($samples, $title, $textColor) {
+                        $codes = $samples->pluck('formulation.code')->filter();
+                        if ($codes->isEmpty()) {
+                            return '';
+                        }
+                        
+                        $html = "<small class='{$textColor} d-block'><b>{$title}:</b></small>";
+                        $html .= "<table class='table-borderless table-sm' style='margin-left: 10px; margin-bottom: 5px;'><tbody>"; 
+                        foreach ($codes as $code) {
+                            $html .= "<tr><td style='padding: 0 5px;'>
+                                        <small>⮑ <span class='{$textColor}'>{$code}</span></small>
+                                    </td></tr>";
+                        }
+                        $html .= "</tbody></table>";
+                        return $html;
+                    };
+
+                    $noteText .= $createTable($newSamples, 'Menunggu Feedback', 'text-info');
+                    $noteText .= $createTable($revisionSamples, 'Revisi', 'text-danger');
+                    $noteText .= $createTable($rejectSamples, 'Ditolak', 'text-danger'); 
+                    $noteText .= $createTable($successSamples, 'ACC', 'text-success');
+
+                    return $summaryText . '<div class="mt-1">' . $noteText . '</div>';
+                })
+
+                ->addColumn('action', function ($row) {
+                    $editUrl = route('sales-delivery-note.edit', $row->id);
+                    $printUrl = route('rnd-delivery-note.print', $row->id);
+                    $deleteUrl = route('rnd-delivery-note.destroy', $row->id);
+    
+                    $editButton = '';
+                    if (auth()->user()->hasPermissionTo('edit delivery-note-sales')) {
+                        $editButton = '<a href="' . $editUrl . '" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>';
+                    }
+    
+                    $printButton = '';
+                    if (auth()->user()->hasPermissionTo('print delivery-note')) {
+                        $printButton = '<a href="' . $printUrl . '" class="btn btn-xs btn-success" target="_blank"><i class="fa fa-print"></i></a>';
+                    }
+    
+                    $deleteButton = '';
+                    if (auth()->user()->hasPermissionTo('delete delivery-note')) {
+                        $deleteButton = '<form action="' . $deleteUrl . '" method="POST" class="delete-form d-inline">
+                                            ' . csrf_field() . '
+                                            ' . method_field('DELETE') . '
+                                            <button type="submit" class="btn btn-xs btn-danger delete-form button"><i class="fa fa-trash"></i></button>
+                                        </form>';
+                    }
+    
+                    return '<div class="action-buttons">' . $editButton . $printButton . ' ' . $deleteButton . '</div>';
+                })
+                
+                ->filterColumn('date', function($query, $keyword) {
+                    $query->where('date', 'like', "%{$keyword}%");
+                })
+                
+                ->filterColumn('notif_system', function($query, $keyword) {
+                    $query->whereHas('details.formulation', function($q) use ($keyword) {
+                        $q->where('code', 'like', "%{$keyword}%");
+                    });
+                })
+
+                ->rawColumns(['action', 'feedback', 'notif_system'])
+                ->make(true);
+        }
+
+        return view('pages.admin.marketing.delivery_note.index')->with('page', 'Surat Jalan');
+    }
 
 
     public function create()
     {
-        $page = 'Delivery Note';
+        $page = 'Add Delivery Note';
         $customers = Customer::select('id', 'name', 'address', 'prefix')->get();
         $employees = Employee::select('id', 'name')->get();
         $today = Carbon::now();
@@ -200,12 +402,23 @@ class DeliveryNoteController extends Controller
         ));
     }
 
-    public function show($id)
+    public function showFeedbackRnd($id)
     {
         $deliveryNote = DeliveryNote::with(['details.formulation', 'customer'])->findOrFail($id);
         $page = 'Show Delivery Note';
 
         return view('pages.admin.rnd.delivery_note.show', compact(
+            'page',
+            'deliveryNote',
+        ));
+    }
+
+    public function showFeedbackSales($id)
+    {
+        $deliveryNote = DeliveryNote::with(['details.formulation', 'customer'])->findOrFail($id);
+        $page = 'Show Delivery Note';
+
+        return view('pages.admin.marketing.delivery_note.show', compact(
             'page',
             'deliveryNote',
         ));
@@ -219,18 +432,21 @@ class DeliveryNoteController extends Controller
             'delivery_number' => 'required|unique:delivery_notes,delivery_number,' . $deliveryNote->id,
             'date' => 'required|date',
             'customer_id' => 'required|exists:customers,id',
-            'address' => 'required|string',
+            'address' => 'nullable|string',
+            'sender' => 'nullable|string',
             'details' => 'required|array|min:1',
             'details.*.formulation_id' => 'required|exists:formulations,id',
             'details.*.netto' => 'required|string',
             'details.*.unit' => 'required|in:GR,ML,G,KG,PCS',
             'details.*.quantity' => 'required|integer|min:1',
             'details.*.description' => 'nullable|string',
+            'details.*.id' => 'nullable|exists:delivery_note_details,id,delivery_note_id,' . $deliveryNote->id,
         ]);
 
         DB::beginTransaction();
         try {
             $deliveryNote->update([
+                'delivery_number' => $request->delivery_number,
                 'date' => $request->date,
                 'customer_id' => $request->customer_id,
                 'status' => $request->status ?? 'Delivery',
@@ -240,24 +456,33 @@ class DeliveryNoteController extends Controller
                 'delivery_code' => $request->delivery_code,
             ]);
 
-            $deliveryNote->details()->delete();
+            $incomingDetails = $request->details;
+            $incomingIds = collect($incomingDetails)
+                ->filter(fn($d) => !empty($d['id']))
+                ->pluck('id')
+                ->toArray();
 
-            $today = Carbon::now();
+            DeliveryNoteDetail::where('delivery_note_id', $deliveryNote->id)
+                ->when(!empty($incomingIds), fn($q) => $q->whereNotIn('id', $incomingIds))
+                ->delete();
 
-            foreach ($request->details as $detail) {
-                DeliveryNoteDetail::create([
-                    'delivery_note_id' => $deliveryNote->id,
+            foreach ($incomingDetails as $detail) {
+                $data = [
                     'formulations_id' => $detail['formulation_id'],
                     'netto' => $detail['netto'],
                     'unit' => $detail['unit'],
                     'quantity' => $detail['quantity'],
                     'description' => $detail['description'] ?? null,
-                    'sample_status' => null,
-                    'revision_note' => null,
-                    'rnd_checked' => null,
-                    'packaging_availability' => null,
-                    'rnd_note' => null,
-                ]);
+                ];
+
+                if (!empty($detail['id'])) {
+                    DeliveryNoteDetail::where('id', $detail['id'])
+                        ->where('delivery_note_id', $deliveryNote->id)
+                        ->update($data);
+                } else {
+                    $data['delivery_note_id'] = $deliveryNote->id;
+                    DeliveryNoteDetail::create($data);
+                }
             }
 
             DB::commit();
@@ -265,15 +490,15 @@ class DeliveryNoteController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Delivery Note berhasil diperbarui.',
-                'status' => true,
+                'redirect' => back()
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Update Delivery Note Failed', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memperbarui: ' . $e->getMessage(),
-                'status' => false,
             ], 500);
         }
     }
@@ -328,8 +553,6 @@ class DeliveryNoteController extends Controller
         ]);
     }
 
-
-    
 
     #---------------------- print -----------------------------
 
