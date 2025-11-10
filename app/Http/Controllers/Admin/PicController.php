@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Pic;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -11,7 +12,6 @@ use Yajra\DataTables\Facades\DataTables;
 
 class PicController extends Controller
 {
-    /** List PICs */
     public function index(Request $request)
     {
         if ($request->ajax()) {
@@ -21,7 +21,13 @@ class PicController extends Controller
                 ->addIndexColumn()
                 ->addColumn('name', function ($row) {
                     return $row->greeting ? $row->greeting.' '.$row->name : $row->name;
-                })  
+                })
+                ->filterColumn('name', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%")
+                        ->orWhere(DB::raw("CONCAT(greeting, ' ', name)"), 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('action', function ($row) {
                     $editBtn = auth()->user()->hasPermissionTo('edit pic')
                         ? '<button class="btn btn-xs btn-primary edit-pic"
@@ -30,7 +36,7 @@ class PicController extends Controller
                                 data-name="'.$row->name.'"
                                 data-email="'.$row->email.'">
                                 <i class="fa fa-edit"></i>
-                           </button>'
+                        </button>'
                         : '';
 
                     $deleteBtn = auth()->user()->hasPermissionTo('delete pic')
@@ -40,7 +46,7 @@ class PicController extends Controller
                                 <button type="submit" class="btn btn-xs btn-danger delete-pic">
                                     <i class="fa fa-trash"></i>
                                 </button>
-                           </form>'
+                        </form>'
                         : '';
 
                     return '<div class="action-buttons">'.$editBtn.' '.$deleteBtn.'</div>';
