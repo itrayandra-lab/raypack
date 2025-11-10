@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Pic;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
@@ -72,11 +73,16 @@ class PicController extends Controller
 
     /** Store new PIC */
     public function store(Request $request)
-    {
+    {   
         $request->validate([
             'greeting' => 'required|string|max:50',
-            'name'     => 'required|string|max:255|unique:pics,name',
-            'email'    => 'nullable|email|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('pics', 'name')->whereNull('deleted_at'),
+            ],
+            'email' => 'nullable|email|max:255',
         ]);
 
         Pic::create([
@@ -85,7 +91,10 @@ class PicController extends Controller
             'email'    => $request->email ? strtoupper(trim($request->email)) : null,
         ]);
 
-        return response()->json(['success' => true, 'message' => 'PIC created successfully']);
+        return response()->json([
+            'success' => true,
+            'message' => 'PIC created successfully'
+        ]);
     }
 
     /** Return single PIC for edit modal */
@@ -107,8 +116,13 @@ class PicController extends Controller
 
         $request->validate([
             'greeting' => 'required|string|max:50',
-            'name'     => 'required|string|max:255|unique:pics,name,'.$id,
-            'email'    => 'nullable|email|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('pics', 'name')->ignore($id)->whereNull('deleted_at'),
+            ],
+            'email' => 'nullable|email|max:255',
         ]);
 
         $pic->update([
@@ -117,7 +131,10 @@ class PicController extends Controller
             'email'    => $request->email ? strtoupper(trim($request->email)) : null,
         ]);
 
-        return response()->json(['success' => true, 'message' => 'PIC updated successfully']);
+        return response()->json([
+            'success' => true,
+            'message' => 'PIC updated successfully'
+        ]);
     }
 
     /** Delete PIC */
