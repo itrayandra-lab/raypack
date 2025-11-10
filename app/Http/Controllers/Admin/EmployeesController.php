@@ -12,11 +12,10 @@ use Yajra\DataTables\Facades\DataTables;
 
 class EmployeesController extends Controller
 {
-    /** List Employees */
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Employee::with('company')->select(['id', 'employee_id', 'name', 'divisi', 'company_code']);
+            $query = Employee::with('company')->select(['id', 'employee_id', 'name', 'divisi', 'company_code', 'phone', 'email']);
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -30,7 +29,9 @@ class EmployeesController extends Controller
                                 data-employee_id="'.$row->employee_id.'"
                                 data-name="'.$row->name.'"
                                 data-divisi="'.$row->divisi.'"
-                                data-company_code="'.$row->company_code.'">
+                                data-company_code="'.$row->company_code.'"
+                                data-phone="'.$row->phone.'"
+                                data-email="'.$row->email.'">
                                 <i class="fa fa-edit"></i>
                            </button>'
                         : '';
@@ -57,7 +58,6 @@ class EmployeesController extends Controller
         ]);
     }
 
-    /** Autocomplete for company_code */
     public function autocompleteCompany(Request $request)
     {
         $term = strtoupper(trim($request->input('term')));
@@ -74,7 +74,6 @@ class EmployeesController extends Controller
         return response()->json($companies);
     }
 
-    /** Store new Employee */
     public function store(Request $request)
     {
         $request->validate([
@@ -82,6 +81,8 @@ class EmployeesController extends Controller
             'name' => 'required|string|max:255',
             'divisi' => 'nullable|string|max:100',
             'company_code' => 'nullable|exists:companies,company_code',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:255',
         ]);
 
         Employee::create([
@@ -89,12 +90,13 @@ class EmployeesController extends Controller
             'name' => ucwords(trim($request->name)),
             'divisi' => $request->divisi ? ucwords(trim($request->divisi)) : null,
             'company_code' => $request->company_code ? strtoupper(trim($request->company_code)) : null,
+            'phone' => $request->phone ? trim($request->phone) : null,
+            'email' => $request->email ? strtolower(trim($request->email)) : null,
         ]);
 
         return response()->json(['success' => true, 'message' => 'Karyawan berhasil ditambahkan']);
     }
 
-    /** Return single Employee for edit modal */
     public function edit($id)
     {
         $employee = Employee::findOrFail($id);
@@ -104,10 +106,11 @@ class EmployeesController extends Controller
             'name' => $employee->name,
             'divisi' => $employee->divisi,
             'company_code' => $employee->company_code,
+            'phone' => $employee->phone,
+            'email' => $employee->email,
         ]);
     }
 
-    /** Update Employee */
     public function update(Request $request, $id)
     {
         $employee = Employee::findOrFail($id);
@@ -117,6 +120,8 @@ class EmployeesController extends Controller
             'name' => 'required|string|max:255',
             'divisi' => 'nullable|string|max:100',
             'company_code' => 'nullable|exists:companies,company_code',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:255',
         ]);
 
         $employee->update([
@@ -124,12 +129,13 @@ class EmployeesController extends Controller
             'name' => ucwords(trim($request->name)),
             'divisi' => $request->divisi ? ucwords(trim($request->divisi)) : null,
             'company_code' => $request->company_code ? strtoupper(trim($request->company_code)) : null,
+            'phone' => $request->phone ? trim($request->phone) : null,
+            'email' => $request->email ? strtolower(trim($request->email)) : null,
         ]);
 
         return response()->json(['success' => true, 'message' => 'Karyawan berhasil diperbarui']);
     }
 
-    /** Delete Employee */
     public function destroy($id)
     {
         $employee = Employee::findOrFail($id);
@@ -138,7 +144,6 @@ class EmployeesController extends Controller
         return response()->json(['success' => true, 'message' => 'Karyawan berhasil dihapus']);
     }
 
-    /** Import from Excel */
     public function import(Request $request)
     {
         $request->validate(['file' => 'required|mimes:xlsx,xls|max:2048']);
@@ -147,7 +152,7 @@ class EmployeesController extends Controller
             $file = $request->file('file');
             $spreadsheet = IOFactory::load($file->getPathname());
             $rows = $spreadsheet->getActiveSheet()->toArray();
-            unset($rows[0]); 
+            unset($rows[0]);
 
             $imported = 0;
             $skipped = 0;
@@ -166,6 +171,20 @@ class EmployeesController extends Controller
                 $name = ucwords(trim($row[1]));
                 $divisi = !empty($row[2]) ? ucwords(trim($row[2])) : null;
                 $companyCode = !empty($row[3]) ? strtoupper(trim($row[3])) : null;
+                $phone = !empty($row[4]) ? trim($row[4]) : null;
+                $email = !empty($row[5]) ? strtolower(trim($row[5])) : null;
+
+                if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $errors[] = "Baris $line: email '$email' tidak valid";
+                    $skipped++;
+                    continue;
+                }
+
+                if ($phone && strlen($phone) > 20) {
+                    $errors[] = "Baris $line: nomor HP terlalu panjang";
+                    $skipped++;
+                    continue;
+                }
 
                 if ($companyCode && !Companies::where('company_code', $companyCode)->exists()) {
                     $errors[] = "Baris $line: company_code '$companyCode' tidak ditemukan";
@@ -184,6 +203,8 @@ class EmployeesController extends Controller
                     'name' => $name,
                     'divisi' => $divisi,
                     'company_code' => $companyCode,
+                    'phone' => $phone,
+                    'email' => $email,
                 ]);
 
                 $imported++;

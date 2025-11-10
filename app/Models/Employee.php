@@ -7,7 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class Employee extends Model
 {
     protected $table = 'employees';
-    protected $fillable = ['employee_id', 'name', 'divisi', 'company_code', 'user_id'];
+    protected $fillable = [
+        'employee_id',
+        'name',
+        'divisi',
+        'company_code',
+        'phone',
+        'email',
+        'user_id',
+    ];
 
     public function company()
     {

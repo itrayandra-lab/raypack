@@ -32,6 +32,8 @@
                                 <th>Name</th>
                                 <th>Divisi</th>
                                 <th>Company</th>
+                                <th>Phone</th>
+                                <th>Email</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
@@ -44,7 +46,6 @@
     </div>
 </div>
 
-{{-- Create Modal --}}
 <div class="modal fade" id="createEmployeeModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -87,6 +88,22 @@
                             </div>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Phone</label>
+                                <input type="text" name="phone" id="create_phone" class="form-control"
+                                       placeholder="e.g. 081234567890" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" name="email" id="create_email" class="form-control"
+                                       placeholder="e.g. employee@company.com" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
@@ -99,7 +116,6 @@
     </div>
 </div>
 
-{{-- Edit Modal --}}
 <div class="modal fade" id="editEmployeeModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -142,6 +158,22 @@
                             </div>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Phone</label>
+                                <input type="text" name="phone" id="edit_phone" class="form-control"
+                                       placeholder="e.g. 081234567890" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" name="email" id="edit_email" class="form-control"
+                                       placeholder="e.g. employee@company.com" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
@@ -154,7 +186,6 @@
     </div>
 </div>
 
-{{-- Import Modal --}}
 <div class="modal fade" id="importEmployeeModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -170,7 +201,9 @@
                             - <strong>Column A:</strong> Employee ID (wajib, unik)<br>
                             - <strong>Column B:</strong> Name (wajib)<br>
                             - <strong>Column C:</strong> Divisi (opsional)<br>
-                            - <strong>Column D:</strong> Company Code (opsional, harus ada di tabel companies)<br>
+                            - <strong>Column D:</strong> Company Code (opsional)<br>
+                            - <strong>Column E:</strong> Phone (opsional)<br>
+                            - <strong>Column F:</strong> Email (opsional, format email valid)<br>
                             - Baris pertama (header) akan diabaikan.
                         </p>
                     </div>
@@ -227,11 +260,12 @@ document.addEventListener('DOMContentLoaded', () => {
             { data: 'name', name: 'name' },
             { data: 'divisi', name: 'divisi', defaultContent: '<em class="text-muted">—</em>' },
             { data: 'company_code', name: 'company_code' },
+            { data: 'phone', name: 'phone', defaultContent: '<em class="text-muted">—</em>' },
+            { data: 'email', name: 'email', defaultContent: '<em class="text-muted">—</em>' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });
 
-    // --- AUTOCOMPLETE COMPANY ---
     function setupCompanyAutocomplete(inputId, statusId) {
         const input = document.getElementById(inputId);
         const status = document.getElementById(statusId);
@@ -304,7 +338,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setupCompanyAutocomplete('create_company_code', 'company-status');
     setupCompanyAutocomplete('edit_company_code', 'edit-company-status');
 
-    // --- CREATE ---
     $('#create-employee-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#create-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -328,7 +361,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // --- OPEN EDIT MODAL ---
     $(document).on('click', '.edit-employee', function () {
         const id = $(this).data('id');
         $('#edit-employee-form').attr('action', `{{ url('portal/employee') }}/${id}`);
@@ -336,10 +368,11 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#edit_name').val($(this).data('name'));
         $('#edit_divisi').val($(this).data('divisi') || '');
         $('#edit_company_code').val($(this).data('company_code') || '');
+        $('#edit_phone').val($(this).data('phone') || '');
+        $('#edit_email').val($(this).data('email') || '');
         $('#editEmployeeModal').modal('show');
     });
 
-    // --- UPDATE ---
     $('#edit-employee-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#edit-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -362,7 +395,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // --- DELETE ---
     $(document).on('click', '.delete-employee', function (e) {
         e.preventDefault();
         const form = $(this).closest('form');
@@ -381,8 +413,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     url: form.attr('action'),
                     method: 'POST',
                     data: form.serialize(),
-                    success: res => { table.ajax.reload(); Swal.fire({icon:'success', title:'Deleted!', text:res.message, timer:2000}); },
-                    error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Failed to delete!'}),
+                    success: res => {
+                        table.ajax.reload();
+                        Swal.fire({icon:'success', title:'Deleted!', text:res.message, timer:2000});
+                    },
+                    error: xhr => {
+                        Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Failed to delete!'});
+                    },
                     complete: () => btn.removeClass('btn-loading').prop('disabled', false)
                 });
             } else {
@@ -391,7 +428,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // --- IMPORT ---
     $('#import-employee-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#import-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -407,7 +443,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 Swal.fire({icon:'success', title:'Success', text:res.message, timer:3000});
                 this.reset();
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Import failed!'}),
+            error: xhr => {
+                Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Import failed!'});
+            },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
