@@ -182,7 +182,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ]
     });
 
-    // ----- AUTOCOMPLETE (duplicate name check) -----
     function setupAutocomplete(inputId, url, statusId) {
         const input = document.getElementById(inputId);
         const status = document.getElementById(statusId);
@@ -190,72 +189,110 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const box = document.createElement('div');
         box.className = 'autocomplete-suggestions';
+        Object.assign(box.style, {
+            position: 'absolute',
+            background: '#fff',
+            border: '1px solid #ddd',
+            zIndex: 1051,
+            width: '100%',
+            maxHeight: '150px',
+            overflowY: 'auto',
+            display: 'none'
+        });
+
         input.parentNode.style.position = 'relative';
         input.parentNode.appendChild(box);
 
         let focus = -1;
+        let abortCtrl;
+
+        const hide = () => {
+            box.innerHTML = '';
+            box.style.display = 'none';
+            focus = -1;
+        };
 
         input.addEventListener('input', async () => {
+            if (abortCtrl) abortCtrl.abort();
+            abortCtrl = new AbortController();
+
             const q = input.value.trim().toUpperCase();
-            box.innerHTML = ''; box.style.display = 'none'; focus = -1; status.textContent = '';
+            hide();
+            status.textContent = '';
 
             if (q.length < 2) return;
 
             try {
-                const res = await fetch(`${url}?term=${encodeURIComponent(q)}`);
+                const res = await fetch(`${url}?term=${encodeURIComponent(q)}`, {
+                    signal: abortCtrl.signal
+                });
                 const data = await res.json();
 
                 if (Array.isArray(data) && data.length) {
-                    status.textContent = 'This name already exists!';
-                    status.className = 'form-text text-danger';
+                    const isExactMatch = data.some(item => (item.value || item.name).toUpperCase() === q);
+
+                    status.textContent = isExactMatch
+                        ? 'This name already exists!'
+                        : 'This name has a similar match!';
+                    status.className = isExactMatch ? 'form-text text-danger' : 'form-text text-warning';
+
                     data.forEach(item => {
                         const div = document.createElement('div');
                         div.textContent = (item.value || item.name).toUpperCase();
+                        div.style.padding = '6px 10px';
+                        div.style.cursor = 'pointer';
+
                         div.onclick = () => {
                             input.value = div.textContent;
-                            box.innerHTML = ''; box.style.display = 'none';
+                            hide();
                             status.textContent = 'This name already exists!';
                             status.className = 'form-text text-danger';
                         };
+
                         box.appendChild(div);
                     });
+
                     box.style.display = 'block';
                 } else {
                     status.textContent = 'Name is available';
                     status.className = 'form-text text-success';
                 }
             } catch (e) {
-                console.error(e);
-                status.textContent = 'Error checking name';
-                status.className = 'form-text text-danger';
+                if (e.name !== 'AbortError') {
+                    console.error(e);
+                    status.textContent = 'Error checking name';
+                    status.className = 'form-text text-danger';
+                }
             }
         });
 
         input.addEventListener('keydown', e => {
             const items = box.querySelectorAll('div');
-            if (e.key === 'ArrowDown') { focus++; addActive(items); }
-            else if (e.key === 'ArrowUp') { focus--; addActive(items); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus].click(); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); focus++; addActive(items); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); focus--; addActive(items); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus]?.click(); }
         });
 
-        document.addEventListener('click', e => { if (e.target !== input) { box.innerHTML = ''; box.style.display = 'none'; } });
+        document.addEventListener('click', e => {
+            if (e.target !== input) hide();
+        });
 
         function addActive(items) {
             if (!items.length) return;
             items.forEach(i => i.style.background = '#fff');
             if (focus >= items.length) focus = 0;
             if (focus < 0) focus = items.length - 1;
-            items[focus].style.background = '#f0f0f0';
+            if (items[focus]) items[focus].style.background = '#f0f0f0';
         }
     }
 
     setupAutocomplete('create_name', '{{ route('pic.autocomplete') }}', 'name-status');
     setupAutocomplete('edit_name', '{{ route('pic.autocomplete') }}', 'edit-name-status');
 
-    // ----- CREATE -----
     $('#create-pic-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#create-submit-btn').addClass('btn-loading').prop('disabled', true);
+
         $.ajax({
             url: this.action,
             method: 'POST',
@@ -264,43 +301,41 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('#createPicModal').modal('hide');
                 this.reset();
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Something went wrong!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Something went wrong!' }),
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
 
-    // ----- OPEN EDIT MODAL -----
     $(document).on('click', '.edit-pic', function () {
         const id = $(this).data('id');
         $('#edit-pic-form').attr('action', `/portal/pic/${id}`);
         $('#edit_greeting').val($(this).data('greeting'));
         $('#edit_name').val($(this).data('name'));
         $('#edit_email').val($(this).data('email'));
-        $('#edit-name-status').text('This name already exists!').addClass('text-danger');
+        $('#edit-name-status').empty();
         $('#editPicModal').modal('show');
     });
 
-    // ----- UPDATE -----
     $('#edit-pic-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#edit-submit-btn').addClass('btn-loading').prop('disabled', true);
+
         $.ajax({
             url: this.action,
             method: 'POST',
-            data: $(this).serialize(),
+            data: $(this).serialize() + '&_method=PUT',
             success: res => {
                 $('#editPicModal').modal('hide');
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Something went wrong!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Something went wrong!' }),
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
 
-    // ----- DELETE -----
     $(document).on('click', '.delete-pic', function (e) {
         e.preventDefault();
         const form = $(this).closest('form');
@@ -320,9 +355,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 $.ajax({
                     url: form.attr('action'),
                     method: 'POST',
-                    data: form.serialize(),
-                    success: res => { table.ajax.reload(); Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000}); },
-                    error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Something went wrong!'}),
+                    data: form.serialize() + '&_method=DELETE',
+                    success: res => {
+                        table.ajax.reload();
+                        Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
+                    },
+                    error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Something went wrong!' }),
                     complete: () => btn.removeClass('btn-loading').prop('disabled', false)
                 });
             } else {
@@ -331,10 +369,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // ----- IMPORT -----
     $('#import-pic-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#import-submit-btn').addClass('btn-loading').prop('disabled', true);
+
         $.ajax({
             url: this.action,
             method: 'POST',
@@ -343,11 +381,11 @@ document.addEventListener('DOMContentLoaded', () => {
             processData: false,
             success: res => {
                 $('#importPicModal').modal('hide');
-                table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
                 this.reset();
+                table.ajax.reload();
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Import failed!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Import failed!' }),
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });

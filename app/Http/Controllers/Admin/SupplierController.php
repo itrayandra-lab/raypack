@@ -195,20 +195,20 @@ class SupplierController extends Controller
             $errors = [];
 
             foreach ($rows as $index => $row) {
-                $rowNumber = $index + 2; 
+                $rowNumber = $index + 2;
 
                 if (empty(array_filter($row, fn($cell) => trim($cell) !== ''))) {
                     continue;
                 }
 
-                $supplierType = strtolower(trim($row[0] ?? ''));
-                $prefix       = trim($row[1] ?? '');
-                $name         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[2] ?? '')));
-                $type         = strtolower(trim($row[3] ?? 'external'));
-                $code         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[4] ?? '')));
+                $supplierType = strtolower(trim($row[1] ?? ''));
+                $prefix       = trim($row[2] ?? '');
+                $name         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[3] ?? '')));
+                $type         = strtolower(trim($row[4] ?? 'external'));
                 $phone        = trim(preg_replace('/\s+/', ' ', $row[5] ?? ''));
                 $email        = trim(strtolower($row[6] ?? ''));
                 $address      = trim($row[7] ?? '');
+                $code         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[8] ?? '')));
 
                 if (empty($supplierType) || empty($name) || empty($code)) {
                     $errors[] = "Baris $rowNumber: Kolom Supplier Type, Name, dan Code wajib diisi.";
@@ -225,10 +225,12 @@ class SupplierController extends Controller
 
                 $validTypes = ['internal', 'external'];
                 if (!in_array($type, $validTypes)) {
-                    $type = 'external'; 
+                    $type = 'external';
                 }
 
                 $email = !empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
+
+                $phone = !empty($phone) ? substr($phone, 0, 20) : null;
 
                 if (Supplier::where('code', $code)->exists()) {
                     $errors[] = "Baris $rowNumber: Code '$code' sudah ada.";
@@ -247,7 +249,7 @@ class SupplierController extends Controller
                     'name'          => $name,
                     'type'          => $type,
                     'code'          => $code,
-                    'phone'         => !empty($phone) ? $phone : null,
+                    'phone'         => $phone,
                     'email'         => $email,
                     'address'       => !empty($address) ? $address : null,
                     'created_at'    => now(),
@@ -265,7 +267,7 @@ class SupplierController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => $message,
-                'errors'  => $errors ?? [],
+                'errors'  => $errors,
             ]);
 
         } catch (\Exception $e) {
