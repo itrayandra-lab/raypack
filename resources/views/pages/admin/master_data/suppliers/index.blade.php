@@ -141,20 +141,27 @@
                         <label for="file">Pilih File Excel</label>
                         <input type="file" name="file" id="file" class="form-control" accept=".xlsx,.xls" required>
                         <small class="text-muted">Maksimal 2MB, format .xlsx atau .xls</small>
+                    </div>
 
-                        <div class="mt-3 p-3 border rounded bg-light">
-                            <p class="mb-2"><strong>Urutan Kolom di Excel (wajib sesuai):</strong></p>
-                            <ol class="mb-0 pl-4">
-                                <li><strong>Kolom A:</strong> <code>Supplier Type</code> → <code>raw_material</code>, <code>packaging</code>, atau <code>both</code> <strong>(wajib)</strong></li>
-                                <li><strong>Kolom B:</strong> <code>Prefix</code> → Contoh: PT, CV, UD, Bu, dll (opsional)</li>
-                                <li><strong>Kolom C:</strong> <code>Nama</code> → Nama lengkap supplier <strong>(wajib, unik)</strong></li>
-                                <li><strong>Kolom D:</strong> <code>Type</code> → <code>internal</code> atau <code>external</code> (default: external)</li>
-                                <li><strong class="text-primary">Kolom E: <code>Code</code> → Kode unik supplier (contoh: S001) <strong>(wajib, unik)</strong></strong></li>
-                                <li><strong>Kolom F:</strong> <code>Telepon</code> → Nomor telepon (opsional)</li>
-                                <li><strong>Kolom G:</strong> <code>Email</code> → Alamat email (opsional, format valid)</li>
-                                <li><strong>Kolom H:</strong> <code>Alamat</code> → Alamat lengkap (opsional)</li>
-                            </ol>
-                        </div>
+                    <div class="mt-3 p-3 border rounded bg-light">
+                        <p class="mb-2"><strong>Urutan Kolom di Excel (wajib sesuai):</strong></p>
+                        <ol class="mb-0 pl-4">
+                            <li><strong>Kolom A:</strong> <code>No Urut</code> → Nomor baris (contoh: 1, 2, 3...) <em>(akan diabaikan)</em></li>
+                            <li><strong>Kolom B:</strong> <code>Supplier Type</code> → <code>raw_material</code>, <code>packaging</code>, atau <code>both</code> <strong>(wajib)</strong></li>
+                            <li><strong>Kolom C:</strong> <code>Prefix</code> → Contoh: PT, CV, UD, Bu, dll (opsional)</li>
+                            <li><strong>Kolom D:</strong> <code>Nama</code> → Nama lengkap supplier <strong>(wajib)</strong></li>
+                            <li><strong>Kolom E:</strong> <code>Type</code> → <code>internal</code> atau <code>external</code> (default: external)</li>
+                            <li><strong>Kolom F:</strong> <code>Telepon</code> → Nomor telepon (opsional, tanda <code>+</code> dan <code>-</code> akan dihapus)</li>
+                            <li><strong>Kolom G:</strong> <code>Email</code> → Alamat email (opsional, harus valid)</li>
+                            <li><strong>Kolom H:</strong> <code>Alamat</code> → Alamat lengkap (opsional)</li>
+                            <li><strong class="text-primary">Kolom I: <code>Code</code> → Kode unik supplier (contoh: S001) <strong>(wajib)</strong></strong></li>
+                        </ol>
+                    </div>
+
+                    <div class="mt-3 text-center">
+                        <a href="{{ asset('assets/import/import supplier.xlsx') }}" class="btn btn-outline-success btn-sm" download>
+                            <i class="fa fa-download"></i> Download Template Excel
+                        </a>
                     </div>
                 </div>
 

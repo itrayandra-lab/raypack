@@ -191,6 +191,7 @@ class SupplierController extends Controller
             }
 
             $imported = 0;
+            $updated = 0;
             $skipped = 0;
             $errors = [];
 
@@ -205,7 +206,7 @@ class SupplierController extends Controller
                 $prefix       = trim($row[2] ?? '');
                 $name         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[3] ?? '')));
                 $type         = strtolower(trim($row[4] ?? 'external'));
-                $phone        = trim(preg_replace('/\s+/', ' ', $row[5] ?? ''));
+                $rawPhone     = trim(preg_replace('/\s+/', ' ', $row[5] ?? ''));
                 $email        = trim(strtolower($row[6] ?? ''));
                 $address      = trim($row[7] ?? '');
                 $code         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[8] ?? '')));
@@ -230,15 +231,45 @@ class SupplierController extends Controller
 
                 $email = !empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
 
+                $phone = !empty($rawPhone) ? preg_replace('/[+\-\s]+/', '', $rawPhone) : null;
                 $phone = !empty($phone) ? substr($phone, 0, 20) : null;
 
-                if (Supplier::where('code', $code)->exists()) {
-                    $errors[] = "Baris $rowNumber: Code '$code' sudah ada.";
-                    $skipped++;
+                $existingByCode = Supplier::where('code', $code)->first();
+                $existingByName = Supplier::where('name', $name)->first();
+
+                if ($existingByCode) {
+                    $existingByCode->update([
+                        'supplier_type' => $supplierType,
+                        'prefix'        => !empty($prefix) ? $prefix : null,
+                        'name'          => $name,
+                        'type'          => $type,
+                        'phone'         => $phone,
+                        'email'         => $email,
+                        'address'       => !empty($address) ? $address : null,
+                        'updated_at'    => now(),
+                    ]);
+                    $updated++;
                     continue;
                 }
-                if (Supplier::where('name', $name)->exists()) {
-                    $errors[] = "Baris $rowNumber: Nama '$name' sudah terdaftar.";
+
+                if ($existingByName) {
+                    $existingByName->update([
+                        'supplier_type' => $supplierType,
+                        'prefix'        => !empty($prefix) ? $prefix : null,
+                        'name'          => $name,
+                        'type'          => $type,
+                        'code'          => $code,
+                        'phone'         => $phone,
+                        'email'         => $email,
+                        'address'       => !empty($address) ? $address : null,
+                        'updated_at'    => now(),
+                    ]);
+                    $updated++;
+                    continue;
+                }
+
+                if (Supplier::where('code', $code)->exists()) {
+                    $errors[] = "Baris $rowNumber: Code '$code' sudah ada (konflik).";
                     $skipped++;
                     continue;
                 }
@@ -259,7 +290,7 @@ class SupplierController extends Controller
                 $imported++;
             }
 
-            $message = "Import selesai: {$imported} data berhasil ditambahkan.";
+            $message = "Import selesai: {$imported} ditambahkan, {$updated} diperbarui.";
             if ($skipped > 0) {
                 $message .= " {$skipped} baris dilewati.";
             }
