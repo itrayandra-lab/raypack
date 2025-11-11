@@ -138,22 +138,30 @@
                 @csrf
                 <div class="modal-body">
                     <div class="form-group">
-                        <label>Pilih File Excel</label>
-                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
-                        <p class="help-block mt-2">
-                            <strong>Keterangan:</strong><br>
-                            - File .xlsx/.xls.<br>
-                            - Kolom A: <strong>Kode</strong> (wajib, unik).<br>
-                            - Kolom B: <strong>Tipe</strong> (raw_material / packaging).<br>
-                            - Kolom C: <strong>Nama</strong> (wajib, unik).<br>
-                            - Kolom D-F: Telepon, Email, Alamat (opsional).
-                        </p>
+                        <label for="file">Pilih File Excel</label>
+                        <input type="file" name="file" id="file" class="form-control" accept=".xlsx,.xls" required>
+                        <small class="text-muted">Maksimal 2MB, format .xlsx atau .xls</small>
+
+                        <div class="mt-3 p-3 border rounded bg-light">
+                            <p class="mb-2"><strong>Urutan Kolom di Excel (wajib sesuai):</strong></p>
+                            <ol class="mb-0 pl-4">
+                                <li><strong>Kolom A:</strong> <code>Supplier Type</code> → <code>raw_material</code>, <code>packaging</code>, atau <code>both</code> <strong>(wajib)</strong></li>
+                                <li><strong>Kolom B:</strong> <code>Prefix</code> → Contoh: PT, CV, UD, Bu, dll (opsional)</li>
+                                <li><strong>Kolom C:</strong> <code>Nama</code> → Nama lengkap supplier <strong>(wajib, unik)</strong></li>
+                                <li><strong>Kolom D:</strong> <code>Type</code> → <code>internal</code> atau <code>external</code> (default: external)</li>
+                                <li><strong class="text-primary">Kolom E: <code>Code</code> → Kode unik supplier (contoh: S001) <strong>(wajib, unik)</strong></strong></li>
+                                <li><strong>Kolom F:</strong> <code>Telepon</code> → Nomor telepon (opsional)</li>
+                                <li><strong>Kolom G:</strong> <code>Email</code> → Alamat email (opsional, format valid)</li>
+                                <li><strong>Kolom H:</strong> <code>Alamat</code> → Alamat lengkap (opsional)</li>
+                            </ol>
+                        </div>
                     </div>
                 </div>
+
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-primary" id="import-submit-btn">
-                        <i class="fa fa-upload"></i> Impor
+                        <i class="fa fa-upload"></i> Impor Data
                     </button>
                 </div>
             </form>
@@ -161,7 +169,6 @@
     </div>
 </div>
 @endsection
-
 
 
 @push('scripts')
@@ -172,10 +179,10 @@ document.addEventListener('DOMContentLoaded', function () {
         serverSide: true,
         ajax: '{{ route('supplier.index') }}',
         columns: [
-            { data: 'DT_RowIndex',   name: 'DT_RowIndex',   orderable: false, searchable: false },
-            { data: 'code',          name: 'code' },
-            { data: 'name',          name: 'name' },
-            { data: 'action',        name: 'action',        orderable: false, searchable: false }
+            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'code', name: 'code' },
+            { data: 'name', name: 'name' },
+            { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });
 
@@ -187,26 +194,55 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = document.createElement('div');
         box.className = 'autocomplete-suggestions';
         Object.assign(box.style, {
-            position: 'absolute', background: '#fff', border: '1px solid #ddd',
-            zIndex: 1051, width: '100%', maxHeight: '150px', overflowY: 'auto', display: 'none'
+            position: 'absolute',
+            background: '#fff',
+            border: '1px solid #ddd',
+            zIndex: 1051,
+            width: '100%',
+            maxHeight: '150px',
+            overflowY: 'auto',
+            display: 'none'
         });
         input.parentNode.appendChild(box);
         let focus = -1;
+        let abortCtrl;
 
-        const hide = () => { box.innerHTML = ''; box.style.display = 'none'; focus = -1; };
+        const hide = () => {
+            box.innerHTML = '';
+            box.style.display = 'none';
+            focus = -1;
+        };
 
         input.addEventListener('input', async () => {
             const q = input.value.trim().toUpperCase();
+
+            if (abortCtrl) {
+                abortCtrl.abort();
+            }
+            abortCtrl = new AbortController();
+
             hide();
-            if (q.length < 2) return;
+            if (q.length < 2) {
+                status.textContent = '';
+                return;
+            }
 
             try {
-                const res = await fetch(`${url}?term=${encodeURIComponent(q)}`);
+                const res = await fetch(`${url}?term=${encodeURIComponent(q)}`, {
+                    signal: abortCtrl.signal
+                });
                 const data = await res.json();
 
                 if (data.length) {
-                    status.textContent = 'Nama ini sudah terdaftar!';
-                    status.className = 'form-text text-danger';
+                    const isExactMatch = data.some(it => it.value.toUpperCase() === q);
+                    if (isExactMatch) {
+                        status.textContent = 'Nama ini sudah terdaftar!';
+                        status.className = 'form-text text-danger';
+                    } else {
+                        status.textContent = 'Nama ini ada yang mirip!';
+                        status.className = 'form-text text-danger';
+                    }
+
                     data.forEach(it => {
                         const div = document.createElement('div');
                         div.textContent = it.value.toUpperCase();
@@ -226,38 +262,51 @@ document.addEventListener('DOMContentLoaded', function () {
                     status.className = 'form-text text-success';
                 }
             } catch (e) {
-                status.textContent = 'Error';
-                status.className = 'form-text text-danger';
+                if (e.name !== 'AbortError') {
+                    status.textContent = 'Error';
+                    status.className = 'form-text text-danger';
+                }
             }
         });
 
         input.addEventListener('keydown', e => {
             const items = box.getElementsByTagName('div');
-            if (e.key === 'ArrowDown') { focus = (focus + 1) % items.length; highlight(items); }
-            else if (e.key === 'ArrowUp')   { focus = (focus - 1 + items.length) % items.length; highlight(items); }
-            else if (e.key === 'Enter')     { e.preventDefault(); if (focus > -1) items[focus].click(); }
+            if (e.key === 'ArrowDown') {
+                focus = (focus + 1) % items.length;
+                highlight(items);
+            } else if (e.key === 'ArrowUp') {
+                focus = (focus - 1 + items.length) % items.length;
+                highlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (focus > -1) items[focus].click();
+            }
         });
 
-        const highlight = arr => Array.from(arr).forEach((el,i) => el.style.background = i===focus ? '#f0f0f0' : '#fff');
-        document.addEventListener('click', e => { if (e.target !== input) hide(); });
+        const highlight = arr => Array.from(arr).forEach((el, i) => el.style.background = i === focus ? '#f0f0f0' : '#fff');
+        document.addEventListener('click', e => {
+            if (e.target !== input) hide();
+        });
     }
 
     initAutocomplete('create_name', '{{ route('supplier.autocomplete') }}', 'name-status');
-    initAutocomplete('edit_name',   '{{ route('supplier.autocomplete') }}', 'edit-name-status');
+    initAutocomplete('edit_name', '{{ route('supplier.autocomplete') }}', 'edit-name-status');
 
     $('#create-supplier-form').on('submit', function (e) {
         e.preventDefault();
         const $btn = $('#create-submit-btn').prop('disabled', true).addClass('btn-loading');
         $.ajax({
-            url: this.action, method: 'POST', data: $(this).serialize(),
+            url: this.action,
+            method: 'POST',
+            data: $(this).serialize(),
             success: res => {
                 $('#createSupplierModal').modal('hide');
                 table.ajax.reload(null, false);
-                Swal.fire({icon:'success', title:'Berhasil', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 2000 });
                 this.reset();
                 $('#name-status').empty();
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Gagal!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Gagal!' }),
             complete: () => $btn.prop('disabled', false).removeClass('btn-loading')
         });
     });
@@ -283,13 +332,15 @@ document.addEventListener('DOMContentLoaded', function () {
         e.preventDefault();
         const $btn = $('#edit-submit-btn').prop('disabled', true).addClass('btn-loading');
         $.ajax({
-            url: this.action, method: 'PUT', data: $(this).serialize(),
+            url: this.action,
+            method: 'PUT',
+            data: $(this).serialize(),
             success: res => {
                 $('#editSupplierModal').modal('hide');
                 table.ajax.reload(null, false);
-                Swal.fire({icon:'success', title:'Berhasil', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 2000 });
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Gagal!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Gagal!' }),
             complete: () => $btn.prop('disabled', false).removeClass('btn-loading')
         });
     });
@@ -301,7 +352,13 @@ document.addEventListener('DOMContentLoaded', function () {
         $.get(url, data => {
             $('#show_code').text(data.code);
             $('#show_name').text((data.prefix ? data.prefix + ' ' : '') + data.name);
-            $('#show_supplier_type').text(data.supplier_type === 'raw_material' ? 'Bahan Baku' : 'Kemasan');
+            $('#show_supplier_type').text(
+                data.supplier_type === 'raw_material'
+                    ? 'Bahan Baku'
+                    : data.supplier_type === 'packaging'
+                        ? 'Kemasan'
+                        : 'Bahan Baku & Kemasan'
+            );
             $('#show_phone').text(data.phone || '-');
             $('#show_email').text(data.email || '-');
             $('#show_address').text(data.address || '-');
@@ -315,19 +372,30 @@ document.addEventListener('DOMContentLoaded', function () {
         const $btn = $(this).prop('disabled', true).addClass('btn-loading');
 
         Swal.fire({
-            title: 'Yakin?', text: 'Data tidak dapat dikembalikan!',
-            icon: 'warning', showCancelButton: true,
-            confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, hapus!', cancelButtonText: 'Batal'
+            title: 'Yakin?',
+            text: 'Data tidak dapat dikembalikan!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, hapus!',
+            cancelButtonText: 'Batal'
         }).then(res => {
             if (res.isConfirmed) {
                 $.ajax({
-                    url: $form.attr('action'), method: 'DELETE', data: $form.serialize(),
-                    success: r => { table.ajax.reload(null, false); Swal.fire({icon:'success',title:'Berhasil',text:r.message,timer:2000}); },
-                    error: x => Swal.fire({icon:'error',title:'Error',text: x.responseJSON?.message || 'Gagal'}),
+                    url: $form.attr('action'),
+                    method: 'DELETE',
+                    data: $form.serialize(),
+                    success: r => {
+                        table.ajax.reload(null, false);
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: r.message, timer: 2000 });
+                    },
+                    error: x => Swal.fire({ icon: 'error', title: 'Error', text: x.responseJSON?.message || 'Gagal' }),
                     complete: () => $btn.prop('disabled', false).removeClass('btn-loading')
                 });
-            } else $btn.prop('disabled', false).removeClass('btn-loading');
+            } else {
+                $btn.prop('disabled', false).removeClass('btn-loading');
+            }
         });
     });
 
@@ -337,15 +405,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const fd = new FormData(this);
 
         $.ajax({
-            url: this.action, method: 'POST', data: fd,
-            contentType: false, processData: false,
+            url: this.action,
+            method: 'POST',
+            data: fd,
+            contentType: false,
+            processData: false,
             success: r => {
                 $('#importSupplierModal').modal('hide');
                 table.ajax.reload(null, false);
-                Swal.fire({icon:'success',title:'Berhasil',text:r.message,timer:2000});
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: r.message, timer: 2000 });
                 this.reset();
             },
-            error: x => Swal.fire({icon:'error',title:'Error',text: x.responseJSON?.message || 'Gagal import'}),
+            error: x => Swal.fire({ icon: 'error', title: 'Error', text: x.responseJSON?.message || 'Gagal import' }),
             complete: () => $btn.prop('disabled', false).removeClass('btn-loading')
         });
     });

@@ -5,7 +5,7 @@
             <label>Prefix</label>
             <select name="prefix" class="form-control" {{ $mode === 'edit' ? 'id=edit_prefix' : '' }}>
                 <option value="">-- Pilih --</option>
-                @foreach (company_prefixes() as $prefix)
+                @foreach (greeting_prefixes() as $prefix)
                     <option value="{{ $prefix }}"
                         {{ old('prefix', $data->prefix ?? '') == $prefix ? 'selected' : '' }}>
                         {{ $prefix }}
@@ -45,6 +45,7 @@
                     {{ $mode === 'edit' ? 'id=edit_supplier_type' : '' }}>
                 <option value="raw_material">Bahan Baku</option>
                 <option value="packaging">Kemasan</option>
+                <option value="both">Kemasan & Bahan Baku</option>
             </select>
         </div>
     </div>

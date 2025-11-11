@@ -248,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await response.json();
 
                 if (Array.isArray(data) && data.length > 0) {
-                    status.textContent = 'Nama ini sudah terdaftar!';
+                    status.textContent = 'Nama ini ada yang mirip !';
                     status.className = 'form-text text-danger';
                     data.forEach(item => {
                         const div = document.createElement('div');
@@ -257,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             input.value = div.textContent;
                             suggestionBox.innerHTML = '';
                             suggestionBox.style.display = 'none';
-                            status.textContent = 'Nama ini sudah terdaftar!';
+                            status.textContent = 'Nama ini ada yang mirip !';
                             status.className = 'form-text text-danger';
                         });
                         suggestionBox.appendChild(div);
@@ -337,7 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#edit-brands-form').attr('action', `/portal/brands/${id}`);
         $('#edit_name').val($(this).data('name'));
         $('#edit_code').val($(this).data('code'));
-        $('#edit-name-status').text('Nama ini sudah terdaftar!').addClass('text-danger');
+        $('#edit-name-status').text('Nama ini ada yang mirip !').addClass('text-danger');
 
         const customerId = $(this).data('customer-id');
         $('#edit_customer_id').empty();

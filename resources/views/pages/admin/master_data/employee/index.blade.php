@@ -273,65 +273,98 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const box = document.createElement('div');
         box.className = 'autocomplete-suggestions';
+        Object.assign(box.style, {
+            position: 'absolute',
+            background: '#fff',
+            border: '1px solid #ddd',
+            zIndex: 1051,
+            width: '100%',
+            maxHeight: '150px',
+            overflowY: 'auto',
+            display: 'none'
+        });
         input.parentNode.appendChild(box);
-
         let focus = -1;
+        let abortCtrl;
+
+        const hide = () => {
+            box.innerHTML = '';
+            box.style.display = 'none';
+            focus = -1;
+        };
 
         const search = async () => {
+            if (abortCtrl) {
+                abortCtrl.abort();
+            }
+            abortCtrl = new AbortController();
+
             const q = input.value.trim();
-            box.innerHTML = ''; box.style.display = 'none'; focus = -1;
-            status.textContent = ''; status.className = 'form-text';
+            hide();
+            status.textContent = '';
+            status.className = 'form-text';
 
             if (q.length < 2) return;
 
             try {
-                const res = await fetch(`{{ route('employee.autocomplete-company') }}?term=${encodeURIComponent(q)}`);
+                const res = await fetch(`{{ route('employee.autocomplete-company') }}?term=${encodeURIComponent(q)}`, {
+                    signal: abortCtrl.signal
+                });
                 const data = await res.json();
 
                 if (data.length > 0) {
                     data.forEach(item => {
                         const div = document.createElement('div');
                         div.innerHTML = `<strong>${item.label}</strong>`;
+                        div.style.padding = '6px 10px';
+                        div.style.cursor = 'pointer';
                         div.onclick = () => {
                             input.value = item.value;
-                            box.innerHTML = ''; box.style.display = 'none';
+                            hide();
                             status.textContent = 'Company selected';
-                            status.className = 'form-text text-available';
+                            status.className = 'form-text text-success';
                         };
                         box.appendChild(div);
                     });
                     box.style.display = 'block';
                 } else {
                     status.textContent = 'Company not found';
-                    status.className = 'form-text text-taken';
+                    status.className = 'form-text text-danger';
                 }
             } catch (e) {
-                status.textContent = 'Error';
-                status.className = 'form-text text-danger';
+                if (e.name !== 'AbortError') {
+                    status.textContent = 'Error';
+                    status.className = 'form-text text-danger';
+                }
             }
         };
 
         input.addEventListener('input', search);
         input.addEventListener('focus', search);
-
         input.addEventListener('keydown', e => {
             const items = box.querySelectorAll('div');
             if (e.key === 'ArrowDown') { e.preventDefault(); focus++; addActive(items); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); focus--; addActive(items); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus].click(); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus]?.click(); }
         });
 
         document.addEventListener('click', e => {
             if (!input.contains(e.target) && !box.contains(e.target)) {
-                box.innerHTML = ''; box.style.display = 'none';
+                hide();
             }
         });
 
         function addActive(items) {
-            items.forEach(i => i.classList.remove('active'));
+            items.forEach(i => {
+                i.classList.remove('active');
+                i.style.background = '#fff';
+            });
             if (focus >= items.length) focus = 0;
             if (focus < 0) focus = items.length - 1;
-            items[focus]?.classList.add('active');
+            if (items[focus]) {
+                items[focus].classList.add('active');
+                items[focus].style.background = '#f0f0f0';
+            }
         }
     }
 
@@ -349,13 +382,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('#createEmployeeModal').modal('hide');
                 this.reset();
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
             error: xhr => {
                 const msg = xhr.responseJSON?.errors
                     ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
                     : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({icon:'error', title:'Error', html: msg});
+                Swal.fire({ icon: 'error', title: 'Error', html: msg });
             },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
@@ -370,6 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#edit_company_code').val($(this).data('company_code') || '');
         $('#edit_phone').val($(this).data('phone') || '');
         $('#edit_email').val($(this).data('email') || '');
+        $('#edit-company-status').text('');
         $('#editEmployeeModal').modal('show');
     });
 
@@ -383,13 +417,13 @@ document.addEventListener('DOMContentLoaded', () => {
             success: res => {
                 $('#editEmployeeModal').modal('hide');
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
             error: xhr => {
                 const msg = xhr.responseJSON?.errors
                     ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
                     : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({icon:'error', title:'Error', html: msg});
+                Swal.fire({ icon: 'error', title: 'Error', html: msg });
             },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
@@ -399,7 +433,6 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const form = $(this).closest('form');
         const btn = $(this).addClass('btn-loading').prop('disabled', true);
-
         Swal.fire({
             title: 'Are you sure?',
             text: 'This action cannot be undone!',
@@ -415,10 +448,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     data: form.serialize(),
                     success: res => {
                         table.ajax.reload();
-                        Swal.fire({icon:'success', title:'Deleted!', text:res.message, timer:2000});
+                        Swal.fire({ icon: 'success', title: 'Deleted!', text: res.message, timer: 2000 });
                     },
                     error: xhr => {
-                        Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Failed to delete!'});
+                        Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to delete!' });
                     },
                     complete: () => btn.removeClass('btn-loading').prop('disabled', false)
                 });
@@ -440,11 +473,11 @@ document.addEventListener('DOMContentLoaded', () => {
             success: res => {
                 $('#importEmployeeModal').modal('hide');
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:3000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 3000 });
                 this.reset();
             },
             error: xhr => {
-                Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Import failed!'});
+                Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Import failed!' });
             },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });

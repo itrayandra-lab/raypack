@@ -81,13 +81,8 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>No Percobaan</label>
-                                <select class="form-control select2" name="trial" id="trial_select">
-                                    @for ($i = 1; $i <= 10; $i++)
-                                        @php $trialPad = str_pad($i, 3, '0', STR_PAD_LEFT); @endphp
-                                        <option value="{{ $trialPad }}">{{ $trialPad }}</option>
-                                    @endfor
-                                </select>
+                                    <label>Percobaan</label>
+                                    <input type="text" id="trial_select" class="form-control" name="trial" value="" placeholder="Diisi 3 Digit Contoh : 001" required minlength="3" maxlength="3" pattern="\d{3}">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -307,7 +302,12 @@
             }
         }
         
-        trialSelect.on('change', updateFormulaCode);
+        trialSelect.on('input', function() {
+            let val = $(this).val().replace(/[^a-zA-Z0-9]/g, '');
+            val = val.slice(0, 3);
+            $(this).val(val.toUpperCase());
+            updateFormulaCode();
+        });
         updateFormulaCode();
 
 
@@ -336,6 +336,8 @@
             clearDetailForm();
             isEditMode = false;
             $('#edit_detail_id').val('');
+            $('#trial_select').val('');
+            $('#formulation_code_input').val('');
             $('#submitDetailButton').text('Simpan Bahan Baku').removeClass('btn-primary').addClass('btn-success');
             $('#cancelEditButton').hide();
             
@@ -598,11 +600,12 @@
                         $('input[name="weighing_qty"]').val(data.weighing_qty);
                         $('input[name="raw_material_percentage"]').val(data.raw_material_percentage);
                         $('input[name="jumlah_timbang"]').val(data.jumlah_timbang);
+                        $('input[name="trial"]').val(data.trial);
+                        $('input[name="code"]').val(data.code_formulation);
 
                         $('#headerDataSection input, #headerDataSection select').prop('disabled', true);
                         $('#staffDataSection select').prop('disabled', true).trigger('change');
                         $('#trial_select').prop('disabled', true).trigger('change');
-
 
                         selectFungsi.val(data.function_id).trigger('change');
 

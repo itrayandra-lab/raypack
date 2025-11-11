@@ -314,7 +314,14 @@
                             timer: 2000,
                             showConfirmButton: false
                         }).then(() => {
-                            window.location.reload();
+                            const currentUrl = window.location.href;
+
+                            if (currentUrl.includes('/portal/rnd')) {
+                                window.location.href = '/portal/rnd/request-samples/list-rnd';
+                            } else {
+                                window.location.href = '/portal/request-samples';
+                            }
+
                         });
                     },
                     error: function(xhr) {

@@ -79,7 +79,7 @@ class SupplierController extends Controller
     {
         $request->validate([
             'code' => 'required|string|max:50|unique:suppliers,code',
-            'supplier_type' => 'required|in:raw_material,packaging',
+            'supplier_type' => 'required|in:raw_material,packaging,both',
             'name' => 'required|string|max:255|unique:suppliers,name',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -121,7 +121,7 @@ class SupplierController extends Controller
 
         $request->validate([
             'code' => 'required|string|max:50|unique:suppliers,code,' . $id,
-            'supplier_type' => 'required|in:raw_material,packaging',
+            'supplier_type' => 'required|in:raw_material,packaging,both',
             'name' => 'required|string|max:255|unique:suppliers,name,' . $id,
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -174,9 +174,6 @@ class SupplierController extends Controller
         ]);
     }
 
-    /**
-     * Import suppliers from Excel.
-     */
     public function import(Request $request)
     {
         $request->validate([
@@ -189,40 +186,98 @@ class SupplierController extends Controller
             $sheet = $spreadsheet->getActiveSheet();
             $rows = $sheet->toArray();
 
-            unset($rows[0]);
+            if (!empty($rows)) {
+                unset($rows[0]);
+            }
 
-            foreach ($rows as $row) {
-                if (!empty($row[0]) && !empty($row[1]) && !empty($row[2])) {
-                    $supplier_type = in_array($row[1], ['raw_material', 'packaging']) ? $row[1] : null;
+            $imported = 0;
+            $skipped = 0;
+            $errors = [];
 
-                    $existingSupplier = Supplier::where('name', strtoupper(trim(preg_replace('/\s+/', ' ', $row[2]))))->first();
-                    if ($existingSupplier) {
-                        continue;
-                    }
+            foreach ($rows as $index => $row) {
+                $rowNumber = $index + 2; 
 
-                    if ($supplier_type) {
-                        Supplier::create([
-                            'code' => strtoupper(trim(preg_replace('/\s+/', ' ', $row[0]))),
-                            'supplier_type' => $supplier_type,
-                            'name' => strtoupper(trim(preg_replace('/\s+/', ' ', $row[2]))),
-                            'type' => 'external',
-                            'phone' => !empty($row[3]) ? trim(preg_replace('/\s+/', ' ', $row[3])) : null,
-                            'email' => !empty($row[4]) ? trim(preg_replace('/\s+/', ' ', $row[4])) : null,
-                            'address' => !empty($row[5]) ? trim(preg_replace('/\s+/', ' ', $row[5])) : null,
-                        ]);
-                    }
+                if (empty(array_filter($row, fn($cell) => trim($cell) !== ''))) {
+                    continue;
                 }
+
+                $supplierType = strtolower(trim($row[0] ?? ''));
+                $prefix       = trim($row[1] ?? '');
+                $name         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[2] ?? '')));
+                $type         = strtolower(trim($row[3] ?? 'external'));
+                $code         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[4] ?? '')));
+                $phone        = trim(preg_replace('/\s+/', ' ', $row[5] ?? ''));
+                $email        = trim(strtolower($row[6] ?? ''));
+                $address      = trim($row[7] ?? '');
+
+                if (empty($supplierType) || empty($name) || empty($code)) {
+                    $errors[] = "Baris $rowNumber: Kolom Supplier Type, Name, dan Code wajib diisi.";
+                    $skipped++;
+                    continue;
+                }
+
+                $validSupplierTypes = ['raw_material', 'packaging', 'both'];
+                if (!in_array($supplierType, $validSupplierTypes)) {
+                    $errors[] = "Baris $rowNumber: Supplier Type tidak valid (gunakan: raw_material, packaging, both).";
+                    $skipped++;
+                    continue;
+                }
+
+                $validTypes = ['internal', 'external'];
+                if (!in_array($type, $validTypes)) {
+                    $type = 'external'; 
+                }
+
+                $email = !empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
+
+                if (Supplier::where('code', $code)->exists()) {
+                    $errors[] = "Baris $rowNumber: Code '$code' sudah ada.";
+                    $skipped++;
+                    continue;
+                }
+                if (Supplier::where('name', $name)->exists()) {
+                    $errors[] = "Baris $rowNumber: Nama '$name' sudah terdaftar.";
+                    $skipped++;
+                    continue;
+                }
+
+                Supplier::create([
+                    'supplier_type' => $supplierType,
+                    'prefix'        => !empty($prefix) ? $prefix : null,
+                    'name'          => $name,
+                    'type'          => $type,
+                    'code'          => $code,
+                    'phone'         => !empty($phone) ? $phone : null,
+                    'email'         => $email,
+                    'address'       => !empty($address) ? $address : null,
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+
+                $imported++;
+            }
+
+            $message = "Import selesai: {$imported} data berhasil ditambahkan.";
+            if ($skipped > 0) {
+                $message .= " {$skipped} baris dilewati.";
             }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Data supplier berhasil diimpor',
+                'message' => $message,
+                'errors'  => $errors ?? [],
             ]);
+
         } catch (\Exception $e) {
-            Log::error('Import error: ' . $e->getMessage());
+            Log::error('Import supplier gagal', [
+                'file' => $request->file('file')->getClientOriginalName(),
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan saat mengimpor: ' . $e->getMessage(),
+                'message' => 'Gagal mengimpor: ' . $e->getMessage(),
             ], 500);
         }
     }

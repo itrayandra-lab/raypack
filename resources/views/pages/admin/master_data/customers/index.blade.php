@@ -130,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const data = await response.json();
 
                 if (Array.isArray(data) && data.length > 0) {
-                    status.textContent = 'Nama ini sudah terdaftar!';
+                    status.textContent = 'Nama ini ada yang mirip !';
                     status.className = 'form-text text-danger';
                     data.forEach(item => {
                         const div = document.createElement('div');
@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             input.value = div.textContent;
                             suggestionBox.innerHTML = '';
                             suggestionBox.style.display = 'none';
-                            status.textContent = 'Nama ini sudah terdaftar!';
+                            status.textContent = 'Nama ini ada yang mirip !';
                             status.className = 'form-text text-danger';
                         });
                         suggestionBox.appendChild(div);

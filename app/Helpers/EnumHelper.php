@@ -12,7 +12,7 @@ if (!function_exists('company_prefixes')) {
 if (!function_exists('greeting_prefixes')) {
     function greeting_prefixes(): array
     {
-        return ['PT','CV','BU','PAK','DR.','IR.','OM','TANTE','BRO'];
+        return ['PT','CV','UD','BU','PAK','DR.','IR.','OM','TANTE','BRO'];
     }
 }
 

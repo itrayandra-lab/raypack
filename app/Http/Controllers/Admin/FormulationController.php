@@ -338,6 +338,11 @@ class FormulationController extends Controller
         
         $data = [
             'id' => $detail->id,
+            'trial' => $detail->formulation->trial,
+            'code_formulation' => $detail->formulation->code,
+            'sales_id' => $detail->formulation->sales_id,
+            'analyst_id' => $detail->formulation->analyst_id,
+            'formulator_id' => $detail->formulation->formulator_id,
             'phase' => $detail->phase,
             'weighing_qty' => $detail->weighing_qty,
             'raw_material_percentage' => $detail->raw_material_percentage,

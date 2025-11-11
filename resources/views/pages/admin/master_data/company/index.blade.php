@@ -169,6 +169,7 @@
 </style>
 @endpush
 
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
@@ -184,7 +185,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ]
     });
 
-    // ----- AUTOCOMPLETE (duplicate check for name & code) -----
     function setupAutocomplete(inputId, statusId, field) {
         const input = document.getElementById(inputId);
         const status = document.getElementById(statusId);
@@ -192,74 +192,133 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const box = document.createElement('div');
         box.className = 'autocomplete-suggestions';
+        Object.assign(box.style, {
+            position: 'absolute',
+            background: '#fff',
+            border: '1px solid #ddd',
+            zIndex: 1051,
+            width: '100%',
+            maxHeight: '150px',
+            overflowY: 'auto',
+            display: 'none'
+        });
         input.parentNode.appendChild(box);
-
         let focus = -1;
+        let abortCtrl;
+
+        const hide = () => {
+            box.innerHTML = '';
+            box.style.display = 'none';
+            focus = -1;
+        };
 
         const checkDuplicate = async () => {
+            if (abortCtrl) {
+                abortCtrl.abort();
+            }
+            abortCtrl = new AbortController();
+
             const q = input.value.trim().toUpperCase();
-            box.innerHTML = ''; box.style.display = 'none'; focus = -1;
-            status.textContent = ''; status.className = 'form-text';
+            hide();
+            status.textContent = '';
+            status.className = 'form-text';
 
             if (q.length < 2) return;
 
             try {
-                const res = await fetch(`{{ route('companies.autocomplete') }}?term=${encodeURIComponent(q)}`);
+                const res = await fetch(`{{ route('companies.autocomplete') }}?term=${encodeURIComponent(q)}`, {
+                    signal: abortCtrl.signal
+                });
                 const data = await res.json();
 
+                const fieldLabel = field === 'name' ? 'Name' : 'Code';
+                const idPrefix = inputId.startsWith('create_') ? 'create' : 'edit';
+
                 if (data.length > 0) {
-                    status.textContent = `${field === 'name' ? 'Name' : 'Code'} already exists!`;
-                    status.className = 'form-text text-taken';
+                    const isExactMatch = data.some(item =>
+                        item.value.toUpperCase() === q ||
+                        item.company_code.toUpperCase() === q
+                    );
+
+                    if (isExactMatch) {
+                        status.textContent = `${fieldLabel} already exists!`;
+                        status.className = 'form-text text-taken';
+                    } else {
+                        status.textContent = `${fieldLabel} has a similar match!`;
+                        status.className = 'form-text text-warning';
+                    }
+
                     data.forEach(item => {
                         const div = document.createElement('div');
                         div.innerHTML = `<strong>${item.value}</strong> <small>(${item.company_code})</small>`;
+                        div.style.padding = '6px 10px';
+                        div.style.cursor = 'pointer';
                         div.onclick = () => {
-                            input.value = item.value;
-                            document.getElementById(field === 'name' ? 'create_company_code' : 'create_name').value = item.company_code;
-                            box.innerHTML = ''; box.style.display = 'none';
+                            document.getElementById(`${idPrefix}_name`).value = item.value;
+                            document.getElementById(`${idPrefix}_company_code`).value = item.company_code;
+                            hide();
+
+                            const nameStatus = document.getElementById(`${idPrefix}_name-status`);
+                            const codeStatus = document.getElementById(`${idPrefix}_code-status`);
+                            if (nameStatus) {
+                                nameStatus.textContent = 'Name already exists!';
+                                nameStatus.className = 'form-text text-taken';
+                            }
+                            if (codeStatus) {
+                                codeStatus.textContent = 'Code already exists!';
+                                codeStatus.className = 'form-text text-taken';
+                            }
                         };
                         box.appendChild(div);
                     });
                     box.style.display = 'block';
                 } else {
-                    status.textContent = `${field === 'name' ? 'Name' : 'Code'} is available`;
+                    status.textContent = `${fieldLabel} is available`;
                     status.className = 'form-text text-available';
                 }
             } catch (e) {
-                status.textContent = 'Error checking';
-                status.className = 'form-text text-danger';
+                if (e.name !== 'AbortError') {
+                    status.textContent = 'Error checking';
+                    status.className = 'form-text text-danger';
+                }
             }
         };
 
         input.addEventListener('input', checkDuplicate);
         input.addEventListener('focus', checkDuplicate);
-
         input.addEventListener('keydown', e => {
             const items = box.querySelectorAll('div');
             if (e.key === 'ArrowDown') { e.preventDefault(); focus++; addActive(items); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); focus--; addActive(items); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus].click(); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus]?.click(); }
         });
 
-        document.addEventListener('click', e => { if (!input.contains(e.target)) { box.innerHTML = ''; box.style.display = 'none'; } });
+        document.addEventListener('click', e => {
+            if (e.target !== input && !box.contains(e.target)) {
+                hide();
+            }
+        });
 
         function addActive(items) {
-            items.forEach(i => i.classList.remove('active'));
+            if (!items.length) return;
+            items.forEach(i => {
+                i.classList.remove('active');
+                i.style.background = '#fff';
+            });
             if (focus >= items.length) focus = 0;
             if (focus < 0) focus = items.length - 1;
-            items[focus]?.classList.add('active');
+            if (items[focus]) {
+                items[focus].classList.add('active');
+                items[focus].style.background = '#f0f0f0';
+            }
         }
     }
 
-    // Setup autocomplete untuk create
     setupAutocomplete('create_name', 'name-status', 'name');
     setupAutocomplete('create_company_code', 'code-status', 'code');
-
-    // Setup autocomplete untuk edit
     setupAutocomplete('edit_name', 'edit-name-status', 'name');
     setupAutocomplete('edit_company_code', 'edit-code-status', 'code');
 
-    // ----- CREATE -----
     $('#create-companies-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#create-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -271,28 +330,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('#createCompanyModal').modal('hide');
                 this.reset();
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
             error: xhr => {
                 const msg = xhr.responseJSON?.errors
                     ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
                     : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({icon:'error', title:'Error', html: msg});
+                Swal.fire({ icon: 'error', title: 'Error', html: msg });
             },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
 
-    // ----- OPEN EDIT MODAL -----
     $(document).on('click', '.edit-companies', function () {
         const id = $(this).data('id');
         $('#edit-companies-form').attr('action', `{{ url('portal/companies') }}/${id}`);
         $('#edit_name').val($(this).data('name'));
         $('#edit_company_code').val($(this).data('company_code'));
+        $('#edit-name-status').textContent = '';
+        $('#edit-code-status').textContent = '';
         $('#editCompanyModal').modal('show');
     });
 
-    // ----- UPDATE -----
     $('#edit-companies-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#edit-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -303,24 +362,22 @@ document.addEventListener('DOMContentLoaded', () => {
             success: res => {
                 $('#editCompanyModal').modal('hide');
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:2000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
             },
             error: xhr => {
                 const msg = xhr.responseJSON?.errors
                     ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
                     : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({icon:'error', title:'Error', html: msg});
+                Swal.fire({ icon: 'error', title: 'Error', html: msg });
             },
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
 
-    // ----- DELETE -----
     $(document).on('click', '.delete-companies', function (e) {
         e.preventDefault();
         const form = $(this).closest('form');
         const btn = $(this).addClass('btn-loading').prop('disabled', true);
-
         Swal.fire({
             title: 'Are you sure?',
             text: 'This action cannot be undone!',
@@ -334,8 +391,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     url: form.attr('action'),
                     method: 'POST',
                     data: form.serialize(),
-                    success: res => { table.ajax.reload(); Swal.fire({icon:'success', title:'Deleted!', text:res.message, timer:2000}); },
-                    error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Failed to delete!'}),
+                    success: res => {
+                        table.ajax.reload();
+                        Swal.fire({ icon: 'success', title: 'Deleted!', text: res.message, timer: 2000 });
+                    },
+                    error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to delete!' }),
                     complete: () => btn.removeClass('btn-loading').prop('disabled', false)
                 });
             } else {
@@ -344,7 +404,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // ----- IMPORT -----
     $('#import-companies-form').on('submit', function (e) {
         e.preventDefault();
         const btn = $('#import-submit-btn').addClass('btn-loading').prop('disabled', true);
@@ -357,13 +416,13 @@ document.addEventListener('DOMContentLoaded', () => {
             success: res => {
                 $('#importCompanyModal').modal('hide');
                 table.ajax.reload();
-                Swal.fire({icon:'success', title:'Success', text:res.message, timer:3000});
+                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 3000 });
                 this.reset();
             },
-            error: xhr => Swal.fire({icon:'error', title:'Error', text: xhr.responseJSON?.message || 'Import failed!'}),
+            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Import failed!' }),
             complete: () => btn.removeClass('btn-loading').prop('disabled', false)
         });
     });
 });
 </script>
-@endpush
+@endpush    
