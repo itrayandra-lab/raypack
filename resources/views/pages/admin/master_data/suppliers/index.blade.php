@@ -175,6 +175,25 @@
         </div>
     </div>
 </div>
+
+{{-- MODAL HASIL IMPORT --}}
+<div class="modal fade" id="importResultModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Hasil Import Supplier</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="import-result-content">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 
@@ -417,16 +436,61 @@ document.addEventListener('DOMContentLoaded', function () {
             data: fd,
             contentType: false,
             processData: false,
-            success: r => {
+            success: function (r) {
                 $('#importSupplierModal').modal('hide');
                 table.ajax.reload(null, false);
-                Swal.fire({ icon: 'success', title: 'Berhasil', text: r.message, timer: 2000 });
-                this.reset();
+
+                let html = `<p class="mb-3"><strong>${r.message}</strong></p>`;
+
+                if (r.updated && r.updated.length > 0) {
+                    html += `<div class="alert alert-info p-3 mb-3">
+                        <strong>Diperbarui (${r.updated.length}):</strong>
+                        <ul class="mb-0 pl-3">`;
+                    r.updated.forEach(item => {
+                        html += `<li><strong>${item.name}</strong> (Baris ${item.row}) → ${item.reason}</li>`;
+                    });
+                    html += `</ul></div>`;
+                }
+
+                if (r.skipped && r.skipped.length > 0) {
+                    html += `<div class="alert alert-warning p-3 mb-3">
+                        <strong>Dilewati (${r.skipped.length}):</strong>
+                        <ul class="mb-0 pl-3">`;
+                    r.skipped.forEach(item => {
+                        html += `<li><strong>${item.name}</strong> (Baris ${item.row}) → ${item.reason}</li>`;
+                    });
+                    html += `</ul></div>`;
+                }
+
+                if ((!r.updated || r.updated.length === 0) && (!r.skipped || r.skipped.length === 0)) {
+                    html += `<div class="alert alert-success">Semua data berhasil diproses!</div>`;
+                }
+
+                $('#import-result-content').html(html);
+                $('#importResultModal').modal('show');
             },
-            error: x => Swal.fire({ icon: 'error', title: 'Error', text: x.responseJSON?.message || 'Gagal import' }),
-            complete: () => $btn.prop('disabled', false).removeClass('btn-loading')
+            error: function (x) {
+                const msg = x.responseJSON?.message || 'Gagal mengimpor data.';
+                const errors = x.responseJSON?.errors || [];
+
+                let html = `<p class="text-danger"><strong>${msg}</strong></p>`;
+                if (errors.length > 0) {
+                    html += `<ul class="text-danger pl-3 mb-0">`;
+                    errors.forEach(err => {
+                        html += `<li>${err}</li>`;
+                    });
+                    html += `</ul>`;
+                }
+
+                $('#import-result-content').html(html);
+                $('#importResultModal').modal('show');
+            },
+            complete: function () {
+                $btn.prop('disabled', false).removeClass('btn-loading');
+            }
         });
     });
+
 
     $(document).on('hidden.bs.modal', '.modal', function () {
         $('.modal-backdrop').remove();

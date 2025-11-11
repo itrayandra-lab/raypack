@@ -194,11 +194,19 @@ class SupplierController extends Controller
             $updated = 0;
             $skipped = 0;
             $errors = [];
+            $updatedList = [];
+            $skippedList = [];
 
             foreach ($rows as $index => $row) {
                 $rowNumber = $index + 2;
 
                 if (empty(array_filter($row, fn($cell) => trim($cell) !== ''))) {
+                    $skippedList[] = [
+                        'name' => '(baris kosong)',
+                        'row' => $rowNumber,
+                        'reason' => 'Baris kosong, tidak ada data.'
+                    ];
+                    $skipped++;
                     continue;
                 }
 
@@ -211,15 +219,25 @@ class SupplierController extends Controller
                 $address      = trim($row[7] ?? '');
                 $code         = strtoupper(trim(preg_replace('/\s+/', ' ', $row[8] ?? '')));
 
+                $current = "Baris $rowNumber: $name (Code: $code)";
+
                 if (empty($supplierType) || empty($name) || empty($code)) {
-                    $errors[] = "Baris $rowNumber: Kolom Supplier Type, Name, dan Code wajib diisi.";
+                    $skippedList[] = [
+                        'name' => $name ?: '(kosong)',
+                        'row' => $rowNumber,
+                        'reason' => 'Kolom Supplier Type, Name, atau Code kosong.'
+                    ];
                     $skipped++;
                     continue;
                 }
 
                 $validSupplierTypes = ['raw_material', 'packaging', 'both'];
                 if (!in_array($supplierType, $validSupplierTypes)) {
-                    $errors[] = "Baris $rowNumber: Supplier Type tidak valid (gunakan: raw_material, packaging, both).";
+                    $skippedList[] = [
+                        'name' => $name,
+                        'row' => $rowNumber,
+                        'reason' => "Supplier Type '$supplierType' tidak valid. Gunakan: raw_material, packaging, both."
+                    ];
                     $skipped++;
                     continue;
                 }
@@ -230,7 +248,6 @@ class SupplierController extends Controller
                 }
 
                 $email = !empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
-
                 $phone = !empty($rawPhone) ? preg_replace('/[+\-\s]+/', '', $rawPhone) : null;
                 $phone = !empty($phone) ? substr($phone, 0, 20) : null;
 
@@ -248,6 +265,11 @@ class SupplierController extends Controller
                         'address'       => !empty($address) ? $address : null,
                         'updated_at'    => now(),
                     ]);
+                    $updatedList[] = [
+                        'name' => $name,
+                        'row' => $rowNumber,
+                        'reason' => 'Code sudah ada → data diperbarui.'
+                    ];
                     $updated++;
                     continue;
                 }
@@ -264,12 +286,21 @@ class SupplierController extends Controller
                         'address'       => !empty($address) ? $address : null,
                         'updated_at'    => now(),
                     ]);
+                    $updatedList[] = [
+                        'name' => $name,
+                        'row' => $rowNumber,
+                        'reason' => 'Nama sudah ada → data diperbarui (code diganti).'
+                    ];
                     $updated++;
                     continue;
                 }
 
                 if (Supplier::where('code', $code)->exists()) {
-                    $errors[] = "Baris $rowNumber: Code '$code' sudah ada (konflik).";
+                    $skippedList[] = [
+                        'name' => $name,
+                        'row' => $rowNumber,
+                        'reason' => "Code '$code' sudah digunakan oleh supplier lain."
+                    ];
                     $skipped++;
                     continue;
                 }
@@ -292,22 +323,18 @@ class SupplierController extends Controller
 
             $message = "Import selesai: {$imported} ditambahkan, {$updated} diperbarui.";
             if ($skipped > 0) {
-                $message .= " {$skipped} baris dilewati.";
+                $message .= " {$skipped} dilewati.";
             }
 
             return response()->json([
-                'success' => true,
-                'message' => $message,
-                'errors'  => $errors,
+                'success'       => true,
+                'message'       => $message,
+                'errors'        => $errors,
+                'updated'       => $updatedList,
+                'skipped'       => $skippedList,
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Import supplier gagal', [
-                'file' => $request->file('file')->getClientOriginalName(),
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengimpor: ' . $e->getMessage(),
