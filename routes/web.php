@@ -110,6 +110,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/{id}', 'update')->name('material.update')->middleware('permission:edit material');
         Route::delete('/{id}', 'destroy')->name('material.destroy')->middleware('permission:delete material');
         Route::post('/import', 'import')->name('material.import')->middleware('permission:import material');
+
+        Route::get('/view/mix/{rawMaterial}', 'mix')->name('material.mix');
+        Route::post('/mix/{id}', 'mixStore')->name('material.mix.store');
+        Route::get('/material/search', 'search')->name('material.search');
     });
 
     # Func Material

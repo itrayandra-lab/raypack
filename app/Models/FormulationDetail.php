@@ -18,6 +18,9 @@ class FormulationDetail extends Model
         'netto',
         'unit',
         'actual_weighing_qty',
+        'function_materials_id', 
+        'raw_material_id',
+        'supplier_id',
     ];
 
     
@@ -30,5 +33,20 @@ class FormulationDetail extends Model
     public function rawMaterialDetail(): BelongsTo
     {
         return $this->belongsTo(RawMaterialDetail::class, 'raw_material_detail_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function rawMaterial()
+    {
+        return $this->belongsTo(RawMaterial::class, 'raw_material_id');
+    }
+
+    public function functionMaterial()
+    {
+        return $this->belongsTo(FunctionMaterial::class, 'function_materials_id');
     }
 }

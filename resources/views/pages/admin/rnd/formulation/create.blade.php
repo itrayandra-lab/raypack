@@ -158,8 +158,8 @@
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Fungsi</label>
-                                <select class="form-control select2" name="fungsi">
-                                    <option value="">Pilih Fungsi</option>
+                                <select class="form-control select2" name="function_materials_id">
+                                    <option value="">Pilih Fungsi (Opsional)</option>
                                     @foreach ($func as $item)
                                         <option value="{{ $item->id }}">{{ $item->name }}</option>
                                     @endforeach
@@ -181,20 +181,22 @@
 
                         <div class="col-md-3">
                             <div class="form-group">
-                                <label>Supplier</label>
-                                <select class="form-control select2" name="supplier_id" disabled>
-                                    <option value="">Pilih Supplier</option>
+                                <label>Bahan Baku <span class="text-danger">*</span></label>
+                                <select class="form-control select2-remote" name="raw_material_id" style="width: 100%;" required>
+                                    <option value="">Ketik untuk mencari bahan baku...</option>
                                 </select>
                             </div>
                         </div>
+
                         <div class="col-md-3">
                             <div class="form-group">
-                                <label>Bahan Baku</label>
-                                <select class="form-control select2" name="bahan_baku_id" disabled>
-                                    <option value="">Pilih Bahan</option>
+                                <label>Supplier</label>
+                                <select class="form-control select2-remote" name="supplier_id" style="width: 100%;" disabled>
+                                    <option value="">Pilih supplier...</option>
                                 </select>
                             </div>
                         </div>
+
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Jumlah Di Timbang (gr)</label>
@@ -271,103 +273,206 @@
             width: '100%'
         });
 
-        var userSalesCode = '{{ $userSalesCode }}';
-        var orderPadded = '{{ $orderPadded }}';
-        var dateFormatted = '{{ $dateFormatted }}';
-        var trialSelect = $('#trial_select');
-        var codeInput = $('#formulation_code_input');
+        $('.select2-remote').select2({
+            placeholder: function() {
+                return $(this).attr('name') === 'raw_material_id' 
+                    ? 'Ketik untuk mencari bahan baku...' 
+                    : 'Pilih supplier...';
+            },
+            allowClear: true,
+            width: '100%',
+            ajax: {
+                url: "{{ route('checkRawMaterialDetail') }}",
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    if ($(this).attr('name') === 'raw_material_id') {
+                        return { search: params.term || '' };
+                    } else {
+                        return { raw_material_id: $('select[name="raw_material_id"]').val() };
+                    }
+                },
+                processResults: function(data) {
+                    return data;
+                }
+            }
+        });
 
-        var selectFungsi = $('select[name="fungsi"]');
-        var selectBahanBaku = $('select[name="bahan_baku_id"]');
-        var selectSupplier = $('select[name="supplier_id"]');
-
-        var inputStok = $('#stok_bahan_baku');
-        var inputHalal = $('#status_halal');
-        var inputRawMaterialDetailId = $('#raw_material_detail_id');
+        // Variabel penting
+        var $selectFungsi = $('select[name="function_materials_id"]');
+        var $selectBahanBaku = $('select[name="raw_material_id"]');
+        var $selectSupplier = $('select[name="supplier_id"]');
+        var $inputDetailId = $('#raw_material_detail_id');
+        var $inputStok = $('#stok_bahan_baku');
+        var $inputHalal = $('#status_halal');
 
         var ajaxCheckUrl = "{{ route('checkRawMaterialDetail') }}";
         var detailTable;
         var isEditMode = false;
-        
         var isLoadingEditData = false;
-        var editDataToLoad = {};
 
-        function updateFormulaCode() {
-            var selectedTrial = trialSelect.val();
-            if (selectedTrial) {
-                var newCode = `${userSalesCode}/${orderPadded}/${selectedTrial}/${dateFormatted}`;
-                codeInput.val(newCode);
-            } else {
-                codeInput.val('');
-            }
-        }
-        
-        trialSelect.on('input', function() {
-            let val = $(this).val().replace(/[^a-zA-Z0-9]/g, '');
-            val = val.slice(0, 3);
-            $(this).val(val.toUpperCase());
-            updateFormulaCode();
-        });
-        updateFormulaCode();
+        $('#details-table').on('click', '.edit-btn', function() {
+            var detailId = $(this).data('id');
+            var getUrl = "/portal/rnd/formulation/details/get/" + detailId;
 
+            $.ajax({
+                url: getUrl,
+                method: 'GET',
+                dataType: 'json',
+                success: function(response) {
+                    if (response.status !== 'success') {
+                        Swal.fire('Error', 'Gagal mengambil data detail.', 'error');
+                        return;
+                    }
 
-        function clearSelect(selectInstance, isDisabled = true) {
-            selectInstance.empty().append('<option value="">Pilih opsi</option>').val(null).trigger('change');
-            if (isDisabled) {
-                selectInstance.prop('disabled', true);
-            }
-        }
+                    var data = response.data;
+                    isEditMode = true;
+                    isLoadingEditData = true;
 
-        function clearDetailForm() {
-            $('select[name="phase"]').val('A').trigger('change');
-            selectFungsi.val(null).trigger('change');
-            clearSelect(selectBahanBaku, true);
-            clearSelect(selectSupplier, true);
-            
-            $('input[name="weighing_qty"]').val('');
-            $('input[name="raw_material_percentage"]').val('');
-            $('input[name="jumlah_timbang"]').val('0');
-            inputStok.val('');
-            inputHalal.val('');
-            inputRawMaterialDetailId.val('');
-        }
+                    // Isi field biasa
+                    $('#edit_detail_id').val(data.id);
+                    $('select[name="phase"]').val(data.phase).trigger('change');
+                    $('input[name="weighing_qty"]').val(data.weighing_qty);
+                    $('input[name="raw_material_percentage"]').val(data.raw_material_percentage);
+                    $('input[name="jumlah_timbang"]').val(data.jumlah_timbang);
+                    $('input[name="trial"]').val(data.trial);
+                    $('input[name="code"]').val(data.code_formulation);
 
-        function resetFormToCreateMode() {
-            clearDetailForm();
-            isEditMode = false;
-            $('#edit_detail_id').val('');
-            $('#trial_select').val('');
-            $('#formulation_code_input').val('');
-            $('#submitDetailButton').text('Simpan Bahan Baku').removeClass('btn-primary').addClass('btn-success');
-            $('#cancelEditButton').hide();
-            
-            $('#headerDataSection input, #headerDataSection select').prop('disabled', false);
-            $('#staffDataSection select').prop('disabled', false).trigger('change');
-            $('#trial_select').prop('disabled', false).trigger('change');
-            updateFormulaCode();
-        }
+                    // Disable header & staff
+                    $('#headerDataSection input, #headerDataSection select').prop('disabled', true);
+                    $('#staffDataSection select').prop('disabled', true).trigger('change');
+                    $('#trial_select').prop('disabled', true).trigger('change');
 
-        $('#toggleFormButton').on('click', function() {
-            var panelBody = $('#formPanelBody');
-            panelBody.slideToggle(function() {
-                var icon = $(this).is(':visible') ? 'fa-chevron-up' : 'fa-chevron-down';
-                var text = $(this).is(':visible') ? ' Sembunyikan Form' : ' Tampilkan Form';
-                $('#toggleFormButton').html('<i class="fa ' + icon + '"></i>' + text);
+                    $selectFungsi.val(data.function_id).trigger('change');
+
+                    var bahanOption = new Option(data.bahan_baku_name, data.bahan_baku_id, true, true);
+                    $selectBahanBaku.empty().append(bahanOption).trigger('change');
+
+                    $selectSupplier.prop('disabled', false);
+                    var supplierOption = new Option(data.supplier_name, data.supplier_id, true, true);
+                    $selectSupplier.empty().append(supplierOption).trigger('change');
+
+                    $.ajax({
+                        url: ajaxCheckUrl,
+                        method: 'GET',
+                        data: {
+                            raw_material_id: data.bahan_baku_id,
+                            supplier_id: data.supplier_id
+                        },
+                        success: function(res) {
+                            if (res.status === 'success') {
+                                $inputDetailId.val(res.detail.raw_material_detail_id);
+                                $inputStok.val(res.detail.stock);
+                                $inputHalal.val(res.detail.halal_status);
+                            }
+                        },
+                        complete: function() {
+                            isLoadingEditData = false;
+                        }
+                    });
+
+                    $('#submitDetailButton')
+                        .text('Update Bahan Baku')
+                        .removeClass('btn-success')
+                        .addClass('btn-primary');
+                    $('#cancelEditButton').show();
+
+                    // Scroll ke form
+                    $('html, body').animate({
+                        scrollTop: $('#formPanelBody').offset().top - 20
+                    }, 500);
+
+                    if (!$('#formPanelBody').is(':visible')) {
+                        $('#toggleFormButton').click();
+                    }
+                },
+                error: function() {
+                    Swal.fire('Error', 'Gagal mengambil data detail.', 'error');
+                }
             });
         });
 
-        function initDataTable(requestId) {
-            var dataUrl = "{{ route('formulation.details.data.by_request', ['request_id' => ':id']) }}";
-            dataUrl = dataUrl.replace(':id', requestId);
+        // === Bahan Baku berubah → load Supplier ===
+        $selectBahanBaku.on('change', function() {
+            var rawMaterialId = $(this).val();
+            $selectSupplier.empty().prop('disabled', !rawMaterialId).trigger('change');
+            $inputDetailId.val('');
+            $inputStok.val('');
+            $inputHalal.val('');
 
+            if (!rawMaterialId || isLoadingEditData) return;
+
+            $selectSupplier.select2({
+                placeholder: "Pilih supplier...",
+                allowClear: true,
+                ajax: {
+                    url: ajaxCheckUrl,
+                    dataType: 'json',
+                    data: { raw_material_id: rawMaterialId },
+                    processResults: function(data) { return data; }
+                }
+            });
+        });
+
+        // === Supplier berubah → ambil detail ===
+        $selectSupplier.on('change', function() {
+            var supplierId = $(this).val();
+            var rawMaterialId = $selectBahanBaku.val();
+
+            $inputDetailId.val('');
+            $inputStok.val('');
+            $inputHalal.val('');
+
+            if (!supplierId || !rawMaterialId || isLoadingEditData) return;
+
+            $.ajax({
+                url: ajaxCheckUrl,
+                method: 'GET',
+                data: { raw_material_id: rawMaterialId, supplier_id: supplierId },
+                success: function(res) {
+                    if (res.status === 'success') {
+                        $inputDetailId.val(res.detail.raw_material_detail_id);
+                        $inputStok.val(res.detail.stock);
+                        $inputHalal.val(res.detail.halal_status);
+                    }
+                }
+            });
+        });
+
+        // === Cancel Edit ===
+        $('#cancelEditButton').on('click', function() {
+            isEditMode = false;
+            isLoadingEditData = false;
+            $('#edit_detail_id').val('');
+            $('#submitDetailButton').text('Simpan Bahan Baku').removeClass('btn-primary').addClass('btn-success');
+            $('#cancelEditButton').hide();
+
+            $('#headerDataSection input, #headerDataSection select').prop('disabled', false);
+            $('#staffDataSection select').prop('disabled', false).trigger('change');
+            $('#trial_select').prop('disabled', false).trigger('change');
+
+            // Reset form
+            $('select[name="phase"]').val('A').trigger('change');
+            $selectFungsi.val(null).trigger('change');
+            $selectBahanBaku.empty().append('<option value="">Ketik untuk mencari bahan baku...</option>').val(null).trigger('change');
+            $selectSupplier.empty().prop('disabled', true).trigger('change');
+            $('input[name="weighing_qty"], input[name="raw_material_percentage"], input[name="jumlah_timbang"]').val('');
+            $inputStok.val('');
+            $inputHalal.val('');
+            $inputDetailId.val('');
+        });
+
+        // === Inisialisasi DataTable (pastikan ini ada) ===
+        function initDataTable(requestId) {
+            var dataUrl = "{{ route('formulation.details.data.by_request', ['request_id' => ':id']) }}".replace(':id', requestId);
             detailTable = $('#details-table').DataTable({
                 processing: true,
                 serverSide: true,
                 ajax: dataUrl,
                 columns: [
                     { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-                    { data: 'code', name: 'formulations.code' }, 
-                    { data: 'trial', name: 'formulations.trial' }, 
+                    { data: 'code', name: 'formulations.code' },
+                    { data: 'trial', name: 'formulations.trial' },
                     { data: 'phase', name: 'formulations_details.phase' },
                     { data: 'fungsi', name: 'fungsi', orderable: false, searchable: false },
                     { data: 'bahan_baku', name: 'bahan_baku', orderable: false, searchable: false },
@@ -378,314 +483,63 @@
                 ]
             });
         }
-
         initDataTable("{{ $requestSample->id }}");
 
-        selectFungsi.on('change', function() {
-            var functionId = $(this).val();
-            
-            if (!isLoadingEditData) {
-                clearSelect(selectBahanBaku);
-                clearSelect(selectSupplier);
-                inputStok.val('');
-                inputHalal.val('');
-                inputRawMaterialDetailId.val('');
-            }
-
-            if (!functionId) return;
-
-            $.ajax({
-                url: ajaxCheckUrl,
-                method: 'GET',
-                data: { function_id: functionId },
-                dataType: 'json',
-                success: function(response) {
-                    if (response.status === 'success' && response.raw_materials) {
-                        selectBahanBaku.prop('disabled', false);
-                        selectBahanBaku.empty().append('<option value="">Pilih Bahan</option>');
-                        $.each(response.raw_materials, function(index, item) {
-                            selectBahanBaku.append(new Option(item.name, item.id, false, false));
-                        });
-                        
-                        if (isLoadingEditData && editDataToLoad.bahan_baku_id) {
-                            selectBahanBaku.val(editDataToLoad.bahan_baku_id).trigger('change');
-                        } else {
-                            selectBahanBaku.trigger('change');
-                        }
-                    }
-                },
-                error: function(xhr) {
-                    Swal.fire('Error', 'Gagal memuat data bahan baku.', 'error');
-                }
-            });
-        });
-
-        selectBahanBaku.on('change', function() {
-            var bahanBakuId = $(this).val();
-            var functionId = selectFungsi.val();
-
-            if (!isLoadingEditData) {
-                clearSelect(selectSupplier);
-                inputStok.val('');
-                inputHalal.val('');
-                inputRawMaterialDetailId.val('');
-            }
-
-            if (!bahanBakuId || !functionId) return;
-
-            $.ajax({
-                url: ajaxCheckUrl,
-                method: 'GET',
-                data: {
-                    function_id: functionId,
-                    bahan_baku_id: bahanBakuId
-                },
-                dataType: 'json',
-                success: function(response) {
-                    if (response.status === 'success' && response.suppliers) {
-                        selectSupplier.prop('disabled', false);
-                        selectSupplier.empty().append('<option value="">Pilih Supplier</option>');
-                        $.each(response.suppliers, function(index, item) {
-                            selectSupplier.append(new Option(item.prefix + ' ' + item.name, item.id, false, false));
-                        });
-                        
-                        if (isLoadingEditData && editDataToLoad.supplier_id) {
-                            selectSupplier.val(editDataToLoad.supplier_id).trigger('change');
-                        } else {
-                            selectSupplier.trigger('change');
-                        }
-                    }
-                },
-                error: function(xhr) {
-                    Swal.fire('Error', 'Gagal memuat data supplier.', 'error');
-                }
-            });
-        });
-
-        selectSupplier.on('change', function() {
-            var supplierId = $(this).val();
-            var bahanBakuId = selectBahanBaku.val();
-            var functionId = selectFungsi.val();
-
-            if (!isLoadingEditData) {
-                inputStok.val('');
-                inputHalal.val('');
-                inputRawMaterialDetailId.val('');
-            }
-            
-            if (!supplierId || !bahanBakuId || !functionId) return;
-
-            $.ajax({
-                url: ajaxCheckUrl,
-                method: 'GET',
-                data: {
-                    function_id: functionId,
-                    bahan_baku_id: bahanBakuId,
-                    supplier_id: supplierId
-                },
-                dataType: 'json',
-                success: function(response) {
-                    if (response.status === 'success' && response.detail) {
-                        inputStok.val(response.detail.stock);
-                        inputHalal.val(response.detail.halal_status);
-                        inputRawMaterialDetailId.val(response.detail.raw_material_detail_id);
-                        
-                        if (isLoadingEditData) {
-                            isLoadingEditData = false;
-                            editDataToLoad = {};
-                        }
-                    }
-                },
-                error: function(xhr) {
-                    Swal.fire('Error', 'Gagal memuat detail bahan baku.', 'error');
-                }
-            });
-        });
-
+        // === Submit (singkat) ===
         $('#submitDetailButton').on('click', function(e) {
             e.preventDefault();
-
             var form = $('#formulationDetailForm');
-            var data = form.serialize();
-            var submitButton = $(this);
-            var url, method;
+            var url = isEditMode 
+                ? "{{ url('portal/rnd/formulation/details/update') }}/" + $('#edit_detail_id').val()
+                : form.attr('action');
+            var method = isEditMode ? 'POST' : form.attr('method');
 
-            if (isEditMode) {
-                var detailId = $('#edit_detail_id').val();
-                url = "{{ url('portal/rnd/formulation/details/update') }}/" + detailId;
-                method = 'POST';
-            } else {
-                url = form.attr('action');
-                method = form.attr('method');
-            }
-
-            submitButton.prop('disabled', true).text('Menyimpan...');
+            $(this).prop('disabled', true).text('Menyimpan...');
 
             $.ajax({
                 url: url,
                 method: method,
-                data: data,
+                data: form.serialize(),
                 dataType: 'json',
-                success: function(response) {
-                    if (response.status === 'success') {
-                        Swal.fire('Berhasil!', response.message, 'success');
+                success: function(res) {
+                    if (res.status === 'success') {
+                        Swal.fire('Berhasil!', res.message, 'success');
                         detailTable.ajax.reload();
-                        if (isEditMode) {
-                            resetFormToCreateMode();
-                        } else {
-                            clearDetailForm();
-                        }
-                        
+                        isEditMode ? $('#cancelEditButton').click() : form[0].reset();
                     } else {
                         Swal.fire('Gagal!', 'Terjadi kesalahan.', 'error');
                     }
                 },
                 error: function(xhr) {
-                    var errorMessage = 'Terjadi kesalahan. Silakan coba lagi.';
+                    var msg = 'Terjadi kesalahan.';
                     if (xhr.status === 422) {
-                        var errors = xhr.responseJSON.errors;
-                        errorMessage = 'Terdapat kesalahan validasi:<br><br>';
-                        var errorList = '<ul style="text-align: left;">';
-                        $.each(errors, function(key, value) {
-                            errorList += '<li>' + value[0] + '</li>';
-                        });
-                        errorList += '</ul>';
-                        errorMessage += errorList;
-                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMessage = xhr.responseJSON.message;
+                        msg = '<ul style="text-align:left;">';
+                        $.each(xhr.responseJSON.errors, function(k, v) { msg += '<li>' + v[0] + '</li>'; });
+                        msg += '</ul>';
                     }
-                    Swal.fire({
-                        title: 'Gagal!',
-                        html: errorMessage,
-                        icon: 'error'
-                    });
+                    Swal.fire({ title: 'Gagal!', html: msg, icon: 'error' });
                 },
                 complete: function() {
-                    if (!isEditMode) {
-                         submitButton.prop('disabled', false).text('Simpan Bahan Baku');
-                    } else {
-                         submitButton.prop('disabled', false).text('Update Bahan Baku');
-                    }
+                    $('#submitDetailButton').prop('disabled', false).text(isEditMode ? 'Update Bahan Baku' : 'Simpan Bahan Baku');
                 }
             });
         });
 
-        $('#cancelEditButton').on('click', function() {
-            resetFormToCreateMode();
+        // === Shortcut Enter & Ctrl+S ===
+        $('#formulationDetailForm').on('keydown', 'input, select', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var $next = $(this).closest('.form-group').next().find('input, select').first();
+                $next.length ? $next.focus() : $('#submitDetailButton').click();
+            }
         });
 
-        $('#details-table').on('click', '.edit-btn', function() {
-            var detailId = $(this).data('id');
-            var getUrl = "/portal/rnd/formulation/details/get/" + detailId;
-            getUrl = getUrl.replace(':id', detailId);
-
-            $.ajax({
-                url: getUrl,
-                method: 'GET',
-                dataType: 'json',
-                success: function(response) {
-                    if (response.status === 'success') {
-                        var data = response.data;
-                        
-                        isEditMode = true;
-                        isLoadingEditData = true;
-                        editDataToLoad = {
-                            bahan_baku_id: data.bahan_baku_id,
-                            supplier_id: data.supplier_id
-                        };
-
-                        $('#edit_detail_id').val(data.id);
-                        
-                        $('select[name="phase"]').val(data.phase).trigger('change');
-                        $('input[name="weighing_qty"]').val(data.weighing_qty);
-                        $('input[name="raw_material_percentage"]').val(data.raw_material_percentage);
-                        $('input[name="jumlah_timbang"]').val(data.jumlah_timbang);
-                        $('input[name="trial"]').val(data.trial);
-                        $('input[name="code"]').val(data.code_formulation);
-
-                        $('#headerDataSection input, #headerDataSection select').prop('disabled', true);
-                        $('#staffDataSection select').prop('disabled', true).trigger('change');
-                        $('#trial_select').prop('disabled', true).trigger('change');
-
-                        selectFungsi.val(data.function_id).trigger('change');
-
-                        $('#submitDetailButton').text('Update Bahan Baku').removeClass('btn-success').addClass('btn-primary');
-                        $('#cancelEditButton').show();
-
-                        $('html, body').animate({
-                            scrollTop: $('#formPanelBody').offset().top - 20
-                        }, 500);
-                        
-                        if (!$('#formPanelBody').is(':visible')) {
-                            $('#toggleFormButton').click();
-                        }
-
-                    } else {
-                        Swal.fire('Error', 'Gagal mengambil data detail.', 'error');
-                    }
-                },
-                error: function() {
-                    Swal.fire('Error', 'Gagal mengambil data detail.', 'error');
-                }
-            });
-        });
-
-        $('#details-table').on('click', '.delete-btn', function() {
-            var detailId = $(this).data('id');
-            var deleteUrl = "{{ url('portal/rnd/formulation/details/destroy') }}/" + detailId;
-
-            Swal.fire({
-                title: 'Anda yakin?',
-                text: "Data detail ini akan dihapus secara permanen!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Ya, hapus!',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: deleteUrl,
-                        method: 'DELETE',
-                        data: {
-                            _token: "{{ csrf_token() }}"
-                        },
-                        dataType: 'json',
-                        success: function(response) {
-                            if (response.status === 'success') {
-                                Swal.fire('Dihapus!', response.message, 'success');
-                                detailTable.ajax.reload();
-                            } else {
-                                Swal.fire('Gagal!', response.message, 'error');
-                            }
-                        },
-                        error: function() {
-                            Swal.fire('Error!', 'Gagal menghapus data.', 'error');
-                        }
-                    });
-                }
-            });
-        });
-
-        $('input[name="weighing_qty"], input[name="raw_material_percentage"], input[name="jumlah_timbang"]').on('keydown', function(event) {
-            if (event.key === 'Enter' || event.keyCode === 13) {
-                event.preventDefault();
+        $(document).on('keydown', function(e) {
+            if (e.ctrlKey && (e.key === 's' || e.key === 'Enter')) {
+                e.preventDefault();
                 $('#submitDetailButton').click();
             }
         });
-
-        $(document).on('keydown', function(event) {
-            if (event.ctrlKey) {
-                if (event.key === 's' || event.keyCode === 83 || event.key === 'Enter' || event.keyCode === 13) {
-                    event.preventDefault();
-                    if ($('#formPanelBody').is(':visible') && !$('#submitDetailButton').is(':disabled')) {
-                        $('#submitDetailButton').click();
-                    }
-                }
-            }
-        });
-
     });
 </script>
 @endpush

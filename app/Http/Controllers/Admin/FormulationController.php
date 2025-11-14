@@ -152,9 +152,51 @@ class FormulationController extends Controller
     public function checkRawMaterialDetail(Request $request)
     {
         try {
-            if ($request->has('function_id') && $request->has('bahan_baku_id') && $request->has('supplier_id')) {
-                $detail = RawMaterialDetail::where('function_materials_id', $request->function_id)
-                    ->where('raw_material_id', $request->bahan_baku_id)
+            if ($request->has('search') && $request->search !== '') {
+                $search = $request->search;
+
+                $rawMaterials = RawMaterial::query()
+                    ->where('name', 'LIKE', "%{$search}%")
+                    ->orWhere('code', 'LIKE', "%{$search}%")
+                    ->orderBy('name')
+                    ->limit(20)
+                    ->get(['id', 'name'])
+                    ->map(function ($item) {
+                        return [
+                            'id'   => $item->id,
+                            'text' => $item->name
+                        ];
+                    });
+
+                return response()->json([
+                    'results' => $rawMaterials,
+                    'pagination' => ['more' => false]
+                ]);
+            }
+
+            if ($request->filled('raw_material_id') && !$request->filled('supplier_id')) {
+                $supplierIds = RawMaterialDetail::where('raw_material_id', $request->raw_material_id)
+                    ->pluck('supplier_id')
+                    ->unique();
+
+                $suppliers = Supplier::whereIn('id', $supplierIds)
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'prefix'])
+                    ->map(function ($s) {
+                        return [
+                            'id'   => $s->id,
+                            'text' => ($s->prefix ? $s->prefix . ' ' : '') . $s->name
+                        ];
+                    });
+
+                return response()->json([
+                    'results' => $suppliers,
+                    'pagination' => ['more' => false]
+                ]);
+            }
+
+            if ($request->filled('raw_material_id') && $request->filled('supplier_id')) {
+                $detail = RawMaterialDetail::where('raw_material_id', $request->raw_material_id)
                     ->where('supplier_id', $request->supplier_id)
                     ->first();
 
@@ -162,33 +204,19 @@ class FormulationController extends Controller
                     return response()->json([
                         'status' => 'success',
                         'detail' => [
+                            'raw_material_detail_id' => $detail->id,
                             'stock' => $detail->stock_quantity ?? 0,
-                            'halal_status' => $detail->is_halal ? 'Halal' : 'Belum',
-                            'raw_material_detail_id' => $detail->id
+                            'halal_status' => $detail->is_halal ? 'Halal' : 'Statusnya Belum Halal'
                         ]
                     ]);
                 }
-                return response()->json(['status' => 'error', 'message' => 'Detail not found'], 404);
-            } else if ($request->has('function_id') && $request->has('bahan_baku_id')) {
-                $supplierIds = RawMaterialDetail::where('function_materials_id', $request->function_id)
-                    ->where('raw_material_id', $request->bahan_baku_id)
-                    ->pluck('supplier_id')
-                    ->unique();
-                $suppliers = Supplier::whereIn('id', $supplierIds)->orderBy('name')->get(['id', 'name', 'prefix']);
-                return response()->json(['status' => 'success', 'suppliers' => $suppliers]);
-            } else if ($request->has('function_id')) {
-                $rawMaterialIds = RawMaterialDetail::where('function_materials_id', $request->function_id)
-                    ->pluck('raw_material_id')
-                    ->unique();
-                $rawMaterials = RawMaterial::whereIn('id', $rawMaterialIds)->orderBy('name')->get(['id', 'name']);
-                return response()->json(['status' => 'success', 'raw_materials' => $rawMaterials]);
             }
-            return response()->json(['status' => 'error', 'message' => 'Invalid parameters'], 400);
+
+            return response()->json(['status' => 'error'], 404);
+
         } catch (\Exception $e) {
-            Log::error('Error in checkRawMaterialDetail: ' . $e->getMessage(), [
-                'request' => $request->all()
-            ]);
-            return response()->json(['status' => 'error', 'message' => 'Server error: ' . $e->getMessage()], 500);
+            Log::error('checkRawMaterialDetail: ' . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Server error'], 500);
         }
     }
 
@@ -203,8 +231,11 @@ class FormulationController extends Controller
             'analyst_id' => 'nullable|exists:employees,id',
             'formulator_id' => 'nullable|exists:employees,id',
 
+            'raw_material_id'        => 'required|exists:raw_materials,id',
+            'supplier_id'            => 'required|exists:suppliers,id',
+
             # Detail fields
-            'raw_material_detail_id' => 'required|exists:raw_material_details,id',
+            'raw_material_detail_id' => 'nullable|exists:raw_material_details,id',
             'weighing_qty' => 'nullable|numeric|min:0',
             'raw_material_percentage' => 'nullable|numeric|min:0',
             'phase' => 'required|string|max:1',
@@ -212,13 +243,14 @@ class FormulationController extends Controller
             'netto' => 'required|numeric',
             'unit' => 'required|string|max:10',
         ], [
+            'raw_material_id.required' => 'Bahan baku harus dipilih',
+            'supplier_id.required'     => 'Supplier harus dipilih',
             'code.required' => 'Kode harus diisi',
             'trial.required' => 'Trial harus diisi',
             'order.required' => 'Order harus diisi',
             'sales_id.exists' => 'Sales tidak ditemukan',
             'analyst_id.exists' => 'Analis tidak ditemukan',
             'formulator_id.exists' => 'Formulator tidak ditemukan',
-            'raw_material_detail_id.required' => 'Detail bahan baku harus diisi',
             'raw_material_detail_id.exists' => 'Detail bahan baku tidak ditemukan',
             'weighing_qty.numeric' => 'Quantity penimbangan harus berupa angka',
             'weighing_qty.min' => 'Quantity penimbangan minimal 0',
@@ -259,11 +291,13 @@ class FormulationController extends Controller
                     ]
                 );
 
-                // Buat FormulationDetail
                 FormulationDetail::create([
                     'formulations_id' => $formulation->id,
                     'phase' => $request->phase,
-                    'raw_material_detail_id' => $request->raw_material_detail_id,
+                    'raw_material_id'         => $request->raw_material_id,                   
+                    'supplier_id'             => $request->supplier_id,                       
+                    'function_materials_id'   => $request->function_materials_id,              
+                    'raw_material_detail_id'  => $request->raw_material_detail_id ?? null,
                     'weighing_qty' => $request->weighing_qty,
                     'raw_material_percentage' => $request->raw_material_percentage,
                     'netto' => $request->netto,

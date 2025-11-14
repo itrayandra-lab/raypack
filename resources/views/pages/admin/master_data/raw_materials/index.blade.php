@@ -34,7 +34,8 @@
                                     <th>No</th>
                                     <th>Nama</th>
                                     <th>Kode</th>
-                                    <th>Dibuat Pada</th>
+                                    <th>Percentage</th>
+                                    <th>Keterangan</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
@@ -47,26 +48,30 @@
         </div>
     </div>
 
-    <!-- Create Raw Material Modal -->
+    <!-- Create Modal -->
     <div class="modal fade" id="createRawMaterialModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h4 class="modal-title">Tambah Bahan Baku</h4>
                 </div>
-                
                 <form id="create-raw-material-form" action="{{ route('material.store') }}" method="POST">
                     @csrf
                     <div class="modal-body">
                         <div class="form-group">
-                            <label>Nama</label>
+                            <label>Nama <span class="text-danger">*</span></label>
                             <input type="text" name="name" class="form-control" placeholder="Masukkan nama bahan baku" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Persentase Kemurnian (%) <span class="text-danger">*</span></label>
+                            <input type="number" name="percentage" min="1" max="100" value="100" class="form-control" required>
+                            <small class="text-muted">100 = bahan murni, < 100 = campuran</small>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary" id="create-submit-btn">
-                            <i class="fa fa-save"></i> <span>Simpan</span>
+                            <i class="fa fa-save"></i> Simpan
                         </button>
                     </div>
                 </form>
@@ -74,7 +79,7 @@
         </div>
     </div>
 
-    <!-- Edit Raw Material Modal -->
+    <!-- Edit Modal -->
     <div class="modal fade" id="editRawMaterialModal" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -82,12 +87,15 @@
                     <h4 class="modal-title">Edit Bahan Baku</h4>
                 </div>
                 <form id="edit-raw-material-form" method="POST">
-                    @csrf
-                    @method('PUT')
+                    @csrf @method('PUT')
                     <div class="modal-body">
                         <div class="form-group">
                             <label>Nama</label>
-                            <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama bahan baku" required>
+                            <input type="text" name="name" id="edit_name" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Persentase Kemurnian (%)</label>
+                            <input type="number" name="percentage" id="edit_percentage" min="1" max="100" class="form-control" required>
                         </div>
                         <div class="form-group">
                             <label>Kode</label>
@@ -97,13 +105,14 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                            <i class="fa fa-save"></i> <span>Simpan</span>
+                            <i class="fa fa-save"></i> Simpan
                         </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+
 
     <!-- Import Raw Material Modal -->
     <div class="modal fade" id="importRawMaterialModal" tabindex="-1" role="dialog">
@@ -120,10 +129,9 @@
                             <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
                             <p class="help-block">
                                 <strong>Keterangan:</strong><br>
-                                - File harus dalam format .xlsx atau .xls.<br>
-                                - Kolom pertama (Kolom A) harus berisi <strong>Nama Bahan Baku</strong>.<br>
-                                - Baris pertama dianggap sebagai header dan akan diabaikan.<br>
-                                - Kode bahan baku akan dibuat otomatis (contoh: B001, B002, dst).
+                                - Kolom A → Nama Bahan Baku (wajib)<br>
+                                - Kolom B → Persentase Kemurnian (opsional, isi 1-100, default 100)<br>
+                                - Kode akan dibuat otomatis (B001, B002, dst)
                             </p>
                         </div>
                     </div>
@@ -149,7 +157,8 @@
                     { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                     { data: 'name', name: 'name' },
                     { data: 'code', name: 'code' },
-                    { data: 'created_at', name: 'created_at' },
+                    { data: 'percentage', name: 'percentage' },
+                    { data: 'keterangan', name: 'keterangan' },
                     { data: 'action', name: 'action', orderable: false, searchable: false }
                 ]
             });
@@ -187,13 +196,15 @@
             });
 
             $(document).on('click', '.edit-raw-material', function() {
-                var rawMaterialId = $(this).data('id');
-                var name = $(this).data('name');
-                var code = $(this).data('code');
+                var id         = $(this).data('id');
+                var name       = $(this).data('name');
+                var code       = $(this).data('code');
+                var percentage = $(this).data('percentage');
 
-                $('#edit-raw-material-form').attr('action', '/portal/material/' + rawMaterialId);
+                $('#edit-raw-material-form').attr('action', '/portal/material/' + id);
                 $('#edit_name').val(name);
                 $('#edit_code').val(code);
+                $('#edit_percentage').val(percentage);
                 $('#editRawMaterialModal').modal('show');
             });
 
