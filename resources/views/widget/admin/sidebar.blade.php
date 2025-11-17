@@ -212,13 +212,21 @@
 
                 @can('view delivery-note-rnd')
                     <li>
-                        <a class="waves-effect {{ isActive($page, ['Surat Jalan']) }}" href="{{ route('rnd-delivery-note.index') }}">
+                        <a class="waves-effect {{ isActive($page, ['Surat Jalan', 'Show Delivery Note', 'Edit Delivery Note', 'Add Delivery Note']) }}" href="{{ route('rnd-delivery-note.index') }}">
                             <i class="fa fa-truck"></i><span>Surat Jalan</span>
                         </a>
                     </li>
                 @endcan
 
-               @can('view product')
+                @can('view delivery-note-sales')
+                    <li>
+                        <a class="waves-effect {{ isActive($page, ['Surat Jalan', 'Show Delivery Note', 'Edit Delivery Note', 'Add Delivery Note']) }}" href="{{ route('sales-delivery-note.index') }}">
+                            <i class="fa fa-truck"></i><span>Surat Jalan</span>
+                        </a>
+                    </li>
+                @endcan
+
+                 @can('view product')
                     <li>
                         <a class="waves-effect {{ isActive($page, ['Produk']) }}" href="{{ route('product.index') }}">
                             <i class="fa fa-cubes"></i><span>Produk</span>

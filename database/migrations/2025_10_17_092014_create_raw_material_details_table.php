@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('code')->unique('raw_material_details_code_unique');
             $table->foreignId('supplier_id')->constrained('suppliers')->onUpdate('cascade')->onDelete('cascade');
-            $table->integer('type')->default(1); // 1 = detail material, 2 = antara
+            $table->integer('type')->default(1); // 1 = detail material
             $table->foreignId('raw_material_id')->constrained('raw_materials')->onUpdate('cascade')->onDelete('cascade');
             $table->string('function')->nullable();
             $table->foreignId('function_materials_id')->constrained('function_materials')->onUpdate('cascade')->onDelete('cascade');

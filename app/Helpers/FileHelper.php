@@ -2,142 +2,154 @@
 
 namespace App\Helpers;
 
-use App\Models\User;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Exceptions\PostTooLargeException;
+use Illuminate\Support\Facades\RateLimiter;
 
 class FileHelper
 {
-    const MAX_FILE_SIZE = 10;
-    const MAX_IMAGE_SIZE = 3;
+    const MAX_FILE_SIZE = 200;
+    const MAX_IMAGE_SIZE = 10;
 
-    const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico', 'svg', 'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'];
+    const ALLOWED_EXTENSIONS = ['jpg','jpeg','png','gif','webp','ico','svg','pdf','doc','docx','ppt','pptx','xls','xlsx'];
+    const ALLOWED_MIMES = [
+        'image/jpeg','image/png','image/gif','image/webp','image/x-icon',
+        'image/vnd.microsoft.icon','image/svg+xml','application/pdf',
+        'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ];
+    const FORBIDDEN_EXTENSIONS = ['php','php3','php4','php5','phtml','exe','sh','bat','js','jar','apk'];
 
-    const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/svg+xml', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+    private static function getRateLimiterKey()
+    {
+        $user = Auth::user();
+        return 'upload_fail:'.($user ? $user->id : request()->ip());
+    }
 
-    const FORBIDDEN_EXTENSIONS = ['php', 'exe', 'sh', 'bat'];
+    private static function checkRateLimit()
+    {
+        $key = self::getRateLimiterKey();
 
-    /**
-     * Validasi file yang diupload
-     *
-     * @param \Illuminate\Http\UploadedFile $file
-     * @throws \Exception
-     * @return bool
-     */
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $seconds = RateLimiter::availableIn($key);
+            abort(429, "Terlalu banyak percobaan upload gagal. Coba lagi dalam ".gmdate('i\m s\s', $seconds).".");
+        }
+    }
+
+    private static function incrementRateLimit()
+    {
+        $key = self::getRateLimiterKey();
+        RateLimiter::hit($key, 1800);
+    }
+
     private static function validateFile($file)
     {
-        if (!$file) {
-            throw new \Exception('File tidak ditemukan');
+        if (!$file || !$file->isValid()) {
+            self::incrementRateLimit();
+            throw new \Exception('File tidak valid atau rusak.');
         }
 
         $extension = strtolower($file->getClientOriginalExtension());
         if (in_array($extension, self::FORBIDDEN_EXTENSIONS)) {
-            throw new \Exception('Ekstensi file ini tidak diizinkan untuk alasan keamanan.');
+            self::incrementRateLimit();
+            throw new \Exception('Ekstensi file dilarang.');
         }
 
         if (!in_array($extension, self::ALLOWED_EXTENSIONS)) {
-            throw new \Exception('Ekstensi file tidak diizinkan. Ekstensi yang diizinkan: ' . implode(', ', self::ALLOWED_EXTENSIONS));
+            self::incrementRateLimit();
+            throw new \Exception('Ekstensi tidak diizinkan.');
         }
 
         if (!in_array($file->getMimeType(), self::ALLOWED_MIMES)) {
-            throw new \Exception('Tipe file tidak diizinkan. Tipe yang diizinkan: ' . implode(', ', self::ALLOWED_EXTENSIONS));
+            self::incrementRateLimit();
+            throw new \Exception('Tipe MIME tidak diizinkan.');
         }
 
-        $fileSize = $file->getSize() / 1024 / 1024;
-        if (strpos($file->getMimeType(), 'image/') === 0 && $fileSize > self::MAX_IMAGE_SIZE) {
-            throw new PostTooLargeException('Ukuran gambar terlalu besar. Maksimal ' . self::MAX_IMAGE_SIZE . 'MB');
-        } elseif ($fileSize > self::MAX_FILE_SIZE) {
-            throw new PostTooLargeException('Ukuran file terlalu besar. Maksimal ' . self::MAX_FILE_SIZE . 'MB');
+        $sizeMb = $file->getSize() / 1024 / 1024;
+
+        if (str_starts_with($file->getMimeType(), 'image/')) {
+            if ($sizeMb > self::MAX_IMAGE_SIZE) {
+                self::incrementRateLimit();
+                throw new PostTooLargeException('Gambar maksimal '.self::MAX_IMAGE_SIZE.' MB');
+            }
+        } elseif ($sizeMb > self::MAX_FILE_SIZE) {
+            self::incrementRateLimit();
+            throw new PostTooLargeException('File maksimal '.self::MAX_FILE_SIZE.' MB');
         }
 
         return true;
     }
 
-    /**
-     * Validasi isi file
-     *
-     * @param \Illuminate\Http\UploadedFile $file
-     * @throws \Exception
-     * @return bool
-     */
     private static function validateFileContent($file)
     {
-        $filePath = $file->getPathname();
+        $path = $file->getPathname();
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detected = $finfo->file($path);
 
-        if (strpos($file->getMimeType(), 'image/') === 0) {
-            if (!@getimagesize($filePath)) {
-                throw new \Exception('Isi file tidak valid sebagai gambar.');
+        if (!in_array($detected, self::ALLOWED_MIMES)) {
+            self::incrementRateLimit();
+            throw new \Exception('Isi file tidak sesuai MIME yang diizinkan.');
+        }
+
+        if (str_starts_with($detected, 'image/')) {
+            $imageSize = @getimagesize($path);
+            if (!$imageSize) {
+                self::incrementRateLimit();
+                throw new \Exception('File bukan gambar yang valid.');
+            }
+            if ($imageSize[0] > 10000 || $imageSize[1] > 10000) {
+                self::incrementRateLimit();
+                throw new \Exception('Dimensi gambar terlalu besar.');
             }
         }
 
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mimeType = $finfo->file($filePath);
-
-        if (!in_array($mimeType, self::ALLOWED_MIMES)) {
-            throw new \Exception('Isi file tidak valid. MIME yang terdeteksi: ' . $mimeType);
-        }
-
         return true;
     }
 
-    public static function saveFile($file, $folder = 'folder', $nameFile = 'name file')
+    public static function saveFile($file, $folder = 'general', $nameFile = 'file')
     {
+        self::checkRateLimit();
+
         try {
-            // Validasi file
             self::validateFile($file);
             self::validateFileContent($file);
 
+            RateLimiter::clear(self::getRateLimiterKey());
+
+            $nameFile = strtolower(preg_replace('/[^a-z0-9]+/', '_', $nameFile));
+            $extension = $file->getClientOriginalExtension();
+            $randomName = $nameFile.'_'.Str::random(12).'.'.$extension;
+
+            $disk = Storage::disk('public');
+            $path = $disk->putFileAs($folder, $file, $randomName);
+
             $user = Auth::user();
-            $user->update(['failed_upload_attempts' => 0]);
-
-            $nameFile = strtolower(str_replace(' ', '_', $nameFile));
-            $randomName = $nameFile . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-
-            $log = [
-                'name' => $user->name,
-                'email' => $user->email,
+            Log::info('File uploaded', [
+                'user' => $user?->id,
+                'email' => $user?->email,
                 'folder' => $folder,
-                'file_name' => $randomName,
-                'time' => now(),
-                'type_file' => $file->getClientOriginalExtension(),
-            ];
+                'file' => $path,
+                'size_mb' => round($file->getSize()/1024/1024, 2)
+            ]);
 
-            Log::info('File diunggah.', $log);
-
-            $path = public_path('assets/app/' . $folder);
-            if (!File::exists($path)) {
-                File::makeDirectory($path, 0777, true, true);
-            }
-
-            $file->move($path, $randomName);
-            return 'assets/app/' . $folder . '/' . $randomName;
+            return 'storage/'.$path;
         } catch (\Exception $e) {
-            $user = User::find(Auth::user()->id);
-
-            $user->increment('failed_upload_attempts');
-
-            if ($user->failed_upload_attempts >= 3) {
-                $user->update(['status' => 'inactive']);
-                Auth::logout();
-                abort(500, '⚠️ Akses Ditangguhkan! Anda telah melebihi batas maksimum percobaan upload file yang tidak diizinkan (3/3). Akun Anda telah dinonaktifkan demi menjaga keamanan sistem kami. Silakan hubungi administrator untuk informasi lebih lanjut. <br> Specific' . $e->getMessage());
-            } else {
-                abort(500, '⚠️ Peringatan! File yang Anda coba unggah tidak diizinkan. Ini adalah percobaan ke-' . $user->failed_upload_attempts . ' dari 3 sebelum akun Anda dinonaktifkan demi keamanan sistem kami. <br> Specific: ' . $e->getMessage());
-            }
+            self::incrementRateLimit();
+            self::checkRateLimit();
+            abort(500, $e->getMessage());
         }
     }
 
     public static function deleteFile($filePath)
     {
-        $absolutePath = public_path($filePath);
+        if (!$filePath) return true;
 
-        if (File::exists($absolutePath)) {
-            return File::delete($absolutePath);
-        }
-
-        return true;
+        $path = str_replace('storage/', '', $filePath);
+        return Storage::disk('public')->delete($path);
     }
-
 }

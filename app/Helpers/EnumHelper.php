@@ -74,8 +74,7 @@ if (!function_exists('form_types')) {
             'Gel',
             'Paste',
             'Clay',
-            'Cair / Oil',
-            'Jelly',
+            'Oil',
         ];
     }
 }
