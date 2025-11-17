@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\DeliveryNoteController;
 use App\Http\Controllers\Admin\EmployeesController;
 use App\Http\Controllers\Admin\FormulationController;
 use App\Http\Controllers\Admin\FunctionMaterialController;
+use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\RawMaterialDetailController;
 
 Route::get('/', [LoginController::class, 'showLoginForm']);
@@ -91,7 +92,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/import', 'import')->name('companies.import')->middleware('permission:import companies');
     });
 
-    # Company
+    # Employee
     Route::group(['prefix' => 'employee', 'controller' => EmployeesController::class], function () {
         Route::get('/', 'index')->name('employee.index')->middleware('permission:view employee');
         Route::get('/autocomplete-company', 'autocompleteCompany')->name('employee.autocomplete-company')->middleware('permission:view employee');
@@ -235,10 +236,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     #delivery note
     Route::group(['prefix' => 'sales/delivery-note', 'as' => 'sales-delivery-note.', 'controller' => DeliveryNoteController::class], function () {
         Route::get('/', 'indexMarketing')->name('index')->middleware('permission:view delivery-note-sales');
-
         Route::get('/create', 'create')->name('create')->middleware('permission:create delivery-note-sales');
         Route::get('/{delivery_note}/edit', 'edit')->name('edit')->middleware('permission:edit delivery-note-sales');
         Route::get('/{delivery_note}/show', 'showFeedbackSales')->name('show')->middleware('permission:show delivery-note-sales');
+    });
+
+    # Product
+    Route::group(['prefix' => 'product', 'controller' => ProductController::class], function () {
+        Route::get('/', 'index')->name('product.index')->middleware('permission:view product');
+        Route::get('/create', 'create')->name('product.create')->middleware('permission:create product');
+        Route::post('/', 'store')->name('product.store')->middleware('permission:create product');
+        Route::get('/{id}/edit', 'edit')->name('product.edit')->middleware('permission:edit product');
+        Route::put('/{id}', 'update')->name('product.update')->middleware('permission:edit product');
+        Route::delete('/{id}', 'destroy')->name('product.destroy')->middleware('permission:delete product');
+        Route::get('/brands', 'getBrands')->name('product.brands')->middleware('permission:view product');
+        Route::get('/formulations', 'getFormulations')->name('product.formulations')->middleware('permission:view product');
     });
 
 

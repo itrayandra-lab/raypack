@@ -121,7 +121,6 @@ class FormulationController extends Controller
         return view('pages.admin.rnd.formulation.index')->with('page', 'Formulation');
     }
 
-    
     public function create($id_request)
     {
         $requestSample = RequestSample::findOrFail($id_request);
