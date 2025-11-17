@@ -85,8 +85,9 @@ class FunctionMaterialController extends Controller
     /**
      * Remove the specified function material from storage.
      */
-    public function destroy(FunctionMaterial $functionMaterial)
+    public function destroy($id)
     {
+        $functionMaterial = FunctionMaterial::findOrFail($id);
         $functionMaterial->delete();
         return response()->json([
             'success' => true,
