@@ -137,7 +137,7 @@ class FileHelper
                 'size_mb' => round($file->getSize()/1024/1024, 2)
             ]);
 
-            return 'storage/'.$path;
+            return $path;
         } catch (\Exception $e) {
             self::incrementRateLimit();
             self::checkRateLimit();

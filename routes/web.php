@@ -106,11 +106,13 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Material
     Route::group(['prefix' => 'material', 'controller' => RawMaterialController::class], function () {
         Route::get('/', 'index')->name('material.index')->middleware('permission:view material');
+        Route::get('/create', 'create')->name('material.create')->middleware('permission:create material');
         Route::post('/', 'store')->name('material.store')->middleware('permission:create material');
         Route::get('/{user}/edit', 'edit')->name('material.edit')->middleware('permission:edit material');
         Route::put('/{id}', 'update')->name('material.update')->middleware('permission:edit material');
         Route::delete('/{id}', 'destroy')->name('material.destroy')->middleware('permission:delete material');
-        Route::post('/import', 'import')->name('material.import')->middleware('permission:import material');
+        Route::get('/template', 'downloadTemplate')->name('material.template');
+        Route::post('/import', 'import')->name('material.import');
 
         Route::get('/view/mix/{rawMaterial}', 'mix')->name('material.mix');
         Route::post('/mix/{id}', 'mixStore')->name('material.mix.store');

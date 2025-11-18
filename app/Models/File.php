@@ -20,30 +20,33 @@ class File extends Model
         'file_path',
         'raw_material_detail_id',
         'product_notification_request_id',
+        'raw_material_id',
     ];
 
     public static function createFileRecord(
-        string $originalName,          
-        string $type,                   
-        UploadedFile $uploadedFile,     
+        string $originalName,
+        string $type,
+        UploadedFile $uploadedFile,
         ?int $rawMaterialDetailId = null,
-        ?int $productNotificationRequestId = null
+        ?int $productNotificationRequestId = null,
+        ?int $rawMaterialId = null
     ): File {
         $extension = $uploadedFile->getClientOriginalExtension();
         $randomName = Str::random(12) . '_' . date('YmdHis') . '.' . $extension;
 
         $path = FileHelper::saveFile(
             $uploadedFile,
-            $type,             
-            $randomName        
+            $type,
+            $randomName
         );
 
         return self::create([
-            'name'                       => $originalName,
-            'type'                       => $type,
-            'file_path'                  => $path,
-            'raw_material_detail_id'     => $rawMaterialDetailId,
+            'name'                          => $originalName,
+            'type'                          => $type,
+            'file_path'                     => $path,
+            'raw_material_detail_id'        => $rawMaterialDetailId,
             'product_notification_request_id' => $productNotificationRequestId,
+            'raw_material_id'               => $rawMaterialId,
         ]);
     }
 
@@ -55,5 +58,10 @@ class File extends Model
     public function productNotificationRequest(): BelongsTo
     {
         return $this->belongsTo(ProductNotificationRequest::class, 'product_notification_request_id');
+    }
+
+    public function rawMaterial(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterial::class, 'raw_material_id');
     }
 }

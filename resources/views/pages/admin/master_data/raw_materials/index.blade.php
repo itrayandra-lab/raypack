@@ -12,14 +12,14 @@
                 <div class="panel-body">
                     @can('create material')
                         <div class="panel-action">
-                            <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createRawMaterialModal" id="create-raw-material-btn">
+                            <a href="{{ route('material.create') }}" class="btn btn-success btn-sm">
                                 <i class="fa fa-plus"></i> <span>Tambah Data</span>
-                            </button>
+                            </a>
                             @can('import material')
                             <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#importRawMaterialModal" id="import-raw-material-btn">
                                 <i class="fa fa-upload"></i> <span>Impor Excel</span>
                             </button>
-                        @endcan
+                            @endcan
                         </div>
                     @else
                         <div class="panel-action">
@@ -48,103 +48,95 @@
         </div>
     </div>
 
-    <!-- Create Modal -->
-    <div class="modal fade" id="createRawMaterialModal" tabindex="-1" role="dialog">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Tambah Bahan Baku</h4>
-                </div>
-                <form id="create-raw-material-form" action="{{ route('material.store') }}" method="POST">
-                    @csrf
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label>Nama <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control" placeholder="Masukkan nama bahan baku" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Persentase Kemurnian (%) <span class="text-danger">*</span></label>
-                            <input type="number" name="percentage" min="1" max="100" value="100" class="form-control" required>
-                            <small class="text-muted">100 = bahan murni, < 100 = campuran</small>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="create-submit-btn">
-                            <i class="fa fa-save"></i> Simpan
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Edit Modal -->
-    <div class="modal fade" id="editRawMaterialModal" tabindex="-1" role="dialog">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Edit Bahan Baku</h4>
-                </div>
-                <form id="edit-raw-material-form" method="POST">
-                    @csrf @method('PUT')
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label>Nama</label>
-                            <input type="text" name="name" id="edit_name" class="form-control" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Persentase Kemurnian (%)</label>
-                            <input type="number" name="percentage" id="edit_percentage" min="1" max="100" class="form-control" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Kode</label>
-                            <input type="text" id="edit_code" class="form-control" disabled>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                            <i class="fa fa-save"></i> Simpan
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-
     <!-- Import Raw Material Modal -->
-    <div class="modal fade" id="importRawMaterialModal" tabindex="-1" role="dialog">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Impor Bahan Baku dari Excel</h4>
-                </div>
-                <form id="import-raw-material-form" action="{{ route('material.import') }}" method="POST" enctype="multipart/form-data">
-                    @csrf
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label>Pilih File Excel</label>
-                            <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
-                            <p class="help-block">
-                                <strong>Keterangan:</strong><br>
-                                - Kolom A → Nama Bahan Baku (wajib)<br>
-                                - Kolom B → Persentase Kemurnian (opsional, isi 1-100, default 100)<br>
-                                - Kode akan dibuat otomatis (B001, B002, dst)
-                            </p>
+<div class="modal fade" id="importRawMaterialModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">
+                    <i class="fa fa-upload"></i> Impor Bahan Baku dari Excel
+                </h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">×</span>
+                </button>
+            </div>
+
+            <form id="import-raw-material-form" 
+                  action="{{ route('material.import') }}" 
+                  method="POST" 
+                  enctype="multipart/form-data">
+                @csrf
+
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <!-- Upload File Excel -->
+                            <div class="form-group">
+                                <label>File Excel <span class="text-danger">*</span></label>
+                                <input type="file" 
+                                       name="file" 
+                                       class="form-control" 
+                                       accept=".xlsx,.xls" 
+                                       required>
+                                <small class="text-muted">
+                                    Format: .xlsx atau .xls (maks 10MB)
+                                </small>
+                            </div>
+
+                            <!-- Download Template -->
+                            <div class="form-group text-center mb-4">
+                                <a href="{{ route('material.template') }}" 
+                                   class="btn btn-info btn-sm">
+                                    <i class="fa fa-download"></i> Download Template Excel
+                                </a>
+                            </div>
+
+                            <!-- Informasi Kolom -->
+                            <div class="alert alert-info">
+                                <strong>Urutan & Format Kolom di Excel (wajib sesuai):</strong>
+                                <ol class="mb-0 pl-4 mt-2">
+                                    <li><strong>No</strong> → Nomor urut (boleh kosong)</li>
+                                    <li><strong>Name</strong> → Nama bahan baku <span class="text-danger">(wajib)</span></li>
+                                    <li><strong>Code</strong> → Kode unik, contoh: B001, B002 <span class="text-danger">(wajib & unik)</span></li>
+                                    <li><strong>Percentage</strong> → Kemurnian (1–100, default 100)</li>
+                                    <li><strong>Function Material Name</strong> → Nama fungsi persis seperti di sistem 
+                                        <span class="text-danger">(wajib)</span><br>
+                                        <small>Contoh: Active Pharmaceutical Ingredient, Excipient, Lubricant, dll</small>
+                                    </li>
+                                    <li><strong>CAS Number</strong> → Opsional</li>
+                                    <li><strong>Dosage Form</strong> → Contoh: Tablet, Capsule, dll (opsional)</li>
+                                    <li><strong>Percentage Usage</strong> → Contoh: 0.5-2% (opsional)</li>
+                                    <li><strong>CAS Files (Google Drive Link)</strong> → Link <strong>sharing publik</strong> file PDF/Doc/Xls<br>
+                                        <small class="text-success">
+                                            <i class="fa fa-check"></i> Sistem akan otomatis download & simpan file CES
+                                        </small>
+                                    </li>
+                                </ol>
+                            </div>
+
+                            <div class="alert alert-warning">
+                                <i class="fa fa-exclamation-triangle"></i>
+                                <strong>Penting:</strong> Link Google Drive di kolom terakhir harus di-set <strong>"Anyone with the link"</strong> 
+                                agar bisa di-download otomatis.
+                            </div>
                         </div>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="import-submit-btn">
-                            <i class="fa fa-upload"></i> <span>Impor</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">
+                        Batal
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="import-submit-btn">
+                        <i class="fa fa-spinner fa-spin d-none" style="display: none;"></i>
+                        <span>Impor Data</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
+</div>
+
 @endsection
 @push('scripts')
     <script>
@@ -161,83 +153,6 @@
                     { data: 'keterangan', name: 'keterangan' },
                     { data: 'action', name: 'action', orderable: false, searchable: false }
                 ]
-            });
-
-            $('#create-raw-material-form').on('submit', function(e) {
-                e.preventDefault();
-                const $btn = $('#create-submit-btn');
-                $btn.addClass('btn-loading').prop('disabled', true);
-
-                $.ajax({
-                    url: $(this).attr('action'),
-                    method: 'POST',
-                    data: $(this).serialize(),
-                    success: function(response) {
-                        $('#createRawMaterialModal').modal('hide');
-                        table.ajax.reload();
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil',
-                            text: response.message,
-                            timer: 2000
-                        });
-                    },
-                    error: function(xhr) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                        });
-                    },
-                    complete: function() {
-                        $btn.removeClass('btn-loading').prop('disabled', false);
-                    }
-                });
-            });
-
-            $(document).on('click', '.edit-raw-material', function() {
-                var id         = $(this).data('id');
-                var name       = $(this).data('name');
-                var code       = $(this).data('code');
-                var percentage = $(this).data('percentage');
-
-                $('#edit-raw-material-form').attr('action', '/portal/material/' + id);
-                $('#edit_name').val(name);
-                $('#edit_code').val(code);
-                $('#edit_percentage').val(percentage);
-                $('#editRawMaterialModal').modal('show');
-            });
-
-            $('#edit-raw-material-form').on('submit', function(e) {
-                e.preventDefault();
-                const $btn = $('#edit-submit-btn');
-                $btn.addClass('btn-loading').prop('disabled', true);
-
-                $.ajax({
-                    url: $(this).attr('action'),
-                    method: 'PUT',
-                    data: $(this).serialize(),
-                    success: function(response) {
-                        $('#editRawMaterialModal').modal('hide');
-                        table.ajax.reload();
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil',
-                            text: response.message,
-                            timer: 2000
-                        });
-                    },
-                    error: function(xhr) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                        });
-                    },
-                    complete: function() {
-                        $btn.removeClass('btn-loading').prop('disabled', false);
-                    }
-                });
             });
 
             $(document).on('click', '.delete-raw-material', function(e) {
@@ -296,9 +211,7 @@
                 $.ajax({
                     url: $(this).attr('action'),
                     method: 'POST',
-                    data: new FormData(this),
-                    contentType: false,
-                    processData: false,
+                    data: $(this).serialize(),
                     success: function(response) {
                         $('#importRawMaterialModal').modal('hide');
                         table.ajax.reload();
@@ -311,10 +224,18 @@
                         $('#import-raw-material-form')[0].reset();
                     },
                     error: function(xhr) {
+                        let errorText = xhr.responseJSON?.message || 'Terjadi kesalahan saat mengimpor!';
+                        if (xhr.responseJSON && xhr.responseJSON.errors) {
+                            errorText += '<br><ul class="text-left" style="margin-top: 10px;">';
+                            xhr.responseJSON.errors.forEach(function(err) {
+                                errorText += '<li>' + err + '</li>';
+                            });
+                            errorText += '</ul>';
+                        }
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: xhr.responseJSON?.message || 'Terjadi kesalahan saat mengimpor!'
+                            html: errorText
                         });
                     },
                     complete: function() {
