@@ -218,6 +218,23 @@ class RawMaterialDetailController extends Controller
         return response()->json(['results' => $materials]);
     }
 
+    public function getRawMaterialDetails(Request $request)
+    {
+        $id = $request->query('id');
+
+        $material = RawMaterial::select('dosage_form', 'function_materials_id')
+            ->with('functionMaterial:id,name')
+            ->findOrFail($id);
+
+        return response()->json([
+            'dosage_form' => $material->dosage_form,
+            'function_material' => [
+                'id'   => $material->function_materials_id,
+                'text' => $material->functionMaterial?->name
+            ]
+        ]);
+    }
+
     public function searchFunctionMaterials(Request $request)
     {
         $term = $request->input('term', '');

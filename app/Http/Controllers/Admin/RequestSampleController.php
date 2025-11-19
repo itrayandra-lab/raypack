@@ -336,7 +336,7 @@ class RequestSampleController extends Controller
                         : '';
 
                     $checkButton = auth()->user()->hasPermissionTo('check request sample')
-                        ? '<a href="' . route('request-samples.check', $row->id) . '" class="btn btn-sm btn-info" title="Check">'
+                        ? '<a href="' . route('request-samples.check', $row->id) . '" class="btn btn-xs btn-info" title="Check">'
                             . '<i class="fa fa-check"></i> '
                             . ($row->status === 'new' ? 'Cek Request' : 'Cek Lagi')
                         . '</a>'
@@ -344,7 +344,7 @@ class RequestSampleController extends Controller
 
 
                     return '<div style="display:flex; gap:4px; align-items:center;">'
-                            . $editButton . ' ' . $checkButton . ' ' . $deleteButton .
+                            . $checkButton . ' ' . $editButton . ' ' . $deleteButton .
                         '</div>';
                 })
                 ->setRowClass(function ($row) {

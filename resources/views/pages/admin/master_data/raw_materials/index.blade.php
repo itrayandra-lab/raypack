@@ -53,77 +53,67 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h4 class="modal-title">
-                        <i class="fa fa-upload"></i> Impor Bahan Baku dari Excel
+                        Impor Bahan Baku dari Excel
                     </h4>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">×</span>
+                        <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
 
                 <form id="import-raw-material-form" 
                     action="{{ route('material.import') }}" 
                     method="POST" 
-                    enctype="multipart/form-data"> 
+                    enctype="multipart/form-data">
                     @csrf
 
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-12">
+
                                 <div class="form-group">
                                     <label>File Excel <span class="text-danger">*</span></label>
-                                    <input type="file" 
-                                        name="file" 
-                                        class="form-control" 
-                                        accept=".xlsx,.xls" 
-                                        required> <small class="text-muted">
-                                        Format: .xlsx atau .xls (maks 10MB)
-                                    </small>
+                                    <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+                                    <small class="text-muted">Format: .xlsx atau .xls (maks 10MB)</small>
                                 </div>
 
                                 <div class="form-group text-center mb-4">
-                                    <a href="{{ route('material.template') }}" 
-                                    class="btn btn-info btn-sm">
-                                        <i class="fa fa-download"></i> Download Template Excel
+                                    <a href="{{ route('material.template') }}" class="btn btn-info btn-sm">
+                                        Download Template Excel
                                     </a>
                                 </div>
 
                                 <div class="alert alert-info">
-                                    <strong>Urutan & Format Kolom di Excel (wajib sesuai):</strong>
+                                    <strong>Urutan kolom di Excel (wajib sesuai urutan berikut):</strong>
                                     <ol class="mb-0 pl-4 mt-2">
                                         <li><strong>No</strong> → Nomor urut (boleh kosong)</li>
                                         <li><strong>Name</strong> → Nama bahan baku <span class="text-danger">(wajib)</span></li>
-                                        <li><strong>Code</strong> → Kode unik, contoh: B001, B002 <span class="text-danger">(wajib & unik)</span></li>
-                                        <li><strong>Percentage</strong> → Kemurnian (1–100, default 100)</li>
-                                        <li><strong>Function Material Name</strong> → Nama fungsi persis seperti di sistem 
-                                            <span class="text-danger">(wajib)</span><br>
+                                        <li><strong>Code</strong> → Kode unik, contoh: B001, B002 <span class="text-danger">(wajib & harus unik)</span></li>
+                                        <li><strong>Percentage</strong> → Persentase kemurnian (1–100, default 100)</li>
+                                        <li><strong>Function Material Name</strong> → Nama fungsi persis seperti di sistem <span class="text-danger">(wajib)</span><br>
                                             <small>Contoh: Active Pharmaceutical Ingredient, Excipient, Lubricant, dll</small>
                                         </li>
                                         <li><strong>CAS Number</strong> → Opsional</li>
                                         <li><strong>Dosage Form</strong> → Contoh: Tablet, Capsule, dll (opsional)</li>
                                         <li><strong>Percentage Usage</strong> → Contoh: 0.5-2% (opsional)</li>
-                                        <li><strong>CAS Files (Google Drive Link)</strong> → Link <strong>sharing publik</strong> file PDF/Doc/Xls<br>
-                                            <small class="text-success">
-                                                <i class="fa fa-check"></i> Sistem akan otomatis download & simpan file CES
-                                            </small>
-                                        </li>
+                                        <li><strong>Security Statement</strong> → Pernyataan keamanan bahan (opsional)</li>
+                                        <li><strong>CIR Files</strong> → Link publik (Google Drive, Dropbox, dll) ke file CIR <span class="text-success">(hanya disimpan sebagai link)</span></li>
                                     </ol>
                                 </div>
 
-                                <div class="alert alert-warning">
-                                    <i class="fa fa-exclamation-triangle"></i>
-                                    <strong>Penting:</strong> Link Google Drive di kolom terakhir harus di-set <strong>"Anyone with the link"</strong> 
-                                    agar bisa di-download otomatis.
+                                <div class="alert alert-success">
+                                    <strong>Info CIR Files:</strong><br>
+                                    Sistem <strong>hanya menyimpan link</strong> yang Anda masukkan. File tidak akan di-download otomatis. 
+                                    Pastikan link dapat diakses publik (misal: Google Drive → "Anyone with the link").
                                 </div>
+
                             </div>
                         </div>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">
-                            Batal
-                        </button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary" id="import-submit-btn">
-                            <i class="fa fa-spinner fa-spin" style="display: none;"></i>
+                            <span class="spinner" style="display: none;"></span>
                             <span>Impor Data</span>
                         </button>
                     </div>

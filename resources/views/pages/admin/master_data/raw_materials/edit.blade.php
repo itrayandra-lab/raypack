@@ -84,15 +84,39 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label>Upload CES File</label>
-                                    <input type="file" name="ces_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
-                                    <small class="text-muted">Opsional. Kosongkan jika tidak ingin mengganti. Max: 2MB</small>
-                                    @if($cesFile ?? '')
+                                    <label>Upload CIR File</label>
+                                    <input type="file" name="cir_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                                    <small class="text-muted">Opsional. Kosongkan jika tidak ingin mengganti. Maksimal 2MB</small>
+
+                                    @if(isset($cesFile) && $cesFile && $cesFile->file_path)
                                         <p class="help-block" style="margin-top: 10px;">
-                                            <strong>File saat ini:</strong> 
-                                            <a href="{{ asset('storage/' . $cesFile->file_path) }}" target="_blank">{{ $cesFile->name }}</a>
+                                            <strong>File/Link saat ini:</strong>
+
+                                            @php
+                                                $path = trim($cesFile->file_path);
+                                                $isExternalLink = str_starts_with($path, 'http://') || str_starts_with($path, 'https://');
+                                            @endphp
+
+                                            @if($isExternalLink)
+                                                <a href="{{ $path }}" target="_blank" rel="noopener noreferrer">
+                                                    {{ $cesFile->original_name ?? $cesFile->name ?? 'Lihat Link CIR' }}
+                                                </a>
+                                                <span class="badge badge-success ml-2">Link Eksternal</span>
+                                            @else
+                                                <a href="{{ asset('storage/' . ltrim($path, '/')) }}" target="_blank">
+                                                    {{ $cesFile->original_name ?? $cesFile->name ?? 'Lihat File' }}
+                                                </a>
+                                                <span class="badge badge-info ml-2">File di Server</span>
+                                            @endif
                                         </p>
                                     @endif
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Security Statement</label>
+                                    <textarea name="security_statement" class="form-control" rows="5" placeholder="Masukkan pernyataan keamanan bahan (opsional)">{{ old('security_statement', $rawMaterial->security_statement) }}</textarea>
+                                    <small class="text-muted">Informasi keamanan, peringatan, atau keterangan khusus terkait bahan ini</small>
                                 </div>
                             </div>
                         </div>

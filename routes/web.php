@@ -293,11 +293,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/customers/{customer}/formulations','getFormulationsByCustomer')->name('customer-formulations');
         Route::put('/{delivery_note}/feedback/update', 'feedbackUpdate')->name('feedbackUpdate');
     });
-
-
-
-
-    
+  
 
     # Detail Material
     Route::group(['prefix' => 'materialdetail', 'controller' => RawMaterialDetailController::class], function () {
@@ -313,6 +309,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/select/suppliers', 'searchSuppliers')->name('materialdetail.search.suppliers');
         Route::get('/select/raw-materials', 'searchRawMaterials')->name('materialdetail.search.raw_materials');
         Route::get('/select/function-materials', 'searchFunctionMaterials')->name('materialdetail.search.function_materials');
+        Route::get('/materialdetail/get-raw-material-details', 'getRawMaterialDetails')->name('materialdetail.get_raw_material_details');
     });
 
 

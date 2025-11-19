@@ -21,6 +21,7 @@ class RawMaterial extends Model
         'cas_number',
         'dosage_form',
         'percentage_usage',
+        'security_statement'
     ];
 
     protected $attributes = [

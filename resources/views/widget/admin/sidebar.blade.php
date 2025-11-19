@@ -78,6 +78,14 @@
                                     </a>
                                 </li>
                             @endcan
+                            @can('view funcmaterial')
+                                <li>
+                                    <a class="{{ isActive($page, 'Fungsi BB') }}"
+                                        href="{{ route('funcmaterial.index') }}">
+                                        <i class="mdi mdi-circle-small"></i> Fungsi BB
+                                    </a>
+                                </li>
+                            @endcan
                             @can('view material')
                                 <li>
                                     <a class="{{ isActive($page, 'Bahan Baku') }}" href="{{ route('material.index') }}">
@@ -92,14 +100,7 @@
                                     </a>
                                 </li>
                             @endcan
-                            @can('view funcmaterial')
-                                <li>
-                                    <a class="{{ isActive($page, 'Fungsi BB') }}"
-                                        href="{{ route('funcmaterial.index') }}">
-                                        <i class="mdi mdi-circle-small"></i> Fungsi BB
-                                    </a>
-                                </li>
-                            @endcan
+                           
                             @can('view catproduct')
                                 <li>
                                     <a class="{{ isActive($page, 'Kategori Produk') }}"
@@ -185,22 +186,34 @@
                     @endcan
 
                 @endif
+
+                @if (auth()->user()->getRoleNames()->first() === 'Admin IT') 
                     
-                @can('view request sample')
-                    <li>
-                        <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.index') }}">
-                            <i class="fa fa-flask"></i><span>Request Sample</span>
-                        </a>
-                    </li>
-                @endcan
-                
-                @can('listRnd request sample')
-                    <li>
-                        <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.listRnd') }}">
-                            <i class="fa fa-flask"></i><span>Request Sample @if (auth()->user()->getRoleNames()->first() === 'Admin IT') RND @endif</span> 
-                        </a>
-                    </li>
-                @endcan
+                    @can('listRnd request sample')
+                        <li>
+                            <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.listRnd') }}">
+                                <i class="fa fa-flask"></i><span>Request Sample </span> 
+                            </a>
+                        </li>
+                    @endcan
+                @else
+                    @can('view request sample')
+                        <li>
+                            <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.index') }}">
+                                <i class="fa fa-flask"></i><span>Request Sample</span>
+                            </a>
+                        </li>
+                    @endcan
+                    
+                    @can('listRnd request sample')
+                        <li>
+                            <a class="waves-effect {{ isActive($page, 'Request Sample') }}" href="{{ route('request-samples.listRnd') }}">
+                                <i class="fa fa-flask"></i><span>Request Sample @if (auth()->user()->getRoleNames()->first() === 'Admin IT') RND @endif</span> 
+                            </a>
+                        </li>
+                    @endcan
+                @endif
+                    
 
                 @can('view formulation')
                     <li>
@@ -210,6 +223,7 @@
                     </li>
                 @endcan
 
+                
                 @can('view delivery-note-rnd')
                     <li>
                         <a class="waves-effect {{ isActive($page, ['Surat Jalan', 'Show Delivery Note', 'Edit Delivery Note', 'Add Delivery Note']) }}" href="{{ route('rnd-delivery-note.index') }}">

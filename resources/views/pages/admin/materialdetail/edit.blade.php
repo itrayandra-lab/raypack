@@ -263,6 +263,7 @@
 <script>
 $(document).ready(function() {
     $('.select2').select2();
+
     function initSelect2(selector, url, placeholder) {
         $(selector).select2({
             placeholder: placeholder,
@@ -271,12 +272,11 @@ $(document).ready(function() {
                 url: url,
                 dataType: 'json',
                 delay: 250,
-                data: function (params) {
+                data: function(params) {
                     return { term: params.term || '', page: params.page || 1 };
                 },
-                processResults: function (data, params) {
-                    params.page = params.page || 1;
-                    return { results: data.results, pagination: { more: (params.page * 20) < data.total_count } };
+                processResults: function(data) {
+                    return { results: data.results || [], pagination: { more: false } };
                 },
                 cache: true
             }
@@ -287,6 +287,42 @@ $(document).ready(function() {
     initSelect2('#raw_material_id', '{{ route('materialdetail.search.raw_materials') }}', 'Cari Bahan Baku...');
     initSelect2('#function_materials_id', '{{ route('materialdetail.search.function_materials') }}', 'Cari Fungsi Bahan Baku...');
 
+    $('#raw_material_id').on('select2:select', function(e) {
+        var data = e.params.data;
+
+        $.ajax({
+            url: '{{ route('materialdetail.get_raw_material_details') }}',
+            type: 'GET',
+            data: { id: data.id },
+            success: function(response) {
+                if (response.dosage_form) {
+                    let $opt = $('#dosage_form option[value="' + response.dosage_form + '"]');
+                    if ($opt.length) {
+                        $('#dosage_form').val(response.dosage_form).trigger('change');
+                    } else {
+                        $('#dosage_form').append(new Option(response.dosage_form, response.dosage_form, true, true)).trigger('change');
+                    }
+                }
+
+                if (response.function_material) {
+                    let id = response.function_material.id;
+                    let text = response.function_material.text;
+                    let $funcOpt = $('#function_materials_id option[value="' + id + '"]');
+                    if ($funcOpt.length) {
+                        $('#function_materials_id').val(id).trigger('change');
+                    } else {
+                        $('#function_materials_id').append(new Option(text, id, true, true)).trigger('change');
+                    }
+                }
+            }
+        });
+    });
+
+    $('#raw_material_id').on('select2:clear', function() {
+        $('#dosage_form').val('').trigger('change');
+        $('#function_materials_id').val(null).trigger('change');
+    });
+
     $('#manufacturer_country').select2({
         placeholder: "Cari Negara Produsen...",
         allowClear: true,
@@ -294,40 +330,29 @@ $(document).ready(function() {
             url: 'https://api.worldbank.org/v2/country?format=json&per_page=1000',
             dataType: 'json',
             delay: 250,
-            data: function (params) {
-                return {};
-            },
-            processResults: function (data) {
-                if (!data || data.length < 2) {
-                    return { results: [] };
-                }
-                const searchTerm = $('.select2-search__field').val().toLowerCase();
-                const countryList = data[1];
-                const results = countryList
-                    .filter(country => country.name.toLowerCase().includes(searchTerm))
-                    .map(country => ({
-                        id: country.name,
-                        text: country.name
-                    }))
-                    .sort((a, b) => a.text.localeCompare(b.text));
-                
+            processResults: function(data) {
+                if (!data || data.length < 2) return { results: [] };
+                const searchTerm = ($('.select2-search__field').val() || '').toLowerCase();
+                const results = data[1]
+                    .filter(c => c.name.toLowerCase().includes(searchTerm))
+                    .map(c => ({ id: c.name, text: c.name }))
+                    .sort((a, b) => a.text.localeCompare(b.text))
+                    .slice(0, 20);
+
                 const currentVal = $('#manufacturer_country_hidden').val();
                 if (currentVal && !results.some(r => r.id === currentVal) && !searchTerm) {
                     results.unshift({ id: currentVal, text: currentVal });
                 }
-
-                return { results: results.slice(0, 20) };
+                return { results };
             },
             cache: true
         },
         minimumInputLength: 0
     });
 
-    const initialCountryValue = $('#manufacturer_country_hidden').val();
-    if (initialCountryValue) {
-        if(!$('#manufacturer_country').find("option[value='" + initialCountryValue + "']").length) {
-            $('#manufacturer_country').append(new Option(initialCountryValue, initialCountryValue, true, true)).trigger('change');
-        }
+    const initialCountry = $('#manufacturer_country_hidden').val();
+    if (initialCountry && !$('#manufacturer_country').find("option[value='" + initialCountry + "']").length) {
+        $('#manufacturer_country').append(new Option(initialCountry, initialCountry, true, true)).trigger('change');
     }
 
     $('.datepicker').datepicker({
@@ -338,34 +363,31 @@ $(document).ready(function() {
     });
 
     $('#other-files-container').on('click', '.add-file-btn', function() {
-        const newFileInputGroup = `
+        $(this).removeClass('btn-success add-file-btn').addClass('btn-danger remove-file-btn').html('<i class="fa fa-minus"></i>');
+        $('#other-files-container').append(`
             <div class="input-group mb-2 file-input-group">
                 <input type="file" name="other_files[]" class="form-control">
                 <span class="input-group-btn">
                     <button class="btn btn-danger remove-file-btn" type="button"><i class="fa fa-minus"></i></button>
                 </span>
             </div>
-        `;
-        $(this).removeClass('btn-success add-file-btn').addClass('btn-danger remove-file-btn').html('<i class="fa fa-minus"></i>');
-        $('#other-files-container').append(newFileInputGroup);
+        `);
     });
 
     $('#other-files-container').on('click', '.remove-file-btn', function() {
         $(this).closest('.file-input-group').remove();
-        if ($('#other-files-container').children('.file-input-group').length === 0) {
-            const initialFileInput = `
+        if ($('#other-files-container .file-input-group').length === 0) {
+            $('#other-files-container').append(`
                 <div class="input-group mb-2 file-input-group">
                     <input type="file" name="other_files[]" class="form-control">
                     <span class="input-group-btn">
                         <button class="btn btn-success add-file-btn" type="button"><i class="fa fa-plus"></i></button>
                     </span>
                 </div>
-            `;
-            $('#other-files-container').append(initialFileInput);
+            `);
         }
     });
 
-    // Form Submission with SweetAlert2
     $('#saveBtn').on('click', function() {
         const $saveBtn = $(this);
         const $submitBtn = $('#submitBtn');
@@ -396,15 +418,13 @@ $(document).ready(function() {
             error: function(xhr) {
                 $submitBtn.hide();
                 $saveBtn.show();
-                let errors = xhr.responseJSON.errors || {};
-                let errorMessage = '';
-                $.each(errors, function(key, value) {
-                    errorMessage += `${value[0]}\n`;
-                });
+                let errors = xhr.responseJSON?.errors || {};
+                let msg = '';
+                $.each(errors, function(k, v) { msg += v[0] + '\n'; });
                 Swal.fire({
                     icon: 'error',
                     title: 'Gagal',
-                    text: errorMessage || xhr.responseJSON.message || 'Gagal memperbarui data.',
+                    text: msg || xhr.responseJSON?.message || 'Gagal memperbarui data.',
                     confirmButtonText: 'OK'
                 });
             }

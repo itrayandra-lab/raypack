@@ -82,9 +82,16 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label>Upload CES File</label>
-                                    <input type="file" name="ces_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                                    <label>Upload CIR File</label>
+                                    <input type="file" name="cir_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
                                     <small class="text-muted">Opsional. Format: pdf, doc, docx, xls, xlsx (maks 2MB)</small>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Security Statement</label>
+                                    <textarea name="security_statement" class="form-control" rows="5" placeholder="Masukkan pernyataan keamanan bahan (opsional)">{{ old('security_statement') }}</textarea>
+                                    <small class="text-muted">Informasi keamanan, peringatan, atau keterangan khusus terkait bahan ini</small>
                                 </div>
                             </div>
                         </div>
