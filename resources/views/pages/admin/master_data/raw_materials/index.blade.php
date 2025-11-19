@@ -48,94 +48,89 @@
         </div>
     </div>
 
-    <!-- Import Raw Material Modal -->
-<div class="modal fade" id="importRawMaterialModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h4 class="modal-title">
-                    <i class="fa fa-upload"></i> Impor Bahan Baku dari Excel
-                </h4>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">×</span>
-                </button>
-            </div>
+    <div class="modal fade" id="importRawMaterialModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">
+                        <i class="fa fa-upload"></i> Impor Bahan Baku dari Excel
+                    </h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">×</span>
+                    </button>
+                </div>
 
-            <form id="import-raw-material-form" 
-                  action="{{ route('material.import') }}" 
-                  method="POST" 
-                  enctype="multipart/form-data">
-                @csrf
+                <form id="import-raw-material-form" 
+                    action="{{ route('material.import') }}" 
+                    method="POST" 
+                    enctype="multipart/form-data"> 
+                    @csrf
 
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <!-- Upload File Excel -->
-                            <div class="form-group">
-                                <label>File Excel <span class="text-danger">*</span></label>
-                                <input type="file" 
-                                       name="file" 
-                                       class="form-control" 
-                                       accept=".xlsx,.xls" 
-                                       required>
-                                <small class="text-muted">
-                                    Format: .xlsx atau .xls (maks 10MB)
-                                </small>
-                            </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>File Excel <span class="text-danger">*</span></label>
+                                    <input type="file" 
+                                        name="file" 
+                                        class="form-control" 
+                                        accept=".xlsx,.xls" 
+                                        required> <small class="text-muted">
+                                        Format: .xlsx atau .xls (maks 10MB)
+                                    </small>
+                                </div>
 
-                            <!-- Download Template -->
-                            <div class="form-group text-center mb-4">
-                                <a href="{{ route('material.template') }}" 
-                                   class="btn btn-info btn-sm">
-                                    <i class="fa fa-download"></i> Download Template Excel
-                                </a>
-                            </div>
+                                <div class="form-group text-center mb-4">
+                                    <a href="{{ route('material.template') }}" 
+                                    class="btn btn-info btn-sm">
+                                        <i class="fa fa-download"></i> Download Template Excel
+                                    </a>
+                                </div>
 
-                            <!-- Informasi Kolom -->
-                            <div class="alert alert-info">
-                                <strong>Urutan & Format Kolom di Excel (wajib sesuai):</strong>
-                                <ol class="mb-0 pl-4 mt-2">
-                                    <li><strong>No</strong> → Nomor urut (boleh kosong)</li>
-                                    <li><strong>Name</strong> → Nama bahan baku <span class="text-danger">(wajib)</span></li>
-                                    <li><strong>Code</strong> → Kode unik, contoh: B001, B002 <span class="text-danger">(wajib & unik)</span></li>
-                                    <li><strong>Percentage</strong> → Kemurnian (1–100, default 100)</li>
-                                    <li><strong>Function Material Name</strong> → Nama fungsi persis seperti di sistem 
-                                        <span class="text-danger">(wajib)</span><br>
-                                        <small>Contoh: Active Pharmaceutical Ingredient, Excipient, Lubricant, dll</small>
-                                    </li>
-                                    <li><strong>CAS Number</strong> → Opsional</li>
-                                    <li><strong>Dosage Form</strong> → Contoh: Tablet, Capsule, dll (opsional)</li>
-                                    <li><strong>Percentage Usage</strong> → Contoh: 0.5-2% (opsional)</li>
-                                    <li><strong>CAS Files (Google Drive Link)</strong> → Link <strong>sharing publik</strong> file PDF/Doc/Xls<br>
-                                        <small class="text-success">
-                                            <i class="fa fa-check"></i> Sistem akan otomatis download & simpan file CES
-                                        </small>
-                                    </li>
-                                </ol>
-                            </div>
+                                <div class="alert alert-info">
+                                    <strong>Urutan & Format Kolom di Excel (wajib sesuai):</strong>
+                                    <ol class="mb-0 pl-4 mt-2">
+                                        <li><strong>No</strong> → Nomor urut (boleh kosong)</li>
+                                        <li><strong>Name</strong> → Nama bahan baku <span class="text-danger">(wajib)</span></li>
+                                        <li><strong>Code</strong> → Kode unik, contoh: B001, B002 <span class="text-danger">(wajib & unik)</span></li>
+                                        <li><strong>Percentage</strong> → Kemurnian (1–100, default 100)</li>
+                                        <li><strong>Function Material Name</strong> → Nama fungsi persis seperti di sistem 
+                                            <span class="text-danger">(wajib)</span><br>
+                                            <small>Contoh: Active Pharmaceutical Ingredient, Excipient, Lubricant, dll</small>
+                                        </li>
+                                        <li><strong>CAS Number</strong> → Opsional</li>
+                                        <li><strong>Dosage Form</strong> → Contoh: Tablet, Capsule, dll (opsional)</li>
+                                        <li><strong>Percentage Usage</strong> → Contoh: 0.5-2% (opsional)</li>
+                                        <li><strong>CAS Files (Google Drive Link)</strong> → Link <strong>sharing publik</strong> file PDF/Doc/Xls<br>
+                                            <small class="text-success">
+                                                <i class="fa fa-check"></i> Sistem akan otomatis download & simpan file CES
+                                            </small>
+                                        </li>
+                                    </ol>
+                                </div>
 
-                            <div class="alert alert-warning">
-                                <i class="fa fa-exclamation-triangle"></i>
-                                <strong>Penting:</strong> Link Google Drive di kolom terakhir harus di-set <strong>"Anyone with the link"</strong> 
-                                agar bisa di-download otomatis.
+                                <div class="alert alert-warning">
+                                    <i class="fa fa-exclamation-triangle"></i>
+                                    <strong>Penting:</strong> Link Google Drive di kolom terakhir harus di-set <strong>"Anyone with the link"</strong> 
+                                    agar bisa di-download otomatis.
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">
-                        Batal
-                    </button>
-                    <button type="submit" class="btn btn-primary" id="import-submit-btn">
-                        <i class="fa fa-spinner fa-spin d-none" style="display: none;"></i>
-                        <span>Impor Data</span>
-                    </button>
-                </div>
-            </form>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">
+                            Batal
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="import-submit-btn">
+                            <i class="fa fa-spinner fa-spin" style="display: none;"></i>
+                            <span>Impor Data</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
-</div>
 
 @endsection
 @push('scripts')
@@ -207,14 +202,20 @@
                 e.preventDefault();
                 const $btn = $('#import-submit-btn');
                 $btn.addClass('btn-loading').prop('disabled', true);
-    
+
+                var formData = new FormData(this);
+
                 $.ajax({
                     url: $(this).attr('action'),
                     method: 'POST',
-                    data: $(this).serialize(),
+                    data: formData,
+                    processData: false,
+                    contentType: false,
                     success: function(response) {
                         $('#importRawMaterialModal').modal('hide');
-                        table.ajax.reload();
+                        if (typeof table !== 'undefined') {
+                            table.ajax.reload();
+                        }
                         Swal.fire({
                             icon: 'success',
                             title: 'Berhasil',
@@ -225,13 +226,23 @@
                     },
                     error: function(xhr) {
                         let errorText = xhr.responseJSON?.message || 'Terjadi kesalahan saat mengimpor!';
+                        
                         if (xhr.responseJSON && xhr.responseJSON.errors) {
                             errorText += '<br><ul class="text-left" style="margin-top: 10px;">';
-                            xhr.responseJSON.errors.forEach(function(err) {
-                                errorText += '<li>' + err + '</li>';
-                            });
+                            let errors = xhr.responseJSON.errors;
+
+                            if (Array.isArray(errors)) {
+                                errors.forEach(function(err) {
+                                    errorText += '<li>' + err + '</li>';
+                                });
+                            } else {
+                                $.each(errors, function(key, value) {
+                                    errorText += '<li>' + (Array.isArray(value) ? value[0] : value) + '</li>';
+                                });
+                            }
                             errorText += '</ul>';
                         }
+                        
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',

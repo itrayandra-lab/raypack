@@ -9,12 +9,13 @@ use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\FunctionMaterial;
 use function Illuminate\Log\log;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use Yajra\DataTables\Facades\DataTables;
@@ -333,7 +334,6 @@ class RawMaterialController extends Controller
 
         $sheet->fromArray($exampleData, null, 'A2');
 
-        // Styling header
         $headerStyle = [
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1e88e5']],
@@ -342,18 +342,14 @@ class RawMaterialController extends Controller
         ];
         $sheet->getStyle('A1:I1')->applyFromArray($headerStyle);
 
-        // Auto size kolom
         foreach (range('A', 'I') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        // Freeze header
         $sheet->freezePane('A2');
 
-        // Nama file
         $filename = 'Template_Import_Bahan_Baku.xlsx';
 
-        // Output ke browser
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment;filename="' . $filename . '"');
         header('Cache-Control: max-age=0');
@@ -366,122 +362,119 @@ class RawMaterialController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|mimes:xlsx,xls',
+            'file' => 'required|mimes:xlsx,xls|max:10240',
         ]);
 
-        $errors       = [];
+        $errors = [];
         $successCount = 0;
 
         try {
-            $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
-            $rows        = $spreadsheet->getActiveSheet()->toArray();
+            $uploadedFile = $request->file('file');
+            $spreadsheet = IOFactory::load($uploadedFile->getRealPath());
+            $rows = $spreadsheet->getActiveSheet()->toArray();
 
-            // Hapus header
             unset($rows[0]);
 
             DB::beginTransaction();
 
             foreach ($rows as $index => $row) {
-                // Skip baris kosong (berdasarkan kolom Name)
+                $excelRowIndex = $index + 2;
+
                 if (empty(trim($row[1] ?? ''))) {
                     continue;
                 }
 
-                $name                 = trim($row[1] ?? '');
-                $code                 = trim($row[2] ?? '');
-                $percentage           = is_numeric($row[3]) ? (float)$row[3] : 100;
+                $name = trim($row[1] ?? '');
+                $code = trim($row[2] ?? '');
+                $percentage = is_numeric($row[3]) ? (float)max(0.01, min(100, $row[3])) : 100.0;
                 $functionMaterialName = strtoupper(trim($row[4] ?? ''));
-                $casNumber            = trim($row[5] ?? '') ?: null;
-                $dosageForm           = trim($row[6] ?? '') ?: null;
-                $percentageUsage      = trim($row[7] ?? '') ?: null;
-                $gdriveLink           = trim($row[8] ?? '');
+                $casNumber = trim($row[5] ?? '') ?: null;
+                $dosageForm = trim($row[6] ?? '') ?: null;
+                $percentageUsage = trim($row[7] ?? '') ?: null;
+                $fileLink = trim($row[8] ?? ''); 
 
-                // Validasi kode duplikat
-                if (RawMaterial::where('code', $code)->exists()) {
-                    $errors[] = "Baris " . ($index + 2) . ": Kode '$code' sudah digunakan.";
+                if (empty($name) || empty($code) || empty($functionMaterialName)) {
+                    $errors[] = "Baris " . $excelRowIndex . ": Kolom wajib (Name, Code, Function Material Name) tidak boleh kosong.";
                     continue;
                 }
 
-                // Cari Function Material berdasarkan nama (case-insensitive)
+                if (RawMaterial::where('code', $code)->exists()) {
+                    $errors[] = "Baris " . $excelRowIndex . ": Kode '$code' sudah digunakan.";
+                    continue;
+                }
+
                 $functionMaterial = FunctionMaterial::whereRaw('UPPER(name) = ?', [$functionMaterialName])->first();
                 if (!$functionMaterial) {
-                    $errors[] = "Baris " . ($index + 2) . ": Function Material '" . ($row[4] ?? '') . "' tidak ditemukan.";
+                    $errors[] = "Baris " . $excelRowIndex . ": Function Material '" . ($row[4] ?? '') . "' tidak ditemukan.";
                     continue;
                 }
 
-                // Buat Raw Material
-                $material = RawMaterial::create([
-                    'name'                 => $name,
-                    'code'                 => $code,
-                    'percentage'           => max(0.01, min(100, $percentage)),
-                    'function_materials_id'=> $functionMaterial->id,
-                    'cas_number'           => $casNumber,
-                    'dosage_form'          => $dosageForm,
-                    'percentage_usage'     => $percentageUsage,
-                ]);
+                try {
+                    $material = RawMaterial::create([
+                        'name' => $name,
+                        'code' => $code,
+                        'percentage' => $percentage,
+                        'function_materials_id' => $functionMaterial->id,
+                        'cas_number' => $casNumber,
+                        'dosage_form' => $dosageForm,
+                        'percentage_usage' => $percentageUsage,
+                    ]);
 
-                // Proses file CES dari Google Drive (jika ada link)
-                if (!empty($gdriveLink) && filter_var($gdriveLink, FILTER_VALIDATE_URL)) {
-                    try {
-                        $fileId = $this->extractGoogleDriveFileId($gdriveLink);
-                        if (!$fileId) {
-                            $errors[] = "Baris " . ($index + 2) . ": Link Google Drive tidak valid.";
-                            continue;
+                    if (!empty($fileLink) && filter_var($fileLink, FILTER_VALIDATE_URL)) {
+                        try {
+                            $downloadUrl = $fileLink;
+                            
+                            $driveId = $this->extractGoogleDriveFileId($fileLink);
+                            if ($driveId) {
+                                $downloadUrl = "https://drive.google.com/uc?export=download&id={$driveId}";
+                            }
+
+                            $response = Http::timeout(90)->get($downloadUrl);
+
+                            if ($response->successful()) {
+                                $tempPath = tempnam(sys_get_temp_dir(), 'import_file_');
+                                file_put_contents($tempPath, $response->body());
+
+                                $originalName = $this->getFilenameFromHeaders($response->headers(), $fileLink, $material->id);
+
+                                $uploadedFileObj = new UploadedFile(
+                                    $tempPath,
+                                    $originalName,
+                                    $response->header('Content-Type') ?? 'application/octet-stream',
+                                    null,
+                                    true
+                                );
+
+                                File::createFileRecord(
+                                    originalName: $uploadedFileObj->getClientOriginalName(),
+                                    type: 'CES file',
+                                    uploadedFile: $uploadedFileObj,
+                                    rawMaterialId: $material->id
+                                );
+
+                                @unlink($tempPath);
+                            } else {
+                                Log::warning("Import File Warning (Material {$material->id}): Gagal download dari {$fileLink}. Status: " . $response->status());
+                            }
+                        } catch (\Exception $e) {
+                            Log::warning("Import File Exception (Material {$material->id}): " . $e->getMessage());
                         }
-
-                        $downloadUrl = "https://drive.google.com/uc?export=download&id={$fileId}";
-                        $response    = Http::timeout(90)->get($downloadUrl);
-
-                        if (!$response->successful()) {
-                            $errors[] = "Baris " . ($index + 2) . ": Gagal mengunduh file dari Google Drive.";
-                            continue;
-                        }
-
-                        // Simpan ke temporary file supaya bisa dipakai oleh File::createFileRecord
-                        $tempPath = tempnam(sys_get_temp_dir(), 'gdrive_');
-                        file_put_contents($tempPath, $response->body());
-
-                        $originalName = $this->getFilenameFromGDriveLink($gdriveLink)
-                            ?? pathinfo($gdriveLink, PATHINFO_BASENAME)
-                            ?? 'CES_File_'.$material->id.'.pdf';
-
-                        // Buat UploadedFile sementara
-                        $uploadedFile = new \Illuminate\Http\UploadedFile(
-                            $tempPath,
-                            $originalName,
-                            $response->header('Content-Type') ?? 'application/octet-stream',
-                            null,
-                            true // mark as test (supaya tidak error di testing)
-                        );
-
-                        // Simpan menggunakan helper yang sudah ada
-                        File::createFileRecord(
-                            originalName: $uploadedFile->getClientOriginalName(),
-                            type: 'CES file',
-                            uploadedFile: $uploadedFile,
-                            rawMaterialDetailId: null,
-                            productNotificationRequestId: null,
-                            rawMaterialId: $material->id
-                        );
-
-                        // Hapus file temp setelah selesai
-                        @unlink($tempPath);
-
-                    } catch (\Exception $e) {
-                        $errors[] = "Baris " . ($index + 2) . ": Gagal menyimpan file CES.";
-                        Log::warning("Import CES error (material {$material->id}): " . $e->getMessage());
                     }
-                }
 
-                $successCount++;
+                    $successCount++;
+
+                } catch (\Exception $e) {
+                    $errors[] = "Baris " . $excelRowIndex . ": Gagal menyimpan data material. " . $e->getMessage();
+                    Log::error("Import CES error (row {$excelRowIndex}): " . $e->getMessage());
+                }
             }
 
             if (!empty($errors)) {
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'Beberapa baris gagal diimpor.',
-                    'errors'  => $errors
+                    'message' => 'Impor gagal, periksa rincian kesalahan di bawah. Semua data tidak disimpan.',
+                    'errors' => $errors
                 ], 422);
             }
 
@@ -492,33 +485,49 @@ class RawMaterialController extends Controller
                 'message' => "Berhasil mengimpor {$successCount} bahan baku."
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\PhpOffice\PhpSpreadsheet\Reader\Exception $e) {
             DB::rollBack();
-            Log::error('Import Raw Material Error: ' . $e->getMessage());
+            Log::error('Import Raw Material Spreadsheet Error: ' . $e->getMessage());
 
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan: ' . $e->getMessage()
+                'message' => 'Terjadi kesalahan saat membaca file Excel. Pastikan format file benar.',
+            ], 500);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Import Raw Material General Error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan umum saat mengimpor: ' . $e->getMessage()
             ], 500);
         }
     }
 
-    // Helper extract Google Drive ID
     private function extractGoogleDriveFileId($url)
     {
-        preg_match('/\/d\/([a-zA-Z0-9_-]+)|id=([a-zA-Z0-9_-]+)/', $url, $matches);
-        return $matches[1] ?? $matches[2] ?? null;
-    }
-
-    // Helper ambil nama file (opsional)
-    private function getFilenameFromGDriveLink($url)
-    {
-        if (preg_match('/\/file\/d\/[^\/]+\/view\?usp=sharing/', $url)) {
-            return null;
+        if (preg_match('/id=([a-zA-Z0-9_-]+)/', $url, $matches)) {
+            return $matches[1];
         }
-        if (preg_match('/\/([^\/?&]+)(\?|$)/', $url, $m)) {
-            return urldecode($m[1]);
+        if (preg_match('/\/d\/([a-zA-Z0-9_-]+)\//', $url, $matches)) {
+            return $matches[1];
         }
         return null;
+    }
+
+    private function getFilenameFromHeaders($headers, $url, $id)
+    {
+        $contentDisposition = $headers['Content-Disposition'][0] ?? $headers['content-disposition'][0] ?? '';
+        if ($contentDisposition && preg_match('/filename="?([^"]+)"?/', $contentDisposition, $matches)) {
+            return $matches[1];
+        }
+        
+        $pathInfo = pathinfo(parse_url($url, PHP_URL_PATH));
+        if (isset($pathInfo['basename']) && !empty($pathInfo['basename']) && $pathInfo['basename'] !== 'uc') {
+            return $pathInfo['basename'];
+        }
+
+        return 'CES_File_' . $id . '.pdf';
     }
 }

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('raw_materials', function (Blueprint $table) {
-            $table->foreignId('function_materials_id')->constrained('function_material')->onUpdate('cascade')->onDelete('cascade');
+            $table->foreignId('function_materials_id')->constrained('function_materials')->onUpdate('cascade')->onDelete('cascade');
             $table->string('cas_number')->nullable();
             $table->string('dosage_form')->nullable();
             $table->string('percentage_usage')->nullable(); 
