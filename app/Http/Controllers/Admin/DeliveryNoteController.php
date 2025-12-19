@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use Fpdf;
 use Carbon\Carbon;
+use App\Models\Product;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Formulation;
@@ -11,10 +13,9 @@ use App\Models\DeliveryNote;
 use Illuminate\Http\Request;
 use App\Models\DeliveryNoteDetail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Yajra\DataTables\Facades\DataTables;
-use Fpdf;
-use Illuminate\Support\Facades\Log;
 
 class DeliveryNoteController extends Controller
 {
@@ -328,7 +329,6 @@ class DeliveryNoteController extends Controller
             'date'
         ));
     }
-
    
     public function store(Request $request)
     {
@@ -415,12 +415,14 @@ class DeliveryNoteController extends Controller
 
     public function showFeedbackSales($id)
     {
-        $deliveryNote = DeliveryNote::with(['details.formulation', 'customer'])->findOrFail($id);
+        $deliveryNote = DeliveryNote::with(['details.formulation.request', 'customer'])->findOrFail($id);
+        $products = Product::orderBy('name', 'asc')->get();
         $page = 'Show Delivery Note';
 
         return view('pages.admin.marketing.delivery_note.show', compact(
             'page',
             'deliveryNote',
+            'products'
         ));
     }
 
