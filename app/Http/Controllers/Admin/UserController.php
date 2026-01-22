@@ -30,18 +30,26 @@ class UserController extends Controller
                     return '<span class="text-muted">—</span>';
                 })
                 ->addColumn('action', function ($row) {
-                    $editButton = auth()->user()->hasPermissionTo('edit users')
-                        ? '<a href="'.route('users.edit', $row->id).'" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>'
-                        : '';
-
-                    $deleteButton = auth()->user()->hasPermissionTo('delete users')
-                        ? '<form action="'.route('users.destroy', $row->id).'" method="POST" class="delete-form d-inline">
+                    $actions = '<div class="btn-group">';
+                    
+                    if (auth()->user()->can('edit users')) {
+                        $actions .= '<a href="'.route('users.edit', $row->id).'" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>';
+                    }
+                    
+                    if (auth()->user()->can('delete users')) {
+                        $actions .= '<form action="'.route('users.destroy', $row->id).'" method="POST" class="delete-form d-inline">
                                 '.csrf_field().method_field('DELETE').'
                                 <button type="submit" class="btn btn-xs btn-danger delete-user"><i class="fa fa-trash"></i></button>
-                        </form>'
-                        : '';
-
-                    return '<div class="action-buttons">'.$editButton.' '.$deleteButton.'</div>';
+                        </form>';
+                    }
+                    
+                    $actions .= '</div>';
+                    
+                    if (!auth()->user()->can('edit users') && !auth()->user()->can('delete users')) {
+                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                    }
+                    
+                    return $actions;
                 })
                 ->rawColumns(['action', 'employee', 'role', 'is_active', 'created_at'])
                 ->setRowClass(function ($row) {
@@ -55,6 +63,10 @@ class UserController extends Controller
 
     public function create()
     {
+        if (!auth()->user()->can('create users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin untuk menambah pengguna');
+        }
+
         $roles = Role::all()->pluck('name');
         $employees = \App\Models\Employee::whereDoesntHave('user')->get();
         return view('pages.admin.master_data.users.create', compact('roles', 'employees'))->with('page', 'Tambah Pengguna');
@@ -62,6 +74,10 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        if (!auth()->user()->can('edit users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin untuk mengedit pengguna');
+        }
+
         $roles = Role::all()->pluck('name');
         $employees = \App\Models\Employee::whereDoesntHave('user')
             ->orWhere('id', $user->employee_id)
@@ -71,6 +87,10 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        if (!auth()->user()->can('create users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin untuk menambah pengguna');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
@@ -91,6 +111,10 @@ class UserController extends Controller
 
     public function update(Request $request, $id)
     {
+        if (!auth()->user()->can('edit users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin untuk mengedit pengguna');
+        }
+
         $user = User::find($id);
         $request->validate([
             'name' => 'required|string|max:255',
@@ -115,6 +139,10 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        if (!auth()->user()->can('delete users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin untuk menghapus pengguna');
+        }
+
         $user->delete();
         return redirect()->route('users.index')->with('success', 'User berhasil dihapus');
     }

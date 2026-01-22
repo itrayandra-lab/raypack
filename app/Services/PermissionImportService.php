@@ -16,7 +16,7 @@ class PermissionImportService
         $summary = $import->getSummary();
         
         return [
-            'success' => true, // Selalu success karena kita handle semua error
+            'success' => true, 
             'summary' => $summary,
             'errors' => $import->getErrors(),
             'message' => $this->generateMessage($import)

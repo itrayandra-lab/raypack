@@ -47,7 +47,7 @@ class User extends Authenticatable
         if ($this->employee && $this->employee->company) {
             return $this->employee->company->code;
         }
-        return 'LRY'; // Default code
+        return 'LBF'; 
     }
 
     public function getDivisionCodeAttribute()

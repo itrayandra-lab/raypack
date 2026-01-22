@@ -308,7 +308,7 @@
                 @endif
 
                 <!-- Manajemen Akses -->
-                @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
+                @if(auth()->user()->hasRole(['Super Admin', 'IT Raycorp']))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Pengguna', 'Peran', 'Izin']) }}">
@@ -316,27 +316,21 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view users')
                         <li>
                             <a class="{{ isActive($page, 'Pengguna') }}" href="{{ route('users.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Pengguna
                             </a>
                         </li>
-                        @endcan
-                        @can('manage roles')
                         <li>
                             <a class="{{ isActive($page, 'Peran') }}" href="{{ route('roles.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Peran
                             </a>
                         </li>
-                        @endcan
-                        @can('manage permissions')
                         <li>
                             <a class="{{ isActive($page, 'Izin') }}" href="{{ route('permissions.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Izin
                             </a>
                         </li>
-                        @endcan
                     </ul>
                 </li>
                 @endif

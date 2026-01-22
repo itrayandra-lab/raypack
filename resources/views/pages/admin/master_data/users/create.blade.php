@@ -20,6 +20,30 @@
 @endpush
 
 @section('content')
+
+@cannot('create users')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-warning">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
+            </div>
+            <div class="panel-body">
+                <div class="alert alert-warning">
+                    <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk menambah pengguna</h4>
+                    <p>Silakan hubungi administrator untuk mendapatkan akses ke fitur ini.</p>
+                    <hr>
+                    <p class="mb-0">
+                        <a href="{{ route('users.index') }}" class="btn btn-primary">
+                            <i class="fa fa-arrow-left"></i> Kembali ke Daftar Pengguna
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@else
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -134,12 +158,14 @@
         </div>
     </div>
 </div>
+@endcannot
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+    @can('create users')
     $('#employee_id').select2({
         placeholder: "Pilih Karyawan (Opsional)",
         allowClear: true
@@ -162,6 +188,7 @@ $(document).ready(function() {
     @if(old('employee_id'))
         $('#employee_id').trigger('change');
     @endif
+    @endcan
 });
 </script>
 @endpush
