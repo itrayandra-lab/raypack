@@ -6,25 +6,36 @@ use Illuminate\Database\Eloquent\Model;
 
 class Employee extends Model
 {
-    protected $table = 'employees';
+    protected $table = 'm_employee';
+    
     protected $fillable = [
+        'salutation',
         'employee_id',
         'name',
-        'divisi',
-        'company_code',
+        'division_id',
+        'company_id',
         'phone',
         'email',
-        'user_id',
+        'join_date',
+        'status'
     ];
+
+    protected $casts = [
+        'join_date' => 'date'
+    ];
+
+    public function division()
+    {
+        return $this->belongsTo(Division::class);
+    }
 
     public function company()
     {
-        return $this->belongsTo(Companies::class, 'company_code', 'company_code');
+        return $this->belongsTo(Company::class);
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->hasOne(User::class);
     }
-
 }

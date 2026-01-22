@@ -3,26 +3,30 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
-    use SoftDeletes;
+    protected $table = 'm_customer';
+    
+    protected $fillable = [
+        'nama_customer',
+        'code_cust',
+        'address',
+        'sales_pic_id'
+    ];
 
-    protected $fillable = ['prefix', 'name', 'email', 'address', 'city', 'phone_number', 'note'];
-
-    public function picDetails()
+    public function salesPic()
     {
-        return $this->hasMany(PicDetail::class);
+        return $this->belongsTo(User::class, 'sales_pic_id');
     }
 
-    public function bankAccounts()
+    public function contacts()
     {
-        return $this->hasMany(BankAccount::class);
+        return $this->hasMany(CustomerContact::class);
     }
 
-    public function requestSamples()
+    public function brands()
     {
-        return $this->hasMany(RequestSample::class, 'customer_id');
+        return $this->hasMany(Brand::class);
     }
 }

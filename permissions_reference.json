@@ -1,0 +1,634 @@
+{
+  "permissions_structure": {
+    "description": "Simplified permissions list for ERP system based on sidebar menu and routes",
+    "author": "Rizki Putra Ramadhan",
+    "format": {
+      "name": "Permission name (action + table/module)",
+      "tabel": "Prefix/table name for grouping permissions"
+    }
+  },
+  "permissions": [
+    {
+      "group": "Dashboard",
+      "tabel": "dashboard",
+      "permissions": [
+        {
+          "name": "view dashboard",
+          "tabel": "dashboard"
+        }
+      ]
+    },
+    {
+      "group": "Master Perusahaan",
+      "tabel": "companies",
+      "permissions": [
+        {
+          "name": "view companies",
+          "tabel": "companies"
+        },
+        {
+          "name": "create companies",
+          "tabel": "companies"
+        },
+        {
+          "name": "edit companies",
+          "tabel": "companies"
+        },
+        {
+          "name": "delete companies",
+          "tabel": "companies"
+        }
+      ]
+    },
+    {
+      "group": "Divisi",
+      "tabel": "divisions",
+      "permissions": [
+        {
+          "name": "view divisions",
+          "tabel": "divisions"
+        },
+        {
+          "name": "create divisions",
+          "tabel": "divisions"
+        },
+        {
+          "name": "edit divisions",
+          "tabel": "divisions"
+        },
+        {
+          "name": "delete divisions",
+          "tabel": "divisions"
+        }
+      ]
+    },
+    {
+      "group": "Karyawan",
+      "tabel": "employees",
+      "permissions": [
+        {
+          "name": "view employees",
+          "tabel": "employees"
+        },
+        {
+          "name": "create employees",
+          "tabel": "employees"
+        },
+        {
+          "name": "edit employees",
+          "tabel": "employees"
+        },
+        {
+          "name": "delete employees",
+          "tabel": "employees"
+        }
+      ]
+    },
+    {
+      "group": "CRM - Customer",
+      "tabel": "customers",
+      "permissions": [
+        {
+          "name": "view customers",
+          "tabel": "customers"
+        },
+        {
+          "name": "create customers",
+          "tabel": "customers"
+        },
+        {
+          "name": "edit customers",
+          "tabel": "customers"
+        },
+        {
+          "name": "delete customers",
+          "tabel": "customers"
+        }
+      ]
+    },
+    {
+      "group": "CRM - PIC",
+      "tabel": "customer_contacts",
+      "permissions": [
+        {
+          "name": "view customer contacts",
+          "tabel": "customer_contacts"
+        },
+        {
+          "name": "create customer contacts",
+          "tabel": "customer_contacts"
+        },
+        {
+          "name": "edit customer contacts",
+          "tabel": "customer_contacts"
+        },
+        {
+          "name": "delete customer contacts",
+          "tabel": "customer_contacts"
+        }
+      ]
+    },
+    {
+      "group": "CRM - Brand",
+      "tabel": "brands",
+      "permissions": [
+        {
+          "name": "view brands",
+          "tabel": "brands"
+        },
+        {
+          "name": "create brands",
+          "tabel": "brands"
+        },
+        {
+          "name": "edit brands",
+          "tabel": "brands"
+        },
+        {
+          "name": "delete brands",
+          "tabel": "brands"
+        }
+      ]
+    },
+    {
+      "group": "Pre-development",
+      "tabel": "sample_requests",
+      "permissions": [
+        {
+          "name": "view rnd sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "view marketing sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "create rnd sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "create marketing sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "edit rnd sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "edit marketing sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "delete marketing sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "delete rnd sample requests",
+          "tabel": "sample_requests"
+        },
+        {
+          "name": "monitoring all sample requests",
+          "tabel": "sample_requests"
+        }
+      ]
+    },
+    {
+      "group": "R&D - Kategori Produk",
+      "tabel": "product_categories",
+      "permissions": [
+        {
+          "name": "view product categories",
+          "tabel": "product_categories"
+        },
+        {
+          "name": "create product categories",
+          "tabel": "product_categories"
+        },
+        {
+          "name": "edit product categories",
+          "tabel": "product_categories"
+        },
+        {
+          "name": "delete product categories",
+          "tabel": "product_categories"
+        }
+      ]
+    },
+    {
+      "group": "R&D - Request Pending",
+      "tabel": "formulas_pending",
+      "permissions": [
+        {
+          "name": "view pending requests",
+          "tabel": "formulas_pending"
+        },
+        {
+          "name": "create formulasi request",
+          "tabel": "formulas_pending"
+        }
+      ]
+    },
+    {
+      "group": "R&D - Formulasi Lab",
+      "tabel": "formulas",
+      "permissions": [
+        {
+          "name": "view formulas",
+          "tabel": "formulas"
+        },
+        {
+          "name": "create formulas",
+          "tabel": "formulas"
+        },
+        {
+          "name": "edit formulas",
+          "tabel": "formulas"
+        },
+        {
+          "name": "create trial",
+          "tabel": "formulas"
+        }
+      ]
+    },
+    {
+      "group": "R&D - Prosedur Pembuatan",
+      "tabel": "procedures",
+      "permissions": [
+        {
+          "name": "view procedures",
+          "tabel": "procedures"
+        },
+        {
+          "name": "create procedures",
+          "tabel": "procedures"
+        },
+        {
+          "name": "edit procedures",
+          "tabel": "procedures"
+        },
+        {
+          "name": "delete procedures",
+          "tabel": "procedures"
+        }
+      ]
+    },
+    {
+      "group": "Surat Jalan Sampel",
+      "tabel": "delivery_notes",
+      "permissions": [
+        {
+          "name": "view delivery notes",
+          "tabel": "delivery_notes"
+        },
+        {
+          "name": "create delivery notes",
+          "tabel": "delivery_notes"
+        },
+        {
+          "name": "edit delivery notes",
+          "tabel": "delivery_notes"
+        },
+        {
+          "name": "print delivery notes",
+          "tabel": "delivery_notes"
+        },
+        {
+          "name": "delete delivery notes",
+          "tabel": "delivery_notes"
+        }
+      ]
+    },
+    {
+      "group": "Feedback Sampel",
+      "tabel": "sample_feedback",
+      "permissions": [
+        {
+          "name": "view sample feedback",
+          "tabel": "sample_feedback"
+        }
+      ]
+    },
+    {
+      "group": "ACC Sampel & BPOM",
+      "tabel": "sample_acc_bpom",
+      "permissions": [
+        {
+          "name": "view sample acc bpom",
+          "tabel": "sample_acc_bpom"
+        },
+        {
+          "name": "create sample acc bpom",
+          "tabel": "sample_acc_bpom"
+        },
+        {
+          "name": "edit sample acc bpom",
+          "tabel": "sample_acc_bpom"
+        },
+        {
+          "name": "delete sample acc bpom",
+          "tabel": "sample_acc_bpom"
+        }
+      ]
+    },
+    {
+      "group": "Monitor Surat Jalan Sampel",
+      "tabel": "delivery_monitoring",
+      "permissions": [
+        {
+          "name": "view delivery monitoring",
+          "tabel": "delivery_monitoring"
+        }
+      ]
+    },
+    {
+      "group": "Master Bahan Global",
+      "tabel": "ingredient_master",
+      "permissions": [
+        {
+          "name": "view ingredient master",
+          "tabel": "ingredient_master"
+        },
+        {
+          "name": "create ingredient master",
+          "tabel": "ingredient_master"
+        },
+        {
+          "name": "edit ingredient master",
+          "tabel": "ingredient_master"
+        },
+        {
+          "name": "delete ingredient master",
+          "tabel": "ingredient_master"
+        }
+      ]
+    },
+    {
+      "group": "Fungsi Bahan",
+      "tabel": "ingredient_functions",
+      "permissions": [
+        {
+          "name": "view ingredient functions",
+          "tabel": "ingredient_functions"
+        },
+        {
+          "name": "create ingredient functions",
+          "tabel": "ingredient_functions"
+        },
+        {
+          "name": "edit ingredient functions",
+          "tabel": "ingredient_functions"
+        },
+        {
+          "name": "delete ingredient functions",
+          "tabel": "ingredient_functions"
+        }
+      ]
+    },
+    {
+      "group": "Bahan Teknis",
+      "tabel": "ingredients_technical",
+      "permissions": [
+        {
+          "name": "view ingredients technical",
+          "tabel": "ingredients_technical"
+        },
+        {
+          "name": "create ingredients technical",
+          "tabel": "ingredients_technical"
+        },
+        {
+          "name": "edit ingredients technical",
+          "tabel": "ingredients_technical"
+        },
+        {
+          "name": "delete ingredients technical",
+          "tabel": "ingredients_technical"
+        }
+      ]
+    },
+    {
+      "group": "Supplier",
+      "tabel": "suppliers",
+      "permissions": [
+        {
+          "name": "view suppliers",
+          "tabel": "suppliers"
+        },
+        {
+          "name": "create suppliers",
+          "tabel": "suppliers"
+        },
+        {
+          "name": "edit suppliers",
+          "tabel": "suppliers"
+        },
+        {
+          "name": "delete suppliers",
+          "tabel": "suppliers"
+        }
+      ]
+    },
+    {
+      "group": "INCINAME",
+      "tabel": "ingredient_inci_map",
+      "permissions": [
+        {
+          "name": "view ingredient inci map",
+          "tabel": "ingredient_inci_map"
+        },
+        {
+          "name": "create ingredient inci map",
+          "tabel": "ingredient_inci_map"
+        },
+        {
+          "name": "edit ingredient inci map",
+          "tabel": "ingredient_inci_map"
+        },
+        {
+          "name": "delete ingredient inci map",
+          "tabel": "ingredient_inci_map"
+        }
+      ]
+    },
+    {
+      "group": "Master Kemasan",
+      "tabel": "packaging_types",
+      "permissions": [
+        {
+          "name": "view packaging types",
+          "tabel": "packaging_types"
+        },
+        {
+          "name": "create packaging types",
+          "tabel": "packaging_types"
+        },
+        {
+          "name": "edit packaging types",
+          "tabel": "packaging_types"
+        },
+        {
+          "name": "delete packaging types",
+          "tabel": "packaging_types"
+        }
+      ]
+    },
+    {
+      "group": "Gudang",
+      "tabel": "warehouses",
+      "permissions": [
+        {
+          "name": "view warehouses",
+          "tabel": "warehouses"
+        },
+        {
+          "name": "create warehouses",
+          "tabel": "warehouses"
+        },
+        {
+          "name": "edit warehouses",
+          "tabel": "warehouses"
+        },
+        {
+          "name": "delete warehouses",
+          "tabel": "warehouses"
+        }
+      ]
+    },
+    {
+      "group": "Mesin Produksi",
+      "tabel": "resource_machines",
+      "permissions": [
+        {
+          "name": "view resource machines",
+          "tabel": "resource_machines"
+        },
+        {
+          "name": "create resource machines",
+          "tabel": "resource_machines"
+        },
+        {
+          "name": "edit resource machines",
+          "tabel": "resource_machines"
+        },
+        {
+          "name": "delete resource machines",
+          "tabel": "resource_machines"
+        }
+      ]
+    },
+    {
+      "group": "Manajemen Akses - Pengguna",
+      "tabel": "users",
+      "permissions": [
+        {
+          "name": "view users",
+          "tabel": "users"
+        },
+        {
+          "name": "create users",
+          "tabel": "users"
+        },
+        {
+          "name": "edit users",
+          "tabel": "users"
+        },
+        {
+          "name": "delete users",
+          "tabel": "users"
+        }
+      ]
+    },
+    {
+      "group": "Manajemen Akses - Peran",
+      "tabel": "roles",
+      "permissions": [
+        {
+          "name": "manage roles",
+          "tabel": "roles"
+        }
+      ]
+    },
+    {
+      "group": "Manajemen Akses - Izin",
+      "tabel": "permissions",
+      "permissions": [
+        {
+          "name": "manage permissions",
+          "tabel": "permissions"
+        }
+      ]
+    }
+  ],
+  "usage_instructions": {
+    "seeder_example": "Use this JSON to create a comprehensive seeder for all permissions",
+    "permission_creation": "Each permission should be created with 'name' and 'tabel' fields",
+    "role_assignment": "Group permissions by 'tabel' for easier role management",
+    "middleware_usage": "Use permission names in middleware: ->middleware('permission:view users')",
+    "blade_usage": "Check permissions in Blade: @can('create companies')"
+  },
+  "suggested_roles": {
+    "admin": {
+      "description": "Full access to all modules",
+      "permissions": "all"
+    },
+    "manager": {
+      "description": "Management level access",
+      "suggested_permissions": [
+        "view dashboard",
+        "monitoring all sample requests",
+        "view delivery monitoring",
+        "detail delivery monitoring"
+      ]
+    },
+    "marketing": {
+      "description": "Marketing division access",
+      "suggested_permissions": [
+        "view dashboard",
+        "view customers",
+        "create customers",
+        "edit customers",
+        "delete customers",
+        "view brands",
+        "create brands",
+        "edit brands",
+        "delete brands",
+        "view marketing sample requests",
+        "create marketing sample requests",
+        "edit marketing sample requests",
+        "delete marketing sample requests",
+        "view sample feedback",
+        "view sample acc bpom",
+        "create sample acc bpom",
+        "edit sample acc bpom",
+        "delete sample acc bpom"
+      ]
+    },
+    "rnd": {
+      "description": "Research & Development access",
+      "suggested_permissions": [
+        "view dashboard",
+        "view rnd sample requests",
+        "create rnd sample requests",
+        "edit rnd sample requests",
+        "delete rnd sample requests",
+        "view product categories",
+        "create product categories",
+        "edit product categories",
+        "delete product categories",
+        "view pending requests",
+        "create formulasi request",
+        "view formulas",
+        "create formulas",
+        "edit formulas",
+        "create trial",
+        "view procedures",
+        "create procedures",
+        "edit procedures",
+        "delete procedures",
+        "view ingredient master",
+        "view ingredient functions",
+        "view suppliers"
+      ]
+    }
+  }
+}

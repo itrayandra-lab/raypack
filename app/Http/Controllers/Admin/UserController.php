@@ -3,14 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\User;
-use App\Models\Employee;
 use Illuminate\Http\Request;
-use function Illuminate\Log\log;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
-
 use Illuminate\Support\Facades\Hash;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -19,7 +16,7 @@ class UserController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = User::with('roles')->select(['id', 'name', 'email', 'is_active', 'created_at']);
+            $query = User::with(['roles', 'employee'])->select(['id', 'name', 'email', 'is_active', 'employee_id', 'created_at']);
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -27,27 +24,14 @@ class UserController extends Controller
                 ->editColumn('created_at', fn ($row) => $row->created_at->translatedFormat('d F Y H:i'))
                 ->addColumn('role', fn ($row) => $row->roles->pluck('name')->first() ?? '-')
                 ->addColumn('employee', function ($row) {
-                    $employee = $row->employee;
-                    if (!$employee) {
-                        return '<span class="text-muted">—</span>';
+                    if ($row->employee) {
+                        return '<span class="label label-info">' . $row->employee->name . ' (' . $row->employee->employee_id . ')</span>';
                     }
-                    return '<span class="label label-info">' . $employee->name . '</span>';
+                    return '<span class="text-muted">—</span>';
                 })
                 ->addColumn('action', function ($row) {
                     $editButton = auth()->user()->hasPermissionTo('edit users')
-                        ? '<button class="btn btn-xs btn-primary edit-user" data-id="'.$row->id.'" data-name="'.$row->name.'" data-email="'.$row->email.'" data-is_active="'.$row->is_active.'" data-role="'.$row->roles->pluck('name')->first().'"><i class="fa fa-edit"></i></button>'
-                        : '';
-
-                    $connectBtn = auth()->user()->hasPermissionTo('edit users')
-                        ? '<button class="btn btn-xs btn-warning connect-employee" data-id="'.$row->id.'" data-employee-id="'.$row->employee?->id.'">
-                                <i class="fa fa-link"></i>
-                        </button>'
-                        : '';
-
-                    $disconnectBtn = ($row->employee && auth()->user()->hasPermissionTo('edit users'))
-                        ? '<button class="btn btn-xs btn-danger disconnect-employee" data-id="'.$row->id.'" title="Putuskan dari '.$row->employee->name.'">
-                                <i class="fa fa-unlink"></i>
-                        </button>'
+                        ? '<a href="'.route('users.edit', $row->id).'" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>'
                         : '';
 
                     $deleteButton = auth()->user()->hasPermissionTo('delete users')
@@ -57,7 +41,7 @@ class UserController extends Controller
                         </form>'
                         : '';
 
-                    return '<div class="action-buttons">'.$editButton.' '.$connectBtn.' '.$disconnectBtn.' '.$deleteButton.'</div>';
+                    return '<div class="action-buttons">'.$editButton.' '.$deleteButton.'</div>';
                 })
                 ->rawColumns(['action', 'employee', 'role', 'is_active', 'created_at'])
                 ->setRowClass(function ($row) {
@@ -66,8 +50,23 @@ class UserController extends Controller
                 ->make(true);
         }
 
+        return view('pages.admin.master_data.users.index')->with('page', 'Pengguna');
+    }
+
+    public function create()
+    {
         $roles = Role::all()->pluck('name');
-        return view('pages.admin.master_data.users.index', compact('roles'))->with('page', 'Users');
+        $employees = \App\Models\Employee::whereDoesntHave('user')->get();
+        return view('pages.admin.master_data.users.create', compact('roles', 'employees'))->with('page', 'Tambah Pengguna');
+    }
+
+    public function edit(User $user)
+    {
+        $roles = Role::all()->pluck('name');
+        $employees = \App\Models\Employee::whereDoesntHave('user')
+            ->orWhere('id', $user->employee_id)
+            ->get();
+        return view('pages.admin.master_data.users.edit', compact('user', 'roles', 'employees'))->with('page', 'Edit Pengguna');
     }
 
     public function store(Request $request)
@@ -78,18 +77,16 @@ class UserController extends Controller
             'password' => 'required|string|min:3|confirmed',
             'is_active' => 'required|boolean',
             'role' => 'required|exists:roles,name',
+            'employee_id' => 'nullable|exists:m_employee,id|unique:users,employee_id'
         ]);
 
-        $userData = $request->only(['name', 'email', 'is_active']);
+        $userData = $request->only(['name', 'email', 'is_active', 'employee_id']);
         $userData['password'] = Hash::make($request->password);
         
         $user = User::create($userData);
         $user->assignRole($request->input('role'));
 
-        return response()->json([
-            'success' => true,
-            'message' => 'User berhasil dibuat dengan role ' . ucfirst($request->input('role'))
-        ]);
+        return redirect()->route('users.index')->with('success', 'User berhasil dibuat dengan role ' . ucfirst($request->input('role')));
     }
 
     public function update(Request $request, $id)
@@ -101,9 +98,10 @@ class UserController extends Controller
             'password' => 'nullable|string|min:3|confirmed',
             'is_active' => 'required|boolean',
             'role' => 'required|exists:roles,name',
+            'employee_id' => 'nullable|exists:m_employee,id|unique:users,employee_id,' . $user->id
         ]);
 
-        $userData = $request->only(['name', 'email', 'is_active']);
+        $userData = $request->only(['name', 'email', 'is_active', 'employee_id']);
         
         if ($request->filled('password')) {
             $userData['password'] = Hash::make($request->password);
@@ -112,19 +110,13 @@ class UserController extends Controller
         $user->update($userData);
         $user->syncRoles([$request->input('role')]);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'User berhasil diperbarui'
-        ]);
+        return redirect()->route('users.index')->with('success', 'User berhasil diperbarui');
     }
 
     public function destroy(User $user)
     {
         $user->delete();
-        return response()->json([
-            'success' => true,
-            'message' => 'User deleted successfully'
-        ]);
+        return redirect()->route('users.index')->with('success', 'User berhasil dihapus');
     }
 
     public function profil()
@@ -153,40 +145,15 @@ class UserController extends Controller
         return redirect()->back()->with('success', 'Akun berhasil diperbarui');
     }
 
-    public function connectEmployee(Request $request, $id)
+    public function getEmployeeData($id)
     {
-        $request->validate([
-            'employee_id' => 'required|exists:employees,id'
-        ]);
-
-        $user = User::findOrFail($id);
-        $employee = Employee::findOrFail($request->employee_id);
-
-        if ($employee->user_id && $employee->user_id != $user->id) {
+        $employee = \App\Models\Employee::find($id);
+        if ($employee) {
             return response()->json([
-                'success' => false,
-                'message' => 'Employee ini sudah terhubung dengan user lain.'
-            ], 400);
+                'name' => $employee->name,
+                'email' => $employee->email
+            ]);
         }
-
-        Employee::where('user_id', $user->id)->update(['user_id' => null]);
-
-        $employee->update(['user_id' => $user->id]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Employee berhasil dihubungkan.'
-        ]);
-    }
-
-    public function disconnectEmployee($id)
-    {
-        $user = User::findOrFail($id);
-        Employee::where('user_id', $user->id)->update(['user_id' => null]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Koneksi employee berhasil dihapus.'
-        ]);
+        return response()->json(['error' => 'Employee not found'], 404);
     }
 }

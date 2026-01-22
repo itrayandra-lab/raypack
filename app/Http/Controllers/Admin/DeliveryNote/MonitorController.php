@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Http\Controllers\Admin\DeliveryNote;
+
+use App\Http\Controllers\Controller;
+use App\Models\SampleDelivery;
+use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
+
+class MonitorController extends Controller
+{
+    public function index(Request $request)
+    {
+        if (!auth()->user()->can('view delivery monitoring')) {
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Unauthorized'], 403);
+            }
+            abort(403);
+        }
+
+        if ($request->ajax()) {
+            $deliveries = SampleDelivery::with(['customer', 'sender.division', 'items'])
+                ->select('t_sample_delivery.*')
+                ->orderBy('created_at', 'desc');
+            
+            if ($request->has('status') && $request->status !== 'semua') {
+                $deliveries->where('status_delivery', $request->status);
+            }
+            
+            return DataTables::of($deliveries)
+                ->addIndexColumn()
+                ->addColumn('sj_info', function($row) {
+                    return '
+                        <div>
+                            <a href="' . route('delivery-note.monitor.show', $row->id) . '" class="text-primary font-weight-bold">' . $row->sj_no . '</a><br>
+                            <span class="text-muted">' . $row->delivery_date->format('d/m/Y') . '</span>
+                        </div>
+                    ';
+                })
+                ->addColumn('customer_info', function($row) {
+                    return $row->customer ? $row->customer->nama_customer : '-';
+                })
+                ->addColumn('sender_info', function($row) {
+                    $senderInfo = $row->sender ? $row->sender->name : '-';
+                    $division = $row->sender && $row->sender->division ? $row->sender->division->division_name : '';
+                    
+                    return '
+                        <div>
+                            <strong>' . $senderInfo . '</strong><br>
+                            <small class="text-muted">' . $division . '</small>
+                        </div>
+                    ';
+                })
+                ->addColumn('receiver_info', function($row) {
+                    return $row->receiver_name ?: '-';
+                })
+                ->addColumn('items_count', function($row) {
+                    $count = $row->items->count();
+                    return '<span class="badge badge-info">' . $count . ' Item</span>';
+                })
+                ->addColumn('status_info', function($row) {
+                    $statusLabels = [
+                        'draft' => ['Draft', 'badge-secondary'],
+                        'sent' => ['Terkirim', 'badge-info'],
+                        'received' => ['Diterima', 'badge-success'],
+                        'cancelled' => ['Dibatalkan', 'badge-danger']
+                    ];
+                    $statusInfo = $statusLabels[$row->status_delivery] ?? [$row->status_delivery, 'badge-secondary'];
+                    
+                    return '<span class="badge ' . $statusInfo[1] . '">' . $statusInfo[0] . '</span>';
+                })
+                ->addColumn('delivery_address', function($row) {
+                    return $row->delivery_address ? substr($row->delivery_address, 0, 50) . '...' : '-';
+                })
+                ->addColumn('action', function($row) {
+                    return '
+                        <div class="btn-group">
+                            <a href="' . route('delivery-note.monitor.show', $row->id) . '" class="btn btn-info btn-xs" title="Detail">
+                                <i class="fa fa-eye"></i> Detail
+                            </a>
+                        </div>';
+                })
+                ->filterColumn('sj_info', function($query, $keyword) {
+                    $query->where('sj_no', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('customer_info', function($query, $keyword) {
+                    $query->whereHas('customer', function($q) use ($keyword) {
+                        $q->where('nama_customer', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('sender_info', function($query, $keyword) {
+                    $query->whereHas('sender', function($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('receiver_info', function($query, $keyword) {
+                    $query->where('receiver_name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('delivery_address', function($query, $keyword) {
+                    $query->where('delivery_address', 'like', "%{$keyword}%");
+                })
+                ->rawColumns(['sj_info', 'sender_info', 'items_count', 'status_info', 'action'])
+                ->make(true);
+        }
+        
+        $page = 'Monitor Surat Jalan Sampel';
+        return view('pages.admin.delivery_note.monitor.index', compact('page'));
+    }
+
+    public function getStatusCounts()
+    {
+        if (!auth()->user()->can('view delivery monitoring')) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $counts = [
+            'semua' => SampleDelivery::count(),
+            'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
+            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
+            'received' => SampleDelivery::where('status_delivery', 'received')->count(),
+            'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
+        ];
+
+        return response()->json($counts);
+    }
+
+    public function show($id)
+    {
+        if (!auth()->user()->can('view delivery monitoring')) {
+            abort(403);
+        }
+
+        $delivery = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest', 'items.unit'])->findOrFail($id);
+        
+        $page = 'Detail Monitor Surat Jalan - ' . $delivery->sj_no;
+        return view('pages.admin.delivery_note.monitor.show', compact('page', 'delivery'));
+    }
+}

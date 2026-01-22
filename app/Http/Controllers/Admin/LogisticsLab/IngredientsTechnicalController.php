@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Admin\LogisticsLab;
+
+use App\Http\Controllers\Controller;
+use App\Models\IngredientsTechnical;
+use App\Models\IngredientMaster;
+use App\Models\IngredientFunction;
+use App\Models\Supplier;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Yajra\DataTables\Facades\DataTables;
+
+class IngredientsTechnicalController extends Controller
+{
+    public function index(Request $request)
+    {
+        if ($request->ajax()) {
+            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier'])->get();
+            
+            return DataTables::of($ingredients)
+                ->addIndexColumn()
+                ->addColumn('ingredient_code', function($row) {
+                    return $row->ingredient_code;
+                })
+                ->addColumn('master_name', function($row) {
+                    return $row->ingredientMaster ? $row->ingredientMaster->name : '-';
+                })
+                ->addColumn('cas_number', function($row) {
+                    return $row->ingredientMaster ? $row->ingredientMaster->cas_number : '-';
+                })
+                ->addColumn('function_names', function($row) {
+                    return $row->ingredientMaster && $row->ingredientMaster->functions ? 
+                           $row->ingredientMaster->functions->pluck('function_name')->implode(', ') : '-';
+                })
+                ->addColumn('supplier_name', function($row) {
+                    return $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
+                })
+                ->addColumn('halal_status', function($row) {
+                    return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
+                })
+                ->addColumn('action', function($row) {
+                    $actions = '<div class="btn-group">';
+                    
+                    $actions .= '
+                        <a href="'.route('ingredients-technical.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
+                            <i class="fa fa-eye"></i>
+                        </a>';
+                    
+                    if (auth()->user()->can('edit ingredients technical')) {
+                        $actions .= '
+                            <a href="'.route('ingredients-technical.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
+                                <i class="fa fa-edit"></i>
+                            </a>';
+                    }
+                    
+                    if (auth()->user()->can('delete ingredients technical')) {
+                        $actions .= '
+                            <form action="'.route('ingredients-technical.destroy', $row->id).'" method="POST" style="display: inline;">
+                                '.csrf_field().'
+                                '.method_field('DELETE').'
+                                <button type="submit" class="btn btn-danger btn-xs delete-ingredient" title="Hapus">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </form>';
+                    }
+                    
+                    $actions .= '</div>';
+                    
+                    if (!auth()->user()->can('edit ingredients technical') && !auth()->user()->can('delete ingredients technical')) {
+                        $actions = '<a href="'.route('ingredients-technical.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
+                                        <i class="fa fa-eye"></i>
+                                    </a>';
+                    }
+                    
+                    return $actions;
+                })
+                ->rawColumns(['halal_status', 'action'])
+                ->make(true);
+        }
+
+        $page = 'Bahan Teknis';
+        return view('pages.admin.logistics_lab.ingredients_technical.index', compact('page'));
+    }
+
+    public function create()
+    {
+        if (!auth()->user()->can('create ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $ingredientMasters = IngredientMaster::all();
+        $suppliers = Supplier::all();
+        $page = 'Bahan Teknis';
+        return view('pages.admin.logistics_lab.ingredients_technical.create', compact('page', 'ingredientMasters', 'suppliers'));
+    }
+
+    public function store(Request $request)
+    {
+        if (!auth()->user()->can('create ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
+            'ingredient_name' => 'required|string|max:255',
+            'supplier_id' => 'required|exists:m_supplier,id',
+            'appearance' => 'nullable|string|max:255',
+            'odor' => 'nullable|string|max:255',
+            'ph_range' => 'nullable|string|max:255',
+            'shelf_life_months' => 'nullable|integer|min:1',
+            'halal_status' => 'required|in:Belum,Halal',
+            'halal_certification_body' => 'nullable|string|max:255',
+            'producer_country' => 'nullable|string|max:255',
+            'technical_note' => 'nullable|string',
+            'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+        ]);
+
+        $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
+
+        if ($request->hasFile('msds_file')) {
+            $data['msds_file_path'] = $request->file('msds_file')->store('ingredients/msds', 'public');
+        }
+
+        if ($request->hasFile('coa_file')) {
+            $data['coa_sample_path'] = $request->file('coa_file')->store('ingredients/coa', 'public');
+        }
+
+        if ($request->hasFile('specification_file')) {
+            $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
+        }
+
+        IngredientsTechnical::create($data);
+
+        return redirect()->route('ingredients-technical.index')
+            ->with('success', 'Bahan teknis berhasil ditambahkan');
+    }
+
+    public function show(IngredientsTechnical $ingredientsTechnical)
+    {
+        $ingredientsTechnical->load(['ingredientMaster.functions', 'supplier']);
+        $page = 'Detail Bahan Teknis';
+        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page'));
+    }
+
+    public function edit(IngredientsTechnical $ingredientsTechnical)
+    {
+        if (!auth()->user()->can('edit ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $ingredientMasters = IngredientMaster::all();
+        $suppliers = Supplier::all();
+        $page = 'Bahan Teknis';
+        $ingredient = $ingredientsTechnical;
+        return view('pages.admin.logistics_lab.ingredients_technical.edit', compact('page', 'ingredientMasters', 'suppliers', 'ingredient'));
+    }
+
+    public function update(Request $request, IngredientsTechnical $ingredientsTechnical)
+    {
+        if (!auth()->user()->can('edit ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
+            'ingredient_name' => 'required|string|max:255',
+            'supplier_id' => 'required|exists:m_supplier,id',
+            'appearance' => 'nullable|string|max:255',
+            'odor' => 'nullable|string|max:255',
+            'ph_range' => 'nullable|string|max:255',
+            'shelf_life_months' => 'nullable|integer|min:1',
+            'halal_status' => 'required|in:Belum,Halal',
+            'halal_certification_body' => 'nullable|string|max:255',
+            'producer_country' => 'nullable|string|max:255',
+            'technical_note' => 'nullable|string',
+            'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+        ]);
+
+        $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
+
+        if ($request->hasFile('msds_file')) {
+            if ($ingredientsTechnical->msds_file_path) {
+                Storage::disk('public')->delete($ingredientsTechnical->msds_file_path);
+            }
+            $data['msds_file_path'] = $request->file('msds_file')->store('ingredients/msds', 'public');
+        }
+
+        if ($request->hasFile('coa_file')) {
+            if ($ingredientsTechnical->coa_sample_path) {
+                Storage::disk('public')->delete($ingredientsTechnical->coa_sample_path);
+            }
+            $data['coa_sample_path'] = $request->file('coa_file')->store('ingredients/coa', 'public');
+        }
+
+        if ($request->hasFile('specification_file')) {
+            if ($ingredientsTechnical->specification_file_path) {
+                Storage::disk('public')->delete($ingredientsTechnical->specification_file_path);
+            }
+            $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
+        }
+
+        $ingredientsTechnical->update($data);
+
+        return redirect()->route('ingredients-technical.index')
+            ->with('success', 'Bahan teknis berhasil diperbarui');
+    }
+
+    public function destroy(IngredientsTechnical $ingredientsTechnical)
+    {
+        if (!auth()->user()->can('delete ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if ($ingredientsTechnical->msds_file_path) {
+            Storage::disk('public')->delete($ingredientsTechnical->msds_file_path);
+        }
+
+        if ($ingredientsTechnical->coa_sample_path) {
+            Storage::disk('public')->delete($ingredientsTechnical->coa_sample_path);
+        }
+
+        if ($ingredientsTechnical->specification_file_path) {
+            Storage::disk('public')->delete($ingredientsTechnical->specification_file_path);
+        }
+
+        $ingredientsTechnical->delete();
+
+        return response()->json(['message' => 'Bahan teknis berhasil dihapus']);
+    }
+}

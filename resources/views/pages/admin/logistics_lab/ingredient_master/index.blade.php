@@ -1,0 +1,303 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+
+@cannot('view ingredient master')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-warning">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
+            </div>
+            <div class="panel-body">
+                <div class="alert alert-warning">
+                    <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk mengakses halaman ini</h4>
+                    <p>Silakan hubungi administrator untuk mendapatkan akses ke modul <strong>{{ $page }}</strong>.</p>
+                    <hr>
+                    <p class="mb-0">
+                        <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
+                            <i class="fa fa-home"></i> Kembali ke Dashboard
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@else
+<div class="row">
+    <div class="col-md-12">
+        <div class="alert alert-info alert-dismissible" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <h4><i class="fa fa-info-circle"></i> Informasi Master Bahan Global</h4>
+            <p><strong>Database Global Bahan R&D</strong> - Sistem ini menyimpan standar bahan secara umum untuk referensi pengembangan produk:</p>
+            <ul class="mb-0">
+                <li><strong>Data Standar</strong> - Multiple INCI names, CAS number, dan informasi umum bahan</li>
+                <li><strong>Rekomendasi Penggunaan</strong> - Persentase penggunaan yang disarankan</li>
+                <li><strong>Keamanan</strong> - Security statement dan file CIR (Cosmetic Ingredient Review)</li>
+                <li><strong>Fungsi Multiple</strong> - Satu bahan dapat memiliki beberapa fungsi dan INCI names</li>
+            </ul>
+        </div>
+        
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title">{{ $page }}</h3>
+            </div>
+            <div class="panel-body">
+                <div class="panel-action">
+                    @can('create ingredient master')
+                    <a href="{{ route('ingredient-master.create') }}" class="btn btn-success btn-sm">
+                        <i class="fa fa-plus"></i> <span>Tambah Data</span>
+                    </a>
+                    
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-download"></i> Import Data <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a href="{{ route('ingredient-master.download-template') }}"><i class="fa fa-file-excel-o text-success"></i> Download Template</a></li>
+                            <li><a href="#" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload text-primary"></i> Import Data</a></li>
+                        </ul>
+                    </div>
+                    @endcan
+                </div>
+
+                <table id="ingredients-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Nama Bahan</th>
+                            <th>INCI Names</th>
+                            <th>CAS Number</th>
+                            <th>Fungsi</th>
+                            <th>% Penggunaan</th>
+                            <th>Bentuk Sediaan</th>
+                            @canany(['edit ingredient master', 'delete ingredient master'])
+                            <th>Action</th>
+                            @endcanany
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@can('create ingredient master')
+<div class="modal fade" id="importModal" tabindex="-1" role="dialog" aria-labelledby="importModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4 class="modal-title" id="importModalLabel">
+                    <i class="fa fa-upload"></i> Import Data Master Bahan Global
+                </h4>
+            </div>
+            <form id="importForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <h5><i class="fa fa-info-circle"></i> Petunjuk Import:</h5>
+                        <ul class="mb-0">
+                            <li>Download template Excel terlebih dahulu</li>
+                            <li>Isi data sesuai format yang disediakan</li>
+                            <li>Kode fungsi harus sudah terdaftar dalam sistem</li>
+                            <li>Untuk multiple fungsi, pisahkan dengan koma (contoh: MOIST,HUMID)</li>
+                            <li>Untuk multiple INCI names, pisahkan dengan koma (contoh: Water,Aqua)</li>
+                            <li>Gunakan dropdown untuk memudahkan input</li>
+                            <li>File maksimal 10MB dengan format .xlsx atau .xls</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="import_file">Pilih File Excel <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control" id="import_file" name="import_file" accept=".xlsx,.xls" required>
+                        <small class="text-muted">Format: .xlsx, .xls (Maksimal 10MB)</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">
+                        <i class="fa fa-times"></i> Batal
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-upload"></i> Import Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
+@endcannot
+@endsection
+
+@push('scripts')
+<style>
+.badge-info {
+    margin: 2px;
+    display: inline-block;
+}
+.badge-info:hover {
+    background-color: #31708f !important;
+    text-decoration: none;
+}
+</style>
+<script>
+$(document).ready(function() {
+    @can('view ingredient master')
+    const table = $('#ingredients-table').DataTable({
+        processing: true,
+        serverSide: true,
+        order: [[1, 'asc']],
+        ajax: {
+            url: "{{ route('ingredient-master.index') }}",
+            error: function(xhr, error, code) {
+                console.log('Ajax error:', xhr.responseText);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Terjadi kesalahan saat memuat data: ' + xhr.status + ' ' + xhr.statusText
+                });
+            }
+        },
+        columns: [
+            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'name', name: 'name', orderable: true },
+            { data: 'inci_names', name: 'inci_names', orderable: false },
+            { data: 'cas_number', name: 'cas_number' },
+            { data: 'function_names', name: 'function_names' },
+            { data: 'usage_percentage', name: 'usage_percentage' },
+            { data: 'dosage_form', name: 'dosage_form' }
+            @canany(['edit ingredient master', 'delete ingredient master'])
+            ,{ data: 'action', name: 'action', orderable: false, searchable: false }
+            @endcanany
+        ]
+    });
+
+    @can('delete ingredient master')
+    $(document).on('click', '.delete-ingredient', function(e) {
+        e.preventDefault();
+        const form = $(this).closest('form');
+        
+        Swal.fire({
+            title: 'Yakin ingin menghapus?',
+            text: 'Data yang dihapus tidak dapat dikembalikan!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    data: form.serialize(),
+                    success: function(response) {
+                        table.ajax.reload();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Terhapus!',
+                            text: response.message,
+                            timer: 2000
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
+                        });
+                    }
+                });
+            }
+        });
+    });
+    @endcan
+
+    @can('create ingredient master')
+    $('#importForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengimpor...');
+        
+        $.ajax({
+            url: "{{ route('ingredient-master.import') }}",
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            },
+            success: function(response) {
+                $('#importModal').modal('hide');
+                $('#importForm')[0].reset();
+                table.ajax.reload();
+                
+                let message = response.message;
+                if (response.success_count > 0) {
+                    message += `<br><strong>Berhasil:</strong> ${response.success_count} data`;
+                }
+                if (response.error_count > 0) {
+                    message += `<br><strong>Gagal:</strong> ${response.error_count} data`;
+                }
+                
+                Swal.fire({
+                    icon: response.success ? 'success' : 'warning',
+                    title: response.success ? 'Import Berhasil!' : 'Import Selesai dengan Peringatan',
+                    html: message,
+                    timer: response.success ? 3000 : null,
+                    showConfirmButton: !response.success
+                });
+            },
+            error: function(xhr) {
+                let errorMessage = 'Gagal mengimpor data';
+                
+                if (xhr.responseJSON) {
+                    errorMessage = xhr.responseJSON.message;
+                    
+                    if (xhr.responseJSON.errors && xhr.responseJSON.errors.length > 0) {
+                        let errorDetails = '<br><br><strong>Detail Error:</strong><ul>';
+                        xhr.responseJSON.errors.slice(0, 5).forEach(function(error) {
+                            errorDetails += `<li>Baris ${error.row}: ${error.errors.join(', ')}</li>`;
+                        });
+                        if (xhr.responseJSON.errors.length > 5) {
+                            errorDetails += `<li>... dan ${xhr.responseJSON.errors.length - 5} error lainnya</li>`;
+                        }
+                        errorDetails += '</ul>';
+                        errorMessage += errorDetails;
+                    }
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Import Gagal',
+                    html: errorMessage,
+                    width: '600px'
+                });
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).html(originalText);
+            }
+        });
+    });
+
+    $('#importModal').on('hidden.bs.modal', function() {
+        $('#importForm')[0].reset();
+        $('#importForm').find('.is-invalid').removeClass('is-invalid');
+        $('#importForm').find('.invalid-feedback').remove();
+    });
+    @endcan
+    @endcan
+});
+</script>
+@endpush

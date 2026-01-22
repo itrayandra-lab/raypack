@@ -1,6 +1,30 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
+
+@cannot('view companies')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-warning">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
+            </div>
+            <div class="panel-body">
+                <div class="alert alert-warning">
+                    <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk mengakses halaman ini</h4>
+                    <p>Silakan hubungi administrator untuk mendapatkan akses ke modul <strong>{{ $page }}</strong>.</p>
+                    <hr>
+                    <p class="mb-0">
+                        <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
+                            <i class="fa fa-home"></i> Kembali ke Dashboard
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@else
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -8,421 +32,486 @@
                 <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
-                @can('create companies')
-                    <div class="panel-action">
-                        <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createCompanyModal">
-                            <i class="fa fa-plus"></i> <span>Tambah Data</span>
+                <div class="panel-action">
+                    @can('create companies')
+                    <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createCompanyModal">
+                        <i class="fa fa-plus"></i> <span>Tambah Data</span>
+                    </button>
+                    @endcan
+                    @can('create companies')
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown">
+                            <i class="fa fa-download"></i> Import Data <span class="caret"></span>
                         </button>
-                        @can('import companies')
-                            <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#importCompanyModal">
-                                <i class="fa fa-upload"></i> <span>Import Excel</span>
-                            </button>
-                        @endcan
+                        <ul class="dropdown-menu">
+                            <li><a href="javascript:void(0)" id="download-template-btn"><i class="fa fa-file-excel-o"></i> Download Template</a></li>
+                            <li><a href="javascript:void(0)" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload"></i> Import Excel</a></li>
+                        </ul>
                     </div>
-                @else
-                    <p class="text-muted">You do not have permission to add companies.</p>
-                @endcan
+                    @endcan
+                </div>
 
-                @can('view companies')
-                    <table id="companies-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>Name</th>
-                                <th>Company Code</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                    </table>
-                @else
-                    <p class="text-danger">You do not have permission to view companies.</p>
-                @endcan
+                <table id="companies-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Nama Perusahaan</th>
+                            <th>Kode</th>
+                            <th>Alamat</th>
+                            <th>NPWP</th>
+                            <th>Telepon</th>
+                            <th>Email</th>
+                            @canany(['edit companies', 'delete companies'])
+                            <th>Action</th>
+                            @endcanany
+                        </tr>
+                    </thead>
+                </table>
             </div>
         </div>
     </div>
 </div>
+@endcannot
 
-{{-- Create Modal --}}
+@can('create companies')
 <div class="modal fade" id="createCompanyModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header"><h4 class="modal-title">Add Company</h4></div>
-            <form id="create-companies-form" action="{{ route('companies.store') }}" method="POST">
+            <div class="modal-header">
+                <h4 class="modal-title">Tambah Perusahaan</h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <form id="create-company-form" action="{{ route('companies.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
-                    <div class="form-group" style="position:relative;">
-                        <label>Name <span class="text-danger">*</span></label>
-                        <input type="text" name="name" id="create_name" class="form-control"
-                               placeholder="Enter companies name" required autocomplete="off"
-                               oninput="this.value = this.value.toUpperCase()">
-                        <small id="name-status" class="form-text"></small>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Nama Perusahaan <span class="text-danger">*</span></label>
+                                <input type="text" name="nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Kode Perusahaan <span class="text-danger">*</span></label>
+                                <input type="text" name="code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
+                            </div>
+                        </div>
                     </div>
-                    <div class="form-group" style="position:relative;">
-                        <label>Company Code <span class="text-danger">*</span></label>
-                        <input type="text" name="company_code" id="create_company_code" class="form-control"
-                               placeholder="e.g. ABC001" required autocomplete="off"
-                               oninput="this.value = this.value.toUpperCase()">
-                        <small id="code-status" class="form-text"></small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="create-submit-btn">
-                        <i class="fa fa-save"></i> Save
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Edit Modal --}}
-<div class="modal fade" id="editCompanyModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header"><h4 class="modal-title">Edit Company</h4></div>
-            <form id="edit-companies-form" method="POST">
-                @csrf @method('PUT')
-                <div class="modal-body">
-                    <div class="form-group" style="position:relative;">
-                        <label>Name <span class="text-danger">*</span></label>
-                        <input type="text" name="name" id="edit_name" class="form-control"
-                               placeholder="Enter companies name" required autocomplete="off"
-                               oninput="this.value = this.value.toUpperCase()">
-                        <small id="edit-name-status" class="form-text"></small>
-                    </div>
-                    <div class="form-group" style="position:relative;">
-                        <label>Company Code <span class="text-danger">*</span></label>
-                        <input type="text" name="company_code" id="edit_company_code" class="form-control"
-                               placeholder="e.g. ABC001" required autocomplete="off"
-                               oninput="this.value = this.value.toUpperCase()">
-                        <small id="edit-code-status" class="form-text"></small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                        <i class="fa fa-save"></i> Save
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Import Modal --}}
-<div class="modal fade" id="importCompanyModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header"><h4 class="modal-title">Import Companies from Excel</h4></div>
-            <form id="import-companies-form" action="{{ route('companies.import') }}" method="POST" enctype="multipart/form-data">
-                @csrf
-                <div class="modal-body">
                     <div class="form-group">
-                        <label>Select Excel File</label>
-                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
-                        <p class="help-block">
-                            <strong>Notes:</strong><br>
-                            - .xlsx / .xls file<br>
-                            - <strong>Column A: Name</strong> (required, will be uppercased)<br>
-                            - <strong>Column B: Company Code</strong> (required, unique)<br>
-                            - First row is header and will be ignored.
-                        </p>
+                        <label>Alamat <span class="text-danger">*</span></label>
+                        <textarea name="address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>NPWP</label>
+                                <input type="text" name="npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Telepon</label>
+                                <input type="text" name="phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" name="email" class="form-control" placeholder="Masukkan email">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Logo Perusahaan</label>
+                                <input type="file" name="logo" class="form-control" accept="image/*">
+                                <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="import-submit-btn">
-                        <i class="fa fa-upload"></i> Import
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="create-submit-btn">
+                        <i class="fa fa-save"></i> Simpan
                     </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+@endcan
+
+@can('edit companies')
+<div class="modal fade" id="editCompanyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Edit Perusahaan</h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <form id="edit-company-form" method="POST" enctype="multipart/form-data">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Nama Perusahaan <span class="text-danger">*</span></label>
+                                <input type="text" name="nama" id="edit_nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Kode Perusahaan <span class="text-danger">*</span></label>
+                                <input type="text" name="code" id="edit_code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Alamat <span class="text-danger">*</span></label>
+                        <textarea name="address" id="edit_address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>NPWP</label>
+                                <input type="text" name="npwp" id="edit_npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Telepon</label>
+                                <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Logo Perusahaan</label>
+                                <div id="current-logo" class="mb-2" style="display: none;">
+                                    <img id="logo-preview" src="" alt="Logo" class="img-thumbnail" style="max-height: 100px;">
+                                    <p class="text-muted">Logo saat ini</p>
+                                </div>
+                                <input type="file" name="logo" class="form-control" accept="image/*">
+                                <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah logo.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="edit-submit-btn">
+                        <i class="fa fa-save"></i> Update
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
+
+@can('create companies')
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Import Data Perusahaan</h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <form id="import-form" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <h5><i class="fa fa-info-circle"></i> Petunjuk Import:</h5>
+                        <ul id="import-instructions" class="mb-0">
+                        </ul>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Pilih File Excel <span class="text-danger">*</span></label>
+                        <input type="file" name="import_file" id="import_file" class="form-control" accept=".xlsx,.xls" required>
+                        <small class="text-muted">Format yang didukung: .xlsx, .xls (Maksimal 5MB)</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <button type="button" class="btn btn-warning btn-sm" id="download-template-modal-btn">
+                            <i class="fa fa-download"></i> Download Template Excel
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="import-submit-btn">
+                        <i class="fa fa-upload"></i> Import Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
 @endsection
-
-@push('styles')
-<style>
-    .autocomplete-suggestions {
-        position: absolute;
-        background: #fff;
-        border: 1px solid #ddd;
-        z-index: 9999;
-        width: 100%;
-        max-height: 150px;
-        overflow-y: auto;
-        display: none;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-    }
-    .autocomplete-suggestions div {
-        padding: 8px 12px;
-        cursor: pointer;
-        font-size: 0.9em;
-    }
-    .autocomplete-suggestions div:hover,
-    .autocomplete-suggestions div.active {
-        background: #f0f0f0;
-    }
-    .text-available { color: #28a745; }
-    .text-taken { color: #dc3545; }
-</style>
-@endpush
-
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', () => {
+$(document).ready(function() {
+    @can('view companies')
     const table = $('#companies-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: '{{ route('companies.index') }}',
+        ajax: "{{ route('companies.index') }}",
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'name', name: 'name' },
-            { data: 'company_code', name: 'company_code' },
-            { data: 'action', name: 'action', orderable: false, searchable: false }
+            { data: 'nama', name: 'nama' },
+            { data: 'code', name: 'code' },
+            { data: 'address', name: 'address' },
+            { data: 'npwp', name: 'npwp' },
+            { data: 'phone', name: 'phone' },
+            { data: 'email', name: 'email' }
+            @canany(['edit companies', 'delete companies'])
+            ,{ data: 'action', name: 'action', orderable: false, searchable: false }
+            @endcanany
         ]
     });
+    @endcan
 
-    function setupAutocomplete(inputId, statusId, field) {
-        const input = document.getElementById(inputId);
-        const status = document.getElementById(statusId);
-        if (!input || !status) return;
-
-        const box = document.createElement('div');
-        box.className = 'autocomplete-suggestions';
-        Object.assign(box.style, {
-            position: 'absolute',
-            background: '#fff',
-            border: '1px solid #ddd',
-            zIndex: 1051,
-            width: '100%',
-            maxHeight: '150px',
-            overflowY: 'auto',
-            display: 'none'
-        });
-        input.parentNode.appendChild(box);
-        let focus = -1;
-        let abortCtrl;
-
-        const hide = () => {
-            box.innerHTML = '';
-            box.style.display = 'none';
-            focus = -1;
-        };
-
-        const checkDuplicate = async () => {
-            if (abortCtrl) {
-                abortCtrl.abort();
-            }
-            abortCtrl = new AbortController();
-
-            const q = input.value.trim().toUpperCase();
-            hide();
-            status.textContent = '';
-            status.className = 'form-text';
-
-            if (q.length < 2) return;
-
-            try {
-                const res = await fetch(`{{ route('companies.autocomplete') }}?term=${encodeURIComponent(q)}`, {
-                    signal: abortCtrl.signal
-                });
-                const data = await res.json();
-
-                const fieldLabel = field === 'name' ? 'Name' : 'Code';
-                const idPrefix = inputId.startsWith('create_') ? 'create' : 'edit';
-
-                if (data.length > 0) {
-                    const isExactMatch = data.some(item =>
-                        item.value.toUpperCase() === q ||
-                        item.company_code.toUpperCase() === q
-                    );
-
-                    if (isExactMatch) {
-                        status.textContent = `${fieldLabel} already exists!`;
-                        status.className = 'form-text text-taken';
-                    } else {
-                        status.textContent = `${fieldLabel} has a similar match!`;
-                        status.className = 'form-text text-warning';
-                    }
-
-                    data.forEach(item => {
-                        const div = document.createElement('div');
-                        div.innerHTML = `<strong>${item.value}</strong> <small>(${item.company_code})</small>`;
-                        div.style.padding = '6px 10px';
-                        div.style.cursor = 'pointer';
-                        div.onclick = () => {
-                            document.getElementById(`${idPrefix}_name`).value = item.value;
-                            document.getElementById(`${idPrefix}_company_code`).value = item.company_code;
-                            hide();
-
-                            const nameStatus = document.getElementById(`${idPrefix}_name-status`);
-                            const codeStatus = document.getElementById(`${idPrefix}_code-status`);
-                            if (nameStatus) {
-                                nameStatus.textContent = 'Name already exists!';
-                                nameStatus.className = 'form-text text-taken';
-                            }
-                            if (codeStatus) {
-                                codeStatus.textContent = 'Code already exists!';
-                                codeStatus.className = 'form-text text-taken';
-                            }
-                        };
-                        box.appendChild(div);
-                    });
-                    box.style.display = 'block';
-                } else {
-                    status.textContent = `${fieldLabel} is available`;
-                    status.className = 'form-text text-available';
-                }
-            } catch (e) {
-                if (e.name !== 'AbortError') {
-                    status.textContent = 'Error checking';
-                    status.className = 'form-text text-danger';
-                }
-            }
-        };
-
-        input.addEventListener('input', checkDuplicate);
-        input.addEventListener('focus', checkDuplicate);
-        input.addEventListener('keydown', e => {
-            const items = box.querySelectorAll('div');
-            if (e.key === 'ArrowDown') { e.preventDefault(); focus++; addActive(items); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); focus--; addActive(items); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (focus > -1) items[focus]?.click(); }
-        });
-
-        document.addEventListener('click', e => {
-            if (e.target !== input && !box.contains(e.target)) {
-                hide();
-            }
-        });
-
-        function addActive(items) {
-            if (!items.length) return;
-            items.forEach(i => {
-                i.classList.remove('active');
-                i.style.background = '#fff';
-            });
-            if (focus >= items.length) focus = 0;
-            if (focus < 0) focus = items.length - 1;
-            if (items[focus]) {
-                items[focus].classList.add('active');
-                items[focus].style.background = '#f0f0f0';
-            }
-        }
-    }
-
-    setupAutocomplete('create_name', 'name-status', 'name');
-    setupAutocomplete('create_company_code', 'code-status', 'code');
-    setupAutocomplete('edit_name', 'edit-name-status', 'name');
-    setupAutocomplete('edit_company_code', 'edit-code-status', 'code');
-
-    $('#create-companies-form').on('submit', function (e) {
+    @can('create companies')
+    $('#create-company-form').on('submit', function(e) {
         e.preventDefault();
-        const btn = $('#create-submit-btn').addClass('btn-loading').prop('disabled', true);
-        $.ajax({
-            url: this.action,
-            method: 'POST',
-            data: $(this).serialize(),
-            success: res => {
-                $('#createCompanyModal').modal('hide');
-                this.reset();
-                table.ajax.reload();
-                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
-            },
-            error: xhr => {
-                const msg = xhr.responseJSON?.errors
-                    ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
-                    : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({ icon: 'error', title: 'Error', html: msg });
-            },
-            complete: () => btn.removeClass('btn-loading').prop('disabled', false)
-        });
-    });
-
-    $(document).on('click', '.edit-companies', function () {
-        const id = $(this).data('id');
-        $('#edit-companies-form').attr('action', `{{ url('portal/companies') }}/${id}`);
-        $('#edit_name').val($(this).data('name'));
-        $('#edit_company_code').val($(this).data('company_code'));
-        $('#edit-name-status').textContent = '';
-        $('#edit-code-status').textContent = '';
-        $('#editCompanyModal').modal('show');
-    });
-
-    $('#edit-companies-form').on('submit', function (e) {
-        e.preventDefault();
-        const btn = $('#edit-submit-btn').addClass('btn-loading').prop('disabled', true);
-        $.ajax({
-            url: this.action,
-            method: 'POST',
-            data: $(this).serialize(),
-            success: res => {
-                $('#editCompanyModal').modal('hide');
-                table.ajax.reload();
-                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 2000 });
-            },
-            error: xhr => {
-                const msg = xhr.responseJSON?.errors
-                    ? Object.values(xhr.responseJSON.errors).flat().join('<br>')
-                    : xhr.responseJSON?.message || 'Something went wrong!';
-                Swal.fire({ icon: 'error', title: 'Error', html: msg });
-            },
-            complete: () => btn.removeClass('btn-loading').prop('disabled', false)
-        });
-    });
-
-    $(document).on('click', '.delete-companies', function (e) {
-        e.preventDefault();
-        const form = $(this).closest('form');
-        const btn = $(this).addClass('btn-loading').prop('disabled', true);
-        Swal.fire({
-            title: 'Are you sure?',
-            text: 'This action cannot be undone!',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete!',
-        }).then(result => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: form.attr('action'),
-                    method: 'POST',
-                    data: form.serialize(),
-                    success: res => {
-                        table.ajax.reload();
-                        Swal.fire({ icon: 'success', title: 'Deleted!', text: res.message, timer: 2000 });
-                    },
-                    error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to delete!' }),
-                    complete: () => btn.removeClass('btn-loading').prop('disabled', false)
-                });
-            } else {
-                btn.removeClass('btn-loading').prop('disabled', false);
-            }
-        });
-    });
-
-    $('#import-companies-form').on('submit', function (e) {
-        e.preventDefault();
-        const btn = $('#import-submit-btn').addClass('btn-loading').prop('disabled', true);
+        const btn = $('#create-submit-btn').prop('disabled', true);
+        
         $.ajax({
             url: this.action,
             method: 'POST',
             data: new FormData(this),
             contentType: false,
             processData: false,
-            success: res => {
-                $('#importCompanyModal').modal('hide');
+            success: function(response) {
+                $('#createCompanyModal').modal('hide');
+                $('#create-company-form')[0].reset();
                 table.ajax.reload();
-                Swal.fire({ icon: 'success', title: 'Success', text: res.message, timer: 3000 });
-                this.reset();
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    timer: 2000
+                });
             },
-            error: xhr => Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Import failed!' }),
-            complete: () => btn.removeClass('btn-loading').prop('disabled', false)
+            error: function(xhr) {
+                const errors = xhr.responseJSON?.errors;
+                if (errors) {
+                    let errorMsg = '';
+                    Object.values(errors).forEach(error => {
+                        errorMsg += error[0] + '<br>';
+                    });
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        html: errorMsg
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: xhr.responseJSON?.message || 'Terjadi kesalahan'
+                    });
+                }
+            },
+            complete: function() {
+                btn.prop('disabled', false);
+            }
         });
     });
+    @endcan
+
+    @can('edit companies')
+    $(document).on('click', '.edit-company', function() {
+        const data = $(this).data();
+        $('#edit_nama').val(data.nama);
+        $('#edit_code').val(data.code);
+        $('#edit_address').val(data.address);
+        $('#edit_npwp').val(data.npwp);
+        $('#edit_phone').val(data.phone);
+        $('#edit_email').val(data.email);
+        
+        if (data.logo) {
+            $('#logo-preview').attr('src', "{{ asset('storage') }}/" + data.logo);
+            $('#current-logo').show();
+        } else {
+            $('#current-logo').hide();
+        }
+        
+        $('#edit-company-form').attr('action', "{{ url('portal/companies') }}/" + data.id);
+        $('#editCompanyModal').modal('show');
+    });
+
+    $('#edit-company-form').on('submit', function(e) {
+        e.preventDefault();
+        const btn = $('#edit-submit-btn').prop('disabled', true);
+        
+        $.ajax({
+            url: this.action,
+            method: 'POST',
+            data: new FormData(this),
+            contentType: false,
+            processData: false,
+            success: function(response) {
+                $('#editCompanyModal').modal('hide');
+                table.ajax.reload();
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    timer: 2000
+                });
+            },
+            error: function(xhr) {
+                const errors = xhr.responseJSON?.errors;
+                if (errors) {
+                    let errorMsg = '';
+                    Object.values(errors).forEach(error => {
+                        errorMsg += error[0] + '<br>';
+                    });
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        html: errorMsg
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: xhr.responseJSON?.message || 'Terjadi kesalahan'
+                    });
+                }
+            },
+            complete: function() {
+                btn.prop('disabled', false);
+            }
+        });
+    });
+    @endcan
+
+    @can('delete companies')
+    $(document).on('click', '.delete-company', function(e) {
+        e.preventDefault();
+        const form = $(this).closest('form');
+        
+        Swal.fire({
+            title: 'Yakin ingin menghapus?',
+            text: 'Data yang dihapus tidak dapat dikembalikan!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    data: form.serialize(),
+                    success: function(response) {
+                        table.ajax.reload();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Terhapus!',
+                            text: response.message,
+                            timer: 2000
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
+                        });
+                    }
+                });
+            }
+        });
+    });
+    @endcan
+
+    @can('create companies')
+    function loadImportInstructions() {
+        $.get("{{ route('companies.import.instructions') }}")
+            .done(function(response) {
+                const instructionsList = $('#import-instructions');
+                instructionsList.empty();
+                response.instructions.forEach(function(instruction) {
+                    instructionsList.append('<li>' + instruction + '</li>');
+                });
+            });
+    }
+
+    $('#importModal').on('show.bs.modal', function() {
+        loadImportInstructions();
+    });
+
+    $('#download-template-btn, #download-template-modal-btn').on('click', function() {
+        window.location.href = "{{ route('companies.template.download') }}";
+    });
+
+    $('#import-form').on('submit', function(e) {
+        e.preventDefault();
+        const btn = $('#import-submit-btn').prop('disabled', true);
+        const originalText = btn.html();
+        btn.html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+        
+        const formData = new FormData(this);
+        
+        $.ajax({
+            url: "{{ route('companies.import') }}",
+            method: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            success: function(response) {
+                $('#importModal').modal('hide');
+                $('#import-form')[0].reset();
+                table.ajax.reload();
+                
+                let message = response.message;
+                if (response.data && response.data.errors && response.data.errors.length > 0) {
+                    message += '<br><br><strong>Detail Error:</strong><ul>';
+                    response.data.errors.forEach(function(error) {
+                        message += '<li>Baris ' + error.row + ': ' + error.errors.join(', ') + '</li>';
+                    });
+                    message += '</ul>';
+                }
+                
+                Swal.fire({
+                    icon: response.data && response.data.error_count > 0 ? 'warning' : 'success',
+                    title: 'Import Selesai',
+                    html: message,
+                    confirmButtonText: 'OK'
+                });
+            },
+            error: function(xhr) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error Import',
+                    text: xhr.responseJSON?.message || 'Terjadi kesalahan saat import'
+                });
+            },
+            complete: function() {
+                btn.prop('disabled', false).html(originalText);
+            }
+        });
+    });
+    @endcan
 });
 </script>
-@endpush    
+@endpush

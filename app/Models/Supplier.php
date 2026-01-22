@@ -2,42 +2,31 @@
 
 namespace App\Models;
 
-use App\Models\RawMaterialDetail;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
 {
-    use SoftDeletes;
+    protected $table = 'm_supplier';
+    
     protected $fillable = [
-        'supplier_type',
         'prefix',
-        'name',
-        'type',
+        'supplier_name',
+        'supplier_code',
+        'supplier_type',
+        'address',
         'phone',
         'email',
-        'address',
-        'code',
+        'contact_person',
+        'status'
     ];
 
-    protected $casts = [
-        'supplier_type' => 'string',
-        'type' => 'string',
-    ];
-
-    public function rawMaterialDetails(): HasMany
+    public function rawMaterials()
     {
-        return $this->hasMany(RawMaterialDetail::class, 'supplier_id');
+        return $this->hasMany(RawMaterial::class, 'supplier_id');
     }
 
-    public function picDetails()
+    public function getFullNameAttribute()
     {
-        return $this->hasMany(PicDetail::class);
-    }
-
-    public function bankAccounts()
-    {
-        return $this->hasMany(BankAccount::class);
+        return $this->prefix ? $this->prefix . ' ' . $this->supplier_name : $this->supplier_name;
     }
 }

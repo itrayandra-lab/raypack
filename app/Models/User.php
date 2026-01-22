@@ -11,6 +11,14 @@ class User extends Authenticatable
 
     protected $guarded = [''];
 
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'is_active',
+        'employee_id'
+    ];
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -31,6 +39,30 @@ class User extends Authenticatable
 
     public function employee()
     {
-        return $this->hasOne(Employee::class, 'user_id');
+        return $this->belongsTo(Employee::class);
+    }
+
+    public function getCompanyCodeAttribute()
+    {
+        if ($this->employee && $this->employee->company) {
+            return $this->employee->company->code;
+        }
+        return 'LRY'; // Default code
+    }
+
+    public function getDivisionCodeAttribute()
+    {
+        if ($this->employee && $this->employee->division) {
+            return $this->employee->division->code_div;
+        }
+        return null;
+    }
+
+    public function getDivisionNameAttribute()
+    {
+        if ($this->employee && $this->employee->division) {
+            return $this->employee->division->division_name;
+        }
+        return 'Tidak Diketahui';
     }
 }

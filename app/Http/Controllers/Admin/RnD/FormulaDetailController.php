@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Http\Controllers\Admin\RnD;
+
+use App\Http\Controllers\Controller;
+use App\Models\Formula;
+use App\Models\FormulaDetail;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class FormulaDetailController extends Controller
+{
+    private function checkRnDAccess()
+    {
+        $user = Auth::user();
+        
+        if (method_exists($user, 'hasRole') && $user->hasRole('admin')) {
+            return true;
+        }
+        
+        if (!$user->employee || !$user->employee->division || $user->employee->division->code_div !== 'RND') {
+            abort(403, 'Akses ditolak: Halaman ini khusus untuk divisi Research & Development.');
+        }
+        
+        return true;
+    }
+
+    public function store(Request $request)
+    {
+        $this->checkRnDAccess();
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'phase' => 'required|string|max:10',
+            'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
+            'supplier_id' => 'nullable|exists:m_supplier,id',
+            'function_id' => 'nullable|exists:m_ingredient_function,id',
+            'percentage' => 'required|numeric|min:0.001|max:100',
+            'note_change' => 'nullable|string'
+        ]);
+
+        $formula = Formula::findOrFail($request->formula_id);
+        
+        if (!in_array($formula->status, ['draft', 'in_progress'])) {
+            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        }
+
+        $quantityWeighted = ($request->percentage / 100) * $formula->netto;
+
+        $detail = FormulaDetail::create([
+            'formula_id' => $request->formula_id,
+            'phase' => $request->phase,
+            'ingredient_master_id' => $request->ingredient_master_id,
+            'supplier_id' => $request->supplier_id,
+            'function_id' => $request->function_id,
+            'percentage' => $request->percentage,
+            'quantity_weighted' => $quantityWeighted,
+            'note_change' => $request->note_change,
+            'logged_at' => now()
+        ]);
+
+        return response()->json([
+            'message' => 'Bahan berhasil ditambahkan',
+            'detail' => $detail,
+            'total_percentage' => $formula->fresh()->total_percentage
+        ]);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $this->checkRnDAccess();
+
+        $detail = FormulaDetail::findOrFail($id);
+        $formula = $detail->formula;
+        
+        if (!in_array($formula->status, ['draft', 'in_progress'])) {
+            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        }
+
+        $request->validate([
+            'phase' => 'required|string|max:10',
+            'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
+            'supplier_id' => 'nullable|exists:m_supplier,id',
+            'function_id' => 'nullable|exists:m_ingredient_function,id',
+            'percentage' => 'required|numeric|min:0.001|max:100',
+            'note_change' => 'nullable|string'
+        ]);
+
+        $quantityWeighted = ($request->percentage / 100) * $formula->netto;
+
+        $detail->update([
+            'phase' => $request->phase,
+            'ingredient_master_id' => $request->ingredient_master_id,
+            'supplier_id' => $request->supplier_id,
+            'function_id' => $request->function_id,
+            'percentage' => $request->percentage,
+            'quantity_weighted' => $quantityWeighted,
+            'note_change' => $request->note_change,
+            'logged_at' => now()
+        ]);
+
+        return response()->json([
+            'message' => 'Bahan berhasil diperbarui',
+            'detail' => $detail,
+            'total_percentage' => $formula->fresh()->total_percentage
+        ]);
+    }
+
+    public function destroy($id)
+    {
+        $this->checkRnDAccess();
+
+        $detail = FormulaDetail::findOrFail($id);
+        $formula = $detail->formula;
+        
+        if (!in_array($formula->status, ['draft', 'in_progress'])) {
+            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        }
+
+        $detail->delete();
+
+        return response()->json([
+            'message' => 'Bahan berhasil dihapus',
+            'total_percentage' => $formula->fresh()->total_percentage
+        ]);
+    }
+
+    public function recalculate($formulaId)
+    {
+        $this->checkRnDAccess();
+
+        $formula = Formula::findOrFail($formulaId);
+        
+        if (!in_array($formula->status, ['draft', 'in_progress'])) {
+            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        }
+
+        foreach ($formula->details as $detail) {
+            $quantityWeighted = ($detail->percentage / 100) * $formula->netto;
+            $detail->update(['quantity_weighted' => $quantityWeighted]);
+        }
+
+        return response()->json([
+            'message' => 'Kalkulasi berhasil diperbarui',
+            'total_percentage' => $formula->fresh()->total_percentage
+        ]);
+    }
+
+    public function getSuppliersByIngredient($ingredientId)
+    {
+        $this->checkRnDAccess();
+
+        $suppliers = \Illuminate\Support\Facades\DB::table('m_ingredient_inci_map')
+            ->join('m_supplier', 'm_ingredient_inci_map.supplier_id', '=', 'm_supplier.id')
+            ->where('m_ingredient_inci_map.ingredient_master_id', $ingredientId)
+            ->select('m_supplier.id', 'm_supplier.supplier_name', 'm_supplier.prefix')
+            ->distinct()
+            ->get();
+
+        return response()->json($suppliers);
+    }
+}

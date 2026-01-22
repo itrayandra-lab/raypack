@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\Admin\MasterData;
+
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\Division;
+use App\Models\Company;
+use App\Services\EmployeeImportService;
+use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
+
+class EmployeeController extends Controller
+{
+    protected $importService;
+
+    public function __construct(EmployeeImportService $importService)
+    {
+        $this->importService = $importService;
+    }
+    public function index(Request $request)
+    {
+        if ($request->ajax()) {
+            if ($request->has('search') && !$request->has('columns')) {
+                $query = Employee::with(['division', 'company']);
+                
+                if ($request->search) {
+                    $search = $request->search;
+                    $query->where(function($q) use ($search) {
+                        $q->where('name', 'like', "%{$search}%")
+                          ->orWhere('employee_id', 'like', "%{$search}%");
+                    });
+                }
+                
+                if ($request->available_only) {
+                    $query->whereDoesntHave('user');
+                }
+                
+                $employees = $query->get();
+                return response()->json(['data' => $employees]);
+            }
+            
+            $employees = Employee::with(['division', 'company'])->get();
+            
+            return DataTables::of($employees)
+                ->addIndexColumn()
+                ->addColumn('action', function($row) {
+                    $actions = '<div class="btn-group">';
+                    
+                    if (auth()->user()->can('edit employees')) {
+                        $actions .= '
+                            <button class="btn btn-warning btn-xs edit-employee" 
+                                data-id="'.$row->id.'" 
+                                data-salutation="'.$row->salutation.'" 
+                                data-employee_id="'.$row->employee_id.'" 
+                                data-name="'.$row->name.'" 
+                                data-division_id="'.$row->division_id.'" 
+                                data-company_id="'.$row->company_id.'" 
+                                data-phone="'.$row->phone.'" 
+                                data-email="'.$row->email.'" 
+                                data-join_date="'.($row->join_date ? $row->join_date->format('Y-m-d') : '').'" 
+                                data-status="'.$row->status.'">
+                                <i class="fa fa-edit"></i>
+                            </button>';
+                    }
+                    
+                    if (auth()->user()->can('delete employees')) {
+                        $actions .= '
+                            <form action="'.route('employees.destroy', $row->id).'" method="POST" style="display: inline;">
+                                '.csrf_field().'
+                                '.method_field('DELETE').'
+                                <button type="submit" class="btn btn-danger btn-xs delete-employee">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </form>';
+                    }
+                    
+                    $actions .= '</div>';
+                    
+                    if (!auth()->user()->can('edit employees') && !auth()->user()->can('delete employees')) {
+                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                    }
+                    
+                    return $actions;
+                })
+                ->editColumn('division_id', function($row) {
+                    return $row->division ? $row->division->division_name : '-';
+                })
+                ->editColumn('company_id', function($row) {
+                    return $row->company ? $row->company->nama : '-';
+                })
+                ->editColumn('join_date', function($row) {
+                    return $row->join_date ? $row->join_date->format('d/m/Y') : '-';
+                })
+                ->editColumn('phone', function($row) {
+                    return $row->phone ?? '-';
+                })
+                ->editColumn('email', function($row) {
+                    return $row->email ?? '-';
+                })
+                ->editColumn('status', function($row) {
+                    $class = $row->status === 'Active' ? 'success' : ($row->status === 'Resigned' ? 'warning' : 'danger');
+                    return '<span class="label label-'.$class.'">'.$row->status.'</span>';
+                })
+                ->rawColumns(['action', 'status'])
+                ->make(true);
+        }
+
+        $page = 'Karyawan';
+        $divisions = Division::all();
+        $companies = Company::all();
+        return view('pages.admin.master_data.employee.index', compact('page', 'divisions', 'companies'));
+    }
+
+    public function show(Employee $employee)
+    {
+        $employee->load(['division', 'company']);
+        return response()->json($employee);
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'salutation' => 'nullable|string|max:255',
+            'employee_id' => 'required|string|max:255|unique:m_employee,employee_id',
+            'name' => 'required|string|max:255',
+            'division_id' => 'required|exists:m_division,id',
+            'company_id' => 'required|exists:m_company,id',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:255',
+            'join_date' => 'nullable|date',
+            'status' => 'required|in:Active,Resigned,Terminated'
+        ]);
+
+        Employee::create($request->all());
+
+        return response()->json(['message' => 'Karyawan berhasil ditambahkan']);
+    }
+
+    public function update(Request $request, Employee $employee)
+    {
+        $request->validate([
+            'salutation' => 'nullable|string|max:255',
+            'employee_id' => 'required|string|max:255|unique:m_employee,employee_id,' . $employee->id,
+            'name' => 'required|string|max:255',
+            'division_id' => 'required|exists:m_division,id',
+            'company_id' => 'required|exists:m_company,id',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:255',
+            'join_date' => 'nullable|date',
+            'status' => 'required|in:Active,Resigned,Terminated'
+        ]);
+
+        $employee->update($request->all());
+
+        return response()->json(['message' => 'Karyawan berhasil diperbarui']);
+    }
+
+    public function destroy(Employee $employee)
+    {
+        $employee->delete();
+
+        return response()->json(['message' => 'Karyawan berhasil dihapus']);
+    }
+
+    public function downloadTemplate()
+    {
+        return $this->importService->downloadTemplate();
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'import_file' => 'required|file|mimes:xlsx,xls|max:5120'
+        ]);
+
+        $validation = $this->importService->validateFile($request->file('import_file'));
+        
+        if (!$validation['valid']) {
+            return response()->json([
+                'success' => false,
+                'message' => $validation['message']
+            ], 422);
+        }
+
+        $result = $this->importService->processImport($request->file('import_file'));
+
+        if ($result['success']) {
+            return response()->json([
+                'success' => true,
+                'message' => $result['message'],
+                'data' => $result['data']
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => $result['message']
+            ], 422);
+        }
+    }
+
+    public function getImportInstructions()
+    {
+        return response()->json([
+            'instructions' => $this->importService->getImportInstructions()
+        ]);
+    }
+}

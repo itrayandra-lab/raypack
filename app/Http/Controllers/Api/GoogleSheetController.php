@@ -17,7 +17,7 @@ class GoogleSheetController extends Controller
             Cache::forget('google_sheet_list_po_public');
         }
 
-        $url = env('GOOGLE_SHEET_LIST_PO');
+        $url = "https://script.google.com/macros/s/AKfycbwrIA4jxRFDCxYLZOKgtFHc04PL0cyblmvBv5YitTIEvsbHJFSWh_47hBH-yy0EfxFKgg/exec";
 
         if (!$url) {
             return response()->json([

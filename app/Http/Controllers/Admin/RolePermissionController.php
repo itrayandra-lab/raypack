@@ -5,11 +5,11 @@ use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
 use App\Http\Controllers\Controller;
 use Spatie\Permission\Models\Permission;
+use App\Services\PermissionImportService;
 use Yajra\DataTables\Facades\DataTables;
 
 class RolePermissionController extends Controller
 {
-    # Menampilkan daftar role
     public function indexRoles(Request $request)
     {
         if ($request->ajax()) {
@@ -38,7 +38,6 @@ class RolePermissionController extends Controller
         return view('pages.admin.master_data.roles.index')->with('page', 'Roles');
     }
 
-    # Menampilkan daftar permission
     public function indexPermissions(Request $request)
     {
         if ($request->ajax()) {
@@ -68,14 +67,12 @@ class RolePermissionController extends Controller
         return view('pages.admin.master_data.permissions.index')->with('page', 'Permissions');
     }
 
-    # Menampilkan form untuk membuat role baru
     public function createRole()
     {
         $permissions = Permission::all();
         return view('pages.admin.master_data.roles.create', compact('permissions'))->with('page', 'Roles');
     }
 
-    # Menyimpan role baru ke database
     public function storeRole(Request $request)
     {
         $request->validate([
@@ -89,17 +86,15 @@ class RolePermissionController extends Controller
         $role = Role::create(['name' => $request->name]);
         $role->syncPermissions($request->permissions);
 
-        return redirect()->route('roles.index')->with('success', 'Role berhasil dibuat dengan permission yang dipilih.');
+        return redirect()->back()->with('success', 'Role berhasil dibuat dengan permission yang dipilih.');
     }
 
-    # Menampilkan form untuk mengedit role
     public function editRole(Role $role)
     {
         $permissions = Permission::all();
         return view('pages.admin.master_data.roles.edit', compact('role', 'permissions'))->with('page', 'Roles');
     }
 
-    # Memperbarui data role di database
     public function updateRole(Request $request, Role $role)
     {
         $request->validate([
@@ -113,10 +108,9 @@ class RolePermissionController extends Controller
         $role->update(['name' => $request->name]);
         $role->syncPermissions($request->permissions ?? []); 
 
-        return redirect()->route('roles.index')->with('success', 'Role berhasil diperbarui.');
+        return redirect()->back()->with('success', 'Role berhasil diperbarui.');
     }
 
-    # Menghapus role dari database
     public function destroyRole(Role $role)
     {
         $role->delete();
@@ -127,7 +121,6 @@ class RolePermissionController extends Controller
         ]);
     }
 
-    # Menampilkan form untuk membuat permission baru
     public function storePermission(Request $request)
     {
         $request->validate([
@@ -151,8 +144,6 @@ class RolePermissionController extends Controller
         ]);
     }
 
-
-    # Memperbarui data permission di database
     public function updatePermission(Request $request, Permission $permission)
     {
         $request->validate([
@@ -175,7 +166,6 @@ class RolePermissionController extends Controller
         ]);
     }
 
-    # Menghapus permission dari database
     public function destroyPermission(Permission $permission)
     {
         $permission->delete();
@@ -184,5 +174,61 @@ class RolePermissionController extends Controller
             'success' => true,
             'message' => 'Permission berhasil dihapus.'
         ]);
+    }
+
+    public function getImportInstructions()
+    {
+        $instructions = [
+            'Download template Excel terlebih dahulu',
+            'Template sudah berisi semua permissions dari referensi sistem',
+            'Nama Permission: Wajib diisi, harus unik (contoh: view users, create companies)',
+            'Tabel/Prefix: Opsional, untuk mengelompokkan permissions',
+            'Guard Name: Wajib diisi, pilih web atau api (biasanya web)',
+            'Anda dapat menambah, edit, atau hapus permissions sesuai kebutuhan',
+            'Gunakan format yang konsisten untuk nama permission',
+            'Hapus permissions yang tidak diperlukan dari template',
+            'Format file: .xlsx atau .xls, maksimal 10MB'
+        ];
+
+        return response()->json(['instructions' => $instructions]);
+    }
+
+    public function downloadTemplate()
+    {
+        $service = new PermissionImportService();
+        return $service->downloadTemplate();
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'import_file' => 'required|file|mimes:xlsx,xls|max:10240'
+        ]);
+
+        try {
+            $service = new PermissionImportService();
+            $result = $service->import($request->file('import_file'));
+
+            if ($result['success']) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $result['message'],
+                    'summary' => $result['summary'],
+                    'errors' => $result['errors']
+                ]);
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['message'],
+                    'summary' => $result['summary'],
+                    'errors' => $result['errors']
+                ], 422);
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memproses file: ' . $e->getMessage()
+            ], 500);
+        }
     }
 }

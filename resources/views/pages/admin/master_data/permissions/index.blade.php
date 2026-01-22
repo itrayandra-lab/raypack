@@ -16,6 +16,15 @@
                             <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createPermissionModal" id="create-permission-btn">
                                 <i class="fa fa-plus"></i> <span>Tambah Permission</span>
                             </button>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown">
+                                    <i class="fa fa-download"></i> Import Data <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a href="javascript:void(0)" id="download-template-btn"><i class="fa fa-file-excel-o"></i> Download Template</a></li>
+                                    <li><a href="javascript:void(0)" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload"></i> Import Excel</a></li>
+                                </ul>
+                            </div>
                         </div>
                     @else
                         <div class="panel-action">
@@ -97,6 +106,46 @@
                         <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary" id="edit-submit-btn">
                             <i class="fa fa-save"></i> <span>Simpan</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div class="modal fade" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">Import Data Permissions</h4>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <form id="import-form" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <h5><i class="fa fa-info-circle"></i> Petunjuk Import:</h5>
+                            <ul id="import-instructions" class="mb-0">
+                            </ul>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Pilih File Excel <span class="text-danger">*</span></label>
+                            <input type="file" name="import_file" id="import_file" class="form-control" accept=".xlsx,.xls" required>
+                            <small class="text-muted">Format yang didukung: .xlsx, .xls (Maksimal 10MB)</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <button type="button" class="btn btn-warning btn-sm" id="download-template-modal-btn">
+                                <i class="fa fa-download"></i> Download Template Excel
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="import-submit-btn">
+                            <i class="fa fa-upload"></i> Import Data
                         </button>
                     </div>
                 </form>
@@ -238,6 +287,128 @@
                         });
                     } else {
                         $btn.removeClass('btn-loading').prop('disabled', false);
+                    }
+                });
+            });
+
+            function loadImportInstructions() {
+                $.get('{{ route('permissions.import.instructions') }}')
+                    .done(function(response) {
+                        const instructionsList = $('#import-instructions');
+                        instructionsList.empty();
+                        response.instructions.forEach(function(instruction) {
+                            instructionsList.append('<li>' + instruction + '</li>');
+                        });
+                    })
+                    .fail(function() {
+                        const instructionsList = $('#import-instructions');
+                        instructionsList.empty();
+                        const defaultInstructions = [
+                            'Download template Excel terlebih dahulu',
+                            'Template sudah berisi semua permissions dari referensi sistem',
+                            'Anda dapat menambah, edit, atau hapus permissions sesuai kebutuhan',
+                            'Pastikan format file adalah .xlsx atau .xls',
+                            'Maksimal ukuran file 10MB'
+                        ];
+                        defaultInstructions.forEach(function(instruction) {
+                            instructionsList.append('<li>' + instruction + '</li>');
+                        });
+                    });
+            }
+
+            $('#importModal').on('show.bs.modal', function() {
+                loadImportInstructions();
+            });
+
+            $('#download-template-btn, #download-template-modal-btn').on('click', function() {
+                window.location.href = '{{ route('permissions.download-template') }}';
+            });
+
+            $('#import-form').on('submit', function(e) {
+                e.preventDefault();
+                const btn = $('#import-submit-btn').prop('disabled', true);
+                const originalText = btn.html();
+                btn.html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+                
+                const formData = new FormData(this);
+                
+                $.ajax({
+                    url: '{{ route('permissions.import') }}',
+                    method: 'POST',
+                    data: formData,
+                    contentType: false,
+                    processData: false,
+                    success: function(response) {
+                        $('#importModal').modal('hide');
+                        $('#import-form')[0].reset();
+                        table.ajax.reload();
+                        
+                        let message = response.message;
+                        let summaryHtml = '';
+                        
+                        if (response.summary) {
+                            summaryHtml = '<br><br><strong>Ringkasan:</strong><ul>';
+                            if (response.summary.success > 0) {
+                                summaryHtml += '<li class="text-success">Berhasil dibuat: ' + response.summary.success + '</li>';
+                            }
+                            if (response.summary.updated > 0) {
+                                summaryHtml += '<li class="text-info">Berhasil diperbarui: ' + response.summary.updated + '</li>';
+                            }
+                            if (response.summary.skipped > 0) {
+                                summaryHtml += '<li class="text-warning">Dilewati (sudah ada): ' + response.summary.skipped + '</li>';
+                            }
+                            if (response.summary.errors > 0) {
+                                summaryHtml += '<li class="text-danger">Gagal diproses: ' + response.summary.errors + '</li>';
+                            }
+                            summaryHtml += '</ul>';
+                        }
+                        
+                        if (response.errors && response.errors.length > 0) {
+                            summaryHtml += '<br><strong>Detail Error:</strong><ul>';
+                            response.errors.forEach(function(error) {
+                                summaryHtml += '<li class="text-danger">Baris ' + error.row + ': ' + error.errors.join(', ') + '</li>';
+                            });
+                            summaryHtml += '</ul>';
+                        }
+                        
+                        const iconType = response.summary && response.summary.errors > 0 && 
+                                       (response.summary.success === 0 && response.summary.updated === 0) ? 'error' : 
+                                       response.summary && response.summary.errors > 0 ? 'warning' : 'success';
+                        
+                        Swal.fire({
+                            icon: iconType,
+                            title: 'Import Selesai',
+                            html: message + summaryHtml,
+                            confirmButtonText: 'OK',
+                            width: '600px'
+                        });
+                    },
+                    error: function(xhr) {
+                        let errorMessage = 'Terjadi kesalahan saat import data';
+                        
+                        if (xhr.responseJSON) {
+                            if (xhr.responseJSON.message) {
+                                errorMessage = xhr.responseJSON.message;
+                            }
+                            
+                            if (xhr.responseJSON.errors && xhr.responseJSON.errors.length > 0) {
+                                errorMessage += '<br><br><strong>Detail Error:</strong><ul>';
+                                xhr.responseJSON.errors.forEach(function(error) {
+                                    errorMessage += '<li>Baris ' + error.row + ': ' + error.errors.join(', ') + '</li>';
+                                });
+                                errorMessage += '</ul>';
+                            }
+                        }
+                        
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error Import',
+                            html: errorMessage,
+                            width: '600px'
+                        });
+                    },
+                    complete: function() {
+                        btn.prop('disabled', false).html(originalText);
                     }
                 });
             });

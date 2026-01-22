@@ -1,0 +1,320 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Marketing;
+
+use App\Http\Controllers\Controller;
+use App\Models\SampleRequest;
+use App\Models\Customer;
+use App\Models\Brand;
+use App\Models\ProductCategory;
+use App\Models\PackagingType;
+use App\Models\Uom;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Yajra\DataTables\Facades\DataTables;
+
+class SampleRequestController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user = Auth::user();
+        
+        if ($request->ajax()) {
+            $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
+                ->where('created_by', $user->id)
+                ->orderBy('created_at', 'desc');
+            
+            if ($request->has('status_filter') && $request->status_filter !== 'all') {
+                $query->where('status', $request->status_filter);
+            }
+            
+            $requests = $query->get();
+            
+            return DataTables::of($requests)
+                ->addIndexColumn()
+                ->addColumn('customer_name', function($row) {
+                    return $row->customer ? $row->customer->nama_customer : '-';
+                })
+                ->addColumn('brand_name', function($row) {
+                    return $row->brand ? $row->brand->brand_name : '-';
+                })
+                ->addColumn('category_name', function($row) {
+                    return $row->category ? $row->category->category_name : '-';
+                })
+                ->addColumn('created_date', function($row) {
+                    return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
+                })
+                ->addColumn('status_badge', function($row) {
+                    $statusLabels = [
+                        'new' => 'Baru',
+                        'pending' => 'Menunggu Review',
+                        'release' => 'Disetujui',
+                        'reject' => 'Ditolak',
+                        'cancel' => 'Dibatalkan'
+                    ];
+                    $statusColors = [
+                        'new' => 'badge-info',
+                        'pending' => 'badge-warning',
+                        'release' => 'badge-success',
+                        'reject' => 'badge-danger',
+                        'cancel' => 'badge-secondary'
+                    ];
+                    $label = $statusLabels[$row->status] ?? $row->status;
+                    $color = $statusColors[$row->status] ?? 'badge-secondary';
+                    return '<span class="badge ' . $color . '">' . $label . '</span>';
+                })
+                ->addColumn('target_price_display', function($row) {
+                    return $row->target_price ? 'Rp ' . number_format($row->target_price, 0, ',', '.') : '-';
+                })
+                ->addColumn('action', function($row) {
+                    $actions = '';
+                    
+                    // View action - always available if user can view
+                    if (auth()->user()->can('view marketing sample requests')) {
+                        $actions .= '<a href="'.route('marketing.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
+                                        <i class="fa fa-eye"></i>
+                                    </a> ';
+                    }
+                    
+                    // Edit action - only for new status and with edit permission
+                    if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
+                        $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
+                                        <i class="fa fa-edit"></i>
+                                    </a> ';
+                    }
+                    
+                    // Submit for review - only for new status and with edit permission
+                    if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
+                        $actions .= '<button type="button" class="btn btn-primary btn-xs submit-review" data-id="'.$row->id.'" title="Submit untuk Review">
+                                        <i class="fa fa-paper-plane"></i>
+                                    </button> ';
+                    }
+                    
+                    // Delete action - only for new status and with delete permission
+                    if ($row->status === 'new' && auth()->user()->can('delete marketing sample requests')) {
+                        $actions .= '<form action="'.route('marketing.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
+                                        '.csrf_field().'
+                                        '.method_field('DELETE').'
+                                        <button type="submit" class="btn btn-danger btn-xs delete-request" title="Hapus">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>';
+                    }
+                    
+                    if (empty($actions)) {
+                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                    }
+                    
+                    return '<div class="btn-group">' . $actions . '</div>';
+                })
+                ->rawColumns(['status_badge', 'action'])
+                ->make(true);
+        }
+
+        $statusCounts = SampleRequest::where('created_by', $user->id)
+            ->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+
+        $totalCount = SampleRequest::where('created_by', $user->id)->count();
+
+        $page = 'Request Sample Marketing';
+        return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount'));
+    }
+
+    public function create()
+    {
+        abort_unless(auth()->user()->can('create marketing sample requests'), 403);
+
+        $page = 'Buat Request Sample';
+        $customers = Customer::all();
+        $brands = Brand::all();
+        $categories = ProductCategory::all();
+        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
+        $uoms = Uom::all();
+        
+        return view('pages.admin.marketing.sample_request.create', compact(
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+        ));
+    }
+
+    public function store(Request $request)
+    {
+        abort_unless(auth()->user()->can('create marketing sample requests'), 403);
+
+        $user = Auth::user();
+
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'required|exists:m_brand,id',
+            'product_name' => 'required|string|max:255',
+            'type_request' => 'required|string|max:255',
+            'product_purpose' => 'required|string',
+            'category_id' => 'required|exists:m_product_category,id',
+            'benchmark' => 'nullable|string',
+            'target_price' => 'nullable|numeric|min:0',
+            'distribution_channel' => 'required|string|max:255',
+            'launching_schedule' => 'nullable|date',
+            'skin_type' => 'nullable|string|max:255',
+            'product_application' => 'nullable|string|max:255',
+            'claim' => 'nullable|string',
+            'how_to_use' => 'nullable|string',
+            'color' => 'nullable|string|max:255',
+            'fragrance' => 'nullable|string|max:255',
+            'formulation' => 'nullable|string|max:255',
+            'netto_value' => 'nullable|numeric|min:0',
+            'netto_uom_id' => 'nullable|exists:m_uom,id',
+            'active_ingredients' => 'nullable|string',
+            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'note_marketing' => 'nullable|string'
+        ]);
+
+        $data = $request->all();
+        $data['no_request'] = SampleRequest::generateRequestNumber();
+        $data['created_by'] = $user->id;
+        $data['status'] = 'new';
+
+        SampleRequest::create($data);
+
+        return redirect()->route('marketing.sample-requests.index')
+            ->with('success', 'Request sample berhasil dibuat');
+    }
+
+    public function show($id)
+    {
+        abort_unless(auth()->user()->can('view marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        
+        $sampleRequest = SampleRequest::with([
+            'customer', 'brand', 'category', 
+            'primaryPackaging', 'secondaryPackaging', 
+            'creator', 'updater', 'nettoUom'
+        ])->where('created_by', $user->id)->findOrFail($id);
+        
+        $page = 'Detail Request Sample';
+        return view('pages.admin.marketing.sample_request.show', compact('page', 'sampleRequest'));
+    }
+
+    public function edit($id)
+    {
+        abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        
+        $sampleRequest = SampleRequest::where('created_by', $user->id)
+            ->where('status', 'new')
+            ->findOrFail($id);
+
+        $page = 'Edit Request Sample';
+        $customers = Customer::all();
+        $brands = Brand::all();
+        $categories = ProductCategory::all();
+        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
+        $uoms = Uom::all();
+        
+        return view('pages.admin.marketing.sample_request.edit', compact(
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+        ));
+    }
+
+    public function update(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        
+        $sampleRequest = SampleRequest::where('created_by', $user->id)
+            ->where('status', 'new')
+            ->findOrFail($id);
+        
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'required|exists:m_brand,id',
+            'product_name' => 'required|string|max:255',
+            'type_request' => 'required|string|max:255',
+            'product_purpose' => 'required|string',
+            'category_id' => 'required|exists:m_product_category,id',
+            'benchmark' => 'nullable|string',
+            'target_price' => 'nullable|numeric|min:0',
+            'distribution_channel' => 'required|string|max:255',
+            'launching_schedule' => 'nullable|date',
+            'skin_type' => 'nullable|string|max:255',
+            'product_application' => 'nullable|string|max:255',
+            'claim' => 'nullable|string',
+            'how_to_use' => 'nullable|string',
+            'color' => 'nullable|string|max:255',
+            'fragrance' => 'nullable|string|max:255',
+            'formulation' => 'nullable|string|max:255',
+            'netto_value' => 'nullable|numeric|min:0',
+            'netto_uom_id' => 'nullable|exists:m_uom,id',
+            'active_ingredients' => 'nullable|string',
+            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'note_marketing' => 'nullable|string'
+        ]);
+
+        $data = $request->all();
+        $data['updated_by'] = $user->id;
+
+        $sampleRequest->update($data);
+
+        return redirect()->route('marketing.sample-requests.index')
+            ->with('success', 'Request sample berhasil diperbarui');
+    }
+
+    public function destroy($id)
+    {
+        abort_unless(auth()->user()->can('delete marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        $sampleRequest = SampleRequest::where('created_by', $user->id)
+            ->where('status', 'new')
+            ->findOrFail($id);
+
+        $sampleRequest->delete();
+
+        return response()->json(['message' => 'Request sample berhasil dihapus']);
+    }
+
+    public function submitForReview($id)
+    {
+        abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        $sampleRequest = SampleRequest::where('created_by', $user->id)
+            ->where('status', 'new')
+            ->findOrFail($id);
+
+        $sampleRequest->update([
+            'status' => 'pending',
+            'updated_by' => $user->id
+        ]);
+
+        return response()->json(['message' => 'Request sample berhasil disubmit untuk review R&D']);
+    }
+
+    public function getStatusCounts()
+    {
+        abort_unless(auth()->user()->can('view marketing sample requests'), 403);
+        
+        $user = Auth::user();
+        
+        $statusCounts = SampleRequest::where('created_by', $user->id)
+            ->selectRaw('status, COUNT(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+
+        $totalCount = SampleRequest::where('created_by', $user->id)->count();
+
+        return response()->json([
+            'counts' => $statusCounts,
+            'total' => $totalCount
+        ]);
+    }
+}
