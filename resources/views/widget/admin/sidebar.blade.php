@@ -27,10 +27,10 @@
                 @endcan
 
                 <!-- Master Data Perusahaan -->
-                @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees'))
+                @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees') || auth()->user()->can('view products'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Perusahaan', 'Divisi', 'Karyawan']) }}">
+                        class="waves-effect {{ isActive($page, ['Perusahaan', 'Divisi', 'Karyawan', 'Master Produk']) }}">
                         <i class="fa fa-building"></i> <span>Master Perusahaan</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -53,6 +53,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Karyawan') }}" href="{{ route('employees.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Karyawan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view products')
+                        <li>
+                            <a class="{{ isActive($page, 'Master Produk') }}" href="{{ route('products.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Master Produk
                             </a>
                         </li>
                         @endcan
@@ -97,7 +104,7 @@
                  @php
                     $userDivisionCode = auth()->user()->division_code;
                     $userDivisionName = auth()->user()->division_name;
-                    $isAdmin = auth()->user()->hasRole('admin');
+                    $isAdmin = auth()->user()->hasRole(['Super Admin', 'IT Raycorp']);
                 @endphp
                 
                 @if(($isAdmin || $userDivisionCode) && (auth()->user()->can('view marketing sample requests') || auth()->user()->can('view rnd sample requests') || auth()->user()->can('monitoring all sample requests')))

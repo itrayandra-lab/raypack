@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Product extends Model
+{
+    protected $table = 'm_products';
+    
+    protected $fillable = [
+        'brand_id',
+        'category_id',
+        'formulation_id',
+        'sku_code',
+        'name',
+        'description',
+        'status'
+    ];
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(ProductCategory::class);
+    }
+
+    public function formulation()
+    {
+        return $this->belongsTo(Formula::class, 'formulation_id');
+    }
+
+    public function variants()
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
+    public function getStatusLabelAttribute()
+    {
+        $labels = [
+            'active' => '<i class="fa fa-check-circle"></i> Aktif',
+            'inactive' => '<i class="fa fa-pause-circle"></i> Tidak Aktif',
+            'discontinued' => '<i class="fa fa-times-circle"></i> Dihentikan',
+            'menunggu' => '<i class="fa fa-clock-o"></i> Menunggu'
+        ];
+        
+        return $labels[$this->status] ?? $this->status;
+    }
+
+    public function getStatusColorAttribute()
+    {
+        $colors = [
+            'active' => 'badge-success',
+            'inactive' => 'badge-warning',
+            'discontinued' => 'badge-danger',
+            'menunggu' => 'badge-info'
+        ];
+        
+        return $colors[$this->status] ?? 'badge-secondary';
+    }
+
+    public function getVariantsDisplayAttribute()
+    {
+        return $this->variants->map(function($variant) {
+            return $variant->formatted_netto . ' ' . $variant->uom->symbol;
+        })->implode(', ');
+    }
+}

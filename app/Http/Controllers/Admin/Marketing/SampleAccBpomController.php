@@ -112,11 +112,40 @@ class SampleAccBpomController extends Controller
             'netto_entries.*.uom_id' => 'required|exists:m_uom,id',
             'bpom_packaging_type' => 'required|string|max:255',
             'product_knowledge_file' => 'nullable|file|mimes:pdf|max:10240', 
-            'additional_note' => 'nullable|string'
+            'additional_note' => 'nullable|string',
+            'customer_id_for_brand' => 'required|exists:m_customer,id'
         ]);
 
-        $data = $request->except('netto_entries');
+        $data = $request->except(['netto_entries', 'selected_brand_id', 'customer_id_for_brand']);
         $data['created_by'] = auth()->id();
+
+        // Handle brand creation if it's a new brand
+        $brandName = $request->bpom_brand_name;
+        if ($request->selected_brand_id) {
+            // Existing brand selected
+            $brand = \App\Models\Brand::find($request->selected_brand_id);
+            if ($brand) {
+                $data['bpom_brand_name'] = $brand->brand_name;
+            }
+        } else {
+            // Check if brand exists for this customer
+            $existingBrand = \App\Models\Brand::where('brand_name', $brandName)
+                ->where('customer_id', $request->customer_id_for_brand)
+                ->first();
+            
+            if (!$existingBrand) {
+                // Create new brand with auto-generated code
+                $brandCode = strtoupper(substr($brandName, 0, 3)) . '-' . str_pad(\App\Models\Brand::where('customer_id', $request->customer_id_for_brand)->count() + 1, 3, '0', STR_PAD_LEFT);
+                
+                \App\Models\Brand::create([
+                    'brand_name' => $brandName,
+                    'brand_code' => $brandCode,
+                    'customer_id' => $request->customer_id_for_brand
+                ]);
+            }
+            
+            $data['bpom_brand_name'] = $brandName;
+        }
 
         if ($request->hasFile('product_knowledge_file')) {
             $file = $request->file('product_knowledge_file');
@@ -256,6 +285,7 @@ class SampleAccBpomController extends Controller
                     'product_name' => $formula->product_name ?? '',
                     'request_no' => $formula->sampleRequest->no_request ?? '-',
                     'customer_name' => $formula->sampleRequest->customer->nama_customer ?? '-',
+                    'customer_id' => $formula->sampleRequest->customer->id ?? null,
                     'status' => $formula->status
                 ];
             }
@@ -269,6 +299,165 @@ class SampleAccBpomController extends Controller
             return response()->json([
                 'results' => [],
                 'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function searchBrands(Request $request)
+    {
+        try {
+            $search = $request->get('q', '');
+            $customerId = $request->get('customer_id');
+            
+            if (!$customerId) {
+                return response()->json(['results' => []]);
+            }
+            
+            $query = \App\Models\Brand::where('customer_id', $customerId);
+            
+            if ($search) {
+                $query->where('brand_name', 'like', "%{$search}%");
+            }
+            
+            $brands = $query->limit(20)->get();
+
+            $results = [];
+            foreach ($brands as $brand) {
+                $results[] = [
+                    'id' => $brand->id,
+                    'text' => $brand->brand_name,
+                    'brand_name' => $brand->brand_name,
+                    'brand_code' => $brand->brand_code,
+                    'customer_id' => $brand->customer_id
+                ];
+            }
+            
+            return response()->json([
+                'results' => $results,
+                'total_count' => count($results)
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'results' => [],
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function searchProductByFormula(Request $request)
+    {
+        try {
+            $formulaId = $request->get('formula_id');
+            
+            if (!$formulaId) {
+                return response()->json(['products' => []]);
+            }
+            
+            $products = \App\Models\Product::with(['brand', 'variants.uom'])
+                ->where('formulation_id', $formulaId)
+                ->get();
+            
+            $productList = [];
+            foreach ($products as $product) {
+                $productList[] = [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'brand_name' => $product->brand->brand_name,
+                    'brand_id' => $product->brand->id,
+                    'variants' => $product->variants->map(function($variant) {
+                        // Ambil nilai sebelum koma saja (contoh: 10,000 -> 10)
+                        $nettoValue = $variant->netto;
+                        if (strpos($nettoValue, ',') !== false) {
+                            $nettoValue = explode(',', $nettoValue)[0];
+                        }
+                        
+                        return [
+                            'netto' => $nettoValue,
+                            'uom_id' => $variant->uom_id,
+                            'uom_name' => $variant->uom->name,
+                            'uom_symbol' => $variant->uom->symbol
+                        ];
+                    })
+                ];
+            }
+            
+            return response()->json(['products' => $productList]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'products' => [],
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function storeBrand(Request $request)
+    {
+        try {
+            $request->validate([
+                'brand_name' => 'required|string|max:255',
+                'brand_code' => 'required|string|max:255',
+                'customer_id' => 'required|exists:m_customer,id'
+            ]);
+
+            $brand = \App\Models\Brand::create([
+                'brand_name' => $request->brand_name,
+                'brand_code' => $request->brand_code,
+                'customer_id' => $request->customer_id
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'brand' => [
+                    'id' => $brand->id,
+                    'brand_name' => $brand->brand_name,
+                    'brand_code' => $brand->brand_code,
+                    'customer_id' => $brand->customer_id
+                ],
+                'message' => 'Brand berhasil ditambahkan'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menambahkan brand: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function updateBrand(Request $request, $id)
+    {
+        try {
+            $brand = \App\Models\Brand::findOrFail($id);
+            
+            $request->validate([
+                'brand_name' => 'required|string|max:255',
+                'brand_code' => 'required|string|max:255',
+                'customer_id' => 'required|exists:m_customer,id'
+            ]);
+
+            $brand->update([
+                'brand_name' => $request->brand_name,
+                'brand_code' => $request->brand_code,
+                'customer_id' => $request->customer_id
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'brand' => [
+                    'id' => $brand->id,
+                    'brand_name' => $brand->brand_name,
+                    'brand_code' => $brand->brand_code,
+                    'customer_id' => $brand->customer_id
+                ],
+                'message' => 'Brand berhasil diperbarui'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui brand: ' . $e->getMessage()
             ], 500);
         }
     }

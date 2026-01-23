@@ -16,4 +16,9 @@ class Uom extends Model
         'symbol',
         'description'
     ];
+
+    public function productVariants()
+    {
+        return $this->hasMany(ProductVariant::class, 'uom_id');
+    }
 }

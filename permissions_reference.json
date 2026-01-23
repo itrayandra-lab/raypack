@@ -85,6 +85,28 @@
       ]
     },
     {
+      "group": "Master Produk",
+      "tabel": "products",
+      "permissions": [
+        {
+          "name": "view products",
+          "tabel": "products"
+        },
+        {
+          "name": "create products",
+          "tabel": "products"
+        },
+        {
+          "name": "edit products",
+          "tabel": "products"
+        },
+        {
+          "name": "delete products",
+          "tabel": "products"
+        }
+      ]
+    },
+    {
       "group": "CRM - Customer",
       "tabel": "customers",
       "permissions": [

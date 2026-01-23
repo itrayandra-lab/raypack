@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ProductVariant extends Model
+{
+    protected $table = 'm_product_variants';
+    
+    protected $fillable = [
+        'product_id',
+        'netto',
+        'uom_id'
+    ];
+
+    protected $casts = [
+        'netto' => 'decimal:3'
+    ];
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function uom()
+    {
+        return $this->belongsTo(Uom::class);
+    }
+
+    public function getDisplayNameAttribute()
+    {
+        return $this->formatted_netto . ' ' . $this->uom->symbol;
+    }
+
+    public function getFormattedNettoAttribute()
+    {
+        return rtrim(rtrim(number_format($this->netto, 3, '.', ''), '0'), '.');
+    }
+}

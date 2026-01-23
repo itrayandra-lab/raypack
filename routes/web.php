@@ -127,6 +127,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('employees/import', [EmployeeController::class, 'import'])->name('employees.import');
     Route::get('employees/import/instructions', [EmployeeController::class, 'getImportInstructions'])->name('employees.import.instructions');
     
+    # Product management
+    Route::resource('products', \App\Http\Controllers\Admin\MasterData\ProductController::class);
+    Route::get('products-search-formulations', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchFormulations'])->name('products.search-formulations');
+    Route::get('products-search-brands-by-customer', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchBrandsByCustomer'])->name('products.search-brands-by-customer');
+    Route::get('products-search-categories', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchCategories'])->name('products.search-categories');
+    Route::post('products-store-category', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeCategory'])->name('products.store-category');
+    Route::put('products-update-category/{id}', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'updateCategory'])->name('products.update-category');
+    Route::post('products-store-brand', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeBrand'])->name('products.store-brand');
+    Route::put('products-update-brand/{id}', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'updateBrand'])->name('products.update-brand');
+    Route::get('products-search-uoms', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchUoms'])->name('products.search-uoms');
+    Route::post('products-store-uom', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeUom'])->name('products.store-uom');
+    
     # CRM management
     Route::resource('customers', CustomerController::class)->middleware('permission:view customers');
     Route::get('customers/template/download', [CustomerController::class, 'downloadTemplate'])->name('customers.template.download');
@@ -286,11 +298,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('sample-acc-bpom', [SampleAccBpomController::class, 'index'])->name('sample-acc-bpom.index');
             Route::get('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class, 'show'])->name('sample-acc-bpom.show');
             Route::get('sample-acc-bpom-search-formula', [SampleAccBpomController::class, 'searchFormula'])->name('sample-acc-bpom.search-formula');
+            Route::get('sample-acc-bpom-search-brands', [SampleAccBpomController::class, 'searchBrands'])->name('sample-acc-bpom.search-brands');
+            Route::get('sample-acc-bpom-search-product', [SampleAccBpomController::class, 'searchProductByFormula'])->name('sample-acc-bpom.search-product');
         });
         Route::post('sample-acc-bpom', [SampleAccBpomController::class, 'store'])->name('sample-acc-bpom.store');
         Route::get('sample-acc-bpom/{sampleAccBpom}/edit', [SampleAccBpomController::class, 'edit'])->name('sample-acc-bpom.edit');
         Route::put('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class, 'update'])->name('sample-acc-bpom.update');
         Route::delete('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class, 'destroy'])->name('sample-acc-bpom.destroy');
+        Route::post('sample-acc-bpom-store-brand', [SampleAccBpomController::class, 'storeBrand'])->name('sample-acc-bpom.store-brand');
+        Route::put('sample-acc-bpom-update-brand/{id}', [SampleAccBpomController::class, 'updateBrand'])->name('sample-acc-bpom.update-brand');
     });
 
     # Logistics & Lab management

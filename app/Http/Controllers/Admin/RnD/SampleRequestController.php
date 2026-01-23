@@ -98,14 +98,14 @@ class SampleRequestController extends Controller
                     }
                     
                     // Edit action - with edit permission and ownership check
-                    if (auth()->user()->can('edit rnd sample requests') && ($user->hasRole('admin') || $row->created_by == $user->id)) {
+                    if (auth()->user()->can('edit rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id)) {
                         $actions .= '<a href="'.route('rnd.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
                     
                     // Delete action - with delete permission, ownership check, and status check
-                    if (auth()->user()->can('delete rnd sample requests') && ($user->hasRole('admin') || $row->created_by == $user->id) && in_array($row->status, ['new', 'pending'])) {
+                    if (auth()->user()->can('delete rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id) && in_array($row->status, ['new', 'pending'])) {
                         $actions .= '<form action="'.route('rnd.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
                                         '.csrf_field().'
                                         '.method_field('DELETE').'
