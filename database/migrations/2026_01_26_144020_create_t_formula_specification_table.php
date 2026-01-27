@@ -36,7 +36,7 @@ return new class extends Migration
             $table->string('density_standard')->nullable()->comment('Berat Jenis (BJ) Standar');
             $table->string('density_result')->nullable()->comment('Berat Jenis (BJ) Hasil');
             
-            $table->enum('status', ['progress', 'done', 'revision'])->default('progress')->comment('Status Pengerjaan');
+            $table->enum('status', ['finish', 'process', 'rejected', 'pending'])->default('process')->comment('Status Pengerjaan');
             $table->text('note')->nullable()->comment('Catatan Tambahan');
             
             $table->timestamps();

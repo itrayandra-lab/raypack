@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\FormulaSpecification;
 use App\Models\Formula;
+use App\Models\PackagingType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
@@ -33,7 +34,7 @@ class FormulaSpecificationController extends Controller
         if ($request->ajax()) {
             // Get all released formulas with their specifications
             $query = Formula::with([
-                'customer', 'formulator', 'operator', 'specification'
+                'customer', 'formulator', 'operator', 'specification.packagingType'
             ])->where('status', 'release')->orderBy('created_at', 'desc');
             
             // Apply status filter
@@ -76,9 +77,10 @@ class FormulaSpecificationController extends Controller
                 ->addColumn('physical_params', function($row) {
                     if ($row->specification) {
                         $spec = $row->specification;
+                        $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
                         return '<strong>Warna:</strong> ' . ($spec->color ?: '-') . '<br>' .
                                '<strong>Bau:</strong> ' . ($spec->odor ?: '-') . '<br>' .
-                               '<strong>Kemasan:</strong> ' . ($spec->packaging ?: '-') . '<br>' .
+                               '<strong>Kemasan:</strong> ' . $packagingName . '<br>' .
                                '<strong>Homogenitas:</strong> ' . ($spec->homogeneity ?: '-');
                     } else {
                         return '<span class="text-muted">Belum ada data</span>';
@@ -158,14 +160,17 @@ class FormulaSpecificationController extends Controller
         $stats = [
             'total_count' => $totalCount,
             'no_specification_count' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
-            'progress_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'progress');
+            'pending_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'pending');
             })->count(),
-            'done_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'done');
+            'process_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'process');
             })->count(),
-            'revision_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'revision');
+            'finish_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'finish');
+            })->count(),
+            'rejected_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'rejected');
             })->count(),
         ];
 
@@ -194,14 +199,17 @@ class FormulaSpecificationController extends Controller
         
         return [
             'no_specification' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
-            'progress' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'progress');
+            'pending' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'pending');
             })->count(),
-            'done' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'done');
+            'process' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'process');
             })->count(),
-            'revision' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'revision');
+            'finish' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'finish');
+            })->count(),
+            'rejected' => $releasedFormulas->clone()->whereHas('specification', function($q) {
+                $q->where('status', 'rejected');
             })->count()
         ];
     }
@@ -212,12 +220,10 @@ class FormulaSpecificationController extends Controller
 
         $page = 'Buat Spesifikasi Formulasi';
         
-        // If formula_id is provided, get that specific formula, otherwise get all released formulas
         if ($request->has('formula_id')) {
             $selectedFormula = Formula::where('status', 'release')->findOrFail($request->formula_id);
             $formulas = collect([$selectedFormula]);
             
-            // Check if specification already exists for this formula
             $existingSpecification = FormulaSpecification::where('formula_id', $request->formula_id)->first();
         } else {
             $formulas = Formula::with(['customer'])->where('status', 'release')->get();
@@ -225,8 +231,9 @@ class FormulaSpecificationController extends Controller
         }
         
         $statusOptions = FormulaSpecification::getStatusOptions();
+        $packagingTypes = PackagingType::orderBy('package_name')->get();
         
-        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification'));
+        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes'));
     }
 
     public function store(Request $request)
@@ -239,7 +246,7 @@ class FormulaSpecificationController extends Controller
                 'dev_rnd_date' => 'required|date',
                 'color' => 'nullable|string|max:255',
                 'odor' => 'nullable|string|max:255',
-                'packaging' => 'nullable|string|max:255',
+                'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
                 'homogeneity' => 'nullable|string|max:255',
                 'ph_standard' => 'nullable|string|max:255',
                 'ph_result' => 'nullable|string|max:255',
@@ -253,7 +260,7 @@ class FormulaSpecificationController extends Controller
                 'range_result' => 'nullable|string|max:255',
                 'density_standard' => 'nullable|string|max:255',
                 'density_result' => 'nullable|string|max:255',
-                'status' => 'required|in:progress,done,revision',
+                'status' => 'required|in:pending,process,finish,rejected',
                 'note' => 'nullable|string'
             ]);
 
@@ -262,20 +269,21 @@ class FormulaSpecificationController extends Controller
             if ($existingSpec) {
                 $existingSpec->update($request->all());
                 $specification = $existingSpec;
+                $message = 'Spesifikasi formulasi berhasil diperbarui.';
             } else {
                 $specification = FormulaSpecification::create($request->all());
+                $message = 'Spesifikasi formulasi berhasil dibuat.';
             }
 
             if ($request->ajax()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Spesifikasi formulasi berhasil disimpan.',
+                    'message' => $message,
                     'specification_id' => $specification->id
                 ]);
             }
 
-            return redirect()->route('formula-specifications.index')
-                ->with('success', 'Spesifikasi formulasi berhasil dibuat.');
+            return redirect()->route('formula-specifications.index')->with('success', $message);
                 
         } catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax()) {
@@ -285,7 +293,7 @@ class FormulaSpecificationController extends Controller
                     'errors' => $e->errors()
                 ], 422);
             }
-            throw $e;
+            return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
             if ($request->ajax()) {
                 return response()->json([
@@ -293,7 +301,7 @@ class FormulaSpecificationController extends Controller
                     'message' => 'Terjadi kesalahan: ' . $e->getMessage()
                 ], 500);
             }
-            throw $e;
+            return back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage())->withInput();
         }
     }
 
@@ -314,9 +322,10 @@ class FormulaSpecificationController extends Controller
         $specification = FormulaSpecification::findOrFail($id);
         $formulas = Formula::with(['customer'])->get();
         $statusOptions = FormulaSpecification::getStatusOptions();
+        $packagingTypes = PackagingType::orderBy('package_name')->get();
 
         $page = 'Edit Spesifikasi Formulasi';
-        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions'));
+        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions', 'packagingTypes'));
     }
 
     public function update(Request $request, $id)
@@ -331,7 +340,7 @@ class FormulaSpecificationController extends Controller
                 'dev_rnd_date' => 'required|date',
                 'color' => 'nullable|string|max:255',
                 'odor' => 'nullable|string|max:255',
-                'packaging' => 'nullable|string|max:255',
+                'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
                 'homogeneity' => 'nullable|string|max:255',
                 'ph_standard' => 'nullable|string|max:255',
                 'ph_result' => 'nullable|string|max:255',
@@ -345,7 +354,7 @@ class FormulaSpecificationController extends Controller
                 'range_result' => 'nullable|string|max:255',
                 'density_standard' => 'nullable|string|max:255',
                 'density_result' => 'nullable|string|max:255',
-                'status' => 'required|in:progress,done,revision',
+                'status' => 'required|in:pending,process,finish,rejected',
                 'note' => 'nullable|string'
             ]);
 
@@ -359,8 +368,7 @@ class FormulaSpecificationController extends Controller
                 ]);
             }
 
-            return redirect()->route('formula-specifications.show', $specification->id)
-                ->with('success', 'Spesifikasi formulasi berhasil diperbarui.');
+            return redirect()->route('formula-specifications.index')->with('success', 'Spesifikasi formulasi berhasil diperbarui.');
                 
         } catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax()) {
@@ -370,7 +378,7 @@ class FormulaSpecificationController extends Controller
                     'errors' => $e->errors()
                 ], 422);
             }
-            throw $e;
+            return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
             if ($request->ajax()) {
                 return response()->json([
@@ -378,7 +386,7 @@ class FormulaSpecificationController extends Controller
                     'message' => 'Terjadi kesalahan: ' . $e->getMessage()
                 ], 500);
             }
-            throw $e;
+            return back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage())->withInput();
         }
     }
 

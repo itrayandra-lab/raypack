@@ -16,7 +16,7 @@ class FormulaSpecification extends Model
         'dev_rnd_date',
         'color',
         'odor',
-        'packaging',
+        'packaging_type_id',
         'homogeneity',
         'ph_standard',
         'ph_result',
@@ -39,16 +39,18 @@ class FormulaSpecification extends Model
     ];
 
     // Status options
-    const STATUS_PROGRESS = 'progress';
-    const STATUS_DONE = 'done';
-    const STATUS_REVISION = 'revision';
+    const STATUS_PENDING = 'pending';
+    const STATUS_PROCESS = 'process';
+    const STATUS_FINISH = 'finish';
+    const STATUS_REJECTED = 'rejected';
 
     public static function getStatusOptions()
     {
         return [
-            self::STATUS_PROGRESS => 'Progress',
-            self::STATUS_DONE => 'Done',
-            self::STATUS_REVISION => 'Revision'
+            self::STATUS_PENDING => 'Pending',
+            self::STATUS_PROCESS => 'Process',
+            self::STATUS_FINISH => 'Finish',
+            self::STATUS_REJECTED => 'Rejected'
         ];
     }
 
@@ -61,11 +63,13 @@ class FormulaSpecification extends Model
     public function getStatusColorAttribute()
     {
         switch ($this->status) {
-            case self::STATUS_PROGRESS:
+            case self::STATUS_PENDING:
+                return 'badge-info';
+            case self::STATUS_PROCESS:
                 return 'badge-warning';
-            case self::STATUS_DONE:
+            case self::STATUS_FINISH:
                 return 'badge-success';
-            case self::STATUS_REVISION:
+            case self::STATUS_REJECTED:
                 return 'badge-danger';
             default:
                 return 'badge-secondary';
@@ -76,5 +80,10 @@ class FormulaSpecification extends Model
     public function formula()
     {
         return $this->belongsTo(Formula::class, 'formula_id');
+    }
+
+    public function packagingType()
+    {
+        return $this->belongsTo(PackagingType::class, 'packaging_type_id');
     }
 }
