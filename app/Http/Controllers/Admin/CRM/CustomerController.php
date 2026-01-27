@@ -20,12 +20,47 @@ class CustomerController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $customers = Customer::with('salesPic')->get();
+            $user = auth()->user();
+            $query = Customer::with([
+                'salesPic.employee.company',
+                'salesPic.employee.division'
+            ]);
+
+            if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
+                if ($request->has('company_id') && $request->company_id) {
+                    $query->whereHas('salesPic.employee', function($q) use ($request) {
+                        $q->where('company_id', $request->company_id);
+                    });
+                }
+            } else {
+                if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
+                    $userCompanyId = $user->employee->company_id;
+                    $query->whereHas('salesPic.employee', function($q) use ($userCompanyId) {
+                        $q->where('company_id', $userCompanyId);
+                    });
+                }
+            }
+
+            $customers = $query->get();
             
             return DataTables::of($customers)
                 ->addIndexColumn()
                 ->addColumn('sales_pic_name', function($row) {
                     return $row->salesPic ? $row->salesPic->name : '-';
+                })
+                ->addColumn('company_info', function($row) {
+                    if ($row->salesPic && $row->salesPic->employee && $row->salesPic->employee->company) {
+                        $company = $row->salesPic->employee->company;
+                        return $company->name . ' (' . $company->code . ')';
+                    }
+                    return '-';
+                })
+                ->addColumn('division_info', function($row) {
+                    if ($row->salesPic && $row->salesPic->employee && $row->salesPic->employee->division) {
+                        $division = $row->salesPic->employee->division;
+                        return $division->division_name . ' (' . $division->code_div . ')';
+                    }
+                    return '-';
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">';
@@ -66,8 +101,18 @@ class CustomerController extends Controller
         }
 
         $page = 'Customer';
-        $users = User::all();
-        return view('pages.admin.crm.customer.index', compact('page', 'users'));
+        $user = auth()->user();
+        
+        $users = User::with(['employee.company', 'employee.division'])
+            ->whereHas('employee.company')
+            ->get();
+
+        $companies = [];
+        if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            $companies = \App\Models\Company::all();
+        }
+        
+        return view('pages.admin.crm.customer.index', compact('page', 'users', 'companies'));
     }
 
     public function store(Request $request)
@@ -145,6 +190,43 @@ class CustomerController extends Controller
     {
         return response()->json([
             'instructions' => $this->importService->getImportInstructions()
+        ]);
+    }
+
+    /**
+     * Get customers by company
+     */
+    public function getByCompany(Request $request)
+    {
+        $companyId = $request->get('company_id');
+        
+        $customers = Customer::with([
+            'salesPic.employee.company',
+            'salesPic.employee.division'
+        ])
+        ->whereHas('salesPic.employee', function($query) use ($companyId) {
+            if ($companyId) {
+                $query->where('company_id', $companyId);
+            }
+        })
+        ->get();
+
+        return response()->json([
+            'customers' => $customers->map(function($customer) {
+                return [
+                    'id' => $customer->id,
+                    'nama_customer' => $customer->nama_customer,
+                    'code_cust' => $customer->code_cust,
+                    'address' => $customer->address,
+                    'sales_pic_name' => $customer->salesPic ? $customer->salesPic->name : '-',
+                    'company_name' => $customer->salesPic && $customer->salesPic->employee && $customer->salesPic->employee->company 
+                        ? $customer->salesPic->employee->company->name 
+                        : '-',
+                    'division_name' => $customer->salesPic && $customer->salesPic->employee && $customer->salesPic->employee->division 
+                        ? $customer->salesPic->employee->division->division_name 
+                        : '-'
+                ];
+            })
         ]);
     }
 }

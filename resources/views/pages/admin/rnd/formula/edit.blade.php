@@ -33,8 +33,8 @@
                                     <td><span class="badge badge-success">{{ $formula->sampleRequest->status_label }}</span></td>
                                 </tr>
                                 <tr>
-                                    <td><strong>Deskripsi</strong></td>
-                                    <td colspan="3">{{ $formula->sampleRequest->description ?? '-' }}</td>
+                                    <td><strong>Tujuan Produk</strong></td>
+                                    <td colspan="3">{{ $formula->sampleRequest->product_purpose ?? '-' }}</td>
                                 </tr>
                             </table>
                         </div>
@@ -63,14 +63,76 @@
                                 <input type="text" class="form-control" value="Trial {{ $formula->trial_no }} | Seq {{ $formula->sequence_no }}" readonly>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <div class="form-group">
-                                <label>Status <span class="text-danger">*</span></label>
-                                <select name="status" class="form-control" required>
-                                    <option value="draft" {{ $formula->status == 'draft' ? 'selected' : '' }}>Draft</option>
-                                    <option value="in_progress" {{ $formula->status == 'in_progress' ? 'selected' : '' }}>Sedang Dikerjakan</option>
-                                    <option value="completed" {{ $formula->status == 'completed' ? 'selected' : '' }}>Selesai</option>
-                                </select>
+                                <label>Status Formulasi <span class="text-danger">*</span></label>
+                                <div class="status-workflow-container">
+                                    @if($formula->status == 'draft')
+                                        <div class="status-current-badge">
+                                            <span class="badge badge-secondary badge-lg">
+                                                <i class="fa fa-file-o"></i> Status Saat Ini: DRAFT
+                                            </span>
+                                        </div>
+                                        <div class="status-next-actions">
+                                            <p class="text-muted mb-2">Pilih status selanjutnya:</p>
+                                            <div class="radio-group">
+                                                <label class="radio-option">
+                                                    <input type="radio" name="status" value="draft" {{ $formula->status == 'draft' ? 'checked' : '' }}>
+                                                    <span class="radio-label">
+                                                        <i class="fa fa-file-o text-secondary"></i> Tetap Draft
+                                                    </span>
+                                                </label>
+                                                <label class="radio-option">
+                                                    <input type="radio" name="status" value="checking">
+                                                    <span class="radio-label">
+                                                        <i class="fa fa-search text-warning"></i> Lanjut ke Checking
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @elseif($formula->status == 'checking')
+                                        <div class="status-current-badge">
+                                            <span class="badge badge-warning badge-lg">
+                                                <i class="fa fa-search"></i> Status Saat Ini: CHECKING
+                                            </span>
+                                        </div>
+                                        <div class="status-next-actions">
+                                            <p class="text-muted mb-2">Pilih status selanjutnya:</p>
+                                            <div class="radio-group">
+                                                <label class="radio-option">
+                                                    <input type="radio" name="status" value="checking" {{ $formula->status == 'checking' ? 'checked' : '' }}>
+                                                    <span class="radio-label">
+                                                        <i class="fa fa-search text-warning"></i> Tetap Checking
+                                                    </span>
+                                                </label>
+                                                <label class="radio-option">
+                                                    <input type="radio" name="status" value="release">
+                                                    <span class="radio-label">
+                                                        <i class="fa fa-check text-success"></i> Release Formula
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @elseif($formula->status == 'release')
+                                        <div class="status-current-badge">
+                                            <span class="badge badge-success badge-lg">
+                                                <i class="fa fa-check"></i> Status Saat Ini: RELEASE
+                                            </span>
+                                        </div>
+                                        <div class="alert alert-success">
+                                            <i class="fa fa-info-circle"></i> 
+                                            <strong>Formula telah dirilis!</strong> Status tidak dapat diubah lagi.
+                                        </div>
+                                        <input type="hidden" name="status" value="release">
+                                    @else
+                                        <div class="status-current-badge">
+                                            <span class="badge badge-info badge-lg">
+                                                <i class="fa fa-refresh"></i> Status Saat Ini: {{ strtoupper($formula->status) }}
+                                            </span>
+                                        </div>
+                                        <input type="hidden" name="status" value="{{ $formula->status }}">
+                                    @endif
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -409,12 +471,144 @@
     outline: 0 !important;
     box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102, 175, 233, .6) !important;
 }
+
+/* Status Workflow Styling */
+.status-workflow-container {
+    background: #f8f9fa;
+    border: 2px solid #e9ecef;
+    border-radius: 8px;
+    padding: 15px;
+    margin-top: 5px;
+}
+
+.status-current-badge {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+.badge-lg {
+    font-size: 14px;
+    padding: 8px 16px;
+    border-radius: 6px;
+}
+
+.status-next-actions {
+    margin-top: 10px;
+}
+
+.radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.radio-option {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    background: #fff;
+    border: 2px solid #e9ecef;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 0;
+    font-weight: normal;
+}
+
+.radio-option:hover {
+    border-color: #007bff;
+    background: #f8f9ff;
+}
+
+.radio-option input[type="radio"] {
+    margin-right: 10px;
+    margin-top: 0;
+}
+
+.radio-option input[type="radio"]:checked + .radio-label {
+    color: #007bff;
+    font-weight: 600;
+}
+
+.radio-option:has(input[type="radio"]:checked) {
+    border-color: #007bff;
+    background: #f8f9ff;
+}
+
+.radio-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.radio-label i {
+    font-size: 16px;
+}
+
+/* Status specific colors */
+.status-workflow-container .alert {
+    margin-bottom: 0;
+    margin-top: 10px;
+}
 </style>
 
 <script>
 $(document).ready(function() {
     $('.select2').select2({
         width: '100%'
+    });
+
+    // Status change confirmation
+    $('input[name="status"]').on('change', function() {
+        const selectedStatus = $(this).val();
+        const currentStatus = '{{ $formula->status }}';
+        
+        if (selectedStatus === 'release' && currentStatus !== 'release') {
+            Swal.fire({
+                title: 'Konfirmasi Release Formula',
+                text: 'Setelah status diubah ke Release, formula tidak dapat diedit lagi. Apakah Anda yakin?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Release Formula',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (!result.isConfirmed) {
+                    // Reset ke status sebelumnya
+                    $('input[name="status"][value="' + currentStatus + '"]').prop('checked', true);
+                }
+            });
+        }
+    });
+
+    // Form submission confirmation for status change
+    $('#formula-header-form').on('submit', function(e) {
+        const selectedStatus = $('input[name="status"]:checked').val();
+        const currentStatus = '{{ $formula->status }}';
+        
+        if (selectedStatus === 'release' && currentStatus !== 'release') {
+            e.preventDefault();
+            
+            Swal.fire({
+                title: 'Konfirmasi Final Release',
+                html: '<p><strong>Perhatian!</strong> Anda akan mengubah status formula ke <span class="badge badge-success">RELEASE</span></p>' +
+                      '<p>Setelah dirilis, formula tidak dapat diedit lagi dan menjadi final.</p>' +
+                      '<p>Pastikan semua data sudah benar sebelum melanjutkan.</p>',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Release Formula',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Submit form
+                    this.submit();
+                }
+            });
+        }
     });
 
     // Add new phase functionality

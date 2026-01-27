@@ -9,6 +9,7 @@ use App\Models\Brand;
 use App\Models\ProductCategory;
 use App\Models\PackagingType;
 use App\Models\Uom;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
@@ -17,20 +18,42 @@ class SampleRequestController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('view rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('view rnd sample requests'), 403);
         
         if ($request->ajax()) {
-            $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
+            $query = SampleRequest::with(['customer', 'brand', 'category', 'creator.employee.division'])
                 ->orderBy('created_at', 'desc');
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
-                $query->where('status', $request->status_filter);
+                if ($request->status_filter === 'new') {
+                    $query->where('status', 'new')
+                          ->whereHas('creator.employee.division', function($divQuery) {
+                              $divQuery->whereIn('code_div', ['RND', 'R&D']);
+                          });
+                } else {
+                    $query->where('status', $request->status_filter);
+                }
+            } else {
+                $query->where(function($q) {
+                    $q->where('status', '!=', 'new')
+                      ->orWhere(function($newQuery) {
+                          $newQuery->where('status', 'new')
+                                   ->whereHas('creator.employee.division', function($divQuery) {
+                                       $divQuery->whereIn('code_div', ['RND', 'R&D']);
+                                   });
+                      });
+                });
             }
             
             $requests = $query->get();
             
             return DataTables::of($requests)
                 ->addIndexColumn()
+                ->addColumn('no_request_link', function($row) {
+                    return '<a href="'.route('rnd.sample-requests.show', $row->id).'" class="text-primary" title="Lihat Detail">
+                                <strong>'.$row->no_request.'</strong>
+                            </a>';
+                })
                 ->addColumn('customer_name', function($row) {
                     return $row->customer ? $row->customer->nama_customer : '-';
                 })
@@ -83,29 +106,19 @@ class SampleRequestController extends Controller
                     $user = Auth::user();
                     $actions = '';
                     
-                    // View action - always available if user can view
-                    if (auth()->user()->can('view rnd sample requests')) {
-                        $actions .= '<a href="'.route('rnd.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
+                    if (Auth::user()->can('view rnd sample requests')) {
+                        $actions .= '<a href="'.route('rnd.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Lihat Detail">
                                         <i class="fa fa-eye"></i>
                                     </a> ';
                     }
                     
-                    // Review action - only for pending status and with edit permission
-                    if ($row->status === 'pending' && auth()->user()->can('edit rnd sample requests')) {
-                        $actions .= '<a href="'.route('rnd.sample-requests.review', $row->id).'" class="btn btn-success btn-xs" title="Review & Approve/Reject">
-                                        <i class="fa fa-check-circle"></i>
-                                    </a> ';
-                    }
-                    
-                    // Edit action - with edit permission and ownership check
-                    if (auth()->user()->can('edit rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id)) {
+                    if (Auth::user()->can('edit rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id)) {
                         $actions .= '<a href="'.route('rnd.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
                     
-                    // Delete action - with delete permission, ownership check, and status check
-                    if (auth()->user()->can('delete rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id) && in_array($row->status, ['new', 'pending'])) {
+                    if (Auth::user()->can('delete rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id) && in_array($row->status, ['new', 'pending'])) {
                         $actions .= '<form action="'.route('rnd.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
                                         '.csrf_field().'
                                         '.method_field('DELETE').'
@@ -121,7 +134,7 @@ class SampleRequestController extends Controller
                     
                     return '<div class="btn-group">' . $actions . '</div>';
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['no_request_link', 'status_badge', 'action'])
                 ->make(true);
         }
 
@@ -130,11 +143,27 @@ class SampleRequestController extends Controller
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $rndNewCount = SampleRequest::where('status', 'new')
+            ->whereHas('creator.employee.division', function($divQuery) {
+                $divQuery->whereIn('code_div', ['RND', 'R&D']);
+            })
+            ->count();
+
+        $statusCounts['new'] = $rndNewCount;
+
+        $totalCount = SampleRequest::where(function($q) {
+            $q->where('status', '!=', 'new')
+              ->orWhere(function($newQuery) {
+                  $newQuery->where('status', 'new')
+                           ->whereHas('creator.employee.division', function($divQuery) {
+                               $divQuery->whereIn('code_div', ['RND', 'R&D']);
+                           });
+              });
+        })->count();
 
         $stats = [
             'pending_count' => $statusCounts['pending'] ?? 0,
-            'new_count' => $statusCounts['new'] ?? 0,
+            'new_count' => $rndNewCount,
             'total_count' => $totalCount
         ];
 
@@ -144,7 +173,7 @@ class SampleRequestController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->can('create rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('create rnd sample requests'), 403);
 
         $page = 'Buat Request Sample (R&D)';
         $customers = Customer::all();
@@ -153,15 +182,16 @@ class SampleRequestController extends Controller
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
+        $materials = \App\Models\Material::all();
         
         return view('pages.admin.rnd.sample_request.create', compact(
-            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
         ));
     }
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->can('create rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('create rnd sample requests'), 403);
 
         $user = Auth::user();
 
@@ -186,16 +216,26 @@ class SampleRequestController extends Controller
             'netto_value' => 'nullable|numeric|min:0',
             'netto_uom_id' => 'nullable|exists:m_uom,id',
             'active_ingredients' => 'nullable|string',
-            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
-            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'primary_pkg_ids' => 'nullable|array',
+            'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string',
             'note_rnd' => 'nullable|string',
             'status' => 'required|in:new,pending,release,reject,cancel'
         ]);
 
-        $data = $request->all();
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
         $data['no_request'] = SampleRequest::generateRequestNumber();
         $data['created_by'] = $user->id;
+
+        if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
+            $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
+        }
+
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        }
 
         SampleRequest::create($data);
 
@@ -205,11 +245,10 @@ class SampleRequestController extends Controller
 
     public function show($id)
     {
-        abort_unless(auth()->user()->can('view rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('view rnd sample requests'), 403);
         
         $sampleRequest = SampleRequest::with([
             'customer', 'brand', 'category', 
-            'primaryPackaging', 'secondaryPackaging', 
             'creator', 'updater', 'nettoUom'
         ])->findOrFail($id);
         
@@ -219,12 +258,12 @@ class SampleRequestController extends Controller
 
     public function edit($id)
     {
-        abort_unless(auth()->user()->can('edit rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('edit rnd sample requests'), 403);
         
         $user = Auth::user();
         $sampleRequest = SampleRequest::findOrFail($id);
         
-        if (!$user->hasRole('admin') && $sampleRequest->created_by != $user->id) {
+        if (!$user->hasRole('Super Admin') && $sampleRequest->created_by != $user->id) {
             abort(403, 'Anda hanya bisa edit request yang Anda buat sendiri.');
         }
 
@@ -235,20 +274,21 @@ class SampleRequestController extends Controller
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
+        $materials = \App\Models\Material::all();
         
         return view('pages.admin.rnd.sample_request.edit', compact(
-            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
         ));
     }
 
     public function update(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('edit rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('edit rnd sample requests'), 403);
         
         $user = Auth::user();
         $sampleRequest = SampleRequest::findOrFail($id);
         
-        if (!$user->hasRole('admin') && $sampleRequest->created_by != $user->id) {
+        if (!$user->hasRole('Super Admin') && $sampleRequest->created_by != $user->id) {
             abort(403, 'Anda hanya bisa edit request yang Anda buat sendiri.');
         }
         
@@ -273,15 +313,29 @@ class SampleRequestController extends Controller
             'netto_value' => 'nullable|numeric|min:0',
             'netto_uom_id' => 'nullable|exists:m_uom,id',
             'active_ingredients' => 'nullable|string',
-            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
-            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'primary_pkg_ids' => 'nullable|array',
+            'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string',
             'note_rnd' => 'nullable|string',
             'status' => 'required|in:new,pending,release,reject,cancel'
         ]);
 
-        $data = $request->all();
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
         $data['updated_by'] = $user->id;
+
+        if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
+            $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
+        } else {
+            $data['primary_pkg_id'] = null;
+        }
+
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        } else {
+            $data['secondary_pkg_id'] = null;
+        }
 
         $sampleRequest->update($data);
 
@@ -289,23 +343,9 @@ class SampleRequestController extends Controller
             ->with('success', 'Request sample berhasil diperbarui');
     }
 
-    public function review($id)
-    {
-        abort_unless(auth()->user()->can('edit rnd sample requests'), 403);
-        
-        $sampleRequest = SampleRequest::with([
-            'customer', 'brand', 'category', 
-            'primaryPackaging', 'secondaryPackaging', 
-            'creator', 'updater', 'nettoUom'
-        ])->where('status', 'pending')->findOrFail($id);
-        
-        $page = 'Review Request Sample';
-        return view('pages.admin.rnd.sample_request.review', compact('page', 'sampleRequest'));
-    }
-
     public function processReview(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('edit rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('edit rnd sample requests'), 403);
         
         $user = Auth::user();
         $sampleRequest = SampleRequest::where('status', 'pending')->findOrFail($id);
@@ -323,18 +363,18 @@ class SampleRequestController extends Controller
 
         $statusText = $request->status === 'release' ? 'disetujui' : 'ditolak';
         
-        return redirect()->route('rnd.sample-requests.index')
+        return redirect()->route('rnd.sample-requests.show', $id)
             ->with('success', "Request sample berhasil {$statusText}");
     }
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->can('delete rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('delete rnd sample requests'), 403);
         
         $user = Auth::user();
         $sampleRequest = SampleRequest::findOrFail($id);
         
-        if (!$user->hasRole('admin') && $sampleRequest->created_by != $user->id) {
+        if (!$user->hasRole('Super Admin') && $sampleRequest->created_by != $user->id) {
             abort(403, 'Anda hanya bisa hapus request yang Anda buat sendiri.');
         }
         
@@ -349,18 +389,89 @@ class SampleRequestController extends Controller
 
     public function getStatusCounts()
     {
-        abort_unless(auth()->user()->can('view rnd sample requests'), 403);
+        abort_unless(Auth::user()->can('view rnd sample requests'), 403);
         
         $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $rndNewCount = SampleRequest::where('status', 'new')
+            ->whereHas('creator.employee.division', function($divQuery) {
+                $divQuery->whereIn('code_div', ['RND', 'R&D']);
+            })
+            ->count();
+
+        $statusCounts['new'] = $rndNewCount;
+
+        $totalCount = SampleRequest::where(function($q) {
+            $q->where('status', '!=', 'new')
+              ->orWhere(function($newQuery) {
+                  $newQuery->where('status', 'new')
+                           ->whereHas('creator.employee.division', function($divQuery) {
+                               $divQuery->whereIn('code_div', ['RND', 'R&D']);
+                           });
+              });
+        })->count();
 
         return response()->json([
             'counts' => $statusCounts,
             'total' => $totalCount
+        ]);
+    }
+
+    public function createPackaging(Request $request)
+    {
+        $request->validate([
+            'package_name' => 'required|string|max:255',
+            'material_id' => 'required|exists:m_material,id',
+            'type' => 'required|in:Primary,Secondary',
+            'capacity_value' => 'nullable|numeric|min:0',
+            'uom_id' => 'nullable|exists:m_uom,id',
+            'capacity' => 'nullable|string|max:255'
+        ]);
+
+        $packaging = PackagingType::create([
+            'package_name' => $request->package_name,
+            'material_id' => $request->material_id,
+            'type' => $request->type,
+            'capacity_value' => $request->capacity_value,
+            'uom_id' => $request->uom_id,
+            'capacity' => $request->capacity,
+            'material' => \App\Models\Material::find($request->material_id)->name ?? ''
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kemasan berhasil ditambahkan',
+            'packaging' => [
+                'id' => $packaging->id,
+                'package_name' => $packaging->package_name,
+                'type' => $packaging->type
+            ]
+        ]);
+    }
+
+    public function searchPackaging(Request $request)
+    {
+        $type = $request->get('type', 'Primary');
+        $search = $request->get('search', '');
+        
+        $query = PackagingType::where('type', $type);
+        
+        if ($search) {
+            $query->where('package_name', 'like', '%' . $search . '%');
+        }
+        
+        $packaging = $query->limit(10)->get();
+        
+        return response()->json([
+            'results' => $packaging->map(function($item) {
+                return [
+                    'id' => $item->id,
+                    'text' => $item->package_name
+                ];
+            })
         ]);
     }
 }

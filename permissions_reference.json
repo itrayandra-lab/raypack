@@ -269,6 +269,64 @@
         {
           "name": "create trial",
           "tabel": "formulas"
+        },
+        {
+          "name": "view formulas all status",
+          "tabel": "formulas"
+        },
+        {
+          "name": "view formulas draft",
+          "tabel": "formulas"
+        },
+        {
+          "name": "view formulas checking",
+          "tabel": "formulas"
+        },
+        {
+          "name": "view formulas release",
+          "tabel": "formulas"
+        },
+        {
+          "name": "edit formulas draft",
+          "tabel": "formulas"
+        },
+        {
+          "name": "edit formulas checking",
+          "tabel": "formulas"
+        },
+        {
+          "name": "change status draft to checking",
+          "tabel": "formulas"
+        },
+        {
+          "name": "change status checking to release",
+          "tabel": "formulas"
+        },
+        {
+          "name": "delete formulas draft",
+          "tabel": "formulas"
+        }
+      ]
+    },
+    {
+      "group": "R&D - Spesifikasi Formulasi",
+      "tabel": "formula_specifications",
+      "permissions": [
+        {
+          "name": "view formula specifications",
+          "tabel": "formula_specifications"
+        },
+        {
+          "name": "create formula specifications",
+          "tabel": "formula_specifications"
+        },
+        {
+          "name": "edit formula specifications",
+          "tabel": "formula_specifications"
+        },
+        {
+          "name": "delete formula specifications",
+          "tabel": "formula_specifications"
         }
       ]
     },
@@ -643,6 +701,19 @@
         "create formulas",
         "edit formulas",
         "create trial",
+        "view formulas all status",
+        "view formulas draft",
+        "view formulas checking",
+        "view formulas release",
+        "edit formulas draft",
+        "edit formulas checking",
+        "change status draft to checking",
+        "change status checking to release",
+        "delete formulas draft",
+        "view formula specifications",
+        "create formula specifications",
+        "edit formula specifications",
+        "delete formula specifications",
         "view procedures",
         "create procedures",
         "edit procedures",
@@ -650,6 +721,48 @@
         "view ingredient master",
         "view ingredient functions",
         "view suppliers"
+      ]
+    },
+    "rnd_formulator": {
+      "description": "RnD Formulator - can work with draft and checking formulas",
+      "suggested_permissions": [
+        "view dashboard",
+        "view formulas draft",
+        "view formulas checking",
+        "edit formulas draft",
+        "edit formulas checking",
+        "create formulas",
+        "create trial",
+        "change status draft to checking"
+      ]
+    },
+    "rnd_supervisor": {
+      "description": "RnD Supervisor - can approve formulas to release",
+      "suggested_permissions": [
+        "view dashboard",
+        "view formulas all status",
+        "view formulas draft",
+        "view formulas checking", 
+        "view formulas release",
+        "edit formulas checking",
+        "change status checking to release"
+      ]
+    },
+    "rnd_manager": {
+      "description": "RnD Manager - full formula access",
+      "suggested_permissions": [
+        "view dashboard",
+        "view formulas all status",
+        "view formulas draft",
+        "view formulas checking",
+        "view formulas release",
+        "edit formulas draft",
+        "edit formulas checking",
+        "change status draft to checking",
+        "change status checking to release",
+        "delete formulas draft",
+        "create formulas",
+        "create trial"
       ]
     }
   }

@@ -144,10 +144,10 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if(($isAdmin || $userDivisionCode === 'RND') && (auth()->user()->can('view product categories') || auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures')))
+                @if((auth()->user()->can('view product categories') || auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures')))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
+                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Formulasi Lab', 'Request Pending', 'Spesifikasi Formulasi', 'Prosedur Pembuatan']) }}">
                         <i class="fa fa-lightbulb-o"></i> <span>R&D</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -177,6 +177,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Lab') }}" href="{{ route('formulas.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Lab
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view formula specifications')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Formulasi') }}" href="{{ route('formula-specifications.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Spesifikasi Formulasi
                             </a>
                         </li>
                         @endcan

@@ -48,6 +48,22 @@
             </div>
             <div class="panel-body">
                 <div class="panel-action">
+                    @if(auth()->user()->hasRole(['Super Admin', 'IT Raycorp']))
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Filter Perusahaan:</label>
+                                <select class="form-control" id="company-filter">
+                                    <option value="">Semua Perusahaan</option>
+                                    @foreach($companies as $company)
+                                        <option value="{{ $company->id }}">{{ $company->name }} ({{ $company->code }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
+                    
                     @can('create customers')
                     <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#customerModal">
                         <i class="fa fa-plus"></i> <span>Tambah Data</span>
@@ -74,6 +90,8 @@
                             <th>Kode</th>
                             <th>Alamat</th>
                             <th>Sales PIC</th>
+                            <th>Perusahaan</th>
+                            <th>Divisi</th>
                             @canany(['edit customers', 'delete customers'])
                             <th>Action</th>
                             @endcanany
@@ -117,7 +135,15 @@
                                 <select class="form-control" id="sales_pic_id" name="sales_pic_id" required>
                                     <option value="">Pilih Sales PIC</option>
                                     @foreach($users as $user)
-                                        <option value="{{ $user->id }}">{{ $user->name }}</option>
+                                        <option value="{{ $user->id }}">
+                                            {{ $user->name }}
+                                            @if($user->employee && $user->employee->company)
+                                                - {{ $user->employee->company->name }}
+                                            @endif
+                                            @if($user->employee && $user->employee->division)
+                                                ({{ $user->employee->division->division_name }})
+                                            @endif
+                                        </option>
                                     @endforeach
                                 </select>
                             </div>
@@ -192,6 +218,9 @@ $(document).ready(function() {
         serverSide: true,
         ajax: {
             url: "{{ route('customers.index') }}",
+            data: function(d) {
+                d.company_id = $('#company-filter').val();
+            },
             error: function(xhr, error, code) {
                 console.log('Ajax error:', xhr.responseText);
                 Swal.fire({
@@ -206,11 +235,17 @@ $(document).ready(function() {
             { data: 'nama_customer', name: 'nama_customer' },
             { data: 'code_cust', name: 'code_cust' },
             { data: 'address', name: 'address' },
-            { data: 'sales_pic_name', name: 'sales_pic_name' }
+            { data: 'sales_pic_name', name: 'sales_pic_name' },
+            { data: 'company_info', name: 'company_info', orderable: false },
+            { data: 'division_info', name: 'division_info', orderable: false }
             @canany(['edit customers', 'delete customers'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
         ]
+    });
+
+    $('#company-filter').on('change', function() {
+        table.ajax.reload();
     });
     @endcan
 

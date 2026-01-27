@@ -275,7 +275,7 @@
                 @endif
 
                 <!-- Packaging -->
-                @if($sampleRequest->primaryPackaging || $sampleRequest->secondaryPackaging)
+                @if($sampleRequest->primary_packaging_names || $sampleRequest->secondary_packaging_names)
                 <div class="row">
                     <div class="col-md-12">
                         <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
@@ -285,18 +285,26 @@
 
                 <div class="row">
                     <div class="col-md-6">
-                        @if($sampleRequest->primaryPackaging)
+                        @if($sampleRequest->primary_packaging_names)
                         <div class="form-group">
                             <label><strong>Primary Packaging:</strong></label>
-                            <p>{{ $sampleRequest->primaryPackaging->package_name }}</p>
+                            <ul class="list-unstyled">
+                                @foreach($sampleRequest->primary_packaging_names as $packageName)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @endforeach
+                            </ul>
                         </div>
                         @endif
                     </div>
                     <div class="col-md-6">
-                        @if($sampleRequest->secondaryPackaging)
+                        @if($sampleRequest->secondary_packaging_names)
                         <div class="form-group">
                             <label><strong>Secondary Packaging:</strong></label>
-                            <p>{{ $sampleRequest->secondaryPackaging->package_name }}</p>
+                            <ul class="list-unstyled">
+                                @foreach($sampleRequest->secondary_packaging_names as $packageName)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @endforeach
+                            </ul>
                         </div>
                         @endif
                     </div>

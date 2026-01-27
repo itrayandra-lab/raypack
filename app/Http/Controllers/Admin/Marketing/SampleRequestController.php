@@ -69,28 +69,24 @@ class SampleRequestController extends Controller
                 ->addColumn('action', function($row) {
                     $actions = '';
                     
-                    // View action - always available if user can view
                     if (auth()->user()->can('view marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
                                         <i class="fa fa-eye"></i>
                                     </a> ';
                     }
                     
-                    // Edit action - only for new status and with edit permission
                     if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
                     
-                    // Submit for review - only for new status and with edit permission
                     if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
                         $actions .= '<button type="button" class="btn btn-primary btn-xs submit-review" data-id="'.$row->id.'" title="Submit untuk Review">
                                         <i class="fa fa-paper-plane"></i>
                                     </button> ';
                     }
                     
-                    // Delete action - only for new status and with delete permission
                     if ($row->status === 'new' && auth()->user()->can('delete marketing sample requests')) {
                         $actions .= '<form action="'.route('marketing.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
                                         '.csrf_field().'
@@ -134,9 +130,10 @@ class SampleRequestController extends Controller
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
+        $materials = \App\Models\Material::all();
         
         return view('pages.admin.marketing.sample_request.create', compact(
-            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
         ));
     }
 
@@ -167,15 +164,25 @@ class SampleRequestController extends Controller
             'netto_value' => 'nullable|numeric|min:0',
             'netto_uom_id' => 'nullable|exists:m_uom,id',
             'active_ingredients' => 'nullable|string',
-            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
-            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'primary_pkg_ids' => 'nullable|array',
+            'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string'
         ]);
 
-        $data = $request->all();
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
         $data['no_request'] = SampleRequest::generateRequestNumber();
         $data['created_by'] = $user->id;
         $data['status'] = 'new';
+
+        if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
+            $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
+        }
+
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        }
 
         SampleRequest::create($data);
 
@@ -191,7 +198,6 @@ class SampleRequestController extends Controller
         
         $sampleRequest = SampleRequest::with([
             'customer', 'brand', 'category', 
-            'primaryPackaging', 'secondaryPackaging', 
             'creator', 'updater', 'nettoUom'
         ])->where('created_by', $user->id)->findOrFail($id);
         
@@ -216,9 +222,10 @@ class SampleRequestController extends Controller
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
+        $materials = \App\Models\Material::all();
         
         return view('pages.admin.marketing.sample_request.edit', compact(
-            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms'
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
         ));
     }
 
@@ -253,13 +260,27 @@ class SampleRequestController extends Controller
             'netto_value' => 'nullable|numeric|min:0',
             'netto_uom_id' => 'nullable|exists:m_uom,id',
             'active_ingredients' => 'nullable|string',
-            'primary_pkg_id' => 'nullable|exists:m_packaging_type,id',
-            'secondary_pkg_id' => 'nullable|exists:m_packaging_type,id',
+            'primary_pkg_ids' => 'nullable|array',
+            'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string'
         ]);
 
-        $data = $request->all();
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
         $data['updated_by'] = $user->id;
+
+        if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
+            $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
+        } else {
+            $data['primary_pkg_id'] = null;
+        }
+
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        } else {
+            $data['secondary_pkg_id'] = null;
+        }
 
         $sampleRequest->update($data);
 
@@ -316,5 +337,50 @@ class SampleRequestController extends Controller
             'counts' => $statusCounts,
             'total' => $totalCount
         ]);
+    }
+
+    public function storePackaging(Request $request)
+    {
+        abort_unless(auth()->user()->can('create marketing sample requests'), 403);
+
+        try {
+            $request->validate([
+                'package_name' => 'required|string|max:255',
+                'material_id' => 'required|exists:m_material,id',
+                'capacity_value' => 'nullable|numeric|min:0',
+                'uom_id' => 'nullable|exists:m_uom,id',
+                'capacity' => 'nullable|string|max:255',
+                'type' => 'required|in:Primary,Secondary'
+            ]);
+
+            $material = \App\Models\Material::find($request->material_id);
+
+            $packaging = PackagingType::create([
+                'package_name' => $request->package_name,
+                'material_id' => $request->material_id,
+                'material' => $material->name,
+                'capacity_value' => $request->capacity_value,
+                'uom_id' => $request->uom_id,
+                'capacity' => $request->capacity,
+                'type' => $request->type
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Packaging berhasil ditambahkan',
+                'packaging' => [
+                    'id' => $packaging->id,
+                    'package_name' => $packaging->package_name,
+                    'material' => $packaging->material,
+                    'type' => $packaging->type
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menambahkan packaging: ' . $e->getMessage()
+            ], 500);
+        }
     }
 }

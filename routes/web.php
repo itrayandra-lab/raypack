@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSam
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
+use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 
@@ -144,6 +145,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('customers/template/download', [CustomerController::class, 'downloadTemplate'])->name('customers.template.download');
     Route::post('customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::get('customers/import/instructions', [CustomerController::class, 'getImportInstructions'])->name('customers.import.instructions');
+    Route::get('customers/by-company', [CustomerController::class, 'getByCompany'])->name('customers.by-company');
     
     Route::resource('customer-contacts', CustomerContactController::class)->middleware('permission:view customer contacts');
     Route::get('customer-contacts/template/download', [CustomerContactController::class, 'downloadTemplate'])->name('customer-contacts.template.download');
@@ -186,6 +188,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/', [MarketingSampleRequestController::class, 'index'])->name('index');
         Route::get('/status-counts', [MarketingSampleRequestController::class, 'getStatusCounts'])->name('status-counts');
         Route::get('/create', [MarketingSampleRequestController::class, 'create'])->name('create');
+        Route::post('/store-packaging', [MarketingSampleRequestController::class, 'storePackaging'])->name('store-packaging');
         Route::get('/{id}', [MarketingSampleRequestController::class, 'show'])->name('show');
         Route::post('/', [MarketingSampleRequestController::class, 'store'])->name('store');
         Route::get('/{id}/edit', [MarketingSampleRequestController::class, 'edit'])->name('edit');
@@ -204,13 +207,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/{id}/edit', [RndSampleRequestController::class, 'edit'])->name('edit');
         Route::put('/{id}', [RndSampleRequestController::class, 'update'])->name('update');
         Route::delete('/{id}', [RndSampleRequestController::class, 'destroy'])->name('destroy');
-        Route::get('/{id}/review', [RndSampleRequestController::class, 'review'])->name('review');
         Route::post('/{id}/process-review', [RndSampleRequestController::class, 'processReview'])->name('process-review');
+        Route::post('/create-packaging', [RndSampleRequestController::class, 'createPackaging'])->name('create-packaging');
+        Route::get('/search-packaging', [RndSampleRequestController::class, 'searchPackaging'])->name('search-packaging');
     });
 
     # Formulation management (RnD)
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas', [FormulaController::class, 'index'])->name('formulas.index');
+        Route::get('formulas/status-counts', [FormulaController::class, 'getStatusCounts'])->name('formulas.status-counts');
         Route::get('formulas-detailed-data', [FormulaController::class, 'getDetailedData'])->name('formulas.detailed-data');
     });
     Route::get('formulas-pending-requests', [FormulaController::class, 'pendingSampleRequests'])->name('formulas.pending-requests')->middleware('permission:view pending requests');
@@ -231,6 +236,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('formula-details/{formulaDetail}', [FormulaDetailController::class, 'destroy'])->name('formula-details.destroy');
     Route::post('formula-details/{formulaId}/recalculate', [FormulaDetailController::class, 'recalculate'])->name('formula-details.recalculate');
     Route::get('formula-details/suppliers/{ingredientId}', [FormulaDetailController::class, 'getSuppliersByIngredient'])->name('formula-details.suppliers');
+
+    # Formula Specifications management
+    Route::group(['middleware' => 'permission:view formula specifications'], function () {
+        Route::get('formula-specifications', [FormulaSpecificationController::class, 'index'])->name('formula-specifications.index');
+        Route::get('formula-specifications/status-counts', [FormulaSpecificationController::class, 'getStatusCounts'])->name('formula-specifications.status-counts');
+        Route::get('formula-specifications/get-by-formula', [FormulaSpecificationController::class, 'getSpecificationByFormula'])->name('formula-specifications.get-by-formula');
+    });
+    Route::get('formula-specifications/create', [FormulaSpecificationController::class, 'create'])->name('formula-specifications.create')->middleware('permission:create formula specifications');
+    Route::group(['middleware' => 'permission:view formula specifications'], function () {
+        Route::get('formula-specifications/{specification}', [FormulaSpecificationController::class, 'show'])->name('formula-specifications.show');
+    });
+    Route::post('formula-specifications', [FormulaSpecificationController::class, 'store'])->name('formula-specifications.store')->middleware('permission:create formula specifications');
+    Route::get('formula-specifications/{specification}/edit', [FormulaSpecificationController::class, 'edit'])->name('formula-specifications.edit')->middleware('permission:edit formula specifications');
+    Route::put('formula-specifications/{specification}', [FormulaSpecificationController::class, 'update'])->name('formula-specifications.update')->middleware('permission:edit formula specifications');
+    Route::delete('formula-specifications/{specification}', [FormulaSpecificationController::class, 'destroy'])->name('formula-specifications.destroy')->middleware('permission:delete formula specifications');
 
     # Formula Procedures management
     Route::group(['prefix' => 'formula/{formulaId}/procedures', 'as' => 'formula.procedures.', 'middleware' => 'permission:view procedures'], function () {

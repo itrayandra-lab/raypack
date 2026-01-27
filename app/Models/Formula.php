@@ -80,6 +80,11 @@ class Formula extends Model
         return $this->hasMany(FormulaProcedure::class)->orderBy('step_no');
     }
 
+    public function specification()
+    {
+        return $this->hasOne(FormulaSpecification::class);
+    }
+
     public static function generateFormulaNumber($companyCode = 'LRY')
     {
         $currentDate = now();
@@ -129,10 +134,9 @@ class Formula extends Model
     {
         $labels = [
             'draft' => 'Draft',
-            'in_progress' => 'Sedang Dikerjakan',
-            'completed' => 'Selesai',
-            'approved' => 'Disetujui',
-            'rejected' => 'Ditolak'
+            'checking' => 'Checking',
+            'release' => 'Release',
+            'update' => 'Update'
         ];
         
         return $labels[$this->status] ?? $this->status;
@@ -142,10 +146,9 @@ class Formula extends Model
     {
         $colors = [
             'draft' => 'badge-secondary',
-            'in_progress' => 'badge-warning',
-            'completed' => 'badge-info',
-            'approved' => 'badge-success',
-            'rejected' => 'badge-danger'
+            'checking' => 'badge-warning', 
+            'release' => 'badge-success',
+            'update' => 'badge-info'
         ];
         
         return $colors[$this->status] ?? 'badge-secondary';

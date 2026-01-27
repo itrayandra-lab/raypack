@@ -125,7 +125,12 @@
                         <div class="col-md-12">
                             <div class="form-group">
                                 <label>Tujuan Produk <span class="text-danger">*</span></label>
-                                <textarea name="product_purpose" class="form-control" rows="3" required>{{ $sampleRequest->product_purpose }}</textarea>
+                                <select name="product_purpose" class="form-control select2" required>
+                                    <option value="">Pilih Tujuan Produk</option>
+                                    @foreach(product_purposeds() as $purpose)
+                                        <option value="{{ $purpose }}" {{ $sampleRequest->product_purpose == $purpose ? 'selected' : '' }}>{{ $purpose }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -256,27 +261,43 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Primary Packaging</label>
-                                <select name="primary_pkg_id" class="form-control select2">
-                                    <option value="">Pilih Primary Packaging</option>
+                                <select name="primary_pkg_ids[]" class="form-control select2" multiple>
                                     @foreach($primaryPackaging as $packaging)
-                                        <option value="{{ $packaging->id }}" {{ $sampleRequest->primary_pkg_id == $packaging->id ? 'selected' : '' }}>
+                                        @php
+                                            $selectedPrimary = $sampleRequest->primary_pkg_id ? explode(',', $sampleRequest->primary_pkg_id) : [];
+                                        @endphp
+                                        <option value="{{ $packaging->id }}" {{ in_array($packaging->id, $selectedPrimary) ? 'selected' : '' }}>
                                             {{ $packaging->package_name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted">
+                                    Pilih satu atau lebih primary packaging. 
+                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary">
+                                        Belum ada data?
+                                    </a>
+                                </small>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Secondary Packaging</label>
-                                <select name="secondary_pkg_id" class="form-control select2">
-                                    <option value="">Pilih Secondary Packaging</option>
+                                <select name="secondary_pkg_ids[]" class="form-control select2" multiple>
                                     @foreach($secondaryPackaging as $packaging)
-                                        <option value="{{ $packaging->id }}" {{ $sampleRequest->secondary_pkg_id == $packaging->id ? 'selected' : '' }}>
+                                        @php
+                                            $selectedSecondary = $sampleRequest->secondary_pkg_id ? explode(',', $sampleRequest->secondary_pkg_id) : [];
+                                        @endphp
+                                        <option value="{{ $packaging->id }}" {{ in_array($packaging->id, $selectedSecondary) ? 'selected' : '' }}>
                                             {{ $packaging->package_name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted">
+                                    Pilih satu atau lebih secondary packaging. 
+                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Secondary">
+                                        Belum ada data?
+                                    </a>
+                                </small>
                             </div>
                         </div>
                     </div>
@@ -331,6 +352,90 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Create Packaging -->
+<div class="modal fade" id="createPackagingModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="createPackagingForm">
+                @csrf
+                <div class="modal-body">
+                    <input type="hidden" id="packaging_type" name="type" value="Primary">
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label>Package Name / Nama Kemasan <span class="text-danger">*</span></label>
+                                        <input type="text" name="package_name" class="form-control" placeholder="Contoh: Bottle Amber, Ivory Box Glossy" required>
+                                        <small class="text-muted">Masukkan nama kemasan yang jelas dan deskriptif</small>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Material / Bahan <span class="text-danger">*</span></label>
+                                        <select name="material_id" class="form-control select2-modal" required>
+                                            <option value="">Pilih Material</option>
+                                            @foreach($materials as $material)
+                                                <option value="{{ $material->id }}">{{ $material->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Type / Tipe Kemasan <span class="text-danger">*</span></label>
+                                        <select name="type" class="form-control select2-modal" required disabled>
+                                            <option value="">Pilih Tipe</option>
+                                            <option value="Primary">Primary (Kemasan Utama)</option>
+                                            <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                        </select>
+                                        <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label>Capacity Value / Nilai Kapasitas</label>
+                                        <input type="number" name="capacity_value" class="form-control" step="0.01" min="0" placeholder="Contoh: 20, 50, 100">
+                                        <small class="text-muted">Masukkan nilai numerik kapasitas (opsional)</small>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>UOM / Satuan</label>
+                                        <select name="uom_id" class="form-control select2-modal">
+                                            <option value="">Pilih Satuan</option>
+                                            @foreach($uoms as $uom)
+                                                <option value="{{ $uom->id }}">{{ $uom->name }} ({{ $uom->symbol }})</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Legacy Capacity / Kapasitas Lama</label>
+                                        <input type="text" name="capacity" class="form-control" placeholder="Contoh: 20ml, 50g (opsional)">
+                                        <small class="text-muted">Untuk data lama yang belum terpisah (opsional)</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <i class="fa fa-times"></i> Batal
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-save"></i> Simpan Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -364,6 +469,95 @@
 $(document).ready(function() {
     $('.select2').select2({
         width: '100%'
+    });
+    
+    $('select[multiple]').select2({
+        width: '100%',
+        placeholder: 'Pilih satu atau lebih...',
+        allowClear: true
+    });
+    
+    $('[data-target="#createPackagingModal"]').on('click', function() {
+        const type = $(this).data('type');
+        $('#packaging_type').val(type);
+        $('.modal-title').text('Tambah ' + type + ' Packaging Baru');
+        $('#createPackagingForm')[0].reset();
+        $('#packaging_type').val(type);
+        
+        $('select[name="type"]').val(type).trigger('change');
+        
+        setTimeout(function() {
+            $('.select2-modal').select2({
+                width: '100%',
+                dropdownParent: $('#createPackagingModal')
+            });
+        }, 100);
+    });
+    
+    $('#createPackagingModal').on('hidden.bs.modal', function() {
+        $('.select2-modal').select2('destroy');
+    });
+    
+    $('#createPackagingForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        
+        $.ajax({
+            url: "{{ route('marketing.sample-requests.store-packaging') }}",
+            method: 'POST',
+            data: $(this).serialize(),
+            success: function(response) {
+                if (response.success) {
+                    const packaging = response.packaging;
+                    const type = packaging.type;
+                    
+                    const selectElement = type === 'Primary' ? 
+                        $('select[name="primary_pkg_ids[]"]') : 
+                        $('select[name="secondary_pkg_ids[]"]');
+                    
+                    const newOption = new Option(packaging.package_name, packaging.id, true, true);
+                    selectElement.append(newOption).trigger('change');
+                    
+                    $('#createPackagingModal').modal('hide');
+                    $('#createPackagingForm')[0].reset();
+                    
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message,
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: response.message || 'Terjadi kesalahan'
+                    });
+                }
+            },
+            error: function(xhr) {
+                let errorMessage = 'Terjadi kesalahan sistem';
+                if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const errors = xhr.responseJSON.errors;
+                    errorMessage = Object.values(errors).flat().join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMessage = xhr.responseJSON.message;
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    html: errorMessage
+                });
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).html(originalText);
+            }
+        });
     });
 });
 </script>

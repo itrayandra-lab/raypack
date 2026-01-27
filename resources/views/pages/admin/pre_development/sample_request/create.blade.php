@@ -131,7 +131,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Product Application</label>
-                                <input type="text" name="product_application" class="form-control" placeholder="Area aplikasi produk">
+                                <input type="text" name="product_application" class="form-control" placeholder="Area Product Application">
                             </div>
                         </div>
                     </div>

@@ -109,6 +109,15 @@
                                             </div>
                                         </a>
                                     </li>
+                                    <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
+                                            <span class="status-icon bg-secondary"><i class="fa fa-ban"></i></span>
+                                            <div class="status-info">
+                                                <span class="status-label">Dibatalkan</span>
+                                                <span class="status-count">{{ $statusCounts['cancel'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
                                 </ul>
                             </div>
                         </div>
@@ -203,6 +212,7 @@
 }
 .bg-gray { background-color: #808b96; }
 .bg-info { background-color: #3498db; }
+.bg-secondary { background-color: #95a5a6; }
 .bg-warning { background-color: #f39c12; }
 .bg-success { background-color: #27ae60; }
 .bg-danger { background-color: #e74c3c; }
@@ -253,7 +263,7 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'no_request', name: 'no_request' },
+            { data: 'no_request_link', name: 'no_request', orderable: true, searchable: true },
             { data: 'customer_name', name: 'customer_name' },
             { data: 'brand_name', name: 'brand_name' },
             { data: 'product_name', name: 'product_name' },
@@ -336,6 +346,7 @@ $(document).ready(function() {
                 $('.status-filter[data-status="pending"] .status-count').text(response.counts.pending || 0);
                 $('.status-filter[data-status="release"] .status-count').text(response.counts.release || 0);
                 $('.status-filter[data-status="reject"] .status-count').text(response.counts.reject || 0);
+                $('.status-filter[data-status="cancel"] .status-count').text(response.counts.cancel || 0);
             }
         });
     }

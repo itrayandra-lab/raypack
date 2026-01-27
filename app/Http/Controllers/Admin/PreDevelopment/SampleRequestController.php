@@ -127,7 +127,6 @@ class SampleRequestController extends Controller
         
         $sampleRequest = SampleRequest::with([
             'customer', 'brand', 'category', 
-            'primaryPackaging', 'secondaryPackaging', 
             'creator', 'updater', 'nettoUom'
         ])->findOrFail($id);
         

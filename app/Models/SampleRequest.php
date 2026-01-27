@@ -63,14 +63,22 @@ class SampleRequest extends Model
         return $this->belongsTo(ProductCategory::class, 'category_id');
     }
 
-    public function primaryPackaging()
+    public function getPrimaryPackagingAttribute()
     {
-        return $this->belongsTo(PackagingType::class, 'primary_pkg_id');
+        $ids = $this->primary_packaging_array;
+        if (empty($ids)) {
+            return collect();
+        }
+        return PackagingType::whereIn('id', $ids)->get();
     }
 
-    public function secondaryPackaging()
+    public function getSecondaryPackagingAttribute()
     {
-        return $this->belongsTo(PackagingType::class, 'secondary_pkg_id');
+        $ids = $this->secondary_packaging_array;
+        if (empty($ids)) {
+            return collect();
+        }
+        return PackagingType::whereIn('id', $ids)->get();
     }
 
     public function creator()
@@ -108,6 +116,40 @@ class SampleRequest extends Model
         }
     }
 
+    public function getPrimaryPackagingArrayAttribute()
+    {
+        if (!$this->primary_pkg_id) {
+            return [];
+        }
+        return array_filter(array_map('trim', explode(',', $this->primary_pkg_id)));
+    }
+
+    public function getSecondaryPackagingArrayAttribute()
+    {
+        if (!$this->secondary_pkg_id) {
+            return [];
+        }
+        return array_filter(array_map('trim', explode(',', $this->secondary_pkg_id)));
+    }
+
+    public function getPrimaryPackagingNamesAttribute()
+    {
+        $ids = $this->primary_packaging_array;
+        if (empty($ids)) {
+            return [];
+        }
+        return PackagingType::whereIn('id', $ids)->pluck('package_name')->toArray();
+    }
+
+    public function getSecondaryPackagingNamesAttribute()
+    {
+        $ids = $this->secondary_packaging_array;
+        if (empty($ids)) {
+            return [];
+        }
+        return PackagingType::whereIn('id', $ids)->pluck('package_name')->toArray();
+    }
+
     public static function generateRequestNumber()
     {
         $user = auth()->user();
@@ -139,5 +181,18 @@ class SampleRequest extends Model
         ];
         
         return $badges[$this->status] ?? 'badge-secondary';
+    }
+
+    public function getStatusLabelAttribute()
+    {
+        $labels = [
+            'new' => 'Baru',
+            'pending' => 'Menunggu Review',
+            'release' => 'Disetujui',
+            'reject' => 'Ditolak',
+            'cancel' => 'Dibatalkan'
+        ];
+        
+        return $labels[$this->status] ?? $this->status;
     }
 }

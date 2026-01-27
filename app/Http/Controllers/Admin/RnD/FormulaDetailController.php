@@ -5,17 +5,18 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Traits\FormulaPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class FormulaDetailController extends Controller
 {
+    use FormulaPermissions;
     private function checkRnDAccess()
     {
         $user = Auth::user();
         
-        if (method_exists($user, 'hasRole') && $user->hasRole('admin')) {
+        if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
             return true;
         }
         
@@ -42,8 +43,8 @@ class FormulaDetailController extends Controller
 
         $formula = Formula::findOrFail($request->formula_id);
         
-        if (!in_array($formula->status, ['draft', 'in_progress'])) {
-            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        if (!$this->canEditFormulaStatus($formula->status)) {
+            return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
         $quantityWeighted = ($request->percentage / 100) * $formula->netto;
@@ -74,8 +75,8 @@ class FormulaDetailController extends Controller
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
         
-        if (!in_array($formula->status, ['draft', 'in_progress'])) {
-            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        if (!$this->canEditFormulaStatus($formula->status)) {
+            return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
         $request->validate([
@@ -114,8 +115,8 @@ class FormulaDetailController extends Controller
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
         
-        if (!in_array($formula->status, ['draft', 'in_progress'])) {
-            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        if (!$this->canEditFormulaStatus($formula->status)) {
+            return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
         $detail->delete();
@@ -132,8 +133,8 @@ class FormulaDetailController extends Controller
 
         $formula = Formula::findOrFail($formulaId);
         
-        if (!in_array($formula->status, ['draft', 'in_progress'])) {
-            return response()->json(['error' => 'Formulasi dengan status ' . $formula->status_label . ' tidak bisa diedit'], 400);
+        if (!$this->canEditFormulaStatus($formula->status)) {
+            return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
         foreach ($formula->details as $detail) {

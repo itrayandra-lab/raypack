@@ -47,12 +47,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="pull-right">
-                            @if($sampleRequest->status === 'pending')
-                                <a href="{{ route('rnd.sample-requests.review', $sampleRequest->id) }}" class="btn btn-success btn-sm">
-                                    <i class="fa fa-check-circle"></i> Review & Approve/Reject
-                                </a>
-                            @endif
-                            @if(auth()->user()->hasRole('admin') || $sampleRequest->created_by == auth()->user()->id)
+                            @if(Auth::user()->hasRole('admin') || $sampleRequest->created_by == Auth::user()->id)
                                 <a href="{{ route('rnd.sample-requests.edit', $sampleRequest->id) }}" class="btn btn-warning btn-sm">
                                     <i class="fa fa-edit"></i> Edit Request
                                 </a>
@@ -65,6 +60,11 @@
                         <hr>
                     </div>
                 </div>
+
+                <!-- Main Content Layout -->
+                <div class="row">
+                    <!-- Left Column - Request Details -->
+                    <div class="col-md-8">
 
                 <!-- Request Information -->
                 <div class="row">
@@ -242,7 +242,7 @@
                 @endif
 
                 <!-- Packaging -->
-                @if($sampleRequest->primaryPackaging || $sampleRequest->secondaryPackaging)
+                @if($sampleRequest->primary_packaging_names || $sampleRequest->secondary_packaging_names)
                 <div class="row">
                     <div class="col-md-12">
                         <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
@@ -252,18 +252,26 @@
 
                 <div class="row">
                     <div class="col-md-6">
-                        @if($sampleRequest->primaryPackaging)
+                        @if($sampleRequest->primary_packaging_names)
                         <div class="form-group">
                             <label><strong>Primary Packaging:</strong></label>
-                            <p>{{ $sampleRequest->primaryPackaging->package_name }}</p>
+                            <ul class="list-unstyled">
+                                @foreach($sampleRequest->primary_packaging_names as $packageName)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @endforeach
+                            </ul>
                         </div>
                         @endif
                     </div>
                     <div class="col-md-6">
-                        @if($sampleRequest->secondaryPackaging)
+                        @if($sampleRequest->secondary_packaging_names)
                         <div class="form-group">
                             <label><strong>Secondary Packaging:</strong></label>
-                            <p>{{ $sampleRequest->secondaryPackaging->package_name }}</p>
+                            <ul class="list-unstyled">
+                                @foreach($sampleRequest->secondary_packaging_names as $packageName)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @endforeach
+                            </ul>
                         </div>
                         @endif
                     </div>
@@ -310,7 +318,7 @@
 
                 <div class="row">
                     @if($sampleRequest->note_marketing)
-                    <div class="col-md-6">
+                    <div class="col-md-12">
                         <div class="form-group">
                             <label><strong>Catatan Marketing:</strong></label>
                             <div class="alert alert-info">
@@ -320,7 +328,7 @@
                     </div>
                     @endif
                     @if($sampleRequest->note_rnd)
-                    <div class="col-md-6">
+                    <div class="col-md-12">
                         <div class="form-group">
                             <label><strong>Feedback dari R&D:</strong></label>
                             <div class="alert {{ $sampleRequest->status === 'release' ? 'alert-success' : 'alert-warning' }}">
@@ -377,6 +385,88 @@
                         </table>
                     </div>
                 </div>
+
+                    </div> <!-- End Left Column -->
+
+                    <!-- Right Column - Review Section -->
+                    <div class="col-md-4">
+                        @if($sampleRequest->status === 'pending' && Auth::user()->can('edit rnd sample requests'))
+                            <div class="panel panel-warning">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title"><i class="fa fa-check-circle"></i> Review & Keputusan</h4>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="alert alert-warning">
+                                        <h5><i class="fa fa-exclamation-triangle"></i> Review Request Sample</h5>
+                                        <p><strong>Silakan review request sample dari Marketing dan berikan keputusan:</strong></p>
+                                        <ul class="mb-0">
+                                            <li><strong>Approve (Release)</strong> - Setujui request untuk dilanjutkan ke tahap produksi</li>
+                                            <li><strong>Reject</strong> - Tolak request dengan alasan yang jelas</li>
+                                            <li><strong>Catatan R&D</strong> - Wajib diisi untuk memberikan feedback kepada Marketing</li>
+                                        </ul>
+                                    </div>
+
+                                    <form action="{{ route('rnd.sample-requests.process-review', $sampleRequest->id) }}" method="POST">
+                                        @csrf
+                                        
+                                        <div class="form-group">
+                                            <label>Keputusan <span class="text-danger">*</span></label>
+                                            <select name="status" class="form-control" required>
+                                                <option value="">Pilih Keputusan</option>
+                                                <option value="release">Approve (Release)</option>
+                                                <option value="reject">Reject (Tolak)</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div class="form-group">
+                                            <label>Catatan R&D <span class="text-danger">*</span></label>
+                                            <textarea name="note_rnd" class="form-control" rows="8" required 
+                                                placeholder="Berikan feedback, alasan approve/reject, atau saran perbaikan untuk Marketing..."></textarea>
+                                            <small class="text-muted">Minimal 10 karakter. Catatan ini akan dilihat oleh Marketing.</small>
+                                        </div>
+                                        
+                                        <div class="form-group">
+                                            <button type="submit" class="btn btn-primary btn-block">
+                                                <i class="fa fa-check"></i> Submit Review
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        @else
+                            <!-- Status Information Panel -->
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title"><i class="fa fa-info-circle"></i> Status Request</h4>
+                                </div>
+                                <div class="panel-body">
+                                    @if($sampleRequest->status === 'new')
+                                        <div class="alert alert-info">
+                                            <h5><i class="fa fa-info-circle"></i> Status: Baru</h5>
+                                            <p>Request sample masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
+                                        </div>
+                                    @elseif($sampleRequest->status === 'release')
+                                        <div class="alert alert-success">
+                                            <h5><i class="fa fa-check-circle"></i> Status: Disetujui</h5>
+                                            <p>Request sample telah disetujui dan akan dilanjutkan ke tahap produksi.</p>
+                                        </div>
+                                    @elseif($sampleRequest->status === 'reject')
+                                        <div class="alert alert-danger">
+                                            <h5><i class="fa fa-times-circle"></i> Status: Ditolak</h5>
+                                            <p>Request sample telah ditolak dengan alasan yang tercantum dalam catatan R&D.</p>
+                                        </div>
+                                    @elseif($sampleRequest->status === 'cancel')
+                                        <div class="alert alert-secondary">
+                                            <h5><i class="fa fa-ban"></i> Status: Dibatalkan</h5>
+                                            <p>Request sample telah dibatalkan.</p>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
+                    </div> <!-- End Right Column -->
+
+                </div> <!-- End Main Content Layout -->
             </div>
         </div>
     </div>
