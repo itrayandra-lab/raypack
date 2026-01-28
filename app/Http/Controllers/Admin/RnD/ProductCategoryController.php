@@ -127,14 +127,6 @@ class ProductCategoryController extends Controller
         return response()->json(['message' => 'Kategori produk berhasil dihapus']);
     }
 
-    public function getSubCategories(Request $request)
-    {
-        $parentId = $request->parent_id;
-        $subCategories = ProductCategory::getSubCategories($parentId);
-        
-        return response()->json($subCategories);
-    }
-
     public function downloadTemplate()
     {
         return $this->importService->downloadTemplate();

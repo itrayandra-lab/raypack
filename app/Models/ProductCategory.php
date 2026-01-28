@@ -41,4 +41,41 @@ class ProductCategory extends Model
         }
         return $this->category_name;
     }
+
+    /**
+     * Get main categories (categories without parent)
+     */
+    public static function getMainCategories()
+    {
+        return self::whereNull('parent_id')->orderBy('category_name')->get();
+    }
+
+    /**
+     * Get sub categories by parent ID
+     */
+    public static function getSubCategories($parentId = null)
+    {
+        if ($parentId) {
+            return self::where('parent_id', $parentId)->orderBy('category_name')->get();
+        }
+        return collect();
+    }
+
+    /**
+     * Get all categories in hierarchical format
+     */
+    public static function getHierarchicalCategories()
+    {
+        $mainCategories = self::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+        $result = [];
+        
+        foreach ($mainCategories as $main) {
+            $result[] = $main;
+            foreach ($main->children as $child) {
+                $result[] = $child;
+            }
+        }
+        
+        return collect($result);
+    }
 }

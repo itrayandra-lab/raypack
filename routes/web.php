@@ -380,3 +380,5 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('uoms-list', [UomController::class, 'list'])->name('uoms.list');
     Route::resource('uoms', UomController::class)->except(['index', 'show']);
 });
+
+require __DIR__.'/rizki.php';
