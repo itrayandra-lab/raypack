@@ -32,12 +32,10 @@ class FormulaSpecificationController extends Controller
         abort_unless(auth()->user()->can('view formula specifications'), 403);
         
         if ($request->ajax()) {
-            // Get all released formulas with their specifications
             $query = Formula::with([
                 'customer', 'formulator', 'operator', 'specification.packagingType'
             ])->where('status', 'release')->orderBy('created_at', 'desc');
             
-            // Apply status filter
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 if ($request->status_filter === 'no_specification') {
                     $query->whereDoesntHave('specification');
@@ -153,7 +151,6 @@ class FormulaSpecificationController extends Controller
                 ->make(true);
         }
 
-        // Calculate stats based on released formulas and their specifications
         $releasedFormulas = Formula::where('status', 'release');
         $totalCount = $releasedFormulas->count();
         

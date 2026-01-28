@@ -21,7 +21,6 @@ class SampleRequestController extends Controller
         
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
-                ->where('created_by', $user->id)
                 ->orderBy('created_at', 'desc');
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
@@ -107,13 +106,12 @@ class SampleRequestController extends Controller
                 ->make(true);
         }
 
-        $statusCounts = SampleRequest::where('created_by', $user->id)
-            ->selectRaw('status, COUNT(*) as count')
+        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::where('created_by', $user->id)->count();
+        $totalCount = SampleRequest::count();
 
         $page = 'Request Sample Marketing';
         return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount'));
@@ -325,13 +323,12 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $statusCounts = SampleRequest::where('created_by', $user->id)
-            ->selectRaw('status, COUNT(*) as count')
+        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::where('created_by', $user->id)->count();
+        $totalCount = SampleRequest::count();
 
         return response()->json([
             'counts' => $statusCounts,
