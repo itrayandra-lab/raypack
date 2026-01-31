@@ -20,7 +20,30 @@ class BrandController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $brands = Brand::with('customer')->get();
+            $user = auth()->user();
+            $query = Brand::with([
+                'customer.salesPic.employee.company'
+            ]);
+
+            // Filter berdasarkan company affiliation
+            if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
+                // Super Admin/IT Raycorp dapat filter manual berdasarkan company_id
+                if ($request->has('company_id') && $request->company_id) {
+                    $query->whereHas('customer.salesPic.employee', function($q) use ($request) {
+                        $q->where('company_id', $request->company_id);
+                    });
+                }
+            } else {
+                // User biasa hanya melihat data dari company mereka
+                if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
+                    $userCompanyId = $user->employee->company_id;
+                    $query->whereHas('customer.salesPic.employee', function($q) use ($userCompanyId) {
+                        $q->where('company_id', $userCompanyId);
+                    });
+                }
+            }
+
+            $brands = $query->get();
             
             return DataTables::of($brands)
                 ->addIndexColumn()
@@ -66,8 +89,28 @@ class BrandController extends Controller
         }
 
         $page = 'Brand';
-        $customers = Customer::all();
-        return view('pages.admin.crm.brand.index', compact('page', 'customers'));
+        $user = auth()->user();
+        
+        // Filter customers berdasarkan company affiliation
+        $customersQuery = Customer::with(['salesPic.employee.company']);
+
+        if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            if ($user->employee && $user->employee->company_id) {
+                $customersQuery->whereHas('salesPic.employee', function($q) use ($user) {
+                    $q->where('company_id', $user->employee->company_id);
+                });
+            }
+        }
+
+        $customers = $customersQuery->get();
+
+        // Companies untuk filter dropdown (hanya untuk Super Admin/IT Raycorp)
+        $companies = [];
+        if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            $companies = \App\Models\Company::all();
+        }
+
+        return view('pages.admin.crm.brand.index', compact('page', 'customers', 'companies'));
     }
 
     public function store(Request $request)
