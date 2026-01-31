@@ -10,7 +10,6 @@ use App\Models\Employee;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
 use App\Models\Uom;
-use App\Traits\FormulaPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +17,6 @@ use Yajra\DataTables\Facades\DataTables;
 
 class FormulaController extends Controller
 {
-    use FormulaPermissions;
     private function checkRnDAccess()
     {
         $user = Auth::user();
@@ -36,10 +34,13 @@ class FormulaController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('view formulas'), 403);
+        abort_unless(Auth::user()->can('view formulas'), 403);
         
-        // Get allowed statuses for this user
-        $allowedStatuses = $this->getAllowedViewStatuses();
+        $allowedStatuses = [];
+        if (Auth::user()->can('view formulas draft')) $allowedStatuses[] = 'draft';
+        if (Auth::user()->can('view formulas checking')) $allowedStatuses[] = 'checking';
+        if (Auth::user()->can('view formulas release')) $allowedStatuses[] = 'release';
+        if (Auth::user()->can('view formulas all status')) $allowedStatuses = ['draft', 'checking', 'release', 'update'];
         
         if (empty($allowedStatuses)) {
             abort(403, 'Anda tidak memiliki akses untuk melihat formulasi dengan status apapun.');
@@ -50,12 +51,7 @@ class FormulaController extends Controller
                 'sampleRequest', 'customer', 'formulator', 'operator', 'creator'
             ])->whereIn('status', $allowedStatuses)->orderBy('created_at', 'desc');
             
-            // Apply status filter
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
-                // Check if user can view this specific status
-                if (!$this->canViewFormulaStatus($request->status_filter)) {
-                    return response()->json(['error' => 'Anda tidak memiliki akses untuk melihat formulasi dengan status ' . $request->status_filter], 403);
-                }
                 $query->where('status', $request->status_filter);
             }
             
@@ -102,24 +98,18 @@ class FormulaController extends Controller
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-right">';
                     
-                    if ($this->canViewFormulaStatus($row->status)) {
-                        $actions .= '<li><a href="'.route('formulas.show', $row->id).'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    }
+                    $actions .= '<li><a href="'.route('formulas.show', $row->id).'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     
-                    if ($this->canDeleteFormulaStatus($row->status)) {
+                    if ($row->status !== 'release') {
                         $actions .= '<li><a href="#" class="delete-formula" data-id="'.$row->id.'"><i class="fa fa-trash text-danger"></i> Hapus</a></li>';
                     }
                     
                     $actions .= '</ul></div>';
                     
-                    if (!$this->canViewFormulaStatus($row->status)) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
-                    }
-                    
                     return $actions;
                 })
                 ->addColumn('trial_action', function($row) {
-                    if (auth()->user()->can('create trial')) {
+                    if (Auth::user()->can('create trial')) {
                         return '<a href="'.route('formulas.create-trial', $row->id).'" class="btn btn-success btn-xs" title="Buat Trial Baru">
                                     <i class="fa fa-plus"></i> Trial Baru
                                 </a>';
@@ -127,7 +117,14 @@ class FormulaController extends Controller
                     return '<span class="text-muted">-</span>';
                 })
                 ->addColumn('edit_action', function($row) {
-                    if ($this->canEditFormulaStatus($row->status)) {
+                    $canEdit = false;
+                    if ($row->status === 'draft' && Auth::user()->can('edit formulas draft')) {
+                        $canEdit = true;
+                    } elseif ($row->status === 'checking' && Auth::user()->can('edit formulas checking')) {
+                        $canEdit = true;
+                    }
+                    
+                    if ($canEdit) {
                         return '<a href="'.route('formulas.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit & Tambah Fase">
                                     <i class="fa fa-edit"></i> Edit/Fase
                                 </a>';
@@ -168,10 +165,13 @@ class FormulaController extends Controller
 
     public function getStatusCounts()
     {
-        abort_unless(auth()->user()->can('view formulas'), 403);
+        abort_unless(Auth::user()->can('view formulas'), 403);
         
-        // Get allowed statuses for this user
-        $allowedStatuses = $this->getAllowedViewStatuses();
+        $allowedStatuses = [];
+        if (Auth::user()->can('view formulas draft')) $allowedStatuses[] = 'draft';
+        if (Auth::user()->can('view formulas checking')) $allowedStatuses[] = 'checking';
+        if (Auth::user()->can('view formulas release')) $allowedStatuses[] = 'release';
+        if (Auth::user()->can('view formulas all status')) $allowedStatuses = ['draft', 'checking', 'release', 'update'];
         
         $statusCounts = [
             'draft' => in_array('draft', $allowedStatuses) ? Formula::where('status', 'draft')->count() : 0,
@@ -233,7 +233,7 @@ class FormulaController extends Controller
 
     public function pendingSampleRequests(Request $request)
     {
-        abort_unless(auth()->user()->can('view pending requests'), 403);
+        abort_unless(Auth::user()->can('view pending requests'), 403);
         
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
@@ -263,7 +263,7 @@ class FormulaController extends Controller
                 ->addColumn('action', function($row) {
                     $actions = '';
                     
-                    if (auth()->user()->can('create formulasi request')) {
+                    if (Auth::user()->can('create formulasi request')) {
                         $actions .= '<a href="'.route('formulas.create-from-request', $row->id).'" class="btn btn-primary btn-sm">
                                         <i class="fa fa-flask"></i> Buat Formulasi
                                     </a>';
@@ -285,7 +285,7 @@ class FormulaController extends Controller
 
     public function createFromRequest($sampleRequestId)
     {
-        abort_unless(auth()->user()->can('create formulasi request'), 403);
+        abort_unless(Auth::user()->can('create formulasi request'), 403);
         
         $sampleRequest = SampleRequest::with(['customer', 'brand', 'category'])->findOrFail($sampleRequestId);
         
@@ -311,7 +311,7 @@ class FormulaController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->can('create formulas'), 403);
+        abort_unless(Auth::user()->can('create formulas'), 403);
 
         $page = 'Buat Formulasi Baru';
         $approvedRequests = SampleRequest::where('status', 'release')->get();
@@ -331,7 +331,7 @@ class FormulaController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->can('create formulas'), 403);
+        abort_unless(Auth::user()->can('create formulas'), 403);
 
         $user = Auth::user();
         $companyCode = $user->company_code ?? 'LRY';
@@ -384,17 +384,12 @@ class FormulaController extends Controller
 
     public function show($id)
     {
-        abort_unless(auth()->user()->can('view formulas'), 403);
+        abort_unless(Auth::user()->can('view formulas'), 403);
         
         $formula = Formula::with([
             'sampleRequest', 'customer', 'sales', 'formulator', 'operator', 
             'creator', 'updater', 'details.ingredientMaster', 'details.function', 'procedures'
         ])->findOrFail($id);
-        
-        // Check if user can view this specific formula status
-        if (!$this->canViewFormulaStatus($formula->status)) {
-            abort(403, 'Anda tidak memiliki akses untuk melihat formulasi dengan status ' . $formula->status_label . '.');
-        }
         
         $page = 'Detail Formulasi';
         return view('pages.admin.rnd.formula.show', compact('page', 'formula'));
@@ -402,14 +397,17 @@ class FormulaController extends Controller
 
     public function edit($id)
     {
-        abort_unless(auth()->user()->can('edit formulas'), 403);
+        abort_unless(Auth::user()->can('edit formulas'), 403);
         
         $formula = Formula::with(['details.ingredientMaster', 'details.function'])->findOrFail($id);
         
-        // Check if user can edit this specific formula status
-        if (!$this->canEditFormulaStatus($formula->status)) {
+        if ($formula->status === 'draft') {
+            abort_unless(Auth::user()->can('edit formulas draft'), 403);
+        } elseif ($formula->status === 'checking') {
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        } elseif ($formula->status === 'release') {
             return redirect()->route('formulas.show', $id)
-                ->with('error', 'Anda tidak memiliki akses untuk mengedit formulasi dengan status ' . $formula->status_label . '.');
+                ->with('error', 'Formula yang sudah release tidak dapat diedit.');
         }
 
         $page = 'Edit Formulasi';
@@ -431,35 +429,80 @@ class FormulaController extends Controller
 
     public function update(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('edit formulas'), 403);
+        abort_unless(Auth::user()->can('edit formulas'), 403);
         
         $formula = Formula::findOrFail($id);
         
-        // Check if user can edit this specific formula status
-        if (!$this->canEditFormulaStatus($formula->status)) {
-            return back()->with('error', 'Anda tidak memiliki akses untuk mengedit formulasi dengan status ' . $formula->status_label . '.');
-        }
-
-        // Validasi workflow status
         $currentStatus = $formula->status;
         $newStatus = $request->status;
         
-        // Check if status is changing and validate permission
         if ($currentStatus !== $newStatus) {
-            if (!$this->canChangeFormulaStatus($currentStatus, $newStatus)) {
-                return back()->with('error', 'Anda tidak memiliki akses untuk mengubah status dari ' . ucfirst($currentStatus) . ' ke ' . ucfirst($newStatus) . '.');
+            if ($currentStatus === 'draft' && $newStatus === 'checking') {
+                abort_unless(Auth::user()->can('change status draft to checking'), 403);
+            } elseif ($currentStatus === 'checking' && $newStatus === 'release') {
+                abort_unless(Auth::user()->can('change status checking to release'), 403);
+            } elseif ($currentStatus === 'checking' && $newStatus === 'draft') {
+                abort_unless(Auth::user()->can('change status checking to draft'), 403);
             }
         }
         
-        // Validasi transisi status yang diizinkan
-        $allowedTransitions = [
-            'draft' => ['draft', 'checking'],
-            'checking' => ['checking', 'release'],
-            'release' => [], // Tidak boleh diubah lagi
-        ];
-        
-        if (!in_array($newStatus, $allowedTransitions[$currentStatus] ?? [])) {
-            return back()->with('error', 'Transisi status dari ' . ucfirst($currentStatus) . ' ke ' . ucfirst($newStatus) . ' tidak diizinkan.');
+        if ($currentStatus === 'draft') {
+            abort_unless(Auth::user()->can('edit formulas draft'), 403);
+        } elseif ($currentStatus === 'checking') {
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        } elseif ($currentStatus === 'release') {
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Formula yang sudah release tidak dapat diedit.'], 403);
+            }
+            return back()->with('error', 'Formula yang sudah release tidak dapat diedit.');
+        }
+
+        if ($request->ajax()) {
+            $field = array_keys($request->except(['_token', '_method']))[0];
+            $value = $request->input($field);
+            
+            $rules = [];
+            switch($field) {
+                case 'customer_id':
+                    $rules[$field] = 'required|exists:m_customer,id';
+                    break;
+                case 'product_name':
+                    $rules[$field] = 'required|string|max:255';
+                    break;
+                case 'trial_date':
+                    $rules[$field] = 'required|date';
+                    break;
+                case 'sales_id':
+                case 'formulator_id':
+                case 'operator_id':
+                    $rules[$field] = 'nullable|exists:m_employee,id';
+                    break;
+                case 'netto':
+                    $rules[$field] = 'required|numeric|min:0.001';
+                    break;
+                case 'unit':
+                    $rules[$field] = 'required|string|max:10';
+                    break;
+                case 'status':
+                    $rules[$field] = 'required|in:draft,checking,release';
+                    break;
+                case 'notes':
+                    $rules[$field] = 'nullable|string';
+                    break;
+            }
+            
+            if (!empty($rules)) {
+                $request->validate($rules);
+            }
+            
+            $formula->update([$field => $value, 'updated_by' => Auth::id()]);
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Field berhasil diperbarui',
+                'field' => $field,
+                'value' => $value
+            ]);
         }
 
         $request->validate([
@@ -505,13 +548,12 @@ class FormulaController extends Controller
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->can('edit formulas'), 403);
+        abort_unless(Auth::user()->can('edit formulas'), 403);
         
         $formula = Formula::findOrFail($id);
         
-        // Check if user can delete this specific formula status
-        if (!$this->canDeleteFormulaStatus($formula->status)) {
-            return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus formulasi dengan status ' . $formula->status_label], 403);
+        if ($formula->status === 'release') {
+            return response()->json(['error' => 'Formula yang sudah release tidak dapat dihapus'], 403);
         }
 
         $formula->delete();
@@ -521,7 +563,7 @@ class FormulaController extends Controller
 
     public function createTrial($id)
     {
-        abort_unless(auth()->user()->can('create trial'), 403);
+        abort_unless(Auth::user()->can('create trial'), 403);
         
         $originalFormula = Formula::findOrFail($id);
         $user = Auth::user();

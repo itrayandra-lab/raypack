@@ -13,12 +13,17 @@
                 <p>Sample Request masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
             </div>
         @elseif($sampleRequest->status === 'pending')
-            <div class="alert alert-warning alert-dismissible" role="alert">
+            <div class="alert alert-warning" style="border-left: 5px solid #f39c12; background: #fff8e1; border-radius: 8px; box-shadow: 0 2px 8px rgba(243, 156, 18, 0.2);" role="alert">
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4><i class="fa fa-clock-o"></i> Status: Menunggu Review</h4>
-                <p><strong>Perlu Review!</strong> Sample Request ini menunggu review dari tim R&D. Silakan lakukan review dan berikan keputusan.</p>
+                <h4 style="color: #e67e22; margin-bottom: 10px;">
+                    <i class="fa fa-clock-o" style="margin-right: 8px;"></i>
+                    Review Diperlukan
+                </h4>
+                <p style="color: #8b6914; margin: 0;">
+                    Sample Request ini menunggu review dari tim R&D. Silakan berikan keputusan di panel sebelah kanan.
+                </p>
             </div>
         @elseif($sampleRequest->status === 'release')
             <div class="alert alert-success alert-dismissible" role="alert">
@@ -391,18 +396,30 @@
                     <!-- Right Column - Review Section -->
                     <div class="col-md-4">
                         @if($sampleRequest->status === 'pending' && Auth::user()->can('edit rnd sample requests'))
-                            <div class="panel panel-warning">
-                                <div class="panel-heading">
-                                    <h4 class="panel-title"><i class="fa fa-check-circle"></i> Review & Keputusan</h4>
+                            <div class="panel panel-primary" style="border: 2px solid #3498db; border-radius: 10px; box-shadow: 0 4px 12px rgba(52, 152, 219, 0.15); position: sticky; top: 20px;">
+                                <div class="panel-heading" style="background: linear-gradient(135deg, #3498db, #2980b9); color: white; border-radius: 8px 8px 0 0; position: relative;">
+                                    <h4 class="panel-title" style="font-size: 16px; font-weight: 600; margin: 0;">
+                                        <i class="fa fa-clipboard-check" style="margin-right: 8px;"></i> 
+                                        Review & Keputusan
+                                    </h4>
+                                    <span style="position: absolute; top: -8px; right: -8px; background: #e74c3c; color: white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; animation: gentle-pulse 3s infinite;">
+                                        <i class="fa fa-exclamation"></i>
+                                    </span>
                                 </div>
-                                <div class="panel-body">
-                                    <div class="alert alert-warning">
-                                        <h5><i class="fa fa-exclamation-triangle"></i> Review Sample Request</h5>
-                                        <p><strong>Silakan review Sample Request dari Marketing dan berikan keputusan:</strong></p>
-                                        <ul class="mb-0">
-                                            <li><strong>Approve (Release)</strong> - Setujui request untuk dilanjutkan ke tahap produksi</li>
-                                            <li><strong>Reject</strong> - Tolak request dengan alasan yang jelas</li>
-                                            <li><strong>Catatan R&D</strong> - Wajib diisi untuk memberikan feedback kepada Marketing</li>
+                                <div class="panel-body" style="background: #f8fbff; padding: 20px;">
+                                    <div class="alert alert-info" style="background: #e3f2fd; border: 1px solid #bbdefb; color: #1565c0; margin-bottom: 20px; border-radius: 6px;">
+                                        <h5 style="margin: 0 0 8px 0; font-weight: 600;">
+                                            <i class="fa fa-info-circle" style="margin-right: 6px;"></i>
+                                            Silakan berikan keputusan
+                                        </h5>
+                                        <p style="margin: 0; font-size: 14px;">Sample Request dari Marketing memerlukan review Anda.</p>
+                                    </div>
+
+                                    <div style="background: white; padding: 15px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #e3f2fd;">
+                                        <ul style="margin: 0; padding-left: 18px; color: #555; font-size: 14px;">
+                                            <li style="margin-bottom: 6px;"><strong style="color: #27ae60;">Approve</strong> - Setujui untuk produksi</li>
+                                            <li style="margin-bottom: 6px;"><strong style="color: #e74c3c;">Reject</strong> - Tolak dengan alasan</li>
+                                            <li><strong style="color: #3498db;">Catatan</strong> - Feedback opsional</li>
                                         </ul>
                                     </div>
 
@@ -410,24 +427,30 @@
                                         @csrf
                                         
                                         <div class="form-group">
-                                            <label>Keputusan <span class="text-danger">*</span></label>
-                                            <select name="status" class="form-control" required>
-                                                <option value="">Pilih Keputusan</option>
-                                                <option value="release">Approve (Release)</option>
-                                                <option value="reject">Reject (Tolak)</option>
+                                            <label style="font-weight: 600; color: #2c3e50; margin-bottom: 8px;">
+                                                <i class="fa fa-gavel" style="margin-right: 6px;"></i> Keputusan <span class="text-danger">*</span>
+                                            </label>
+                                            <select name="status" class="form-control" required style="border: 2px solid #3498db; border-radius: 6px; height: 42px; font-size: 15px;">
+                                                <option value="">Pilih keputusan...</option>
+                                                <option value="release">✓ Approve (Release)</option>
+                                                <option value="reject">✗ Reject (Tolak)</option>
                                             </select>
                                         </div>
                                         
                                         <div class="form-group">
-                                            <label>Catatan R&D <span class="text-danger">*</span></label>
-                                            <textarea name="note_rnd" class="form-control" rows="8" required 
-                                                placeholder="Berikan feedback, alasan approve/reject, atau saran perbaikan untuk Marketing..."></textarea>
-                                            <small class="text-muted">Minimal 10 karakter. Catatan ini akan dilihat oleh Marketing.</small>
+                                            <label style="font-weight: 600; color: #2c3e50; margin-bottom: 8px;">
+                                                <i class="fa fa-comment-o" style="margin-right: 6px;"></i> Catatan R&D
+                                            </label>
+                                            <textarea name="note_rnd" class="form-control" rows="4" 
+                                                style="border: 2px solid #95a5a6; border-radius: 6px; resize: vertical; font-size: 14px;"
+                                                placeholder="Berikan feedback atau alasan keputusan..."></textarea>
+                                            <small class="text-muted" style="font-size: 12px;">Opsional. Akan dilihat oleh Marketing.</small>
                                         </div>
                                         
-                                        <div class="form-group">
-                                            <button type="submit" class="btn btn-primary btn-block">
-                                                <i class="fa fa-check"></i> Submit Review
+                                        <div class="form-group" style="margin-top: 20px;">
+                                            <button type="submit" class="btn btn-primary btn-block" style="background: linear-gradient(135deg, #3498db, #2980b9); border: none; font-size: 16px; font-weight: 600; padding: 12px; border-radius: 6px; box-shadow: 0 2px 4px rgba(52, 152, 219, 0.3); transition: all 0.2s ease;">
+                                                <i class="fa fa-paper-plane" style="margin-right: 8px;"></i> 
+                                                Submit Review
                                             </button>
                                         </div>
                                     </form>
@@ -472,3 +495,17 @@
     </div>
 </div>
 @endsection
+
+@push('styles')
+<style>
+@keyframes gentle-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.05); opacity: 0.9; }
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(52, 152, 219, 0.4) !important;
+}
+</style>
+@endpush

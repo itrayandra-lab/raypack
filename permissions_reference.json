@@ -299,6 +299,10 @@
           "tabel": "formulas"
         },
         {
+          "name": "change status checking to draft",
+          "tabel": "formulas"
+        },
+        {
           "name": "change status checking to release",
           "tabel": "formulas"
         },

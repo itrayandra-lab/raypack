@@ -5,13 +5,10 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
-use App\Traits\FormulaPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
 class FormulaDetailController extends Controller
 {
-    use FormulaPermissions;
     private function checkRnDAccess()
     {
         $user = Auth::user();
@@ -25,6 +22,16 @@ class FormulaDetailController extends Controller
         }
         
         return true;
+    }
+
+    private function canEditFormulaStatus($status)
+    {
+        if ($status === 'draft') {
+            return Auth::user()->can('edit formulas draft');
+        } elseif ($status === 'checking') {
+            return Auth::user()->can('edit formulas checking');
+        }
+        return false;
     }
 
     public function store(Request $request)
@@ -61,10 +68,13 @@ class FormulaDetailController extends Controller
             'logged_at' => now()
         ]);
 
+        $detail->load(['ingredientMaster', 'supplier', 'function']);
+
         return response()->json([
             'message' => 'Bahan berhasil ditambahkan',
             'detail' => $detail,
-            'total_percentage' => $formula->fresh()->total_percentage
+            'total_percentage' => $formula->fresh()->total_percentage,
+            'netto' => $formula->netto
         ]);
     }
 
@@ -104,7 +114,8 @@ class FormulaDetailController extends Controller
         return response()->json([
             'message' => 'Bahan berhasil diperbarui',
             'detail' => $detail,
-            'total_percentage' => $formula->fresh()->total_percentage
+            'total_percentage' => $formula->fresh()->total_percentage,
+            'netto' => $formula->netto
         ]);
     }
 
@@ -123,7 +134,8 @@ class FormulaDetailController extends Controller
 
         return response()->json([
             'message' => 'Bahan berhasil dihapus',
-            'total_percentage' => $formula->fresh()->total_percentage
+            'total_percentage' => $formula->fresh()->total_percentage,
+            'netto' => $formula->netto
         ]);
     }
 
@@ -144,7 +156,8 @@ class FormulaDetailController extends Controller
 
         return response()->json([
             'message' => 'Kalkulasi berhasil diperbarui',
-            'total_percentage' => $formula->fresh()->total_percentage
+            'total_percentage' => $formula->fresh()->total_percentage,
+            'netto' => $formula->netto
         ]);
     }
 

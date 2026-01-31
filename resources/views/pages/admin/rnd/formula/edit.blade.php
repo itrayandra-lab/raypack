@@ -3,151 +3,35 @@
 @section('content')
 <div class="row">
     <div class="col-md-12">
+        <div id="loading-indicator" class="alert alert-info" style="display: none;">
+            <i class="fa fa-spinner fa-spin"></i> Menyimpan perubahan...
+        </div>
+        
         <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }} - {{ $formula->formula_no }}</h3>
+                <div class="panel-actions">
+                    <a href="{{ route('formulas.show', $formula->id) }}" class="btn btn-info btn-sm">
+                        <i class="fa fa-eye"></i> Detail
+                    </a>
+                    <a href="{{ route('formulas.index') }}" class="btn btn-default btn-sm">
+                        <i class="fa fa-arrow-left"></i> Kembali
+                    </a>
+                </div>
             </div>
             <div class="panel-body">
-                <!-- Formula Header Form -->
-                <form action="{{ route('formulas.update', $formula->id) }}" method="POST" id="formula-header-form">
+                <form id="formula-form">
                     @csrf
                     @method('PUT')
                     
-                <!-- Sample Request Information -->
-                @if($formula->sampleRequest)
-                <div class="row">
-                    <div class="col-md-12">
-                        <h4 class="text-info"><i class="fa fa-info-circle"></i> Informasi Sample Request</h4>
-                        <div class="table-responsive">
-                            <table class="table table-bordered">
-                                <tr>
-                                    <td width="20%"><strong>No. Request</strong></td>
-                                    <td width="30%">{{ $formula->sampleRequest->no_request }}</td>
-                                    <td width="20%"><strong>Brand</strong></td>
-                                    <td width="30%">{{ $formula->sampleRequest->brand ? $formula->sampleRequest->brand->brand_name : '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Kategori</strong></td>
-                                    <td>{{ $formula->sampleRequest->category ? $formula->sampleRequest->category->category_name : '-' }}</td>
-                                    <td><strong>Status Request</strong></td>
-                                    <td><span class="badge badge-success">{{ $formula->sampleRequest->status_label }}</span></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Tujuan Produk</strong></td>
-                                    <td colspan="3">{{ $formula->sampleRequest->product_purpose ?? '-' }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        <hr>
-                    </div>
-                </div>
-                @endif
-                    <!-- Basic Information -->
+                </form>
+                
+                <hr>
                     <div class="row">
-                        <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-info-circle"></i> Informasi Formulasi</h4>
-                            <hr>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>No. Formulasi</label>
-                                <input type="text" class="form-control" value="{{ $formula->formula_no }}" readonly>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Trial / Sequence</label>
-                                <input type="text" class="form-control" value="Trial {{ $formula->trial_no }} | Seq {{ $formula->sequence_no }}" readonly>
-                            </div>
-                        </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Status Formulasi <span class="text-danger">*</span></label>
-                                <div class="status-workflow-container">
-                                    @if($formula->status == 'draft')
-                                        <div class="status-current-badge">
-                                            <span class="badge badge-secondary badge-lg">
-                                                <i class="fa fa-file-o"></i> Status Saat Ini: DRAFT
-                                            </span>
-                                        </div>
-                                        <div class="status-next-actions">
-                                            <p class="text-muted mb-2">Pilih status selanjutnya:</p>
-                                            <div class="radio-group">
-                                                <label class="radio-option">
-                                                    <input type="radio" name="status" value="draft" {{ $formula->status == 'draft' ? 'checked' : '' }}>
-                                                    <span class="radio-label">
-                                                        <i class="fa fa-file-o text-secondary"></i> Tetap Draft
-                                                    </span>
-                                                </label>
-                                                <label class="radio-option">
-                                                    <input type="radio" name="status" value="checking">
-                                                    <span class="radio-label">
-                                                        <i class="fa fa-search text-warning"></i> Lanjut ke Checking
-                                                    </span>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    @elseif($formula->status == 'checking')
-                                        <div class="status-current-badge">
-                                            <span class="badge badge-warning badge-lg">
-                                                <i class="fa fa-search"></i> Status Saat Ini: CHECKING
-                                            </span>
-                                        </div>
-                                        <div class="status-next-actions">
-                                            <p class="text-muted mb-2">Pilih status selanjutnya:</p>
-                                            <div class="radio-group">
-                                                <label class="radio-option">
-                                                    <input type="radio" name="status" value="checking" {{ $formula->status == 'checking' ? 'checked' : '' }}>
-                                                    <span class="radio-label">
-                                                        <i class="fa fa-search text-warning"></i> Tetap Checking
-                                                    </span>
-                                                </label>
-                                                <label class="radio-option">
-                                                    <input type="radio" name="status" value="release">
-                                                    <span class="radio-label">
-                                                        <i class="fa fa-check text-success"></i> Release Formula
-                                                    </span>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    @elseif($formula->status == 'release')
-                                        <div class="status-current-badge">
-                                            <span class="badge badge-success badge-lg">
-                                                <i class="fa fa-check"></i> Status Saat Ini: RELEASE
-                                            </span>
-                                        </div>
-                                        <div class="alert alert-success">
-                                            <i class="fa fa-info-circle"></i> 
-                                            <strong>Formula telah dirilis!</strong> Status tidak dapat diubah lagi.
-                                        </div>
-                                        <input type="hidden" name="status" value="release">
-                                    @else
-                                        <div class="status-current-badge">
-                                            <span class="badge badge-info badge-lg">
-                                                <i class="fa fa-refresh"></i> Status Saat Ini: {{ strtoupper($formula->status) }}
-                                            </span>
-                                        </div>
-                                        <input type="hidden" name="status" value="{{ $formula->status }}">
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Total Persentase</label>
-                                <input type="text" class="form-control" value="{{ $formula->total_percentage }}%" readonly id="total-percentage-display">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
                                 <label>Customer <span class="text-danger">*</span></label>
-                                <select name="customer_id" class="form-control select2" required>
+                                <select name="customer_id" class="form-control select2" data-field="customer_id" required>
                                     <option value="">Pilih Customer</option>
                                     @foreach($customers as $customer)
                                         <option value="{{ $customer->id }}" {{ $formula->customer_id == $customer->id ? 'selected' : '' }}>
@@ -157,26 +41,25 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Nama Produk <span class="text-danger">*</span></label>
-                                <input type="text" name="product_name" class="form-control" value="{{ $formula->product_name }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Tanggal Formulasi <span class="text-danger">*</span></label>
-                                <input type="date" name="trial_date" class="form-control" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
+                                <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
                             </div>
                         </div>
                     </div>
                     
-                    <!-- Team Information -->
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
-                                <label>Sales (Marketing)</label>
-                                <select name="sales_id" class="form-control select2">
+                                <label>Tanggal <span class="text-danger">*</span></label>
+                                <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Sales</label>
+                                <select name="sales_id" class="form-control select2" data-field="sales_id">
                                     <option value="">Pilih Sales</option>
                                     @foreach($marketingEmployees as $employee)
                                         <option value="{{ $employee->id }}" {{ $formula->sales_id == $employee->id ? 'selected' : '' }}>
@@ -186,10 +69,13 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
                             <div class="form-group">
-                                <label>Formulator (R&D)</label>
-                                <select name="formulator_id" class="form-control select2">
+                                <label>Formulator</label>
+                                <select name="formulator_id" class="form-control select2" data-field="formulator_id">
                                     <option value="">Pilih Formulator</option>
                                     @foreach($rndEmployees as $employee)
                                         <option value="{{ $employee->id }}" {{ $formula->formulator_id == $employee->id ? 'selected' : '' }}>
@@ -199,10 +85,10 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
-                                <label>Operator (R&D)</label>
-                                <select name="operator_id" class="form-control select2">
+                                <label>Operator</label>
+                                <select name="operator_id" class="form-control select2" data-field="operator_id">
                                     <option value="">Pilih Operator</option>
                                     @foreach($rndEmployees as $employee)
                                         <option value="{{ $employee->id }}" {{ $formula->operator_id == $employee->id ? 'selected' : '' }}>
@@ -214,18 +100,17 @@
                         </div>
                     </div>
                     
-                    <!-- Formula Specifications -->
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Netto <span class="text-danger">*</span></label>
-                                <input type="number" name="netto" class="form-control" step="0.001" min="0.001" value="{{ $formula->netto }}" required id="netto-input">
+                                <input type="number" name="netto" class="form-control auto-save" data-field="netto" step="0.001" value="{{ rtrim(rtrim($formula->netto, '0'), '.') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Satuan <span class="text-danger">*</span></label>
-                                <select name="unit" class="form-control select2" required>
+                                <select name="unit" class="form-control select2" data-field="unit" required>
                                     <option value="">Pilih Satuan</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->symbol }}" {{ $formula->unit == $uom->symbol ? 'selected' : '' }}>
@@ -238,41 +123,101 @@
                     </div>
                     
                     <div class="row">
-                        <div class="col-md-12">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Total %</label>
+                                <input type="text" class="form-control" value="{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Catatan</label>
-                                <textarea name="notes" class="form-control" rows="3">{{ $formula->notes }}</textarea>
+                                <input type="text" name="notes" class="form-control auto-save" data-field="notes" value="{{ $formula->notes }}">
                             </div>
                         </div>
                     </div>
-                    
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="form-group">
-                                <button type="submit" class="btn btn-warning">
-                                    <i class="fa fa-save"></i> Update Header Formulasi
-                                </button>
-                                <a href="{{ route('formulas.show', $formula->id) }}" class="btn btn-info">
-                                    <i class="fa fa-eye"></i> Lihat Detail
-                                </a>
-                                <a href="{{ route('formulas.index') }}" class="btn btn-default">
-                                    <i class="fa fa-arrow-left"></i> Kembali
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </form>
                 
-                <!-- Formula Composition -->
                 <div class="row">
-                    <div class="col-md-12">
-                        <hr>
-                        <h4 class="text-primary"><i class="fa fa-flask"></i> Komposisi Formula</h4>
-                        <hr>
+                    <div class="col-md-12 text-center">
+                        <div class="formula-info-header">
+                            <h4><strong>{{ $formula->formula_no }}</strong> | Trial {{ $formula->trial_no }} | Seq {{ $formula->sequence_no }}</h4>
+                            <div class="status-container-center">
+                                <div class="status-progress">
+                                    <div class="status-step {{ $formula->status == 'draft' ? 'active' : ($formula->status == 'checking' || $formula->status == 'release' ? 'completed' : '') }}">
+                                        <span class="badge {{ $formula->status == 'draft' ? 'badge-primary' : ($formula->status == 'checking' || $formula->status == 'release' ? 'badge-success' : 'badge-default') }}">
+                                            {{ $formula->status == 'draft' ? '1' : '✓' }}
+                                        </span> 
+                                        Draft
+                                        <div class="status-button-container">
+                                            @if($formula->status == 'draft' && Auth::user()->can('edit formulas draft'))
+                                                <button type="button" class="btn btn-primary btn-xs status-update-btn" data-status="draft">
+                                                    <i class="fa fa-edit"></i> Update
+                                                </button>
+                                            @elseif($formula->status == 'checking' && Auth::user()->can('change status checking to draft'))
+                                                <button type="button" class="btn btn-warning btn-xs status-change-btn" data-from="checking" data-to="draft">
+                                                    <i class="fa fa-arrow-left"></i> Kembali ke Draft
+                                                </button>
+                                            @elseif($formula->status == 'draft')
+                                                <button type="button" class="btn btn-default btn-xs" disabled>
+                                                    <i class="fa fa-lock"></i> Locked
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="status-step {{ $formula->status == 'checking' ? 'active' : ($formula->status == 'release' ? 'completed' : '') }}">
+                                        <span class="badge {{ $formula->status == 'checking' ? 'badge-warning' : ($formula->status == 'release' ? 'badge-success' : 'badge-default') }}">
+                                            {{ $formula->status == 'checking' ? '2' : ($formula->status == 'release' ? '✓' : '2') }}
+                                        </span> 
+                                        Checking
+                                        <div class="status-button-container">
+                                            @if($formula->status == 'checking' && Auth::user()->can('edit formulas checking'))
+                                                <button type="button" class="btn btn-warning btn-xs status-update-btn" data-status="checking">
+                                                    <i class="fa fa-edit"></i> Update
+                                                </button>
+                                            @elseif($formula->status == 'draft' && Auth::user()->can('change status draft to checking'))
+                                                <button type="button" class="btn btn-success btn-xs status-change-btn" data-from="draft" data-to="checking">
+                                                    <i class="fa fa-arrow-right"></i> Lanjut
+                                                </button>
+                                            @elseif($formula->status == 'checking')
+                                                <button type="button" class="btn btn-default btn-xs" disabled>
+                                                    <i class="fa fa-lock"></i> Locked
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="status-step {{ $formula->status == 'release' ? 'completed' : '' }}">
+                                        <span class="badge {{ $formula->status == 'release' ? 'badge-success' : 'badge-default' }}">
+                                            {{ $formula->status == 'release' ? '✓' : '3' }}
+                                        </span> 
+                                        Release
+                                        <div class="status-button-container">
+                                            @if($formula->status == 'release')
+                                                <div class="alert alert-success text-center" style="margin: 5px 0; padding: 5px;">
+                                                    <i class="fa fa-check-circle"></i> Released
+                                                </div>
+                                            @elseif($formula->status == 'checking' && Auth::user()->can('change status checking to release'))
+                                                <button type="button" class="btn btn-success btn-xs status-change-btn" data-from="checking" data-to="release">
+                                                    <i class="fa fa-rocket"></i> Release
+                                                </button>
+                                            @else
+                                                <button type="button" class="btn btn-default btn-xs" disabled>
+                                                    <i class="fa fa-lock"></i> Locked
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 
-                <!-- Add Ingredient Form -->
+                <div class="row">
+                    <div class="col-md-12">
+                        <h4><i class="fa fa-flask"></i> Komposisi Bahan</h4>
+                    </div>
+                </div>
+                
                 <div class="panel panel-success">
                     <div class="panel-heading">
                         <h4 class="panel-title">
@@ -285,7 +230,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Fase <span class="text-danger">*</span></label>
-                                        <select name="phase" class="form-control select2" required id="phase-select">
+                                        <select name="phase" class="form-control select2" required>
                                             <option value="">Pilih Fase</option>
                                             @foreach(range('A', 'Z') as $phase)
                                                 <option value="{{ $phase }}">Fase {{ $phase }}</option>
@@ -296,7 +241,7 @@
                                 <div class="col-md-3">
                                     <div class="form-group">
                                         <label>Bahan Baku <span class="text-danger">*</span></label>
-                                        <select name="ingredient_master_id" class="form-control select2" required id="ingredient-select">
+                                        <select name="ingredient_master_id" class="form-control select2" required>
                                             <option value="">Pilih Bahan Baku</option>
                                             @foreach($ingredients as $ingredient)
                                                 <option value="{{ $ingredient->id }}">{{ $ingredient->name }}</option>
@@ -307,7 +252,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Supplier</label>
-                                        <select name="supplier_id" class="form-control select2" id="supplier-select">
+                                        <select name="supplier_id" class="form-control select2">
                                             <option value="">Pilih Supplier</option>
                                         </select>
                                     </div>
@@ -315,7 +260,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Fungsi</label>
-                                        <select name="function_id" class="form-control select2" id="function-select">
+                                        <select name="function_id" class="form-control select2">
                                             <option value="">Pilih Fungsi</option>
                                             @foreach($functions as $function)
                                                 <option value="{{ $function->id }}">{{ $function->function_name }}</option>
@@ -326,7 +271,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Persentase (%) <span class="text-danger">*</span></label>
-                                        <input type="number" name="percentage" class="form-control" step="0.001" min="0.001" max="100" required id="percentage-input">
+                                        <input type="number" name="percentage" class="form-control" step="0.001" min="0.001" max="100" required>
                                     </div>
                                 </div>
                                 <div class="col-md-1">
@@ -341,12 +286,6 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Jumlah Ditimbang ({{ $formula->unit }})</label>
-                                        <input type="number" name="quantity_weighted" class="form-control" step="0.001" readonly id="quantity-display">
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
                                         <label>Catatan Perubahan</label>
                                         <input type="text" name="note_change" class="form-control" placeholder="Catatan untuk penambahan/pergantian bahan ini...">
                                     </div>
@@ -356,89 +295,55 @@
                     </div>
                 </div>
                 
-                <!-- Existing Ingredients -->
-                <div class="panel panel-info">
-                    <div class="panel-heading">
-                        <h4 class="panel-title">Komposisi Saat Ini</h4>
-                    </div>
-                    <div class="panel-body">
-                        <div id="ingredients-list">
-                            @if($formula->details->count() > 0)
-                                @php
-                                    $phases = $formula->details->groupBy('phase');
-                                @endphp
-                                
-                                @foreach($phases as $phase => $details)
-                                    <h5 class="text-info"><i class="fa fa-circle"></i> Fase {{ $phase }}</h5>
-                                    <div class="table-responsive">
-                                        <table class="table table-striped table-bordered">
-                                            <thead>
-                                                <tr>
-                                                    <th width="5%">No</th>
-                                                    <th width="20%">Bahan Baku</th>
-                                                    <th width="15%">Supplier</th>
-                                                    <th width="10%">Fungsi</th>
-                                                    <th width="8%">% </th>
-                                                    <th width="12%">Jumlah ({{ $formula->unit }})</th>
-                                                    <th width="10%">Waktu Input</th>
-                                                    <th width="15%">Catatan</th>
-                                                    <th width="5%">Action</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach($details as $index => $detail)
-                                                    <tr id="ingredient-row-{{ $detail->id }}">
-                                                        <td>{{ $index + 1 }}</td>
-                                                        <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
-                                                        <td>{{ $detail->supplier ? $detail->supplier->prefix . ' ' . $detail->supplier->supplier_name : '-' }}</td>
-                                                        <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                                        <td class="text-right">{{ $detail->percentage }}</td>
-                                                        <td class="text-right">{{ $detail->quantity_weighted }}</td>
-                                                        <td>{{ $detail->logged_at->format('H:i:s') }}</td>
-                                                        <td>{{ $detail->note_change ?? '-' }}</td>
-                                                        <td>
-                                                            <button type="button" class="btn btn-danger btn-xs delete-ingredient" data-id="{{ $detail->id }}">
-                                                                <i class="fa fa-trash"></i>
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                            <tfoot>
-                                                <tr class="bg-light">
-                                                    <th colspan="4">Subtotal Fase {{ $phase }}</th>
-                                                    <th class="text-right">{{ $details->sum('percentage') }}%</th>
-                                                    <th class="text-right">{{ $details->sum('quantity_weighted') }}</th>
-                                                    <th colspan="3"></th>
-                                                </tr>
-                                            </tfoot>
-                                        </table>
-                                    </div>
-                                @endforeach
-                                
-                                <!-- Total Summary -->
-                                <div class="panel panel-default">
-                                    <div class="panel-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <h5><strong>Total Keseluruhan:</strong></h5>
-                                            </div>
-                                            <div class="col-md-3 text-right">
-                                                <h5><strong id="grand-total-percentage">{{ $formula->total_percentage }}%</strong></h5>
-                                            </div>
-                                            <div class="col-md-3 text-right">
-                                                <h5><strong id="grand-total-quantity">{{ $formula->details->sum('quantity_weighted') }} {{ $formula->unit }}</strong></h5>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @else
-                                <div class="alert alert-warning">
-                                    <i class="fa fa-exclamation-triangle"></i> Belum ada komposisi bahan yang ditambahkan. Gunakan form di atas untuk menambahkan bahan.
-                                </div>
-                            @endif
-                        </div>
-                    </div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered" id="ingredients-table">
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Fase</th>
+                                <th>Bahan Baku</th>
+                                <th>Supplier</th>
+                                <th>Fungsi</th>
+                                <th>%</th>
+                                <th>Jumlah</th>
+                                <th>Catatan</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ingredients-tbody">
+                            @forelse($formula->details->sortBy('phase') as $index => $detail)
+                                <tr id="ingredient-row-{{ $detail->id }}">
+                                    <td>{{ $index + 1 }}</td>
+                                    <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
+                                    <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
+                                    <td>{{ $detail->supplier ? $detail->supplier->prefix . ' ' . $detail->supplier->supplier_name : '-' }}</td>
+                                    <td>{{ $detail->function->function_name ?? '-' }}</td>
+                                    <td class="text-right">{{ rtrim(rtrim($detail->percentage, '0'), '.') }}%</td>
+                                    <td class="text-right">{{ rtrim(rtrim($detail->quantity_weighted, '0'), '.') }} {{ $formula->unit }}</td>
+                                    <td>{{ $detail->note_change ?? '-' }}</td>
+                                    <td>
+                                        <button type="button" class="btn btn-danger btn-xs delete-ingredient" data-id="{{ $detail->id }}">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr id="no-ingredients-row">
+                                    <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                        @if($formula->details->count() > 0)
+                        <tfoot id="ingredients-footer">
+                            <tr class="bg-light">
+                                <th colspan="5">Total</th>
+                                <th class="text-right" id="total-percentage">{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</th>
+                                <th class="text-right" id="total-quantity">{{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}</th>
+                                <th colspan="2"></th>
+                            </tr>
+                        </tfoot>
+                        @endif
+                    </table>
                 </div>
             </div>
         </div>
@@ -449,107 +354,137 @@
 @push('scripts')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <style>
+.status-container-center {
+    background: #f8f9fa;
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 15px auto;
+    max-width: 700px;
+}
+
+.formula-info-header {
+    margin-bottom: 20px;
+    padding: 20px;
+    background: #f9f9f9;
+    border-radius: 8px;
+    border: 1px solid #e9ecef;
+}
+
+.formula-info-header h4 {
+    margin-bottom: 15px;
+    color: #495057;
+}
+
+.status-progress {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 15px;
+    position: relative;
+}
+
+.status-progress::before {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 60px;
+    right: 60px;
+    height: 2px;
+    background: #dee2e6;
+    z-index: 1;
+}
+
+.status-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+    background: #f8f9fa;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 120px;
+}
+
+.status-step.active {
+    color: #007bff;
+}
+
+.status-step.completed {
+    color: #28a745;
+}
+
+.status-step .badge {
+    margin-bottom: 5px;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+.status-button-container {
+    margin-top: 8px;
+    min-height: 25px;
+}
+
+.status-update-btn, .status-change-btn {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+.status-update-btn:hover, .status-change-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.swal2-popup.swal2-success-bg {
+    background-color: #d4edda !important;
+    border: 1px solid #c3e6cb !important;
+}
+
+.swal2-popup.swal2-success-bg .swal2-title {
+    color: #155724 !important;
+}
+
+.swal2-popup.swal2-success-bg .swal2-content {
+    color: #155724 !important;
+}
+
+.select2-container {
+    width: 100% !important;
+}
+
 .select2-container--default .select2-selection--single {
+    height: 34px !important;
     border: 1px solid #ddd !important;
-    border-radius: 4px !important;
-    min-height: 34px !important;
 }
 
 .select2-container--default .select2-selection--single .select2-selection__rendered {
     line-height: 32px !important;
-    padding-left: 12px !important;
 }
 
 .select2-container--default .select2-selection--single .select2-selection__arrow {
     height: 32px !important;
 }
 
-.select2-container--default.select2-container--focus .select2-selection--single {
-    border-color: #66afe9 !important;
-    outline: 0 !important;
-    box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102, 175, 233, .6) !important;
-}
-
-/* Status Workflow Styling */
-.status-workflow-container {
-    background: #f8f9fa;
-    border: 2px solid #e9ecef;
-    border-radius: 8px;
-    padding: 15px;
-    margin-top: 5px;
-}
-
-.status-current-badge {
-    text-align: center;
-    margin-bottom: 15px;
-}
-
-.badge-lg {
-    font-size: 14px;
-    padding: 8px 16px;
-    border-radius: 6px;
-}
-
-.status-next-actions {
-    margin-top: 10px;
-}
-
-.radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.radio-option {
-    display: flex;
-    align-items: center;
-    padding: 10px 12px;
-    background: #fff;
-    border: 2px solid #e9ecef;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    margin-bottom: 0;
-    font-weight: normal;
-}
-
-.radio-option:hover {
-    border-color: #007bff;
-    background: #f8f9ff;
-}
-
-.radio-option input[type="radio"] {
-    margin-right: 10px;
-    margin-top: 0;
-}
-
-.radio-option input[type="radio"]:checked + .radio-label {
-    color: #007bff;
-    font-weight: 600;
-}
-
-.radio-option:has(input[type="radio"]:checked) {
-    border-color: #007bff;
-    background: #f8f9ff;
-}
-
-.radio-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-}
-
-.radio-label i {
-    font-size: 16px;
-}
-
-/* Status specific colors */
-.status-workflow-container .alert {
-    margin-bottom: 0;
-    margin-top: 10px;
+#loading-indicator {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+    min-width: 250px;
+    background: #17a2b8;
+    border: none;
+    color: white;
+    border-radius: 5px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
 }
 </style>
 
@@ -559,84 +494,91 @@ $(document).ready(function() {
         width: '100%'
     });
 
-    // Status change confirmation
-    $('input[name="status"]').on('change', function() {
-        const selectedStatus = $(this).val();
-        const currentStatus = '{{ $formula->status }}';
-        
-        if (selectedStatus === 'release' && currentStatus !== 'release') {
-            Swal.fire({
-                title: 'Konfirmasi Release Formula',
-                text: 'Setelah status diubah ke Release, formula tidak dapat diedit lagi. Apakah Anda yakin?',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#28a745',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, Release Formula',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (!result.isConfirmed) {
-                    // Reset ke status sebelumnya
-                    $('input[name="status"][value="' + currentStatus + '"]').prop('checked', true);
-                }
-            });
+    let saveTimeout;
+    let ingredientCounter = {{ $formula->details->count() }};
+    let isAutoSaving = false;
+    let pendingChanges = {};
+    
+    function showSaveIndicator() {
+        if (!isAutoSaving) {
+            isAutoSaving = true;
+            $('#loading-indicator').show();
         }
-    });
-
-    // Form submission confirmation for status change
-    $('#formula-header-form').on('submit', function(e) {
-        const selectedStatus = $('input[name="status"]:checked').val();
-        const currentStatus = '{{ $formula->status }}';
+    }
+    
+    function hideSaveIndicator() {
+        isAutoSaving = false;
+        $('#loading-indicator').hide();
+    }
+    
+    function autoSave(field, value) {
+        // Don't auto-save if value is empty or undefined
+        if (!value || value === '') {
+            return;
+        }
         
-        if (selectedStatus === 'release' && currentStatus !== 'release') {
-            e.preventDefault();
+        clearTimeout(saveTimeout);
+        pendingChanges[field] = value;
+        
+        saveTimeout = setTimeout(function() {
+            $('#loading-indicator').show();
             
-            Swal.fire({
-                title: 'Konfirmasi Final Release',
-                html: '<p><strong>Perhatian!</strong> Anda akan mengubah status formula ke <span class="badge badge-success">RELEASE</span></p>' +
-                      '<p>Setelah dirilis, formula tidak dapat diedit lagi dan menjadi final.</p>' +
-                      '<p>Pastikan semua data sudah benar sebelum melanjutkan.</p>',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#28a745',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, Release Formula',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    // Submit form
-                    this.submit();
+            const formData = {
+                [field]: value,
+                _token: '{{ csrf_token() }}',
+                _method: 'PUT'
+            };
+
+            $.ajax({
+                url: "{{ route('formulas.update', $formula->id) }}",
+                method: 'POST',
+                data: formData,
+                dataType: 'json',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                success: function(response) {
+                    $('#loading-indicator').hide();
+                    delete pendingChanges[field];
+                    console.log('Auto-save success:', field, value);
+                },
+                error: function(xhr, status, error) {
+                    $('#loading-indicator').hide();
+                    console.log('Auto-save error:', xhr.status, xhr.responseText);
+                    
+                    // Only show error alert for actual errors, not validation issues
+                    if (xhr.status !== 422) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: 'Terjadi kesalahan saat menyimpan. Silakan refresh halaman, data Anda aman.',
+                            confirmButtonText: 'OK'
+                        });
+                    }
                 }
             });
-        }
-    });
-
-    // Add new phase functionality
-    $('#add-new-phase-btn').on('click', function() {
-        Swal.fire({
-            title: 'Tambah Fase Baru',
-            text: 'Semua fase A-Z sudah tersedia di dropdown. Silakan pilih fase yang diinginkan.',
-            icon: 'info',
-            confirmButtonText: 'OK'
-        });
-    });
-
-    // Calculate quantity when percentage changes
-    $('#percentage-input, #netto-input').on('input', function() {
-        calculateQuantity();
-    });
-
-    function calculateQuantity() {
-        const percentage = parseFloat($('#percentage-input').val()) || 0;
-        const netto = parseFloat($('#netto-input').val()) || 0;
-        const quantity = (percentage / 100) * netto;
-        $('#quantity-display').val(quantity.toFixed(3));
+        }, 3000);
     }
 
-    // Load suppliers when ingredient is selected
-    $('#ingredient-select').on('change', function() {
+    $('.auto-save').on('input change', function() {
+        const field = $(this).data('field');
+        const value = $(this).val();
+        if (field && value !== undefined && value !== '') {
+            autoSave(field, value);
+        }
+    });
+
+    $('.select2').on('change', function() {
+        const field = $(this).data('field');
+        const value = $(this).val();
+        if (field && value !== undefined && value !== '') {
+            autoSave(field, value);
+        }
+    });
+
+    $('select[name="ingredient_master_id"]').on('change', function() {
         const ingredientId = $(this).val();
-        const supplierSelect = $('#supplier-select');
+        const supplierSelect = $('select[name="supplier_id"]');
         
         supplierSelect.empty().append('<option value="">Pilih Supplier</option>');
         
@@ -649,15 +591,12 @@ $(document).ready(function() {
                         const fullName = supplier.prefix ? supplier.prefix + ' ' + supplier.supplier_name : supplier.supplier_name;
                         supplierSelect.append('<option value="' + supplier.id + '">' + fullName + '</option>');
                     });
-                },
-                error: function(xhr) {
-                    console.log('Error loading suppliers:', xhr.responseText);
+                    supplierSelect.select2();
                 }
             });
         }
     });
 
-    // Add ingredient
     $('#add-ingredient-form').on('submit', function(e) {
         e.preventDefault();
         
@@ -672,36 +611,151 @@ $(document).ready(function() {
             _token: '{{ csrf_token() }}'
         };
 
+        Swal.fire({
+            position: 'bottom-end',
+            icon: 'info',
+            title: 'Menambahkan bahan...',
+            showConfirmButton: false,
+            toast: true,
+            timer: 500
+        });
+
         $.ajax({
             url: "{{ route('formula-details.store') }}",
             method: 'POST',
             data: formData,
             success: function(response) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil!',
-                    text: 'Bahan berhasil ditambahkan',
-                    timer: 1500
-                });
+                $('#no-ingredients-row').remove();
                 
-                // Reset form
+                ingredientCounter++;
+                const newRow = `
+                    <tr id="ingredient-row-${response.detail.id}">
+                        <td>${ingredientCounter}</td>
+                        <td><span class="badge badge-info">${response.detail.phase}</span></td>
+                        <td>${response.detail.ingredient_master?.name || '-'}</td>
+                        <td>${response.detail.supplier ? (response.detail.supplier.prefix + ' ' + response.detail.supplier.supplier_name) : '-'}</td>
+                        <td>${response.detail.function?.function_name || '-'}</td>
+                        <td class="text-right">${parseFloat(response.detail.percentage).toString().replace(/\.?0+$/, '')}%</td>
+                        <td class="text-right">${parseFloat(response.detail.quantity_weighted).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}</td>
+                        <td>${response.detail.note_change || '-'}</td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-xs delete-ingredient" data-id="${response.detail.id}">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                
+                $('#ingredients-tbody').append(newRow);
+                
+                if ($('#ingredients-footer').length === 0) {
+                    $('#ingredients-table').append(`
+                        <tfoot id="ingredients-footer">
+                            <tr class="bg-light">
+                                <th colspan="5">Total</th>
+                                <th class="text-right" id="total-percentage">${parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '')}%</th>
+                                <th class="text-right" id="total-quantity">${parseFloat(response.netto).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}</th>
+                                <th colspan="2"></th>
+                            </tr>
+                        </tfoot>
+                    `);
+                } else {
+                    $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
+                    $('#total-quantity').text(parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
+                }
+                
                 $('#add-ingredient-form')[0].reset();
                 $('.select2').val(null).trigger('change');
-                
-                // Reload ingredients list
-                location.reload();
             },
             error: function(xhr) {
                 Swal.fire({
                     icon: 'error',
-                    title: 'Error',
-                    text: xhr.responseJSON?.message || 'Gagal menambahkan bahan'
+                    title: 'Error!',
+                    text: xhr.responseJSON?.message || 'Gagal menambahkan bahan',
+                    confirmButtonText: 'OK'
                 });
             }
         });
     });
 
-    // Delete ingredient
+    $('.status-change-btn').on('click', function() {
+        const fromStatus = $(this).data('from');
+        const toStatus = $(this).data('to');
+        
+        let confirmText = '';
+        let confirmColor = '#28a745';
+        
+        if (fromStatus === 'draft' && toStatus === 'checking') {
+            confirmText = 'Apakah Anda yakin ingin mengubah status dari Draft ke Checking?';
+        } else if (fromStatus === 'checking' && toStatus === 'release') {
+            confirmText = 'Apakah Anda yakin ingin merelease formula ini? Formula yang sudah release tidak dapat diubah lagi.';
+            confirmColor = '#dc3545';
+        } else if (fromStatus === 'checking' && toStatus === 'draft') {
+            confirmText = 'Apakah Anda yakin ingin mengembalikan status dari Checking ke Draft?';
+            confirmColor = '#ffc107';
+        }
+        
+        Swal.fire({
+            title: 'Konfirmasi Perubahan Status',
+            text: confirmText,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: confirmColor,
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Ubah Status',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Show loading indicator
+                $('#loading-indicator').show();
+                
+                const formData = {
+                    status: toStatus,
+                    _token: '{{ csrf_token() }}',
+                    _method: 'PUT'
+                };
+
+                $.ajax({
+                    url: "{{ route('formulas.update', $formula->id) }}",
+                    method: 'POST',
+                    data: formData,
+                    dataType: 'json',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    success: function(response) {
+                        $('#loading-indicator').hide();
+                        
+                        // Show success message with green background
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Status Berhasil Diubah!',
+                            text: `Status berhasil diubah ke ${toStatus.charAt(0).toUpperCase() + toStatus.slice(1)}`,
+                            confirmButtonText: 'OK',
+                            timer: 2000,
+                            timerProgressBar: true,
+                            background: '#d4edda',
+                            color: '#155724'
+                        }).then(() => {
+                            // Reload page to update the status display
+                            window.location.reload();
+                        });
+                    },
+                    error: function(xhr, status, error) {
+                        $('#loading-indicator').hide();
+                        console.log('Status change error:', xhr.status, xhr.responseText);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan saat mengubah status.',
+                            confirmButtonText: 'OK'
+                        });
+                    }
+                });
+            }
+        });
+    });
+
     $(document).on('click', '.delete-ingredient', function() {
         const id = $(this).data('id');
         
@@ -719,25 +773,32 @@ $(document).ready(function() {
                 $.ajax({
                     url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', id),
                     method: 'DELETE',
-                    data: {
-                        _token: '{{ csrf_token() }}'
-                    },
+                    data: { _token: '{{ csrf_token() }}' },
                     success: function(response) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil!',
-                            text: 'Bahan berhasil dihapus',
-                            timer: 1500
-                        });
+                        $(`#ingredient-row-${id}`).remove();
                         
-                        // Remove row and reload
-                        location.reload();
+                        if ($('#ingredients-tbody tr').length === 0) {
+                            $('#ingredients-tbody').append(`
+                                <tr id="no-ingredients-row">
+                                    <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                </tr>
+                            `);
+                            $('#ingredients-footer').remove();
+                        } else {
+                            $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
+                            $('#total-quantity').text(parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
+                            
+                            $('#ingredients-tbody tr').each(function(index) {
+                                $(this).find('td:first').text(index + 1);
+                            });
+                        }
                     },
                     error: function(xhr) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus bahan'
+                            title: 'Error!',
+                            text: xhr.responseJSON?.message || 'Gagal menghapus bahan',
+                            confirmButtonText: 'OK'
                         });
                     }
                 });

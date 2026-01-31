@@ -352,7 +352,7 @@ class SampleRequestController extends Controller
         
         $request->validate([
             'status' => 'required|in:release,reject',
-            'note_rnd' => 'required|string|min:10'
+            'note_rnd' => 'nullable|string|min:10'
         ]);
 
         $sampleRequest->update([
