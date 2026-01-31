@@ -145,7 +145,7 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Satuan (UOM)</label>
+                                <label>Satuan</label>
                                 <select name="netto_uom_id" class="form-control select2">
                                     <option value="">Pilih Satuan</option>
                                     @foreach($uoms as $uom)

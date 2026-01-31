@@ -10,6 +10,7 @@ class Customer extends Model
     
     protected $fillable = [
         'nama_customer',
+        'greeting',
         'code_cust',
         'address',
         'sales_pic_id'

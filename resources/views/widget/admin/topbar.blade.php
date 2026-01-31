@@ -47,6 +47,23 @@
                         <a href="#" id="btn-fullscreen" class="waves-effect waves-light"><i
                                 class="fa fa-crosshairs"></i></a>
                     </li>
+                    <li class="dropdown hidden-xs">
+                        <a href="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="false">
+                            <i class="fa fa-globe"></i> <span class="hidden-sm">{{ strtoupper(app()->getLocale()) }}</span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li class="{{ app()->getLocale() == 'id' ? 'active' : '' }}">
+                                <a href="{{ route('language.switch', 'id') }}">
+                                    <i class="fa fa-check {{ app()->getLocale() == 'id' ? '' : 'invisible' }}"></i> Bahasa Indonesia
+                                </a>
+                            </li>
+                            <li class="{{ app()->getLocale() == 'en' ? 'active' : '' }}">
+                                <a href="{{ route('language.switch', 'en') }}">
+                                    <i class="fa fa-check {{ app()->getLocale() == 'en' ? '' : 'invisible' }}"></i> English
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
                     <li class="dropdown">
                         <a href="" class="dropdown-toggle profile waves-effect waves-light"
                             data-toggle="dropdown" aria-expanded="true"><img

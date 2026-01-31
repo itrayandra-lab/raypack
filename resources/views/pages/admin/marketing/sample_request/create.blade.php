@@ -48,9 +48,9 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Merek <span class="text-danger">*</span></label>
+                                <label>Brand <span class="text-danger">*</span></label>
                                 <select name="brand_id" class="form-control select2" required>
-                                    <option value="">Pilih Merek</option>
+                                    <option value="">Pilih Brand</option>
                                     @foreach($brands as $brand)
                                         <option value="{{ $brand->id }}" {{ old('brand_id') == $brand->id ? 'selected' : '' }}>
                                             {{ $brand->brand_name }}
@@ -120,7 +120,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Target Price (HPP per unit)</label>
-                                <input type="number" name="target_price" class="form-control" value="{{ old('target_price') }}" min="0" step="0.01">
+                                <input type="text" name="target_price" class="form-control" value="{{ old('target_price') }}" placeholder="Contoh: 11.000">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -135,7 +135,12 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Channel Distribusi</label>
-                                <input type="text" name="distribution_channel" class="form-control" value="{{ old('distribution_channel') }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll">
+                                <select name="distribution_channel" class="form-control select2">
+                                    <option value="">Pilih Channel Distribusi</option>
+                                    <option value="Online" {{ old('distribution_channel') == 'Online' ? 'selected' : '' }}>Online</option>
+                                    <option value="Offline" {{ old('distribution_channel') == 'Offline' ? 'selected' : '' }}>Offline</option>
+                                    <option value="Online & Offline" {{ old('distribution_channel') == 'Online & Offline' ? 'selected' : '' }}>Online & Offline</option>
+                                </select>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -189,7 +194,7 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Formulasi/Sediaan</label>
+                                <label>Bentuk Sediaan</label>
                                 <select name="formulation" class="form-control select2">
                                     <option value="">Pilih Formulasi</option>
                                     @foreach(form_types() as $formType)
@@ -203,8 +208,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Nilai Netto</label>
-                                <input type="number" name="netto_value" class="form-control" value="{{ old('netto_value') }}" min="0" step="0.01">
+                                <label>Netto</label>
+                                <input type="text" name="netto_value" id="netto_value" class="form-control" value="{{ old('netto_value') }}" placeholder="Contoh: 50">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -450,6 +455,48 @@ $(document).ready(function() {
         width: '100%',
         placeholder: 'Pilih satu atau lebih...',
         allowClear: true
+    });
+    
+    // Number formatting for Rupiah (target_price)
+    $('input[name="target_price"]').on('input', function() {
+        let value = $(this).val().replace(/\D/g, '');
+        if (value) {
+            $(this).val(parseInt(value).toLocaleString('id-ID'));
+        }
+    });
+    
+    // Number formatting for Netto
+    $('#netto_value').on('input', function() {
+        let value = $(this).val().replace(/\D/g, '');
+        if (value) {
+            $(this).val(parseInt(value).toLocaleString('id-ID'));
+        }
+    });
+    
+    // Proper case formatting (ucwords) - on blur
+    $('input[name="product_name"], input[name="color"], input[name="fragrance"], textarea[name="active_ingredients"]').on('blur', function() {
+        let value = $(this).val();
+        if (value) {
+            $(this).val(value.toLowerCase().replace(/\b\w/g, l => l.toUpperCase()));
+        }
+    });
+    
+    // Capitalize (ucfirst) formatting - on blur
+    $('input[name="product_application"], input[name="benchmark"], textarea[name="claim"], textarea[name="how_to_use"], textarea[name="note_marketing"]').on('blur', function() {
+        let value = $(this).val();
+        if (value) {
+            $(this).val(value.charAt(0).toUpperCase() + value.slice(1).toLowerCase());
+        }
+    });
+    
+    // Remove formatting before form submit to store raw numbers
+    $('form').on('submit', function() {
+        $('input[name="target_price"]').val(function() {
+            return $(this).val().replace(/\./g, '');
+        });
+        $('#netto_value').val(function() {
+            return $(this).val().replace(/\./g, '');
+        });
     });
     
     $('[data-target="#createPackagingModal"]').on('click', function() {

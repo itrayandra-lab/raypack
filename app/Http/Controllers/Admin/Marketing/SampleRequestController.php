@@ -130,12 +130,39 @@ class SampleRequestController extends Controller
         abort_unless(auth()->user()->can('create marketing sample requests'), 403);
 
         $page = 'Buat Sample Request';
-        $customers = Customer::all();
-        $brands = Brand::all();
-        $categories = ProductCategory::all();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
-        $uoms = Uom::all();
+        $user = Auth::user();
+        
+        // Filter customers by company via sales_pic -> employee -> company
+        $customersQuery = Customer::query();
+        if ($user->hasRole('MARKETING') && $user->company_code) {
+            $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->join('m_company', 'm_employee.company_id', '=', 'm_company.id')
+                ->where('m_company.code', $user->company_code)
+                ->select('m_customer.*');
+        }
+        $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
+        
+        // Filter brands by company via customer -> sales_pic -> employee -> company
+        $brandsQuery = Brand::query();
+        if ($user->hasRole('MARKETING') && $user->company_code) {
+            $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->join('m_company', 'm_employee.company_id', '=', 'm_company.id')
+                ->where('m_company.code', $user->company_code)
+                ->select('m_brand.*');
+        }
+        $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
+        
+        $categories = ProductCategory::orderBy('category_name', 'asc')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary')
+            ->orderBy('package_name', 'asc')
+            ->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary')
+            ->orderBy('package_name', 'asc')
+            ->get();
+        $uoms = Uom::orderBy('symbol', 'asc')->get();
         $materials = Material::all();
         
         return view('pages.admin.marketing.sample_request.create', compact(
@@ -178,6 +205,38 @@ class SampleRequestController extends Controller
         ]);
 
         $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
+        
+        // Apply proper case formatting (ucwords)
+        if (!empty($data['product_name'])) {
+            $data['product_name'] = ucwords(strtolower($data['product_name']));
+        }
+        if (!empty($data['color'])) {
+            $data['color'] = ucwords(strtolower($data['color']));
+        }
+        if (!empty($data['fragrance'])) {
+            $data['fragrance'] = ucwords(strtolower($data['fragrance']));
+        }
+        if (!empty($data['active_ingredients'])) {
+            $data['active_ingredients'] = ucwords(strtolower($data['active_ingredients']));
+        }
+        
+        // Apply capitalize (ucfirst) formatting
+        if (!empty($data['product_application'])) {
+            $data['product_application'] = ucfirst(strtolower($data['product_application']));
+        }
+        if (!empty($data['benchmark'])) {
+            $data['benchmark'] = ucfirst(strtolower($data['benchmark']));
+        }
+        if (!empty($data['claim'])) {
+            $data['claim'] = ucfirst($data['claim']);
+        }
+        if (!empty($data['how_to_use'])) {
+            $data['how_to_use'] = ucfirst($data['how_to_use']);
+        }
+        if (!empty($data['note_marketing'])) {
+            $data['note_marketing'] = ucfirst($data['note_marketing']);
+        }
+        
         $data['no_request'] = SampleRequest::generateRequestNumber();
         $data['created_by'] = $user->id;
         $data['status'] = 'new';

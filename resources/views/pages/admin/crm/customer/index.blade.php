@@ -31,14 +31,13 @@
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
-            <h4><i class="fa fa-info-circle"></i> Informasi Customer</h4>
-            <p><strong>Customer</strong> adalah klien atau perusahaan yang menggunakan jasa maklon dari perusahaan. 
-            Data customer mencakup informasi penting untuk proses bisnis:</p>
+            <h4><i class="fa fa-info-circle"></i> {{ __('page.page_header') }}</h4>
+            <p>{{ __('page.page_description') }}</p>
             <ul class="mb-0">
-                <li><strong>Nama Customer</strong> - Identitas perusahaan klien</li>
-                <li><strong>Kode Customer</strong> - Kode unik untuk identifikasi dalam sistem</li>
-                <li><strong>Alamat</strong> - Lokasi perusahaan untuk pengiriman dan korespondensi</li>
-                <li><strong>Sales PIC</strong> - Sales person yang bertanggung jawab menangani customer</li>
+                <li><strong>{{ __('page.name') }}</strong> - {{ __('page.info_name') }}</li>
+                <li><strong>{{ __('page.code') }}</strong> - {{ __('page.info_code') }}</li>
+                <li><strong>{{ __('page.address') }}</strong> - {{ __('page.info_address') }}</li>
+                <li><strong>{{ __('page.sales_pic') }}</strong> - {{ __('page.info_sales_pic') }}</li>
             </ul>
         </div>
         
@@ -52,9 +51,9 @@
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Filter Perusahaan:</label>
+                                <label>{{ __('page.filter_company') }}</label>
                                 <select class="form-control" id="company-filter">
-                                    <option value="">Semua Perusahaan</option>
+                                    <option value="">{{ __('page.filter_all_companies') }}</option>
                                     @foreach($companies as $company)
                                         <option value="{{ $company->id }}">{{ $company->name }} ({{ $company->code }})</option>
                                     @endforeach
@@ -66,17 +65,17 @@
                     
                     @can('create customers')
                     <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#customerModal">
-                        <i class="fa fa-plus"></i> <span>Tambah Data</span>
+                        <i class="fa fa-plus"></i> <span>{{ __('page.btn_add') }}</span>
                     </button>
                     @endcan
                     @can('create customers')
                     <div class="btn-group">
                         <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown">
-                            <i class="fa fa-download"></i> Import Data <span class="caret"></span>
+                            <i class="fa fa-download"></i> {{ __('page.btn_import') }} <span class="caret"></span>
                         </button>
                         <ul class="dropdown-menu">
-                            <li><a href="javascript:void(0)" id="download-template-btn"><i class="fa fa-file-excel-o"></i> Download Template</a></li>
-                            <li><a href="javascript:void(0)" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload"></i> Import Excel</a></li>
+                            <li><a href="javascript:void(0)" id="download-template-btn"><i class="fa fa-file-excel-o"></i> {{ __('page.btn_download_template') }}</a></li>
+                            <li><a href="javascript:void(0)" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload"></i> {{ __('page.btn_import_excel') }}</a></li>
                         </ul>
                     </div>
                     @endcan
@@ -85,15 +84,13 @@
                 <table id="datatable" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
-                            <th>No</th>
-                            <th>Nama Customer</th>
-                            <th>Kode</th>
-                            <th>Alamat</th>
-                            <th>Sales PIC</th>
-                            <th>Perusahaan</th>
-                            <th>Divisi</th>
+                            <th>{{ __('page.th_no') }}</th>
+                            <th>{{ __('page.th_customer_name') }}</th>
+                            <th>{{ __('page.th_code') }}</th>
+                            <th>{{ __('page.th_address') }}</th>
+                            <th>{{ __('page.th_sales_pic') }}</th>
                             @canany(['edit customers', 'delete customers'])
-                            <th>Action</th>
+                            <th>{{ __('page.th_action') }}</th>
                             @endcanany
                         </tr>
                     </thead>
@@ -109,7 +106,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h4 class="modal-title" id="customerModalLabel">Tambah Customer</h4>
+                <h4 class="modal-title" id="customerModalLabel">{{ __('page.title_add') }}</h4>
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
             <form id="customerForm" action="{{ route('customers.store') }}" method="POST">
@@ -117,23 +114,38 @@
                 <input type="hidden" id="customer_id" name="customer_id">
                 <input type="hidden" id="method" name="_method" value="POST">
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label>Nama Customer <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="nama_customer" name="nama_customer" placeholder="Masukkan nama customer" required>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>{{ __('page.greeting') }}</label>
+                                <select class="form-control" id="greeting" name="greeting">
+                                    <option value="">{{ __('page.choose') }}</option>
+                                    @foreach($greetings as $greet)
+                                        <option value="{{ $greet }}">{{ $greet }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-9">
+                            <div class="form-group">
+                                <label>{{ __('page.name') }} <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="nama_customer" name="nama_customer" placeholder="{{ __('page.placeholder_name') }}" required>
+                            </div>
+                        </div>
                     </div>
                     
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Kode Customer <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="code_cust" name="code_cust" placeholder="Masukkan kode customer" required>
+                                <label>{{ __('page.code') }} <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="code_cust" name="code_cust" placeholder="{{ __('page.placeholder_code') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Sales PIC <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
                                 <select class="form-control" id="sales_pic_id" name="sales_pic_id" required>
-                                    <option value="">Pilih Sales PIC</option>
+                                    <option value="">{{ __('page.choose_sales') }}</option>
                                     @foreach($users as $user)
                                         <option value="{{ $user->id }}">
                                             {{ $user->name }}
@@ -151,14 +163,14 @@
                     </div>
                     
                     <div class="form-group">
-                        <label>Alamat <span class="text-danger">*</span></label>
-                        <textarea class="form-control" id="address" name="address" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
+                        <label>{{ __('page.address') }} <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="address" name="address" rows="3" placeholder="{{ __('page.placeholder_address') }}" required></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{{ __('page.btn_cancel') }}</button>
                     <button type="submit" class="btn btn-primary" id="submit-btn">
-                        <i class="fa fa-save"></i> Simpan
+                        <i class="fa fa-save"></i> {{ __('page.btn_save') }}
                     </button>
                 </div>
             </form>
@@ -212,6 +224,20 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
+    // Auto format for Customer Code (Uppercase)
+    $('#code_cust').on('input', function() {
+        this.value = this.value.toUpperCase();
+    });
+
+    // Auto format for Customer Name (Proper Case)
+    $('#nama_customer').on('input', function() {
+        let words = this.value.toLowerCase().split(' ');
+        for (let i = 0; i < words.length; i++) {
+            words[i] = words[i].charAt(0).toUpperCase() + words[i].slice(1);
+        }
+        this.value = words.join(' ');
+    });
+
     @can('view customers')
     const table = $('#datatable').DataTable({
         processing: true,
@@ -235,13 +261,26 @@ $(document).ready(function() {
             { data: 'nama_customer', name: 'nama_customer' },
             { data: 'code_cust', name: 'code_cust' },
             { data: 'address', name: 'address' },
-            { data: 'sales_pic_name', name: 'sales_pic_name' },
-            { data: 'company_info', name: 'company_info', orderable: false },
-            { data: 'division_info', name: 'division_info', orderable: false }
+            { data: 'sales_pic_name', name: 'sales_pic_name' }
             @canany(['edit customers', 'delete customers'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
-        ]
+        ],
+        language: {
+            search: "{{ __('page.dt_search') }}",
+            lengthMenu: "{{ __('page.dt_show') }} _MENU_ {{ __('page.dt_entries') }}",
+            info: "{{ __('page.dt_showing') }} _START_-_END_ {{ __('page.dt_of') }} _TOTAL_ {{ __('page.dt_entries_total') }}",
+            infoEmpty: "{{ __('page.dt_showing') }} 0-0 {{ __('page.dt_of') }} 0 {{ __('page.dt_entries_total') }}",
+            infoFiltered: "(filtered from _MAX_ total entries)",
+            zeroRecords: "{{ __('page.dt_no_data') }}",
+            emptyTable: "{{ __('page.dt_no_data') }}",
+            paginate: {
+                previous: "{{ __('page.dt_previous') }}",
+                next: "{{ __('page.dt_next') }}"
+            },
+            processing: "{{ __('page.dt_processing') }}",
+            loadingRecords: "{{ __('page.dt_loading') }}"
+        }
     });
 
     $('#company-filter').on('change', function() {
@@ -270,7 +309,7 @@ $(document).ready(function() {
                 $('#customerForm')[0].reset();
                 $('#customer_id').val('');
                 $('#method').val('POST');
-                $('#customerModalLabel').text('Tambah Customer');
+                $('#customerModalLabel').text("{{ __('page.title_add') }}");
                 table.ajax.reload();
                 Swal.fire({
                     icon: 'success',
@@ -305,7 +344,7 @@ $(document).ready(function() {
         $('#customerForm')[0].reset();
         $('#customer_id').val('');
         $('#method').val('POST');
-        $('#customerModalLabel').text('Tambah Customer');
+        $('#customerModalLabel').text("{{ __('page.title_add') }}");
     });
     @endcan
 
@@ -316,14 +355,16 @@ $(document).ready(function() {
         const code_cust = $(this).data('code_cust');
         const address = $(this).data('address');
         const sales_pic_id = $(this).data('sales_pic_id');
+        const greeting = $(this).data('greeting');
         
         $('#customer_id').val(id);
         $('#nama_customer').val(nama_customer);
         $('#code_cust').val(code_cust);
         $('#address').val(address);
         $('#sales_pic_id').val(sales_pic_id);
+        $('#greeting').val(greeting);
         $('#method').val('PUT');
-        $('#customerModalLabel').text('Edit Customer');
+        $('#customerModalLabel').text("{{ __('page.title_edit') }}");
         
         $('#customerModal').modal('show');
     });

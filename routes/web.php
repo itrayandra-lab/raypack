@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\LanguageController;
 
 # Master Data Controllers
 use App\Http\Controllers\Admin\MasterData\CompanyController;
@@ -53,6 +54,9 @@ use App\Http\Controllers\Admin\LogisticsLab\UomController;
 
 Route::get('/', [LoginController::class, 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class, 'pending']);
+
+// Language Switcher
+Route::get('/language/{locale}', [LanguageController::class, 'switch'])->name('language.switch');
 
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {

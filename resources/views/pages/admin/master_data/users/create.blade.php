@@ -116,7 +116,14 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Password <span class="text-danger">*</span></label>
-                                <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
+                                <div class="input-group">
+                                    <input type="password" name="password" id="password" class="form-control" placeholder="Masukkan password" required>
+                                    <span class="input-group-btn">
+                                        <button class="btn btn-default toggle-password" type="button" data-target="#password">
+                                            <i class="fa fa-eye"></i>
+                                        </button>
+                                    </span>
+                                </div>
                                 @error('password')
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
@@ -125,7 +132,14 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Konfirmasi Password <span class="text-danger">*</span></label>
-                                <input type="password" name="password_confirmation" class="form-control" placeholder="Konfirmasi password" required>
+                                <div class="input-group">
+                                    <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" placeholder="Konfirmasi password" required>
+                                    <span class="input-group-btn">
+                                        <button class="btn btn-default toggle-password" type="button" data-target="#password_confirmation">
+                                            <i class="fa fa-eye"></i>
+                                        </button>
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -189,6 +203,19 @@ $(document).ready(function() {
         $('#employee_id').trigger('change');
     @endif
     @endcan
+
+    $('.toggle-password').click(function() {
+        const target = $($(this).data('target'));
+        const icon = $(this).find('i');
+        
+        if (target.attr('type') === 'password') {
+            target.attr('type', 'text');
+            icon.removeClass('fa-eye').addClass('fa-eye-slash');
+        } else {
+            target.attr('type', 'password');
+            icon.removeClass('fa-eye-slash').addClass('fa-eye');
+        }
+    });
 });
 </script>
 @endpush

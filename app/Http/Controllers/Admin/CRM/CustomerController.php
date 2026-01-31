@@ -72,7 +72,8 @@ class CustomerController extends Controller
                                 data-nama_customer="'.$row->nama_customer.'" 
                                 data-code_cust="'.$row->code_cust.'" 
                                 data-address="'.$row->address.'" 
-                                data-sales_pic_id="'.$row->sales_pic_id.'">
+                                data-sales_pic_id="'.$row->sales_pic_id.'"
+                                data-greeting="'.$row->greeting.'">
                                 <i class="fa fa-edit"></i>
                             </button>';
                     }
@@ -103,28 +104,44 @@ class CustomerController extends Controller
         $page = 'Customer';
         $user = auth()->user();
         
-        $users = User::with(['employee.company', 'employee.division'])
-            ->whereHas('employee.company')
-            ->get();
+        $usersQuery = User::with(['employee.company', 'employee.division'])
+            ->whereHas('employee.company');
+
+        if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            if ($user->employee && $user->employee->company_id) {
+                $usersQuery->whereHas('employee', function($q) use ($user) {
+                    $q->where('company_id', $user->employee->company_id);
+                });
+            }
+        }
+
+        $users = $usersQuery->get();
 
         $companies = [];
         if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
             $companies = \App\Models\Company::all();
         }
+
+        $greetings = \greeting_prefixes();
         
-        return view('pages.admin.crm.customer.index', compact('page', 'users', 'companies'));
+        return view('pages.admin.crm.customer.index', compact('page', 'users', 'companies', 'greetings'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'nama_customer' => 'required|string|max:255',
+            'greeting' => 'nullable|string|max:20',
             'code_cust' => 'required|string|max:255|unique:m_customer,code_cust',
             'address' => 'required|string',
             'sales_pic_id' => 'required|exists:users,id'
         ]);
 
-        Customer::create($request->all());
+        $data = $request->all();
+        $data['nama_customer'] = ucwords(strtolower($data['nama_customer']));
+        $data['code_cust'] = strtoupper($data['code_cust']);
+
+        Customer::create($data);
 
         return response()->json(['message' => 'Customer berhasil ditambahkan']);
     }
@@ -133,12 +150,17 @@ class CustomerController extends Controller
     {
         $request->validate([
             'nama_customer' => 'required|string|max:255',
+            'greeting' => 'nullable|string|max:20',
             'code_cust' => 'required|string|max:255|unique:m_customer,code_cust,' . $customer->id,
             'address' => 'required|string',
             'sales_pic_id' => 'required|exists:users,id'
         ]);
 
-        $customer->update($request->all());
+        $data = $request->all();
+        $data['nama_customer'] = ucwords(strtolower($data['nama_customer']));
+        $data['code_cust'] = strtoupper($data['code_cust']);
+
+        $customer->update($data);
 
         return response()->json(['message' => 'Customer berhasil diperbarui']);
     }
