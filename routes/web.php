@@ -189,7 +189,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/status-counts', [MarketingSampleRequestController::class, 'getStatusCounts'])->name('status-counts');
         Route::get('/create', [MarketingSampleRequestController::class, 'create'])->name('create');
         Route::post('/store-packaging', [MarketingSampleRequestController::class, 'storePackaging'])->name('store-packaging');
-        Route::get('/{id}', [MarketingSampleRequestController::class, 'show'])->name('show');
+        Route::get('/show/{id}', [MarketingSampleRequestController::class, 'show'])->name('show');
         Route::post('/', [MarketingSampleRequestController::class, 'store'])->name('store');
         Route::get('/{id}/edit', [MarketingSampleRequestController::class, 'edit'])->name('edit');
         Route::put('/{id}', [MarketingSampleRequestController::class, 'update'])->name('update');

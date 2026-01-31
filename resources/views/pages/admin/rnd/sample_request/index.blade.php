@@ -127,7 +127,7 @@
                 <div class="panel-action" style="margin-bottom: 20px;">
                     @can('create rnd sample requests')
                     <a href="{{ route('rnd.sample-requests.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> <span>Buat Request Sample (R&D)</span>
+                        <i class="fa fa-plus"></i> <span>Buat Sample Request (R&D)</span>
                     </a>
                     @endcan
                 </div>
@@ -296,7 +296,7 @@ $(document).ready(function() {
         const url = form.attr('action');
         
         Swal.fire({
-            title: 'Hapus Request Sample?',
+            title: 'Hapus Sample Request?',
             text: 'Data yang dihapus tidak dapat dikembalikan!',
             icon: 'warning',
             showCancelButton: true,

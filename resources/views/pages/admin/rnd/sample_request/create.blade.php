@@ -10,7 +10,7 @@
             <h4><i class="fa fa-flask"></i> R&D Sample Request</h4>
             <p><strong>Sebagai R&D, Anda memiliki akses penuh untuk:</strong></p>
             <ul class="mb-0">
-                <li>Membuat request sample langsung dengan status apapun</li>
+                <li>Membuat Sample Request langsung dengan status apapun</li>
                 <li>Mengisi catatan R&D untuk dokumentasi internal</li>
                 <li>Menetapkan status sesuai kebutuhan (new, pending, release, reject, cancel)</li>
             </ul>
@@ -143,8 +143,8 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Channel Distribusi <span class="text-danger">*</span></label>
-                                <input type="text" name="distribution_channel" class="form-control" value="{{ old('distribution_channel') }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll" required>
+                                <label>Channel Distribusi</label>
+                                <input type="text" name="distribution_channel" class="form-control" value="{{ old('distribution_channel') }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll" >
                             </div>
                         </div>
                     </div>
@@ -182,7 +182,7 @@
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label>Produk Pembanding</label>
+                                    <label>Produk Pembanding / benchmark</label>
                                     <input type="text" name="benchmark" class="form-control" value="{{ old('benchmark') }}" placeholder="Produk referensi kompetitor">
                                 </div>
                             </div>
@@ -333,7 +333,7 @@
                                     <i class="fa fa-arrow-left"></i> Kembali
                                 </a>
                                 <button type="submit" class="btn btn-success">
-                                    <i class="fa fa-save"></i> Simpan Request Sample
+                                    <i class="fa fa-save"></i> Simpan Sample Request
                                 </button>
                             </div>
                         </div>

@@ -10,7 +10,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-info-circle"></i> Status: Baru</h4>
-                <p>Request sample masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
+                <p>Sample Request masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
             </div>
         @elseif($sampleRequest->status === 'pending')
             <div class="alert alert-warning alert-dismissible" role="alert">
@@ -18,7 +18,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-clock-o"></i> Status: Menunggu Review</h4>
-                <p><strong>Perlu Review!</strong> Request sample ini menunggu review dari tim R&D. Silakan lakukan review dan berikan keputusan.</p>
+                <p><strong>Perlu Review!</strong> Sample Request ini menunggu review dari tim R&D. Silakan lakukan review dan berikan keputusan.</p>
             </div>
         @elseif($sampleRequest->status === 'release')
             <div class="alert alert-success alert-dismissible" role="alert">
@@ -26,7 +26,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-check-circle"></i> Status: Disetujui</h4>
-                <p>Request sample telah disetujui dan akan dilanjutkan ke tahap produksi.</p>
+                <p>Sample Request telah disetujui dan akan dilanjutkan ke tahap produksi.</p>
             </div>
         @elseif($sampleRequest->status === 'reject')
             <div class="alert alert-danger alert-dismissible" role="alert">
@@ -34,7 +34,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-times-circle"></i> Status: Ditolak</h4>
-                <p>Request sample telah ditolak dengan alasan yang tercantum dalam catatan R&D.</p>
+                <p>Sample Request telah ditolak dengan alasan yang tercantum dalam catatan R&D.</p>
             </div>
         @endif
         
@@ -397,8 +397,8 @@
                                 </div>
                                 <div class="panel-body">
                                     <div class="alert alert-warning">
-                                        <h5><i class="fa fa-exclamation-triangle"></i> Review Request Sample</h5>
-                                        <p><strong>Silakan review request sample dari Marketing dan berikan keputusan:</strong></p>
+                                        <h5><i class="fa fa-exclamation-triangle"></i> Review Sample Request</h5>
+                                        <p><strong>Silakan review Sample Request dari Marketing dan berikan keputusan:</strong></p>
                                         <ul class="mb-0">
                                             <li><strong>Approve (Release)</strong> - Setujui request untuk dilanjutkan ke tahap produksi</li>
                                             <li><strong>Reject</strong> - Tolak request dengan alasan yang jelas</li>
@@ -443,22 +443,22 @@
                                     @if($sampleRequest->status === 'new')
                                         <div class="alert alert-info">
                                             <h5><i class="fa fa-info-circle"></i> Status: Baru</h5>
-                                            <p>Request sample masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
+                                            <p>Sample Request masih dalam status baru. Sebagai R&D, Anda bisa mengedit atau langsung melakukan review.</p>
                                         </div>
                                     @elseif($sampleRequest->status === 'release')
                                         <div class="alert alert-success">
                                             <h5><i class="fa fa-check-circle"></i> Status: Disetujui</h5>
-                                            <p>Request sample telah disetujui dan akan dilanjutkan ke tahap produksi.</p>
+                                            <p>Sample Request telah disetujui dan akan dilanjutkan ke tahap produksi.</p>
                                         </div>
                                     @elseif($sampleRequest->status === 'reject')
                                         <div class="alert alert-danger">
                                             <h5><i class="fa fa-times-circle"></i> Status: Ditolak</h5>
-                                            <p>Request sample telah ditolak dengan alasan yang tercantum dalam catatan R&D.</p>
+                                            <p>Sample Request telah ditolak dengan alasan yang tercantum dalam catatan R&D.</p>
                                         </div>
                                     @elseif($sampleRequest->status === 'cancel')
                                         <div class="alert alert-secondary">
                                             <h5><i class="fa fa-ban"></i> Status: Dibatalkan</h5>
-                                            <p>Request sample telah dibatalkan.</p>
+                                            <p>Sample Request telah dibatalkan.</p>
                                         </div>
                                     @endif
                                 </div>

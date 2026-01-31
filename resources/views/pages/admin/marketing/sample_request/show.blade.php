@@ -10,7 +10,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-info-circle"></i> Status: Baru</h4>
-                <p>Request sample masih dalam status baru. Anda masih bisa mengedit atau submit untuk review ke R&D.</p>
+                <p>Sample Request masih dalam status baru. Anda masih bisa mengedit atau submit untuk review ke R&D.</p>
             </div>
         @elseif($sampleRequest->status === 'pending')
             <div class="alert alert-warning alert-dismissible" role="alert">
@@ -18,7 +18,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-clock-o"></i> Status: Menunggu Review</h4>
-                <p>Request sample sedang direview oleh tim R&D. Mohon tunggu hasil review.</p>
+                <p>Sample Request sedang direview oleh tim R&D. Mohon tunggu hasil review.</p>
             </div>
         @elseif($sampleRequest->status === 'release')
             <div class="alert alert-success alert-dismissible" role="alert">
@@ -26,7 +26,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-check-circle"></i> Status: Disetujui</h4>
-                <p><strong>Selamat!</strong> Request sample Anda telah disetujui oleh tim R&D dan akan dilanjutkan ke tahap produksi.</p>
+                <p><strong>Selamat!</strong> Sample Request Anda telah disetujui oleh tim R&D dan akan dilanjutkan ke tahap produksi.</p>
             </div>
         @elseif($sampleRequest->status === 'reject')
             <div class="alert alert-danger alert-dismissible" role="alert">
@@ -34,7 +34,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
                 <h4><i class="fa fa-times-circle"></i> Status: Ditolak</h4>
-                <p>Request sample ditolak oleh tim R&D. Silakan lihat catatan R&D di bawah untuk feedback dan saran perbaikan.</p>
+                <p>Sample Request ditolak oleh tim R&D. Silakan lihat catatan R&D di bawah untuk feedback dan saran perbaikan.</p>
             </div>
         @endif
         

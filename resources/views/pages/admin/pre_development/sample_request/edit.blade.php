@@ -91,8 +91,8 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Distribution Channel <span class="text-danger">*</span></label>
-                                <input type="text" name="distribution_channel" class="form-control" value="{{ $sampleRequest->distribution_channel }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll" required>
+                                <label>Distribution Channel</label>
+                                <input type="text" name="distribution_channel" class="form-control" value="{{ $sampleRequest->distribution_channel }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll">
                             </div>
                         </div>
                         <div class="col-md-4">

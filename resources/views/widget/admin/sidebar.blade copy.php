@@ -85,15 +85,15 @@
                 @if($isAdmin || $userDivisionCode)
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Request Sample Marketing', 'Review Sample Request', 'Monitoring Sample Request', 'Buat Request Sample', 'Edit Request Sample', 'Detail Request Sample']) }}">
+                        class="waves-effect {{ isActive($page, ['Sample Request Marketing', 'Review Sample Request', 'Monitoring Sample Request', 'Buat Sample Request', 'Edit Sample Request', 'Detail Sample Request']) }}">
                         <i class="fa fa-flask"></i> <span>Sample Request</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         @if($userDivisionCode === 'MKT')
                             <li>
-                                <a class="{{ isActive($page, 'Request Sample Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
-                                    <i class="mdi mdi-circle-small"></i> Request Sample
+                                <a class="{{ isActive($page, 'Sample Request Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Sample Request
                                     <span class="badge badge-warning pull-right" style="font-size: 9px;">MKT</span>
                                 </a>
                             </li>
@@ -106,8 +106,8 @@
                             </li>
                         @elseif($isAdmin)
                             <li>
-                                <a class="{{ isActive($page, 'Request Sample Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
-                                    <i class="mdi mdi-circle-small"></i> Request Sample
+                                <a class="{{ isActive($page, 'Sample Request Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Sample Request
                                     <span class="badge badge-warning pull-right" style="font-size: 9px;">MKT</span>
                                 </a>
                             </li>

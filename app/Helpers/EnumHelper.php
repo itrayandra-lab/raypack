@@ -17,7 +17,7 @@ if (!function_exists('greeting_prefixes')) {
 }
 
 
-# === ENUM TYPE REQUEST SAMPLE ===
+# === ENUM TYPE Sample Request ===
 if (!function_exists('type_request_samples')) {
     function type_request_samples(): array
     {

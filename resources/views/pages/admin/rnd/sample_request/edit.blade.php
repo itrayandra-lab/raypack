@@ -164,8 +164,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Distribution Channel <span class="text-danger">*</span></label>
-                                <input type="text" name="distribution_channel" class="form-control" value="{{ $sampleRequest->distribution_channel }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll" required>
+                                <label>Distribution Channel</label>
+                                <input type="text" name="distribution_channel" class="form-control" value="{{ $sampleRequest->distribution_channel }}" placeholder="Contoh: BPOM, Klinik, Online, MLM, dll">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -368,7 +368,7 @@
                                     <i class="fa fa-arrow-left"></i> Kembali
                                 </a>
                                 <button type="submit" class="btn btn-warning">
-                                    <i class="fa fa-save"></i> Update Request Sample
+                                    <i class="fa fa-save"></i> Update Sample Request
                                 </button>
                             </div>
                         </div>

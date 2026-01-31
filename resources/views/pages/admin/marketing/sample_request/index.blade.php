@@ -91,7 +91,7 @@
                 <div class="panel-action" style="margin-bottom: 20px;">
                     @can('create marketing sample requests')
                     <a href="{{ route('marketing.sample-requests.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> <span>Buat Request Sample</span>
+                        <i class="fa fa-plus"></i> <span>Buat Sample Request</span>
                     </a>
                     @endcan
                 </div>
@@ -313,7 +313,7 @@ $(document).ready(function() {
         
         Swal.fire({
             title: 'Yakin ingin menghapus?',
-            text: 'Request sample yang dihapus tidak dapat dikembalikan!',
+            text: 'Sample Request yang dihapus tidak dapat dikembalikan!',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',

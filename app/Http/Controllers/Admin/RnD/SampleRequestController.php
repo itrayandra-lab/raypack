@@ -175,7 +175,7 @@ class SampleRequestController extends Controller
     {
         abort_unless(Auth::user()->can('create rnd sample requests'), 403);
 
-        $page = 'Buat Request Sample (R&D)';
+        $page = 'Buat Sample Request (R&D)';
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
@@ -204,7 +204,7 @@ class SampleRequestController extends Controller
             'category_id' => 'required|exists:m_product_category,id',
             'benchmark' => 'nullable|string',
             'target_price' => 'nullable|numeric|min:0',
-            'distribution_channel' => 'required|string|max:255',
+            'distribution_channel' => 'nullable|string|max:255',
             'launching_schedule' => 'nullable|date',
             'skin_type' => 'nullable|string|max:255',
             'product_application' => 'nullable|string|max:255',
@@ -240,7 +240,7 @@ class SampleRequestController extends Controller
         SampleRequest::create($data);
 
         return redirect()->route('rnd.sample-requests.index')
-            ->with('success', 'Request sample berhasil dibuat');
+            ->with('success', 'Sample Request berhasil dibuat');
     }
 
     public function show($id)
@@ -252,7 +252,7 @@ class SampleRequestController extends Controller
             'creator', 'updater', 'nettoUom'
         ])->findOrFail($id);
         
-        $page = 'Detail Request Sample';
+        $page = 'Detail Sample Request';
         return view('pages.admin.rnd.sample_request.show', compact('page', 'sampleRequest'));
     }
 
@@ -267,7 +267,7 @@ class SampleRequestController extends Controller
             abort(403, 'Anda hanya bisa edit request yang Anda buat sendiri.');
         }
 
-        $page = 'Edit Request Sample';
+        $page = 'Edit Sample Request';
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
@@ -301,7 +301,7 @@ class SampleRequestController extends Controller
             'category_id' => 'required|exists:m_product_category,id',
             'benchmark' => 'nullable|string',
             'target_price' => 'nullable|numeric|min:0',
-            'distribution_channel' => 'required|string|max:255',
+            'distribution_channel' => 'nullable|string|max:255',
             'launching_schedule' => 'nullable|date',
             'skin_type' => 'nullable|string|max:255',
             'product_application' => 'nullable|string|max:255',
@@ -340,7 +340,7 @@ class SampleRequestController extends Controller
         $sampleRequest->update($data);
 
         return redirect()->route('rnd.sample-requests.index')
-            ->with('success', 'Request sample berhasil diperbarui');
+            ->with('success', 'Sample Request berhasil diperbarui');
     }
 
     public function processReview(Request $request, $id)
@@ -364,7 +364,7 @@ class SampleRequestController extends Controller
         $statusText = $request->status === 'release' ? 'disetujui' : 'ditolak';
         
         return redirect()->route('rnd.sample-requests.show', $id)
-            ->with('success', "Request sample berhasil {$statusText}");
+            ->with('success', "Sample Request berhasil {$statusText}");
     }
 
     public function destroy($id)
@@ -384,7 +384,7 @@ class SampleRequestController extends Controller
 
         $sampleRequest->delete();
 
-        return response()->json(['message' => 'Request sample berhasil dihapus']);
+        return response()->json(['message' => 'Sample Request berhasil dihapus']);
     }
 
     public function getStatusCounts()

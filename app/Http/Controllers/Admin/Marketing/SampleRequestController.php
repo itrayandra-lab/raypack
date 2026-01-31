@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Admin\Marketing;
 
-use App\Http\Controllers\Controller;
-use App\Models\SampleRequest;
-use App\Models\Customer;
-use App\Models\Brand;
-use App\Models\ProductCategory;
-use App\Models\PackagingType;
 use App\Models\Uom;
+use App\Models\Brand;
+use App\Models\Customer;
+use App\Models\Material;
 use Illuminate\Http\Request;
+use App\Models\PackagingType;
+use App\Models\SampleRequest;
+use App\Models\ProductCategory;
+use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -21,7 +22,9 @@ class SampleRequestController extends Controller
         
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
-                ->orderBy('created_at', 'desc');
+            ->orderBy('created_at', 'desc');
+            
+            $query = $this->applyCompanyFilter($query, $user);
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
@@ -106,14 +109,19 @@ class SampleRequestController extends Controller
                 ->make(true);
         }
 
-        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
+        $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
+        $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+        
+        $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $totalCountQuery = SampleRequest::query();
+        $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+        
+        $totalCount = $totalCountQuery->count();
 
-        $page = 'Request Sample Marketing';
+        $page = 'Sample Request Marketing';
         return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount'));
     }
 
@@ -121,14 +129,14 @@ class SampleRequestController extends Controller
     {
         abort_unless(auth()->user()->can('create marketing sample requests'), 403);
 
-        $page = 'Buat Request Sample';
+        $page = 'Buat Sample Request';
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
-        $materials = \App\Models\Material::all();
+        $materials = Material::all();
         
         return view('pages.admin.marketing.sample_request.create', compact(
             'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
@@ -150,7 +158,7 @@ class SampleRequestController extends Controller
             'category_id' => 'required|exists:m_product_category,id',
             'benchmark' => 'nullable|string',
             'target_price' => 'nullable|numeric|min:0',
-            'distribution_channel' => 'required|string|max:255',
+            'distribution_channel' => 'nullable|string|max:255',
             'launching_schedule' => 'nullable|date',
             'skin_type' => 'nullable|string|max:255',
             'product_application' => 'nullable|string|max:255',
@@ -185,7 +193,7 @@ class SampleRequestController extends Controller
         SampleRequest::create($data);
 
         return redirect()->route('marketing.sample-requests.index')
-            ->with('success', 'Request sample berhasil dibuat');
+            ->with('success', 'Sample Request berhasil dibuat');
     }
 
     public function show($id)
@@ -194,12 +202,16 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $sampleRequest = SampleRequest::with([
+        $query = SampleRequest::with([
             'customer', 'brand', 'category', 
             'creator', 'updater', 'nettoUom'
-        ])->where('created_by', $user->id)->findOrFail($id);
+        ]);
         
-        $page = 'Detail Request Sample';
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
+        
+        $page = 'Detail Sample Request';
         return view('pages.admin.marketing.sample_request.show', compact('page', 'sampleRequest'));
     }
 
@@ -209,18 +221,20 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $sampleRequest = SampleRequest::where('created_by', $user->id)
-            ->where('status', 'new')
-            ->findOrFail($id);
+        $query = SampleRequest::where('status', 'new');
+        
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
 
-        $page = 'Edit Request Sample';
+        $page = 'Edit Sample Request';
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
-        $materials = \App\Models\Material::all();
+        $materials = Material::all();
         
         return view('pages.admin.marketing.sample_request.edit', compact(
             'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
@@ -233,9 +247,11 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $sampleRequest = SampleRequest::where('created_by', $user->id)
-            ->where('status', 'new')
-            ->findOrFail($id);
+        $query = SampleRequest::where('status', 'new');
+        
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
         
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
@@ -246,7 +262,7 @@ class SampleRequestController extends Controller
             'category_id' => 'required|exists:m_product_category,id',
             'benchmark' => 'nullable|string',
             'target_price' => 'nullable|numeric|min:0',
-            'distribution_channel' => 'required|string|max:255',
+            'distribution_channel' => 'nullable|string|max:255',
             'launching_schedule' => 'nullable|date',
             'skin_type' => 'nullable|string|max:255',
             'product_application' => 'nullable|string|max:255',
@@ -283,7 +299,7 @@ class SampleRequestController extends Controller
         $sampleRequest->update($data);
 
         return redirect()->route('marketing.sample-requests.index')
-            ->with('success', 'Request sample berhasil diperbarui');
+            ->with('success', 'Sample Request berhasil diperbarui');
     }
 
     public function destroy($id)
@@ -291,13 +307,16 @@ class SampleRequestController extends Controller
         abort_unless(auth()->user()->can('delete marketing sample requests'), 403);
         
         $user = Auth::user();
-        $sampleRequest = SampleRequest::where('created_by', $user->id)
-            ->where('status', 'new')
-            ->findOrFail($id);
+        
+        $query = SampleRequest::where('status', 'new');
+        
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
 
         $sampleRequest->delete();
 
-        return response()->json(['message' => 'Request sample berhasil dihapus']);
+        return response()->json(['message' => 'Sample Request berhasil dihapus']);
     }
 
     public function submitForReview($id)
@@ -305,16 +324,19 @@ class SampleRequestController extends Controller
         abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
         
         $user = Auth::user();
-        $sampleRequest = SampleRequest::where('created_by', $user->id)
-            ->where('status', 'new')
-            ->findOrFail($id);
+        
+        $query = SampleRequest::where('status', 'new');
+        
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
 
         $sampleRequest->update([
             'status' => 'pending',
             'updated_by' => $user->id
         ]);
 
-        return response()->json(['message' => 'Request sample berhasil disubmit untuk review R&D']);
+        return response()->json(['message' => 'Sample Request berhasil disubmit untuk review R&D']);
     }
 
     public function getStatusCounts()
@@ -323,12 +345,17 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
+        $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
+        $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+        
+        $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $totalCountQuery = SampleRequest::query();
+        $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+        
+        $totalCount = $totalCountQuery->count();
 
         return response()->json([
             'counts' => $statusCounts,
@@ -350,7 +377,7 @@ class SampleRequestController extends Controller
                 'type' => 'required|in:Primary,Secondary'
             ]);
 
-            $material = \App\Models\Material::find($request->material_id);
+            $material = Material::find($request->material_id);
 
             $packaging = PackagingType::create([
                 'package_name' => $request->package_name,
@@ -379,5 +406,21 @@ class SampleRequestController extends Controller
                 'message' => 'Gagal menambahkan packaging: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        if ($user->hasRole('MARKETING')) {
+            $userCompanyCode = $user->company_code;
+            if ($userCompanyCode) {
+                $query->whereRaw('LEFT(no_request, 3) = ?', [$userCompanyCode]);
+            }
+        }
+        
+        return $query;
     }
 }
