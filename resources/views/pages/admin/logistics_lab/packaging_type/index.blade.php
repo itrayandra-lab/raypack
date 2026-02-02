@@ -123,6 +123,7 @@
                                             <option value="">Pilih Tipe</option>
                                             <option value="Primary">Primary (Kemasan Utama)</option>
                                             <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Packaging Features">Packaging Features (Fitur Kemasan)</option>
                                         </select>
                                         <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
                                     </div>
@@ -214,6 +215,7 @@
                                             <option value="">Pilih Tipe</option>
                                             <option value="Primary">Primary (Kemasan Utama)</option>
                                             <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Packaging Features">Packaging Features (Fitur Kemasan)</option>
                                         </select>
                                         <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
                                     </div>
@@ -671,7 +673,18 @@ $(document).ready(function() {
         $('#material-table').DataTable({
             processing: true,
             serverSide: true,
-            ajax: "{{ route('materials.index') }}",
+            ajax: {
+                url: "{{ route('materials.dt') }}",
+                error: function(xhr, error, code) {
+                    console.log('Ajax error:', xhr.responseText);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Memuat Material',
+                        text: 'Terjadi kesalahan saat memuat data material. (Kode: ' + xhr.status + ')',
+                        footer: 'Pastikan Anda memiliki hak akses "view materials".'
+                    });
+                }
+            },
             columns: [
                 { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                 { data: 'name', name: 'name' },

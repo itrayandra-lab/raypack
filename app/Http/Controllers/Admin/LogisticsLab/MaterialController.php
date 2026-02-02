@@ -12,7 +12,7 @@ class MaterialController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $materials = Material::all();
+            $materials = Material::query();
             
             return DataTables::of($materials)
                 ->addIndexColumn()

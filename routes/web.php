@@ -15,6 +15,8 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\Admin\MasterData\CompanyController;
 use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
+use App\Http\Controllers\Admin\MasterData\AttributeController;
 
 # CRM Controllers
 use App\Http\Controllers\Admin\CRM\CustomerController;
@@ -143,6 +145,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::put('products-update-brand/{id}', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'updateBrand'])->name('products.update-brand');
     Route::get('products-search-uoms', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchUoms'])->name('products.search-uoms');
     Route::post('products-store-uom', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeUom'])->name('products.store-uom');
+
+    # Attribute Management
+    Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
+    Route::resource('attributes', AttributeController::class)->middleware('permission:view attributes');
     
     # CRM management
     Route::resource('customers', CustomerController::class)->middleware('permission:view customers');
@@ -373,6 +379,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('packaging-types/import/instructions', [PackagingTypeController::class, 'getImportInstructions'])->name('packaging-types.import.instructions');
     
     # Material management
+    Route::get('materials-dt', [MaterialController::class, 'index'])->name('materials.dt')->middleware('permission:view materials|create packaging types|edit packaging types');
     Route::get('materials', [MaterialController::class, 'index'])->name('materials.index')->middleware('permission:view materials');
     Route::get('materials/{material}', [MaterialController::class, 'show'])->name('materials.show')->middleware('permission:view materials');
     Route::get('materials-list', [MaterialController::class, 'list'])->name('materials.list');

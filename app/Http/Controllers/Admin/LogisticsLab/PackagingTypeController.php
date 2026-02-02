@@ -103,7 +103,7 @@ class PackagingTypeController extends Controller
             'capacity' => 'nullable|string|max:255',
             'capacity_value' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary'
+            'type' => 'required|in:Primary,Secondary,Packaging Features'
         ]);
 
         $material = Material::find($request->material_id);
@@ -128,7 +128,7 @@ class PackagingTypeController extends Controller
             'capacity' => 'nullable|string|max:255',
             'capacity_value' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary'
+            'type' => 'required|in:Primary,Secondary,Packaging Features'
         ]);
 
         $packagingType->update($request->all());

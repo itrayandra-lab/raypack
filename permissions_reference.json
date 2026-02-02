@@ -641,6 +641,50 @@
           "tabel": "permissions"
         }
       ]
+    },
+    {
+      "group": "Master Attribute Group",
+      "tabel": "attribute_groups",
+      "permissions": [
+        {
+          "name": "view attribute groups",
+          "tabel": "attribute_groups"
+        },
+        {
+          "name": "create attribute groups",
+          "tabel": "attribute_groups"
+        },
+        {
+          "name": "edit attribute groups",
+          "tabel": "attribute_groups"
+        },
+        {
+          "name": "delete attribute groups",
+          "tabel": "attribute_groups"
+        }
+      ]
+    },
+    {
+      "group": "Master Attribute",
+      "tabel": "attributes",
+      "permissions": [
+        {
+          "name": "view attributes",
+          "tabel": "attributes"
+        },
+        {
+          "name": "create attributes",
+          "tabel": "attributes"
+        },
+        {
+          "name": "edit attributes",
+          "tabel": "attributes"
+        },
+        {
+          "name": "delete attributes",
+          "tabel": "attributes"
+        }
+      ]
     }
   ],
   "usage_instructions": {
@@ -746,7 +790,7 @@
         "view dashboard",
         "view formulas all status",
         "view formulas draft",
-        "view formulas checking", 
+        "view formulas checking",
         "view formulas release",
         "edit formulas checking",
         "change status checking to release"

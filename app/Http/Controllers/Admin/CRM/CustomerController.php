@@ -33,7 +33,7 @@ class CustomerController extends Controller
                     });
                 }
             } else {
-                if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
+                if ($user->employee && $user->employee->company_id) {
                     $userCompanyId = $user->employee->company_id;
                     $query->whereHas('salesPic.employee', function($q) use ($userCompanyId) {
                         $q->where('company_id', $userCompanyId);

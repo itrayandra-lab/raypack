@@ -67,8 +67,39 @@
                 </li>
                 @endif
 
+                @php
+                    $isAdmin = auth()->user()->hasRole(['Super Admin', 'IT Raycorp']);
+                @endphp
+
+                <!-- Master Data Attribute -->
+                @if($isAdmin || auth()->user()->can('view attribute groups') || auth()->user()->can('view attributes'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Master Attribute Group', 'Master Attribute']) }}">
+                        <i class="fa fa-tags"></i> <span>Master Data</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        @if($isAdmin || auth()->user()->can('view attribute groups'))
+                        <li>
+                            <a class="{{ isActive($page, 'Master Attribute Group') }}" href="{{ route('attribute-groups.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Attribute Group
+                            </a>
+                        </li>
+                        @endif
+                        @if($isAdmin || auth()->user()->can('view attributes'))
+                        <li>
+                            <a class="{{ isActive($page, 'Master Attribute') }}" href="{{ route('attributes.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Attribute
+                            </a>
+                        </li>
+                        @endif
+                    </ul>
+                </li>
+                @endif
+
                 <!-- CRM - Customer Relationship Management -->
-                @if(auth()->user()->can('view customers') || auth()->user()->can('view customer contacts') || auth()->user()->can('view brands'))
+                @if($isAdmin || auth()->user()->can('view customers') || auth()->user()->can('view customer contacts') || auth()->user()->can('view brands'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Customer', 'PIC', 'Brand']) }}">
@@ -76,27 +107,27 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view customers')
+                        @if($isAdmin || auth()->user()->can('view customers'))
                         <li>
                             <a class="{{ isActive($page, 'Customer') }}" href="{{ route('customers.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Customer
                             </a>
                         </li>
-                        @endcan
-                        @can('view customer contacts')
+                        @endif
+                        @if($isAdmin || auth()->user()->can('view customer contacts'))
                         <li>
                             <a class="{{ isActive($page, 'PIC') }}" href="{{ route('customer-contacts.index') }}">
                                 <i class="mdi mdi-circle-small"></i> PIC
                             </a>
                         </li>
-                        @endcan
-                        @can('view brands')
+                        @endif
+                        @if($isAdmin || auth()->user()->can('view brands'))
                         <li>
                             <a class="{{ isActive($page, 'Brand') }}" href="{{ route('brands.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Brand
                             </a>
                         </li>
-                        @endcan
+                        @endif
                     </ul>
                 </li>
                 @endif
@@ -104,10 +135,9 @@
                  @php
                     $userDivisionCode = auth()->user()->division_code;
                     $userDivisionName = auth()->user()->division_name;
-                    $isAdmin = auth()->user()->hasRole(['Super Admin', 'IT Raycorp']);
                 @endphp
                 
-                @if(($isAdmin || $userDivisionCode) && (auth()->user()->can('view marketing sample requests') || auth()->user()->can('view rnd sample requests') || auth()->user()->can('monitoring all sample requests')))
+                @if(($isAdmin || $userDivisionCode) && ($isAdmin || auth()->user()->can('view marketing sample requests') || auth()->user()->can('view rnd sample requests') || auth()->user()->can('monitoring all sample requests')))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Sample Request Marketing', 'Review Sample Request', 'Monitoring Sample Request', 'Buat Sample Request', 'Edit Sample Request', 'Detail Sample Request']) }}">
@@ -115,7 +145,7 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @if(($userDivisionCode === 'MKT' || $isAdmin) && auth()->user()->can('view marketing sample requests'))
+                        @if(auth()->user()->can('view marketing sample requests'))
                             <li>
                                 <a class="{{ isActive($page, 'Sample Request Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Sample Request
