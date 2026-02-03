@@ -36,8 +36,6 @@ class FormulaDetailController extends Controller
 
     public function store(Request $request)
     {
-        $this->checkRnDAccess();
-
         $request->validate([
             'formula_id' => 'required|exists:t_formula,id',
             'phase' => 'required|string|max:10',
@@ -80,8 +78,6 @@ class FormulaDetailController extends Controller
 
     public function update(Request $request, $id)
     {
-        $this->checkRnDAccess();
-
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
         
@@ -121,8 +117,6 @@ class FormulaDetailController extends Controller
 
     public function destroy($id)
     {
-        $this->checkRnDAccess();
-
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
         
@@ -141,8 +135,6 @@ class FormulaDetailController extends Controller
 
     public function recalculate($formulaId)
     {
-        $this->checkRnDAccess();
-
         $formula = Formula::findOrFail($formulaId);
         
         if (!$this->canEditFormulaStatus($formula->status)) {
