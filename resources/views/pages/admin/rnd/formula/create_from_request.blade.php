@@ -79,8 +79,10 @@
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Netto <span class="text-danger">*</span></label>
-                                <input type="number" name="netto" class="form-control" step="0.001" min="0.001" 
-                                       value="{{ $sampleRequest->netto_value ?? 100 }}" required>
+                                <input type="text" id="netto_display" class="form-control" 
+                                       value="{{ number_format($sampleRequest->netto_value ?? 100, 2, ',', '.') }}" required>
+                                <input type="hidden" name="netto" id="netto_value" 
+                                       value="{{ $sampleRequest->netto_value ?? 100 }}">
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -111,35 +113,34 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Sales (Marketing)</label>
-                                <select name="sales_id" class="form-control select2">
-                                    <option value="">Pilih Sales</option>
-                                    @foreach($marketingEmployees as $employee)
-                                        <option value="{{ $employee->id }}" 
-                                                {{ $sampleRequest->creator && $sampleRequest->creator->employee_id == $employee->id ? 'selected' : '' }}>
-                                            {{ $employee->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                @php
+                                    $creatorCompany = $sampleRequest->creator && $sampleRequest->creator->employee && $sampleRequest->creator->employee->company 
+                                        ? $sampleRequest->creator->employee->company->nama 
+                                        : '-';
+                                    $salesEmployeeId = $sampleRequest->creator ? $sampleRequest->creator->employee_id : null;
+                                @endphp
+                                <input type="text" class="form-control" value="{{ $creatorCompany }}" readonly>
+                                <input type="hidden" name="sales_id" value="{{ $salesEmployeeId }}">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Formulator (R&D)</label>
-                                <select name="formulator_id" class="form-control select2">
-                                    <option value="">Pilih Formulator</option>
-                                    @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}">{{ $employee->name }}</option>
-                                    @endforeach
-                                </select>
+                                @php
+                                    $currentUserName = auth()->user()->employee ? auth()->user()->employee->name : auth()->user()->name;
+                                    $currentUserEmployeeId = auth()->user()->employee_id;
+                                @endphp
+                                <input type="text" class="form-control" value="{{ $currentUserName }}" readonly>
+                                <input type="hidden" name="formulator_id" value="{{ $currentUserEmployeeId }}">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" style="display: none;">
                             <div class="form-group">
                                 <label>Operator (R&D)</label>
-                                <select name="operator_id" class="form-control select2">
+                                <select name="operator_id" class="form-control">
                                     <option value="">Pilih Operator</option>
                                     @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}">{{ $employee->name }}</option>
+                                        <option value="{{ $employee->id }}" {{ $loop->first ? 'selected' : '' }}>{{ $employee->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -246,6 +247,57 @@ $(document).ready(function() {
     $('.select2').select2({
         width: '100%'
     });
+
+    // Netto Formatting Logic
+    const nettoDisplay = document.getElementById('netto_display');
+    const nettoValue = document.getElementById('netto_value');
+
+    if (nettoDisplay) {
+        nettoDisplay.addEventListener('input', function(e) {
+            let value = e.target.value;
+            
+            // Remove non-digit characters except comma
+            let cleanValue = value.replace(/[^\d,]/g, '');
+            
+            // Ensure only one comma
+            let parts = cleanValue.split(',');
+            if (parts.length > 2) {
+                cleanValue = parts[0] + ',' + parts.slice(1).join('');
+            }
+            
+            // Format for display (dots for thousands, comma for decimal)
+            let formattedValue = '';
+            let integerPart = parts[0];
+            let decimalPart = parts[1] !== undefined ? ',' + parts[1] : '';
+            
+            if (integerPart) {
+                // Remove existing dots before parsing
+                let num = parseInt(integerPart.replace(/\./g, ''));
+                if (!isNaN(num)) {
+                    formattedValue = num.toLocaleString('id-ID');
+                    e.target.value = formattedValue + decimalPart;
+                }
+            } else if (decimalPart) {
+                e.target.value = '0' + decimalPart;
+            } else {
+                e.target.value = '';
+            }
+            
+            // Update hidden value (standard numeric format: dot for decimal)
+            let hiddenVal = cleanValue.replace(',', '.');
+            nettoValue.value = hiddenVal || 0;
+        });
+
+        nettoDisplay.addEventListener('blur', function(e) {
+            let val = parseFloat(nettoValue.value);
+            if (isNaN(val)) val = 0;
+            nettoValue.value = val;
+            e.target.value = val.toLocaleString('id-ID', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 3
+            });
+        });
+    }
 });
 </script>
 @endpush

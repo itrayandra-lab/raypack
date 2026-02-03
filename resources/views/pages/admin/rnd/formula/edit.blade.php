@@ -76,9 +76,6 @@
                             </select>
                         </div>
                     </div>
-                </div>
-                
-                <div class="row">
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Formulator</label>
@@ -92,20 +89,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Operator</label>
-                            <select name="operator_id" class="form-control select2" data-field="operator_id">
-                                <option value="">Pilih Operator</option>
-                                @foreach($rndEmployees as $employee)
-                                    <option value="{{ $employee->id }}" {{ $formula->operator_id == $employee->id ? 'selected' : '' }}>
-                                        {{ $employee->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-                </div>
+                </div>            
                 
                 <div class="row">
                     <div class="col-md-6">

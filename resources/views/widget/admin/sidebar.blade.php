@@ -153,7 +153,7 @@
                                 </a>
                             </li>
                         @endif
-                        @if(($userDivisionCode === 'RND' || $isAdmin) && auth()->user()->can('view rnd sample requests'))
+                        @if( auth()->user()->can('view rnd sample requests'))
                             <li>
                                 <a class="{{ isActive($page, 'Review Sample Request') }}" href="{{ route('rnd.sample-requests.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Review & Approve

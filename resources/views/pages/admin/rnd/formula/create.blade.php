@@ -100,7 +100,7 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <!-- <div class="col-md-4">
                             <div class="form-group">
                                 <label>Operator (R&D)</label>
                                 <select name="operator_id" class="form-control select2">
@@ -110,7 +110,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                        </div>
+                        </div> -->
                     </div>
                     
                     <!-- Formula Specifications -->

@@ -146,7 +146,7 @@ return [
     'sample_section_basic' => 'Basic Information',
     'sample_section_details' => 'Product Details',
     'sample_section_specs' => 'Product Specifications',
-    'sample_section_packaging' => 'Packaging',
+    'sample_section_packaging' => 'Packaging & Application',
     'sample_section_additional' => 'Additional Information',
     
     // Fields - Basic & Details
@@ -210,9 +210,11 @@ return [
     
     // Edit Page Specific
     'sample_alert_title' => 'Attention!',
-    'sample_alert_msg_1' => 'You can only edit requests with "New" status.',
-    'sample_alert_msg_2' => 'Once submitted for review, the request can no longer be edited.',
-    'sample_alert_msg_3' => 'Please ensure all information is correct before submitting.',
+    'sample_alert_msg_1' => 'You can only edit requests with "New" or "Rejected" status.',
+    'sample_alert_msg_2' => 'Once submitted for review, the request cannot be edited anymore (unless it is rejected by R&D later).',
+    'sample_alert_msg_3' => 'Make sure all information is correct before submitting.',
+    'sample_msg_update_success' => 'Sample Request updated successfully.',
+    'sample_msg_submit_success' => 'Sample Request submitted for R&D review successfully.',
     
     'sample_label_request_no' => 'Request Number',
     'sample_label_current_status' => 'Current Status',
@@ -222,4 +224,53 @@ return [
     'sample_label_created_by' => 'Created By',
     'sample_label_updated_by' => 'Updated By',
     'sample_label_updated_at' => 'Last Updated',
+    'sample_section_notes' => 'Notes',
+    'sample_btn_edit' => 'Edit Request',
+    
+    // Review Panel
+    'review_title' => 'Review & Decision',
+    'review_info_title' => 'Please provide a decision',
+    'review_info_msg' => 'Sample Request from Marketing requires your review.',
+    'review_instruction_approve' => 'Approve for production',
+    'review_instruction_reject' => 'Reject with reason',
+    'review_instruction_note' => 'Optional feedback',
+    'review_label_decision' => 'Decision',
+    'review_option_select' => 'Select decision...',
+    'review_option_approve' => '✓ Approve (Release)',
+    'review_option_reject' => '✗ Reject',
+    'review_label_note' => 'R&D Note',
+    'review_placeholder_note' => 'Provide feedback or reason for decision...',
+    'review_note_optional' => 'Optional. Will be seen by Marketing.',
+    'review_btn_submit' => 'Submit Review',
+    'sample_label_formulation' => 'Formulation',
+    'sample_label_note_marketing' => 'Marketing Note',
+    'sample_status_pending' => 'Pending Review',
+    'sample_msg_approved' => 'Sample Request has been approved and will proceed to the production stage.',
+    'sample_msg_rejected' => 'Sample Request has been rejected for reasons stated in the R&D notes.',
+    'sample_msg_cancelled' => 'Sample Request has been cancelled.',
+    'sample_msg_pending_review' => 'This Sample Request is pending review from the R&D team. Please provide a decision in the right panel.',
+    'sample_label_division' => 'Creator Division',
+    'sample_label_status_request' => 'Request Status',
+    'sample_status_new_alt' => 'New',
+    'sample_status_release_alt' => 'Approved',
+    'sample_status_reject_alt' => 'Rejected',
+    'sample_status_cancel_alt' => 'Cancelled',
+    'sample_alert_rnd_new' => 'Sample Request is in new status. You can start the formulation process or provide a decision through the review panel.',
+
+    // Marketing Alerts
+    'sample_alert_marketing_new' => 'Sample Request is in new status. You can still edit or submit it for review to R&D.',
+    'sample_alert_marketing_pending' => 'Sample Request is being reviewed by the R&D team. Please wait for the review results.',
+    'sample_alert_marketing_release' => 'Congratulations! Your Sample Request has been approved by the R&D team and will proceed to production.',
+    'sample_alert_marketing_reject' => 'Sample Request was rejected by the R&D team. Please see the R&D notes below for feedback and suggestions.',
+    
+    // Marketing Buttons
+    'sample_btn_submit_review' => 'Submit for Review',
+    
+    // SweetAlerts
+    'swal_submit_title' => 'Submit for Review?',
+    'swal_submit_text' => 'The request will be sent to R&D for review. You cannot edit it anymore after submission.',
+    'swal_submit_confirm' => 'Yes, Submit!',
+    'swal_submit_cancel' => 'Cancel',
+    'swal_success_title' => 'Success!',
+    'swal_error_title' => 'Error',
 ];

@@ -24,7 +24,7 @@ class SampleRequestController extends Controller
         
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator.employee.division'])
-                ->orderBy('created_at', 'desc');
+                ->orderBy('updated_at', 'asc');
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 if ($request->status_filter === 'new') {

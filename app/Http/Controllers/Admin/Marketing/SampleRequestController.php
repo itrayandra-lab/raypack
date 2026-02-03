@@ -79,19 +79,19 @@ class SampleRequestController extends Controller
                                     </a> ';
                     }
                     
-                    if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
+                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('edit marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
                     
-                    if ($row->status === 'new' && auth()->user()->can('edit marketing sample requests')) {
+                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('edit marketing sample requests')) {
                         $actions .= '<button type="button" class="btn btn-primary btn-xs submit-review" data-id="'.$row->id.'" title="Submit untuk Review">
                                         <i class="fa fa-paper-plane"></i>
                                     </button> ';
                     }
                     
-                    if ($row->status === 'new' && auth()->user()->can('delete marketing sample requests')) {
+                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('delete marketing sample requests')) {
                         $actions .= '<form action="'.route('marketing.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
                                         '.csrf_field().'
                                         '.method_field('DELETE').'
@@ -285,7 +285,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::where('status', 'new');
+        $query = SampleRequest::whereIn('status', ['new', 'reject']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -313,7 +313,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::where('status', 'new');
+        $query = SampleRequest::whereIn('status', ['new', 'reject']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -363,10 +363,15 @@ class SampleRequestController extends Controller
             $data['secondary_pkg_id'] = null;
         }
 
+        // If status was reject, reset to pending (Under Review)
+        if ($sampleRequest->status === 'reject') {
+            $data['status'] = 'pending';
+        }
+
         $sampleRequest->update($data);
 
         return redirect()->route('marketing.sample-requests.index')
-            ->with('success', 'Sample Request berhasil diperbarui');
+            ->with('success', __('page.sample_msg_update_success'));
     }
 
     public function destroy($id)
@@ -375,7 +380,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::where('status', 'new');
+        $query = SampleRequest::whereIn('status', ['new', 'reject']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -392,7 +397,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::where('status', 'new');
+        $query = SampleRequest::whereIn('status', ['new', 'reject']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -403,7 +408,7 @@ class SampleRequestController extends Controller
             'updated_by' => $user->id
         ]);
 
-        return response()->json(['message' => 'Sample Request berhasil disubmit untuk review R&D']);
+        return response()->json(['message' => __('page.sample_msg_submit_success')]);
     }
 
     public function getStatusCounts()

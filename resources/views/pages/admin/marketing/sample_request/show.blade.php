@@ -9,32 +9,32 @@
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4><i class="fa fa-info-circle"></i> Status: Baru</h4>
-                <p>Sample Request masih dalam status baru. Anda masih bisa mengedit atau submit untuk review ke R&D.</p>
+                <h4><i class="fa fa-info-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_new_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_new') }}</p>
             </div>
         @elseif($sampleRequest->status === 'pending')
             <div class="alert alert-warning alert-dismissible" role="alert">
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4><i class="fa fa-clock-o"></i> Status: Menunggu Review</h4>
-                <p>Sample Request sedang direview oleh tim R&D. Mohon tunggu hasil review.</p>
+                <h4><i class="fa fa-clock-o"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_pending') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_pending') }}</p>
             </div>
         @elseif($sampleRequest->status === 'release')
             <div class="alert alert-success alert-dismissible" role="alert">
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4><i class="fa fa-check-circle"></i> Status: Disetujui</h4>
-                <p><strong>Selamat!</strong> Sample Request Anda telah disetujui oleh tim R&D dan akan dilanjutkan ke tahap produksi.</p>
+                <h4><i class="fa fa-check-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_release_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_release') }}</p>
             </div>
         @elseif($sampleRequest->status === 'reject')
             <div class="alert alert-danger alert-dismissible" role="alert">
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4><i class="fa fa-times-circle"></i> Status: Ditolak</h4>
-                <p>Sample Request ditolak oleh tim R&D. Silakan lihat catatan R&D di bawah untuk feedback dan saran perbaikan.</p>
+                <h4><i class="fa fa-times-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_reject_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_reject') }}</p>
             </div>
         @endif
         
@@ -47,12 +47,12 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="pull-right">
-                            @if($sampleRequest->status === 'new')
+                            @if(in_array($sampleRequest->status, ['new', 'reject']))
                                 <a href="{{ route('marketing.sample-requests.edit', $sampleRequest->id) }}" class="btn btn-warning btn-sm">
-                                    <i class="fa fa-edit"></i> Edit Request
+                                    <i class="fa fa-edit"></i> {{ __('page.sample_btn_edit') }}
                                 </a>
                                 <button type="button" class="btn btn-primary btn-sm" id="submit-review-btn" data-id="{{ $sampleRequest->id }}">
-                                    <i class="fa fa-paper-plane"></i> Submit untuk Review
+                                    <i class="fa fa-paper-plane"></i> {{ __('page.sample_btn_submit_review') }}
                                 </button>
                             @endif
 
@@ -126,11 +126,11 @@
                                 <td>
                                     @php
                                         $statusLabels = [
-                                            'new' => 'Baru',
-                                            'pending' => 'Menunggu Review',
-                                            'release' => 'Disetujui',
-                                            'reject' => 'Ditolak',
-                                            'cancel' => 'Dibatalkan'
+                                            'new' => __('page.sample_status_new_alt'),
+                                            'pending' => __('page.sample_status_pending'),
+                                            'release' => __('page.sample_status_release_alt'),
+                                            'reject' => __('page.sample_status_reject_alt'),
+                                            'cancel' => __('page.sample_status_cancel_alt')
                                         ];
                                         $statusColors = [
                                             'new' => 'badge-info',
@@ -255,29 +255,37 @@
                 </div>
 
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         @if($sampleRequest->primary_packaging_names)
                         <div class="form-group">
                             <label><strong>{{ __('page.sample_label_packaging') }}:</strong></label>
-                            <ul>
+                            <ul class="list-unstyled">
                                 @foreach($sampleRequest->primary_packaging_names as $name)
-                                    <li>{{ $name }}</li>
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $name }}</li>
                                 @endforeach
                             </ul>
                         </div>
                         @endif
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         @if(!empty($sampleRequest->secondary_packaging_names))
                         <div class="form-group">
                             <label><strong>{{ __('page.sample_label_finishing') }}:</strong></label>
-                            <ul>
+                            <ul class="list-unstyled">
                                 @foreach($sampleRequest->secondary_packaging_names as $name)
-                                    <li>{{ $name }}</li>
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $name }}</li>
                                 @endforeach
                             </ul>
                         </div>
                         @endif
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label><strong>{{ __('page.sample_label_mechanism') }}:</strong></label>
+                            <div style="background: #f9f9f9; border: 1px solid #ddd; padding: 10px; border-radius: 4px;">
+                                <i class="fa fa-hand-pointer-o text-primary"></i> {{ $sampleRequest->appMech->name ?? '-' }}
+                            </div>
+                        </div>
                     </div>
                 </div>
                 @endif
@@ -315,7 +323,7 @@
                 @if($sampleRequest->note_marketing || $sampleRequest->note_rnd)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-comments"></i> Catatan</h4>
+                        <h4 class="text-primary"><i class="fa fa-comments"></i> {{ __('page.sample_section_notes') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -324,7 +332,7 @@
                     @if($sampleRequest->note_marketing)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Catatan Marketing:</strong></label>
+                            <label><strong>{{ __('page.sample_label_note_marketing') }}:</strong></label>
                             <div class="alert alert-info">
                                 {{ $sampleRequest->note_marketing }}
                             </div>
@@ -334,7 +342,7 @@
                     @if($sampleRequest->note_rnd)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Feedback dari R&D:</strong></label>
+                            <label><strong>{{ __('page.review_label_note') }}:</strong></label>
                             <div class="alert {{ $sampleRequest->status === 'release' ? 'alert-success' : 'alert-warning' }}">
                                 {{ $sampleRequest->note_rnd }}
                             </div>
@@ -393,14 +401,14 @@ $(document).ready(function() {
         const id = $(this).data('id');
         
         Swal.fire({
-            title: 'Submit untuk Review?',
-            text: 'Request akan dikirim ke R&D untuk direview. Anda tidak bisa edit lagi setelah disubmit.',
+            title: "{{ __('page.swal_submit_title') }}",
+            text: "{{ __('page.swal_submit_text') }}",
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, Submit!',
-            cancelButtonText: 'Batal'
+            confirmButtonText: "{{ __('page.swal_submit_confirm') }}",
+            cancelButtonText: "{{ __('page.swal_submit_cancel') }}"
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
@@ -412,7 +420,7 @@ $(document).ready(function() {
                     success: function(response) {
                         Swal.fire({
                             icon: 'success',
-                            title: 'Berhasil!',
+                            title: "{{ __('page.swal_success_title') }}",
                             text: response.message,
                             timer: 2000
                         }).then(() => {
@@ -422,7 +430,7 @@ $(document).ready(function() {
                     error: function(xhr) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
+                            title: "{{ __('page.swal_error_title') }}",
                             text: xhr.responseJSON?.message || 'Gagal submit request'
                         });
                     }

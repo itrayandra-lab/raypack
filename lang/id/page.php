@@ -146,7 +146,7 @@ return [
     'sample_section_basic' => 'Informasi Dasar',
     'sample_section_details' => 'Detail Produk',
     'sample_section_specs' => 'Spesifikasi Produk',
-    'sample_section_packaging' => 'Kemasan',
+    'sample_section_packaging' => 'Kemasan & Aplikasi',
     'sample_section_additional' => 'Informasi Tambahan',
     
     // Fields - Basic & Details
@@ -210,9 +210,11 @@ return [
     
     // Edit Page Specific
     'sample_alert_title' => 'Perhatian!',
-    'sample_alert_msg_1' => 'Anda hanya bisa edit request dengan status "Baru".',
-    'sample_alert_msg_2' => 'Setelah disubmit untuk review, request tidak bisa diedit lagi.',
+    'sample_alert_msg_1' => 'Anda hanya bisa edit request dengan status "Baru" atau "Ditolak".',
+    'sample_alert_msg_2' => 'Setelah disubmit untuk review, request tidak bisa diedit lagi (kecuali jika nantinya ditolak oleh R&D).',
     'sample_alert_msg_3' => 'Pastikan semua informasi sudah benar sebelum submit.',
+    'sample_msg_update_success' => 'Sample Request berhasil diperbarui.',
+    'sample_msg_submit_success' => 'Sample Request berhasil disubmit untuk review R&D.',
     
     'sample_label_request_no' => 'Nomor Permintaan',
     'sample_label_current_status' => 'Status Saat Ini',
@@ -222,4 +224,53 @@ return [
     'sample_label_created_by' => 'Dibuat Oleh',
     'sample_label_updated_by' => 'Diupdate Oleh',
     'sample_label_updated_at' => 'Tanggal Update',
+    'sample_section_notes' => 'Catatan',
+    'sample_btn_edit' => 'Edit Request',
+    
+    // Review Panel
+    'review_title' => 'Review & Keputusan',
+    'review_info_title' => 'Silakan berikan keputusan',
+    'review_info_msg' => 'Sample Request dari Marketing memerlukan review Anda.',
+    'review_instruction_approve' => 'Setujui untuk produksi',
+    'review_instruction_reject' => 'Tolak dengan alasan',
+    'review_instruction_note' => 'Feedback opsional',
+    'review_label_decision' => 'Keputusan',
+    'review_option_select' => 'Pilih keputusan...',
+    'review_option_approve' => '✓ Approve (Release)',
+    'review_option_reject' => '✗ Reject (Tolak)',
+    'review_label_note' => 'Catatan R&D',
+    'review_placeholder_note' => 'Berikan feedback atau alasan keputusan...',
+    'review_note_optional' => 'Opsional. Akan dilihat oleh Marketing.',
+    'review_btn_submit' => 'Submit Review',
+    'sample_label_formulation' => 'Formulasi',
+    'sample_label_note_marketing' => 'Catatan Marketing',
+    'sample_status_pending' => 'Menunggu Review',
+    'sample_msg_approved' => 'Sample Request telah disetujui dan akan dilanjutkan ke tahap produksi.',
+    'sample_msg_rejected' => 'Sample Request telah ditolak dengan alasan yang tercantum dalam catatan R&D.',
+    'sample_msg_cancelled' => 'Sample Request telah dibatalkan.',
+    'sample_msg_pending_review' => 'Sample Request ini menunggu review dari tim R&D. Silakan berikan keputusan di panel sebelah kanan.',
+    'sample_label_division' => 'Divisi Pembuat',
+    'sample_label_status_request' => 'Status Request',
+    'sample_status_new_alt' => 'Baru',
+    'sample_status_release_alt' => 'Disetujui',
+    'sample_status_reject_alt' => 'Ditolak',
+    'sample_status_cancel_alt' => 'Dibatalkan',
+    'sample_alert_rnd_new' => 'Sample Request masih dalam status baru. Anda dapat mulai melakukan formulasi atau memberikan keputusan melalui panel review.',
+    
+    // Marketing Alerts
+    'sample_alert_marketing_new' => 'Sample Request masih dalam status baru. Anda masih bisa mengedit atau submit untuk review ke R&D.',
+    'sample_alert_marketing_pending' => 'Sample Request sedang direview oleh tim R&D. Mohon tunggu hasil review.',
+    'sample_alert_marketing_release' => 'Selamat! Sample Request Anda telah disetujui oleh tim R&D dan akan dilanjutkan ke tahap produksi.',
+    'sample_alert_marketing_reject' => 'Sample Request ditolak oleh tim R&D. Silakan lihat catatan R&D di bawah untuk feedback dan saran perbaikan.',
+    
+    // Marketing Buttons
+    'sample_btn_submit_review' => 'Submit untuk Review',
+    
+    // SweetAlerts
+    'swal_submit_title' => 'Submit untuk Review?',
+    'swal_submit_text' => 'Request akan dikirim ke R&D untuk direview. Anda tidak bisa edit lagi setelah disubmit.',
+    'swal_submit_confirm' => 'Ya, Submit!',
+    'swal_submit_cancel' => 'Batal',
+    'swal_success_title' => 'Berhasil!',
+    'swal_error_title' => 'Error',
 ];
