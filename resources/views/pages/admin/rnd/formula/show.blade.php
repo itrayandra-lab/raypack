@@ -5,7 +5,7 @@
     <div class="col-md-12">
         <!-- Status Alert -->
         @if($formula->status === 'draft')
-            <div class="alert alert-secondary alert-dismissible" role="alert">
+            <div class="alert alert-secondary border alert-dismissible" role="alert">
                 <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -88,8 +88,8 @@
                                 <td>{{ $formula->formula_no }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Trial / Sequence</strong></td>
-                                <td>Trial {{ $formula->trial_no }} | Seq {{ $formula->sequence_no }}</td>
+                                <td><strong>No. Percobaan / No. Urut</strong></td>
+                                <td>{{ $formula->trial_no }} | {{ $formula->sequence_no }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Sample Request</strong></td>
@@ -113,13 +113,13 @@
                             </tr>
                             <tr>
                                 <td><strong>Netto</strong></td>
-                                <td>{{ $formula->netto }} {{ $formula->unit }}</td>
+                                <td>{{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Total Persentase</strong></td>
                                 <td>
                                     <span class="{{ $formula->total_percentage == 100 ? 'text-success' : 'text-warning' }}">
-                                        <strong>{{ $formula->total_percentage }}%</strong>
+                                        <strong>{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</strong>
                                     </span>
                                     @if($formula->total_percentage != 100)
                                         <small class="text-muted">(Belum 100%)</small>
@@ -174,71 +174,43 @@
                 </div>
 
                 @if($formula->details->count() > 0)
-                    @php
-                        $phases = $formula->details->groupBy('phase');
-                    @endphp
-                    
-                    @foreach($phases as $phase => $details)
-                        <div class="row">
-                            <div class="col-md-12">
-                                <h5 class="text-info"><i class="fa fa-circle"></i> Fase {{ $phase }}</h5>
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-bordered">
-                                        <thead>
-                                            <tr>
-                                                <th>No</th>
-                                                <th>Bahan Baku</th>
-                                                <th>Fungsi</th>
-                                                <th>Persentase (%)</th>
-                                                <th>Jumlah Ditimbang ({{ $formula->unit }})</th>
-                                                <th>Waktu Input</th>
-                                                <th>Catatan</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach($details as $index => $detail)
-                                                <tr>
-                                                    <td>{{ $index + 1 }}</td>
-                                                    <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
-                                                    <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                                    <td class="text-right">{{ $detail->percentage }}</td>
-                                                    <td class="text-right">{{ $detail->quantity_weighted }}</td>
-                                                    <td>{{ $detail->logged_at->format('d/m/Y H:i:s') }}</td>
-                                                    <td>{{ $detail->note_change ?? '-' }}</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                        <tfoot>
-                                            <tr class="bg-light">
-                                                <th colspan="3">Subtotal Fase {{ $phase }}</th>
-                                                <th class="text-right">{{ $details->sum('percentage') }}%</th>
-                                                <th class="text-right">{{ $details->sum('quantity_weighted') }} {{ $formula->unit }}</th>
-                                                <th colspan="2"></th>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                    
-                    <!-- Total Summary -->
                     <div class="row">
                         <div class="col-md-12">
-                            <div class="panel panel-default">
-                                <div class="panel-body">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <h5><strong>Total Keseluruhan:</strong></h5>
-                                        </div>
-                                        <div class="col-md-3 text-right">
-                                            <h5><strong>{{ $formula->total_percentage }}%</strong></h5>
-                                        </div>
-                                        <div class="col-md-3 text-right">
-                                            <h5><strong>{{ $formula->details->sum('quantity_weighted') }} {{ $formula->unit }}</strong></h5>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-bordered">
+                                    <thead>
+                                        <tr>
+                                            <th>No</th>
+                                            <th>Fase</th>
+                                            <th>Bahan Baku</th>
+                                            <th>Fungsi</th>
+                                            <th>Persentase (%)</th>
+                                            <th>Jumlah Ditimbang ({{ $formula->unit }})</th>
+                                            <th>Catatan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($formula->details->sortBy('phase') as $index => $detail)
+                                            <tr>
+                                                <td>{{ $index + 1 }}</td>
+                                                <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
+                                                <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
+                                                <td>{{ $detail->function->function_name ?? '-' }}</td>
+                                                <td class="text-right">{{ rtrim(rtrim($detail->percentage, '0'), '.') }}%</td>
+                                                <td class="text-right">{{ rtrim(rtrim($detail->quantity_weighted, '0'), '.') }}</td>
+                                                <td>{{ $detail->note_change ?? '-' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="bg-light">
+                                            <th colspan="4">Total</th>
+                                            <th class="text-right">{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</th>
+                                            <th class="text-right">{{ rtrim(rtrim($formula->details->sum('quantity_weighted')), '.') }} {{ $formula->unit }}</th>
+                                            <th></th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
                             </div>
                         </div>
                     </div>

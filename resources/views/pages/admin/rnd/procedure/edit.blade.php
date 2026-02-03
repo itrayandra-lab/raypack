@@ -31,7 +31,7 @@
                     <div class="col-md-6">
                         <table class="table table-borderless">
                             <tr>
-                                <th width="30%">Trial No:</th>
+                                <th width="30%">No Percobaan:</th>
                                 <td><span class="badge badge-warning">{{ $formula->trial_no }}</span></td>
                             </tr>
                             <tr>

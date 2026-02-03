@@ -70,7 +70,7 @@
                                                         <td id="info-customer">-</td>
                                                     </tr>
                                                     <tr>
-                                                        <th>Trial No:</th>
+                                                        <th>No Percobaan:</th>
                                                         <td id="info-trial-no">-</td>
                                                     </tr>
                                                 </table>

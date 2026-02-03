@@ -182,7 +182,6 @@
                             <th>No. Formulasi</th>
                             <th>No. Request</th>
                             <th>Produk & Customer</th>
-                            <th>Trial & Seq</th>
                             <th>Tim & Spesifikasi</th>
                             <th>Status</th>
                             <th>Tanggal</th>
@@ -311,7 +310,6 @@ $(document).ready(function() {
             { data: 'formula_no_link', name: 'formula_no' },
             { data: 'sample_request_no', name: 'sample_request_no' },
             { data: 'product_info', name: 'product_name' },
-            { data: 'trial_sequence_info', name: 'trial_no' },
             { data: 'team_specs_info', name: 'formulator_name' },
             { data: 'status_badge', name: 'status' },
             { data: 'created_date', name: 'created_at' }

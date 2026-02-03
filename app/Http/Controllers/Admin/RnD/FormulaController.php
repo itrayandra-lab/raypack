@@ -340,6 +340,7 @@ class FormulaController extends Controller
             'sample_request_id' => 'required|exists:t_sample_request,id',
             'customer_id' => 'required|exists:m_customer,id',
             'product_name' => 'required|string|max:255',
+            'trial_no' => 'required|string|max:50',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_employee,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
@@ -351,11 +352,11 @@ class FormulaController extends Controller
 
         DB::beginTransaction();
         try {
-            $formulaNumbers = Formula::generateFormulaNumber($companyCode);
+            $formulaNumbers = Formula::generateFormulaNumber($companyCode, $request->trial_no);
             
             $formula = Formula::create([
                 'formula_no' => $formulaNumbers['formula_no'],
-                'trial_no' => $formulaNumbers['trial_no'],
+                'trial_no' => $request->trial_no,
                 'sequence_no' => $formulaNumbers['sequence_no'],
                 'trial_date' => $request->trial_date,
                 'sample_request_id' => $request->sample_request_id,
@@ -472,6 +473,9 @@ class FormulaController extends Controller
                 case 'trial_date':
                     $rules[$field] = 'required|date';
                     break;
+                case 'trial_no':
+                    $rules[$field] = 'required|string|max:50';
+                    break;
                 case 'sales_id':
                 case 'formulator_id':
                 case 'operator_id':
@@ -495,7 +499,21 @@ class FormulaController extends Controller
                 $request->validate($rules);
             }
             
-            $formula->update([$field => $value, 'updated_by' => Auth::id()]);
+            if ($field === 'trial_no') {
+                $currentFormulaNo = $formula->formula_no;
+                $formulaNoparts = explode('/', $currentFormulaNo);
+                $trialFormatted = str_pad($value, 3, '0', STR_PAD_LEFT);
+                $formulaNoparts[2] = $trialFormatted;
+                $newFormulaNo = implode('/', $formulaNoparts);
+                
+                $formula->update([
+                    'trial_no' => $value,
+                    'formula_no' => $newFormulaNo,
+                    'updated_by' => Auth::id()
+                ]);
+            } else {
+                $formula->update([$field => $value, 'updated_by' => Auth::id()]);
+            }
             
             return response()->json([
                 'success' => true,
@@ -508,6 +526,7 @@ class FormulaController extends Controller
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'product_name' => 'required|string|max:255',
+            'trial_no' => 'required|string|max:50',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_employee,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
@@ -518,19 +537,44 @@ class FormulaController extends Controller
             'notes' => 'nullable|string'
         ]);
 
-        $formula->update([
-            'customer_id' => $request->customer_id,
-            'product_name' => $request->product_name,
-            'trial_date' => $request->trial_date,
-            'sales_id' => $request->sales_id,
-            'formulator_id' => $request->formulator_id,
-            'operator_id' => $request->operator_id,
-            'netto' => $request->netto,
-            'unit' => $request->unit,
-            'status' => $request->status,
-            'notes' => $request->notes,
-            'updated_by' => Auth::id()
-        ]);
+        if ($request->trial_no !== $formula->trial_no) {
+            $currentFormulaNo = $formula->formula_no;
+            $formulaNoparts = explode('/', $currentFormulaNo);
+            $trialFormatted = str_pad($request->trial_no, 3, '0', STR_PAD_LEFT);
+            $formulaNoparts[2] = $trialFormatted;
+            $newFormulaNo = implode('/', $formulaNoparts);
+            
+            $formula->update([
+                'customer_id' => $request->customer_id,
+                'product_name' => $request->product_name,
+                'trial_no' => $request->trial_no,
+                'formula_no' => $newFormulaNo,
+                'trial_date' => $request->trial_date,
+                'sales_id' => $request->sales_id,
+                'formulator_id' => $request->formulator_id,
+                'operator_id' => $request->operator_id,
+                'netto' => $request->netto,
+                'unit' => $request->unit,
+                'status' => $request->status,
+                'notes' => $request->notes,
+                'updated_by' => Auth::id()
+            ]);
+        } else {
+            $formula->update([
+                'customer_id' => $request->customer_id,
+                'product_name' => $request->product_name,
+                'trial_no' => $request->trial_no,
+                'trial_date' => $request->trial_date,
+                'sales_id' => $request->sales_id,
+                'formulator_id' => $request->formulator_id,
+                'operator_id' => $request->operator_id,
+                'netto' => $request->netto,
+                'unit' => $request->unit,
+                'status' => $request->status,
+                'notes' => $request->notes,
+                'updated_by' => Auth::id()
+            ]);
+        }
 
         $statusMessage = '';
         if ($currentStatus !== $newStatus) {

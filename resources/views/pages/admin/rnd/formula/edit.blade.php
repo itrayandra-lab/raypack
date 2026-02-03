@@ -23,124 +23,131 @@
                 <form id="formula-form">
                     @csrf
                     @method('PUT')
-                    
                 </form>
                 
                 <hr>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Customer <span class="text-danger">*</span></label>
-                                <select name="customer_id" class="form-control select2" data-field="customer_id" required>
-                                    <option value="">Pilih Customer</option>
-                                    @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}" {{ $formula->customer_id == $customer->id ? 'selected' : '' }}>
-                                            {{ $customer->nama_customer }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Nama Produk <span class="text-danger">*</span></label>
-                                <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
-                            </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Customer <span class="text-danger">*</span></label>
+                            <select name="customer_id" class="form-control select2" data-field="customer_id" required>
+                                <option value="">Pilih Customer</option>
+                                @foreach($customers as $customer)
+                                    <option value="{{ $customer->id }}" {{ $formula->customer_id == $customer->id ? 'selected' : '' }}>
+                                        {{ $customer->nama_customer }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Tanggal <span class="text-danger">*</span></label>
-                                <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Sales</label>
-                                <select name="sales_id" class="form-control select2" data-field="sales_id">
-                                    <option value="">Pilih Sales</option>
-                                    @foreach($marketingEmployees as $employee)
-                                        <option value="{{ $employee->id }}" {{ $formula->sales_id == $employee->id ? 'selected' : '' }}>
-                                            {{ $employee->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>No Percobaan <span class="text-danger">*</span></label>
+                            <input type="text" name="trial_no" class="form-control auto-save" data-field="trial_no" value="{{ $formula->trial_no }}" required>
                         </div>
                     </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Formulator</label>
-                                <select name="formulator_id" class="form-control select2" data-field="formulator_id">
-                                    <option value="">Pilih Formulator</option>
-                                    @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}" {{ $formula->formulator_id == $employee->id ? 'selected' : '' }}>
-                                            {{ $employee->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Operator</label>
-                                <select name="operator_id" class="form-control select2" data-field="operator_id">
-                                    <option value="">Pilih Operator</option>
-                                    @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}" {{ $formula->operator_id == $employee->id ? 'selected' : '' }}>
-                                            {{ $employee->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Netto <span class="text-danger">*</span></label>
-                                <input type="number" name="netto" class="form-control auto-save" data-field="netto" step="0.001" value="{{ rtrim(rtrim($formula->netto, '0'), '.') }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Satuan <span class="text-danger">*</span></label>
-                                <select name="unit" class="form-control select2" data-field="unit" required>
-                                    <option value="">Pilih Satuan</option>
-                                    @foreach($uoms as $uom)
-                                        <option value="{{ $uom->symbol }}" {{ $formula->unit == $uom->symbol ? 'selected' : '' }}>
-                                            {{ $uom->symbol }} - {{ $uom->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Total %</label>
-                                <input type="text" class="form-control" value="{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%" readonly>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Catatan</label>
-                                <input type="text" name="notes" class="form-control auto-save" data-field="notes" value="{{ $formula->notes }}">
-                            </div>
-                        </div>
-                    </div>
+                </div>
                 
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Nama Produk <span class="text-danger">*</span></label>
+                            <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Tanggal <span class="text-danger">*</span></label>
+                            <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Sales</label>
+                            <select name="sales_id" class="form-control select2" data-field="sales_id">
+                                <option value="">Pilih Sales</option>
+                                @foreach($marketingEmployees as $employee)
+                                    <option value="{{ $employee->id }}" {{ $formula->sales_id == $employee->id ? 'selected' : '' }}>
+                                        {{ $employee->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Formulator</label>
+                            <select name="formulator_id" class="form-control select2" data-field="formulator_id">
+                                <option value="">Pilih Formulator</option>
+                                @foreach($rndEmployees as $employee)
+                                    <option value="{{ $employee->id }}" {{ $formula->formulator_id == $employee->id ? 'selected' : '' }}>
+                                        {{ $employee->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Operator</label>
+                            <select name="operator_id" class="form-control select2" data-field="operator_id">
+                                <option value="">Pilih Operator</option>
+                                @foreach($rndEmployees as $employee)
+                                    <option value="{{ $employee->id }}" {{ $formula->operator_id == $employee->id ? 'selected' : '' }}>
+                                        {{ $employee->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Netto <span class="text-danger">*</span></label>
+                            <input type="number" name="netto" class="form-control auto-save" data-field="netto" step="0.001" value="{{ rtrim(rtrim($formula->netto, '0'), '.') }}" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Satuan <span class="text-danger">*</span></label>
+                            <select name="unit" class="form-control select2" data-field="unit" required>
+                                <option value="">Pilih Satuan</option>
+                                @foreach($uoms as $uom)
+                                    <option value="{{ $uom->symbol }}" {{ $formula->unit == $uom->symbol ? 'selected' : '' }}>
+                                        {{ $uom->symbol }} - {{ $uom->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Total %</label>
+                            <input type="text" class="form-control" value="{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%" readonly>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Catatan</label>
+                            <input type="text" name="notes" class="form-control auto-save" data-field="notes" value="{{ $formula->notes }}">
+                        </div>
+                    </div>
+                </div>
+            
                 <div class="row">
                     <div class="col-md-12 text-center">
                         <div class="formula-info-header">
-                            <h4><strong>{{ $formula->formula_no }}</strong> | Trial {{ $formula->trial_no }} | Seq {{ $formula->sequence_no }}</h4>
+                            <h4><strong>{{ $formula->formula_no }}</strong></h4>
                             <div class="status-container-center">
                                 <div class="status-progress">
                                     <div class="status-step {{ $formula->status == 'draft' ? 'active' : ($formula->status == 'checking' || $formula->status == 'release' ? 'completed' : '') }}">
@@ -217,7 +224,7 @@
                         <h4><i class="fa fa-flask"></i> Komposisi Bahan</h4>
                     </div>
                 </div>
-                
+            
                 <div class="panel panel-success">
                     <div class="panel-heading">
                         <h4 class="panel-title">
@@ -294,7 +301,7 @@
                         </form>
                     </div>
                 </div>
-                
+            
                 <div class="table-responsive">
                     <table class="table table-striped table-bordered" id="ingredients-table">
                         <thead>
@@ -338,7 +345,9 @@
                             <tr class="bg-light">
                                 <th colspan="5">Total</th>
                                 <th class="text-right" id="total-percentage">{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</th>
-                                <th class="text-right" id="total-quantity">{{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}</th>
+                                <th class="text-right" id="total-quantity">
+                                    {{ rtrim(rtrim($formula->details->sum('quantity_weighted')), '.') }} / {{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}
+                                </th>
                                 <th colspan="2"></th>
                             </tr>
                         </tfoot>
@@ -499,6 +508,18 @@ $(document).ready(function() {
     let isAutoSaving = false;
     let pendingChanges = {};
     
+    function calculateTotalQuantity() {
+        let total = 0;
+        $('#ingredients-tbody tr').each(function() {
+            const quantityText = $(this).find('td:nth-child(7)').text();
+            const quantity = parseFloat(quantityText.replace(/[^\d.]/g, ''));
+            if (!isNaN(quantity)) {
+                total += quantity;
+            }
+        });
+        return parseFloat(total).toString().replace(/\.?0+$/, '');
+    }
+    
     function showSaveIndicator() {
         if (!isAutoSaving) {
             isAutoSaving = true;
@@ -512,7 +533,6 @@ $(document).ready(function() {
     }
     
     function autoSave(field, value) {
-        // Don't auto-save if value is empty or undefined
         if (!value || value === '') {
             return;
         }
@@ -546,7 +566,6 @@ $(document).ready(function() {
                     $('#loading-indicator').hide();
                     console.log('Auto-save error:', xhr.status, xhr.responseText);
                     
-                    // Only show error alert for actual errors, not validation issues
                     if (xhr.status !== 422) {
                         Swal.fire({
                             icon: 'error',
@@ -557,7 +576,7 @@ $(document).ready(function() {
                     }
                 }
             });
-        }, 3000);
+        }, 1000);
     }
 
     $('.auto-save').on('input change', function() {
@@ -654,14 +673,16 @@ $(document).ready(function() {
                             <tr class="bg-light">
                                 <th colspan="5">Total</th>
                                 <th class="text-right" id="total-percentage">${parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '')}%</th>
-                                <th class="text-right" id="total-quantity">${parseFloat(response.netto).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}</th>
+                                <th class="text-right" id="total-quantity">
+                                    ${calculateTotalQuantity()} / ${parseFloat(response.netto).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}
+                                </th>
                                 <th colspan="2"></th>
                             </tr>
                         </tfoot>
                     `);
                 } else {
                     $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
-                    $('#total-quantity').text(parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
+                    $('#total-quantity').text(calculateTotalQuantity() + ' / ' + parseFloat(response.netto).toString()+ ' {{ $formula->unit }}');
                 }
                 
                 $('#add-ingredient-form')[0].reset();
@@ -706,7 +727,6 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
-                // Show loading indicator
                 $('#loading-indicator').show();
                 
                 const formData = {
@@ -726,7 +746,6 @@ $(document).ready(function() {
                     success: function(response) {
                         $('#loading-indicator').hide();
                         
-                        // Show success message with green background
                         Swal.fire({
                             icon: 'success',
                             title: 'Status Berhasil Diubah!',
@@ -737,7 +756,6 @@ $(document).ready(function() {
                             background: '#d4edda',
                             color: '#155724'
                         }).then(() => {
-                            // Reload page to update the status display
                             window.location.reload();
                         });
                     },
@@ -786,7 +804,7 @@ $(document).ready(function() {
                             $('#ingredients-footer').remove();
                         } else {
                             $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
-                            $('#total-quantity').text(parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
+                            $('#total-quantity').text(calculateTotalQuantity() + ' / ' + parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
                             
                             $('#ingredients-tbody tr').each(function(index) {
                                 $(this).find('td:first').text(index + 1);

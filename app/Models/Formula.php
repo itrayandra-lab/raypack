@@ -85,7 +85,7 @@ class Formula extends Model
         return $this->hasOne(FormulaSpecification::class);
     }
 
-    public static function generateFormulaNumber($companyCode = 'LRY')
+    public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)
     {
         $currentDate = now();
         $year = $currentDate->format('y');
@@ -97,11 +97,12 @@ class Formula extends Model
                            ->count() + 1;
         
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
+        $trialFormatted = $trialNo ? str_pad($trialNo, 3, '0', STR_PAD_LEFT) : '001';
         
         return [
-            'formula_no' => "{$companyCode}/{$sequenceNo}/001/{$day}{$month}{$year}",
+            'formula_no' => "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}",
             'sequence_no' => $monthlyCount,
-            'trial_no' => 1
+            'trial_no' => $trialNo ?: '1'
         ];
     }
 
@@ -111,7 +112,8 @@ class Formula extends Model
                         ->where('sequence_no', $this->sequence_no)
                         ->max('trial_no');
         
-        $nextTrialNo = $lastTrial + 1;
+        $lastTrialNumeric = is_numeric($lastTrial) ? (int)$lastTrial : (int)filter_var($lastTrial, FILTER_SANITIZE_NUMBER_INT);
+        $nextTrialNo = $lastTrialNumeric + 1;
         $trialPadded = str_pad($nextTrialNo, 3, '0', STR_PAD_LEFT);
         
         $formulaNoBase = explode('/', $this->formula_no);
@@ -119,7 +121,7 @@ class Formula extends Model
         
         return [
             'formula_no' => implode('/', $formulaNoBase),
-            'trial_no' => $nextTrialNo
+            'trial_no' => (string)$nextTrialNo
         ];
     }
 

@@ -64,20 +64,26 @@
                     </div>
                     
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>No Percobaan <span class="text-danger">*</span></label>
+                                <input type="text" name="trial_no" class="form-control" value="1" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Tanggal Formulasi <span class="text-danger">*</span></label>
                                 <input type="date" name="trial_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Netto <span class="text-danger">*</span></label>
                                 <input type="number" name="netto" class="form-control" step="0.001" min="0.001" 
                                        value="{{ $sampleRequest->netto_value ?? 100 }}" required>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Satuan <span class="text-danger">*</span></label>
                                 <select name="unit" class="form-control select2" required>
