@@ -48,8 +48,8 @@
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">
-                                <label>Merek <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
+                                <label>Merek</label>
+                                <select name="brand_id" class="form-control select2">
                                     <option value="">Pilih Merek</option>
                                     @foreach($brands as $brand)
                                         <option value="{{ $brand->id }}" {{ old('brand_id') == $brand->id ? 'selected' : '' }}>
@@ -93,13 +93,24 @@
                                 <input type="text" name="product_name" class="form-control" value="{{ old('product_name') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Jenis Permintaan <span class="text-danger">*</span></label>
                                 <select name="type_request" class="form-control select2" required>
                                     <option value="">Pilih Jenis Permintaan</option>
                                     @foreach(type_request_samples() as $type)
                                         <option value="{{ $type }}" {{ old('type_request') == $type ? 'selected' : '' }}>{{ $type }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Mekanisme Aplikasi</label>
+                                <select name="app_mech_id" class="form-control select2">
+                                    <option value="">Pilih Mekanisme Aplikasi</option>
+                                    @foreach($appMechs as $attr)
+                                        <option value="{{ $attr->id }}" {{ old('app_mech_id') == $attr->id ? 'selected' : '' }}>{{ $attr->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -264,24 +275,31 @@
                                     </small>
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label>Kemasan Sekunder</label>
-                                    <select name="secondary_pkg_ids[]" class="form-control select2" multiple>
-                                        @foreach($secondaryPackaging as $packaging)
-                                            <option value="{{ $packaging->id }}">
-                                                {{ $packaging->package_name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <small class="text-muted">
-                                        Pilih satu atau lebih kemasan sekunder. 
-                                        <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Secondary">
-                                            Belum ada data?
-                                        </a>
-                                    </small>
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Finishing & Aksesori</label>
+                                <div class="row">
+                                    @foreach($finishingAccessories->chunk(ceil($finishingAccessories->count() / 4)) as $chunk)
+                                        <div class="col-md-3">
+                                            @foreach($chunk as $item)
+                                                <div class="checkbox checkbox-primary">
+                                                    <input id="finishing_{{ $item->id }}" name="secondary_pkg_ids[]" type="checkbox" value="{{ $item->id }}" {{ in_array($item->id, old('secondary_pkg_ids', [])) ? 'checked' : '' }}>
+                                                    <label for="finishing_{{ $item->id }}">
+                                                        {{ $item->package_name }}
+                                                    </label>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
                                 </div>
+                                <small class="text-muted">
+                                    Pilih satu atau lebih finishing & aksesori. 
+                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Packaging Features">
+                                        Belum ada data?
+                                    </a>
+                                </small>
                             </div>
+                        </div>
                         </div>
                         
                         <!-- Additional Information -->

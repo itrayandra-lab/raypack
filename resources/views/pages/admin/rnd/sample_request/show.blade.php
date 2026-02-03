@@ -123,6 +123,10 @@
                                 <td>{{ $sampleRequest->launching_schedule ? $sampleRequest->launching_schedule->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
+                                <td><strong>Mekanisme Aplikasi</strong></td>
+                                <td>{{ $sampleRequest->appMech->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
                                 <td><strong>Status</strong></td>
                                 <td>
                                     @php
@@ -269,9 +273,9 @@
                         @endif
                     </div>
                     <div class="col-md-6">
-                        @if($sampleRequest->secondary_packaging_names)
+                        @if(!empty($sampleRequest->secondary_packaging_names))
                         <div class="form-group">
-                            <label><strong>Secondary Packaging:</strong></label>
+                            <label><strong>Finishing & Aksesori:</strong></label>
                             <ul class="list-unstyled">
                                 @foreach($sampleRequest->secondary_packaging_names as $packageName)
                                     <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>

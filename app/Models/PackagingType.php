@@ -21,6 +21,11 @@ class PackagingType extends Model
         'type'
     ];
 
+    public function setPackageNameAttribute($value)
+    {
+        $this->attributes['package_name'] = ucwords(strtolower($value));
+    }
+
     public function material()
     {
         return $this->belongsTo(Material::class, 'material_id');

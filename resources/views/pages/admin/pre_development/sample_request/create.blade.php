@@ -33,8 +33,8 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
+                                <label>Brand</label>
+                                <select name="brand_id" class="form-control select2">
                                     <option value="">Pilih Brand</option>
                                     @foreach($brands as $brand)
                                         <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
@@ -223,13 +223,35 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Secondary Packaging</label>
-                                <select name="secondary_pkg_id" class="form-control select2">
-                                    <option value="">Pilih Secondary Packaging</option>
-                                    @foreach($secondaryPackaging as $packaging)
-                                        <option value="{{ $packaging->id }}">{{ $packaging->package_name }}</option>
+                                <label>Mekanisme Aplikasi</label>
+                                <select name="app_mech_id" class="form-control select2">
+                                    <option value="">Pilih Mekanisme Aplikasi</option>
+                                    @foreach($appMechs as $attr)
+                                        <option value="{{ $attr->id }}">{{ $attr->name }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Finishing & Aksesori</label>
+                                <div class="row">
+                                    @foreach($finishingAccessories->chunk(ceil($finishingAccessories->count() / 4)) as $chunk)
+                                        <div class="col-md-3 gap-4">
+                                            @foreach($chunk as $item)
+                                                <div class="checkbox checkbox-primary">
+                                                    <input id="finishing_{{ $item->id }}" name="secondary_pkg_ids[]" type="checkbox" value="{{ $item->id }}" {{ in_array($item->id, old('secondary_pkg_ids', [])) ? 'checked' : '' }}>
+                                                    <label for="finishing_{{ $item->id }}">
+                                                        {{ $item->package_name }}
+                                                    </label>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
                     </div>

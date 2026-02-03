@@ -39,7 +39,8 @@ class SampleRequest extends Model
         'note_rnd',
         'status',
         'created_by',
-        'updated_by'
+        'updated_by',
+        'app_mech_id'
     ];
 
     protected $casts = [
@@ -94,6 +95,11 @@ class SampleRequest extends Model
     public function nettoUom()
     {
         return $this->belongsTo(Uom::class, 'netto_uom_id');
+    }
+
+    public function appMech()
+    {
+        return $this->belongsTo(MasterData\Attribute::class, 'app_mech_id');
     }
 
     public function formulas()

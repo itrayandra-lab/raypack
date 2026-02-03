@@ -112,4 +112,114 @@ return [
     'brand_placeholder_brand_name' => 'Masukkan nama merek produk',
     'brand_placeholder_brand_code' => 'Contoh: BRD-001',
     'brand_placeholder_haki' => 'Masukkan nomor pendaftaran HAKI',
+
+    // Marketing Sample Request Page
+    'msr_title' => 'Sample Request Marketing',
+    'msr_status_all' => 'Semua Pengajuan',
+    'msr_status_new' => 'Menunggu Antrean',
+    'msr_status_review' => 'Sedang Ditinjau',
+    'msr_status_approved' => 'Disetujui',
+    'msr_status_rejected' => 'Ditolak',
+    'msr_status_cancelled' => 'Dibatalkan',
+    'msr_btn_create' => 'Buat Sample Request',
+    'msr_th_no_request' => 'No. Request',
+    'msr_th_client_name' => 'Nama Customer',
+    'msr_th_brand' => 'Nama Brand',
+    'msr_th_product_name' => 'Nama Produk',
+    'msr_th_category' => 'Kategori',
+    'msr_th_target_price' => 'Target Harga',
+    'msr_th_status' => 'Status',
+
+    // Sample Request Form (Create/Edit/Show)
+    'sample_title_create' => 'Buat Sample Request',
+    'sample_title_edit' => 'Edit Sample Request',
+    'sample_title_show' => 'Detail Sample Request',
+    
+    // Tips
+    'sample_tips_title' => 'Tips Membuat Sample Request',
+    'sample_tip_1' => 'Isi semua informasi produk dengan lengkap dan detail.',
+    'sample_tip_2' => 'Pastikan target harga dan jadwal peluncuran realistis.',
+    'sample_tip_3' => 'Berikan catatan jelas untuk membantu tim R&D memahami kebutuhan Anda.',
+    'sample_tip_4' => 'Setelah disimpan, Anda dapat mengedit data sebelum diajukan untuk ditinjau.',
+    
+    // Section Headers
+    'sample_section_basic' => 'Informasi Dasar',
+    'sample_section_details' => 'Detail Produk',
+    'sample_section_specs' => 'Spesifikasi Produk',
+    'sample_section_packaging' => 'Kemasan',
+    'sample_section_additional' => 'Informasi Tambahan',
+    
+    // Fields - Basic & Details
+    'sample_label_customer' => 'Nama Customer',
+    'sample_label_brand' => 'Nama Brand',
+    'sample_label_category' => 'Kategori Produk',
+    'sample_label_product_name' => 'Nama Produk',
+    'sample_label_product_line' => 'Jenis Permintaan',
+    'sample_label_purpose' => 'Tujuan Produk',
+    'sample_label_target_price' => 'Target Price',
+    'sample_label_launch' => 'Jadwal Peluncuran',
+    'sample_label_distribution' => 'Saluran Distribusi',
+    'sample_label_skin_type' => 'Jenis Kulit',
+    'sample_label_app_area' => 'Area Aplikasi',
+    'sample_label_benchmark' => 'Benchmark Produk',
+    
+    // Fields - Specs
+    'sample_label_color' => 'Warna Sediaan',
+    'sample_label_scent' => 'Deskripsi Aroma',
+    'sample_label_texture' => 'Tekstur / Bentuk Sediaan',
+    'sample_label_netto' => 'Netto',
+    'sample_label_unit' => 'Satuan',
+    'sample_label_active_ingredients' => 'Kandungan Bahan Aktif',
+    'sample_note_ingredients' => 'Pisahkan dengan koma (,) jika lebih dari satu',
+    
+    // Fields - Packaging
+    'sample_label_packaging' => 'Jenis Kemasan Primer',
+    'sample_label_mechanism' => 'Metode Penggunaan',
+    'sample_label_finishing' => 'Finishing & Aksesori',
+    
+    // Fields - Additional
+    'sample_label_claims' => 'Klaim Manfaat Produk',
+    'sample_label_usage' => 'Petunjuk Penggunaan',
+    'sample_label_rd_note' => 'Instruksi Khusus untuk Tim R&D',
+    
+    // Placeholders
+    'sample_placeholder_customer' => 'Pilih Customer',
+    'sample_placeholder_brand' => 'Pilih Brand',
+    'sample_placeholder_category' => 'Pilih Kategori',
+    'sample_placeholder_product_line' => 'Pilih Lini Produk',
+    'sample_placeholder_purpose' => 'Pilih Tujuan Produk',
+    'sample_placeholder_distribution' => 'Pilih Channel Distribusi',
+    'sample_placeholder_skin_type' => 'Pilih Skin Type',
+    'sample_placeholder_texture' => 'Pilih Sediaan',
+    'sample_placeholder_unit' => 'Pilih Satuan',
+    'sample_placeholder_mechanism' => 'Pilih Mekanisme Aplikasi',
+    'sample_placeholder_price' => 'Contoh: 11.000',
+    'sample_placeholder_benchmark' => 'Produk Benchmark Kompetitor',
+    'sample_placeholder_netto' => 'Contoh: 50',
+    'sample_placeholder_packaging' => 'Pilih Kemasan Primer',
+    'sample_note_packaging_select' => 'Pilih kemasan primer.',
+    'sample_note_finishing_select' => 'Pilih satu atau lebih finishing & aksesori.',
+    'sample_placeholder_rd_note' => 'Berikan informasi tambahan atau instruksi khusus untuk tim R&D',
+    
+    // Actions & Status
+    'sample_btn_back' => 'Kembali',
+    'sample_btn_submit' => 'Simpan Sample Request',
+    'sample_btn_update' => 'Update Sample Request',
+    'sample_btn_cancel' => 'Batal',
+    'sample_status_active' => 'Aktif',
+    
+    // Edit Page Specific
+    'sample_alert_title' => 'Perhatian!',
+    'sample_alert_msg_1' => 'Anda hanya bisa edit request dengan status "Baru".',
+    'sample_alert_msg_2' => 'Setelah disubmit untuk review, request tidak bisa diedit lagi.',
+    'sample_alert_msg_3' => 'Pastikan semua informasi sudah benar sebelum submit.',
+    
+    'sample_label_request_no' => 'Nomor Permintaan',
+    'sample_label_current_status' => 'Status Saat Ini',
+    'sample_status_note' => 'Status tidak bisa diubah di halaman edit',
+    'sample_label_created_at' => 'Tanggal Dibuat',
+    'sample_section_history' => 'Riwayat',
+    'sample_label_created_by' => 'Dibuat Oleh',
+    'sample_label_updated_by' => 'Diupdate Oleh',
+    'sample_label_updated_at' => 'Tanggal Update',
 ];

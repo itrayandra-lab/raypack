@@ -41,7 +41,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="all">
                                             <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Semua</span>
+                                                <span class="status-label">{{ __('page.msr_status_all') }}</span>
                                                 <span class="status-count">{{ $totalCount }}</span>
                                             </div>
                                         </a>
@@ -50,7 +50,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="new">
                                             <span class="status-icon bg-info"><i class="fa fa-file-o"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Baru</span>
+                                                <span class="status-label">{{ __('page.msr_status_new') }}</span>
                                                 <span class="status-count">{{ $statusCounts['new'] ?? 0 }}</span>
                                             </div>
                                         </a>
@@ -59,7 +59,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
                                             <span class="status-icon bg-warning"><i class="fa fa-clock-o"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Review</span>
+                                                <span class="status-label">{{ __('page.msr_status_review') }}</span>
                                                 <span class="status-count">{{ $statusCounts['pending'] ?? 0 }}</span>
                                             </div>
                                         </a>
@@ -68,7 +68,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="release">
                                             <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Disetujui</span>
+                                                <span class="status-label">{{ __('page.msr_status_approved') }}</span>
                                                 <span class="status-count">{{ $statusCounts['release'] ?? 0 }}</span>
                                             </div>
                                         </a>
@@ -77,7 +77,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="reject">
                                             <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Ditolak</span>
+                                                <span class="status-label">{{ __('page.msr_status_rejected') }}</span>
                                                 <span class="status-count">{{ $statusCounts['reject'] ?? 0 }}</span>
                                             </div>
                                         </a>
@@ -91,7 +91,7 @@
                 <div class="panel-action" style="margin-bottom: 20px;">
                     @can('create marketing sample requests')
                     <a href="{{ route('marketing.sample-requests.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> <span>Buat Sample Request</span>
+                        <i class="fa fa-plus"></i> <span>{{ __('page.msr_btn_create') }}</span>
                     </a>
                     @endcan
                 </div>
@@ -99,16 +99,16 @@
                 <table id="requests-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
-                            <th>No</th>
-                            <th>No. Request</th>
-                            <th>Customer</th>
-                            <th>Brand</th>
-                            <th>Nama Produk</th>
-                            <th>Kategori</th>
-                            <th>Target Price</th>
-                            <th>Status</th>
+                            <th>{{ __('page.th_no') }}</th>
+                            <th>{{ __('page.msr_th_no_request') }}</th>
+                            <th>{{ __('page.msr_th_client_name') }}</th>
+                            <th>{{ __('page.msr_th_brand') }}</th>
+                            <th>{{ __('page.msr_th_product_name') }}</th>
+                            <th>{{ __('page.msr_th_category') }}</th>
+                            <th>{{ __('page.msr_th_target_price') }}</th>
+                            <th>{{ __('page.msr_th_status') }}</th>
                             @canany(['edit marketing sample requests', 'delete marketing sample requests'])
-                            <th>Action</th>
+                            <th>{{ __('page.th_action') }}</th>
                             @endcanany
                         </tr>
                     </thead>
@@ -244,7 +244,22 @@ $(document).ready(function() {
             @canany(['edit marketing sample requests', 'delete marketing sample requests'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
-        ]
+        ],
+        language: {
+            search: "{{ __('page.dt_search') }}",
+            lengthMenu: "{{ __('page.dt_show') }} _MENU_ {{ __('page.dt_entries') }}",
+            info: "{{ __('page.dt_showing') }} _START_-_END_ {{ __('page.dt_of') }} _TOTAL_ {{ __('page.dt_entries_total') }}",
+            infoEmpty: "{{ __('page.dt_showing') }} 0-0 {{ __('page.dt_of') }} 0 {{ __('page.dt_entries_total') }}",
+            infoFiltered: "(filtered from _MAX_ total entries)",
+            zeroRecords: "{{ __('page.dt_no_data') }}",
+            emptyTable: "{{ __('page.dt_no_data') }}",
+            paginate: {
+                previous: "{{ __('page.dt_previous') }}",
+                next: "{{ __('page.dt_next') }}"
+            },
+            processing: "{{ __('page.dt_processing') }}",
+            loadingRecords: "{{ __('page.dt_loading') }}"
+        }
     });
 
     $('.status-filter').removeClass('active');

@@ -10,12 +10,14 @@ use App\Models\ProductCategory;
 use App\Models\PackagingType;
 use App\Models\Uom;
 use App\Models\User;
+use App\Traits\MasterAttributeTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
 class SampleRequestController extends Controller
 {
+    use MasterAttributeTrait;
     public function index(Request $request)
     {
         abort_unless(Auth::user()->can('view rnd sample requests'), 403);
@@ -183,9 +185,10 @@ class SampleRequestController extends Controller
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
         $materials = \App\Models\Material::all();
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
         
         return view('pages.admin.rnd.sample_request.create', compact(
-            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'finishingAccessories', 'uoms', 'materials', 'appMechs'
         ));
     }
 
@@ -197,7 +200,8 @@ class SampleRequestController extends Controller
 
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
-            'brand_id' => 'required|exists:m_brand,id',
+            'brand_id' => 'nullable|exists:m_brand,id',
+            'app_mech_id' => 'nullable|exists:m_attribute,id',
             'product_name' => 'required|string|max:255',
             'type_request' => 'required|string|max:255',
             'product_purpose' => 'required|string',
@@ -235,6 +239,8 @@ class SampleRequestController extends Controller
 
         if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
             $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        } else {
+            $data['secondary_pkg_id'] = null;
         }
 
         SampleRequest::create($data);
@@ -275,9 +281,10 @@ class SampleRequestController extends Controller
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
         $uoms = Uom::all();
         $materials = \App\Models\Material::all();
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
         
         return view('pages.admin.rnd.sample_request.edit', compact(
-            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'finishingAccessories', 'uoms', 'materials', 'appMechs'
         ));
     }
 
@@ -294,8 +301,9 @@ class SampleRequestController extends Controller
         
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
-            'brand_id' => 'required|exists:m_brand,id',
-            'product_name' => 'required|string|max:255',
+            'brand_id' => 'nullable|exists:m_brand,id',
+            'app_mech_id' => 'nullable|exists:m_attribute,id',
+            'product_name' => 'required|string|max:150',
             'type_request' => 'required|string|max:255',
             'product_purpose' => 'required|string',
             'category_id' => 'required|exists:m_product_category,id',

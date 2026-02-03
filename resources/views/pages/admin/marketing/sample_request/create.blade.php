@@ -7,18 +7,18 @@
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
-            <h4><i class="fa fa-lightbulb-o"></i> Tips Membuat Sample Request</h4>
+            <h4><i class="fa fa-lightbulb-o"></i> {{ __('page.sample_tips_title') }}</h4>
             <ul class="mb-0">
-                <li>Isi semua informasi produk dengan lengkap dan detail</li>
-                <li>Pastikan target price dan launching schedule realistis</li>
-                <li>Berikan catatan yang jelas untuk membantu R&D memahami kebutuhan</li>
-                <li>Setelah disimpan, Anda bisa edit sebelum submit untuk review</li>
+                <li>{{ __('page.sample_tip_1') }}</li>
+                <li>{{ __('page.sample_tip_2') }}</li>
+                <li>{{ __('page.sample_tip_3') }}</li>
+                <li>{{ __('page.sample_tip_4') }}</li>
             </ul>
         </div>
         
         <div class="panel panel-warning">
             <div class="panel-heading">
-                <h3 class="panel-title">{{ $page }}</h3>
+                <h3 class="panel-title">{{ __('page.sample_title_create') }}</h3>
             </div>
             <div class="panel-body">
                 <form action="{{ route('marketing.sample-requests.store') }}" method="POST">
@@ -27,7 +27,7 @@
                     <!-- Basic Information -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-info-circle"></i> Informasi Dasar</h4>
+                            <h4 class="text-primary"><i class="fa fa-info-circle"></i> {{ __('page.sample_section_basic') }}</h4>
                             <hr>
                         </div>
                     </div>
@@ -35,9 +35,9 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Customer <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sample_label_customer') }} <span class="text-danger">*</span></label>
                                 <select name="customer_id" class="form-control select2" required>
-                                    <option value="">Pilih Customer</option>
+                                    <option value="">{{ __('page.sample_placeholder_customer') }}</option>
                                     @foreach($customers as $customer)
                                         <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>
                                             {{ $customer->nama_customer }}
@@ -48,9 +48,9 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
-                                    <option value="">Pilih Brand</option>
+                                <label>{{ __('page.sample_label_brand') }}</label>
+                                <select name="brand_id" class="form-control select2">
+                                    <option value="">{{ __('page.sample_placeholder_brand') }}</option>
                                     @foreach($brands as $brand)
                                         <option value="{{ $brand->id }}" {{ old('brand_id') == $brand->id ? 'selected' : '' }}>
                                             {{ $brand->brand_name }}
@@ -61,9 +61,9 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Kategori Produk <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sample_label_category') }} <span class="text-danger">*</span></label>
                                 <select name="category_id" class="form-control select2" required>
-                                    <option value="">Pilih Kategori</option>
+                                    <option value="">{{ __('page.sample_placeholder_category') }}</option>
                                     @foreach($categories as $category)
                                         <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>
                                             {{ $category->category_name }}
@@ -77,15 +77,15 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Nama Produk <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sample_label_product_name') }} <span class="text-danger">*</span></label>
                                 <input type="text" name="product_name" class="form-control" value="{{ old('product_name') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Jenis Permintaan <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sample_label_product_line') }} <span class="text-danger">*</span></label>
                                 <select name="type_request" class="form-control select2" required>
-                                    <option value="">Pilih Jenis Permintaan</option>
+                                    <option value="">{{ __('page.sample_placeholder_product_line') }}</option>
                                     @foreach(type_request_samples() as $type)
                                         <option value="{{ $type }}" {{ old('type_request') == $type ? 'selected' : '' }}>{{ $type }}</option>
                                     @endforeach
@@ -97,7 +97,7 @@
                     <!-- Product Details -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-cube"></i> Detail Produk</h4>
+                            <h4 class="text-primary"><i class="fa fa-cube"></i> {{ __('page.sample_section_details') }}</h4>
                             <hr>
                         </div>
                     </div>
@@ -105,9 +105,9 @@
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label>Tujuan Produk <span class="text-danger">*</span></label>
+                                <label>{{ __('page.sample_label_purpose') }} <span class="text-danger">*</span></label>
                                 <select name="product_purpose" class="form-control select2" required>
-                                    <option value="">Pilih Tujuan Produk</option>
+                                    <option value="">{{ __('page.sample_placeholder_purpose') }}</option>
                                     @foreach(product_purposeds() as $purpose)
                                         <option value="{{ $purpose }}" {{ old('product_purpose') == $purpose ? 'selected' : '' }}>{{ $purpose }}</option>
                                     @endforeach
@@ -119,13 +119,13 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Target Price (HPP per unit)</label>
-                                <input type="text" name="target_price" class="form-control" value="{{ old('target_price') }}" placeholder="Contoh: 11.000">
+                                <label>{{ __('page.sample_label_target_price') }}</label>
+                                <input type="text" name="target_price" class="form-control" value="{{ old('target_price') }}" placeholder="{{ __('page.sample_placeholder_price') }}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Jadwal Launching</label>
+                                <label>{{ __('page.sample_label_launch') }}</label>
                                 <input type="date" name="launching_schedule" class="form-control" value="{{ old('launching_schedule') }}">
                             </div>
                         </div>
@@ -134,9 +134,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Channel Distribusi</label>
+                                <label>{{ __('page.sample_label_distribution') }}</label>
                                 <select name="distribution_channel" class="form-control select2">
-                                    <option value="">Pilih Channel Distribusi</option>
+                                    <option value="">{{ __('page.sample_placeholder_distribution') }}</option>
                                     <option value="Online" {{ old('distribution_channel') == 'Online' ? 'selected' : '' }}>Online</option>
                                     <option value="Offline" {{ old('distribution_channel') == 'Offline' ? 'selected' : '' }}>Offline</option>
                                     <option value="Online & Offline" {{ old('distribution_channel') == 'Online & Offline' ? 'selected' : '' }}>Online & Offline</option>
@@ -145,9 +145,9 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Skin Type</label>
+                                <label>{{ __('page.sample_label_skin_type') }}</label>
                                 <select name="skin_type" class="form-control">
-                                    <option value="">Pilih Skin Type</option>
+                                    <option value="">{{ __('page.sample_placeholder_skin_type') }}</option>
                                     @foreach(skin_types() as $skinType)
                                         <option value="{{ $skinType }}" {{ old('skin_type') == $skinType ? 'selected' : '' }}>{{ $skinType }}</option>
                                     @endforeach
@@ -159,14 +159,14 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Product Application</label>
+                                <label>{{ __('page.sample_label_app_area') }}</label>
                                 <input type="text" name="product_application" class="form-control" value="{{ old('product_application') }}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Produk Pembanding / benchmark</label>
-                                <input type="text" name="benchmark" class="form-control" value="{{ old('benchmark') }}" placeholder="Produk referensi kompetitor">
+                                <label>{{ __('page.sample_label_benchmark') }}</label>
+                                <input type="text" name="benchmark" class="form-control" value="{{ old('benchmark') }}" placeholder="{{ __('page.sample_placeholder_benchmark') }}">
                             </div>
                         </div>
                     </div>
@@ -174,7 +174,7 @@
                     <!-- Product Specifications -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-flask"></i> Spesifikasi Produk</h4>
+                            <h4 class="text-primary"><i class="fa fa-flask"></i> {{ __('page.sample_section_specs') }}</h4>
                             <hr>
                         </div>
                     </div>
@@ -182,21 +182,21 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Warna</label>
+                                <label>{{ __('page.sample_label_color') }}</label>
                                 <input type="text" name="color" class="form-control" value="{{ old('color') }}">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Aroma</label>
+                                <label>{{ __('page.sample_label_scent') }}</label>
                                 <input type="text" name="fragrance" class="form-control" value="{{ old('fragrance') }}">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Bentuk Sediaan</label>
+                                <label>{{ __('page.sample_label_texture') }}</label>
                                 <select name="formulation" class="form-control select2">
-                                    <option value="">Pilih Formulasi</option>
+                                    <option value="">{{ __('page.sample_placeholder_texture') }}</option>
                                     @foreach(form_types() as $formType)
                                         <option value="{{ $formType }}" {{ old('formulation') == $formType ? 'selected' : '' }}>{{ $formType }}</option>
                                     @endforeach
@@ -208,15 +208,15 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Netto</label>
-                                <input type="text" name="netto_value" id="netto_value" class="form-control" value="{{ old('netto_value') }}" placeholder="Contoh: 50">
+                                <label>{{ __('page.sample_label_netto') }}</label>
+                                <input type="text" name="netto_value" id="netto_value" class="form-control" value="{{ old('netto_value') }}" placeholder="{{ __('page.sample_placeholder_netto') }}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Satuan (UOM)</label>
+                                <label>{{ __('page.sample_label_unit') }}</label>
                                 <select name="netto_uom_id" class="form-control select2">
-                                    <option value="">Pilih Satuan</option>
+                                    <option value="">{{ __('page.sample_placeholder_unit') }}</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}" {{ old('netto_uom_id') == $uom->id ? 'selected' : '' }}>{{ $uom->symbol }}</option>
                                     @endforeach
@@ -228,9 +228,9 @@
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label>Bahan Aktif</label>
+                                <label>{{ __('page.sample_label_active_ingredients') }}</label>
                                 <textarea name="active_ingredients" class="form-control" rows="2">{{ old('active_ingredients') }}</textarea>
-                                <small class="text-muted">Gunakan koma (,) untuk memisahkan multiple bahan aktif</small>
+                                <small class="text-muted">{{ __('page.sample_note_ingredients') }}</small>
                             </div>
                         </div>
                     </div>
@@ -238,7 +238,7 @@
                     <!-- Packaging -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
+                            <h4 class="text-primary"><i class="fa fa-archive"></i> {{ __('page.sample_section_packaging') }}</h4>
                             <hr>
                         </div>
                     </div>
@@ -246,8 +246,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Kemasan Primer</label>
-                                <select name="primary_pkg_ids[]" class="form-control select2" multiple>
+                                <label>{{ __('page.sample_label_packaging') }}</label>
+                                <select name="primary_pkg_ids[]" class="form-control select2" required>
+                                    <option value="">{{ __('page.sample_placeholder_packaging') }}</option>
                                     @foreach($primaryPackaging as $packaging)
                                         <option value="{{ $packaging->id }}" {{ in_array($packaging->id, old('primary_pkg_ids', [])) ? 'selected' : '' }}>
                                             {{ $packaging->package_name }}
@@ -255,7 +256,7 @@
                                     @endforeach
                                 </select>
                                 <small class="text-muted">
-                                    Pilih satu atau lebih kemasan primer.
+                                    {{ __('page.sample_note_packaging_select') }}
                                     <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary">
                                         Belum ada data?
                                     </a>
@@ -264,17 +265,38 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Kemasan Sekunder</label>
-                                <select name="secondary_pkg_ids[]" class="form-control select2" multiple>
-                                    @foreach($secondaryPackaging as $packaging)
-                                        <option value="{{ $packaging->id }}" {{ in_array($packaging->id, old('secondary_pkg_ids', [])) ? 'selected' : '' }}>
-                                            {{ $packaging->package_name }}
-                                        </option>
+                                <label>{{ __('page.sample_label_mechanism') }}</label>
+                                <select name="app_mech_id" class="form-control select2">
+                                    <option value="">{{ __('page.sample_placeholder_mechanism') }}</option>
+                                    @foreach($appMechs as $attr)
+                                        <option value="{{ $attr->id }}" {{ old('app_mech_id') == $attr->id ? 'selected' : '' }}>{{ $attr->name }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>{{ __('page.sample_label_finishing') }}</label>
+                                <div class="row">
+                                    @foreach($finishingAccessories->chunk(ceil($finishingAccessories->count() / 4)) as $chunk)
+                                        <div class="col-md-3">
+                                            @foreach($chunk as $item)
+                                                <div class="checkbox checkbox-primary">
+                                                    <input id="finishing_{{ $item->id }}" name="secondary_pkg_ids[]" type="checkbox" value="{{ $item->id }}" {{ in_array($item->id, old('secondary_pkg_ids', [])) ? 'checked' : '' }}>
+                                                    <label for="finishing_{{ $item->id }}">
+                                                        {{ $item->package_name }}
+                                                    </label>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                </div>
+                                </div>
                                 <small class="text-muted">
-                                    Pilih satu atau lebih kemasan sekunder.
-                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Secondary">
+                                    {{ __('page.sample_note_finishing_select') }}
+                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Packaging Features">
                                         Belum ada data?
                                     </a>
                                 </small>
@@ -285,7 +307,7 @@
                     <!-- Additional Information -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4 class="text-primary"><i class="fa fa-file-text"></i> Informasi Tambahan</h4>
+                            <h4 class="text-primary"><i class="fa fa-file-text"></i> {{ __('page.sample_section_additional') }}</h4>
                             <hr>
                         </div>
                     </div>
@@ -293,13 +315,13 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Klaim Produk</label>
+                                <label>{{ __('page.sample_label_claims') }}</label>
                                 <textarea name="claim" class="form-control" rows="3">{{ old('claim') }}</textarea>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Cara Pemakaian</label>
+                                <label>{{ __('page.sample_label_usage') }}</label>
                                 <textarea name="how_to_use" class="form-control" rows="3">{{ old('how_to_use') }}</textarea>
                             </div>
                         </div>
@@ -308,9 +330,9 @@
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label>Catatan untuk R&D</label>
+                                <label>{{ __('page.sample_label_rd_note') }}</label>
                                 <textarea name="note_marketing" class="form-control" rows="3">{{ old('note_marketing') }}</textarea>
-                                <small class="text-muted">Berikan informasi tambahan atau instruksi khusus untuk tim R&D</small>
+                                <small class="text-muted">{{ __('page.sample_placeholder_rd_note') }}</small>
                             </div>
                         </div>
                     </div>
@@ -319,10 +341,10 @@
                         <div class="col-md-12">
                             <div class="form-group">
                                 <a href="{{ route('marketing.sample-requests.index') }}" class="btn btn-default">
-                                    <i class="fa fa-arrow-left"></i> Kembali
+                                    <i class="fa fa-arrow-left"></i> {{ __('page.sample_btn_back') }}
                                 </a>
                                 <button type="submit" class="btn btn-success">
-                                    <i class="fa fa-save"></i> Simpan Sample Request
+                                    <i class="fa fa-save"></i> {{ __('page.sample_btn_submit') }}
                                 </button>
                             </div>
                         </div>
@@ -443,6 +465,11 @@
     outline: 0 !important;
     box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102, 175, 233, .6) !important;
 }
+
+.select2-results__options {
+    max-height: 200px !important;
+    overflow-y: auto !important;
+}
 </style>
 
 <script>
@@ -453,7 +480,7 @@ $(document).ready(function() {
     
     $('select[multiple]').select2({
         width: '100%',
-        placeholder: 'Pilih satu atau lebih...',
+        placeholder: '{{ __('page.sample_placeholder_packaging') }}',
         allowClear: true
     });
     

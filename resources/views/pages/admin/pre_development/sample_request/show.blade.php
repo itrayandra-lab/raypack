@@ -76,6 +76,10 @@
                                 <td><strong>Type Request</strong></td>
                                 <td>{{ $sampleRequest->type_request }}</td>
                             </tr>
+                            <tr>
+                                <td><strong>Mekanisme Aplikasi</strong></td>
+                                <td>{{ $sampleRequest->appMech->name ?? '-' }}</td>
+                            </tr>
                         </table>
                     </div>
                     <div class="col-md-6">
@@ -275,7 +279,7 @@
                 @endif
 
                 <!-- Packaging -->
-                @if($sampleRequest->primary_packaging_names || $sampleRequest->secondary_packaging_names)
+                @if($sampleRequest->primary_packaging_names || !empty($sampleRequest->secondary_packaging_names))
                 <div class="row">
                     <div class="col-md-12">
                         <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
@@ -297,9 +301,9 @@
                         @endif
                     </div>
                     <div class="col-md-6">
-                        @if($sampleRequest->secondary_packaging_names)
+                        @if(!empty($sampleRequest->secondary_packaging_names))
                         <div class="form-group">
-                            <label><strong>Secondary Packaging:</strong></label>
+                            <label><strong>Finishing & Aksesori:</strong></label>
                             <ul class="list-unstyled">
                                 @foreach($sampleRequest->secondary_packaging_names as $packageName)
                                     <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>

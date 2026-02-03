@@ -13,9 +13,11 @@ use App\Models\ProductCategory;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
+use App\Traits\MasterAttributeTrait;
 
 class SampleRequestController extends Controller
 {
+    use MasterAttributeTrait;
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -48,11 +50,11 @@ class SampleRequestController extends Controller
                 })
                 ->addColumn('status_badge', function($row) {
                     $statusLabels = [
-                        'new' => 'Baru',
-                        'pending' => 'Menunggu Review',
-                        'release' => 'Disetujui',
-                        'reject' => 'Ditolak',
-                        'cancel' => 'Dibatalkan'
+                        'new' => __('page.msr_status_new'),
+                        'pending' => __('page.msr_status_review'),
+                        'release' => __('page.msr_status_approved'),
+                        'reject' => __('page.msr_status_rejected'),
+                        'cancel' => __('page.msr_status_cancelled')
                     ];
                     $statusColors = [
                         'new' => 'badge-info',
@@ -121,7 +123,7 @@ class SampleRequestController extends Controller
         
         $totalCount = $totalCountQuery->count();
 
-        $page = 'Sample Request Marketing';
+        $page = __('page.msr_title');
         return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount'));
     }
 
@@ -159,14 +161,15 @@ class SampleRequestController extends Controller
         $primaryPackaging = PackagingType::where('type', 'Primary')
             ->orderBy('package_name', 'asc')
             ->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')
             ->orderBy('package_name', 'asc')
             ->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
         $materials = Material::all();
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
         
         return view('pages.admin.marketing.sample_request.create', compact(
-            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'finishingAccessories', 'uoms', 'materials', 'appMechs'
         ));
     }
 
@@ -178,7 +181,7 @@ class SampleRequestController extends Controller
 
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
-            'brand_id' => 'required|exists:m_brand,id',
+            'brand_id' => 'nullable|exists:m_brand,id',
             'product_name' => 'required|string|max:255',
             'type_request' => 'required|string|max:255',
             'product_purpose' => 'required|string',
@@ -247,6 +250,8 @@ class SampleRequestController extends Controller
 
         if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
             $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        } else {
+            $data['secondary_pkg_id'] = null;
         }
 
         SampleRequest::create($data);
@@ -291,12 +296,14 @@ class SampleRequestController extends Controller
         $brands = Brand::all();
         $categories = ProductCategory::all();
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
         $uoms = Uom::all();
         $materials = Material::all();
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
         
         return view('pages.admin.marketing.sample_request.edit', compact(
-            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'secondaryPackaging', 'uoms', 'materials'
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 
+            'primaryPackaging', 'finishingAccessories', 'uoms', 'materials', 'appMechs'
         ));
     }
 
@@ -314,11 +321,12 @@ class SampleRequestController extends Controller
         
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
-            'brand_id' => 'required|exists:m_brand,id',
+            'brand_id' => 'nullable|exists:m_brand,id',
             'product_name' => 'required|string|max:255',
             'type_request' => 'required|string|max:255',
             'product_purpose' => 'required|string',
             'category_id' => 'required|exists:m_product_category,id',
+            'app_mech_id' => 'nullable|exists:m_attribute,id',
             'benchmark' => 'nullable|string',
             'target_price' => 'nullable|numeric|min:0',
             'distribution_channel' => 'nullable|string|max:255',

@@ -184,9 +184,9 @@
                 @method('PUT')
                 <div class="modal-body">
                     <div class="form-group">
-                        <label>Customer <span class="text-danger">*</span></label>
+                        <label>{{ __('page.contact_label_customer') }} <span class="text-danger">*</span></label>
                         <select name="customer_id" id="edit_customer_id" class="form-control" required>
-                            <option value="">Pilih Customer</option>
+                            <option value="">{{ __('page.contact_placeholder_customer') }}</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
                             @endforeach
@@ -195,9 +195,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Sapaan</label>
+                                <label>{{ __('page.contact_label_salutation') }}</label>
                                 <select name="salutation" id="edit_salutation" class="form-control">
-                                    <option value="">Pilih Sapaan</option>
+                                    <option value="">{{ __('page.contact_placeholder_salutation') }}</option>
                                     <option value="Bpk.">Bpk.</option>
                                     <option value="Ibu">Ibu</option>
                                     <option value="Kak">Kak</option>
@@ -208,30 +208,30 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Nama PIC <span class="text-danger">*</span></label>
-                                <input type="text" name="pic_name" id="edit_pic_name" class="form-control" placeholder="Masukkan nama PIC" required>
+                                <label>{{ __('page.contact_label_pic_name') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="pic_name" id="edit_pic_name" class="form-control" placeholder="{{ __('page.contact_placeholder_pic_name') }}" required>
                             </div>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Posisi <span class="text-danger">*</span></label>
-                                <input type="text" name="position" id="edit_position" class="form-control" placeholder="Masukkan posisi" required>
+                                <label>{{ __('page.contact_label_position') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="position" id="edit_position" class="form-control" placeholder="{{ __('page.contact_placeholder_position') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Telepon <span class="text-danger">*</span></label>
-                                <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon" required>
+                                <label>{{ __('page.contact_label_phone') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="{{ __('page.contact_placeholder_phone') }}" required>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{{ __('page.btn_cancel') }}</button>
                     <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                        <i class="fa fa-save"></i> Update
+                        <i class="fa fa-save"></i> {{ __('page.btn_save') }}
                     </button>
                 </div>
             </form>

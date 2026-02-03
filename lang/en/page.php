@@ -112,4 +112,114 @@ return [
     'brand_placeholder_brand_name' => 'Enter product brand name',
     'brand_placeholder_brand_code' => 'Example: BRD-001',
     'brand_placeholder_haki' => 'Enter IP/Trademark registration number',
+
+    // Marketing Sample Request Page
+    'msr_title' => 'Marketing Sample Requests',
+    'msr_status_all' => 'All Requests',
+    'msr_status_new' => 'Pending / New',
+    'msr_status_review' => 'Under Review',
+    'msr_status_approved' => 'Approved',
+    'msr_status_rejected' => 'Rejected',
+    'msr_status_cancelled' => 'Cancelled',
+    'msr_btn_create' => 'Create Sample Request',
+    'msr_th_no_request' => 'Request ID',
+    'msr_th_client_name' => 'Customer Name',
+    'msr_th_brand' => 'Brand Name',
+    'msr_th_product_name' => 'Product Name',
+    'msr_th_category' => 'Category',
+    'msr_th_target_price' => 'Target Price',
+    'msr_th_status' => 'Status',
+
+    // Sample Request Form (Create/Edit/Show)
+    'sample_title_create' => 'Create Sample Request',
+    'sample_title_edit' => 'Edit Sample Request',
+    'sample_title_show' => 'Sample Request Details',
+    
+    // Tips
+    'sample_tips_title' => 'Sample Request Guidelines',
+    'sample_tip_1' => 'Provide comprehensive and detailed product information.',
+    'sample_tip_2' => 'Ensure target price and launch schedules are realistic.',
+    'sample_tip_3' => 'Give clear instructions to help the R&D team understand your needs.',
+    'sample_tip_4' => 'Once saved, you can edit the data before final submission for review.',
+    
+    // Section Headers
+    'sample_section_basic' => 'Basic Information',
+    'sample_section_details' => 'Product Details',
+    'sample_section_specs' => 'Product Specifications',
+    'sample_section_packaging' => 'Packaging',
+    'sample_section_additional' => 'Additional Information',
+    
+    // Fields - Basic & Details
+    'sample_label_customer' => 'Customer Name',
+    'sample_label_brand' => 'Brand Name',
+    'sample_label_category' => 'Product Category',
+    'sample_label_product_name' => 'Draft Product Name',
+    'sample_label_product_line' => 'Product Line',
+    'sample_label_purpose' => 'Product Purpose',
+    'sample_label_target_price' => 'Target COGS per Unit',
+    'sample_label_launch' => 'Launch Schedule',
+    'sample_label_distribution' => 'Distribution Channels',
+    'sample_label_skin_type' => 'Skin Type',
+    'sample_label_app_area' => 'Application Area',
+    'sample_label_benchmark' => 'Benchmark Product',
+    
+    // Fields - Specs
+    'sample_label_color' => 'Formulation Color',
+    'sample_label_scent' => 'Fragrance Description',
+    'sample_label_texture' => 'Texture / Dosage Form',
+    'sample_label_netto' => 'Netto',
+    'sample_label_unit' => 'Net Weight & Unit (UOM)',
+    'sample_label_active_ingredients' => 'Active Ingredients',
+    'sample_note_ingredients' => 'Separate with commas (,) for multiple ingredients',
+    
+    // Fields - Packaging
+    'sample_label_packaging' => 'Primary Packaging Type',
+    'sample_label_mechanism' => 'Application Method',
+    'sample_label_finishing' => 'Finishing & Accessories',
+    
+    // Fields - Additional
+    'sample_label_claims' => 'Product Claims / Benefits',
+    'sample_label_usage' => 'Directions for Use',
+    'sample_label_rd_note' => 'Special Instructions for R&D Team',
+    
+    // Placeholders
+    'sample_placeholder_customer' => 'Select Customer',
+    'sample_placeholder_brand' => 'Select Brand',
+    'sample_placeholder_category' => 'Select Category',
+    'sample_placeholder_product_line' => 'Select Product Line',
+    'sample_placeholder_purpose' => 'Select Product Purpose',
+    'sample_placeholder_distribution' => 'Select Distribution Channel',
+    'sample_placeholder_skin_type' => 'Select Skin Type',
+    'sample_placeholder_texture' => 'Select Formulation Type',
+    'sample_placeholder_unit' => 'Select Unit',
+    'sample_placeholder_mechanism' => 'Select Application Mechanism',
+    'sample_placeholder_price' => 'e.g., 11,000',
+    'sample_placeholder_benchmark' => 'Competitor Benchmark Product',
+    'sample_placeholder_netto' => 'e.g., 50',
+    'sample_placeholder_packaging' => 'Select Primary Packaging',
+    'sample_note_packaging_select' => 'Select primary packaging.',
+    'sample_note_finishing_select' => 'Select one or more finishing & accessories.',
+    'sample_placeholder_rd_note' => 'Provide additional information or special instructions for the R&D team',
+    
+    // Actions & Status
+    'sample_btn_back' => 'Back',
+    'sample_btn_submit' => 'Submit Request',
+    'sample_btn_update' => 'Update Sample Request',
+    'sample_btn_cancel' => 'Cancel',
+    'sample_status_active' => 'Active',
+    
+    // Edit Page Specific
+    'sample_alert_title' => 'Attention!',
+    'sample_alert_msg_1' => 'You can only edit requests with "New" status.',
+    'sample_alert_msg_2' => 'Once submitted for review, the request can no longer be edited.',
+    'sample_alert_msg_3' => 'Please ensure all information is correct before submitting.',
+    
+    'sample_label_request_no' => 'Request Number',
+    'sample_label_current_status' => 'Current Status',
+    'sample_status_note' => 'Status cannot be changed on the edit page',
+    'sample_label_created_at' => 'Date Created',
+    'sample_section_history' => 'History',
+    'sample_label_created_by' => 'Created By',
+    'sample_label_updated_by' => 'Updated By',
+    'sample_label_updated_at' => 'Last Updated',
 ];

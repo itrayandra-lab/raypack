@@ -40,7 +40,7 @@
         
         <div class="panel panel-info">
             <div class="panel-heading">
-                <h3 class="panel-title">{{ $page }} - {{ $sampleRequest->no_request }}</h3>
+                <h3 class="panel-title">{{ __('page.sample_title_show') }} - {{ $sampleRequest->no_request }}</h3>
             </div>
             <div class="panel-body">
                 <!-- Action Buttons -->
@@ -55,8 +55,9 @@
                                     <i class="fa fa-paper-plane"></i> Submit untuk Review
                                 </button>
                             @endif
+
                             <a href="{{ route('marketing.sample-requests.index') }}" class="btn btn-default btn-sm">
-                                <i class="fa fa-arrow-left"></i> Kembali
+                                <i class="fa fa-arrow-left"></i> {{ __('page.sample_btn_back') }}
                             </a>
                         </div>
                         <div class="clearfix"></div>
@@ -67,7 +68,7 @@
                 <!-- Request Information -->
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-info-circle"></i> Informasi Request</h4>
+                        <h4 class="text-primary"><i class="fa fa-info-circle"></i> {{ __('page.sample_section_basic') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -76,23 +77,23 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>No. Request</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_request_no') }}</strong></td>
                                 <td>{{ $sampleRequest->no_request }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Customer</strong></td>
+                                <td><strong>{{ __('page.sample_label_customer') }}</strong></td>
                                 <td>{{ $sampleRequest->customer->nama_customer ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Brand</strong></td>
+                                <td><strong>{{ __('page.sample_label_brand') }}</strong></td>
                                 <td>{{ $sampleRequest->brand->brand_name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Nama Produk</strong></td>
+                                <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>
                                 <td>{{ $sampleRequest->product_name }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Type Request</strong></td>
+                                <td><strong>{{ __('page.sample_label_product_line') }}</strong></td>
                                 <td>{{ $sampleRequest->type_request }}</td>
                             </tr>
                         </table>
@@ -100,23 +101,28 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>Kategori</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_category') }}</strong></td>
                                 <td>{{ $sampleRequest->category->category_name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Target Price</strong></td>
+                                <td><strong>{{ __('page.sample_label_target_price') }}</strong></td>
                                 <td>{{ $sampleRequest->target_price ? 'Rp ' . number_format($sampleRequest->target_price, 0, ',', '.') : '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Distribution Channel</strong></td>
+                                <td><strong>{{ __('page.sample_label_distribution') }}</strong></td>
                                 <td>{{ $sampleRequest->distribution_channel }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Launching Schedule</strong></td>
+                                <td><strong>{{ __('page.sample_label_launch') }}</strong></td>
                                 <td>{{ $sampleRequest->launching_schedule ? $sampleRequest->launching_schedule->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Status</strong></td>
+                                <td><strong>{{ __('page.sample_label_mechanism') }}</strong></td>
+                                <td>{{ $sampleRequest->appMech->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                            <tr>
+                                <td><strong>{{ __('page.msr_th_status') }}</strong></td>
                                 <td>
                                     @php
                                         $statusLabels = [
@@ -146,7 +152,7 @@
                 <!-- Product Details -->
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-cube"></i> Detail Produk</h4>
+                        <h4 class="text-primary"><i class="fa fa-cube"></i> {{ __('page.sample_section_details') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -154,7 +160,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label><strong>Tujuan Produk:</strong></label>
+                            <label><strong>{{ __('page.sample_label_purpose') }}:</strong></label>
                             <p>{{ $sampleRequest->product_purpose }}</p>
                         </div>
                     </div>
@@ -164,7 +170,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label><strong>Benchmark:</strong></label>
+                            <label><strong>{{ __('page.sample_label_benchmark') }}:</strong></label>
                             <p>{{ $sampleRequest->benchmark }}</p>
                         </div>
                     </div>
@@ -175,7 +181,7 @@
                 @if($sampleRequest->skin_type || $sampleRequest->product_application || $sampleRequest->color || $sampleRequest->fragrance || $sampleRequest->formulation)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-flask"></i> Spesifikasi Produk</h4>
+                        <h4 class="text-primary"><i class="fa fa-flask"></i> {{ __('page.sample_section_specs') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -185,19 +191,19 @@
                         <table class="table table-bordered">
                             @if($sampleRequest->skin_type)
                             <tr>
-                                <td width="40%"><strong>Skin Type</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_skin_type') }}</strong></td>
                                 <td>{{ $sampleRequest->skin_type }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->product_application)
                             <tr>
-                                <td><strong>Product Application</strong></td>
+                                <td><strong>{{ __('page.sample_label_app_area') }}</strong></td>
                                 <td>{{ $sampleRequest->product_application }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->color)
                             <tr>
-                                <td><strong>Color</strong></td>
+                                <td><strong>{{ __('page.sample_label_color') }}</strong></td>
                                 <td>{{ $sampleRequest->color }}</td>
                             </tr>
                             @endif
@@ -207,19 +213,19 @@
                         <table class="table table-bordered">
                             @if($sampleRequest->fragrance)
                             <tr>
-                                <td width="40%"><strong>Fragrance</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_scent') }}</strong></td>
                                 <td>{{ $sampleRequest->fragrance }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->formulation)
                             <tr>
-                                <td><strong>Formulasi</strong></td>
+                                <td><strong>{{ __('page.sample_label_texture') }}</strong></td>
                                 <td>{{ $sampleRequest->formulation }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->netto_value)
                             <tr>
-                                <td><strong>Netto</strong></td>
+                                <td><strong>{{ __('page.sample_label_netto') }}</strong></td>
                                 <td>{{ $sampleRequest->netto_value }} {{ $sampleRequest->nettoUom->symbol ?? '' }}</td>
                             </tr>
                             @endif
@@ -232,7 +238,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label><strong>Active Ingredients:</strong></label>
+                            <label><strong>{{ __('page.sample_label_active_ingredients') }}:</strong></label>
                             <p>{{ $sampleRequest->active_ingredients }}</p>
                         </div>
                     </div>
@@ -243,7 +249,7 @@
                 @if($sampleRequest->primary_packaging_names || $sampleRequest->secondary_packaging_names)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
+                        <h4 class="text-primary"><i class="fa fa-archive"></i> {{ __('page.sample_section_packaging') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -252,7 +258,7 @@
                     <div class="col-md-6">
                         @if($sampleRequest->primary_packaging_names)
                         <div class="form-group">
-                            <label><strong>Primary Packaging:</strong></label>
+                            <label><strong>{{ __('page.sample_label_packaging') }}:</strong></label>
                             <ul>
                                 @foreach($sampleRequest->primary_packaging_names as $name)
                                     <li>{{ $name }}</li>
@@ -262,9 +268,9 @@
                         @endif
                     </div>
                     <div class="col-md-6">
-                        @if($sampleRequest->secondary_packaging_names)
+                        @if(!empty($sampleRequest->secondary_packaging_names))
                         <div class="form-group">
-                            <label><strong>Secondary Packaging:</strong></label>
+                            <label><strong>{{ __('page.sample_label_finishing') }}:</strong></label>
                             <ul>
                                 @foreach($sampleRequest->secondary_packaging_names as $name)
                                     <li>{{ $name }}</li>
@@ -280,7 +286,7 @@
                 @if($sampleRequest->claim || $sampleRequest->how_to_use)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-file-text"></i> Informasi Tambahan</h4>
+                        <h4 class="text-primary"><i class="fa fa-file-text"></i> {{ __('page.sample_section_additional') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -289,7 +295,7 @@
                     @if($sampleRequest->claim)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Klaim Produk:</strong></label>
+                            <label><strong>{{ __('page.sample_label_claims') }}:</strong></label>
                             <p>{{ $sampleRequest->claim }}</p>
                         </div>
                     </div>
@@ -297,7 +303,7 @@
                     @if($sampleRequest->how_to_use)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Cara Pemakaian:</strong></label>
+                            <label><strong>{{ __('page.sample_label_usage') }}:</strong></label>
                             <p>{{ $sampleRequest->how_to_use }}</p>
                         </div>
                     </div>
@@ -341,7 +347,7 @@
                 <!-- Audit Trail -->
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-history"></i> Riwayat</h4>
+                        <h4 class="text-primary"><i class="fa fa-history"></i> {{ __('page.sample_section_history') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -350,11 +356,11 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>Dibuat Oleh</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_created_by') }}</strong></td>
                                 <td>{{ $sampleRequest->creator->name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Tanggal Dibuat</strong></td>
+                                <td><strong>{{ __('page.sample_label_created_at') }}</strong></td>
                                 <td>{{ $sampleRequest->created_at->format('d/m/Y H:i') }}</td>
                             </tr>
                         </table>
@@ -362,11 +368,11 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>Diupdate Oleh</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_updated_by') }}</strong></td>
                                 <td>{{ $sampleRequest->updater->name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Tanggal Update</strong></td>
+                                <td><strong>{{ __('page.sample_label_updated_at') }}</strong></td>
                                 <td>{{ $sampleRequest->updated_at ? $sampleRequest->updated_at->format('d/m/Y H:i') : '-' }}</td>
                             </tr>
                         </table>

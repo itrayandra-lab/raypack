@@ -4,12 +4,19 @@ namespace App\Http\Controllers\Admin\PreDevelopment;
 
 use App\Http\Controllers\Controller;
 use App\Models\SampleRequest;
+use App\Models\Customer;
+use App\Models\Brand;
+use App\Models\ProductCategory;
+use App\Models\PackagingType;
+use App\Models\Uom;
+use App\Traits\MasterAttributeTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
 class SampleRequestController extends Controller
 {
+    use MasterAttributeTrait;
 
     public function index(Request $request)
     {
@@ -136,22 +143,152 @@ class SampleRequestController extends Controller
 
     public function create()
     {
-        abort(404, 'Halaman tidak tersedia untuk monitoring.');
+        abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
+
+        $page = 'Buat Sample Request';
+        $customers = Customer::orderBy('nama_customer', 'asc')->get();
+        $brands = Brand::orderBy('brand_name', 'asc')->get();
+        $categories = ProductCategory::orderBy('category_name', 'asc')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary')->orderBy('package_name', 'asc')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->orderBy('package_name', 'asc')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary')->orderBy('package_name', 'asc')->get();
+        $uoms = Uom::orderBy('symbol', 'asc')->get();
+        
+        // Fetch app mechanics from Master Attribute
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
+
+        return view('pages.admin.pre_development.sample_request.create', compact(
+            'page', 'customers', 'brands', 'categories', 'primaryPackaging', 'finishingAccessories', 'uoms', 'appMechs'
+        ));
     }
 
     public function store(Request $request)
     {
-        abort(404, 'Aksi tidak tersedia untuk monitoring.');
+        abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
+
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'nullable|exists:m_brand,id',
+            'product_name' => 'required|string|max:255',
+            'type_request' => 'required|string|max:255',
+            'product_purpose' => 'required|string',
+            'category_id' => 'required|exists:m_product_category,id',
+            'app_mech_id' => 'nullable|exists:m_attribute,id',
+            'benchmark' => 'nullable|string',
+            'target_price' => 'nullable|numeric|min:0',
+            'distribution_channel' => 'nullable|string|max:255',
+            'launching_schedule' => 'nullable|date',
+            'skin_type' => 'nullable|string|max:255',
+            'product_application' => 'nullable|string|max:255',
+            'claim' => 'nullable|string',
+            'how_to_use' => 'nullable|string',
+            'color' => 'nullable|string|max:255',
+            'fragrance' => 'nullable|string|max:255',
+            'formulation' => 'nullable|string|max:255',
+            'netto_value' => 'nullable|numeric|min:0',
+            'netto_uom_id' => 'nullable|exists:m_uom,id',
+            'active_ingredients' => 'nullable|string',
+            'primary_pkg_id' => 'nullable',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'note_marketing' => 'nullable|string'
+        ]);
+
+        $data = $request->except(['secondary_pkg_ids']);
+        $data['no_request'] = SampleRequest::generateRequestNumber();
+        $data['created_by'] = Auth::id();
+        $data['status'] = 'new';
+        
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        }
+        
+        // Proper Case Formatting
+        if ($request->product_name) $data['product_name'] = ucwords(strtolower($request->product_name));
+        if ($request->color) $data['color'] = ucwords(strtolower($request->color));
+        if ($request->fragrance) $data['fragrance'] = ucwords(strtolower($request->fragrance));
+
+        SampleRequest::create($data);
+
+        return redirect()->route('sample-requests.index')
+            ->with('success', 'Sample Request berhasil dibuat');
     }
 
     public function edit($id)
     {
-        abort(404, 'Halaman tidak tersedia untuk monitoring.');
+        abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
+        
+        $sampleRequest = SampleRequest::findOrFail($id);
+        $page = 'Edit Sample Request';
+        $customers = Customer::orderBy('nama_customer', 'asc')->get();
+        $brands = Brand::orderBy('brand_name', 'asc')->get();
+        $categories = ProductCategory::orderBy('category_name', 'asc')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary')->orderBy('package_name', 'asc')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->orderBy('package_name', 'asc')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary')->orderBy('package_name', 'asc')->get();
+        $uoms = Uom::orderBy('symbol', 'asc')->get();
+        
+        // Fetch app mechanics from Master Attribute
+        $appMechs = $this->getAttributesByGroup('APP_MECH');
+
+        return view('pages.admin.pre_development.sample_request.edit', compact(
+            'page', 'sampleRequest', 'customers', 'brands', 'categories', 'primaryPackaging', 'finishingAccessories', 'uoms', 'appMechs'
+        ));
     }
 
     public function update(Request $request, $id)
     {
-        abort(404, 'Aksi tidak tersedia untuk monitoring.');
+        abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
+        
+        $sampleRequest = SampleRequest::findOrFail($id);
+
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'nullable|exists:m_brand,id',
+            'product_name' => 'required|string|max:255',
+            'type_request' => 'required|string|max:255',
+            'product_purpose' => 'required|string',
+            'category_id' => 'required|exists:m_product_category,id',
+            'app_mech_id' => 'nullable|exists:m_attribute,id',
+            'benchmark' => 'nullable|string',
+            'target_price' => 'nullable|numeric|min:0',
+            'distribution_channel' => 'nullable|string|max:255',
+            'launching_schedule' => 'nullable|date',
+            'skin_type' => 'nullable|string|max:255',
+            'product_application' => 'nullable|string|max:255',
+            'claim' => 'nullable|string',
+            'how_to_use' => 'nullable|string',
+            'color' => 'nullable|string|max:255',
+            'fragrance' => 'nullable|string|max:255',
+            'formulation' => 'nullable|string|max:255',
+            'netto_value' => 'nullable|numeric|min:0',
+            'netto_uom_id' => 'nullable|exists:m_uom,id',
+            'active_ingredients' => 'nullable|string',
+            'primary_pkg_id' => 'nullable',
+            'secondary_pkg_ids' => 'nullable|array',
+            'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
+            'note_marketing' => 'nullable|string',
+            'status' => 'required|in:new,pending,release,reject,cancel'
+        ]);
+
+        $data = $request->except(['secondary_pkg_ids']);
+        $data['updated_by'] = Auth::id();
+
+        if ($request->has('secondary_pkg_ids') && is_array($request->secondary_pkg_ids)) {
+            $data['secondary_pkg_id'] = implode(',', $request->secondary_pkg_ids);
+        } else {
+            $data['secondary_pkg_id'] = null;
+        }
+        
+        // Proper Case Formatting
+        if ($request->product_name) $data['product_name'] = ucwords(strtolower($request->product_name));
+        if ($request->color) $data['color'] = ucwords(strtolower($request->color));
+        if ($request->fragrance) $data['fragrance'] = ucwords(strtolower($request->fragrance));
+
+        $sampleRequest->update($data);
+
+        return redirect()->route('sample-requests.index')
+            ->with('success', 'Sample Request berhasil diperbarui');
     }
 
     public function destroy($id)
