@@ -64,23 +64,33 @@
                     </div>
                     
                     <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>No Formulasi <span class="text-danger">*</span></label>
+                                <input type="text" id="formula_no_display" class="form-control" value="{{ $generatedFormulaNo }}" readonly style="background-color: #f5f5f5; font-weight: bold; color: #1155cc;">
+                                <input type="hidden" name="sequential_no" id="sequential_no" value="{{ $sequentialNoPadded }}">
+                            </div>
+                        </div>
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>No Percobaan <span class="text-danger">*</span></label>
-                                <input type="text" name="trial_no" class="form-control" value="1" required>
+                                <input type="text" name="trial_no" id="trial_no" class="form-control" value="1" required>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Tanggal Formulasi <span class="text-danger">*</span></label>
-                                <input type="date" name="trial_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                                <input type="date" name="trial_date" id="trial_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
+                    </div>
+                    
+                    <div class="row">
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Netto <span class="text-danger">*</span></label>
                                 <input type="text" id="netto_display" class="form-control" 
-                                       value="{{ number_format($sampleRequest->netto_value ?? 100, 2, ',', '.') }}" required>
+                                       value="{{ rtrim(rtrim(number_format($sampleRequest->netto_value ?? 100, 2, ',', '.'), '0'), ',') }}" required>
                                 <input type="hidden" name="netto" id="netto_value" 
                                        value="{{ $sampleRequest->netto_value ?? 100 }}">
                             </div>
@@ -110,37 +120,34 @@
                     </div>
                     
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Sales (Marketing)</label>
                                 @php
-                                    $creatorCompany = $sampleRequest->creator && $sampleRequest->creator->employee && $sampleRequest->creator->employee->company 
-                                        ? $sampleRequest->creator->employee->company->nama 
-                                        : '-';
                                     $salesEmployeeId = $sampleRequest->creator ? $sampleRequest->creator->employee_id : null;
                                 @endphp
-                                <input type="text" class="form-control" value="{{ $creatorCompany }}" readonly>
-                                <input type="hidden" name="sales_id" value="{{ $salesEmployeeId }}">
+                                <select name="sales_id" class="form-control select2">
+                                    <option value="">Pilih Sales</option>
+                                    @foreach($marketingEmployees as $employee)
+                                        <option value="{{ $employee->id }}" {{ $salesEmployeeId == $employee->id ? 'selected' : '' }}>
+                                            {{ $employee->company->nama ?? $employee->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Formulator (R&D)</label>
                                 @php
-                                    $currentUserName = auth()->user()->employee ? auth()->user()->employee->name : auth()->user()->name;
                                     $currentUserEmployeeId = auth()->user()->employee_id;
                                 @endphp
-                                <input type="text" class="form-control" value="{{ $currentUserName }}" readonly>
-                                <input type="hidden" name="formulator_id" value="{{ $currentUserEmployeeId }}">
-                            </div>
-                        </div>
-                        <div class="col-md-4" style="display: none;">
-                            <div class="form-group">
-                                <label>Operator (R&D)</label>
-                                <select name="operator_id" class="form-control">
-                                    <option value="">Pilih Operator</option>
+                                <select name="formulator_id" class="form-control select2">
+                                    <option value="">Pilih Formulator</option>
                                     @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}" {{ $loop->first ? 'selected' : '' }}>{{ $employee->name }}</option>
+                                        <option value="{{ $employee->id }}" {{ $currentUserEmployeeId == $employee->id ? 'selected' : '' }}>
+                                            {{ $employee->name }}
+                                        </option>
                                     @endforeach
                                 </select>
                             </div>
@@ -247,6 +254,31 @@ $(document).ready(function() {
     $('.select2').select2({
         width: '100%'
     });
+
+    // Formula Number Update Logic
+    const trialNoInput = document.getElementById('trial_no');
+    const trialDateInput = document.getElementById('trial_date');
+    const formulaNoDisplay = document.getElementById('formula_no_display');
+    const sequentialNo = document.getElementById('sequential_no').value;
+
+    function updateFormulaNo() {
+        if (!trialNoInput || !trialDateInput || !formulaNoDisplay) return;
+        
+        let trialNo = trialNoInput.value || '1';
+        let trialNoPadded = trialNo.padStart(3, '0');
+        
+        // Get date in ddmmyy format
+        let dateValue = trialDateInput.value; // YYYY-MM-DD
+        let dateParts = dateValue.split('-');
+        let dateFormatted = dateParts[2] + dateParts[1] + dateParts[0].slice(2); // ddmmyy
+        
+        formulaNoDisplay.value = `LCA/${sequentialNo}/${trialNoPadded}/${dateFormatted}`;
+    }
+
+    if (trialNoInput && trialDateInput && formulaNoDisplay) {
+        trialNoInput.addEventListener('input', updateFormulaNo);
+        trialDateInput.addEventListener('change', updateFormulaNo);
+    }
 
     // Netto Formatting Logic
     const nettoDisplay = document.getElementById('netto_display');

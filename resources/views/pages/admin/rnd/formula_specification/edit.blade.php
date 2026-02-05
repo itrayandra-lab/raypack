@@ -67,7 +67,7 @@
                     @method('PUT')
                     
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label for="formula_id">Formula <span class="text-danger">*</span></label>
                                 <select class="form-control" id="formula_id" name="formula_id" required>
@@ -79,7 +79,20 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="operator_id">Operator <span class="text-danger">*</span></label>
+                                <select class="form-control select2-operator" id="operator_id" name="operator_id" required>
+                                    <option value="">-- Pilih Operator --</option>
+                                    @foreach($operators as $operator)
+                                    <option value="{{ $operator->id }}" {{ old('operator_id', $specification->formula ? $specification->formula->operator_id : '') == $operator->id ? 'selected' : '' }}>
+                                        {{ $operator->name }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label for="dev_rnd_date">Tanggal Dev R&D <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control" id="dev_rnd_date" name="dev_rnd_date" value="{{ old('dev_rnd_date', $specification->dev_rnd_date ? $specification->dev_rnd_date->format('Y-m-d') : '') }}" required>
@@ -141,14 +154,14 @@
                                 <table class="table table-bordered">
                                     <thead class="bg-dark text-white">
                                         <tr>
-                                            <th width="20%">Parameter Uji</th>
-                                            <th width="40%">Standar</th>
-                                            <th width="40%">Hasil Pemeriksaan</th>
+                                            <th colspan="2">Parameter Uji</th>
+                                            <th width="30%">Standar</th>
+                                            <th width="30%">Hasil Pemeriksaan</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td class="bg-light"><strong>pH</strong></td>
+                                            <td colspan="2" class="bg-light"><strong>pH</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="ph_standard" id="ph_standard" placeholder="Contoh: 5-8" value="{{ old('ph_standard', $specification->ph_standard) }}">
                                             </td>
@@ -157,6 +170,7 @@
                                             </td>
                                         </tr>
                                         <tr>
+                                            <td rowspan="4" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
                                             <td class="bg-light"><strong>Rotor</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="viscosity_standard_rotor" id="viscosity_standard_rotor" placeholder="Contoh: R3" value="{{ old('viscosity_standard_rotor', $specification->viscosity_standard_rotor) }}">
@@ -193,7 +207,7 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td class="bg-light"><strong>Berat Jenis</strong></td>
+                                            <td colspan="2" class="bg-light"><strong>Berat Jenis</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="density_standard" id="density_standard" placeholder="Contoh: 1.0137-1.0537" value="{{ old('density_standard', $specification->density_standard) }}">
                                             </td>
@@ -271,6 +285,12 @@
 $(document).ready(function() {
     $('.select2').select2({
         placeholder: "-- Pilih Kemasan --",
+        allowClear: true,
+        width: '100%'
+    });
+
+    $('.select2-operator').select2({
+        placeholder: "-- Pilih Operator --",
         allowClear: true,
         width: '100%'
     });

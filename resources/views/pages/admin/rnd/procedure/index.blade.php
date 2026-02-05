@@ -54,7 +54,6 @@
                             <th width="25%">Formulasi</th>
                             <th width="20%">Customer</th>
                             <th width="10%">Jumlah Step</th>
-                            <th width="10%">Status</th>
                             <th width="15%">Terakhir Update</th>
                             @if(auth()->user()->can('edit procedures') || auth()->user()->can('delete procedures'))
                             <th width="15%">Action</th>
@@ -92,7 +91,6 @@ $(document).ready(function() {
             { data: 'formula_info', name: 'formula_no' },
             { data: 'customer_info', name: 'customer.nama_customer' },
             { data: 'procedure_count', name: 'procedure_count', orderable: false },
-            { data: 'status_info', name: 'status' },
             { data: 'last_updated', name: 'last_updated', orderable: false }
             @if(auth()->user()->can('edit procedures') || auth()->user()->can('delete procedures'))
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }

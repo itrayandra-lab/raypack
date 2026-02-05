@@ -44,38 +44,24 @@
                     </div>
                 </div>
             </div>
+            @php
+                $colors = [
+                    'PENDING' => 'info',
+                    'REVISION' => 'warning',
+                    'FINISH' => 'success',
+                    'CANCELED' => 'danger'
+                ];
+            @endphp
+            @foreach($statusOptions as $code => $label)
             <div class="col-md-2">
-                <div class="panel panel-warning">
+                <div class="panel panel-{{ $colors[strtoupper($code)] ?? 'secondary' }}">
                     <div class="panel-body text-center">
-                        <h3 class="text-warning">{{ $stats['process_count'] }}</h3>
-                        <p class="mb-0">Process</p>
+                        <h3 class="text-{{ $colors[strtoupper($code)] ?? 'muted' }}">{{ $stats[strtolower($code) . '_count'] ?? 0 }}</h3>
+                        <p class="mb-0">{{ $label }}</p>
                     </div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="panel panel-success">
-                    <div class="panel-body text-center">
-                        <h3 class="text-success">{{ $stats['finish_count'] }}</h3>
-                        <p class="mb-0">Finish</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-info">
-                    <div class="panel-body text-center">
-                        <h3 class="text-info">{{ $stats['pending_count'] }}</h3>
-                        <p class="mb-0">Pending</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-1">
-                <div class="panel panel-danger">
-                    <div class="panel-body text-center">
-                        <h3 class="text-danger">{{ $stats['rejected_count'] }}</h3>
-                        <p class="mb-0">Rejected</p>
-                    </div>
-                </div>
-            </div>
+            @endforeach
         </div>
 
         <div class="panel panel-default">
@@ -108,42 +94,31 @@
                                             </div>
                                         </a>
                                     </li>
+                                    @php
+                                        $iconColors = [
+                                            'PENDING' => 'info',
+                                            'REVISION' => 'warning',
+                                            'FINISH' => 'success',
+                                            'CANCELED' => 'danger'
+                                        ];
+                                        $icons = [
+                                            'PENDING' => 'clock-o',
+                                            'REVISION' => 'cog',
+                                            'FINISH' => 'check',
+                                            'CANCELED' => 'times'
+                                        ];
+                                    @endphp
+                                    @foreach($statusOptions as $code => $label)
                                     <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
-                                            <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="{{ $code }}">
+                                            <span class="status-icon bg-{{ $iconColors[strtoupper($code)] ?? 'gray' }}"><i class="fa fa-{{ $icons[strtoupper($code)] ?? 'circle' }}"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">Pending</span>
-                                                <span class="status-count">{{ $statusCounts['pending'] ?? 0 }}</span>
+                                                <span class="status-label">{{ $label }}</span>
+                                                <span class="status-count">{{ $statusCounts[strtolower($code)] ?? 0 }}</span>
                                             </div>
                                         </a>
                                     </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="process">
-                                            <span class="status-icon bg-warning"><i class="fa fa-cog"></i></span>
-                                            <div class="status-info">
-                                                <span class="status-label">Process</span>
-                                                <span class="status-count">{{ $statusCounts['process'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="finish">
-                                            <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
-                                            <div class="status-info">
-                                                <span class="status-label">Finish</span>
-                                                <span class="status-count">{{ $statusCounts['finish'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="rejected">
-                                            <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                                            <div class="status-info">
-                                                <span class="status-label">Rejected</span>
-                                                <span class="status-count">{{ $statusCounts['rejected'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
+                                    @endforeach
                                 </ul>
                             </div>
                         </div>
@@ -312,10 +287,12 @@ $(document).ready(function() {
             success: function(response) {
                 $('.status-filter[data-status="all"] .status-count').text(response.total);
                 $('.status-filter[data-status="no_specification"] .status-count').text(response.counts.no_specification || 0);
-                $('.status-filter[data-status="pending"] .status-count').text(response.counts.pending || 0);
-                $('.status-filter[data-status="process"] .status-count').text(response.counts.process || 0);
-                $('.status-filter[data-status="finish"] .status-count').text(response.counts.finish || 0);
-                $('.status-filter[data-status="rejected"] .status-count').text(response.counts.rejected || 0);
+                
+                Object.keys(response.counts).forEach(function(key) {
+                    if (key !== 'no_specification') {
+                        $('.status-filter[data-status="' + key.toUpperCase() + '"] .status-count').text(response.counts[key] || 0);
+                    }
+                });
             }
         });
     }

@@ -13,6 +13,7 @@ class FormulaProcedure extends Model
 
     protected $fillable = [
         'formula_id',
+        'phase',
         'step_no',
         'description',
         'logged_at'

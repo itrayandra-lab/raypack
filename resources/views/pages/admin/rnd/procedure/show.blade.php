@@ -35,10 +35,6 @@
                                 <td><span class="badge badge-warning">{{ $formula->trial_no }}</span></td>
                             </tr>
                             <tr>
-                                <th>Status:</th>
-                                <td><span class="badge {{ $formula->status_color }}">{{ $formula->status_label }}</span></td>
-                            </tr>
-                            <tr>
                                 <th>Tanggal Trial:</th>
                                 <td>{{ $formula->trial_date ? $formula->trial_date->format('d/m/Y') : '-' }}</td>
                             </tr>
@@ -56,7 +52,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <div class="panel-action mb-3">
+                <div class="panel-action mb-4">
                     <a href="{{ route('procedures.edit', $formula->id) }}" class="btn btn-warning btn-sm">
                         <i class="fa fa-edit"></i> Edit Prosedur
                     </a>
@@ -65,39 +61,30 @@
                     </a>
                 </div>
 
-                @if($formula->procedures->count() > 0)
-                    <div class="procedure-list">
-                        @foreach($formula->procedures as $procedure)
-                            <div class="procedure-step mb-4">
-                                <div class="step-header">
-                                    <h4 class="text-primary">
-                                        <span class="badge badge-primary">Step {{ $procedure->step_no }}</span>
-                                    </h4>
-                                    <small class="text-muted">
-                                        <i class="fa fa-clock-o"></i> 
-                                        Dibuat: {{ $procedure->logged_at->format('d/m/Y H:i:s') }}
-                                    </small>
-                                </div>
-                                <div class="step-content">
-                                    <div class="well">
-                                        {!! nl2br(e($procedure->description)) !!}
-                                    </div>
-                                </div>
-                            </div>
-                            @if(!$loop->last)
-                                <hr class="step-divider">
-                            @endif
-                        @endforeach
-                    </div>
-                @else
-                    <div class="alert alert-warning">
-                        <i class="fa fa-exclamation-triangle"></i>
-                        <strong>Belum ada prosedur!</strong> Formulasi ini belum memiliki prosedur pembuatan.
-                        <a href="{{ route('procedures.edit', $formula->id) }}" class="btn btn-sm btn-warning ml-2">
-                            <i class="fa fa-plus"></i> Tambah Prosedur
-                        </a>
-                    </div>
-                @endif
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered">
+                        <thead>
+                            <tr>
+                                <th width="50">No</th>
+                                <th width="150">Step</th>
+                                <th>Prosedur Pembuatan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($formula->procedures as $index => $procedure)
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
+                                    <td><span class="phase-badge">{{ $procedure->phase ?: '-' }}</span></td>
+                                    <td>{{ $procedure->description }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">Belum ada step prosedur</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -106,22 +93,17 @@
 
 @push('styles')
 <style>
-.procedure-step {
-    border-left: 4px solid #337ab7;
-    padding-left: 15px;
-}
-.step-header {
-    margin-bottom: 10px;
-}
-.step-content .well {
-    background-color: #f8f9fa;
-    border: 1px solid #e9ecef;
-    margin-bottom: 0;
-    line-height: 1.6;
-}
-.step-divider {
-    border-top: 2px dashed #ddd;
-    margin: 20px 0;
-}
+    .phase-badge {
+        display: inline-block;
+        min-width: 24px;
+        height: 24px;
+        line-height: 24px;
+        padding: 0 8px;
+        text-align: center;
+        border-radius: 12px;
+        background-color: #00bcd4;
+        color: white;
+        font-weight: bold;
+    }
 </style>
 @endpush

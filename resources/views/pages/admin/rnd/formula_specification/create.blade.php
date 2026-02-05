@@ -67,7 +67,7 @@
                     <input type="hidden" id="specification_id" name="specification_id" value="{{ $existingSpecification ? $existingSpecification->id : '' }}">
                     
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label for="formula_id">Pilih Formula <span class="text-danger">*</span></label>
                                 <select class="form-control" id="formula_id" name="formula_id" required>
@@ -80,7 +80,34 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="formulator_name">Formulator</label>
+                                <input type="text" class="form-control" id="formulator_name" readonly placeholder="-">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="sales_name">Sales</label>
+                                <input type="text" class="form-control" id="sales_name" readonly placeholder="-">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="operator_id">Operator <span class="text-danger">*</span></label>
+                                <select class="form-control select2-operator" id="operator_id" name="operator_id" required>
+                                    <option value="">-- Pilih Operator --</option>
+                                    @foreach($operators as $operator)
+                                    <option value="{{ $operator->id }}" {{ old('operator_id') == $operator->id ? 'selected' : '' }}>
+                                        {{ $operator->name }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label for="dev_rnd_date">Tanggal Dev R&D <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control" id="dev_rnd_date" name="dev_rnd_date" value="{{ old('dev_rnd_date', $existingSpecification ? $existingSpecification->dev_rnd_date : date('Y-m-d')) }}" required>
@@ -142,14 +169,14 @@
                                 <table class="table table-bordered">
                                     <thead class="bg-dark text-white">
                                         <tr>
-                                            <th width="20%">Parameter Uji</th>
-                                            <th width="40%">Standar</th>
-                                            <th width="40%">Hasil Pemeriksaan</th>
+                                            <th colspan="2">Parameter Uji</th>
+                                            <th width="30%">Standar</th>
+                                            <th width="30%">Hasil Pemeriksaan</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td class="bg-light"><strong>pH</strong></td>
+                                            <td colspan="2" class="bg-light"><strong>pH</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="ph_standard" id="ph_standard" placeholder="Contoh: 5-8" value="{{ old('ph_standard', $existingSpecification ? $existingSpecification->ph_standard : '') }}">
                                             </td>
@@ -158,6 +185,7 @@
                                             </td>
                                         </tr>
                                         <tr>
+                                            <td rowspan="4" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
                                             <td class="bg-light"><strong>Rotor</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="viscosity_standard_rotor" id="viscosity_standard_rotor" placeholder="Contoh: R3" value="{{ old('viscosity_standard_rotor', $existingSpecification ? $existingSpecification->viscosity_standard_rotor : '') }}">
@@ -194,7 +222,7 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td class="bg-light"><strong>Berat Jenis</strong></td>
+                                            <td colspan="2" class="bg-light"><strong>Berat Jenis</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="density_standard" id="density_standard" placeholder="Contoh: 1.0137-1.0537" value="{{ old('density_standard', $existingSpecification ? $existingSpecification->density_standard : '') }}">
                                             </td>
@@ -214,7 +242,7 @@
                                 <label for="status">Status Pengerjaan</label>
                                 <select class="form-control" id="status" name="status">
                                     @foreach($statusOptions as $key => $label)
-                                    <option value="{{ $key }}" {{ old('status', $existingSpecification ? $existingSpecification->status : 'pending') == $key ? 'selected' : '' }}>{{ $label }}</option>
+                                    <option value="{{ $key }}" {{ old('status', $existingSpecification ? $existingSpecification->status : 'PENDING') == $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -276,6 +304,12 @@ $(document).ready(function() {
         allowClear: true,
         width: '100%'
     });
+
+    $('.select2-operator').select2({
+        placeholder: "-- Pilih Operator --",
+        allowClear: true,
+        width: '100%'
+    });
     
     let hasUnsavedChanges = false;
     let originalFormData = {};
@@ -309,8 +343,10 @@ $(document).ready(function() {
             success: function(response) {
                 if (response.success && response.specification) {
                     const spec = response.specification;
+                    const formula = response.formula;
                     
                     $('#specification_id').val(spec.id);
+                    $('#operator_id').val(formula.operator_id || '').trigger('change');
                     $('#dev_rnd_date').val(spec.dev_rnd_date);
                     $('#color').val(spec.color || '');
                     $('#odor').val(spec.odor || '');
@@ -340,8 +376,13 @@ $(document).ready(function() {
                     $('#packaging_type_id').val('').trigger('change');
                     $('#status').val('pending');
                     
-                    $('#specification-form').attr('action', '{{ route("formula-specifications.store") }}');
                     $('#specification-form').find('input[name="_method"]').remove();
+
+                    if (response.formula) {
+                        $('#operator_id').val(response.formula.operator_id || '').trigger('change');
+                        $('#formulator_name').val(response.formula.formulator ? response.formula.formulator.name : '-');
+                        $('#sales_name').val(response.formula.sales ? response.formula.sales.name : '-');
+                    }
                 }
                 
                 captureOriginalData();

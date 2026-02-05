@@ -38,7 +38,7 @@ class FormulaDetailController extends Controller
     {
         $request->validate([
             'formula_id' => 'required|exists:t_formula,id',
-            'phase' => 'required|string|max:10',
+            'phase' => 'nullable|string|max:10',
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'function_id' => 'nullable|exists:m_ingredient_function,id',
@@ -56,7 +56,7 @@ class FormulaDetailController extends Controller
 
         $detail = FormulaDetail::create([
             'formula_id' => $request->formula_id,
-            'phase' => $request->phase,
+            'phase' => $request->phase ?? '-',
             'ingredient_master_id' => $request->ingredient_master_id,
             'supplier_id' => $request->supplier_id,
             'function_id' => $request->function_id,
@@ -86,7 +86,7 @@ class FormulaDetailController extends Controller
         }
 
         $request->validate([
-            'phase' => 'required|string|max:10',
+            'phase' => 'nullable|string|max:10',
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'function_id' => 'nullable|exists:m_ingredient_function,id',
@@ -97,7 +97,7 @@ class FormulaDetailController extends Controller
         $quantityWeighted = ($request->percentage / 100) * $formula->netto;
 
         $detail->update([
-            'phase' => $request->phase,
+            'phase' => $request->phase ?? '-',
             'ingredient_master_id' => $request->ingredient_master_id,
             'supplier_id' => $request->supplier_id,
             'function_id' => $request->function_id,

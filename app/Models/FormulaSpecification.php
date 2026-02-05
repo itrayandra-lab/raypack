@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\MasterData\Attribute;
 
 class FormulaSpecification extends Model
 {
@@ -38,20 +39,12 @@ class FormulaSpecification extends Model
         'dev_rnd_date' => 'date'
     ];
 
-    // Status options
-    const STATUS_PENDING = 'pending';
-    const STATUS_PROCESS = 'process';
-    const STATUS_FINISH = 'finish';
-    const STATUS_REJECTED = 'rejected';
-
     public static function getStatusOptions()
     {
-        return [
-            self::STATUS_PENDING => 'Pending',
-            self::STATUS_PROCESS => 'Process',
-            self::STATUS_FINISH => 'Finish',
-            self::STATUS_REJECTED => 'Rejected'
-        ];
+        return Attribute::where('group_id', 2)
+            ->where('is_active', true)
+            ->pluck('name', 'code')
+            ->toArray();
     }
 
     public function getStatusLabelAttribute()
@@ -62,14 +55,14 @@ class FormulaSpecification extends Model
 
     public function getStatusColorAttribute()
     {
-        switch ($this->status) {
-            case self::STATUS_PENDING:
+        switch (strtoupper($this->status)) {
+            case 'PENDING':
                 return 'badge-info';
-            case self::STATUS_PROCESS:
+            case 'REVISION':
                 return 'badge-warning';
-            case self::STATUS_FINISH:
+            case 'FINISH':
                 return 'badge-success';
-            case self::STATUS_REJECTED:
+            case 'CANCELED':
                 return 'badge-danger';
             default:
                 return 'badge-secondary';

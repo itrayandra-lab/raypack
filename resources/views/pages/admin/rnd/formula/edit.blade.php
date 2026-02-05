@@ -30,7 +30,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Customer <span class="text-danger">*</span></label>
-                            <select name="customer_id" class="form-control select2" data-field="customer_id" required>
+                            <select name="customer_id" class="form-control select2" data-field="customer_id" required {{ $formula->sample_request_id ? 'disabled' : '' }}>
                                 <option value="">Pilih Customer</option>
                                 @foreach($customers as $customer)
                                     <option value="{{ $customer->id }}" {{ $formula->customer_id == $customer->id ? 'selected' : '' }}>
@@ -43,7 +43,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>No Percobaan <span class="text-danger">*</span></label>
-                            <input type="text" name="trial_no" class="form-control auto-save" data-field="trial_no" value="{{ $formula->trial_no }}" required>
+                            <input type="text" name="trial_no" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="trial_no" value="{{ $formula->trial_no }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
                         </div>
                     </div>
                 </div>
@@ -52,13 +52,13 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Nama Produk <span class="text-danger">*</span></label>
-                            <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
+                            <input type="text" name="product_name" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="product_name" value="{{ $formula->product_name }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Tanggal <span class="text-danger">*</span></label>
-                            <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
+                            <input type="date" name="trial_date" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
                         </div>
                     </div>
                 </div>
@@ -66,27 +66,15 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Sales</label>
-                            <select name="sales_id" class="form-control select2" data-field="sales_id">
-                                <option value="">Pilih Sales</option>
-                                @foreach($marketingEmployees as $employee)
-                                    <option value="{{ $employee->id }}" {{ $formula->sales_id == $employee->id ? 'selected' : '' }}>
-                                        {{ $employee->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="text" class="form-control" value="{{ $formula->sales->company->nama ?? ($formula->sales->name ?? '-') }}" readonly>
+                            <input type="hidden" name="sales_id" value="{{ $formula->sales_id }}">
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Formulator</label>
-                            <select name="formulator_id" class="form-control select2" data-field="formulator_id">
-                                <option value="">Pilih Formulator</option>
-                                @foreach($rndEmployees as $employee)
-                                    <option value="{{ $employee->id }}" {{ $formula->formulator_id == $employee->id ? 'selected' : '' }}>
-                                        {{ $employee->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="text" class="form-control" value="{{ $formula->formulator->name ?? '-' }}" readonly>
+                            <input type="hidden" name="formulator_id" value="{{ $formula->formulator_id }}">
                         </div>
                     </div>
                 </div>            
@@ -95,13 +83,13 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Netto <span class="text-danger">*</span></label>
-                            <input type="number" name="netto" class="form-control auto-save" data-field="netto" step="0.001" value="{{ rtrim(rtrim($formula->netto, '0'), '.') }}" required>
+                            <input type="text" name="netto" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="netto" value="{{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Satuan <span class="text-danger">*</span></label>
-                            <select name="unit" class="form-control select2" data-field="unit" required>
+                            <select name="unit" class="form-control select2" data-field="unit" required {{ $formula->sample_request_id ? 'disabled' : '' }}>
                                 <option value="">Pilih Satuan</option>
                                 @foreach($uoms as $uom)
                                     <option value="{{ $uom->symbol }}" {{ $formula->unit == $uom->symbol ? 'selected' : '' }}>
@@ -117,7 +105,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Total %</label>
-                            <input type="text" class="form-control" value="{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%" readonly>
+                            <input type="text" id="total-percentage-header" class="form-control" value="{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%" readonly>
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -220,8 +208,8 @@
                             <div class="row">
                                 <div class="col-md-2">
                                     <div class="form-group">
-                                        <label>Fase <span class="text-danger">*</span></label>
-                                        <select name="phase" class="form-control select2" required>
+                                        <label>Fase</label>
+                                        <select name="phase" class="form-control select2">
                                             <option value="">Pilih Fase</option>
                                             @foreach(range('A', 'Z') as $phase)
                                                 <option value="{{ $phase }}">Fase {{ $phase }}</option>
@@ -262,7 +250,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Persentase (%) <span class="text-danger">*</span></label>
-                                        <input type="number" name="percentage" class="form-control" step="0.001" min="0.001" max="100" required>
+                                        <input type="text" name="percentage" class="form-control" placeholder="Contoh: 2,5 atau 2.5" required>
                                     </div>
                                 </div>
                                 <div class="col-md-1">
@@ -309,10 +297,20 @@
                                     <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
                                     <td>{{ $detail->supplier ? $detail->supplier->prefix . ' ' . $detail->supplier->supplier_name : '-' }}</td>
                                     <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                    <td class="text-right">{{ rtrim(rtrim($detail->percentage, '0'), '.') }}%</td>
-                                    <td class="text-right">{{ rtrim(rtrim($detail->quantity_weighted, '0'), '.') }} {{ $formula->unit }}</td>
+                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
+                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
                                     <td>{{ $detail->note_change ?? '-' }}</td>
                                     <td>
+                                        <button type="button" class="btn btn-primary btn-xs edit-ingredient" 
+                                            data-id="{{ $detail->id }}"
+                                            data-phase="{{ $detail->phase }}"
+                                            data-ingredient="{{ $detail->ingredient_master_id }}"
+                                            data-supplier="{{ $detail->supplier_id }}"
+                                            data-function="{{ $detail->function_id }}"
+                                            data-percentage="{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}"
+                                            data-note="{{ $detail->note_change }}">
+                                            <i class="fa fa-edit"></i>
+                                        </button>
                                         <button type="button" class="btn btn-danger btn-xs delete-ingredient" data-id="{{ $detail->id }}">
                                             <i class="fa fa-trash"></i>
                                         </button>
@@ -328,9 +326,9 @@
                         <tfoot id="ingredients-footer">
                             <tr class="bg-light">
                                 <th colspan="5">Total</th>
-                                <th class="text-right" id="total-percentage">{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</th>
+                                <th class="text-right" id="total-percentage">{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</th>
                                 <th class="text-right" id="total-quantity">
-                                    {{ rtrim(rtrim($formula->details->sum('quantity_weighted')), '.') }} / {{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}
+                                    {{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} / {{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}
                                 </th>
                                 <th colspan="2"></th>
                             </tr>
@@ -492,16 +490,25 @@ $(document).ready(function() {
     let isAutoSaving = false;
     let pendingChanges = {};
     
+    function formatNumber(val, decimals = 3) {
+        if (val === null || val === undefined || isNaN(val)) return '0';
+        return new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: decimals
+        }).format(val);
+    }
+
     function calculateTotalQuantity() {
         let total = 0;
         $('#ingredients-tbody tr').each(function() {
             const quantityText = $(this).find('td:nth-child(7)').text();
-            const quantity = parseFloat(quantityText.replace(/[^\d.]/g, ''));
+            // Parse Indonesian format: remove dots (thousands), replace comma with dot (decimal)
+            const quantity = parseFloat(quantityText.replace(/\./g, '').replace(',', '.'));
             if (!isNaN(quantity)) {
                 total += quantity;
             }
         });
-        return parseFloat(total).toString().replace(/\.?0+$/, '');
+        return total;
     }
     
     function showSaveIndicator() {
@@ -565,7 +572,17 @@ $(document).ready(function() {
 
     $('.auto-save').on('input change', function() {
         const field = $(this).data('field');
-        const value = $(this).val();
+        let value = $(this).val();
+        
+        if (field === 'netto') {
+            // Sanitize for backend: remove dots, replace comma with dot
+            value = value.replace(/\./g, '').replace(',', '.');
+            
+            // Also update total quantity display in footer immediately for UX
+            const totalQty = calculateTotalQuantity();
+            $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(parseFloat(value)) + ' {{ $formula->unit }}');
+        }
+        
         if (field && value !== undefined && value !== '') {
             autoSave(field, value);
         }
@@ -603,13 +620,19 @@ $(document).ready(function() {
     $('#add-ingredient-form').on('submit', function(e) {
         e.preventDefault();
         
+        let percentage = $('input[name="percentage"]').val();
+        // Convert comma to dot for backend processing
+        if (percentage) {
+            percentage = percentage.replace(',', '.');
+        }
+
         const formData = {
             formula_id: {{ $formula->id }},
             phase: $('select[name="phase"]').val(),
             ingredient_master_id: $('select[name="ingredient_master_id"]').val(),
             supplier_id: $('select[name="supplier_id"]').val(),
             function_id: $('select[name="function_id"]').val(),
-            percentage: $('input[name="percentage"]').val(),
+            percentage: percentage,
             note_change: $('input[name="note_change"]').val(),
             _token: '{{ csrf_token() }}'
         };
@@ -638,10 +661,20 @@ $(document).ready(function() {
                         <td>${response.detail.ingredient_master?.name || '-'}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.prefix + ' ' + response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
-                        <td class="text-right">${parseFloat(response.detail.percentage).toString().replace(/\.?0+$/, '')}%</td>
-                        <td class="text-right">${parseFloat(response.detail.quantity_weighted).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}</td>
+                        <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
+                        <td class="text-right">${formatNumber(response.detail.quantity_weighted)} {{ $formula->unit }}</td>
                         <td>${response.detail.note_change || '-'}</td>
                         <td>
+                            <button type="button" class="btn btn-primary btn-xs edit-ingredient" 
+                                data-id="${response.detail.id}"
+                                data-phase="${response.detail.phase}"
+                                data-ingredient="${response.detail.ingredient_master_id}"
+                                data-supplier="${response.detail.supplier_id}"
+                                data-function="${response.detail.function_id}"
+                                data-percentage="${formatNumber(response.detail.percentage)}"
+                                data-note="${response.detail.note_change || ''}">
+                                <i class="fa fa-edit"></i>
+                            </button>
                             <button type="button" class="btn btn-danger btn-xs delete-ingredient" data-id="${response.detail.id}">
                                 <i class="fa fa-trash"></i>
                             </button>
@@ -656,18 +689,21 @@ $(document).ready(function() {
                         <tfoot id="ingredients-footer">
                             <tr class="bg-light">
                                 <th colspan="5">Total</th>
-                                <th class="text-right" id="total-percentage">${parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '')}%</th>
+                                <th class="text-right" id="total-percentage">${formatNumber(response.total_percentage)}%</th>
                                 <th class="text-right" id="total-quantity">
-                                    ${calculateTotalQuantity()} / ${parseFloat(response.netto).toString().replace(/\.?0+$/, '')} {{ $formula->unit }}
+                                    ${formatNumber(totalQty)} / ${formatNumber(response.netto)} {{ $formula->unit }}
                                 </th>
                                 <th colspan="2"></th>
                             </tr>
                         </tfoot>
                     `);
                 } else {
-                    $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
-                    $('#total-quantity').text(calculateTotalQuantity() + ' / ' + parseFloat(response.netto).toString()+ ' {{ $formula->unit }}');
+                    $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                    $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
                 }
+                
+                // Update total percentage in header
+                $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
                 
                 $('#add-ingredient-form')[0].reset();
                 $('.select2').val(null).trigger('change');
@@ -787,9 +823,13 @@ $(document).ready(function() {
                             `);
                             $('#ingredients-footer').remove();
                         } else {
-                            $('#total-percentage').text(parseFloat(response.total_percentage).toString().replace(/\.?0+$/, '') + '%');
-                            $('#total-quantity').text(calculateTotalQuantity() + ' / ' + parseFloat(response.netto).toString().replace(/\.?0+$/, '') + ' {{ $formula->unit }}');
+                            const totalQty = calculateTotalQuantity();
+                            $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                            $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
                             
+                            // Update total percentage in header
+                            $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+
                             $('#ingredients-tbody tr').each(function(index) {
                                 $(this).find('td:first').text(index + 1);
                             });
@@ -803,6 +843,66 @@ $(document).ready(function() {
                             confirmButtonText: 'OK'
                         });
                     }
+                });
+            }
+        });
+    });
+
+    $(document).on('click', '.edit-ingredient', function() {
+        const btn = $(this);
+        const data = btn.data();
+        
+        // Populate the form fields
+        $('select[name="phase"]').val(data.phase).trigger('change');
+        $('select[name="ingredient_master_id"]').val(data.ingredient).trigger('change');
+        $('select[name="function_id"]').val(data.function).trigger('change');
+        $('input[name="percentage"]').val(data.percentage);
+        $('input[name="note_change"]').val(data.note);
+
+        // Handle dependent supplier dropdown
+        if (data.ingredient) {
+            // Wait for the supplier AJAX to finish or set a flag
+            $(document).ajaxComplete(function(event, xhr, settings) {
+                if (settings.url.includes('formula-details/suppliers/')) {
+                    $('select[name="supplier_id"]').val(data.supplier).trigger('change');
+                    $(document).off('ajaxComplete'); // Unbind after one use
+                }
+            });
+        }
+
+        // Silent delete the item to refresh percentage
+        $.ajax({
+            url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', data.id),
+            method: 'DELETE',
+            data: { _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                $(`#ingredient-row-${data.id}`).remove();
+                
+                if ($('#ingredients-tbody tr').length === 0) {
+                    $('#ingredients-tbody').append(`
+                        <tr id="no-ingredients-row">
+                            <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                        </tr>
+                    `);
+                    $('#ingredients-footer').remove();
+                } else {
+                    const totalQty = calculateTotalQuantity();
+                    $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                    $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
+                    $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+
+                    $('#ingredients-tbody tr').each(function(index) {
+                        $(this).find('td:first').text(index + 1);
+                    });
+                }
+
+                Swal.fire({
+                    position: 'top-end',
+                    icon: 'success',
+                    title: 'Bahan dipindahkan ke form edit',
+                    showConfirmButton: false,
+                    toast: true,
+                    timer: 2000
                 });
             }
         });

@@ -113,13 +113,13 @@
                             </tr>
                             <tr>
                                 <td><strong>Netto</strong></td>
-                                <td>{{ rtrim(rtrim($formula->netto, '0'), '.') }} {{ $formula->unit }}</td>
+                                <td>{{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Total Persentase</strong></td>
                                 <td>
                                     <span class="{{ $formula->total_percentage == 100 ? 'text-success' : 'text-warning' }}">
-                                        <strong>{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</strong>
+                                        <strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong>
                                     </span>
                                     @if($formula->total_percentage != 100)
                                         <small class="text-muted">(Belum 100%)</small>
@@ -148,7 +148,7 @@
                     <div class="col-md-4">
                         <div class="form-group">
                             <label><strong>Sales (Marketing):</strong></label>
-                            <p>{{ $formula->sales->name ?? '-' }}</p>
+                            <p>{{ $formula->sales->company->nama ?? ($formula->sales->name ?? '-') }}</p>
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -196,8 +196,8 @@
                                                 <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
                                                 <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
                                                 <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                                <td class="text-right">{{ rtrim(rtrim($detail->percentage, '0'), '.') }}%</td>
-                                                <td class="text-right">{{ rtrim(rtrim($detail->quantity_weighted, '0'), '.') }}</td>
+                                                <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
+                                                <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 3, ',', '.'), '0'), ',') }}</td>
                                                 <td>{{ $detail->note_change ?? '-' }}</td>
                                             </tr>
                                         @endforeach
@@ -205,8 +205,8 @@
                                     <tfoot>
                                         <tr class="bg-light">
                                             <th colspan="4">Total</th>
-                                            <th class="text-right">{{ rtrim(rtrim($formula->total_percentage, '0'), '.') }}%</th>
-                                            <th class="text-right">{{ rtrim(rtrim($formula->details->sum('quantity_weighted')), '.') }} {{ $formula->unit }}</th>
+                                            <th class="text-right">{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</th>
+                                            <th class="text-right">{{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</th>
                                             <th></th>
                                         </tr>
                                     </tfoot>

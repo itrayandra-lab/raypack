@@ -188,12 +188,6 @@
                             @if(auth()->user()->can('view formulas') || auth()->user()->can('edit formulas'))
                             <th>Aksi</th>
                             @endif
-                            @can('create trial')
-                            <th>Trial Baru</th>
-                            @endcan
-                            @can('edit formulas')
-                            <th>Edit/Fase</th>
-                            @endcan
                         </tr>
                     </thead>
                 </table>
@@ -315,12 +309,6 @@ $(document).ready(function() {
             { data: 'created_date', name: 'created_at' }
             @if(auth()->user()->can('view formulas') || auth()->user()->can('edit formulas'))
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
-            @endif
-            @if(auth()->user()->can('create trial'))
-            ,{ data: 'trial_action', name: 'trial_action', orderable: false, searchable: false }
-            @endif
-            @if(auth()->user()->can('edit formulas'))
-            ,{ data: 'edit_action', name: 'edit_action', orderable: false, searchable: false }
             @endif
         ],
         order: [[0, 'asc']]

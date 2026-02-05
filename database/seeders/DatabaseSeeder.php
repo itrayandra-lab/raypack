@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             IngredientMasterSeeder::class,
             IngredientInciMapSeeder::class,
             SampleRequestSeeder::class,
+            SuperAdminSeeder::class,
         ]);
     }
 }

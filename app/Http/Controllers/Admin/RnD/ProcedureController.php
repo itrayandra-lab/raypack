@@ -42,9 +42,6 @@ class ProcedureController extends Controller
                     $count = $row->procedures->count();
                     return '<span class="badge badge-info">' . $count . ' Step</span>';
                 })
-                ->addColumn('status_info', function($row) {
-                    return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
-                })
                 ->addColumn('last_updated', function($row) {
                     $lastProcedure = $row->procedures->sortByDesc('logged_at')->first();
                     return $lastProcedure ? $lastProcedure->logged_at->format('d/m/Y H:i') : '-';
@@ -98,6 +95,7 @@ class ProcedureController extends Controller
         $request->validate([
             'formula_id' => 'required|exists:t_formula,id',
             'procedures' => 'required|array|min:1',
+            'procedures.*.phase' => 'required|string',
             'procedures.*.description' => 'required|string|min:10'
         ]);
 
@@ -111,6 +109,7 @@ class ProcedureController extends Controller
             foreach ($request->procedures as $index => $procedureData) {
                 FormulaProcedure::create([
                     'formula_id' => $request->formula_id,
+                    'phase' => strtoupper($procedureData['phase']),
                     'step_no' => $currentMaxStep + $index + 1,
                     'description' => $procedureData['description'],
                     'logged_at' => now()
@@ -157,6 +156,7 @@ class ProcedureController extends Controller
         
         $request->validate([
             'procedures' => 'required|array|min:1',
+            'procedures.*.phase' => 'required|string',
             'procedures.*.description' => 'required|string|min:10'
         ]);
 
@@ -171,6 +171,7 @@ class ProcedureController extends Controller
             foreach ($request->procedures as $index => $procedureData) {
                 FormulaProcedure::create([
                     'formula_id' => $id,
+                    'phase' => strtoupper($procedureData['phase']),
                     'step_no' => $index + 1,
                     'description' => $procedureData['description'],
                     'logged_at' => now()

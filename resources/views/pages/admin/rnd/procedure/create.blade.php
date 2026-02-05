@@ -12,7 +12,7 @@
             <div class="panel-body">
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>
-                    <strong>Petunjuk:</strong> Pilih formulasi terlebih dahulu, kemudian tambahkan step-step prosedur pembuatan. Anda dapat menambah atau mengurangi step sesuai kebutuhan.
+                    <strong>Petunjuk:</strong> Pilih formulasi terlebih dahulu, kemudian tambahkan step-step prosedur pembuatan.
                 </div>
 
                 <form id="procedureForm" action="{{ route('procedures.store') }}" method="POST">
@@ -35,8 +35,7 @@
                                                         data-formula-no="{{ $formula->formula_no }}"
                                                         data-product-name="{{ $formula->product_name }}"
                                                         data-customer="{{ $formula->customer ? $formula->customer->nama_customer : '' }}"
-                                                        data-trial-no="{{ $formula->trial_no }}"
-                                                        data-status="{{ $formula->status_label }}">
+                                                        data-trial-no="{{ $formula->trial_no }}">
                                                     {{ $formula->formula_no }} - {{ $formula->product_name }}
                                                 </option>
                                             @endforeach
@@ -82,32 +81,69 @@
                         </div>
                     </div>
 
-                    <!-- Procedure Steps -->
-                    <div class="panel panel-default" id="procedure-panel" style="display: none;">
-                        <div class="panel-heading">
-                            <h4 class="panel-title">2. Buat Step Prosedur</h4>
-                        </div>
-                        <div class="panel-body">
-                            <div class="row" id="procedure-steps">
-                                <!-- Steps will be added here dynamically -->
+                    <!-- Procedure Steps UI -->
+                    <div id="procedure-section" style="display: none;">
+                        <div class="panel panel-success">
+                            <div class="panel-heading">
+                                <h4 class="panel-title">
+                                    <i class="fa fa-plus"></i> Tambah Prosedur
+                                </h4>
                             </div>
-                            
-                            <div class="form-group text-center">
-                                <button type="button" class="btn btn-info" id="add-step-btn">
-                                    <i class="fa fa-plus"></i> Tambah Step
-                                </button>
+                            <div class="panel-body">
+                                <div class="row">
+                                    <div class="col-md-2">
+                                        <div class="form-group">
+                                            <label>Step <span class="text-danger">*</span></label>
+                                            <input type="text" id="input-phase" class="form-control" placeholder="Contoh: Step 1 atau Pencampuran">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label>Deskripsi Prosedur <span class="text-danger">*</span></label>
+                                            <textarea id="input-description" class="form-control" rows="2" placeholder="Deskripsi langkah prosedur..."></textarea>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-1">
+                                        <div class="form-group">
+                                            <label>&nbsp;</label>
+                                            <button type="button" id="btn-add-step" class="btn btn-success btn-block">
+                                                <i class="fa fa-plus"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Submit Buttons -->
-                    <div class="form-group" id="submit-buttons" style="display: none;">
-                        <button type="submit" class="btn btn-success">
-                            <i class="fa fa-save"></i> Simpan Prosedur
-                        </button>
-                        <a href="{{ route('procedures.index') }}" class="btn btn-default">
-                            <i class="fa fa-arrow-left"></i> Kembali
-                        </a>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-bordered" id="procedures-table">
+                                <thead>
+                                    <tr>
+                                        <th width="50">No</th>
+                                        <th width="100">Step</th>
+                                        <th>Prosedur</th>
+                                        <th width="100">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="procedures-tbody">
+                                    <tr id="no-data-row">
+                                        <td colspan="4" class="text-center text-muted">Belum ada step prosedur</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Hidden Inputs Container -->
+                        <div id="hidden-inputs-container"></div>
+
+                        <div class="form-group mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa fa-save"></i> Simpan Prosedur
+                            </button>
+                            <a href="{{ route('procedures.index') }}" class="btn btn-default">
+                                <i class="fa fa-arrow-left"></i> Kembali
+                            </a>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -119,169 +155,115 @@
 @push('styles')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
-.step-card {
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    padding: 15px;
-    margin-bottom: 15px;
-    background-color: #f9f9f9;
-    position: relative;
-}
-.step-header {
-    background-color: #337ab7;
-    color: white;
-    padding: 5px 10px;
-    border-radius: 3px;
-    margin-bottom: 10px;
-    font-weight: bold;
-    font-size: 12px;
-    display: inline-block;
-}
-.step-remove-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    padding: 2px 6px;
-    font-size: 10px;
-}
+    .select2-container { width: 100% !important; }
+    .phase-badge {
+        display: inline-block;
+        min-width: 24px;
+        height: 24px;
+        line-height: 24px;
+        padding: 0 8px;
+        text-align: center;
+        border-radius: 12px;
+        background-color: #00bcd4;
+        color: white;
+        font-weight: bold;
+    }
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function() {
-    let stepCounter = 0;
+    let procedures = [];
     
-    // Initialize Select2
-    $('.select2').select2({
-        placeholder: '-- Pilih Formulasi --',
-        allowClear: true
-    });
-    
-    // Formula selection change
+    $('.select2').select2();
+
     $('#formula_id').on('change', function() {
-        const selectedOption = $(this).find('option:selected');
-        
-        if ($(this).val()) {
-            // Show formula info
-            $('#info-formula-no').text(selectedOption.data('formula-no'));
-            $('#info-product-name').text(selectedOption.data('product-name'));
-            $('#info-customer').text(selectedOption.data('customer') || '-');
-            $('#info-trial-no').text(selectedOption.data('trial-no'));
+        const val = $(this).val();
+        if (val) {
+            const opt = $(this).find('option:selected');
+            $('#info-formula-no').text(opt.data('formula-no'));
+            $('#info-product-name').text(opt.data('product-name'));
+            $('#info-customer').text(opt.data('customer') || '-');
+            $('#info-trial-no').text(opt.data('trial-no'));
             
             $('#formula-info').show();
-            $('#procedure-panel').show();
-            $('#submit-buttons').show();
-            
-            // Add first step automatically
-            if (stepCounter === 0) {
-                addStep();
-            }
+            $('#procedure-section').show();
         } else {
             $('#formula-info').hide();
-            $('#procedure-panel').hide();
-            $('#submit-buttons').hide();
-            $('#procedure-steps').empty();
-            stepCounter = 0;
+            $('#procedure-section').hide();
         }
     });
-    
-    // Add step function
-    function addStep() {
-        stepCounter++;
-        const stepHtml = `
-            <div class="col-md-6">
-                <div class="step-card" data-step="${stepCounter}">
-                    <button type="button" class="btn btn-danger btn-xs step-remove-btn" onclick="removeStep(${stepCounter})" title="Hapus Step">
-                        <i class="fa fa-times"></i>
-                    </button>
-                    <div class="step-header">
-                        <i class="fa fa-list-ol"></i> Step ${stepCounter}
-                    </div>
-                    <div class="form-group">
-                        <textarea class="form-control" name="procedures[${stepCounter-1}][description]" 
-                                  id="step_${stepCounter}" rows="3" 
-                                  placeholder="Deskripsi langkah prosedur..."
-                                  required></textarea>
-                    </div>
-                </div>
-            </div>
-        `;
-        $('#procedure-steps').append(stepHtml);
-    }
-    
-    // Remove step function
-    function removeStep(stepNumber) {
-        if (stepCounter > 1) {
-            $(`.step-card[data-step="${stepNumber}"]`).closest('.col-md-6').remove();
-            stepCounter--;
-            reindexSteps();
-        } else {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Peringatan',
-                text: 'Minimal harus ada 1 step prosedur.'
-            });
+
+    $('#btn-add-step').on('click', function() {
+        const phase = $('#input-phase').val().trim();
+        const description = $('#input-description').val().trim();
+
+        if (!phase || !description) {
+            Swal.fire('Error', 'Step dan Deskripsi harus diisi!', 'error');
+            return;
         }
-    }
-    
-    // Make removeStep global
-    window.removeStep = removeStep;
-    
-    // Reindex steps after removal
-    function reindexSteps() {
-        let newIndex = 0;
-        $('#procedure-steps .step-card').each(function() {
-            newIndex++;
-            $(this).attr('data-step', newIndex);
-            $(this).find('.step-header').html(`<i class="fa fa-list-ol"></i> Step ${newIndex}`);
-            $(this).find('textarea').attr('name', `procedures[${newIndex-1}][description]`);
-            $(this).find('textarea').attr('id', `step_${newIndex}`);
-            $(this).find('.step-remove-btn').attr('onclick', `removeStep(${newIndex})`);
+
+        if (description.length < 10) {
+            Swal.fire('Error', 'Deskripsi minimal 10 karakter!', 'error');
+            return;
+        }
+
+        procedures.push({ phase, description });
+        renderTable();
+        
+        // Reset inputs
+        $('#input-description').val('');
+        $('#input-phase').val('');
+    });
+
+    function renderTable() {
+        const tbody = $('#procedures-tbody');
+        const container = $('#hidden-inputs-container');
+        
+        tbody.empty();
+        container.empty();
+
+        if (procedures.length === 0) {
+            tbody.append('<tr id="no-data-row"><td colspan="4" class="text-center text-muted">Belum ada step prosedur</td></tr>');
+            return;
+        }
+
+        procedures.forEach((proc, index) => {
+            const row = `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td><span class="phase-badge">${proc.phase}</span></td>
+                    <td>${proc.description}</td>
+                    <td>
+                        <button type="button" class="btn btn-danger btn-xs btn-remove" data-index="${index}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+            tbody.append(row);
+
+            // Add hidden inputs for form submission
+            container.append(`
+                <input type="hidden" name="procedures[${index}][phase]" value="${proc.phase}">
+                <input type="hidden" name="procedures[${index}][description]" value="${proc.description}">
+            `);
         });
-        stepCounter = newIndex;
     }
-    
-    // Add step button click
-    $('#add-step-btn').on('click', function() {
-        addStep();
+
+    $(document).on('click', '.btn-remove', function() {
+        const index = $(this).data('index');
+        procedures.splice(index, 1);
+        renderTable();
     });
-    
-    // Form validation
+
     $('#procedureForm').on('submit', function(e) {
-        let isValid = true;
-        let errorMessage = '';
-        
-        // Check if formula is selected
-        if (!$('#formula_id').val()) {
-            isValid = false;
-            errorMessage = 'Silakan pilih formulasi terlebih dahulu.';
-        }
-        
-        // Check if at least one step exists
-        if (stepCounter === 0) {
-            isValid = false;
-            errorMessage = 'Minimal harus ada 1 step prosedur.';
-        }
-        
-        // Check if all steps have description
-        $('.step-card textarea').each(function() {
-            if ($(this).val().trim().length < 10) {
-                isValid = false;
-                errorMessage = 'Semua step harus memiliki deskripsi minimal 10 karakter.';
-                $(this).focus();
-                return false;
-            }
-        });
-        
-        if (!isValid) {
+        if (procedures.length === 0) {
             e.preventDefault();
-            Swal.fire({
-                icon: 'error',
-                title: 'Validasi Error',
-                text: errorMessage
-            });
+            Swal.fire('Error', 'Minimal harus ada 1 step prosedur!', 'error');
         }
     });
 });

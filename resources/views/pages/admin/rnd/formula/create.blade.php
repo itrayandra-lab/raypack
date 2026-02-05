@@ -28,7 +28,8 @@
                                     @foreach($approvedRequests as $request)
                                         <option value="{{ $request->id }}" 
                                                 data-customer="{{ $request->customer_id }}"
-                                                data-product="{{ $request->product_name }}">
+                                                data-product="{{ $request->product_name }}"
+                                                data-sales-id="{{ $request->creator ? $request->creator->employee_id : '' }}">
                                             {{ $request->no_request }} - {{ $request->product_name }}
                                         </option>
                                     @endforeach
@@ -84,7 +85,7 @@
                                 <select name="sales_id" class="form-control select2">
                                     <option value="">Pilih Sales</option>
                                     @foreach($marketingEmployees as $employee)
-                                        <option value="{{ $employee->id }}">{{ $employee->name }}</option>
+                                        <option value="{{ $employee->id }}">{{ $employee->company->nama ?? $employee->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -95,7 +96,7 @@
                                 <select name="formulator_id" class="form-control select2">
                                     <option value="">Pilih Formulator</option>
                                     @foreach($rndEmployees as $employee)
-                                        <option value="{{ $employee->id }}">{{ $employee->name }}</option>
+                                        <option value="{{ $employee->id }}" {{ auth()->user()->employee_id == $employee->id ? 'selected' : '' }}>{{ $employee->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -209,6 +210,7 @@ $(document).ready(function() {
         const selectedOption = $(this).find('option:selected');
         const customerId = selectedOption.data('customer');
         const productName = selectedOption.data('product');
+        const salesId = selectedOption.data('sales-id');
         
         if (customerId) {
             $('#customer-select').val(customerId).trigger('change');
@@ -216,6 +218,10 @@ $(document).ready(function() {
         
         if (productName) {
             $('#product-name-input').val(productName);
+        }
+
+        if (salesId) {
+            $('select[name="sales_id"]').val(salesId).trigger('change');
         }
     });
 });

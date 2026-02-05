@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\FormulaSpecification;
 use App\Models\Formula;
 use App\Models\PackagingType;
+use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class FormulaSpecificationController extends Controller
@@ -154,27 +156,23 @@ class FormulaSpecificationController extends Controller
         $releasedFormulas = Formula::where('status', 'release');
         $totalCount = $releasedFormulas->count();
         
+        $statusOptions = FormulaSpecification::getStatusOptions();
         $stats = [
             'total_count' => $totalCount,
             'no_specification_count' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
-            'pending_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'pending');
-            })->count(),
-            'process_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'process');
-            })->count(),
-            'finish_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'finish');
-            })->count(),
-            'rejected_count' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'rejected');
-            })->count(),
         ];
+        
+        foreach ($statusOptions as $code => $label) {
+            $key = strtolower($code) . '_count';
+            $stats[$key] = $releasedFormulas->clone()->whereHas('specification', function($q) use ($code) {
+                $q->where('status', $code);
+            })->count();
+        }
 
         $statusCounts = $this->getStatusCountsData();
 
         $page = 'Spesifikasi Formulasi';
-        return view('pages.admin.rnd.formula_specification.index', compact('page', 'stats', 'statusCounts', 'totalCount'));
+        return view('pages.admin.rnd.formula_specification.index', compact('page', 'stats', 'statusCounts', 'totalCount', 'statusOptions'));
     }
 
     public function getStatusCounts()
@@ -193,22 +191,18 @@ class FormulaSpecificationController extends Controller
     private function getStatusCountsData()
     {
         $releasedFormulas = Formula::where('status', 'release');
-        
-        return [
-            'no_specification' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
-            'pending' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'pending');
-            })->count(),
-            'process' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'process');
-            })->count(),
-            'finish' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'finish');
-            })->count(),
-            'rejected' => $releasedFormulas->clone()->whereHas('specification', function($q) {
-                $q->where('status', 'rejected');
-            })->count()
+        $statusOptions = FormulaSpecification::getStatusOptions();
+        $counts = [
+            'no_specification' => $releasedFormulas->clone()->whereDoesntHave('specification')->count()
         ];
+        
+        foreach ($statusOptions as $code => $label) {
+            $counts[strtolower($code)] = $releasedFormulas->clone()->whereHas('specification', function($q) use ($code) {
+                $q->where('status', $code);
+            })->count();
+        }
+        
+        return $counts;
     }
 
     public function create(Request $request)
@@ -228,9 +222,15 @@ class FormulaSpecificationController extends Controller
         }
         
         $statusOptions = FormulaSpecification::getStatusOptions();
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
         
-        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes'));
+        $operators = Employee::whereHas('division', function($q) {
+            $q->where('code_div', 'RND');
+        })->whereHas('company', function($q) {
+            $q->where('nama', 'like', '%Lunaray%');
+        })->orderBy('name')->get();
+        
+        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes', 'operators'));
     }
 
     public function store(Request $request)
@@ -257,10 +257,18 @@ class FormulaSpecificationController extends Controller
                 'range_result' => 'nullable|string|max:255',
                 'density_standard' => 'nullable|string|max:255',
                 'density_result' => 'nullable|string|max:255',
-                'status' => 'required|in:pending,process,finish,rejected',
-                'note' => 'nullable|string'
+                'status' => 'required|string',
+                'note' => 'nullable|string',
+                'operator_id' => 'nullable|exists:m_employee,id'
             ]);
 
+            DB::beginTransaction();
+            
+            $formula = Formula::findOrFail($request->formula_id);
+            if ($request->has('operator_id')) {
+                $formula->update(['operator_id' => $request->operator_id]);
+            }
+            
             $existingSpec = FormulaSpecification::where('formula_id', $request->formula_id)->first();
             
             if ($existingSpec) {
@@ -271,6 +279,8 @@ class FormulaSpecificationController extends Controller
                 $specification = FormulaSpecification::create($request->all());
                 $message = 'Spesifikasi formulasi berhasil dibuat.';
             }
+
+            DB::commit();
 
             if ($request->ajax()) {
                 return response()->json([
@@ -292,6 +302,7 @@ class FormulaSpecificationController extends Controller
             }
             return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
+            DB::rollback();
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
@@ -306,7 +317,7 @@ class FormulaSpecificationController extends Controller
     {
         abort_unless(auth()->user()->can('view formula specifications'), 403);
         
-        $specification = FormulaSpecification::with(['formula.customer', 'formula.formulator', 'formula.operator'])->findOrFail($id);
+        $specification = FormulaSpecification::with(['formula.customer', 'formula.formulator', 'formula.operator', 'packagingType'])->findOrFail($id);
         
         $page = 'Detail Spesifikasi Formulasi';
         return view('pages.admin.rnd.formula_specification.show', compact('page', 'specification'));
@@ -317,12 +328,17 @@ class FormulaSpecificationController extends Controller
         abort_unless(auth()->user()->can('edit formula specifications'), 403);
         
         $specification = FormulaSpecification::findOrFail($id);
-        $formulas = Formula::with(['customer'])->get();
+        $formulas = Formula::with(['customer'])->where('status', 'release')->get();
         $statusOptions = FormulaSpecification::getStatusOptions();
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
+        $operators = Employee::whereHas('division', function($q) {
+            $q->where('code_div', 'RND');
+        })->whereHas('company', function($q) {
+            $q->where('nama', 'like', '%Lunaray%');
+        })->orderBy('name')->get();
 
         $page = 'Edit Spesifikasi Formulasi';
-        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions', 'packagingTypes'));
+        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions', 'packagingTypes', 'operators'));
     }
 
     public function update(Request $request, $id)
@@ -351,11 +367,21 @@ class FormulaSpecificationController extends Controller
                 'range_result' => 'nullable|string|max:255',
                 'density_standard' => 'nullable|string|max:255',
                 'density_result' => 'nullable|string|max:255',
-                'status' => 'required|in:pending,process,finish,rejected',
-                'note' => 'nullable|string'
+                'status' => 'required|string',
+                'note' => 'nullable|string',
+                'operator_id' => 'nullable|exists:m_employee,id'
             ]);
 
+            DB::beginTransaction();
+            
+            $formula = Formula::findOrFail($request->formula_id);
+            if ($request->has('operator_id')) {
+                $formula->update(['operator_id' => $request->operator_id]);
+            }
+
             $specification->update($request->all());
+
+            DB::commit();
 
             if ($request->ajax()) {
                 return response()->json([
@@ -377,6 +403,7 @@ class FormulaSpecificationController extends Controller
             }
             return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
+            DB::rollback();
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
@@ -398,17 +425,20 @@ class FormulaSpecificationController extends Controller
         }
         
         $specification = FormulaSpecification::where('formula_id', $formulaId)->first();
+        $formula = Formula::with(['formulator', 'sales', 'operator'])->findOrFail($formulaId);
         
         if ($specification) {
             return response()->json([
                 'success' => true,
-                'specification' => $specification
+                'specification' => $specification,
+                'formula' => $formula
             ]);
         }
         
         return response()->json([
             'success' => false,
-            'message' => 'No specification found for this formula'
+            'message' => 'No specification found for this formula',
+            'formula' => $formula
         ]);
     }
 
