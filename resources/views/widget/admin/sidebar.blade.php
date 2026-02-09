@@ -18,88 +18,39 @@
         <div id="sidebar-menu">
             <ul>
                 <!-- Dashboard -->
-                @can('view dashboard')
                 <li>
                     <a href="{{ route('admin.dashboard') }}" class="waves-effect {{ isActive($page, 'Dashboard') }}">
                         <i class="ti-home"></i><span>Dashboard</span>
                     </a>
                 </li>
-                @endcan
 
                 <!-- Master Data Perusahaan -->
-                @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees') || auth()->user()->can('view products'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Perusahaan', 'Divisi', 'Karyawan', 'Master Produk']) }}">
+                        class="waves-effect {{ isActive($page, ['Perusahaan', 'Divisi', 'Karyawan']) }}">
                         <i class="fa fa-building"></i> <span>Master Perusahaan</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view companies')
                         <li>
                             <a class="{{ isActive($page, 'Perusahaan') }}" href="{{ route('companies.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Perusahaan
                             </a>
                         </li>
-                        @endcan
-                        @can('view divisions')
                         <li>
                             <a class="{{ isActive($page, 'Divisi') }}" href="{{ route('divisions.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Divisi
                             </a>
                         </li>
-                        @endcan
-                        @can('view employees')
                         <li>
                             <a class="{{ isActive($page, 'Karyawan') }}" href="{{ route('employees.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Karyawan
                             </a>
                         </li>
-                        @endcan
-                        @can('view products')
-                        <li>
-                            <a class="{{ isActive($page, 'Master Produk') }}" href="{{ route('products.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Master Produk
-                            </a>
-                        </li>
-                        @endcan
                     </ul>
                 </li>
-                @endif
-
-                @php
-                    $isAdmin = auth()->user()->hasRole(['Super Admin', 'IT Raycorp']);
-                @endphp
-
-                <!-- Master Data Attribute -->
-                @if($isAdmin || auth()->user()->can('view attribute groups') || auth()->user()->can('view attributes'))
-                <li class="has_sub">
-                    <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Master Attribute Group', 'Master Attribute']) }}">
-                        <i class="fa fa-tags"></i> <span>Master Data</span> <span class="pull-right"><i
-                                class="mdi mdi-plus"></i></span>
-                    </a>
-                    <ul class="list-unstyled">
-                        @if($isAdmin || auth()->user()->can('view attribute groups'))
-                        <li>
-                            <a class="{{ isActive($page, 'Master Attribute Group') }}" href="{{ route('attribute-groups.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Attribute Group
-                            </a>
-                        </li>
-                        @endif
-                        @if($isAdmin || auth()->user()->can('view attributes'))
-                        <li>
-                            <a class="{{ isActive($page, 'Master Attribute') }}" href="{{ route('attributes.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Attribute
-                            </a>
-                        </li>
-                        @endif
-                    </ul>
-                </li>
-                @endif
 
                 <!-- CRM - Customer Relationship Management -->
-                @if($isAdmin || auth()->user()->can('view customers') || auth()->user()->can('view customer contacts') || auth()->user()->can('view brands'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Customer', 'PIC', 'Brand']) }}">
@@ -107,37 +58,31 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @if($isAdmin || auth()->user()->can('view customers'))
                         <li>
                             <a class="{{ isActive($page, 'Customer') }}" href="{{ route('customers.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Customer
                             </a>
                         </li>
-                        @endif
-                        @if($isAdmin || auth()->user()->can('view customer contacts'))
                         <li>
                             <a class="{{ isActive($page, 'PIC') }}" href="{{ route('customer-contacts.index') }}">
                                 <i class="mdi mdi-circle-small"></i> PIC
                             </a>
                         </li>
-                        @endif
-                        @if($isAdmin || auth()->user()->can('view brands'))
                         <li>
                             <a class="{{ isActive($page, 'Brand') }}" href="{{ route('brands.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Brand
                             </a>
                         </li>
-                        @endif
                     </ul>
                 </li>
-                @endif
 
                  @php
                     $userDivisionCode = auth()->user()->division_code;
                     $userDivisionName = auth()->user()->division_name;
+                    $isAdmin = auth()->user()->hasRole('admin');
                 @endphp
                 
-                @if(($isAdmin || $userDivisionCode) && ($isAdmin || auth()->user()->can('view marketing sample requests') || auth()->user()->can('view rnd sample requests') || auth()->user()->can('monitoring all sample requests')))
+                @if($isAdmin || $userDivisionCode)
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Sample Request Marketing', 'Review Sample Request', 'Monitoring Sample Request', 'Buat Sample Request', 'Edit Sample Request', 'Detail Sample Request']) }}">
@@ -145,27 +90,44 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @if(auth()->user()->can('view marketing sample requests'))
+                        @if($userDivisionCode === 'MKT')
                             <li>
                                 <a class="{{ isActive($page, 'Sample Request Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Sample Request
                                     <span class="badge badge-warning pull-right" style="font-size: 9px;">MKT</span>
                                 </a>
                             </li>
-                        @endif
-                        @if( auth()->user()->can('view rnd sample requests'))
+                        @elseif($userDivisionCode === 'RND')
                             <li>
                                 <a class="{{ isActive($page, 'Review Sample Request') }}" href="{{ route('rnd.sample-requests.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Review & Approve
                                     <span class="badge badge-success pull-right" style="font-size: 9px;">RND</span>
                                 </a>
                             </li>
-                        @endif
-                        @if(auth()->user()->can('monitoring all sample requests'))
+                        @elseif($isAdmin)
+                            <li>
+                                <a class="{{ isActive($page, 'Sample Request Marketing') }}" href="{{ route('marketing.sample-requests.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Sample Request
+                                    <span class="badge badge-warning pull-right" style="font-size: 9px;">MKT</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="{{ isActive($page, 'Review Sample Request') }}" href="{{ route('rnd.sample-requests.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Review & Approve
+                                    <span class="badge badge-success pull-right" style="font-size: 9px;">RND</span>
+                                </a>
+                            </li>
                             <li>
                                 <a class="{{ isActive($page, 'Monitoring Sample Request') }}" href="{{ route('sample-requests.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Monitoring
-                                    <span class="badge badge-info pull-right" style="font-size: 9px;">{{ $isAdmin ? 'ALL' : $userDivisionCode }}</span>
+                                    <span class="badge badge-info pull-right" style="font-size: 9px;">ALL</span>
+                                </a>
+                            </li>
+                        @elseif($userDivisionCode)
+                            <li>
+                                <a class="{{ isActive($page, 'Monitoring Sample Request') }}" href="{{ route('sample-requests.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Monitoring
+                                    <span class="badge badge-info pull-right" style="font-size: 9px;">{{ $userDivisionCode }}</span>
                                 </a>
                             </li>
                         @endif
@@ -174,22 +136,19 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if((auth()->user()->can('view product categories') || auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures')))
+                @if($isAdmin || $userDivisionCode === 'RND')
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Formulasi Lab', 'Request Pending', 'Spesifikasi Formulasi', 'Prosedur Pembuatan']) }}">
+                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
                         <i class="fa fa-lightbulb-o"></i> <span>R&D</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view product categories')
                         <li>
                             <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Kategori Produk
                             </a>
                         </li>
-                        @endcan
-                        @can('view pending requests')
                         <li>
                             <a class="{{ isActive($page, 'Request Pending') }}" href="{{ route('formulas.pending-requests') }}">
                                 <i class="mdi mdi-circle-small"></i> Request Pending
@@ -202,34 +161,21 @@
                                 @endif
                             </a>
                         </li>
-                        @endcan
-                        @can('view formulas')
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Lab') }}" href="{{ route('formulas.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Lab
                             </a>
                         </li>
-                        @endcan
-                        @can('view formula specifications')
-                        <li>
-                            <a class="{{ isActive($page, 'Spesifikasi Formulasi') }}" href="{{ route('formula-specifications.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Spesifikasi Formulasi
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view procedures')
                         <li>
                             <a class="{{ isActive($page, 'Prosedur Pembuatan') }}" href="{{ route('procedures.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Prosedur Pembuatan
                             </a>
                         </li>
-                        @endcan
                     </ul>
                 </li>
                 @endif
 
                 <!-- Surat Jalan -->
-                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view sample acc bpom') || auth()->user()->can('view delivery monitoring'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel', 'ACC Sampel & BPOM']) }}">
@@ -237,40 +183,30 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view delivery notes')
                         <li>
                             <a class="{{ isActive($page, 'Surat Jalan Sampel') }}" href="{{ route('delivery-note.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Surat Jalan
                             </a>
                         </li>
-                        @endcan
-                        @can('view sample feedback')
                         <li>
                             <a class="{{ isActive($page, 'Feedback Sampel') }}" href="{{ route('delivery-note.feedback.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Feedback Sample
                             </a>
                         </li>
-                        @endcan
-                        @can('view sample acc bpom')
                         <li>
                             <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.sample-acc-bpom.index') }}">
                                 <i class="mdi mdi-circle-small"></i> ACC & BPOM
                             </a>
                         </li>
-                        @endcan
-                        @can('view delivery monitoring')
                         <li>
                             <a class="{{ isActive($page, 'Monitor Surat Jalan Sampel') }}" href="{{ route('delivery-note.monitor.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Monitoring
                             </a>
                         </li>
-                        @endcan
                     </ul>
                 </li>
-                @endif
 
                 <!-- Master Bahan & Supplier -->
-                @if(auth()->user()->can('view ingredient master') || auth()->user()->can('view ingredient functions') || auth()->user()->can('view ingredients technical') || auth()->user()->can('view suppliers') || auth()->user()->can('view ingredient inci map'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Master Bahan Global', 'Fungsi Bahan', 'Bahan Teknis', 'Supplier', 'INCINAME']) }}">
@@ -278,47 +214,35 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view ingredient master')
                         <li>
                             <a class="{{ isActive($page, 'Master Bahan Global') }}" href="{{ route('ingredient-master.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Master Bahan Global
                             </a>
                         </li>
-                        @endcan
-                        @can('view ingredient functions')
                         <li>
                             <a class="{{ isActive($page, 'Fungsi Bahan') }}" href="{{ route('ingredient-functions.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Fungsi Bahan
                             </a>
                         </li>
-                        @endcan
-                        @can('view ingredients technical')
                         <li>
                             <a class="{{ isActive($page, 'Bahan Teknis') }}" href="{{ route('ingredients-technical.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Bahan Teknis
                             </a>
                         </li>
-                        @endcan
-                        @can('view suppliers')
                         <li>
                             <a class="{{ isActive($page, 'Supplier') }}" href="{{ route('suppliers.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Supplier
                             </a>
                         </li>
-                        @endcan
-                        @can('view ingredient inci map')
                         <li>
                             <a class="{{ isActive($page, 'INCINAME') }}" href="{{ route('ingredient-inci-map.index') }}">
                                 <i class="mdi mdi-circle-small"></i> INCINAME
                             </a>
                         </li>
-                        @endcan
                     </ul>
                 </li>
-                @endif
 
                 <!-- Master Produksi & Logistik -->
-                @if(auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Master Kemasan', 'Gudang', 'Mesin Produksi']) }}">
@@ -326,33 +250,25 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view packaging types')
                         <li>
                             <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-types.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Master Kemasan
                             </a>
                         </li>
-                        @endcan
-                        @can('view warehouses')
                         <li>
                             <a class="{{ isActive($page, 'Gudang') }}" href="{{ route('warehouses.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Gudang
                             </a>
                         </li>
-                        @endcan
-                        @can('view resource machines')
                         <li>
                             <a class="{{ isActive($page, 'Mesin Produksi') }}" href="{{ route('resource-machines.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Mesin Produksi
                             </a>
                         </li>
-                        @endcan
                     </ul>
                 </li>
-                @endif
 
                 <!-- Manajemen Akses -->
-                @if(auth()->user()->hasRole(['Super Admin', 'IT Raycorp']))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Pengguna', 'Peran', 'Izin']) }}">
@@ -377,7 +293,6 @@
                         </li>
                     </ul>
                 </li>
-                @endif
 
             </ul>
         </div>

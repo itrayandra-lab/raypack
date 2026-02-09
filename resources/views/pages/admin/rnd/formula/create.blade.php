@@ -20,33 +20,102 @@
                     </div>
                     
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-12">
                             <div class="form-group">
-                                <label>Sample Request <span class="text-danger">*</span></label>
-                                <select name="sample_request_id" class="form-control select2" required id="sample-request-select">
-                                    <option value="">Pilih Sample Request</option>
-                                    @foreach($approvedRequests as $request)
-                                        <option value="{{ $request->id }}" 
-                                                data-customer="{{ $request->customer_id }}"
-                                                data-product="{{ $request->product_name }}"
-                                                data-sales-id="{{ $request->creator ? $request->creator->employee_id : '' }}">
-                                            {{ $request->no_request }} - {{ $request->product_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <label class="radio-inline">
+                                    <input type="radio" name="create_manual_request" value="0" checked> Pilih Request Existing
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="create_manual_request" value="1"> Buat Request Internal (Manual)
+                                </label>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Customer <span class="text-danger">*</span></label>
-                                <select name="customer_id" class="form-control select2" required id="customer-select">
-                                    <option value="">Pilih Customer</option>
-                                    @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
-                                    @endforeach
-                                </select>
+                    </div>
+
+                    <!-- Existing Request Section -->
+                    <div id="existing-request-section">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Sample Request <span class="text-danger">*</span></label>
+                                    <select name="sample_request_id" class="form-control select2" id="sample-request-select">
+                                        <option value="">Pilih Sample Request</option>
+                                        @foreach($approvedRequests as $request)
+                                            <option value="{{ $request->id }}" 
+                                                    data-customer="{{ $request->customer_id }}"
+                                                    data-product="{{ $request->product_name }}"
+                                                    data-sales-id="{{ $request->creator ? $request->creator->employee_id : '' }}">
+                                                {{ $request->no_request }} - {{ $request->product_name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Customer <span class="text-danger">*</span></label>
+                                    <select name="customer_id" class="form-control select2" required id="customer-select">
+                                        <option value="">Pilih Customer</option>
+                                        @foreach($customers as $customer)
+                                            <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Manual Request Section -->
+                    <div id="manual-request-section" style="display: none;">
+                        <input type="hidden" name="customer_id" value="10" disabled id="manual-customer-id">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Customer <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" value="Lunaray Cahya Abadi" readonly>
+                                    <small class="text-muted">Default untuk Inovasi Internal</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Kategori Produk <span class="text-danger">*</span></label>
+                                    <select name="category_id" class="form-control select2" id="manual_category_id">
+                                        <option value="">Pilih Kategori</option>
+                                        @foreach($categories as $category)
+                                            <option value="{{ $category->id }}">{{ $category->category_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Jenis Permintaan <span class="text-danger">*</span></label>
+                                    <select name="type_request" class="form-control select2" id="manual_type_request">
+                                        <option value="">Pilih Jenis</option>
+                                        @foreach(type_request_samples() as $type)
+                                            <option value="{{ $type }}">{{ $type }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Tujuan Produk <span class="text-danger">*</span></label>
+                                    <select name="product_purpose" class="form-control select2" id="manual_product_purpose">
+                                        <option value="">Pilih Tujuan</option>
+                                        @foreach(product_purposeds() as $purpose)
+                                            <option value="{{ $purpose }}">{{ $purpose }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shared Fields -->
+                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>No Percobaan <span class="text-danger">*</span></label>
@@ -217,13 +286,58 @@ $(document).ready(function() {
         }
         
         if (productName) {
-            $('#product-name-input').val(productName);
+            $('#product-name-input').val(productName); // Keep editable
         }
 
         if (salesId) {
             $('select[name="sales_id"]').val(salesId).trigger('change');
         }
     });
+
+    // Handle Manual vs Existing Request Toggle
+    $('input[name="create_manual_request"]').on('change', function() {
+        const isManual = $(this).val() == '1';
+        
+        if (isManual) {
+            $('#existing-request-section').hide();
+            $('#manual-request-section').show();
+            
+            // Disable existing fields
+            $('#sample-request-select').prop('required', false).val('').trigger('change');
+            $('#customer-select').prop('required', false).prop('disabled', true);
+            
+            // Enable manual fields and set requirements
+            $('#manual-customer-id').prop('disabled', false);
+            $('#manual_category_id').prop('required', true);
+            $('#manual_type_request').prop('required', true);
+            $('#manual_product_purpose').prop('required', true);
+            
+            // Clear product name if it was set by existing request
+            $('#product-name-input').val('');
+        } else {
+            $('#existing-request-section').show();
+            $('#manual-request-section').hide();
+            
+            // Enable existing fields
+            $('#sample-request-select').prop('required', true);
+            $('#customer-select').prop('required', true).prop('disabled', false); // Re-enable
+            
+            // Disable manual fields
+            $('#manual-customer-id').prop('disabled', true);
+            $('#manual_category_id').prop('required', false).val('').trigger('change');
+            $('#manual_type_request').prop('required', false).val('').trigger('change');
+            $('#manual_product_purpose').prop('required', false).val('').trigger('change');
+        }
+    });
+
+    // Check URL parameter for mode=manual
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('mode') === 'manual') {
+        $('input[name="create_manual_request"][value="1"]').prop('checked', true).trigger('change');
+    } else {
+        // Trigger default state
+        $('input[name="create_manual_request"][value="0"]').trigger('change');
+    }
 });
 </script>
 @endpush

@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
+use App\Models\ProductCategory;
 use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -275,7 +276,7 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('create formulasi request'), 403);
         
-        $sampleRequest = SampleRequest::with(['customer', 'brand', 'category'])->findOrFail($sampleRequestId);
+        $sampleRequest = SampleRequest::with(['customer', 'brand', 'category', 'creator.employee.company'])->findOrFail($sampleRequestId);
         
         if ($sampleRequest->status !== 'release') {
             return redirect()->route('formulas.pending-requests')
@@ -327,6 +328,7 @@ class FormulaController extends Controller
         $page = 'Buat Formulasi Baru';
         $approvedRequests = SampleRequest::where('status', 'release')->get();
         $customers = Customer::all();
+        $categories = ProductCategory::orderBy('category_name', 'asc')->get();
         $rndEmployees = Employee::whereHas('division', function($q) {
             $q->where('code_div', 'RND');
         })->get();
@@ -336,7 +338,7 @@ class FormulaController extends Controller
         $uoms = Uom::all();
         
         return view('pages.admin.rnd.formula.create', compact(
-            'page', 'approvedRequests', 'customers', 'rndEmployees', 'marketingEmployees', 'uoms'
+            'page', 'approvedRequests', 'customers', 'rndEmployees', 'marketingEmployees', 'uoms', 'categories'
         ));
     }
 
@@ -346,6 +348,35 @@ class FormulaController extends Controller
 
         $user = Auth::user();
         $companyCode = $user->company_code ?? 'LRY';
+
+        // Check if manual request creation is needed
+        if ($request->has('create_manual_request') && $request->create_manual_request == 1) {
+            $request->validate([
+                'product_name' => 'required|string|max:255',
+                'customer_id' => 'required|exists:m_customer,id',
+                'category_id' => 'required|exists:m_product_category,id',
+                'type_request' => 'required|string',
+                'product_purpose' => 'required|string',
+            ]);
+
+            // Create new SampleRequest
+            $newRequestNo = SampleRequest::generateInternalRequestNumber();
+            
+            $manualRequest = SampleRequest::create([
+                'no_request' => $newRequestNo,
+                'customer_id' => $request->customer_id,
+                'product_name' => ucwords(strtolower($request->product_name)),
+                'category_id' => $request->category_id,
+                'type_request' => $request->type_request,
+                'product_purpose' => $request->product_purpose,
+                'status' => 'release',
+                'request_source' => 'rnd',
+                'created_by' => $user->id,
+                'updated_by' => $user->id
+            ]);
+
+            $request->merge(['sample_request_id' => $manualRequest->id]);
+        }
 
         $request->validate([
             'sample_request_id' => 'required|exists:t_sample_request,id',
@@ -375,7 +406,7 @@ class FormulaController extends Controller
                 'product_name' => $request->product_name,
                 'sales_id' => $request->sales_id,
                 'formulator_id' => $request->formulator_id,
-                'operator_id' => $request->operator_id ?? null,
+                'operator_id' => null, // Operator dihide dan default null sesuai request
                 'netto' => $request->netto,
                 'unit' => $request->unit,
                 'status' => 'draft',

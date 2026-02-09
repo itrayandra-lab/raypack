@@ -46,7 +46,7 @@
                         <i class="fa fa-arrow-left"></i> <span>Kembali ke Formulasi</span>
                     </a>
                     @can('create formulasi request')
-                    <a href="{{ route('formulas.create') }}" class="btn btn-success btn-sm">
+                    <a href="{{ route('formulas.create', ['mode' => 'manual']) }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> <span>Buat Formulasi Manual</span>
                     </a>
                     @endcan

@@ -40,7 +40,8 @@ class SampleRequest extends Model
         'status',
         'created_by',
         'updated_by',
-        'app_mech_id'
+        'app_mech_id',
+        'request_source'
     ];
 
     protected $casts = [
@@ -48,6 +49,25 @@ class SampleRequest extends Model
         'launching_schedule' => 'date',
         'netto_value' => 'decimal:2'
     ];
+
+    public static function generateInternalRequestNumber()
+    {
+        $year = date('y'); // 2 digit year
+        $prefix = "RND{$year}-S";
+        
+        $lastRequest = self::where('no_request', 'like', "{$prefix}%")
+            ->orderBy('no_request', 'desc')
+            ->first();
+        
+        if ($lastRequest) {
+            $lastNumber = (int) substr($lastRequest->no_request, -3);
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+        
+        return sprintf('%s%03d', $prefix, $newNumber);
+    }
 
     public function customer()
     {

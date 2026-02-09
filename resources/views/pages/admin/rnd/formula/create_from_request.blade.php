@@ -102,11 +102,12 @@
                                     <option value="">Pilih Satuan</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->symbol }}" 
-                                                {{ ($sampleRequest->nettoUom && $sampleRequest->nettoUom->symbol == $uom->symbol) || $uom->symbol == 'gr' ? 'selected' : '' }}>
+                                                {{ ($sampleRequest->nettoUom && $sampleRequest->nettoUom->symbol == $uom->symbol) ? 'selected' : '' }}>
                                             {{ $uom->symbol }} - {{ $uom->name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted">Otomatis dari sample request</small>
                             </div>
                         </div>
                     </div>
@@ -124,16 +125,17 @@
                             <div class="form-group">
                                 <label>Sales (Marketing)</label>
                                 @php
-                                    $salesEmployeeId = $sampleRequest->creator ? $sampleRequest->creator->employee_id : null;
+                                    $salesCompanyName = null;
+                                    $salesEmployeeId = null;
+                                    
+                                    if ($sampleRequest->creator && $sampleRequest->creator->employee) {
+                                        $salesEmployeeId = $sampleRequest->creator->employee->id;
+                                        $salesCompanyName = $sampleRequest->creator->employee->company->nama ?? $sampleRequest->creator->employee->name;
+                                    }
                                 @endphp
-                                <select name="sales_id" class="form-control select2">
-                                    <option value="">Pilih Sales</option>
-                                    @foreach($marketingEmployees as $employee)
-                                        <option value="{{ $employee->id }}" {{ $salesEmployeeId == $employee->id ? 'selected' : '' }}>
-                                            {{ $employee->company->nama ?? $employee->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <input type="text" class="form-control" value="{{ $salesCompanyName ?? '-' }}" readonly style="background-color: #f5f5f5;">
+                                <input type="hidden" name="sales_id" value="{{ $salesEmployeeId }}">
+                                <small class="text-muted">Otomatis dari pembuat request</small>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -150,6 +152,7 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted">Otomatis dipilih berdasarkan user login, dapat diubah</small>
                             </div>
                         </div>
                     </div>
