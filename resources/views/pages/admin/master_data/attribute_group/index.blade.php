@@ -14,7 +14,19 @@
                     <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createGroupModal">
                         <i class="fa fa-plus"></i> <span>Tambah Data</span>
                     </button>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown">
+                            <i class="fa fa-download"></i> Import Data <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a href="{{ route('attribute-groups.template') }}"><i class="fa fa-file-excel-o"></i> Download Template</a></li>
+                            <li><a href="#" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload"></i> Import Excel</a></li>
+                        </ul>
+                    </div>
                     @endcan
+                    <a href="{{ route('attribute-groups.export') }}" class="btn btn-primary btn-sm">
+                        <i class="fa fa-download"></i> <span>Export Excel</span>
+                    </a>
                 </div>
 
                 <table id="group-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
@@ -103,12 +115,57 @@
 </div>
 @endcan
 
+@can('create attribute groups')
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Import Attribute Groups</h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <form id="import-form" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <h5><i class="fa fa-info-circle"></i> Petunjuk Import:</h5>
+                        <ul class="mb-0">
+                            <li>Download template Excel terlebih dahulu</li>
+                            <li>Isi data sesuai format yang ada di template</li>
+                            <li>Code harus huruf besar dan underscore (contoh: PACK_FINISH)</li>
+                            <li>Code harus unik, tidak boleh duplikat</li>
+                            <li>Upload file Excel yang sudah diisi</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Pilih File Excel <span class="text-danger">*</span></label>
+                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+                        <small class="text-muted">Format yang didukung: .xlsx, .xls (Maksimal 2MB)</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <a href="{{ route('attribute-groups.template') }}" class="btn btn-warning btn-sm">
+                            <i class="fa fa-download"></i> Download Template Excel
+                        </a>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-upload"></i> Import Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
+
 @endsection
 
 @push('scripts')
 <script>
 $(document).ready(function() {
-    // DataTables
     const table = $('#group-table').DataTable({
         processing: true,
         serverSide: true,
@@ -122,7 +179,6 @@ $(document).ready(function() {
         ]
     });
 
-    // Create
     $('#create-group-form').on('submit', function(e) {
         e.preventDefault();
         $.ajax({
@@ -141,7 +197,6 @@ $(document).ready(function() {
         });
     });
 
-    // Edit
     $(document).on('click', '.edit-group', function() {
         const id = $(this).data('id');
         $('#edit_code').val($(this).data('code'));
@@ -168,7 +223,6 @@ $(document).ready(function() {
         });
     });
 
-    // Delete
     $(document).on('click', '.delete-group', function() {
         const id = $(this).data('id');
         Swal.fire({
@@ -192,6 +246,50 @@ $(document).ready(function() {
                         Swal.fire('Error', xhr.responseJSON.message || 'Gagal menghapus', 'error');
                     }
                 });
+            }
+        });
+    });
+
+    $('#import-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        
+        Swal.fire({
+            title: 'Importing...',
+            text: 'Mohon tunggu',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+        
+        $.ajax({
+            url: "{{ route('attribute-groups.import') }}",
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(res) {
+                $('#importModal').modal('hide');
+                $('#import-form')[0].reset();
+                table.ajax.reload();
+                
+                let icon = res.errorCount > 0 ? 'warning' : 'success';
+                let title = res.errorCount > 0 ? 'Import Selesai dengan Error' : 'Import Berhasil';
+                
+                Swal.fire({
+                    icon: icon,
+                    title: title,
+                    html: `<p>Attribute Groups: ${res.groupSuccessCount}</p>` +
+                          `<p>Attributes: ${res.attrSuccessCount}</p>` +
+                          `<p>Gagal: ${res.errorCount}</p>` +
+                          (res.errors.length > 0 ? `<hr><div style="text-align:left; max-height:200px; overflow-y:auto;">${res.errors.join('<br>')}</div>` : ''),
+                    confirmButtonText: 'OK'
+                });
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
             }
         });
     });

@@ -148,6 +148,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Attribute Management
     Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
+    Route::get('attribute-groups-export', [AttributeGroupController::class, 'export'])->name('attribute-groups.export');
+    Route::get('attribute-groups-template', [AttributeGroupController::class, 'downloadTemplate'])->name('attribute-groups.template');
+    Route::post('attribute-groups-import', [AttributeGroupController::class, 'import'])->name('attribute-groups.import');
     Route::resource('attributes', AttributeController::class)->middleware('permission:view attributes');
     
     # CRM management

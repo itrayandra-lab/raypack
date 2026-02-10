@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Admin\MasterData;
 
 use App\Http\Controllers\Controller;
 use App\Models\MasterData\AttributeGroup;
+use App\Exports\AttributeGroupExport;
+use App\Exports\AttributeGroupTemplateExport;
+use App\Imports\AttributeGroupImport;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -99,5 +102,54 @@ class AttributeGroupController extends Controller
         $attributeGroup->delete();
 
         return response()->json(['message' => 'Group berhasil dihapus']);
+    }
+
+    public function export()
+    {
+        $export = new AttributeGroupExport();
+        return $export->download();
+    }
+
+    public function downloadTemplate()
+    {
+        $template = new AttributeGroupTemplateExport();
+        return $template->download();
+    }
+
+    public function import(Request $request)
+    {
+        if (!auth()->user()->can('create attribute groups')) {
+            abort(403);
+        }
+
+        $request->validate([
+            'file' => 'required|mimes:xlsx,xls|max:2048'
+        ]);
+
+        $file = $request->file('file');
+        $import = new AttributeGroupImport();
+        $result = $import->import($file->getPathname());
+
+        if (!$result['success']) {
+            return response()->json(['message' => $result['message']], 422);
+        }
+
+        $message = "Import selesai.\n";
+        $message .= "Attribute Groups - Berhasil: {$result['groupSuccessCount']}\n";
+        $message .= "Attributes - Berhasil: {$result['attrSuccessCount']}\n";
+        $message .= "Total Gagal: {$result['errorCount']}";
+        
+        if (!empty($result['errors'])) {
+            $message .= "\n\nDetail Error:\n" . implode("\n", $result['errors']);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'successCount' => $result['successCount'],
+            'errorCount' => $result['errorCount'],
+            'groupSuccessCount' => $result['groupSuccessCount'],
+            'attrSuccessCount' => $result['attrSuccessCount'],
+            'errors' => $result['errors']
+        ]);
     }
 }
