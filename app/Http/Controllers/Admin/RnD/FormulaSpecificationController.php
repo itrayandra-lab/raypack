@@ -17,154 +17,161 @@ class FormulaSpecificationController extends Controller
     private function checkRnDAccess()
     {
         $user = Auth::user();
-        
+
         if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
             return true;
         }
-        
+
         if (!$user->employee || !$user->employee->division || $user->employee->division->code_div !== 'RND') {
             abort(403, 'Akses ditolak: Halaman ini khusus untuk divisi Research & Development.');
         }
-        
+
         return true;
     }
 
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('view formula specifications'), 403);
-        
+
         if ($request->ajax()) {
             $query = Formula::with([
                 'customer', 'formulator', 'operator', 'specification.packagingType'
             ])->where('status', 'release')->orderBy('created_at', 'desc');
-            
+
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 if ($request->status_filter === 'no_specification') {
                     $query->whereDoesntHave('specification');
-                } else {
-                    $query->whereHas('specification', function($q) use ($request) {
+                }
+                else {
+                    $query->whereHas('specification', function ($q) use ($request) {
                         $q->where('status', $request->status_filter);
                     });
                 }
             }
-            
+
             $formulas = $query->get();
-            
+
             return DataTables::of($formulas)
                 ->addIndexColumn()
-                ->addColumn('formula_info', function($row) {
-                    $customer = $row->customer ? $row->customer->nama_customer : '-';
-                    return '<strong>' . $row->formula_no . '</strong><br>' .
-                           '<small class="text-muted">' . $customer . '</small><br>' .
-                           '<small class="text-info">' . $row->product_name . '</small>';
-                })
-                ->addColumn('team_info', function($row) {
-                    $formulator = $row->formulator ? $row->formulator->name : '-';
-                    $operator = $row->operator ? $row->operator->name : '-';
-                    return '<strong>F:</strong> ' . $formulator . '<br>' .
-                           '<strong>O:</strong> ' . $operator;
-                })
-                ->addColumn('specification_status', function($row) {
-                    if ($row->specification) {
-                        $spec = $row->specification;
-                        return '<span class="badge ' . $spec->status_color . '">' . $spec->status_label . '</span><br>' .
-                               '<small class="text-muted">Dev: ' . ($spec->dev_rnd_date ? $spec->dev_rnd_date->format('d/m/Y') : '-') . '</small>';
-                    } else {
-                        return '<span class="badge badge-secondary">Belum Dikerjakan</span><br>' .
-                               '<small class="text-muted">Perlu dibuat spesifikasi</small>';
-                    }
-                })
-                ->addColumn('physical_params', function($row) {
-                    if ($row->specification) {
-                        $spec = $row->specification;
-                        $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
-                        return '<strong>Warna:</strong> ' . ($spec->color ?: '-') . '<br>' .
-                               '<strong>Bau:</strong> ' . ($spec->odor ?: '-') . '<br>' .
-                               '<strong>Kemasan:</strong> ' . $packagingName . '<br>' .
-                               '<strong>Homogenitas:</strong> ' . ($spec->homogeneity ?: '-');
-                    } else {
-                        return '<span class="text-muted">Belum ada data</span>';
-                    }
-                })
-                ->addColumn('ph_comparison', function($row) {
-                    if ($row->specification) {
-                        $spec = $row->specification;
-                        return '<strong>Standar:</strong> ' . ($spec->ph_standard ?: '-') . '<br>' .
-                               '<strong>Hasil:</strong> ' . ($spec->ph_result ?: '-');
-                    } else {
-                        return '<span class="text-muted">Belum ada data</span>';
-                    }
-                })
-                ->addColumn('viscosity_comparison', function($row) {
-                    if ($row->specification) {
-                        $spec = $row->specification;
-                        return '<strong>Rotor S:</strong> ' . ($spec->viscosity_standard_rotor ?: '-') . '<br>' .
-                               '<strong>Rotor H:</strong> ' . ($spec->viscosity_result_rotor ?: '-') . '<br>' .
-                               '<strong>Revs S:</strong> ' . ($spec->revs_standard ?: '-') . '<br>' .
-                               '<strong>Revs H:</strong> ' . ($spec->revs_result ?: '-');
-                    } else {
-                        return '<span class="text-muted">Belum ada data</span>';
-                    }
-                })
-                ->addColumn('density_comparison', function($row) {
-                    if ($row->specification) {
-                        $spec = $row->specification;
-                        return '<strong>BJ Standar:</strong> ' . ($spec->density_standard ?: '-') . '<br>' .
-                               '<strong>BJ Hasil:</strong> ' . ($spec->density_result ?: '-');
-                    } else {
-                        return '<span class="text-muted">Belum ada data</span>';
-                    }
-                })
-                ->addColumn('created_date', function($row) {
-                    return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
-                })
-                ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">
+                ->addColumn('formula_info', function ($row) {
+                $customer = $row->customer ? $row->customer->nama_customer : '-';
+                return '<strong>' . $row->formula_no . '</strong><br>' .
+                    '<small class="text-muted">' . $customer . '</small><br>' .
+                    '<small class="text-info">' . $row->product_name . '</small>';
+            })
+                ->addColumn('team_info', function ($row) {
+                $formulator = $row->formulator ? $row->formulator->name : '-';
+                $operator = $row->operator ? $row->operator->name : '-';
+                return '<strong>F:</strong> ' . $formulator . '<br>' .
+                    '<strong>O:</strong> ' . $operator;
+            })
+                ->addColumn('specification_status', function ($row) {
+                if ($row->specification) {
+                    $spec = $row->specification;
+                    return '<span class="badge ' . $spec->status_color . '">' . $spec->status_label . '</span><br>' .
+                        '<small class="text-muted">Dev: ' . ($spec->dev_rnd_date ? $spec->dev_rnd_date->format('d/m/Y') : '-') . '</small>';
+                }
+                else {
+                    return '<span class="badge badge-secondary">Belum Dikerjakan</span><br>' .
+                        '<small class="text-muted">Perlu dibuat spesifikasi</small>';
+                }
+            })
+                ->addColumn('physical_params', function ($row) {
+                if ($row->specification) {
+                    $spec = $row->specification;
+                    $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
+                    return '<strong>Warna:</strong> ' . ($spec->color ?: '-') . '<br>' .
+                        '<strong>Bau:</strong> ' . ($spec->odor ?: '-') . '<br>' .
+                        '<strong>Kemasan:</strong> ' . $packagingName . '<br>' .
+                        '<strong>Homogenitas:</strong> ' . ($spec->homogeneity ?: '-');
+                }
+                else {
+                    return '<span class="text-muted">Belum ada data</span>';
+                }
+            })
+                ->addColumn('ph_comparison', function ($row) {
+                if ($row->specification) {
+                    $spec = $row->specification;
+                    return '<strong>Standar:</strong> ' . ($spec->ph_standard ?: '-') . '<br>' .
+                        '<strong>Hasil:</strong> ' . ($spec->ph_result ?: '-');
+                }
+                else {
+                    return '<span class="text-muted">Belum ada data</span>';
+                }
+            })
+                ->addColumn('viscosity_comparison', function ($row) {
+                if ($row->specification) {
+                    $spec = $row->specification;
+                    return '<strong>Rotor S:</strong> ' . ($spec->viscosity_standard_rotor ?: '-') . '<br>' .
+                        '<strong>Rotor H:</strong> ' . ($spec->viscosity_result_rotor ?: '-') . '<br>' .
+                        '<strong>Revs S:</strong> ' . ($spec->revs_standard ?: '-') . '<br>' .
+                        '<strong>Revs H:</strong> ' . ($spec->revs_result ?: '-');
+                }
+                else {
+                    return '<span class="text-muted">Belum ada data</span>';
+                }
+            })
+                ->addColumn('density_comparison', function ($row) {
+                if ($row->specification) {
+                    $spec = $row->specification;
+                    return '<strong>BJ Standar:</strong> ' . ($spec->density_standard ?: '-') . '<br>' .
+                        '<strong>BJ Hasil:</strong> ' . ($spec->density_result ?: '-');
+                }
+                else {
+                    return '<span class="text-muted">Belum ada data</span>';
+                }
+            })
+                ->addColumn('created_date', function ($row) {
+                return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
+            })
+                ->addColumn('action', function ($row) {
+                $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
                                         <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-right">';
-                    
-                    if ($row->specification) {
-                        if (auth()->user()->can('view formula specifications')) {
-                            $actions .= '<li><a href="'.route('formula-specifications.show', $row->specification->id).'"><i class="fa fa-eye"></i> Lihat Spesifikasi</a></li>';
-                        }
-                        if (auth()->user()->can('edit formula specifications')) {
-                            $actions .= '<li><a href="'.route('formula-specifications.edit', $row->specification->id).'"><i class="fa fa-edit"></i> Edit Spesifikasi</a></li>';
-                        }
-                        if (auth()->user()->can('delete formula specifications')) {
-                            $actions .= '<li><a href="#" class="delete-specification" data-id="'.$row->specification->id.'"><i class="fa fa-trash text-danger"></i> Hapus Spesifikasi</a></li>';
-                        }
-                    } else {
-                        if (auth()->user()->can('create formula specifications')) {
-                            $actions .= '<li><a href="'.route('formula-specifications.create', ['formula_id' => $row->id]).'"><i class="fa fa-plus text-success"></i> Buat Spesifikasi</a></li>';
-                        }
+
+                if ($row->specification) {
+                    if (auth()->user()->can('view formula specifications')) {
+                        $actions .= '<li><a href="' . route('formula-specifications.show', $row->specification->id) . '"><i class="fa fa-eye"></i> Lihat Spesifikasi</a></li>';
                     }
-                    
-                    $actions .= '</ul></div>';
-                    
-                    if (!auth()->user()->can('view formula specifications') && !auth()->user()->can('edit formula specifications') && !auth()->user()->can('delete formula specifications') && !auth()->user()->can('create formula specifications')) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                    if (auth()->user()->can('edit formula specifications')) {
+                        $actions .= '<li><a href="' . route('formula-specifications.edit', $row->specification->id) . '"><i class="fa fa-edit"></i> Edit Spesifikasi</a></li>';
                     }
-                    
-                    return $actions;
-                })
+                    if (auth()->user()->can('delete formula specifications')) {
+                        $actions .= '<li><a href="#" class="delete-specification" data-id="' . $row->specification->id . '"><i class="fa fa-trash text-danger"></i> Hapus Spesifikasi</a></li>';
+                    }
+                }
+                else {
+                    if (auth()->user()->can('create formula specifications')) {
+                        $actions .= '<li><a href="' . route('formula-specifications.create', ['formula_id' => $row->id]) . '"><i class="fa fa-plus text-success"></i> Buat Spesifikasi</a></li>';
+                    }
+                }
+
+                $actions .= '</ul></div>';
+
+                if (!auth()->user()->can('view formula specifications') && !auth()->user()->can('edit formula specifications') && !auth()->user()->can('delete formula specifications') && !auth()->user()->can('create formula specifications')) {
+                    $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                }
+
+                return $actions;
+            })
                 ->rawColumns(['formula_info', 'team_info', 'specification_status', 'physical_params', 'ph_comparison', 'viscosity_comparison', 'density_comparison', 'action'])
                 ->make(true);
         }
 
         $releasedFormulas = Formula::where('status', 'release');
         $totalCount = $releasedFormulas->count();
-        
+
         $statusOptions = FormulaSpecification::getStatusOptions();
         $stats = [
             'total_count' => $totalCount,
             'no_specification_count' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
         ];
-        
+
         foreach ($statusOptions as $code => $label) {
             $key = strtolower($code) . '_count';
-            $stats[$key] = $releasedFormulas->clone()->whereHas('specification', function($q) use ($code) {
+            $stats[$key] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
                 $q->where('status', $code);
             })->count();
         }
@@ -178,7 +185,7 @@ class FormulaSpecificationController extends Controller
     public function getStatusCounts()
     {
         abort_unless(auth()->user()->can('view formula specifications'), 403);
-        
+
         $statusCounts = $this->getStatusCountsData();
         $totalCount = Formula::where('status', 'release')->count();
 
@@ -195,13 +202,13 @@ class FormulaSpecificationController extends Controller
         $counts = [
             'no_specification' => $releasedFormulas->clone()->whereDoesntHave('specification')->count()
         ];
-        
+
         foreach ($statusOptions as $code => $label) {
-            $counts[strtolower($code)] = $releasedFormulas->clone()->whereHas('specification', function($q) use ($code) {
+            $counts[strtolower($code)] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
                 $q->where('status', $code);
             })->count();
         }
-        
+
         return $counts;
     }
 
@@ -210,26 +217,27 @@ class FormulaSpecificationController extends Controller
         abort_unless(auth()->user()->can('create formula specifications'), 403);
 
         $page = 'Buat Spesifikasi Formulasi';
-        
+
         if ($request->has('formula_id')) {
             $selectedFormula = Formula::where('status', 'release')->findOrFail($request->formula_id);
             $formulas = collect([$selectedFormula]);
-            
+
             $existingSpecification = FormulaSpecification::where('formula_id', $request->formula_id)->first();
-        } else {
+        }
+        else {
             $formulas = Formula::with(['customer'])->where('status', 'release')->get();
             $existingSpecification = null;
         }
-        
+
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
-        
-        $operators = Employee::whereHas('division', function($q) {
+
+        $operators = Employee::whereHas('division', function ($q) {
             $q->where('code_div', 'RND');
-        })->whereHas('company', function($q) {
+        })->whereHas('company', function ($q) {
             $q->where('nama', 'like', '%Lunaray%');
         })->orderBy('name')->get();
-        
+
         return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes', 'operators'));
     }
 
@@ -263,19 +271,20 @@ class FormulaSpecificationController extends Controller
             ]);
 
             DB::beginTransaction();
-            
+
             $formula = Formula::findOrFail($request->formula_id);
             if ($request->has('operator_id')) {
                 $formula->update(['operator_id' => $request->operator_id]);
             }
-            
+
             $existingSpec = FormulaSpecification::where('formula_id', $request->formula_id)->first();
-            
+
             if ($existingSpec) {
                 $existingSpec->update($request->all());
                 $specification = $existingSpec;
                 $message = 'Spesifikasi formulasi berhasil diperbarui.';
-            } else {
+            }
+            else {
                 $specification = FormulaSpecification::create($request->all());
                 $message = 'Spesifikasi formulasi berhasil dibuat.';
             }
@@ -291,8 +300,9 @@ class FormulaSpecificationController extends Controller
             }
 
             return redirect()->route('formula-specifications.index')->with('success', $message);
-                
-        } catch (\Illuminate\Validation\ValidationException $e) {
+
+        }
+        catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
@@ -301,7 +311,8 @@ class FormulaSpecificationController extends Controller
                 ], 422);
             }
             return back()->withErrors($e->errors())->withInput();
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             DB::rollback();
             if ($request->ajax()) {
                 return response()->json([
@@ -316,9 +327,9 @@ class FormulaSpecificationController extends Controller
     public function show($id)
     {
         abort_unless(auth()->user()->can('view formula specifications'), 403);
-        
+
         $specification = FormulaSpecification::with(['formula.customer', 'formula.formulator', 'formula.operator', 'packagingType'])->findOrFail($id);
-        
+
         $page = 'Detail Spesifikasi Formulasi';
         return view('pages.admin.rnd.formula_specification.show', compact('page', 'specification'));
     }
@@ -326,14 +337,14 @@ class FormulaSpecificationController extends Controller
     public function edit($id)
     {
         abort_unless(auth()->user()->can('edit formula specifications'), 403);
-        
+
         $specification = FormulaSpecification::findOrFail($id);
         $formulas = Formula::with(['customer'])->where('status', 'release')->get();
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
-        $operators = Employee::whereHas('division', function($q) {
+        $operators = Employee::whereHas('division', function ($q) {
             $q->where('code_div', 'RND');
-        })->whereHas('company', function($q) {
+        })->whereHas('company', function ($q) {
             $q->where('nama', 'like', '%Lunaray%');
         })->orderBy('name')->get();
 
@@ -344,7 +355,7 @@ class FormulaSpecificationController extends Controller
     public function update(Request $request, $id)
     {
         abort_unless(auth()->user()->can('edit formula specifications'), 403);
-        
+
         try {
             $specification = FormulaSpecification::findOrFail($id);
 
@@ -373,7 +384,7 @@ class FormulaSpecificationController extends Controller
             ]);
 
             DB::beginTransaction();
-            
+
             $formula = Formula::findOrFail($request->formula_id);
             if ($request->has('operator_id')) {
                 $formula->update(['operator_id' => $request->operator_id]);
@@ -392,8 +403,9 @@ class FormulaSpecificationController extends Controller
             }
 
             return redirect()->route('formula-specifications.index')->with('success', 'Spesifikasi formulasi berhasil diperbarui.');
-                
-        } catch (\Illuminate\Validation\ValidationException $e) {
+
+        }
+        catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
@@ -402,7 +414,8 @@ class FormulaSpecificationController extends Controller
                 ], 422);
             }
             return back()->withErrors($e->errors())->withInput();
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             DB::rollback();
             if ($request->ajax()) {
                 return response()->json([
@@ -417,16 +430,16 @@ class FormulaSpecificationController extends Controller
     public function getSpecificationByFormula(Request $request)
     {
         abort_unless(auth()->user()->can('view formula specifications'), 403);
-        
+
         $formulaId = $request->get('formula_id');
-        
+
         if (!$formulaId) {
             return response()->json(['success' => false, 'message' => 'Formula ID is required']);
         }
-        
+
         $specification = FormulaSpecification::where('formula_id', $formulaId)->first();
-        $formula = Formula::with(['formulator', 'sales', 'operator'])->findOrFail($formulaId);
-        
+        $formula = Formula::with(['formulator', 'sales', 'operator', 'customer'])->findOrFail($formulaId);
+
         if ($specification) {
             return response()->json([
                 'success' => true,
@@ -434,7 +447,7 @@ class FormulaSpecificationController extends Controller
                 'formula' => $formula
             ]);
         }
-        
+
         return response()->json([
             'success' => false,
             'message' => 'No specification found for this formula',
@@ -445,7 +458,7 @@ class FormulaSpecificationController extends Controller
     public function destroy($id)
     {
         abort_unless(auth()->user()->can('delete formula specifications'), 403);
-        
+
         $specification = FormulaSpecification::findOrFail($id);
         $specification->delete();
 
