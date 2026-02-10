@@ -226,8 +226,8 @@
                             <div class="form-group">
                                 <label for="status">Status Pengerjaan</label>
                                 <select class="form-control" id="status" name="status">
-                                    @foreach($statusOptions as $key => $label)
-                                    <option value="{{ $key }}" {{ old('status', $specification->status) == $key ? 'selected' : '' }}>{{ $label }}</option>
+                                    @foreach($statusOptions as $data)
+                                    <option value="{{ $data->code }}" {{ old('status', $specification->status) == $data->code ? 'selected' : '' }}>{{ $data->code }}</option>
                                     @endforeach
                                 </select>
                             </div>

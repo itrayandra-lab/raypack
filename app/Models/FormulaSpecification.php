@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\MasterData\Attribute;
+use App\Models\MasterData\AttributeGroup;
 
 class FormulaSpecification extends Model
 {
@@ -41,10 +42,13 @@ class FormulaSpecification extends Model
 
     public static function getStatusOptions()
     {
-        return Attribute::where('group_id', 2)
-            ->where('is_active', true)
-            ->pluck('name', 'code')
-            ->toArray();
+        $group = AttributeGroup::where('code', 'STS_SPECK')->first();
+        
+        if (!$group) {
+            return [];
+        }
+
+        return Attribute::where('group_id', $group->id)->get();
     }
 
     public function getStatusLabelAttribute()

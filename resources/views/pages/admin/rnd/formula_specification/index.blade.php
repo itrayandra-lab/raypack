@@ -47,9 +47,9 @@
             @php
                 $colors = [
                     'PENDING' => 'info',
-                    'REVISION' => 'warning',
+                    'PROCESS' => 'warning',
                     'FINISH' => 'success',
-                    'CANCELED' => 'danger'
+                    'CANCEL' => 'danger'
                 ];
             @endphp
             @foreach($statusOptions as $code => $label)
@@ -57,7 +57,7 @@
                 <div class="panel panel-{{ $colors[strtoupper($code)] ?? 'secondary' }}">
                     <div class="panel-body text-center">
                         <h3 class="text-{{ $colors[strtoupper($code)] ?? 'muted' }}">{{ $stats[strtolower($code) . '_count'] ?? 0 }}</h3>
-                        <p class="mb-0">{{ $label }}</p>
+                        <p class="mb-0">{{ $label->code }}</p>
                     </div>
                 </div>
             </div>
