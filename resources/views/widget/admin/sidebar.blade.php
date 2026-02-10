@@ -60,6 +60,33 @@
                 </li>
                 @endif
 
+                <!-- Master Data Attribute -->
+                @if(auth()->user()->can('view attribute groups') || auth()->user()->can('view attributes'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Master Attribute Group', 'Master Attribute']) }}">
+                        <i class="fa fa-tags"></i> <span>Master Data</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        @if(auth()->user()->can('view attribute groups'))
+                        <li>
+                            <a class="{{ isActive($page, 'Master Attribute Group') }}" href="{{ route('attribute-groups.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Attribute Group
+                            </a>
+                        </li>
+                        @endif
+                        @if(auth()->user()->can('view attributes'))
+                        <li>
+                            <a class="{{ isActive($page, 'Master Attribute') }}" href="{{ route('attributes.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Attribute
+                            </a>
+                        </li>
+                        @endif
+                    </ul>
+                </li>
+                @endif
+
                 <!-- CRM - Customer Relationship Management -->
                 @if(auth()->user()->can('view customers') || auth()->user()->can('view customer contacts') || auth()->user()->can('view brands'))
                 <li class="has_sub">
@@ -171,6 +198,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Lab') }}" href="{{ route('formulas.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Lab
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view formula specifications')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Formulasi') }}" href="{{ route('formula-specifications.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Spesifikasi Formulasi
                             </a>
                         </li>
                         @endcan
