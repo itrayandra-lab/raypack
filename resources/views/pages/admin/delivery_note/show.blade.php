@@ -85,8 +85,8 @@
                                         <th width="20%">Formula</th>
                                         <th width="15%">Tanggal Formula</th>
                                         <th width="25%">Nama Produk</th>
-                                        <th width="10%">Satuan</th>
                                         <th width="10%">Netto</th>
+                                        <th width="10%">Satuan</th>
                                         <th width="5%">Qty</th>
                                         <th width="10%">Keterangan</th>
                                     </tr>
@@ -100,10 +100,10 @@
                                         </td>
                                         <td>{{ $item->formula->created_at ? $item->formula->created_at->format('d/m/Y') : '-' }}</td>
                                         <td>{{ $item->formula->product_name ?? '-' }}</td>
+                                        <td>{{ $item->netto_custom == floor($item->netto_custom) ? number_format($item->netto_custom, 0) : number_format($item->netto_custom, 2) }}</td>
                                         <td>
                                             {{ $item->unit->symbol ? $item->unit->symbol . ' - ' : '' }}{{ $item->unit->name ?? '-' }}
                                         </td>
-                                        <td>{{ number_format($item->netto_custom, 2) }}</td>
                                         <td>{{ $item->qty_send }}</td>
                                         <td>{{ $item->remark_item ?: '-' }}</td>
                                     </tr>

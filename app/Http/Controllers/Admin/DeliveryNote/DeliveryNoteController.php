@@ -29,7 +29,6 @@ class DeliveryNoteController extends Controller
             $deliveries = SampleDelivery::with(['customer', 'sender', 'items'])
                 ->select('t_sample_delivery.*');
             
-            // Apply status filter
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $deliveries->where('status_delivery', $request->status_filter);
             }
@@ -77,34 +76,32 @@ class DeliveryNoteController extends Controller
                     return $dropdown;
                 })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
                     
+                    // View action - always available
+                    $actions .= '<li><a href="' . route('delivery-note.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    
+                    // Edit action - only for draft status
                     if ($row->status_delivery === 'draft' && auth()->user()->can('edit delivery notes')) {
-                        $actions .= '
-                            <a href="' . route('delivery-note.edit', $row->id) . '" class="btn btn-warning btn-xs" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </a>';
+                        $actions .= '<li><a href="' . route('delivery-note.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
                     
-                    if ($row->status_delivery === 'draft' && auth()->user()->can('delete delivery notes')) {
-                        $actions .= '
-                            <button type="button" class="btn btn-danger btn-xs delete-delivery" data-id="'.$row->id.'" title="Hapus">
-                                <i class="fa fa-trash"></i>
-                            </button>';
-                    }
-                    
+                    // Print action - for draft and sent status
                     if (in_array($row->status_delivery, ['draft', 'sent']) && auth()->user()->can('print delivery notes')) {
-                        $actions .= '
-                            <a href="' . route('delivery-note.print', $row->id) . '" class="btn btn-success btn-xs" title="Cetak SJS" target="_blank">
-                                <i class="fa fa-print"></i>
-                            </a>';
+                        $actions .= '<li><a href="' . route('delivery-note.print', $row->id) . '" target="_blank"><i class="fa fa-print"></i> Cetak SJS</a></li>';
                     }
                     
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit delivery notes') && !auth()->user()->can('delete delivery notes') && !auth()->user()->can('print delivery notes')) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                    // Delete action - only for draft status
+                    if ($row->status_delivery === 'draft' && auth()->user()->can('delete delivery notes')) {
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><a href="#" class="delete-delivery text-danger" data-id="' . $row->id . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
+                    
+                    $actions .= '</ul></div>';
                     
                     return $actions;
                 })
@@ -515,7 +512,9 @@ class DeliveryNoteController extends Controller
             $formulaNo = $item->formula->formula_no ?? 'N/A';
             $formulaDate = $item->formula->created_at ? $item->formula->created_at->format('d-m-Y') : '-';
             $productName = $item->formula->product_name ?? 'N/A';
-            $nettoSatuan = number_format($item->netto_custom, 2) . ' ' . ($item->unit->symbol ?? $item->unit->name ?? '');
+            $netto = $item->netto_custom;
+            $nettoFormatted = ($netto == floor($netto)) ? number_format($netto, 0) : number_format($netto, 2);
+            $nettoSatuan = $nettoFormatted . ' ' . ($item->unit->symbol ?? $item->unit->name ?? '');
             $qty = $item->qty_send;
             $keterangan = $item->remark_item ?: '-';
             
@@ -535,28 +534,75 @@ class DeliveryNoteController extends Controller
         Fpdf::Ln(10);
         
         Fpdf::SetFont('Arial', '', 10);
-        $colWidth = $printableWidth / 3;
+        $colWidth = $printableWidth / 2; 
         
         Fpdf::Cell($colWidth, 6, 'Dibuat Oleh,', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, 'Mengetahui,', 0, 0, 'C');
         Fpdf::Cell($colWidth, 6, 'Diterima Oleh,', 0, 1, 'C');
         
-        Fpdf::Ln(20);
+        Fpdf::Ln(15);
         
         Fpdf::SetFont('Arial', 'B', 10);
         Fpdf::Cell($colWidth, 6, '( ' . $senderName . ' )', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, '(_________________)', 0, 0, 'C');
         Fpdf::Cell($colWidth, 6, '( ' . $receiverName . ' )', 0, 1, 'C');
         
         Fpdf::SetFont('Arial', '', 10);
         Fpdf::Cell($colWidth, 6, 'Pengirim', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, 'Atasan', 0, 0, 'C');
         Fpdf::Cell($colWidth, 6, 'Penerima', 0, 1, 'C');
         
+        Fpdf::Ln(5);
+        
+        Fpdf::SetLineWidth(0.5);
+        $dashY = Fpdf::GetY();
+        for ($x = 10; $x < 287; $x += 4) {
+            Fpdf::Line($x, $dashY, min($x + 2, 287), $dashY);
+        }
+        
+        Fpdf::Ln(3);
+        
+        Fpdf::SetLineWidth(0.3);
+        $boxStartY = Fpdf::GetY();
+        $boxHeight = 33; 
+        $boxWidth = $printableWidth / 2; 
+        $boxStartX = 10; 
+        
+        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
+            Fpdf::Line($x, $boxStartY, min($x + 2, $boxStartX + $boxWidth), $boxStartY);
+        }
+        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
+            Fpdf::Line($x, $boxStartY + $boxHeight, min($x + 2, $boxStartX + $boxWidth), $boxStartY + $boxHeight);
+        }
+        for ($y = $boxStartY; $y < $boxStartY + $boxHeight; $y += 4) {
+            Fpdf::Line($boxStartX, $y, $boxStartX, min($y + 2, $boxStartY + $boxHeight));
+        }
+        for ($y = $boxStartY; $y < $boxStartY + $boxHeight; $y += 4) {
+            Fpdf::Line($boxStartX + $boxWidth, $y, $boxStartX + $boxWidth, min($y + 2, $boxStartY + $boxHeight));
+        }
+        
+        Fpdf::Ln(2);
+        
+        Fpdf::SetFont('Arial', 'B', 9);
+        Fpdf::Cell($boxWidth, 5, 'BUKTI PENERIMAAN SAMPEL', 0, 1, 'C');
+        Fpdf::Ln(1);
+        
+        Fpdf::SetFont('Arial', '', 8);
+        
+        Fpdf::Cell(25, 5, 'No. SJ', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery->sj_no, 0, 1, 'L');
+        
+        Fpdf::Cell(25, 5, 'Tanggal', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery->delivery_date->format('d/m/Y'), 0, 1, 'L');
+        
+        $senderPhone = $delivery->sender && $delivery->sender->phone ? ' (' . $delivery->sender->phone . ')' : '';
+        Fpdf::Cell(25, 5, 'Pengirim', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
+        
+        Fpdf::Cell(25, 5, 'Penerima', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $receiverName, 0, 1, 'L');
+        
         Fpdf::SetY(195);
-        Fpdf::SetFont('Arial', 'I', 8);
+        Fpdf::SetFont('Arial', 'I', 7);
         Fpdf::SetX(10);
-        Fpdf::Cell(100, 5, 'Dicetak pada: ' . now()->format('d F Y, H:i:s'), 0, 1, 'L');
+        Fpdf::Cell(100, 4, 'Dicetak pada: ' . now()->format('d/m/Y H:i:s'), 0, 1, 'L');
         
         $namaFile = 'SuratJalan_' . str_replace('/', '_', $delivery->sj_no) . '.pdf';
         Fpdf::Output('I', $namaFile);

@@ -76,8 +76,8 @@
                                             <th width="25%">Formula / Request</th>
                                             <th width="15%">Tanggal Formula</th>
                                             <th width="20%">Nama Produk</th>
-                                            <th width="10%">Satuan</th>
                                             <th width="10%">Netto (gram)</th>
+                                            <th width="10%">Satuan</th>
                                             <th width="8%">Qty</th>
                                             <th width="10%">Keterangan</th>
                                             <th width="2%">Action</th>
@@ -338,12 +338,12 @@ $(document).ready(function() {
                     '<input type="text" class="form-control product-name" readonly>',
                 '</td>',
                 '<td>',
+                    '<input type="number" class="form-control" name="items[' + (itemCounter-1) + '][netto_custom]" step="0.01" min="0.01" placeholder="0.00" required>',
+                '</td>',
+                '<td>',
                     '<select class="form-control unit-select" name="items[' + (itemCounter-1) + '][unit_id]" required>',
                         '<option value="">-- Pilih Satuan --</option>',
                     '</select>',
-                '</td>',
-                '<td>',
-                    '<input type="number" class="form-control" name="items[' + (itemCounter-1) + '][netto_custom]" step="0.01" min="0.01" placeholder="0.00" required>',
                 '</td>',
                 '<td>',
                     '<input type="number" class="form-control" name="items[' + (itemCounter-1) + '][qty_send]" min="1" placeholder="1" required>',
