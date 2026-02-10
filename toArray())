@@ -3,20 +3,20 @@
 
   Unexpected end of input
 
-  at vendor\psy\psysh\src\Shell.php:891
-    887▕ 
-    888▕         if (!$this->hasValidCode()) {
-    889▕             $this->popCodeStack();
-    890▕ 
-  ➜ 891▕             throw new \InvalidArgumentException('Unexpected end of input');
-    892▕         }
-    893▕     }
-    894▕ 
-    895▕     /**
+  at vendor\psy\psysh\src\Shell.php:1100
+    1096▕ 
+    1097▕         if (!$this->hasValidCode()) {
+    1098▕             $this->popCodeStack();
+    1099▕ 
+  ➜ 1100▕             throw new \InvalidArgumentException('Unexpected end of input');
+    1101▕         }
+    1102▕     }
+    1103▕ 
+    1104▕     /**
 
-  1   vendor\psy\psysh\src\Shell.php:1394
-      Psy\Shell::setCode("print_r(App\Models\Formula::find(23)-")
+  1   vendor\psy\psysh\src\Shell.php:1638
+      Psy\Shell::setCode("print_r(DB::table('t_formula')-")
 
   2   vendor\laravel\tinker\src\Console\TinkerCommand.php:76
-      Psy\Shell::execute("print_r(App\Models\Formula::find(23)-")
+      Psy\Shell::execute("print_r(DB::table('t_formula')-")
 

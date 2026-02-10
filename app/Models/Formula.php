@@ -4,11 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use App\Models\Company;
 
 class Formula extends Model
 {
     protected $table = 't_formula';
-    
+
     protected $fillable = [
         'formula_no',
         'trial_no',
@@ -47,27 +48,27 @@ class Formula extends Model
 
     public function sales()
     {
-        return $this->belongsTo(Employee::class, 'sales_id');
+        return $this->belongsTo(Company::class , 'sales_id');
     }
 
     public function formulator()
     {
-        return $this->belongsTo(Employee::class, 'formulator_id');
+        return $this->belongsTo(Employee::class , 'formulator_id');
     }
 
     public function operator()
     {
-        return $this->belongsTo(Employee::class, 'operator_id');
+        return $this->belongsTo(Employee::class , 'operator_id');
     }
 
     public function creator()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class , 'created_by');
     }
 
     public function updater()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class , 'updated_by');
     }
 
     public function details()
@@ -91,14 +92,14 @@ class Formula extends Model
         $year = $currentDate->format('y');
         $month = $currentDate->format('m');
         $day = $currentDate->format('d');
-        
+
         $monthlyCount = self::whereYear('created_at', $currentDate->year)
-                           ->whereMonth('created_at', $currentDate->month)
-                           ->count() + 1;
-        
+            ->whereMonth('created_at', $currentDate->month)
+            ->count() + 1;
+
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
         $trialFormatted = $trialNo ? str_pad($trialNo, 3, '0', STR_PAD_LEFT) : '001';
-        
+
         return [
             'formula_no' => "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}",
             'sequence_no' => $monthlyCount,
@@ -109,16 +110,16 @@ class Formula extends Model
     public function generateNextTrial()
     {
         $lastTrial = self::where('sample_request_id', $this->sample_request_id)
-                        ->where('sequence_no', $this->sequence_no)
-                        ->max('trial_no');
-        
+            ->where('sequence_no', $this->sequence_no)
+            ->max('trial_no');
+
         $lastTrialNumeric = is_numeric($lastTrial) ? (int)$lastTrial : (int)filter_var($lastTrial, FILTER_SANITIZE_NUMBER_INT);
         $nextTrialNo = $lastTrialNumeric + 1;
         $trialPadded = str_pad($nextTrialNo, 3, '0', STR_PAD_LEFT);
-        
+
         $formulaNoBase = explode('/', $this->formula_no);
         $formulaNoBase[2] = $trialPadded;
-        
+
         return [
             'formula_no' => implode('/', $formulaNoBase),
             'trial_no' => (string)$nextTrialNo
@@ -140,7 +141,7 @@ class Formula extends Model
             'release' => 'Release',
             'update' => 'Update'
         ];
-        
+
         return $labels[$this->status] ?? $this->status;
     }
 
@@ -148,11 +149,11 @@ class Formula extends Model
     {
         $colors = [
             'draft' => 'badge-secondary',
-            'checking' => 'badge-warning', 
+            'checking' => 'badge-warning',
             'release' => 'badge-success',
             'update' => 'badge-info'
         ];
-        
+
         return $colors[$this->status] ?? 'badge-secondary';
     }
 }

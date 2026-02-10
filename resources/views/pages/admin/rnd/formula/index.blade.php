@@ -106,7 +106,7 @@
                 <div class="panel-action">
                     @can('create formulas')
                     <a href="{{ route('formulas.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> <span>Buat Formulasi Baru</span>
+                        <i class="fa fa-plus"></i> <span>Buat Formulasi Inovasi</span>
                     </a>
                     @endcan
                     @can('view pending requests')

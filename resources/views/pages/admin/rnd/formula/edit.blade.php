@@ -65,9 +65,15 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label>Sales</label>
-                            <input type="text" class="form-control" value="{{ $formula->sales->company->nama ?? ($formula->sales->name ?? '-') }}" readonly>
-                            <input type="hidden" name="sales_id" value="{{ $formula->sales_id }}">
+                            <label>Sales (Marketing)</label>
+                            <select name="sales_id" class="form-control select2 auto-save" data-field="sales_id">
+                                <option value="">Pilih Sales</option>
+                                @foreach($companies as $company)
+                                    <option value="{{ $company->id }}" {{ $formula->sales_id == $company->id ? 'selected' : '' }}>
+                                        {{ $company->nama }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -776,7 +782,11 @@ $(document).ready(function() {
                             background: '#d4edda',
                             color: '#155724'
                         }).then(() => {
-                            window.location.reload();
+                            if (response.redirect_url) {
+                                window.location.href = response.redirect_url;
+                            } else {
+                                window.location.reload();
+                            }
                         });
                     },
                     error: function(xhr, status, error) {

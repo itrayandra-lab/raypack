@@ -23,6 +23,9 @@
                     <input type="hidden" name="sample_request_id" value="{{ $sampleRequest->id }}">
                     <input type="hidden" name="customer_id" value="{{ $sampleRequest->customer_id }}">
                     <input type="hidden" name="product_name" value="{{ $sampleRequest->product_name }}">
+                    <input type="hidden" name="category_id" value="{{ $sampleRequest->category_id }}">
+                    <input type="hidden" name="type_request" value="{{ $sampleRequest->type_request }}">
+                    <input type="hidden" name="product_purpose" value="{{ $sampleRequest->product_purpose }}">
                     
                     <!-- Sample Request Information (Read Only) -->
                     <div class="row">
@@ -124,18 +127,21 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Sales (Marketing)</label>
-                                @php
-                                    $salesCompanyName = null;
-                                    $salesEmployeeId = null;
-                                    
-                                    if ($sampleRequest->creator && $sampleRequest->creator->employee) {
-                                        $salesEmployeeId = $sampleRequest->creator->employee->id;
-                                        $salesCompanyName = $sampleRequest->creator->employee->company->nama ?? $sampleRequest->creator->employee->name;
-                                    }
-                                @endphp
-                                <input type="text" class="form-control" value="{{ $salesCompanyName ?? '-' }}" readonly style="background-color: #f5f5f5;">
-                                <input type="hidden" name="sales_id" value="{{ $salesEmployeeId }}">
-                                <small class="text-muted">Otomatis dari pembuat request</small>
+                                <select name="sales_id" class="form-control select2">
+                                    <option value="">Pilih Sales</option>
+                                    @foreach($companies as $company)
+                                        @php
+                                            $isSelected = false;
+                                            if ($sampleRequest->creator && $sampleRequest->creator->employee && $sampleRequest->creator->employee->company_id == $company->id) {
+                                                $isSelected = true;
+                                            }
+                                        @endphp
+                                        <option value="{{ $company->id }}" {{ $isSelected ? 'selected' : '' }}>
+                                            {{ $company->nama }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Otomatis dari perusahaan pembuat request</small>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -213,7 +219,7 @@
                                     <i class="fa fa-arrow-left"></i> Kembali
                                 </a>
                                 <button type="submit" class="btn btn-success">
-                                    <i class="fa fa-save"></i> Buat Formulasi
+                                    <i class="fa fa-save"></i> Buat Formulasi Inovasi
                                 </button>
                             </div>
                         </div>

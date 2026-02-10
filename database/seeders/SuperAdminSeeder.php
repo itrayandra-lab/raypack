@@ -24,17 +24,17 @@ class SuperAdminSeeder extends Seeder
 
         // 3. Create or update the Super Admin user
         $user = User::updateOrCreate(
-            ['email' => 'it@beautylatory.com'],
-            [
-                'name' => 'Super Admin',
-                'password' => Hash::make('R4y4ndr4'),
-                'is_active' => true,
-            ]
+        ['email' => 'it.rayandra@gmail.com'],
+        [
+            'name' => 'Super Admin',
+            'password' => Hash::make('R4y4ndr4'),
+            'is_active' => true,
+        ]
         );
 
         // 4. Assign the role to the user
         $user->assignRole($role);
 
-        $this->command->info('Super Admin user created successfully: it@beautylatory.com');
+        $this->command->info('Super Admin user created successfully: it.rayandra@gmail.com');
     }
 }
