@@ -125,7 +125,7 @@
                                                         <div class="col-md-3">
                                                             <input type="number" step="0.01" class="form-control" 
                                                                    name="netto_entries[{{ $index }}][value]" 
-                                                                   value="{{ $netto->netto_value }}" 
+                                                                   value="{{ $netto->netto_value == floor($netto->netto_value) ? number_format($netto->netto_value, 0, '.', '') : $netto->netto_value }}" 
                                                                    placeholder="Nilai netto" required>
                                                         </div>
                                                         <div class="col-md-5">

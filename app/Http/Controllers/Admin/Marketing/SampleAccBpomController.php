@@ -272,7 +272,7 @@ class SampleAccBpomController extends Controller
                     $query->where('formula_no', 'like', "%{$search}%")
                           ->orWhere('product_name', 'like', "%{$search}%");
                 })
-                ->whereIn('status', ['completed', 'approved'])
+                ->whereIn('status', ['release', 'approved'])
                 ->limit(20)
                 ->get();
 
