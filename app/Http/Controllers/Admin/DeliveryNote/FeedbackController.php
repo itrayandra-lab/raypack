@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\DeliveryNote;
 use App\Http\Controllers\Controller;
 use App\Models\SampleDelivery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
 class FeedbackController extends Controller
@@ -23,13 +24,23 @@ class FeedbackController extends Controller
                 return response()->json($this->getStatusCounts());
             }
 
-            $query = SampleDelivery::with(['customer', 'sender', 'items'])
+            $query = SampleDelivery::with(['customer', 'sender', 'items.formula', 'items' => function($q) {
+                    $q->with('formula');
+                }])
                 ->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled'])
                 ->select('t_sample_delivery.*')
                 ->orderBy('created_at', 'desc');
 
             if ($request->has('status') && $request->status !== 'all') {
-                $query->where('status_delivery', $request->status);
+                if ($request->status === 'pending') {
+                    $query->whereHas('items', function($q) {
+                        $q->where('status_item', 'pending');
+                    });
+                } else {
+                    $query->whereHas('items', function($q) use ($request) {
+                        $q->where('status_item', $request->status);
+                    });
+                }
             }
             
             return DataTables::of($query)
@@ -38,7 +49,7 @@ class FeedbackController extends Controller
                     return '
                         <div>
                             <a href="' . route('delivery-note.feedback.show', $row->id) . '" class="text-primary font-weight-bold">' . $row->sj_no . '</a><br>
-                            <span class="text-muted">' . $row->delivery_date->format('d/m/Y') . '</span>
+                            <small class="text-muted">' . $row->delivery_date->format('d/m/Y') . '</small>
                         </div>
                     ';
                 })
@@ -48,33 +59,46 @@ class FeedbackController extends Controller
                 ->addColumn('sender_info', function($row) {
                     return $row->sender ? $row->sender->name : '-';
                 })
-                ->addColumn('receiver_info', function($row) {
-                    return $row->receiver_name ?: '-';
+                ->addColumn('products_info', function($row) {
+                    $html = '<div style="max-height: 100px; overflow-y: auto;">';
+                    foreach($row->items as $item) {
+                        $statusColor = [
+                            'pending' => 'badge-secondary',
+                            'received' => 'badge-success',
+                            'revision' => 'badge-warning',
+                            'cancelled' => 'badge-danger'
+                        ];
+                        $color = $statusColor[$item->status_item] ?? 'badge-secondary';
+                        
+                        $html .= '<div style="margin-bottom: 5px;">';
+                        $html .= '<span class="badge ' . $color . '" style="font-size: 9px;">' . strtoupper($item->status_item) . '</span> ';
+                        $html .= '<small>' . Str::limit($item->formula->product_name ?? '-', 35) . '</small>';
+                        $html .= '</div>';
+                    }
+                    $html .= '</div>';
+                    return $html;
                 })
                 ->addColumn('items_count', function($row) {
-                    $count = $row->items->count();
-                    return '<span class="badge badge-info">' . $count . ' Item</span>';
-                })
-                ->addColumn('status_info', function($row) {
-                    $statusLabels = [
-                        'sent' => ['Menunggu Konfirmasi', 'badge-warning'],
-                        'received' => ['Diterima', 'badge-success'],
-                        'revision' => ['Revisi', 'badge-info'],
-                        'cancelled' => ['Ditolak', 'badge-danger']
-                    ];
-                    $statusInfo = $statusLabels[$row->status_delivery] ?? [$row->status_delivery, 'badge-secondary'];
+                    $pending = $row->items->where('status_item', 'pending')->count();
+                    $received = $row->items->where('status_item', 'received')->count();
+                    $revision = $row->items->where('status_item', 'revision')->count();
+                    $cancelled = $row->items->where('status_item', 'cancelled')->count();
                     
-                    return '<span class="badge ' . $statusInfo[1] . '">' . $statusInfo[0] . '</span>';
+                    $html = '<div>';
+                    if ($pending > 0) $html .= '<span class="badge badge-secondary">' . $pending . ' Pending</span><br>';
+                    if ($received > 0) $html .= '<span class="badge badge-success">' . $received . ' Diterima</span><br>';
+                    if ($revision > 0) $html .= '<span class="badge badge-warning">' . $revision . ' Revisi</span><br>';
+                    if ($cancelled > 0) $html .= '<span class="badge badge-danger">' . $cancelled . ' Ditolak</span>';
+                    $html .= '</div>';
+                    return $html;
                 })
                 ->addColumn('action', function($row) {
                     return '
-                        <div class="btn-group">
-                            <a href="' . route('delivery-note.feedback.show', $row->id) . '" class="btn btn-info btn-xs" title="Detail & Feedback">
-                                <i class="fa fa-eye"></i> Detail
-                            </a>
-                        </div>';
+                        <a href="' . route('delivery-note.feedback.show', $row->id) . '" class="btn btn-primary btn-xs">
+                            <i class="fa fa-edit"></i> Feedback
+                        </a>';
                 })
-                ->rawColumns(['sj_info', 'items_count', 'status_info', 'action'])
+                ->rawColumns(['sj_info', 'products_info', 'items_count', 'action'])
                 ->make(true);
         }
         
@@ -91,7 +115,7 @@ class FeedbackController extends Controller
             abort(403);
         }
 
-        $delivery = SampleDelivery::with(['customer', 'sender', 'items.formula.sampleRequest'])->findOrFail($id);
+        $delivery = SampleDelivery::with(['customer', 'sender', 'items.formula.sampleRequest', 'items.feedbackBy', 'items.unit'])->findOrFail($id);
         
         $page = 'Detail & Feedback Sampel - ' . $delivery->sj_no;
         return view('pages.admin.delivery_note.feedback.show', compact('page', 'delivery'));
@@ -99,25 +123,35 @@ class FeedbackController extends Controller
 
     public function getStatusCounts()
     {
+        $deliveries = SampleDelivery::with('items')->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled'])->get();
+        
         return [
-            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
-            'received' => SampleDelivery::where('status_delivery', 'received')->count(),
-            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
-            'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
+            'pending' => $deliveries->filter(function($d) {
+                return $d->items->where('status_item', 'pending')->count() > 0;
+            })->count(),
+            'received' => $deliveries->filter(function($d) {
+                return $d->items->where('status_item', 'received')->count() > 0;
+            })->count(),
+            'revision' => $deliveries->filter(function($d) {
+                return $d->items->where('status_item', 'revision')->count() > 0;
+            })->count(),
+            'cancelled' => $deliveries->filter(function($d) {
+                return $d->items->where('status_item', 'cancelled')->count() > 0;
+            })->count(),
         ];
     }
 
     public function updateStatus(Request $request, $id)
     {
-        $delivery = SampleDelivery::findOrFail($id);
+        $item = \App\Models\SampleDeliveryItem::findOrFail($id);
         
         $request->validate([
             'status' => 'required|in:received,revision,cancelled',
             'feedback_notes' => 'nullable|string|max:1000'
         ]);
 
-        $delivery->update([
-            'status_delivery' => $request->status,
+        $item->update([
+            'status_item' => $request->status,
             'feedback_notes' => $request->feedback_notes,
             'feedback_date' => now(),
             'feedback_by' => auth()->id()
@@ -125,7 +159,7 @@ class FeedbackController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Status berhasil diupdate'
+            'message' => 'Feedback berhasil disimpan'
         ]);
     }
 }

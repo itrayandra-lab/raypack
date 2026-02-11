@@ -140,7 +140,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('employees/import/instructions', [EmployeeController::class, 'getImportInstructions'])->name('employees.import.instructions');
     
     # Product management
-    Route::resource('products', ProductController::class)->middleware('permission:view product');
+    Route::resource('products', ProductController::class)->middleware('permission:view products');
     Route::get('products-search-formulations', [ProductController::class, 'searchFormulations'])->name('products.search-formulations');
     Route::get('products-search-brands-by-customer', [ProductController::class, 'searchBrandsByCustomer'])->name('products.search-brands-by-customer');
     Route::get('products-search-categories', [ProductController::class, 'searchCategories'])->name('products.search-categories');
@@ -316,7 +316,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/status-counts', [FeedbackController::class, 'getStatusCounts'])->name('status-counts');
                 Route::get('/{id}', [FeedbackController::class, 'show'])->name('show');
             });
-            Route::post('/update-status/{id}', [FeedbackController::class, 'updateStatus'])->name('update-status');
+            Route::post('/update-item-status/{id}', [FeedbackController::class, 'updateStatus'])->name('update-item-status');
         });
         
         # Monitoring

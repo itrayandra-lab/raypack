@@ -98,21 +98,6 @@
                         </h4>
                     </div>
                     <div class="panel-body">
-                        @if($delivery->feedback_notes)
-                        <div class="alert alert-{{ $delivery->status_delivery === 'received' ? 'success' : ($delivery->status_delivery === 'revision' ? 'warning' : 'danger') }}">
-                            <strong><i class="fa fa-info-circle"></i> Catatan:</strong>
-                            <p style="margin-top: 10px; margin-bottom: 0;">{{ $delivery->feedback_notes }}</p>
-                        </div>
-                        @endif
-                        
-                        <div class="text-muted" style="font-size: 12px;">
-                            @if($delivery->feedback_date)
-                            <i class="fa fa-clock-o"></i> Tanggal Feedback: {{ $delivery->feedback_date->format('d F Y H:i') }}
-                            @endif
-                            @if($delivery->feedbackBy)
-                                <br><i class="fa fa-user"></i> Oleh: {{ $delivery->feedbackBy->name }}
-                            @endif
-                        </div>
                     </div>
                 </div>
                 @endif

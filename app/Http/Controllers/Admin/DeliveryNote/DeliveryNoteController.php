@@ -28,7 +28,7 @@ class DeliveryNoteController extends Controller
         }
 
         if ($request->ajax()) {
-            $deliveries = SampleDelivery::with(['customer', 'sender', 'items', 'feedbackBy'])
+            $deliveries = SampleDelivery::with(['customer', 'sender', 'items'])
                 ->select('t_sample_delivery.*');
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
@@ -71,18 +71,6 @@ class DeliveryNoteController extends Controller
                         $statusInfo = $statusLabels[$row->status_delivery];
                         
                         $badge = '<span class="badge ' . $statusInfo[1] . '">' . $statusInfo[0] . '</span>';
-                        
-                        // Add feedback info if available
-                        if ($row->feedback_date || $row->feedbackBy) {
-                            $badge .= '<br><small class="text-muted" style="font-size: 10px;">';
-                            if ($row->feedback_date) {
-                                $badge .= '<i class="fa fa-clock-o"></i> ' . $row->feedback_date->format('d/m/Y H:i');
-                            }
-                            if ($row->feedbackBy) {
-                                $badge .= '<br><i class="fa fa-user"></i> ' . $row->feedbackBy->name;
-                            }
-                            $badge .= '</small>';
-                        }
                         
                         return $badge;
                     }
@@ -235,7 +223,7 @@ class DeliveryNoteController extends Controller
 
     public function show($id)
     {
-        $delivery = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest', 'feedbackBy'])->findOrFail($id);
+        $delivery = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest'])->findOrFail($id);
         
         $page = 'Detail Surat Jalan - ' . $delivery->sj_no;
         return view('pages.admin.delivery_note.show', compact('page', 'delivery'));
