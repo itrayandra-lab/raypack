@@ -14,14 +14,8 @@
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
-            <h4><i class="fa fa-info-circle"></i> Informasi Master Produk</h4>
-            <p><strong>Master Produk</strong> adalah katalog produk yang dibuat berdasarkan formulasi yang telah selesai. Setiap produk memiliki:</p>
-            <ul class="mb-0">
-                <li><strong>Brand</strong> - Merek produk dari customer tertentu</li>
-                <li><strong>Kategori</strong> - Jenis kategori produk (Skincare, Haircare, dll)</li>
-                <li><strong>Formulasi</strong> - Formula yang menjadi dasar produk</li>
-                <li><strong>Varian Ukuran</strong> - Berbagai ukuran netto dengan satuan yang berbeda</li>
-            </ul>
+            <i class="fa fa-info-circle"></i>
+            <strong>Master Produk</strong> adalah katalog produk yang dibuat berdasarkan formulasi yang telah diterima (received).
         </div>
         
         <div class="panel panel-primary">
@@ -38,15 +32,13 @@
                 <table id="products-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
-                            <th>No</th>
-                            <th>SKU</th>
-                            <th>Nama Produk</th>
-                            <th>Brand</th>
-                            <th>Kategori</th>
-                            <th>Formulasi</th>
-                            <th>Varian Ukuran</th>
-                            <th>Status</th>
-                            <th>Aksi</th>
+                            <th width="5%">No</th>
+                            <th width="25%">Produk & Kategori</th>
+                            <th width="20%">Brand & Customer</th>
+                            <th width="20%">Formulasi</th>
+                            <th width="15%">Varian Ukuran</th>
+                            <th width="8%">Status</th>
+                            <th width="7%">Aksi</th>
                         </tr>
                     </thead>
                 </table>
@@ -93,13 +85,11 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'sku_code', name: 'sku_code' },
-            { data: 'product_name', name: 'name' },
-            { data: 'brand_info', name: 'brand_info', orderable: false },
-            { data: 'category_name', name: 'category_name' },
-            { data: 'formulation_info', name: 'formulation_info', orderable: false },
+            { data: 'product_info', name: 'name' },
+            { data: 'brand_info', name: 'brand.brand_name' },
+            { data: 'formulation_info', name: 'formulation.formula_no' },
             { data: 'variants_display', name: 'variants_display', orderable: false, searchable: false },
-            { data: 'status_badge', name: 'status_badge', orderable: false },
+            { data: 'status_badge', name: 'status', orderable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });

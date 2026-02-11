@@ -17,12 +17,19 @@ class SampleDeliveryItem extends Model
         'unit_id',
         'netto_custom',
         'qty_send',
-        'remark_item'
+        'remark_item',
+        'status_item',
+        'feedback_notes',
+        'feedback_date',
+        'feedback_by',
+        'is_approved'
     ];
 
     protected $casts = [
         'netto_custom' => 'decimal:2',
-        'qty_send' => 'integer'
+        'qty_send' => 'integer',
+        'feedback_date' => 'datetime',
+        'is_approved' => 'boolean'
     ];
 
     // Relationships
@@ -39,6 +46,35 @@ class SampleDeliveryItem extends Model
     public function unit()
     {
         return $this->belongsTo(Uom::class, 'unit_id');
+    }
+
+    public function feedbackBy()
+    {
+        return $this->belongsTo(User::class, 'feedback_by');
+    }
+
+    public function getStatusLabelAttribute()
+    {
+        $labels = [
+            'pending' => 'Menunggu',
+            'received' => 'Diterima',
+            'revision' => 'Revisi',
+            'cancelled' => 'Dibatalkan'
+        ];
+
+        return $labels[$this->status_item] ?? $this->status_item;
+    }
+
+    public function getStatusColorAttribute()
+    {
+        $colors = [
+            'pending' => 'badge-secondary',
+            'received' => 'badge-success',
+            'revision' => 'badge-warning',
+            'cancelled' => 'badge-danger'
+        ];
+
+        return $colors[$this->status_item] ?? 'badge-secondary';
     }
 
     // Accessors

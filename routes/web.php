@@ -1,58 +1,60 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-# Auth & Base Controllers
-use App\Http\Controllers\Admin\HomeController;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Admin\UploadImageEditor;
-use App\Http\Controllers\Client\InterfaceController;
-use App\Http\Controllers\Admin\RolePermissionController;
-use App\Http\Controllers\LanguageController;
-
-# Master Data Controllers
-use App\Http\Controllers\Admin\MasterData\CompanyController;
-use App\Http\Controllers\Admin\MasterData\DivisionController;
-use App\Http\Controllers\Admin\MasterData\EmployeeController;
-use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
-use App\Http\Controllers\Admin\MasterData\AttributeController;
-
-# CRM Controllers
-use App\Http\Controllers\Admin\CRM\CustomerController;
-use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\BrandController;
 
-# RnD & Pre-Development Controllers (Aliased for uniqueness)
-use App\Http\Controllers\Admin\RnD\ProductCategoryController;
-use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
-use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
-use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
-use App\Http\Controllers\Admin\RnD\FormulaController;
-use App\Http\Controllers\Admin\RnD\FormulaDetailController;
-use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
-use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
-use App\Http\Controllers\Admin\RnD\ProcedureController;
-
-# Delivery Note Controllers
+# Auth & Base Controllers
+use App\Http\Controllers\Admin\CRM\CustomerContactController;
+use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
+use App\Http\Controllers\Admin\HomeController;
+use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
+
+# Master Data Controllers
+use App\Http\Controllers\Admin\LogisticsLab\IngredientInciMapController;
+use App\Http\Controllers\Admin\LogisticsLab\IngredientMasterController;
+use App\Http\Controllers\Admin\LogisticsLab\IngredientsTechnicalController;
+use App\Http\Controllers\Admin\LogisticsLab\MaterialController;
+use App\Http\Controllers\Admin\LogisticsLab\PackagingTypeController;
+
+# CRM Controllers
+use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
+use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
+use App\Http\Controllers\Admin\LogisticsLab\UomController;
+
+# RnD & Pre-Development Controllers (Aliased for uniqueness)
+use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
+use App\Http\Controllers\Admin\Marketing\SampleAccBpomController;
+use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
+use App\Http\Controllers\Admin\MasterData\AttributeController;
+use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
+use App\Http\Controllers\Admin\MasterData\CompanyController;
+use App\Http\Controllers\Admin\MasterData\DivisionController;
+use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\ProductController;
+
+# Delivery Note Controllers
+use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
+use App\Http\Controllers\Admin\RnD\FormulaController;
+use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 
 # Marketing Controllers
-use App\Http\Controllers\Admin\Marketing\SampleAccBpomController;
+use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 
 # Logistics & Lab Controllers
-use App\Http\Controllers\Admin\LogisticsLab\IngredientMasterController;
-use App\Http\Controllers\Admin\LogisticsLab\IngredientInciMapController;
-use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
-use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
-use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
-use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
-use App\Http\Controllers\Admin\LogisticsLab\IngredientsTechnicalController;
-use App\Http\Controllers\Admin\LogisticsLab\PackagingTypeController;
-use App\Http\Controllers\Admin\LogisticsLab\MaterialController;
-use App\Http\Controllers\Admin\LogisticsLab\UomController;
+use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
+use App\Http\Controllers\Admin\RnD\ProcedureController;
+use App\Http\Controllers\Admin\RnD\ProductCategoryController;
+use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
+use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\UploadImageEditor;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Client\InterfaceController;
+use App\Http\Controllers\LanguageController;
+use Illuminate\Support\Facades\Route;
+
 
 Route::get('/', [LoginController::class, 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class, 'pending']);
@@ -92,6 +94,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('profil', 'profil')->name('users.profil');
         Route::put('profil/update', 'profilUpdate')->name('users.profilUpdate');
     });
+
+    # Notifications
+    Route::post('/notifications/{id}/mark-as-read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.mark-as-read');
 
     # Role management
     Route::group(['prefix' => 'roles', 'controller' => RolePermissionController::class, 'middleware' => ['auth', 'permission:manage roles']], function () {
@@ -135,16 +140,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('employees/import/instructions', [EmployeeController::class, 'getImportInstructions'])->name('employees.import.instructions');
     
     # Product management
-    Route::resource('products', \App\Http\Controllers\Admin\MasterData\ProductController::class);
-    Route::get('products-search-formulations', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchFormulations'])->name('products.search-formulations');
-    Route::get('products-search-brands-by-customer', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchBrandsByCustomer'])->name('products.search-brands-by-customer');
-    Route::get('products-search-categories', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchCategories'])->name('products.search-categories');
-    Route::post('products-store-category', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeCategory'])->name('products.store-category');
-    Route::put('products-update-category/{id}', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'updateCategory'])->name('products.update-category');
-    Route::post('products-store-brand', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeBrand'])->name('products.store-brand');
-    Route::put('products-update-brand/{id}', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'updateBrand'])->name('products.update-brand');
-    Route::get('products-search-uoms', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'searchUoms'])->name('products.search-uoms');
-    Route::post('products-store-uom', [\App\Http\Controllers\Admin\MasterData\ProductController::class, 'storeUom'])->name('products.store-uom');
+    Route::resource('products', ProductController::class)->middleware('permission:view product');
+    Route::get('products-search-formulations', [ProductController::class, 'searchFormulations'])->name('products.search-formulations');
+    Route::get('products-search-brands-by-customer', [ProductController::class, 'searchBrandsByCustomer'])->name('products.search-brands-by-customer');
+    Route::get('products-search-categories', [ProductController::class, 'searchCategories'])->name('products.search-categories');
+    Route::post('products-store-category', [ProductController::class, 'storeCategory'])->name('products.store-category');
+    Route::post('products-store-brand', [ProductController::class, 'storeBrand'])->name('products.store-brand');
+    Route::get('products-search-uoms', [ProductController::class, 'searchUoms'])->name('products.search-uoms');
+    Route::post('products-store-uom', [ProductController::class, 'storeUom'])->name('products.store-uom');
 
     # Attribute Management
     Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
@@ -304,6 +307,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('/{id}', [DeliveryNoteController::class, 'destroy'])->name('destroy');
         Route::post('/store-uom', [DeliveryNoteController::class, 'storeUom'])->name('store-uom');
         Route::post('/update-status/{id}', [DeliveryNoteController::class, 'updateStatus'])->name('update-status');
+        Route::post('/{id}/approve', [DeliveryNoteController::class, 'approve'])->name('approve')->middleware('permission:create trial');
         
         # Feedback Sample
         Route::prefix('feedback')->name('feedback.')->group(function () {

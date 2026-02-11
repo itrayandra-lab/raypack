@@ -3,16 +3,18 @@
 namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use App\Models\Division;
+use App\Models\Employee;
+use App\Models\Formula;
+use App\Models\Notification;
 use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
-use App\Models\Customer;
-use App\Models\Employee;
 use App\Models\Uom;
-use App\Models\Formula;
+use Codedge\Fpdf\Facades\Fpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
-use Codedge\Fpdf\Facades\Fpdf;
 
 class DeliveryNoteController extends Controller
 {
@@ -26,7 +28,7 @@ class DeliveryNoteController extends Controller
         }
 
         if ($request->ajax()) {
-            $deliveries = SampleDelivery::with(['customer', 'sender', 'items'])
+            $deliveries = SampleDelivery::with(['customer', 'sender', 'items', 'feedbackBy'])
                 ->select('t_sample_delivery.*');
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
@@ -59,12 +61,35 @@ class DeliveryNoteController extends Controller
                     return '<span class="badge badge-info">' . $count . ' Item</span>';
                 })
                 ->addColumn('status_info', function($row) {
+                    // If status is received, revision, or cancelled, show badge with additional info
+                    if (in_array($row->status_delivery, ['received', 'revision', 'cancelled'])) {
+                        $statusLabels = [
+                            'received' => ['Diterima', 'badge-success'],
+                            'revision' => ['Revisi', 'badge-warning'],
+                            'cancelled' => ['Dibatalkan', 'badge-danger']
+                        ];
+                        $statusInfo = $statusLabels[$row->status_delivery];
+                        
+                        $badge = '<span class="badge ' . $statusInfo[1] . '">' . $statusInfo[0] . '</span>';
+                        
+                        // Add feedback info if available
+                        if ($row->feedback_date || $row->feedbackBy) {
+                            $badge .= '<br><small class="text-muted" style="font-size: 10px;">';
+                            if ($row->feedback_date) {
+                                $badge .= '<i class="fa fa-clock-o"></i> ' . $row->feedback_date->format('d/m/Y H:i');
+                            }
+                            if ($row->feedbackBy) {
+                                $badge .= '<br><i class="fa fa-user"></i> ' . $row->feedbackBy->name;
+                            }
+                            $badge .= '</small>';
+                        }
+                        
+                        return $badge;
+                    }
+                    
                     $statusOptions = [
                         'draft' => 'Draft',
-                        'sent' => 'Terkirim',
-                        'received' => 'Diterima',
-                        'revision' => 'Revisi',
-                        'cancelled' => 'Dibatalkan'
+                        'sent' => 'Terkirim'
                     ];
                     
                     $dropdown = '<select class="form-control form-control-sm status-dropdown" data-id="' . $row->id . '">';
@@ -210,7 +235,7 @@ class DeliveryNoteController extends Controller
 
     public function show($id)
     {
-        $delivery = SampleDelivery::with(['customer', 'sender', 'items.formula.sampleRequest'])->findOrFail($id);
+        $delivery = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest', 'feedbackBy'])->findOrFail($id);
         
         $page = 'Detail Surat Jalan - ' . $delivery->sj_no;
         return view('pages.admin.delivery_note.show', compact('page', 'delivery'));
@@ -618,7 +643,25 @@ class DeliveryNoteController extends Controller
         ]);
 
         $delivery = SampleDelivery::findOrFail($id);
-        $delivery->update(['status_delivery' => $request->status]);
+        $oldStatus = $delivery->status_delivery;
+        $newStatus = $request->status;
+        
+        $delivery->update(['status_delivery' => $newStatus]);
+
+        if ($oldStatus === 'draft' && $newStatus === 'sent') {
+            $marketingDivision = Division::where('code_div', 'MKT')->first();
+            
+            if ($marketingDivision) {
+                Notification::create([
+                    'title' => 'Surat Jalan Baru Terkirim',
+                    'message' => 'Surat jalan ' . $delivery->sj_no . ' telah dikirim oleh ' . auth()->user()->name . ' dari divisi RND. Silakan cek dan berikan feedback.',
+                    'type' => 'info',
+                    'redirect_url' => route('delivery-note.feedback.show', $delivery->id),
+                    'from_user_id' => auth()->id(),
+                    'to_division_id' => $marketingDivision->id,
+                ]);
+            }
+        }
 
         return response()->json([
             'message' => 'Status surat jalan berhasil diperbarui menjadi ' . $delivery->status_label
@@ -701,5 +744,35 @@ class DeliveryNoteController extends Controller
             'statusCounts' => $statusCounts,
             'totalCount' => $totalCount
         ]);
+    }
+
+    public function approve($id)
+    {
+        if (!auth()->user()->can('create trial')) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin untuk menyetujui delivery note.'
+            ], 403);
+        }
+
+        try {
+            $delivery = SampleDelivery::findOrFail($id);
+            
+            if ($delivery->status_delivery !== 'revision') {
+                return response()->json([
+                    'message' => 'Hanya delivery note dengan status revision yang dapat disetujui.'
+                ], 400);
+            }
+            
+            $delivery->update(['is_approved' => true]);
+            
+            return response()->json([
+                'message' => 'Delivery note berhasil disetujui untuk trial'
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage()
+            ], 500);
+        }
     }
 }

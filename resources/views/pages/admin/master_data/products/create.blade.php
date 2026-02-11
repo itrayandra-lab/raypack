@@ -32,17 +32,15 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="brand_id">Brand <span class="text-danger">*</span></label>
-                                        <div class="input-group">
-                                            <select class="form-control select2-brand" id="brand_id" name="brand_id" required disabled>
-                                                <option value="">-- Pilih Formulasi Terlebih Dahulu --</option>
-                                            </select>
-                                            <div class="input-group-btn">
-                                                <button type="button" class="btn btn-success" id="createBrandBtn" title="Buat Brand Baru" disabled>
-                                                    <i class="fa fa-plus"></i>
-                                                </button>
-                                            </div>
+                                        <select class="form-control select2-brand" id="brand_id" name="brand_id" required disabled>
+                                            <option value="">-- Pilih Formulasi Terlebih Dahulu --</option>
+                                        </select>
+                                        <div class="d-flex">
+                                            <small class="text-muted">Brand akan difilter berdasarkan customer dari formulasi | </small>
+                                            <a href="javascript:void(0)" id="createBrandBtn" class="text-primary" style="font-size: 12px; display: none;">
+                                                <i class="fa fa-plus-circle"></i> Tambah data baru?
+                                            </a>
                                         </div>
-                                        <small class="text-muted">Brand akan difilter berdasarkan customer dari formulasi</small>
                                     </div>
                                 </div>
                             </div>
@@ -51,15 +49,13 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="category_id">Kategori Produk <span class="text-danger">*</span></label>
-                                        <div class="input-group">
-                                            <select class="form-control select2-category" id="category_id" name="category_id" required>
-                                                <option value="">-- Pilih Kategori --</option>
-                                            </select>
-                                            <div class="input-group-btn">
-                                                <button type="button" class="btn btn-success" id="createCategoryBtn" title="Buat Kategori Baru">
-                                                    <i class="fa fa-plus"></i>
-                                                </button>
-                                            </div>
+                                        <select class="form-control select2-category" id="category_id" name="category_id" required>
+                                            <option value="">-- Pilih Kategori --</option>
+                                        </select>
+                                        <div style="margin-top: 5px;">
+                                            <a href="javascript:void(0)" id="createCategoryBtn" class="text-primary" style="font-size: 12px;">
+                                                <i class="fa fa-plus-circle"></i> Tambah data baru?
+                                            </a>
                                         </div>
                                     </div>
                                 </div>
@@ -127,15 +123,13 @@
                                         <div class="col-md-6">
                                             <div class="form-group">
                                                 <label>Satuan <span class="text-danger">*</span></label>
-                                                <div class="input-group">
-                                                    <select class="form-control select2-uom" name="variants[0][uom_id]" required>
-                                                        <option value="">-- Pilih Satuan --</option>
-                                                    </select>
-                                                    <div class="input-group-btn">
-                                                        <button type="button" class="btn btn-success create-uom-btn" title="Buat Satuan Baru">
-                                                            <i class="fa fa-plus"></i>
-                                                        </button>
-                                                    </div>
+                                                <select class="form-control select2-uom" name="variants[0][uom_id]" required>
+                                                    <option value="">-- Pilih Satuan --</option>
+                                                </select>
+                                                <div style="margin-top: 5px;">
+                                                    <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
+                                                        <i class="fa fa-plus-circle"></i> Tambah data baru?
+                                                    </a>
                                                 </div>
                                             </div>
                                         </div>
@@ -178,7 +172,6 @@
             </div>
             <form id="categoryForm">
                 <div class="modal-body">
-                    <input type="hidden" id="category_modal_id">
                     <div class="form-group">
                         <label for="category_modal_name">Nama Kategori <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="category_modal_name" required>
@@ -207,7 +200,6 @@
             </div>
             <form id="brandForm">
                 <div class="modal-body">
-                    <input type="hidden" id="brand_modal_id">
                     <input type="hidden" id="brand_modal_customer_id">
                     <div class="form-group">
                         <label for="brand_modal_name">Nama Brand <span class="text-danger">*</span></label>
@@ -406,7 +398,8 @@ $(document).ready(function() {
         }
         
         if (data.customer_id) {
-            $('#brand_id, #createBrandBtn').prop('disabled', false);
+            $('#brand_id').prop('disabled', false);
+            $('#createBrandBtn').show();
             $('.select2-brand').select2({
                 placeholder: '-- Pilih Brand --',
                 allowClear: true,
@@ -430,13 +423,15 @@ $(document).ready(function() {
                 minimumInputLength: 0
             });
         } else {
-            $('#brand_id, #createBrandBtn').prop('disabled', true);
+            $('#brand_id').prop('disabled', true);
+            $('#createBrandBtn').hide();
         }
     });
     
     $('#formulation_id').on('select2:clear', function (e) {
         currentCustomerId = null;
-        $('#brand_id, #createBrandBtn').prop('disabled', true).val(null).trigger('change');
+        $('#brand_id').prop('disabled', true).val(null).trigger('change');
+        $('#createBrandBtn').hide();
         $('.select2-brand').select2({
             placeholder: '-- Pilih Formulasi Terlebih Dahulu --',
             allowClear: true
@@ -445,7 +440,6 @@ $(document).ready(function() {
     
     $('#createCategoryBtn').on('click', function() {
         $('#categoryModal .modal-title').text('Buat Kategori Baru');
-        $('#category_modal_id').val('');
         $('#categoryForm')[0].reset();
         $('#categoryModal').modal('show');
     });
@@ -456,7 +450,6 @@ $(document).ready(function() {
             return;
         }
         $('#brandModal .modal-title').text('Buat Brand Baru');
-        $('#brand_modal_id').val('');
         $('#brand_modal_customer_id').val(currentCustomerId);
         $('#brandForm')[0].reset();
         $('#brandModal').modal('show');
@@ -476,15 +469,9 @@ $(document).ready(function() {
             code_cat: $('#category_modal_code').val()
         };
         
-        const categoryId = $('#category_modal_id').val();
-        const url = categoryId ? 
-            "{{ route('products.update-category', ':id') }}".replace(':id', categoryId) :
-            "{{ route('products.store-category') }}";
-        const method = categoryId ? 'PUT' : 'POST';
-        
         $.ajax({
-            url: url,
-            method: method,
+            url: "{{ route('products.store-category') }}",
+            method: 'POST',
             data: formData,
             success: function(response) {
                 if (response.success) {
@@ -516,15 +503,9 @@ $(document).ready(function() {
             haki_number: $('#brand_modal_haki').val()
         };
         
-        const brandId = $('#brand_modal_id').val();
-        const url = brandId ? 
-            "{{ route('products.update-brand', ':id') }}".replace(':id', brandId) :
-            "{{ route('products.store-brand') }}";
-        const method = brandId ? 'PUT' : 'POST';
-        
         $.ajax({
-            url: url,
-            method: method,
+            url: "{{ route('products.store-brand') }}",
+            method: 'POST',
             data: formData,
             success: function(response) {
                 if (response.success) {
@@ -595,15 +576,13 @@ $(document).ready(function() {
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Satuan <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <select class="form-control select2-uom" name="variants[${variantIndex}][uom_id]" required>
-                                    <option value="">-- Pilih Satuan --</option>
-                                </select>
-                                <div class="input-group-btn">
-                                    <button type="button" class="btn btn-success create-uom-btn" title="Buat Satuan Baru">
-                                        <i class="fa fa-plus"></i>
-                                    </button>
-                                </div>
+                            <select class="form-control select2-uom" name="variants[${variantIndex}][uom_id]" required>
+                                <option value="">-- Pilih Satuan --</option>
+                            </select>
+                            <div style="margin-top: 5px;">
+                                <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
+                                    <i class="fa fa-plus-circle"></i> Tambah data baru?
+                                </a>
                             </div>
                         </div>
                     </div>

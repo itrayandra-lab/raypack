@@ -94,7 +94,7 @@ body .uwy.userway_p1 .userway_buttons_wrapper {
     background: #555;
 }
 
-/* end scroll header */
+/* end scro     ll header */
 
 
 .modal-content {
@@ -243,4 +243,114 @@ body .uwy.userway_p1 .userway_buttons_wrapper {
     border-left: 5px solid transparent;
     border-right: 5px solid transparent;
     border-top: 5px solid currentColor;
+}
+
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="tel"],
+input[type="url"],
+input[type="search"],
+textarea,
+select {
+    background-color: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px;
+    padding: 8px 12px;
+    transition: all 0.2s ease-in-out;
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="date"]:focus,
+input[type="time"]:focus,
+input[type="datetime-local"]:focus,
+input[type="tel"]:focus,
+input[type="url"]:focus,
+input[type="search"]:focus,
+textarea:focus,
+select:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
+    outline: none;
+}
+
+input[type="text"]:active,
+input[type="email"]:active,
+input[type="password"]:active,
+input[type="number"]:active,
+input[type="date"]:active,
+input[type="time"]:active,
+input[type="datetime-local"]:active,
+input[type="tel"]:active,
+input[type="url"]:active,
+input[type="search"]:active,
+textarea:active,
+select:active {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
+}
+
+input[type="text"]:disabled,
+input[type="email"]:disabled,
+input[type="password"]:disabled,
+input[type="number"]:disabled,
+input[type="date"]:disabled,
+input[type="time"]:disabled,
+input[type="datetime-local"]:disabled,
+input[type="tel"]:disabled,
+input[type="url"]:disabled,
+input[type="search"]:disabled,
+textarea:disabled,
+select:disabled,
+input[type="text"][readonly],
+input[type="email"][readonly],
+input[type="password"][readonly],
+input[type="number"][readonly],
+input[type="date"][readonly],
+input[type="time"][readonly],
+input[type="datetime-local"][readonly],
+input[type="tel"][readonly],
+input[type="url"][readonly],
+input[type="search"][readonly],
+textarea[readonly],
+select[readonly] {
+    background-color: #f3f4f6 !important;
+    cursor: not-allowed;
+    color: #1f2937 !important;
+}
+
+input[type="text"]:disabled:focus,
+input[type="email"]:disabled:focus,
+input[type="password"]:disabled:focus,
+input[type="number"]:disabled:focus,
+input[type="date"]:disabled:focus,
+input[type="time"]:disabled:focus,
+input[type="datetime-local"]:disabled:focus,
+input[type="tel"]:disabled:focus,
+input[type="url"]:disabled:focus,
+input[type="search"]:disabled:focus,
+textarea:disabled:focus,
+select:disabled:focus,
+input[type="text"][readonly]:focus,
+input[type="email"][readonly]:focus,
+input[type="password"][readonly]:focus,
+input[type="number"][readonly]:focus,
+input[type="date"][readonly]:focus,
+input[type="time"][readonly]:focus,
+input[type="datetime-local"][readonly]:focus,
+input[type="tel"][readonly]:focus,
+input[type="url"][readonly]:focus,
+input[type="search"][readonly]:focus,
+textarea[readonly]:focus,
+select[readonly]:focus {
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
 }

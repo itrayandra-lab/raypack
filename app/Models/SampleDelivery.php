@@ -19,15 +19,11 @@ class SampleDelivery extends Model
         'sender_id',
         'receiver_name',
         'delivery_address',
-        'status_delivery',
-        'feedback_notes',
-        'feedback_date',
-        'feedback_by'
+        'status_delivery'
     ];
 
     protected $casts = [
-        'delivery_date' => 'date',
-        'feedback_date' => 'datetime'
+        'delivery_date' => 'date'
     ];
 
     // Relationships
@@ -44,11 +40,6 @@ class SampleDelivery extends Model
     public function items()
     {
         return $this->hasMany(SampleDeliveryItem::class, 'delivery_id');
-    }
-
-    public function feedbackBy()
-    {
-        return $this->belongsTo(User::class, 'feedback_by');
     }
 
     // Accessors

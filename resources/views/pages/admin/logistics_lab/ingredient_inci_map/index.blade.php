@@ -418,6 +418,10 @@ $(document).ready(function() {
             url: "{{ route('ingredient-inci-map.index') }}/" + id,
             method: 'GET',
             success: function(data) {
+                // Format percentage without .00 for whole numbers
+                const percentage = parseFloat(data.percentage_breakdown);
+                const formattedPercentage = (percentage === Math.floor(percentage)) ? percentage.toFixed(0) : percentage.toFixed(2);
+                
                 let content = `
                     <div class="row">
                         <div class="col-md-6">
@@ -429,7 +433,7 @@ $(document).ready(function() {
                         </div>
                         <div class="col-md-6">
                             <table class="table table-borderless">
-                                <tr><td><strong>Percentage:</strong></td><td><span class="badge badge-info">${data.percentage_breakdown}%</span></td></tr>
+                                <tr><td><strong>Percentage:</strong></td><td><span class="badge badge-info">${formattedPercentage}%</span></td></tr>
                                 <tr><td><strong>Fungsi:</strong></td><td>${data.ingredient_function ? data.ingredient_function.function_name : '-'}</td></tr>
                                 <tr><td><strong>Dibuat:</strong></td><td>${new Date(data.created_at).toLocaleDateString('id-ID')}</td></tr>
                             </table>
@@ -458,10 +462,14 @@ $(document).ready(function() {
             url: "{{ route('ingredient-inci-map.index') }}/" + id,
             method: 'GET',
             success: function(data) {
+                // Format percentage without .00 for whole numbers
+                const percentage = parseFloat(data.percentage_breakdown);
+                const formattedPercentage = (percentage === Math.floor(percentage)) ? percentage.toFixed(0) : percentage.toFixed(2);
+                
                 $('#edit_ingredient_master_id').val(data.ingredient_master_id).trigger('change');
                 $('#edit_supplier_id').val(data.supplier_id).trigger('change');
                 $('#edit_inci_name').val(data.inci_name);
-                $('#edit_percentage_breakdown').val(data.percentage_breakdown);
+                $('#edit_percentage_breakdown').val(formattedPercentage);
                 $('#edit_function_id').val(data.function_id).trigger('change');
                 
                 $('#edit-map-form').attr('action', "{{ route('ingredient-inci-map.index') }}/" + id);
@@ -520,7 +528,7 @@ $(document).ready(function() {
     @can('delete ingredient inci map')
     $(document).on('click', '.delete-map', function(e) {
         e.preventDefault();
-        const form = $(this).closest('form');
+        const id = $(this).data('id');
         
         Swal.fire({
             title: 'Yakin ingin menghapus?',
@@ -534,9 +542,11 @@ $(document).ready(function() {
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: form.attr('action'),
-                    method: 'POST',
-                    data: form.serialize(),
+                    url: "{{ route('ingredient-inci-map.index') }}/" + id,
+                    method: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
                     success: function(response) {
                         table.ajax.reload();
                         Swal.fire({

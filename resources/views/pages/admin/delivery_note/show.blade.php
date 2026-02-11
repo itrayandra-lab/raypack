@@ -89,7 +89,10 @@
                                         <th width="10%">Netto</th>
                                         <th width="10%">Satuan</th>
                                         <th width="5%">Qty</th>
-                                        <th width="10%">Keterangan</th>
+                                        <th width="{{ $delivery->status_delivery === 'revision' ? '5' : '10' }}%">Keterangan</th>
+                                        @if($delivery->status_delivery === 'revision')
+                                        <th width="10%">Action</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -107,10 +110,28 @@
                                         </td>
                                         <td>{{ $item->qty_send }}</td>
                                         <td>{{ $item->remark_item ?: '-' }}</td>
+                                        @if($delivery->status_delivery === 'revision')
+                                        <td>
+                                            @can('create trial')
+                                                @if($delivery->is_approved)
+                                                    <span class="badge badge-success"><i class="fa fa-check"></i> Approved</span>
+                                                @else
+                                                    <a href="{{ route('formulas.create-trial', $item->formula_id) }}" 
+                                                       class="btn btn-warning btn-xs approve-trial-btn" 
+                                                       data-delivery-id="{{ $delivery->id }}"
+                                                       title="Buat Trial Baru">
+                                                        <i class="fa fa-flask"></i> Trial Baru
+                                                    </a>
+                                                @endif
+                                            @else
+                                            <span class="text-muted">-</span>
+                                            @endcan
+                                        </td>
+                                        @endif
                                     </tr>
                                     @empty
                                     <tr>
-                                        <td colspan="8" class="text-center text-muted">Tidak ada item</td>
+                                        <td colspan="{{ $delivery->status_delivery === 'revision' ? '9' : '8' }}" class="text-center text-muted">Tidak ada item</td>
                                     </tr>
                                     @endforelse
                                 </tbody>
@@ -228,4 +249,49 @@
     padding: 4px 8px;
 }
 </style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    $('.approve-trial-btn').on('click', function(e) {
+        e.preventDefault();
+        const url = $(this).attr('href');
+        const deliveryId = $(this).data('delivery-id');
+        
+        Swal.fire({
+            title: 'Konfirmasi',
+            text: 'Apakah Anda yakin ingin membuat trial baru? Surat jalan akan ditandai sebagai sedang direvisi.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#f0ad4e',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Buat Trial',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Update is_approved to true
+                $.ajax({
+                    url: "{{ route('delivery-note.index') }}/" + deliveryId + "/approve",
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        // Redirect to create trial page
+                        window.location.href = url;
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Gagal menyetujui delivery note'
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
 @endpush

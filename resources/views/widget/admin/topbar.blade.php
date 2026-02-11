@@ -21,25 +21,46 @@
 
                 <ul class="nav navbar-nav navbar-right pull-right">
                     <li class="dropdown hidden-xs">
+                        @php
+                            $unreadNotifications = \App\Models\Notification::getUnreadForUser(auth()->id());
+                            $unreadCount = $unreadNotifications->count();
+                        @endphp
                         <a href="#" data-target="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="true">
-                            <i class="fa fa-bell"></i> <span class="badge badge-xs badge-danger">3</span>
+                            <i class="fa fa-bell"></i> 
+                            @if($unreadCount > 0)
+                                <span class="badge badge-xs badge-danger">{{ $unreadCount }}</span>
+                            @endif
                         </a>
                         <ul class="dropdown-menu dropdown-menu-lg">
-                            <li class="text-center notifi-title">Notification <span class="badge badge-xs badge-success">3</span></li>
-                            <li class="list-group">
-                                <!-- list item-->
-                                <a href="javascript:void(0);" class="list-group-item">
-                                    <div class="media">
-                                        <div class="media-heading">Your order is placed</div>
-                                        <p class="m-0">
-                                        <small>Dummy text of the printing and typesetting industry.</small>
-                                        </p>
-                                    </div>
-                                </a>
-                                <!-- last list item -->
-                                <a href="javascript:void(0);" class="list-group-item">
-                                    <small class="text-primary">See all notifications</small>
-                                </a>
+                            <li class="text-center notifi-title">
+                                Notifikasi 
+                                @if($unreadCount > 0)
+                                    <span class="badge badge-xs badge-success">{{ $unreadCount }}</span>
+                                @endif
+                            </li>
+                            <li class="list-group" style="max-height: 400px; overflow-y: auto;">
+                                @forelse($unreadNotifications as $notification)
+                                    <a href="{{ $notification->redirect_url ?? 'javascript:void(0);' }}" 
+                                       class="list-group-item notification-item" 
+                                       data-id="{{ $notification->id }}">
+                                        <div class="media">
+                                            <div class="media-heading">
+                                                <strong>{{ $notification->title }}</strong>
+                                                @if($notification->fromUser)
+                                                    <br><small class="text-muted">dari {{ $notification->fromUser->name }}</small>
+                                                @endif
+                                            </div>
+                                            <p class="m-0">
+                                                <small>{{ Str::limit($notification->message, 80) }}</small>
+                                            </p>
+                                            <small class="text-muted">{{ $notification->created_at->diffForHumans() }}</small>
+                                        </div>
+                                    </a>
+                                @empty
+                                    <a href="javascript:void(0);" class="list-group-item text-center">
+                                        <small class="text-muted">Tidak ada notifikasi baru</small>
+                                    </a>
+                                @endforelse
                             </li>
                         </ul>
                     </li>

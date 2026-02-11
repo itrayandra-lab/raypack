@@ -30,42 +30,32 @@ class IngredientInciMapController extends Controller
                     return $row->ingredientFunction ? $row->ingredientFunction->function_name : '-';
                 })
                 ->addColumn('percentage_display', function($row) {
-                    return '<span class="badge badge-info">' . $row->percentage_breakdown . '%</span>';
+                    $percentage = $row->percentage_breakdown;
+                    $formatted = ($percentage == floor($percentage)) ? number_format($percentage, 0) : number_format($percentage, 2);
+                    return '<span class="badge badge-info">' . $formatted . '%</span>';
                 })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
                     
-                    $actions .= '
-                        <button type="button" class="btn btn-info btn-xs view-map" data-id="'.$row->id.'" title="Detail">
-                            <i class="fa fa-eye"></i>
-                        </button>';
+                    // View action - always available
+                    $actions .= '<li><button type="button" class="view-map" data-id="'.$row->id.'" style="background:none;border:none;width:100%;text-align:left;padding:3px 20px;cursor:pointer;"><i class="fa fa-eye"></i> Lihat Detail</button></li>';
                     
+                    // Edit action
                     if (auth()->user()->can('edit ingredient inci map')) {
-                        $actions .= '
-                            <button type="button" class="btn btn-warning btn-xs edit-map" data-id="'.$row->id.'" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </button>';
+                        $actions .= '<li><button type="button" class="edit-map" data-id="'.$row->id.'" style="background:none;border:none;width:100%;text-align:left;padding:3px 20px;cursor:pointer;"><i class="fa fa-edit"></i> Edit</button></li>';
                     }
                     
+                    // Delete action
                     if (auth()->user()->can('delete ingredient inci map')) {
-                        $actions .= '
-                            <form action="'.route('ingredient-inci-map.destroy', $row->id).'" method="POST" style="display: inline;">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs delete-map" title="Hapus">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>';
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><button type="button" class="delete-map text-danger" data-id="'.$row->id.'" style="background:none;border:none;width:100%;text-align:left;padding:3px 20px;cursor:pointer;"><i class="fa fa-trash"></i> Hapus</button></li>';
                     }
                     
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit ingredient inci map') && !auth()->user()->can('delete ingredient inci map')) {
-                        $actions = '
-                            <button type="button" class="btn btn-info btn-xs view-map" data-id="'.$row->id.'" title="Detail">
-                                <i class="fa fa-eye"></i>
-                            </button>';
-                    }
+                    $actions .= '</ul></div>';
                     
                     return $actions;
                 })

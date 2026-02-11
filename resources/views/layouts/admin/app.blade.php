@@ -20,7 +20,7 @@
 
     <!-- Vite Assets -->
     @vite(['resources/css/styles.css', 'resources/js/script.js'])
-
+     
     <!-- Additional Styles -->
     @stack('styles')
 </head>
@@ -63,6 +63,28 @@
     <script src="{{ asset('dist/js/app.js') }}"></script>
 
     @include('components.confrm_session_swal')
+    
+    <script>
+        $(document).on('click', '.notification-item', function(e) {
+            e.preventDefault();
+            const notificationId = $(this).data('id');
+            const redirectUrl = $(this).attr('href');
+            
+            $.ajax({
+                url: "{{ route('notifications.mark-as-read', ':id') }}".replace(':id', notificationId),
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function() {
+                    if (redirectUrl && redirectUrl !== 'javascript:void(0);') {
+                        window.location.href = redirectUrl;
+                    }
+                }
+            });
+        });
+    </script>
+    
     @stack('scripts')
 
 </body>

@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Admin\MasterData;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Models\Brand;
-use App\Models\ProductCategory;
 use App\Models\Formula;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductVariant;
 use App\Models\Uom;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProductController extends Controller
@@ -22,11 +23,13 @@ class ProductController extends Controller
             
             return DataTables::of($products)
                 ->addIndexColumn()
-                ->addColumn('product_name', function($row) {
+                ->addColumn('product_info', function($row) {
+                    $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
                     return '<a href="javascript:void(0)" class="view-product text-primary" 
                             data-id="'.$row->id.'" title="Lihat Detail">
                             <strong>' . $row->name . '</strong>
-                        </a>';
+                        </a><br>
+                        ' . $sku . '<small class="text-muted"><i class="fa fa-tag"></i> ' . ($row->category->category_name ?? '-') . '</small>';
                 })
                 ->addColumn('brand_info', function($row) {
                     return '
@@ -35,9 +38,6 @@ class ProductController extends Controller
                             <small class="text-muted">' . ($row->brand->customer->nama_customer ?? '-') . '</small>
                         </div>
                     ';
-                })
-                ->addColumn('category_name', function($row) {
-                    return $row->category->category_name ?? '-';
                 })
                 ->addColumn('formulation_info', function($row) {
                     return '
@@ -86,7 +86,7 @@ class ProductController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['product_name', 'brand_info', 'formulation_info', 'variants_display', 'status_badge', 'action'])
+                ->rawColumns(['product_info', 'brand_info', 'formulation_info', 'variants_display', 'status_badge', 'action'])
                 ->make(true);
         }
 
@@ -243,12 +243,19 @@ class ProductController extends Controller
             return response()->json(['results' => []]);
         }
         
+        $receivedFormulaIds = DB::table('t_sample_delivery_item')
+            ->join('t_sample_delivery', 't_sample_delivery_item.delivery_id', '=', 't_sample_delivery.id')
+            ->where('t_sample_delivery.status_delivery', 'received')
+            ->pluck('t_sample_delivery_item.formula_id')
+            ->unique()
+            ->toArray();
+        
         $formulations = Formula::with(['sampleRequest.customer'])
             ->where(function($query) use ($search) {
                 $query->where('formula_no', 'like', "%{$search}%")
                       ->orWhere('product_name', 'like', "%{$search}%");
             })
-            ->whereIn('status', ['completed', 'approved'])
+            ->whereIn('id', $receivedFormulaIds)
             ->limit(20)
             ->get();
 
@@ -341,7 +348,10 @@ class ProductController extends Controller
             'code_cat' => 'required|string|max:255|unique:m_product_category,code_cat'
         ]);
 
-        $category = ProductCategory::create($request->only(['category_name', 'code_cat']));
+        $category = ProductCategory::create([
+            'category_name' => $request->category_name,
+            'code_cat' => strtoupper($request->code_cat)
+        ]);
 
         return response()->json([
             'success' => true,
@@ -354,27 +364,6 @@ class ProductController extends Controller
         ]);
     }
 
-    public function updateCategory(Request $request, $id)
-    {
-        $category = ProductCategory::findOrFail($id);
-        
-        $request->validate([
-            'category_name' => 'required|string|max:255',
-            'code_cat' => 'required|string|max:255|unique:m_product_category,code_cat,' . $id
-        ]);
-
-        $category->update($request->only(['category_name', 'code_cat']));
-
-        return response()->json([
-            'success' => true,
-            'category' => [
-                'id' => $category->id,
-                'text' => $category->category_name,
-                'category_name' => $category->category_name,
-                'code_cat' => $category->code_cat
-            ]
-        ]);
-    }
 
     // Create new Brand
     public function storeBrand(Request $request)
@@ -386,7 +375,12 @@ class ProductController extends Controller
             'haki_number' => 'nullable|string|max:255'
         ]);
 
-        $brand = Brand::create($request->all());
+        $brand = Brand::create([
+            'customer_id' => $request->customer_id,
+            'brand_name' => $request->brand_name,
+            'brand_code' => strtoupper($request->brand_code),
+            'haki_number' => $request->haki_number
+        ]);
 
         return response()->json([
             'success' => true,
@@ -399,30 +393,7 @@ class ProductController extends Controller
         ]);
     }
 
-    // Update Brand
-    public function updateBrand(Request $request, $id)
-    {
-        $brand = Brand::findOrFail($id);
-        
-        $request->validate([
-            'customer_id' => 'required|exists:m_customer,id',
-            'brand_name' => 'required|string|max:255',
-            'brand_code' => 'required|string|max:255|unique:m_brand,brand_code,' . $id,
-            'haki_number' => 'nullable|string|max:255'
-        ]);
-
-        $brand->update($request->all());
-
-        return response()->json([
-            'success' => true,
-            'brand' => [
-                'id' => $brand->id,
-                'text' => $brand->brand_name,
-                'brand_name' => $brand->brand_name,
-                'brand_code' => $brand->brand_code
-            ]
-        ]);
-    }
+   
 
     // Search UoM for Select2
     public function searchUoms(Request $request)
@@ -433,7 +404,6 @@ class ProductController extends Controller
         $query = UoM::query();
         
         if ($id) {
-            // If ID is provided, return specific UoM
             $uom = UoM::find($id);
             if ($uom) {
                 return response()->json([
