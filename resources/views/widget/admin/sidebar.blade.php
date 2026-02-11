@@ -165,21 +165,14 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if(auth()->user()->can('view product categories') || auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures'))
+                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
+                        class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
                         <i class="fa fa-lightbulb-o"></i> <span>R&D</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view product categories')
-                        <li>
-                            <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Kategori Produk
-                            </a>
-                        </li>
-                        @endcan
                         @can('view pending requests')
                         <li>
                             <a class="{{ isActive($page, 'Request Pending') }}" href="{{ route('formulas.pending-requests') }}">
@@ -309,14 +302,21 @@
                 @endif
 
                 <!-- Master Produksi & Logistik -->
-                @if(auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
+                @if(auth()->user()->can('view product categories') || auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Master Kemasan', 'Gudang', 'Mesin Produksi']) }}">
+                        class="waves-effect {{ isActive($page, ['Master Kemasan', 'Gudang', 'Mesin Produksi', 'Kategori Produk']) }}">
                         <i class="fa fa-industry"></i> <span>Master Produksi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view product categories')
+                        <li>
+                            <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kategori Produk
+                            </a>
+                        </li>
+                        @endcan
                         @can('view packaging types')
                         <li>
                             <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-types.index') }}">

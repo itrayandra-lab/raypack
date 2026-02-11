@@ -56,25 +56,21 @@ class SampleAccBpomController extends Controller
                     return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
                 })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
                     
-                    $actions .= '
-                        <a href="' . route('marketing.sample-acc-bpom.show', $row->id) . '" class="btn btn-info btn-xs" title="Detail">
-                            <i class="fa fa-eye"></i>
-                        </a>';
+                    // View action - always available
+                    $actions .= '<li><a href="' . route('marketing.sample-acc-bpom.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     
+                    // Edit action - only for pending or revision_needed status
                     if (($row->status_acc === 'pending' || $row->status_acc === 'revision_needed') && auth()->user()->can('edit sample acc bpom')) {
-                        $actions .= '
-                            <a href="' . route('marketing.sample-acc-bpom.edit', $row->id) . '" class="btn btn-warning btn-xs" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </a>';
+                        $actions .= '<li><a href="' . route('marketing.sample-acc-bpom.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
                     
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit sample acc bpom')) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
-                    }
+                    $actions .= '</ul></div>';
                     
                     return $actions;
                 })

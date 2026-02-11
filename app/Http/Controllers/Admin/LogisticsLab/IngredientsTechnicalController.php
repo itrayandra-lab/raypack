@@ -40,38 +40,27 @@ class IngredientsTechnicalController extends Controller
                     return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
                 })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
                     
-                    $actions .= '
-                        <a href="'.route('ingredients-technical.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
-                            <i class="fa fa-eye"></i>
-                        </a>';
+                    // View action - always available
+                    $actions .= '<li><a href="'.route('ingredients-technical.show', $row->id).'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     
+                    // Edit action
                     if (auth()->user()->can('edit ingredients technical')) {
-                        $actions .= '
-                            <a href="'.route('ingredients-technical.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </a>';
+                        $actions .= '<li><a href="'.route('ingredients-technical.edit', $row->id).'"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
                     
+                    // Delete action
                     if (auth()->user()->can('delete ingredients technical')) {
-                        $actions .= '
-                            <form action="'.route('ingredients-technical.destroy', $row->id).'" method="POST" style="display: inline;">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs delete-ingredient" title="Hapus">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>';
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><a href="#" class="delete-ingredient text-danger" data-id="'.$row->id.'"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
                     
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit ingredients technical') && !auth()->user()->can('delete ingredients technical')) {
-                        $actions = '<a href="'.route('ingredients-technical.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
-                                        <i class="fa fa-eye"></i>
-                                    </a>';
-                    }
+                    $actions .= '</ul></div>';
                     
                     return $actions;
                 })
