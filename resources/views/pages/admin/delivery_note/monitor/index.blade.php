@@ -83,6 +83,15 @@
                                         </a>
                                     </li>
                                     <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="revision">
+                                            <span class="status-icon bg-warning"><i class="fa fa-refresh"></i></span>
+                                            <div class="status-info">
+                                                <span class="status-label">Revisi</span>
+                                                <span class="status-count" id="count-revision">0</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="status-item">
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="cancelled">
                                             <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                                             <div class="status-info">
@@ -182,6 +191,7 @@
 .bg-secondary { background-color: #6c757d; }
 .bg-info { background-color: #3498db; }
 .bg-success { background-color: #27ae60; }
+.bg-warning { background-color: #f39c12; }
 .bg-danger { background-color: #e74c3c; }
 
 .status-info {
@@ -261,6 +271,7 @@ $(document).ready(function() {
                 $('#count-draft').text(data.draft || 0);
                 $('#count-sent').text(data.sent || 0);
                 $('#count-received').text(data.received || 0);
+                $('#count-revision').text(data.revision || 0);
                 $('#count-cancelled').text(data.cancelled || 0);
             })
             .fail(function() {

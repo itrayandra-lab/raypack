@@ -91,6 +91,17 @@
                                         </a>
                                     </li>
                                     <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="revision">
+                                            <span class="status-icon bg-warning">
+                                                <i class="fa fa-refresh"></i>
+                                            </span>
+                                            <div class="status-info">
+                                                <span class="status-label">Revisi</span>
+                                                <span class="status-count">{{ $statusCounts['revision'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="status-item">
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="cancelled">
                                             <span class="status-icon bg-danger">
                                                 <i class="fa fa-times"></i>
@@ -292,6 +303,7 @@ $(document).ready(function() {
                     $('.status-filter[data-status="draft"] .status-count').text(response.statusCounts.draft);
                     $('.status-filter[data-status="sent"] .status-count').text(response.statusCounts.sent);
                     $('.status-filter[data-status="received"] .status-count').text(response.statusCounts.received);
+                    $('.status-filter[data-status="revision"] .status-count').text(response.statusCounts.revision);
                     $('.status-filter[data-status="cancelled"] .status-count').text(response.statusCounts.cancelled);
                 }
             }
@@ -355,6 +367,7 @@ $(document).ready(function() {
             'draft': 'Draft',
             'sent': 'Terkirim',
             'received': 'Diterima',
+            'revision': 'Revisi',
             'cancelled': 'Dibatalkan'
         };
         

@@ -80,6 +80,17 @@
                                         </a>
                                     </li>
                                     <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="revision">
+                                            <span class="status-icon bg-info">
+                                                <i class="fa fa-refresh"></i>
+                                            </span>
+                                            <div class="status-info">
+                                                <span class="status-label">Revisi</span>
+                                                <span class="status-count">{{ $statusCounts['revision'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="status-item">
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="cancelled">
                                             <span class="status-icon bg-danger">
                                                 <i class="fa fa-times"></i>
@@ -266,9 +277,10 @@ $(document).ready(function() {
             .done(function(data) {
                 $('.status-filter[data-status="sent"]').find('.status-count').text(data.sent || 0);
                 $('.status-filter[data-status="received"]').find('.status-count').text(data.received || 0);
+                $('.status-filter[data-status="revision"]').find('.status-count').text(data.revision || 0);
                 $('.status-filter[data-status="cancelled"]').find('.status-count').text(data.cancelled || 0);
                 
-                const total = (data.sent || 0) + (data.received || 0) + (data.cancelled || 0);
+                const total = (data.sent || 0) + (data.received || 0) + (data.revision || 0) + (data.cancelled || 0);
                 $('.status-filter[data-status="all"]').find('.status-count').text(total);
             });
     }

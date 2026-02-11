@@ -58,6 +58,7 @@ class SampleDelivery extends Model
             'draft' => 'Draft',
             'sent' => 'Terkirim',
             'received' => 'Diterima',
+            'revision' => 'Revisi',
             'cancelled' => 'Dibatalkan'
         ];
 
@@ -70,6 +71,7 @@ class SampleDelivery extends Model
             'draft' => 'badge-secondary',
             'sent' => 'badge-info',
             'received' => 'badge-success',
+            'revision' => 'badge-warning',
             'cancelled' => 'badge-danger'
         ];
 

@@ -63,6 +63,7 @@ class MonitorController extends Controller
                         'draft' => ['Draft', 'badge-secondary'],
                         'sent' => ['Terkirim', 'badge-info'],
                         'received' => ['Diterima', 'badge-success'],
+                        'revision' => ['Revisi', 'badge-warning'],
                         'cancelled' => ['Dibatalkan', 'badge-danger']
                     ];
                     $statusInfo = $statusLabels[$row->status_delivery] ?? [$row->status_delivery, 'badge-secondary'];
@@ -118,6 +119,7 @@ class MonitorController extends Controller
             'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
             'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
             'received' => SampleDelivery::where('status_delivery', 'received')->count(),
+            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
             'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
         ];
 

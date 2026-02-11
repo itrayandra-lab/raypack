@@ -24,7 +24,7 @@ class FeedbackController extends Controller
             }
 
             $query = SampleDelivery::with(['customer', 'sender', 'items'])
-                ->whereIn('status_delivery', ['sent', 'received', 'cancelled'])
+                ->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled'])
                 ->select('t_sample_delivery.*')
                 ->orderBy('created_at', 'desc');
 
@@ -59,6 +59,7 @@ class FeedbackController extends Controller
                     $statusLabels = [
                         'sent' => ['Menunggu Konfirmasi', 'badge-warning'],
                         'received' => ['Diterima', 'badge-success'],
+                        'revision' => ['Revisi', 'badge-info'],
                         'cancelled' => ['Ditolak', 'badge-danger']
                     ];
                     $statusInfo = $statusLabels[$row->status_delivery] ?? [$row->status_delivery, 'badge-secondary'];
@@ -101,6 +102,7 @@ class FeedbackController extends Controller
         return [
             'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
             'received' => SampleDelivery::where('status_delivery', 'received')->count(),
+            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
             'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
         ];
     }
@@ -110,7 +112,7 @@ class FeedbackController extends Controller
         $delivery = SampleDelivery::findOrFail($id);
         
         $request->validate([
-            'status' => 'required|in:received,cancelled',
+            'status' => 'required|in:received,revision,cancelled',
             'feedback_notes' => 'nullable|string|max:1000'
         ]);
 

@@ -63,6 +63,7 @@ class DeliveryNoteController extends Controller
                         'draft' => 'Draft',
                         'sent' => 'Terkirim',
                         'received' => 'Diterima',
+                        'revision' => 'Revisi',
                         'cancelled' => 'Dibatalkan'
                     ];
                     
@@ -114,6 +115,7 @@ class DeliveryNoteController extends Controller
             'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
             'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
             'received' => SampleDelivery::where('status_delivery', 'received')->count(),
+            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
             'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
         ];
         $totalCount = SampleDelivery::count();
@@ -612,7 +614,7 @@ class DeliveryNoteController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'status' => 'required|in:sent,received,cancelled'
+            'status' => 'required|in:sent,received,revision,cancelled'
         ]);
 
         $delivery = SampleDelivery::findOrFail($id);
@@ -690,6 +692,7 @@ class DeliveryNoteController extends Controller
             'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
             'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
             'received' => SampleDelivery::where('status_delivery', 'received')->count(),
+            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
             'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
         ];
         $totalCount = SampleDelivery::count();

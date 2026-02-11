@@ -12,7 +12,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Ubah kolom status_delivery dari ENUM dengan 4 nilai menjadi 5 nilai (tambah 'revision')
         DB::statement("ALTER TABLE `t_sample_delivery` MODIFY `status_delivery` ENUM('draft','sent','received','revision','cancelled') NOT NULL DEFAULT 'draft' COMMENT 'Status Pengiriman'");
     }
 
@@ -21,7 +20,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Kembalikan ke ENUM dengan 4 nilai (hapus 'revision')
         DB::statement("ALTER TABLE `t_sample_delivery` MODIFY `status_delivery` ENUM('draft','sent','received','cancelled') NOT NULL DEFAULT 'draft' COMMENT 'Status Pengiriman'");
     }
 };

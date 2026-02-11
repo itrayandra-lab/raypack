@@ -38,6 +38,7 @@
                                                     'draft' => ['Draft', 'badge-secondary'],
                                                     'sent' => ['Terkirim', 'badge-info'],
                                                     'received' => ['Diterima', 'badge-success'],
+                                                    'revision' => ['Revisi', 'badge-warning'],
                                                     'cancelled' => ['Dibatalkan', 'badge-danger']
                                                 ];
                                                 $statusInfo = $statusLabels[$delivery->status_delivery] ?? [$delivery->status_delivery, 'badge-secondary'];
@@ -117,6 +118,35 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Feedback Section (if status has feedback) -->
+                @if(in_array($delivery->status_delivery, ['received', 'revision', 'cancelled']) && ($delivery->feedback_notes || $delivery->feedback_date))
+                <div class="panel panel-{{ $delivery->status_delivery === 'received' ? 'success' : ($delivery->status_delivery === 'revision' ? 'warning' : 'danger') }}">
+                    <div class="panel-heading">
+                        <h4 class="panel-title">
+                            <i class="fa fa-{{ $delivery->status_delivery === 'received' ? 'check-circle' : ($delivery->status_delivery === 'revision' ? 'exclamation-triangle' : 'times-circle') }}"></i> 
+                            {{ $delivery->status_delivery === 'received' ? 'Keterangan Penerimaan' : ($delivery->status_delivery === 'revision' ? 'Keterangan Revisi' : 'Keterangan Pembatalan') }}
+                        </h4>
+                    </div>
+                    <div class="panel-body">
+                        @if($delivery->feedback_notes)
+                        <div class="alert alert-{{ $delivery->status_delivery === 'received' ? 'success' : ($delivery->status_delivery === 'revision' ? 'warning' : 'danger') }}">
+                            <strong><i class="fa fa-info-circle"></i> Catatan:</strong>
+                            <p style="margin-top: 10px; margin-bottom: 0;">{{ $delivery->feedback_notes }}</p>
+                        </div>
+                        @endif
+                        
+                        <div class="text-muted" style="font-size: 12px;">
+                            @if($delivery->feedback_date)
+                            <i class="fa fa-clock-o"></i> Tanggal Feedback: {{ $delivery->feedback_date->format('d F Y H:i') }}
+                            @endif
+                            @if($delivery->feedbackBy)
+                                <br><i class="fa fa-user"></i> Oleh: {{ $delivery->feedbackBy->name }}
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                @endif
 
                 <!-- Sender and Receiver Information -->
                 <div class="panel panel-default">
