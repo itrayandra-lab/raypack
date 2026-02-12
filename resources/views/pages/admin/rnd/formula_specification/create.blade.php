@@ -163,17 +163,17 @@
                                                 <td><input type="text" class="form-control form-control-sm rounded-lg" name="revs_standard" value="{{ old('revs_standard', $existingSpecification ? $existingSpecification->revs_standard : '') }}"></td>
                                                 <td class="pr-4"><input type="text" class="form-control form-control-sm rounded-lg" name="revs_result" value="{{ old('revs_result', $existingSpecification ? $existingSpecification->revs_result : '') }}"></td>
                                             </tr>
-                                            <tr class="border-bottom">
-                                                <td class="font-weight-bold py-3 pl-4">Angel / Range</td>
+                                             <tr class="border-bottom">
+                                                <td class="font-weight-bold py-3 pl-4">Angle / Range</td>
                                                 <td>
                                                     <div class="d-flex gap-2">
-                                                        <input type="text" class="form-control form-control-sm rounded-lg mb-1" name="angle_standard" placeholder="Angel" value="{{ old('angle_standard', $existingSpecification ? $existingSpecification->angle_standard : '') }}">
+                                                        <input type="text" class="form-control form-control-sm rounded-lg mb-1" name="angle_standard" placeholder="Angle" value="{{ old('angle_standard', $existingSpecification ? $existingSpecification->angle_standard : '') }}">
                                                         <input type="text" class="form-control form-control-sm rounded-lg" name="range_standard" placeholder="Range" value="{{ old('range_standard', $existingSpecification ? $existingSpecification->range_standard : '') }}">
                                                     </div>
                                                 </td>
                                                 <td class="pr-4">
                                                     <div class="d-flex gap-2">
-                                                        <input type="text" class="form-control form-control-sm rounded-lg mb-1" name="angle_result" placeholder="Angel" value="{{ old('angle_result', $existingSpecification ? $existingSpecification->angle_result : '') }}">
+                                                        <input type="text" class="form-control form-control-sm rounded-lg mb-1" name="angle_result" placeholder="Angle" value="{{ old('angle_result', $existingSpecification ? $existingSpecification->angle_result : '') }}">
                                                         <input type="text" class="form-control form-control-sm rounded-lg" name="range_result" placeholder="Range" value="{{ old('range_result', $existingSpecification ? $existingSpecification->range_result : '') }}">
                                                     </div>
                                                 </td>
@@ -253,7 +253,34 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    $('.select2-modern').select2({ width: '100%', allowClear: true });
+    $('#formula_id').select2({
+        width: '100%',
+        allowClear: true,
+        placeholder: '-- Pilih No Formulasi --',
+        minimumInputLength: 0,
+        ajax: {
+            url: '{{ route("formula-specifications.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function (params) {
+                return {
+                    q: params.term || ''
+                };
+            },
+            processResults: function (data) {
+                return {
+                    results: data.results
+                };
+            },
+            cache: true
+        }
+    }).on('select2:open', function() {
+        if (!$('#formula_id').val()) {
+            $(this).data('select2').trigger('query', { term: '' });
+        }
+    });
+
+    $('.select2-modern:not(#formula_id)').select2({ width: '100%', allowClear: true });
 
     function loadSpecificationData(formulaId) {
         if (!formulaId) {

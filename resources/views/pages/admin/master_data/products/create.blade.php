@@ -22,25 +22,46 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="formulation_id">Formulasi <span class="text-danger">*</span></label>
-                                        <select class="form-control select2" id="formulation_id" name="formulation_id" required>
-                                            <option value="">-- Pilih Formulasi --</option>
+                                        <label for="status">Status <span class="text-danger">*</span></label>
+                                        <select class="form-control select2-status" id="status" name="status" required>
+                                            @foreach($statuses as $status)
+                                                <option value="{{ $status->name }}" {{ $status->code == 'DRAFT' ? 'selected' : '' }}>
+                                                    {{ $status->name }}
+                                                </option>
+                                            @endforeach
                                         </select>
-                                        <small class="text-muted">Pilih formulasi yang sudah selesai atau disetujui</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="brand_id">Brand <span class="text-danger">*</span></label>
-                                        <select class="form-control select2-brand" id="brand_id" name="brand_id" required disabled>
-                                            <option value="">-- Pilih Formulasi Terlebih Dahulu --</option>
+                                        <label for="formulation_id">No Formulasi</label>
+                                        <select class="form-control select2" id="formulation_id" name="formulation_id">
+                                            <option value="">-- Tanpa Formulasi --</option>
+                                        </select>
+                                        <small class="text-muted">Pilih jika produk ini berdasarkan formulasi yang sudah ada</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="brand_id">Brand</label>
+                                        <select class="form-control select2-brand" id="brand_id" name="brand_id">
+                                            <option value="">-- Pilih Brand --</option>
                                         </select>
                                         <div class="d-flex">
-                                            <small class="text-muted">Brand akan difilter berdasarkan customer dari formulasi | </small>
                                             <a href="javascript:void(0)" id="createBrandBtn" class="text-primary" style="font-size: 12px; display: none;">
                                                 <i class="fa fa-plus-circle"></i> Tambah data baru?
                                             </a>
                                         </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="name">Nama Produk</label>
+                                        <input type="text" class="form-control" id="name" name="name" 
+                                               placeholder="Masukkan nama produk lengkap">
                                     </div>
                                 </div>
                             </div>
@@ -48,8 +69,8 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="category_id">Kategori Produk <span class="text-danger">*</span></label>
-                                        <select class="form-control select2-category" id="category_id" name="category_id" required>
+                                        <label for="category_id">Kategori Produk</label>
+                                        <select class="form-control select2-category" id="category_id" name="category_id">
                                             <option value="">-- Pilih Kategori --</option>
                                         </select>
                                         <div style="margin-top: 5px;">
@@ -68,25 +89,25 @@
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div class="row">
-                                <div class="col-md-8">
+                                <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name">Nama Produk <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="name" name="name" 
-                                               placeholder="Masukkan nama produk lengkap" required>
+                                        <label for="pendaftar_bpom">Pendaftar BPOM</label>
+                                        <select class="form-control select2-pendaftar" id="pendaftar_bpom" name="pendaftar_bpom">
+                                            <option value="">-- Pilih atau Ketik Nama Pendaftar --</option>
+                                            @foreach($companies as $company)
+                                                <option value="{{ $company->nama }}">{{ $company->nama }}</option>
+                                            @endforeach
+                                        </select>
+                                        <small class="text-muted">Pilih atau ketik nama baru</small>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="status">Status <span class="text-danger">*</span></label>
-                                        <select class="form-control" id="status" name="status" required>
-                                            <option value="menunggu" selected>🕐 Menunggu</option>
-                                            <option value="active">✅ Aktif</option>
-                                            <option value="inactive">⏸️ Tidak Aktif</option>
-                                            <option value="discontinued">❌ Dihentikan</option>
-                                        </select>
-                                        <small class="text-info"><i class="fa fa-info-circle"></i> Status default adalah "Menunggu"</small>
+                                        <label for="no_bpom">No BPOM</label>
+                                        <input type="text" class="form-control" id="no_bpom" name="no_bpom" 
+                                               placeholder="Masukkan nomor BPOM">
                                     </div>
                                 </div>
                             </div>
@@ -110,39 +131,39 @@
                                 Tambahkan satu atau lebih varian ukuran untuk produk ini. Setiap varian memiliki netto dan satuan yang berbeda.
                             </div>
                             
-                            <div id="variants-container">
-                                <div class="variant-entry" data-index="0">
-                                    <div class="row">
-                                        <div class="col-md-4">
-                                            <div class="form-group">
-                                                <label>Netto <span class="text-danger">*</span></label>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped" id="variants-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 40%">Netto <span class="text-danger">*</span></th>
+                                            <th style="width: 50%">Satuan <span class="text-danger">*</span></th>
+                                            <th style="width: 10%" class="text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="variants-container">
+                                        <tr class="variant-entry" data-index="0">
+                                            <td>
                                                 <input type="number" step="0.001" class="form-control" 
                                                        name="variants[0][netto]" placeholder="Contoh: 50" required>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label>Satuan <span class="text-danger">*</span></label>
+                                            </td>
+                                            <td>
                                                 <select class="form-control select2-uom" name="variants[0][uom_id]" required>
                                                     <option value="">-- Pilih Satuan --</option>
                                                 </select>
                                                 <div style="margin-top: 5px;">
                                                     <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
-                                                        <i class="fa fa-plus-circle"></i> Tambah data baru?
+                                                        <i class="fa fa-plus-circle"></i> Tambah baru
                                                     </a>
                                                 </div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-2">
-                                            <div class="form-group">
-                                                <label>&nbsp;</label>
-                                                <button type="button" class="btn btn-success btn-sm add-variant-btn form-control">
+                                            </td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-success btn-sm add-variant-btn">
                                                     <i class="fa fa-plus"></i>
                                                 </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -275,11 +296,23 @@
     width: 100% !important;
 }
 
-#status {
+# status {
     background-color: #d9edf7;
     border-color: #bce8f1;
     color: #31708f;
     font-weight: bold;
+}
+
+.form-control, .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple {
+    border-radius: 8px !important;
+}
+
+.input-group-addon {
+    border-radius: 0 8px 8px 0 !important;
+}
+
+.input-group .form-control:first-child, .input-group-addon:first-child {
+    border-radius: 8px 0 0 8px !important;
 }
 
 #status option[value="menunggu"] {
@@ -337,7 +370,7 @@ $(document).ready(function() {
             },
             cache: true
         },
-        minimumInputLength: 2
+        minimumInputLength: 0
     });
     
     $('.select2-category').select2({
@@ -363,8 +396,37 @@ $(document).ready(function() {
     });
     
     $('.select2-brand').select2({
-        placeholder: '-- Pilih Formulasi Terlebih Dahulu --',
-        allowClear: true
+        placeholder: '-- Pilih Brand --',
+        allowClear: true,
+        ajax: {
+            url: "{{ route('products.search-brands-by-customer') }}",
+            dataType: 'json',
+            delay: 250,
+            data: function (params) {
+                return {
+                    q: params.term,
+                    customer_id: currentCustomerId
+                };
+            },
+            processResults: function (data) {
+                return {
+                    results: data.results || []
+                };
+            },
+            cache: true
+        },
+        minimumInputLength: 0
+    });
+    
+    $('.select2-status').select2({
+        placeholder: '-- Pilih Status --',
+        allowClear: false
+    });
+
+    $('.select2-pendaftar').select2({
+        placeholder: '-- Pilih atau Ketik Nama Pendaftar --',
+        allowClear: true,
+        tags: true
     });
     
     $('.select2-uom').select2({
@@ -393,49 +455,18 @@ $(document).ready(function() {
         const data = e.params.data;
         currentCustomerId = data.customer_id;
         
-        if (!$('#name').val()) {
+        if (!$('#name').val() && !$('#name').is(':disabled')) {
             $('#name').val(data.product_name || '');
         }
         
-        if (data.customer_id) {
-            $('#brand_id').prop('disabled', false);
-            $('#createBrandBtn').show();
-            $('.select2-brand').select2({
-                placeholder: '-- Pilih Brand --',
-                allowClear: true,
-                ajax: {
-                    url: "{{ route('products.search-brands-by-customer') }}",
-                    dataType: 'json',
-                    delay: 250,
-                    data: function (params) {
-                        return {
-                            q: params.term,
-                            customer_id: data.customer_id
-                        };
-                    },
-                    processResults: function (data) {
-                        return {
-                            results: data.results || []
-                        };
-                    },
-                    cache: true
-                },
-                minimumInputLength: 0
-            });
-        } else {
-            $('#brand_id').prop('disabled', true);
-            $('#createBrandBtn').hide();
-        }
+        $('#brand_id').val(null).trigger('change');
+        $('#createBrandBtn').toggle(!!currentCustomerId);
     });
     
     $('#formulation_id').on('select2:clear', function (e) {
         currentCustomerId = null;
-        $('#brand_id').prop('disabled', true).val(null).trigger('change');
+        $('#brand_id').val(null).trigger('change');
         $('#createBrandBtn').hide();
-        $('.select2-brand').select2({
-            placeholder: '-- Pilih Formulasi Terlebih Dahulu --',
-            allowClear: true
-        });
     });
     
     $('#createCategoryBtn').on('click', function() {
@@ -564,38 +595,27 @@ $(document).ready(function() {
     
     $(document).on('click', '.add-variant-btn', function() {
         const newVariant = `
-            <div class="variant-entry" data-index="${variantIndex}">
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label>Netto <span class="text-danger">*</span></label>
-                            <input type="number" step="0.001" class="form-control" 
-                                   name="variants[${variantIndex}][netto]" placeholder="Contoh: 50" required>
-                        </div>
+            <tr class="variant-entry" data-index="${variantIndex}">
+                <td>
+                    <input type="number" step="0.001" class="form-control" 
+                           name="variants[${variantIndex}][netto]" placeholder="Contoh: 50" required>
+                </td>
+                <td>
+                    <select class="form-control select2-uom" name="variants[${variantIndex}][uom_id]" required>
+                        <option value="">-- Pilih Satuan --</option>
+                    </select>
+                    <div style="margin-top: 5px;">
+                        <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
+                            <i class="fa fa-plus-circle"></i> Tambah baru
+                        </a>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Satuan <span class="text-danger">*</span></label>
-                            <select class="form-control select2-uom" name="variants[${variantIndex}][uom_id]" required>
-                                <option value="">-- Pilih Satuan --</option>
-                            </select>
-                            <div style="margin-top: 5px;">
-                                <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
-                                    <i class="fa fa-plus-circle"></i> Tambah data baru?
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <button type="button" class="btn btn-danger btn-sm remove-variant-btn form-control">
-                                <i class="fa fa-minus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-danger btn-sm remove-variant-btn">
+                        <i class="fa fa-minus"></i>
+                    </button>
+                </td>
+            </tr>
         `;
         
         $('#variants-container').append(newVariant);
@@ -634,7 +654,6 @@ $(document).ready(function() {
         let errorMessage = '';
         
         const requiredFields = [
-            { field: '#formulation_id', message: 'Formulasi harus dipilih' },
             { field: '#brand_id', message: 'Brand harus dipilih' },
             { field: '#category_id', message: 'Kategori harus dipilih' },
             { field: '#name', message: 'Nama produk harus diisi' },
@@ -642,10 +661,11 @@ $(document).ready(function() {
         ];
         
         for (let item of requiredFields) {
-            if (!$(item.field).val()) {
+            const $field = $(item.field);
+            if ($field.length && !$field.is(':disabled') && !$field.val()) {
                 isValid = false;
                 errorMessage = item.message;
-                $(item.field).focus();
+                $field.focus();
                 break;
             }
         }
@@ -677,6 +697,58 @@ $(document).ready(function() {
                 text: errorMessage
             });
         }
+    });
+    function handleStatusChange() {
+        const status = $('#status').val();
+        const isSelesai = status === 'Selesai BPOM';
+        
+        // Reset requirements and stars first
+        $('label span.text-danger').remove();
+        $('#status').parent().find('label').append(' <span class="text-danger">*</span>');
+        
+        if (!isSelesai) {
+            // Draft / Proses BPOM
+            $('#formulation_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#brand_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#category_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#pendaftar_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            
+            $('#name').prop('disabled', true).val('').attr('required', false);
+            $('#no_bpom').attr('required', false);
+        } else {
+            // Selesai BPOM
+            $('#brand_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#category_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            
+            $('#formulation_id').attr('required', false);
+            $('#no_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#name').prop('disabled', false).attr('readonly', false).attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+        }
+    }
+
+    $('#status').on('change', handleStatusChange);
+    handleStatusChange();
+
+    function toProperCase(str) {
+        return str.replace(/\w\S*/g, function(txt) {
+            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+        });
+    }
+
+    $('#name').on('input', function() {
+        $(this).val(toProperCase($(this).val()));
+    });
+
+    $('#pendaftar_bpom').on('input', function() {
+        $(this).val($(this).val().toUpperCase());
+    });
+
+    $('#brand_name').on('input', function() {
+        $(this).val(toProperCase($(this).val()));
+    });
+
+    $('#brand_code').on('input', function() {
+        $(this).val($(this).val().toUpperCase());
     });
 });
 </script>

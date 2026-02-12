@@ -189,7 +189,7 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td class="bg-light"><strong>Angel</strong></td>
+                                            <td class="bg-light"><strong>Angle</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="angle_standard" id="angle_standard" placeholder="Contoh: 18.6 - 18.7 %" value="{{ old('angle_standard', $specification->angle_standard) }}">
                                             </td>
@@ -227,7 +227,7 @@
                                 <label for="status">Status Pengerjaan</label>
                                 <select class="form-control" id="status" name="status">
                                     @foreach($statusOptions as $data)
-                                    <option value="{{ $data->code }}" {{ old('status', $specification->status) == $data->code ? 'selected' : '' }}>{{ $data->code }}</option>
+                                    <option value="{{ $data->code }}" {{ old('status', $specification->status) == $data->code ? 'selected' : '' }}>{{ $data->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -283,6 +283,33 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+    $('#formula_id').select2({
+        width: '100%',
+        allowClear: true,
+        placeholder: '-- Pilih No Formulasi --',
+        minimumInputLength: 0,
+        ajax: {
+            url: '{{ route("formula-specifications.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function (params) {
+                return {
+                    q: params.term || ''
+                };
+            },
+            processResults: function (data) {
+                return {
+                    results: data.results
+                };
+            },
+            cache: true
+        }
+    }).on('select2:open', function() {
+        if (!$('#formula_id').val()) {
+            $(this).data('select2').trigger('query', { term: '' });
+        }
+    });
+
     $('.select2').select2({
         placeholder: "-- Pilih Kemasan --",
         allowClear: true,

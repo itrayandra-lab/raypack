@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\MasterData;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\Company;
 use App\Models\Formula;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -11,6 +12,7 @@ use App\Models\ProductVariant;
 use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProductController extends Controller
@@ -20,73 +22,93 @@ class ProductController extends Controller
         if ($request->ajax()) {
             $products = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])
                 ->select('m_products.*');
-            
+
             return DataTables::of($products)
                 ->addIndexColumn()
-                ->addColumn('product_info', function($row) {
-                    $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
-                    return '<a href="javascript:void(0)" class="view-product text-primary" 
-                            data-id="'.$row->id.'" title="Lihat Detail">
-                            <strong>' . $row->name . '</strong>
-                        </a><br>
-                        ' . $sku . '<small class="text-muted"><i class="fa fa-tag"></i> ' . ($row->category->category_name ?? '-') . '</small>';
-                })
-                ->addColumn('brand_info', function($row) {
-                    return '
+                ->addColumn('product_info', function ($row) {
+                $displayName = $row->name ?: '-';
+                if (in_array($row->status, ['Draft', 'Proses BPOM']) && $row->formulation) {
+                    $displayName = $row->formulation->product_name;
+                }
+
+                $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
+                return '<a href="javascript:void(0)" class="view-product text-primary" 
+                                data-id="' . $row->id . '" title="Lihat Detail">
+                                <strong>' . $displayName . '</strong>
+                            </a><br>
+                            ' . $sku . '<small class="text-muted"><i class="fa fa-tag"></i> ' . ($row->category->category_name ?? '-') . '</small>';
+            })
+                ->addColumn('brand_info', function ($row) {
+                if (!$row->brand)
+                    return '-';
+                return '
                         <div>
                             <strong>' . $row->brand->brand_name . '</strong><br>
                             <small class="text-muted">' . ($row->brand->customer->nama_customer ?? '-') . '</small>
                         </div>
                     ';
-                })
-                ->addColumn('formulation_info', function($row) {
-                    return '
+            })
+                ->addColumn('formulation_info', function ($row) {
+                if (!$row->formulation)
+                    return '-';
+                return '
                         <div>
                             <strong>' . $row->formulation->formula_no . '</strong><br>
                             <small class="text-muted">' . $row->formulation->product_name . '</small>
                         </div>
                     ';
-                })
-                ->addColumn('variants_display', function($row) {
-                    if ($row->variants->count() > 0) {
-                        $variants = $row->variants->take(3)->map(function($variant) {
-                            return '<span class="badge badge-info">' . $variant->display_name . '</span>';
-                        })->implode(' ');
-                        
-                        if ($row->variants->count() > 3) {
-                            $variants .= ' <span class="badge badge-secondary">+' . ($row->variants->count() - 3) . '</span>';
+            })
+                ->addColumn('bpom_info', function ($row) {
+                $no_bpom = $row->no_bpom ?: '-';
+                $pendaftar = $row->pendaftar_bpom ?: '-';
+                return '
+                        <div>
+                            <strong>' . $no_bpom . '</strong><br>
+                            <small class="text-muted">' . $pendaftar . '</small>
+                        </div>
+                    ';
+            })
+                ->addColumn('variants_display', function ($row) {
+                if ($row->variants->count() > 0) {
+                    $variants = $row->variants->take(3)->map(function ($variant) {
+                                return '<span class="badge badge-info">' . $variant->display_name . '</span>';
+                            }
+                            )->implode(' ');
+
+                            if ($row->variants->count() > 3) {
+                                $variants .= ' <span class="badge badge-secondary">+' . ($row->variants->count() - 3) . '</span>';
+                            }
+
+                            return $variants;
                         }
-                        
-                        return $variants;
-                    }
-                    return '<span class="text-muted">Belum ada varian</span>';
-                })
-                ->addColumn('status_badge', function($row) {
-                    return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
-                })
-                ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
-                    
-                    $actions .= '
+                        return '<span class="text-muted">Belum ada varian</span>';
+                    })
+                ->addColumn('status_badge', function ($row) {
+                return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
+            })
+                ->addColumn('action', function ($row) {
+                $actions = '<div class="btn-group">';
+
+                $actions .= '
                         <button class="btn btn-warning btn-xs edit-product" 
-                            data-id="'.$row->id.'" title="Edit">
+                            data-id="' . $row->id . '" title="Edit">
                             <i class="fa fa-edit"></i>
                         </button>';
-                    
-                    $actions .= '
-                        <form action="'.route('products.destroy', $row->id).'" method="POST" style="display: inline;">
-                            '.csrf_field().'
-                            '.method_field('DELETE').'
+
+                $actions .= '
+                        <form action="' . route('products.destroy', $row->id) . '" method="POST" style="display: inline;">
+                            ' . csrf_field() . '
+                            ' . method_field('DELETE') . '
                             <button type="submit" class="btn btn-danger btn-xs delete-product" title="Hapus">
                                 <i class="fa fa-trash"></i>
                             </button>
                         </form>';
-                    
-                    $actions .= '</div>';
-                    
-                    return $actions;
-                })
-                ->rawColumns(['product_info', 'brand_info', 'formulation_info', 'variants_display', 'status_badge', 'action'])
+
+                $actions .= '</div>';
+
+                return $actions;
+            })
+                ->rawColumns(['product_info', 'brand_info', 'formulation_info', 'bpom_info', 'variants_display', 'status_badge', 'action'])
                 ->make(true);
         }
 
@@ -97,12 +119,47 @@ class ProductController extends Controller
     public function create()
     {
         $page = 'Tambah Produk';
-        $brands = Brand::with('customer')->get();
+
+        $user = auth()->user();
+        $companyId = $user->employee->company_id ?? null;
+
+        $brands = Brand::with('customer')
+            ->when($companyId, function ($query) use ($companyId) {
+            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+                );
+            })
+            ->get();
         $categories = ProductCategory::all();
-        $formulations = Formula::whereIn('status', ['completed', 'approved'])->get();
+
+        $receivedFormulaIds = DB::table('t_sample_delivery_item')
+            ->where('status_item', 'received')
+            ->pluck('formula_id')
+            ->unique()
+            ->toArray();
+
+        $formulations = Formula::whereIn('id', $receivedFormulaIds)
+            ->when($companyId, function ($query) use ($companyId) {
+            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+                );
+            })
+            ->get();
         $uoms = Uom::all();
-        
-        return view('pages.admin.master_data.products.create', compact('page', 'brands', 'categories', 'formulations', 'uoms'));
+
+        // Get statuses from attribute group STS_PPRODUCT
+        $statuses = \Illuminate\Support\Facades\DB::table('m_attribute')
+            ->join('m_attribute_group', 'm_attribute.group_id', '=', 'm_attribute_group.id')
+            ->where('m_attribute_group.name', 'STS_PPRODUCT')
+            ->where('m_attribute.is_active', true)
+            ->select('m_attribute.name', 'm_attribute.code')
+            ->get();
+
+        $companies = Company::all();
+
+        return view('pages.admin.master_data.products.create', compact('page', 'brands', 'categories', 'formulations', 'uoms', 'statuses', 'companies'));
     }
 
     public function store(Request $request)
@@ -110,19 +167,47 @@ class ProductController extends Controller
         $request->validate([
             'brand_id' => 'required|exists:m_brand,id',
             'category_id' => 'required|exists:m_product_category,id',
-            'formulation_id' => 'required|exists:t_formula,id',
+            'formulation_id' => [
+                Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
+                'nullable',
+                'exists:t_formula,id'
+            ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code',
-            'name' => 'required|string|max:255',
+            'name' => [
+                Rule::requiredIf($request->status === 'Selesai BPOM'),
+                'nullable',
+                'string',
+                'max:255'
+            ],
             'description' => 'nullable|string',
-            'status' => 'required|in:active,inactive,discontinued,menunggu',
+            'pendaftar_bpom' => [
+                Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
+                'nullable',
+                'string',
+                'max:255'
+            ],
+            'no_bpom' => [
+                Rule::requiredIf($request->status === 'Selesai BPOM'),
+                'nullable',
+                'string',
+                'max:255'
+            ],
+            'status' => 'required|string|max:255',
             'variants' => 'required|array|min:1',
             'variants.*.netto' => 'required|numeric|min:0',
             'variants.*.uom_id' => 'required|exists:m_uom,id'
         ]);
 
-        $product = Product::create($request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'status'
-        ]));
+        $data = $request->only([
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'status'
+        ]);
+
+        $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
+        if (!empty($request->pendaftar_bpom)) {
+            $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
+        }
+
+        $product = Product::create($data);
 
         foreach ($request->variants as $variantData) {
             if (!empty($variantData['netto']) && !empty($variantData['uom_id'])) {
@@ -140,13 +225,15 @@ class ProductController extends Controller
     public function show($id)
     {
         $product = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])->findOrFail($id);
-        
+
         return response()->json([
             'product' => [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku_code' => $product->sku_code,
                 'description' => $product->description,
+                'pendaftar_bpom' => $product->pendaftar_bpom,
+                'no_bpom' => $product->no_bpom,
                 'status' => $product->status,
                 'status_label' => $product->status_label,
                 'status_color' => $product->status_color,
@@ -163,19 +250,19 @@ class ProductController extends Controller
                 'code' => $product->category->code_cat
             ],
             'formulation_info' => [
-                'formula_no' => $product->formulation->formula_no,
-                'product_name' => $product->formulation->product_name,
-                'status' => $product->formulation->status
+                'formula_no' => $product->formulation->formula_no ?? '-',
+                'product_name' => $product->formulation->product_name ?? '-',
+                'status' => $product->formulation->status ?? '-'
             ],
-            'variants' => $product->variants->map(function($variant) {
-                return [
+            'variants' => $product->variants->map(function ($variant) {
+            return [
                     'id' => $variant->id,
                     'netto' => $variant->formatted_netto,
                     'uom_name' => $variant->uom->name,
                     'uom_symbol' => $variant->uom->symbol,
                     'display_name' => $variant->display_name
                 ];
-            })
+        })
         ]);
     }
 
@@ -183,37 +270,100 @@ class ProductController extends Controller
     {
         $product = Product::with('variants')->findOrFail($id);
         $page = 'Edit Produk';
-        $brands = Brand::with('customer')->get();
+
+        $user = auth()->user();
+        $companyId = $user->employee->company_id ?? null;
+
+        $brands = Brand::with('customer')
+            ->when($companyId, function ($query) use ($companyId) {
+            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+                );
+            })
+            ->get();
         $categories = ProductCategory::all();
-        $formulations = Formula::whereIn('status', ['completed', 'approved'])->get();
+
+        $receivedFormulaIds = DB::table('t_sample_delivery_item')
+            ->where('status_item', 'received')
+            ->pluck('formula_id')
+            ->unique()
+            ->toArray();
+
+        $formulations = Formula::whereIn('id', $receivedFormulaIds)
+            ->when($companyId, function ($query) use ($companyId) {
+            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+                );
+            })
+            ->get();
         $uoms = Uom::all();
-        
-        return view('pages.admin.master_data.products.edit', compact('page', 'product', 'brands', 'categories', 'formulations', 'uoms'));
+
+        // Get statuses from attribute group STS_PPRODUCT
+        $statuses = \Illuminate\Support\Facades\DB::table('m_attribute')
+            ->join('m_attribute_group', 'm_attribute.group_id', '=', 'm_attribute_group.id')
+            ->where('m_attribute_group.name', 'STS_PPRODUCT')
+            ->where('m_attribute.is_active', true)
+            ->select('m_attribute.name', 'm_attribute.code')
+            ->get();
+
+        $companies = Company::all();
+
+        return view('pages.admin.master_data.products.edit', compact('page', 'product', 'brands', 'categories', 'formulations', 'uoms', 'statuses', 'companies'));
     }
 
     public function update(Request $request, $id)
     {
         $product = Product::findOrFail($id);
-        
+
         $request->validate([
             'brand_id' => 'required|exists:m_brand,id',
             'category_id' => 'required|exists:m_product_category,id',
-            'formulation_id' => 'required|exists:t_formula,id',
+            'formulation_id' => [
+                Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
+                'nullable',
+                'exists:t_formula,id'
+            ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code,' . $id,
-            'name' => 'required|string|max:255',
+            'name' => [
+                Rule::requiredIf($request->status === 'Selesai BPOM'),
+                'nullable',
+                'string',
+                'max:255'
+            ],
             'description' => 'nullable|string',
-            'status' => 'required|in:active,inactive,discontinued,menunggu',
+            'pendaftar_bpom' => [
+                Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
+                'nullable',
+                'string',
+                'max:255'
+            ],
+            'no_bpom' => [
+                Rule::requiredIf($request->status === 'Selesai BPOM'),
+                'nullable',
+                'string',
+                'max:255'
+            ],
+            'status' => 'required|string|max:255',
             'variants' => 'required|array|min:1',
             'variants.*.netto' => 'required|numeric|min:0',
             'variants.*.uom_id' => 'required|exists:m_uom,id'
         ]);
 
-        $product->update($request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'status'
-        ]));
+        $data = $request->only([
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'status'
+        ]);
+
+        $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
+        if (!empty($request->pendaftar_bpom)) {
+            $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
+        }
+
+        $product->update($data);
 
         $product->variants()->delete();
-        
+
         foreach ($request->variants as $variantData) {
             if (!empty($variantData['netto']) && !empty($variantData['uom_id'])) {
                 ProductVariant::create([
@@ -238,24 +388,28 @@ class ProductController extends Controller
     public function searchFormulations(Request $request)
     {
         $search = $request->get('q', '');
-        
-        if (strlen($search) < 2) {
-            return response()->json(['results' => []]);
-        }
-        
+
         $receivedFormulaIds = DB::table('t_sample_delivery_item')
-            ->join('t_sample_delivery', 't_sample_delivery_item.delivery_id', '=', 't_sample_delivery.id')
-            ->where('t_sample_delivery.status_delivery', 'received')
-            ->pluck('t_sample_delivery_item.formula_id')
+            ->where('status_item', 'received')
+            ->pluck('formula_id')
             ->unique()
             ->toArray();
-        
-        $formulations = Formula::with(['sampleRequest.customer'])
-            ->where(function($query) use ($search) {
-                $query->where('formula_no', 'like', "%{$search}%")
-                      ->orWhere('product_name', 'like', "%{$search}%");
-            })
+
+        $user = auth()->user();
+        $companyId = $user->employee->company_id ?? null;
+
+        $formulations = Formula::query()->with(['customer', 'sampleRequest.customer'])
+            ->where(function ($query) use ($search) {
+            $query->where('formula_no', 'like', "%{$search}%")
+                ->orWhere('product_name', 'like', "%{$search}%");
+        })
             ->whereIn('id', $receivedFormulaIds)
+            ->when($companyId, function ($query) use ($companyId) {
+            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                    $q->where('company_id', $companyId);
+                }
+                );
+            })
             ->limit(20)
             ->get();
 
@@ -263,15 +417,16 @@ class ProductController extends Controller
         foreach ($formulations as $formula) {
             $customerId = null;
             $customerName = '-';
-            
+
             if ($formula->sampleRequest && $formula->sampleRequest->customer) {
                 $customerId = $formula->sampleRequest->customer->id;
                 $customerName = $formula->sampleRequest->customer->nama_customer;
-            } elseif ($formula->customer) {
+            }
+            elseif ($formula->customer) {
                 $customerId = $formula->customer->id;
                 $customerName = $formula->customer->nama_customer;
             }
-            
+
             $results[] = [
                 'id' => $formula->id,
                 'text' => $formula->formula_no . ' - ' . ($formula->product_name ?? 'No Name'),
@@ -281,7 +436,6 @@ class ProductController extends Controller
                 'customer_id' => $customerId
             ];
         }
-        
         return response()->json(['results' => $results]);
     }
 
@@ -289,17 +443,27 @@ class ProductController extends Controller
     {
         $customerId = $request->get('customer_id');
         $search = $request->get('q', '');
-        
-        if (!$customerId) {
-            return response()->json(['results' => []]);
+
+        $user = auth()->user();
+        $companyId = $user->employee->company_id ?? null;
+
+        $query = Brand::query()->with('customer');
+
+        if ($customerId && $customerId !== 'null') {
+            $query->where('customer_id', $customerId);
         }
-        
-        $query = Brand::where('customer_id', $customerId);
-        
+
+        $query->when($companyId, function ($q) use ($companyId) {
+            return $q->whereHas('customer.salesPic.employee', function ($sub) use ($companyId) {
+                    $sub->where('company_id', $companyId);
+                }
+                );
+            });
+
         if ($search) {
             $query->where('brand_name', 'like', "%{$search}%");
         }
-        
+
         $brands = $query->limit(20)->get();
 
         $results = [];
@@ -308,24 +472,25 @@ class ProductController extends Controller
                 'id' => $brand->id,
                 'text' => $brand->brand_name,
                 'brand_name' => $brand->brand_name,
-                'brand_code' => $brand->brand_code
+                'brand_code' => $brand->brand_code,
+                'customer_id' => $brand->customer_id
             ];
         }
-        
+
         return response()->json(['results' => $results]);
     }
 
     public function searchCategories(Request $request)
     {
         $search = $request->get('q', '');
-        
+
         $query = ProductCategory::query();
-        
+
         if ($search) {
             $query->where('category_name', 'like', "%{$search}%")
-                  ->orWhere('code_cat', 'like', "%{$search}%");
+                ->orWhere('code_cat', 'like', "%{$search}%");
         }
-        
+
         $categories = $query->limit(20)->get();
 
         $results = [];
@@ -337,7 +502,7 @@ class ProductController extends Controller
                 'code_cat' => $category->code_cat
             ];
         }
-        
+
         return response()->json(['results' => $results]);
     }
 
@@ -377,7 +542,7 @@ class ProductController extends Controller
 
         $brand = Brand::create([
             'customer_id' => $request->customer_id,
-            'brand_name' => $request->brand_name,
+            'brand_name' => ucwords(strtolower($request->brand_name)),
             'brand_code' => strtoupper($request->brand_code),
             'haki_number' => $request->haki_number
         ]);
@@ -393,36 +558,36 @@ class ProductController extends Controller
         ]);
     }
 
-   
+
 
     // Search UoM for Select2
     public function searchUoms(Request $request)
     {
         $search = $request->get('q', '');
         $id = $request->get('id');
-        
+
         $query = UoM::query();
-        
+
         if ($id) {
             $uom = UoM::find($id);
             if ($uom) {
                 return response()->json([
                     'results' => [[
-                        'id' => $uom->id,
-                        'text' => $uom->name . ' (' . $uom->symbol . ')',
-                        'name' => $uom->name,
-                        'symbol' => $uom->symbol
-                    ]]
+                            'id' => $uom->id,
+                            'text' => $uom->name . ' (' . $uom->symbol . ')',
+                            'name' => $uom->name,
+                            'symbol' => $uom->symbol
+                        ]]
                 ]);
             }
             return response()->json(['results' => []]);
         }
-        
+
         if ($search) {
             $query->where('name', 'like', "%{$search}%")
-                  ->orWhere('symbol', 'like', "%{$search}%");
+                ->orWhere('symbol', 'like', "%{$search}%");
         }
-        
+
         $uoms = $query->limit(20)->get();
 
         $results = [];
@@ -434,7 +599,7 @@ class ProductController extends Controller
                 'symbol' => $uom->symbol
             ];
         }
-        
+
         return response()->json(['results' => $results]);
     }
 

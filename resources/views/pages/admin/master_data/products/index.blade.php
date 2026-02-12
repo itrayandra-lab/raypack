@@ -36,7 +36,8 @@
                             <th width="25%">Produk & Kategori</th>
                             <th width="20%">Brand & Customer</th>
                             <th width="20%">Formulasi</th>
-                            <th width="15%">Varian Ukuran</th>
+                            <th width="15%">BPOM Info</th>
+                            <th width="10%">Varian Ukuran</th>
                             <th width="8%">Status</th>
                             <th width="7%">Aksi</th>
                         </tr>
@@ -88,6 +89,7 @@ $(document).ready(function() {
             { data: 'product_info', name: 'name' },
             { data: 'brand_info', name: 'brand.brand_name' },
             { data: 'formulation_info', name: 'formulation.formula_no' },
+            { data: 'bpom_info', name: 'no_bpom' },
             { data: 'variants_display', name: 'variants_display', orderable: false, searchable: false },
             { data: 'status_badge', name: 'status', orderable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false }
@@ -109,6 +111,8 @@ $(document).ready(function() {
                                 <tr><td><strong>SKU Code</strong></td><td>${response.product.sku_code || '-'}</td></tr>
                                 <tr><td><strong>Nama Produk</strong></td><td>${response.product.name}</td></tr>
                                 <tr><td><strong>Status</strong></td><td><span class="badge ${response.product.status_color}">${response.product.status_label}</span></td></tr>
+                                <tr><td><strong>Pendaftar BPOM</strong></td><td>${response.product.pendaftar_bpom || '-'}</td></tr>
+                                <tr><td><strong>No BPOM</strong></td><td>${response.product.no_bpom || '-'}</td></tr>
                                 <tr><td><strong>Deskripsi</strong></td><td>${response.product.description || '-'}</td></tr>
                                 <tr><td><strong>Dibuat</strong></td><td>${response.product.created_at}</td></tr>
                                 <tr><td><strong>Diupdate</strong></td><td>${response.product.updated_at}</td></tr>

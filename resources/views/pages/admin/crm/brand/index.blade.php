@@ -246,6 +246,22 @@
 @endcan
 @endsection
 
+@push('styles')
+<style>
+    .form-control, .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple {
+        border-radius: 8px !important;
+    }
+
+    .modal-content {
+        border-radius: 12px !important;
+    }
+    
+    .btn-group .dropdown-toggle {
+        border-radius: 4px;
+    }
+</style>
+@endpush
+
 @push('scripts')
 <script>
 $(document).ready(function() {
@@ -398,7 +414,7 @@ $(document).ready(function() {
     @endcan
 
     @can('delete brands')
-    $(document).on('click', '.delete-brand', function(e) {
+    $(document).on('click', '.delete-brand-btn', function(e) {
         e.preventDefault();
         const form = $(this).closest('form');
         
@@ -507,6 +523,19 @@ $(document).ready(function() {
         });
     });
     @endcan
+    function toProperCase(str) {
+        return str.replace(/\w\S*/g, function(txt) {
+            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+        });
+    }
+
+    $('input[name="brand_name"], #edit_brand_name').on('input', function() {
+        $(this).val(toProperCase($(this).val()));
+    });
+
+    $('input[name="brand_code"], #edit_brand_code').on('input', function() {
+        $(this).val($(this).val().toUpperCase());
+    });
 });
 </script>
 @endpush

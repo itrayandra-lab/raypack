@@ -219,13 +219,13 @@ class FormulaSpecificationController extends Controller
         $page = 'Buat Spesifikasi Formulasi';
 
         if ($request->has('formula_id')) {
-            $selectedFormula = Formula::where('status', 'release')->findOrFail($request->formula_id);
+            $selectedFormula = Formula::with(['customer'])->where('status', 'release')->findOrFail($request->formula_id);
             $formulas = collect([$selectedFormula]);
-
             $existingSpecification = FormulaSpecification::where('formula_id', $request->formula_id)->first();
         }
         else {
-            $formulas = Formula::with(['customer'])->where('status', 'release')->get();
+            // Optimasi: Jangan load semua formula, biarkan AJAX Select2 yang handle
+            $formulas = collect();
             $existingSpecification = null;
         }
 
@@ -338,8 +338,8 @@ class FormulaSpecificationController extends Controller
     {
         abort_unless(auth()->user()->can('edit formula specifications'), 403);
 
-        $specification = FormulaSpecification::findOrFail($id);
-        $formulas = Formula::with(['customer'])->where('status', 'release')->get();
+        $specification = FormulaSpecification::with(['formula.customer'])->findOrFail($id);
+        $formulas = collect([$specification->formula]);
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
         $operators = Employee::whereHas('division', function ($q) {
@@ -453,6 +453,36 @@ class FormulaSpecificationController extends Controller
             'message' => 'No specification found for this formula',
             'formula' => $formula
         ]);
+    }
+
+    public function searchFormulas(Request $request)
+    {
+        abort_unless(auth()->user()->can('view formula specifications'), 403);
+
+        $search = $request->get('q');
+
+        $formulas = Formula::with(['customer'])
+            ->where('status', 'release')
+            ->where(function ($q) use ($search) {
+            $q->where('formula_no', 'like', "%$search%")
+                ->orWhere('product_name', 'like', "%$search%")
+                ->orWhereHas('customer', function ($query) use ($search) {
+                $query->where('nama_customer', 'like', "%$search%");
+            }
+            );
+        })
+            ->limit(20)
+            ->get();
+
+        $results = $formulas->map(function ($formula) {
+            $customerName = $formula->customer ? $formula->customer->nama_customer : '-';
+            return [
+            'id' => $formula->id,
+            'text' => $formula->formula_no . ' (' . $customerName . ' - ' . $formula->product_name . ')'
+            ];
+        });
+
+        return response()->json(['results' => $results]);
     }
 
     public function destroy($id)

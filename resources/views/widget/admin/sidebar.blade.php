@@ -350,6 +350,22 @@
                 </li>
                 @endif
 
+                <!-- Finance -->
+                 <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Purchase Order']) }}">
+                        <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Purchase Order') }}" href="{{ route('purchase-orders.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchase Order
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
                 <li class="has_sub">

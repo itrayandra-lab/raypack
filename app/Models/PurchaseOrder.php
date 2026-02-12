@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\MasterData\Attribute;
+use App\Models\Supplier;
+use App\Models\Company;
+use App\Models\Brand;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PurchaseOrder extends Model
+{
+    use HasFactory;
+
+    protected $table = 't_purchase_orders';
+
+    protected $fillable = [
+        'po_number',
+        'po_date',
+        'customer_id',
+        'po_source',
+        'brand_id',
+        'supplier_id',
+        'po_category',
+        'status',
+        'subtotal',
+        'tax_status',
+        'tax',
+        'grand_total',
+        'created_by'
+    ];
+
+    protected $casts = [
+        'po_date' => 'date',
+        'subtotal' => 'decimal:2',
+        'tax' => 'decimal:2',
+        'grand_total' => 'decimal:2',
+        'tax_status' => 'boolean'
+    ];
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function source()
+    {
+        return $this->belongsTo(Company::class , 'po_source');
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class , 'brand_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class , 'supplier_id');
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(Attribute::class , 'po_category');
+    }
+
+    public function statusAttribute()
+    {
+        return $this->belongsTo(Attribute::class , 'status');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(PurchaseOrderItem::class , 'purchase_orders_id');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class , 'created_by');
+    }
+}

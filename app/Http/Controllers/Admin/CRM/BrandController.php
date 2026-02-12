@@ -29,74 +29,86 @@ class BrandController extends Controller
             if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
                 // Super Admin/IT Raycorp dapat filter manual berdasarkan company_id
                 if ($request->has('company_id') && $request->company_id) {
-                    $query->whereHas('customer.salesPic.employee', function($q) use ($request) {
+                    $query->whereHas('customer.salesPic.employee', function ($q) use ($request) {
                         $q->where('company_id', $request->company_id);
                     });
                 }
-            } else {
+            }
+            else {
                 // User biasa hanya melihat data dari company mereka
                 if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
                     $userCompanyId = $user->employee->company_id;
-                    $query->whereHas('customer.salesPic.employee', function($q) use ($userCompanyId) {
+                    $query->whereHas('customer.salesPic.employee', function ($q) use ($userCompanyId) {
                         $q->where('company_id', $userCompanyId);
                     });
                 }
             }
 
             $brands = $query->get();
-            
+
             return DataTables::of($brands)
                 ->addIndexColumn()
-                ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
-                    
-                    if (auth()->user()->can('edit brands')) {
-                        $actions .= '
-                            <button class="btn btn-warning btn-xs edit-brand" 
-                                data-id="'.$row->id.'" 
-                                data-customer_id="'.$row->customer_id.'" 
-                                data-brand_name="'.$row->brand_name.'" 
-                                data-brand_code="'.$row->brand_code.'" 
-                                data-haki_number="'.$row->haki_number.'">
-                                <i class="fa fa-edit"></i>
-                            </button>';
-                    }
-                    
-                    if (auth()->user()->can('delete brands')) {
-                        $actions .= '
-                            <form action="'.route('brands.destroy', $row->id).'" method="POST" style="display: inline;">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs delete-brand">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>';
-                    }
-                    
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit brands') && !auth()->user()->can('delete brands')) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
-                    }
-                    
-                    return $actions;
-                })
-                ->editColumn('customer_id', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
-                })
+                ->addColumn('action', function ($row) {
+                $actions = '
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-default btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                Aksi <span class="caret"></span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-right">';
+
+                if (auth()->user()->can('edit brands')) {
+                    $actions .= '
+                                <li>
+                                    <a href="javascript:void(0)" class="edit-brand" 
+                                        data-id="' . $row->id . '" 
+                                        data-customer_id="' . $row->customer_id . '" 
+                                        data-brand_name="' . $row->brand_name . '" 
+                                        data-brand_code="' . $row->brand_code . '" 
+                                        data-haki_number="' . $row->haki_number . '">
+                                        <i class="fa fa-edit text-warning"></i> Edit
+                                    </a>
+                                </li>';
+                }
+
+                if (auth()->user()->can('delete brands')) {
+                    $actions .= '
+                                <li>
+                                    <form action="' . route('brands.destroy', $row->id) . '" method="POST" class="delete-brand-form">
+                                        ' . csrf_field() . '
+                                        ' . method_field('DELETE') . '
+                                        <a href="javascript:void(0)" class="delete-brand-btn text-danger">
+                                            <i class="fa fa-trash"></i> Hapus
+                                        </a>
+                                    </form>
+                                </li>';
+                }
+
+                $actions .= '
+                            </ul>
+                        </div>';
+
+                if (!auth()->user()->can('edit brands') && !auth()->user()->can('delete brands')) {
+                    $actions = '<span class="text-muted">Tidak ada aksi</span>';
+                }
+
+                return $actions;
+            })
+                ->editColumn('customer_id', function ($row) {
+                return $row->customer ? $row->customer->nama_customer : '-';
+            })
                 ->rawColumns(['action'])
                 ->make(true);
         }
 
         $page = 'Brand';
         $user = auth()->user();
-        
+
         // Filter customers berdasarkan company affiliation
         $customersQuery = Customer::with(['salesPic.employee.company']);
 
         if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
             if ($user->employee && $user->employee->company_id) {
-                $customersQuery->whereHas('salesPic.employee', function($q) use ($user) {
+                $customersQuery->whereHas('salesPic.employee', function ($q) use ($user) {
                     $q->where('company_id', $user->employee->company_id);
                 });
             }
@@ -122,7 +134,11 @@ class BrandController extends Controller
             'haki_number' => 'nullable|string|max:255'
         ]);
 
-        Brand::create($request->all());
+        $data = $request->all();
+        $data['brand_name'] = ucwords(strtolower($request->brand_name));
+        $data['brand_code'] = strtoupper($request->brand_code);
+
+        Brand::create($data);
 
         return response()->json(['message' => 'Brand berhasil ditambahkan']);
     }
@@ -136,7 +152,11 @@ class BrandController extends Controller
             'haki_number' => 'nullable|string|max:255'
         ]);
 
-        $brand->update($request->all());
+        $data = $request->all();
+        $data['brand_name'] = ucwords(strtolower($request->brand_name));
+        $data['brand_code'] = strtoupper($request->brand_code);
+
+        $brand->update($data);
 
         return response()->json(['message' => 'Brand berhasil diperbarui']);
     }
@@ -160,7 +180,7 @@ class BrandController extends Controller
         ]);
 
         $validation = $this->importService->validateFile($request->file('import_file'));
-        
+
         if (!$validation['valid']) {
             return response()->json([
                 'success' => false,
@@ -176,7 +196,8 @@ class BrandController extends Controller
                 'message' => $result['message'],
                 'data' => $result['data']
             ]);
-        } else {
+        }
+        else {
             return response()->json([
                 'success' => false,
                 'message' => $result['message']

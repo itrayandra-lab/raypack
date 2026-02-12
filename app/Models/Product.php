@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Product extends Model
 {
     protected $table = 'm_products';
-    
+
     protected $fillable = [
         'brand_id',
         'category_id',
@@ -15,6 +15,8 @@ class Product extends Model
         'sku_code',
         'name',
         'description',
+        'pendaftar_bpom',
+        'no_bpom',
         'status'
     ];
 
@@ -30,7 +32,7 @@ class Product extends Model
 
     public function formulation()
     {
-        return $this->belongsTo(Formula::class, 'formulation_id');
+        return $this->belongsTo(Formula::class , 'formulation_id');
     }
 
     public function variants()
@@ -44,9 +46,12 @@ class Product extends Model
             'active' => '<i class="fa fa-check-circle"></i> Aktif',
             'inactive' => '<i class="fa fa-pause-circle"></i> Tidak Aktif',
             'discontinued' => '<i class="fa fa-times-circle"></i> Dihentikan',
-            'menunggu' => '<i class="fa fa-clock-o"></i> Menunggu'
+            'menunggu' => '<i class="fa fa-clock-o"></i> Menunggu',
+            'Draft' => '<i class="fa fa-file-text-o"></i> Draft',
+            'Proses BPOM' => '<i class="fa fa-spinner fa-spin"></i> Proses BPOM',
+            'Selesai BPOM' => '<i class="fa fa-check-square-o"></i> Selesai BPOM'
         ];
-        
+
         return $labels[$this->status] ?? $this->status;
     }
 
@@ -56,15 +61,18 @@ class Product extends Model
             'active' => 'badge-success',
             'inactive' => 'badge-warning',
             'discontinued' => 'badge-danger',
-            'menunggu' => 'badge-info'
+            'menunggu' => 'badge-info',
+            'Draft' => 'badge-secondary',
+            'Proses BPOM' => 'badge-warning',
+            'Selesai BPOM' => 'badge-success'
         ];
-        
+
         return $colors[$this->status] ?? 'badge-secondary';
     }
 
     public function getVariantsDisplayAttribute()
     {
-        return $this->variants->map(function($variant) {
+        return $this->variants->map(function ($variant) {
             return $variant->formatted_netto . ' ' . $variant->uom->symbol;
         })->implode(', ');
     }

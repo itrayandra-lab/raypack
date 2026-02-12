@@ -43,7 +43,7 @@ class FormulaSpecification extends Model
     public static function getStatusOptions()
     {
         $group = AttributeGroup::where('code', 'STS_SPECK')->first();
-        
+
         if (!$group) {
             return [];
         }
@@ -54,7 +54,8 @@ class FormulaSpecification extends Model
     public function getStatusLabelAttribute()
     {
         $statuses = self::getStatusOptions();
-        return $statuses[$this->status] ?? $this->status;
+        $status = $statuses->where('code', $this->status)->first();
+        return $status ? $status->name : $this->status;
     }
 
     public function getStatusColorAttribute()
@@ -76,11 +77,11 @@ class FormulaSpecification extends Model
     // Relationships
     public function formula()
     {
-        return $this->belongsTo(Formula::class, 'formula_id');
+        return $this->belongsTo(Formula::class , 'formula_id');
     }
 
     public function packagingType()
     {
-        return $this->belongsTo(PackagingType::class, 'packaging_type_id');
+        return $this->belongsTo(PackagingType::class , 'packaging_type_id');
     }
 }
