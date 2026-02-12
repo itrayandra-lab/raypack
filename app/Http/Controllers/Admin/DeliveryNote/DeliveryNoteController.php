@@ -28,22 +28,27 @@ class DeliveryNoteController extends Controller
         }
 
         if ($request->ajax()) {
-            $deliveries = SampleDelivery::with(['customer', 'sender', 'items'])
-                ->select('t_sample_delivery.*');
-            
-            if ($request->has('status_filter') && $request->status_filter !== 'all') {
-                $deliveries->where('status_delivery', $request->status_filter);
+            if ($request->has('get_counts')) {
+                return response()->json($this->getStatusCounts());
+            }
+
+            $query = SampleDelivery::with(['customer', 'sender', 'items.formula', 'items' => function($q) {
+                    $q->with('formula');
+                }])
+                ->select('t_sample_delivery.*')
+                ->orderBy('created_at', 'desc');
+
+            if ($request->has('status') && $request->status !== 'all') {
+                $query->where('status_delivery', $request->status);
             }
             
-            $deliveries->orderBy('created_at', 'desc'); 
-            
-            return DataTables::of($deliveries)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('sj_info', function($row) {
                     return '
                         <div>
                             <a href="' . route('delivery-note.show', $row->id) . '" class="text-primary font-weight-bold">' . $row->sj_no . '</a><br>
-                            <span class="text-muted">' . $row->delivery_date->format('d/m/Y') . '</span>
+                            <small class="text-muted">' . $row->delivery_date->format('d/m/Y') . '</small>
                         </div>
                     ';
                 })
@@ -53,41 +58,93 @@ class DeliveryNoteController extends Controller
                 ->addColumn('sender_info', function($row) {
                     return $row->sender ? $row->sender->name : '-';
                 })
-                ->addColumn('receiver_info', function($row) {
-                    return $row->receiver_name;
+                ->addColumn('products_info', function($row) {
+                    $products = [];
+                    foreach($row->items as $item) {
+                        $productName = $item->formula->product_name ?? '-';
+                        if (!in_array($productName, $products)) {
+                            $products[] = $productName;
+                        }
+                    }
+                    return '<small>' . implode(', ', array_slice($products, 0, 3)) . (count($products) > 3 ? '...' : '') . '</small>';
                 })
-                ->addColumn('items_count', function($row) {
-                    $count = $row->items->count();
-                    return '<span class="badge badge-info">' . $count . ' Item</span>';
+                ->filterColumn('products_info', function($query, $keyword) {
+                    $query->whereHas('items.formula', function($q) use ($keyword) {
+                        $q->where('product_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->addColumn('items_summary', function($row) {
+                    $total = $row->items->count();
+                    
+                    $uniqueProducts = [];
+                    foreach($row->items as $item) {
+                        $productName = $item->formula->product_name ?? '-';
+                        if (!in_array($productName, $uniqueProducts)) {
+                            $uniqueProducts[] = $productName;
+                        }
+                    }
+                    $uniqueCount = count($uniqueProducts);
+                    
+                    $pending = $row->items->where('status_item', 'pending')->count();
+                    $received = $row->items->where('status_item', 'received')->count();
+                    $revision = $row->items->where('status_item', 'revision')->count();
+                    $cancelled = $row->items->where('status_item', 'cancelled')->count();
+                    
+                    $revisionWithTrial = 0;
+                    foreach($row->items as $item) {
+                        if ($item->status_item === 'revision' && $item->formula_id) {
+                            $hasNewTrial = \App\Models\Formula::where('sample_request_id', $item->formula->sample_request_id)
+                                ->where('sequence_no', $item->formula->sequence_no)
+                                ->where('id', '!=', $item->formula_id)
+                                ->where('status', 'draft')
+                                ->exists();
+                            
+                            if ($hasNewTrial) {
+                                $revisionWithTrial++;
+                            }
+                        }
+                    }
+                    
+                    $parts = [];
+                    if ($received > 0) $parts[] = $received . ' diterima';
+                    
+                    if ($revision > 0) {
+                        if ($revisionWithTrial > 0) {
+                            $parts[] = $revision . ' revisi dan sedang trial baru';
+                        } else {
+                            $parts[] = $revision . ' revisi';
+                        }
+                    }
+                    
+                    if ($cancelled > 0) $parts[] = $cancelled . ' ditolak';
+                    if ($pending > 0) $parts[] = $pending . ' menunggu';
+                    
+                    $label = $uniqueCount > 1 ? 'formulasi' : 'item';
+                    $summary = '<strong>' . $total . ' ' . $label . '</strong>';
+                    if (!empty($parts)) {
+                        $summary .= '<br><small class="text-muted">(' . implode(', ', $parts) . ')</small>';
+                    }
+                    return $summary;
                 })
                 ->addColumn('status_info', function($row) {
-                    // If status is received, revision, or cancelled, show badge with additional info
-                    if (in_array($row->status_delivery, ['received', 'revision', 'cancelled'])) {
-                        $statusLabels = [
-                            'received' => ['Diterima', 'badge-success'],
-                            'revision' => ['Revisi', 'badge-warning'],
-                            'cancelled' => ['Dibatalkan', 'badge-danger']
+                    if (auth()->user()->can('edit delivery notes') && in_array($row->status_delivery, ['draft', 'sent'])) {
+                        $statusOptions = [
+                            'draft' => 'Draft',
+                            'sent' => 'Terkirim'
                         ];
-                        $statusInfo = $statusLabels[$row->status_delivery];
                         
-                        $badge = '<span class="badge ' . $statusInfo[1] . '">' . $statusInfo[0] . '</span>';
+                        $dropdown = '<select class="form-control form-control-sm status-dropdown" data-id="' . $row->id . '" style="width: 100px;">';
+                        foreach ($statusOptions as $value => $labelOption) {
+                            $selected = $row->status_delivery === $value ? 'selected' : '';
+                            $dropdown .= '<option value="' . $value . '" ' . $selected . '>' . $labelOption . '</option>';
+                        }
+                        $dropdown .= '</select>';
                         
-                        return $badge;
+                        return $dropdown;
                     }
                     
-                    $statusOptions = [
-                        'draft' => 'Draft',
-                        'sent' => 'Terkirim'
-                    ];
-                    
-                    $dropdown = '<select class="form-control form-control-sm status-dropdown" data-id="' . $row->id . '">';
-                    foreach ($statusOptions as $value => $label) {
-                        $selected = $row->status_delivery === $value ? 'selected' : '';
-                        $dropdown .= '<option value="' . $value . '" ' . $selected . '>' . $label . '</option>';
-                    }
-                    $dropdown .= '</select>';
-                    
-                    return $dropdown;
+                    $label = $row->status_delivery === 'draft' ? 'Draft' : 'Terkirim';
+                    return '<span class="text-muted">' . $label . '</span>';
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
@@ -96,20 +153,16 @@ class DeliveryNoteController extends Controller
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-right">';
                     
-                    // View action - always available
                     $actions .= '<li><a href="' . route('delivery-note.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     
-                    // Edit action - only for draft status
                     if ($row->status_delivery === 'draft' && auth()->user()->can('edit delivery notes')) {
                         $actions .= '<li><a href="' . route('delivery-note.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
                     
-                    // Print action - for draft and sent status
                     if (in_array($row->status_delivery, ['draft', 'sent']) && auth()->user()->can('print delivery notes')) {
                         $actions .= '<li><a href="' . route('delivery-note.print', $row->id) . '" target="_blank"><i class="fa fa-print"></i> Cetak SJS</a></li>';
                     }
                     
-                    // Delete action - only for draft status
                     if ($row->status_delivery === 'draft' && auth()->user()->can('delete delivery notes')) {
                         $actions .= '<li class="divider"></li>';
                         $actions .= '<li><a href="#" class="delete-delivery text-danger" data-id="' . $row->id . '"><i class="fa fa-trash"></i> Hapus</a></li>';
@@ -119,22 +172,30 @@ class DeliveryNoteController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['sj_info', 'items_count', 'status_info', 'action'])
+                ->rawColumns(['sj_info', 'products_info', 'items_summary', 'status_info', 'action'])
                 ->make(true);
         }
         
-        // Get status counts
-        $statusCounts = [
-            'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
-            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
-            'received' => SampleDelivery::where('status_delivery', 'received')->count(),
-            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
-            'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
-        ];
-        $totalCount = SampleDelivery::count();
+        $statusCountsResponse = $this->getStatusCounts();
+        $statusCountsData = $statusCountsResponse->getData();
+        $statusCounts = $statusCountsData->statusCounts;
+        $totalCount = $statusCountsData->totalCount;
         
         $page = 'Surat Jalan Sampel';
         return view('pages.admin.delivery_note.index', compact('page', 'statusCounts', 'totalCount'));
+    }
+
+    public function getStatusCounts()
+    {
+        $statusCounts = [
+            'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
+            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
+        ];
+
+        return response()->json([
+            'statusCounts' => $statusCounts,
+            'totalCount' => SampleDelivery::count()
+        ]);
     }
 
     public function create()
@@ -627,7 +688,7 @@ class DeliveryNoteController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'status' => 'required|in:sent,received,revision,cancelled'
+            'status' => 'required|in:draft,sent'
         ]);
 
         $delivery = SampleDelivery::findOrFail($id);
@@ -637,7 +698,7 @@ class DeliveryNoteController extends Controller
         $delivery->update(['status_delivery' => $newStatus]);
 
         if ($oldStatus === 'draft' && $newStatus === 'sent') {
-            $marketingDivision = Division::where('code_div', 'MKT')->first();
+            $marketingDivision = Division::where('code_div','MKT')->first();
             
             if ($marketingDivision) {
                 Notification::create([
@@ -652,7 +713,7 @@ class DeliveryNoteController extends Controller
         }
 
         return response()->json([
-            'message' => 'Status surat jalan berhasil diperbarui menjadi ' . $delivery->status_label
+            'message' => 'Status surat jalan berhasil diperbarui'
         ]);
     }
 
@@ -714,23 +775,6 @@ class DeliveryNoteController extends Controller
         return response()->json([
             'nama_customer' => $customer->nama_customer,
             'alamat_customer' => $customer->address ?? ''
-        ]);
-    }
-
-    public function getStatusCounts()
-    {
-        $statusCounts = [
-            'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
-            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
-            'received' => SampleDelivery::where('status_delivery', 'received')->count(),
-            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
-            'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
-        ];
-        $totalCount = SampleDelivery::count();
-        
-        return response()->json([
-            'statusCounts' => $statusCounts,
-            'totalCount' => $totalCount
         ]);
     }
 

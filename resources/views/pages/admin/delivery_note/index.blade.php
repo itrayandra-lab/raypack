@@ -64,7 +64,7 @@
                                             </span>
                                             <div class="status-info">
                                                 <span class="status-label">Draft</span>
-                                                <span class="status-count">{{ $statusCounts['draft'] ?? 0 }}</span>
+                                                <span class="status-count">{{ $statusCounts->draft ?? 0 }}</span>
                                             </div>
                                         </a>
                                     </li>
@@ -75,40 +75,7 @@
                                             </span>
                                             <div class="status-info">
                                                 <span class="status-label">Terkirim</span>
-                                                <span class="status-count">{{ $statusCounts['sent'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="received">
-                                            <span class="status-icon bg-success">
-                                                <i class="fa fa-check"></i>
-                                            </span>
-                                            <div class="status-info">
-                                                <span class="status-label">Diterima</span>
-                                                <span class="status-count">{{ $statusCounts['received'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="revision">
-                                            <span class="status-icon bg-warning">
-                                                <i class="fa fa-refresh"></i>
-                                            </span>
-                                            <div class="status-info">
-                                                <span class="status-label">Revisi</span>
-                                                <span class="status-count">{{ $statusCounts['revision'] ?? 0 }}</span>
-                                            </div>
-                                        </a>
-                                    </li>
-                                    <li class="status-item">
-                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="cancelled">
-                                            <span class="status-icon bg-danger">
-                                                <i class="fa fa-times"></i>
-                                            </span>
-                                            <div class="status-info">
-                                                <span class="status-label">Dibatalkan</span>
-                                                <span class="status-count">{{ $statusCounts['cancelled'] ?? 0 }}</span>
+                                                <span class="status-count">{{ $statusCounts->sent ?? 0 }}</span>
                                             </div>
                                         </a>
                                     </li>
@@ -129,16 +96,14 @@
                 <table id="deliveries-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
-                            <th width="5%">No</th>
-                            <th width="15%">No. SJ & Tanggal</th>
-                            <th width="20%">Customer</th>
-                            <th width="15%">Pengirim</th>
-                            <th width="15%">Penerima</th>
-                            <th width="10%">Jumlah Item</th>
-                            <th width="10%">Status</th>
-                            @canany(['edit delivery notes', 'delete delivery notes', 'print delivery notes'])
-                            <th width="10%">Action</th>
-                            @endcanany
+                            <th width="3%">No</th>
+                            <th width="10%">No. SJ & Tanggal</th>
+                            <th width="18%">Customer</th>
+                            <th width="10%">Pengirim</th>
+                            <th width="23%">Produk</th>
+                            <th width="13%">Ringkasan Status</th>
+                            <th width="10%">Status SJ</th>
+                            <th width="13%">Action</th>
                         </tr>
                     </thead>
                 </table>
@@ -238,12 +203,21 @@
 .status-link.active .status-label {
     color: #337ab7;
 }
+
+.status-dropdown {
+    background-color: #fff !important;
+}
+
+.status-dropdown option {
+    background-color: #fff !important;
+    color: #333 !important;
+}
 </style>
 
 <script>
 $(document).ready(function() {
     @can('view delivery notes')
-    let currentStatusFilter = 'draft'; // Default filter
+    let currentStatusFilter = 'draft';
     
     const table = $('#deliveries-table').DataTable({
         processing: true,
@@ -251,7 +225,7 @@ $(document).ready(function() {
         ajax: {
             url: "{{ route('delivery-note.index') }}",
             data: function(d) {
-                d.status_filter = currentStatusFilter;
+                d.status = currentStatusFilter;
             },
             error: function(xhr, error, code) {
                 console.log('Ajax error:', xhr.responseText);
@@ -267,22 +241,18 @@ $(document).ready(function() {
             { data: 'sj_info', name: 'sj_no' },
             { data: 'customer_info', name: 'customer.nama_customer' },
             { data: 'sender_info', name: 'sender.name' },
-            { data: 'receiver_info', name: 'receiver_name' },
-            { data: 'items_count', name: 'items_count', orderable: false },
-            { data: 'status_info', name: 'status_delivery' }
-            @canany(['edit delivery notes', 'delete delivery notes', 'print delivery notes'])
-            ,{ data: 'action', name: 'action', orderable: false, searchable: false }
-            @endcanany
+            { data: 'products_info', name: 'products_info', orderable: false, searchable: true },
+            { data: 'items_summary', name: 'items_summary', orderable: false, searchable: false },
+            { data: 'status_info', name: 'status_delivery' },
+            { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
         pageLength: 25
     });
 
-    // Set default active filter
     $('.status-filter').removeClass('active');
     $('.status-filter[data-status="draft"]').addClass('active');
 
-    // Handle status filter clicks
     $('.status-filter').on('click', function() {
         const status = $(this).data('status');
         $('.status-filter').removeClass('active');
@@ -292,7 +262,6 @@ $(document).ready(function() {
         table.ajax.reload();
     });
 
-    // Update status counts after operations
     function updateStatusCounts() {
         $.ajax({
             url: "{{ route('delivery-note.status-counts') }}",
@@ -302,16 +271,12 @@ $(document).ready(function() {
                     $('.status-filter[data-status="all"] .status-count').text(response.totalCount);
                     $('.status-filter[data-status="draft"] .status-count').text(response.statusCounts.draft);
                     $('.status-filter[data-status="sent"] .status-count').text(response.statusCounts.sent);
-                    $('.status-filter[data-status="received"] .status-count').text(response.statusCounts.received);
-                    $('.status-filter[data-status="revision"] .status-count').text(response.statusCounts.revision);
-                    $('.status-filter[data-status="cancelled"] .status-count').text(response.statusCounts.cancelled);
                 }
             }
         });
     }
 
     @can('delete delivery notes')
-    // Delete delivery
     $(document).on('click', '.delete-delivery', function() {
         const id = $(this).data('id');
         
@@ -356,7 +321,6 @@ $(document).ready(function() {
     });
     @endcan
 
-    // Handle status dropdown change
     $(document).on('change', '.status-dropdown', function() {
         const id = $(this).data('id');
         const newStatus = $(this).val();
@@ -365,10 +329,7 @@ $(document).ready(function() {
         
         const statusLabels = {
             'draft': 'Draft',
-            'sent': 'Terkirim',
-            'received': 'Diterima',
-            'revision': 'Revisi',
-            'cancelled': 'Dibatalkan'
+            'sent': 'Terkirim'
         };
         
         Swal.fire({
@@ -400,7 +361,6 @@ $(document).ready(function() {
                         });
                     },
                     error: function(xhr) {
-                        // Revert dropdown to original value
                         dropdown.val(originalStatus);
                         
                         let message = 'Terjadi kesalahan';
@@ -416,7 +376,6 @@ $(document).ready(function() {
                     }
                 });
             } else {
-                // Revert dropdown to original value
                 dropdown.val(originalStatus);
             }
         });

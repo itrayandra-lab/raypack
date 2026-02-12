@@ -77,7 +77,7 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @if($item->status_item === 'pending' && $delivery->status_delivery === 'sent')
+                                    @if($item->status_item === 'pending')
                                         <button type="button" class="btn btn-primary btn-xs btn-feedback" data-item-id="{{ $item->id }}" data-formula="{{ $item->formula->formula_no ?? '-' }}">
                                             <i class="fa fa-edit"></i> Beri Feedback
                                         </button>

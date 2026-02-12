@@ -692,6 +692,17 @@ class FormulaController extends Controller
             $newFormula->updated_by = null;
             $newFormula->created_at = now();
             $newFormula->updated_at = now();
+            
+            if (empty($newFormula->sales_id)) {
+                $newFormula->sales_id = null;
+            }
+            if (empty($newFormula->formulator_id)) {
+                $newFormula->formulator_id = null;
+            }
+            if (empty($newFormula->operator_id)) {
+                $newFormula->operator_id = null;
+            }
+            
             $newFormula->save();
 
             foreach ($originalFormula->details as $detail) {

@@ -79,59 +79,51 @@
                     </div>
                     <div class="panel-body">
                         <div class="table-responsive">
-                            <table class="table table-bordered table-striped">
-                                <thead>
+                            <table class="table table-bordered table-hover">
+                                <thead class="bg-light">
                                     <tr>
-                                        <th width="5%">No</th>
-                                        <th width="20%">Formula</th>
-                                        <th width="15%">Tanggal Formula</th>
-                                        <th width="25%">Nama Produk</th>
+                                        <th width="3%">No</th>
+                                        <th width="15%">Formula</th>
+                                        <th width="25%">Produk</th>
                                         <th width="10%">Netto</th>
-                                        <th width="10%">Satuan</th>
-                                        <th width="5%">Qty</th>
-                                        <th width="{{ $delivery->status_delivery === 'revision' ? '5' : '10' }}%">Keterangan</th>
-                                        @if($delivery->status_delivery === 'revision')
-                                        <th width="10%">Action</th>
-                                        @endif
+                                        <th width="7%">Qty</th>
+                                        <th width="12%">Status</th>
+                                        <th width="20%">Feedback</th>
+                                        <th width="18%">Keterangan</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse($delivery->items as $index => $item)
                                     <tr>
-                                        <td>{{ $index + 1 }}</td>
-                                        <td>
-                                            <strong class="text-primary">{{ $item->formula->formula_no ?? '-' }}</strong>
-                                        </td>
-                                        <td>{{ $item->formula->created_at ? $item->formula->created_at->format('d/m/Y') : '-' }}</td>
+                                        <td class="text-center">{{ $index + 1 }}</td>
+                                        <td><strong class="text-primary">{{ $item->formula->formula_no ?? '-' }}</strong></td>
                                         <td>{{ $item->formula->product_name ?? '-' }}</td>
-                                        <td>{{ $item->netto_custom == floor($item->netto_custom) ? number_format($item->netto_custom, 0) : number_format($item->netto_custom, 2) }}</td>
+                                        <td>{{ $item->netto_custom == floor($item->netto_custom) ? number_format($item->netto_custom, 0) : number_format($item->netto_custom, 2) }} {{ $item->unit->symbol ?? '' }}</td>
+                                        <td class="text-center">{{ $item->qty_send }}</td>
                                         <td>
-                                            {{ $item->unit->symbol ? $item->unit->symbol . ' - ' : '' }}{{ $item->unit->name ?? '-' }}
+                                            <span class="badge {{ $item->status_color }}">{{ $item->status_label }}</span>
+                                            @if($item->feedback_date)
+                                                <br><small class="text-muted">{{ $item->feedback_date->format('d/m H:i') }}</small>
+                                            @endif
                                         </td>
-                                        <td>{{ $item->qty_send }}</td>
-                                        <td>{{ $item->remark_item ?: '-' }}</td>
-                                        @if($delivery->status_delivery === 'revision')
                                         <td>
-                                            @can('create trial')
-                                                @if($delivery->is_approved)
-                                                    <span class="badge badge-success"><i class="fa fa-check"></i> Approved</span>
-                                                @else
-                                                    <a href="{{ route('formulas.create-trial', $item->formula_id) }}" 
-                                                       class="btn btn-warning btn-xs approve-trial-btn" 
-                                                       data-delivery-id="{{ $delivery->id }}"
-                                                       title="Buat Trial Baru">
-                                                        <i class="fa fa-flask"></i> Trial Baru
-                                                    </a>
-                                                @endif
+                                            @if($item->feedback_notes)
+                                                <small>{{ Str::limit($item->feedback_notes, 60) }}</small>
                                             @else
-                                            <span class="text-muted">-</span>
-                                            @endcan
+                                                <span class="text-muted">-</span>
+                                            @endif
                                         </td>
-                                        @endif
+                                        <td>
+                                            @if($item->remark_item)
+                                                <small>{{ $item->remark_item }}</small>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                     @empty
                                     <tr>
-                                        <td colspan="{{ $delivery->status_delivery === 'revision' ? '9' : '8' }}" class="text-center text-muted">Tidak ada item</td>
+                                        <td colspan="8" class="text-center text-muted">Tidak ada item</td>
                                     </tr>
                                     @endforelse
                                 </tbody>
@@ -182,15 +174,15 @@
 
                 <!-- Action Buttons -->
                 <div class="form-group">
-                    @if(in_array($delivery->status_delivery, ['draft', 'sent']))
-                        <a href="{{ route('delivery-note.print', $delivery->id) }}" class="btn btn-success" target="_blank">
-                            <i class="fa fa-print"></i> Cetak Surat Jalan
-                        </a>
-                    @endif
-                    
                     @if($delivery->status_delivery === 'draft')
                         <a href="{{ route('delivery-note.edit', $delivery->id) }}" class="btn btn-warning">
                             <i class="fa fa-edit"></i> Edit
+                        </a>
+                    @endif
+                    
+                    @if(in_array($delivery->status_delivery, ['draft', 'sent']))
+                        <a href="{{ route('delivery-note.print', $delivery->id) }}" class="btn btn-success" target="_blank">
+                            <i class="fa fa-print"></i> Cetak Surat Jalan
                         </a>
                     @endif
                     
@@ -202,6 +194,27 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Aktivitas Trial -->
+<div class="modal fade" id="activityModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-history"></i> Aktivitas Trial: <span id="modal-formula"></span></h4>
+            </div>
+            <div class="modal-body">
+                <div id="activity-content">
+                    <!-- Activity items will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('styles')
@@ -219,49 +232,106 @@
     font-size: 11px;
     padding: 4px 8px;
 }
+
+.bg-light {
+    background-color: #f5f5f5;
+}
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    background-color: #f9f9f9;
+    border-left: 3px solid #3498db;
+    border-radius: 4px;
+}
+
+.activity-item i {
+    margin-top: 3px;
+    font-size: 16px;
+}
+
+.activity-item .activity-details {
+    flex: 1;
+}
+
+.activity-item .activity-details strong {
+    display: block;
+    color: #2c3e50;
+    margin-bottom: 4px;
+}
+
+.activity-item .activity-details .text-muted {
+    display: block;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.activity-item.latest-trial {
+    background-color: #e8f5e9;
+    border-left-color: #27ae60;
+}
+
+.activity-item.latest-trial i {
+    color: #27ae60 !important;
+}
 </style>
 @endpush
 
 @push('scripts')
 <script>
 $(document).ready(function() {
-    $('.approve-trial-btn').on('click', function(e) {
-        e.preventDefault();
-        const url = $(this).attr('href');
-        const deliveryId = $(this).data('delivery-id');
+    $('.btn-activity').on('click', function() {
+        const formula = $(this).data('formula');
+        const trialsData = $(this).data('trials');
         
-        Swal.fire({
-            title: 'Konfirmasi',
-            text: 'Apakah Anda yakin ingin membuat trial baru? Surat jalan akan ditandai sebagai sedang direvisi.',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#f0ad4e',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, Buat Trial',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Update is_approved to true
-                $.ajax({
-                    url: "{{ route('delivery-note.index') }}/" + deliveryId + "/approve",
-                    method: 'POST',
-                    data: {
-                        _token: '{{ csrf_token() }}'
-                    },
-                    success: function(response) {
-                        // Redirect to create trial page
-                        window.location.href = url;
-                    },
-                    error: function(xhr) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menyetujui delivery note'
-                        });
-                    }
+        $('#modal-formula').text(formula);
+        
+        let activityHtml = '';
+        
+        if (trialsData && trialsData.length > 0) {
+            activityHtml = '<div class="activity-feed">';
+            
+            trialsData.forEach(function(trial, index) {
+                const creatorName = trial.creator ? trial.creator.name : '-';
+                const createdDate = new Date(trial.created_at);
+                const formattedDate = createdDate.toLocaleDateString('id-ID', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
                 });
-            }
-        });
+                
+                const isLatest = index === 0;
+                const latestBadge = isLatest ? '<span class="badge badge-success" style="margin-left: 8px;">Terbaru</span>' : '';
+                
+                activityHtml += `
+                    <div class="activity-item ${isLatest ? 'latest-trial' : ''}">
+                        <i class="fa fa-flask text-primary"></i>
+                        <div class="activity-details">
+                            <strong>${trial.formula_no} ${latestBadge}</strong>
+                            <span class="text-muted">Dibuat oleh: ${creatorName}</span>
+                            <span class="text-muted">Tanggal: ${formattedDate}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            activityHtml += '</div>';
+        } else {
+            activityHtml = '<div class="alert alert-info"><i class="fa fa-info-circle"></i> Belum ada trial untuk formula ini.</div>';
+        }
+        
+        $('#activity-content').html(activityHtml);
+        $('#activityModal').modal('show');
     });
 });
 </script>

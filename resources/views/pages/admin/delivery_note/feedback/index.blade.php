@@ -103,25 +103,63 @@
                     </div>
                 </div>
 
-                <table id="feedback-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
-                    <thead>
-                        <tr>
-                            <th width="3%">No</th>
-                            <th width="12%">No. SJ & Tanggal</th>
-                            <th width="20%">Customer</th>
-                            <th width="12%">Pengirim</th>
-                            <th width="30%">Produk & Status</th>
-                            <th width="13%">Ringkasan</th>
-                            <th width="10%">Action</th>
-                        </tr>
-                    </thead>
-                </table>
+                <div style="margin-bottom: 60px;">
+                    <table id="feedback-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th width="3%">No</th>
+                                <th width="22%">Info Pengiriman</th>
+                                <th width="25%">Formula & Produk</th>
+                                <th width="12%">Qty</th>
+                                <th width="20%">Status</th>
+                                <th width="18%">Action</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
 </div>
 @endcannot
 @endsection
+
+<!-- Modal Feedback -->
+<div class="modal fade" id="feedbackModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-comments"></i> Feedback Formula: <span id="modal-formula"></span></h4>
+            </div>
+            <form id="feedback-form">
+                @csrf
+                <input type="hidden" id="item-id" name="item_id">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Status <span class="text-danger">*</span></label>
+                        <select name="status" id="status" class="form-control" required>
+                            <option value="">-- Pilih Status --</option>
+                            <option value="received">✅ Diterima Customer</option>
+                            <option value="revision">🔄 Perlu Revisi</option>
+                            <option value="cancelled">❌ Ditolak Customer</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Catatan Feedback</label>
+                        <textarea name="feedback_notes" id="feedback_notes" class="form-control" rows="3" placeholder="Catatan dari customer..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-save"></i> Simpan Feedback
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 @push('styles')
 <style>
@@ -213,15 +251,47 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'sj_info', name: 'sj_no' },
-            { data: 'customer_info', name: 'customer.nama_customer' },
-            { data: 'sender_info', name: 'sender.name' },
-            { data: 'products_info', name: 'products_info', orderable: false, searchable: false },
-            { data: 'items_count', name: 'items_count', orderable: false, searchable: false },
+            { data: 'delivery_info', name: 'delivery.sj_no' },
+            { data: 'formula_info', name: 'formula.formula_no' },
+            { data: 'qty_info', name: 'qty_info', orderable: false, searchable: false },
+            { data: 'status_info', name: 'status_item' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
-        pageLength: 25
+        pageLength: 25,
+        drawCallback: function(settings) {
+            var api = this.api();
+            var rows = api.rows({page:'current'}).nodes();
+            var deliveryGroups = {};
+            
+            $(rows).each(function(i) {
+                var deliveryId = $(this).find('.delivery-id').data('delivery-id');
+                if (!deliveryGroups[deliveryId]) {
+                    deliveryGroups[deliveryId] = [];
+                }
+                deliveryGroups[deliveryId].push(i);
+            });
+            
+            Object.keys(deliveryGroups).forEach(function(deliveryId) {
+                var indices = deliveryGroups[deliveryId];
+                if (indices.length > 1) {
+                    var firstRow = $(rows).eq(indices[0]);
+                    firstRow.find('td:eq(1)').attr('rowspan', indices.length).css({
+                        'vertical-align': 'middle',
+                        'border-bottom': '2px solid #ddd'
+                    });
+                    
+                    for (var j = 1; j < indices.length; j++) {
+                        var row = $(rows).eq(indices[j]);
+                        row.find('td:eq(1)').remove();
+                        
+                        if (j === indices.length - 1) {
+                            row.find('td').css('border-bottom', '2px solid #ddd');
+                        }
+                    }
+                }
+            });
+        }
     });
 
     $('.status-filter').on('click', function(e) {
@@ -243,6 +313,75 @@ $(document).ready(function() {
                 $('.status-filter[data-status="all"]').find('.status-count').text(total);
             });
     }
+    
+    $(document).on('click', '.btn-feedback', function() {
+        const itemId = $(this).data('item-id');
+        const formula = $(this).data('formula');
+        
+        $('#item-id').val(itemId);
+        $('#modal-formula').text(formula);
+        $('#status').val('');
+        $('#feedback_notes').val('');
+        $('#feedbackModal').modal('show');
+    });
+
+    $('#feedback-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        const itemId = $('#item-id').val();
+        const status = $('#status').val();
+        const feedbackNotes = $('#feedback_notes').val();
+        
+        if (!status) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Peringatan',
+                text: 'Silakan pilih status terlebih dahulu'
+            });
+            return;
+        }
+        
+        $.ajax({
+            url: "{{ route('delivery-note.feedback.update-item-status', ':id') }}".replace(':id', itemId),
+            type: 'POST',
+            data: {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                status: status,
+                feedback_notes: feedbackNotes
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#feedbackModal').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => {
+                        table.ajax.reload();
+                        updateStatusCounts();
+                    });
+                }
+            },
+            error: function(xhr) {
+                let errorMessage = 'Terjadi kesalahan saat menyimpan feedback';
+                
+                if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const errors = xhr.responseJSON.errors;
+                    errorMessage = Object.values(errors).flat().join('\n');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMessage = xhr.responseJSON.message;
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: errorMessage
+                });
+            }
+        });
+    });
     @endcan
 });
 </script>
