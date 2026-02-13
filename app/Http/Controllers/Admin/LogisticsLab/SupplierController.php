@@ -13,62 +13,69 @@ class SupplierController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $suppliers = Supplier::all();
-            
+            $suppliers = Supplier::with('type')->get();
+
             return DataTables::of($suppliers)
                 ->addIndexColumn()
-                ->addColumn('full_name', function($row) {
-                    return $row->getFullNameAttribute();
-                })
-                ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
-                    
-                    if (auth()->user()->can('edit suppliers')) {
-                        $actions .= '
+                ->addColumn('full_name', function ($row) {
+                return $row->getFullNameAttribute();
+            })
+                ->addColumn('action', function ($row) {
+                $actions = '<div class="btn-group">';
+
+                if (auth()->user()->can('edit suppliers')) {
+                    $actions .= '
                             <button class="btn btn-warning btn-xs edit-supplier" 
-                                data-id="'.$row->id.'" 
-                                data-prefix="'.($row->prefix ?? '').'" 
-                                data-supplier_name="'.$row->supplier_name.'" 
-                                data-supplier_code="'.$row->supplier_code.'" 
-                                data-supplier_type="'.$row->supplier_type.'" 
-                                data-address="'.$row->address.'" 
-                                data-phone="'.($row->phone ?? '').'" 
-                                data-email="'.($row->email ?? '').'" 
-                                data-contact_person="'.($row->contact_person ?? '').'" 
-                                data-status="'.$row->status.'">
+                                data-id="' . $row->id . '" 
+                                data-prefix="' . ($row->prefix ?? '') . '" 
+                                data-supplier_name="' . $row->supplier_name . '" 
+                                data-supplier_code="' . $row->supplier_code . '" 
+                                data-supplier_type_id="' . $row->supplier_type_id . '" 
+                                data-address="' . $row->address . '" 
+                                data-phone="' . ($row->phone ?? '') . '" 
+                                data-email="' . ($row->email ?? '') . '" 
+                                data-contact_person="' . ($row->contact_person ?? '') . '" 
+                                data-status="' . $row->status . '">
                                 <i class="fa fa-edit"></i>
                             </button>';
-                    }
-                    
-                    if (auth()->user()->can('delete suppliers')) {
-                        $actions .= '
-                            <form action="'.route('suppliers.destroy', $row->id).'" method="POST" style="display: inline;">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
+                }
+
+                if (auth()->user()->can('delete suppliers')) {
+                    $actions .= '
+                            <form action="' . route('suppliers.destroy', $row->id) . '" method="POST" style="display: inline;">
+                                ' . csrf_field() . '
+                                ' . method_field('DELETE') . '
                                 <button type="submit" class="btn btn-danger btn-xs delete-supplier">
                                     <i class="fa fa-trash"></i>
                                 </button>
                             </form>';
-                    }
-                    
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit suppliers') && !auth()->user()->can('delete suppliers')) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
-                    }
-                    
-                    return $actions;
-                })
-                ->editColumn('status', function($row) {
-                    $badge = $row->status == 'Active' ? 'success' : 'danger';
-                    return '<span class="badge badge-'.$badge.'">'.$row->status.'</span>';
-                })
+                }
+
+                $actions .= '</div>';
+
+                if (!auth()->user()->can('edit suppliers') && !auth()->user()->can('delete suppliers')) {
+                    $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                }
+
+                return $actions;
+            })
+                ->editColumn('supplier_type', function ($row) {
+                return $row->type->name ?? '-';
+            })
+                ->editColumn('status', function ($row) {
+                $badge = $row->status == 'Active' ? 'success' : 'danger';
+                return '<span class="badge badge-' . $badge . '">' . $row->status . '</span>';
+            })
                 ->rawColumns(['action', 'status'])
                 ->make(true);
         }
 
         $page = 'Supplier';
-        return view('pages.admin.logistics_lab.supplier.index', compact('page'));
+        $supplier_types = \App\Models\MasterData\Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'TYP_SUPPLIER');
+        })->get();
+
+        return view('pages.admin.logistics_lab.supplier.index', compact('page', 'supplier_types'));
     }
 
     public function store(Request $request)
@@ -81,7 +88,7 @@ class SupplierController extends Controller
             'prefix' => 'nullable|string|max:10',
             'supplier_name' => 'required|string|max:255',
             'supplier_code' => 'required|string|max:255|unique:m_supplier,supplier_code',
-            'supplier_type' => 'required|in:Kemasan,Bahan baku,Kemasan & Bahan baku',
+            'supplier_type_id' => 'required|exists:m_attribute,id',
             'address' => 'required|string',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -104,7 +111,7 @@ class SupplierController extends Controller
             'prefix' => 'nullable|string|max:10',
             'supplier_name' => 'required|string|max:255',
             'supplier_code' => 'required|string|max:255|unique:m_supplier,supplier_code,' . $supplier->id,
-            'supplier_type' => 'required|in:Kemasan,Bahan baku,Kemasan & Bahan baku',
+            'supplier_type_id' => 'required|exists:m_attribute,id',
             'address' => 'required|string',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -163,7 +170,8 @@ class SupplierController extends Controller
                     'success_count' => $result['success_count'],
                     'error_count' => $result['error_count']
                 ]);
-            } else {
+            }
+            else {
                 return response()->json([
                     'success' => false,
                     'message' => $result['message'],
@@ -172,7 +180,8 @@ class SupplierController extends Controller
                     'error_count' => $result['error_count']
                 ], 422);
             }
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memproses file: ' . $e->getMessage()

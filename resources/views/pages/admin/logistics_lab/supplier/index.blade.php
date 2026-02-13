@@ -123,11 +123,11 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Tipe Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_type" class="form-control select2" required>
+                                <select name="supplier_type_id" class="form-control select2" required>
                                     <option value="">Pilih Tipe Supplier</option>
-                                    <option value="Kemasan">Kemasan</option>
-                                    <option value="Bahan baku">Bahan baku</option>
-                                    <option value="Kemasan & Bahan baku">Kemasan & Bahan baku</option>
+                                    @foreach($supplier_types as $type)
+                                        <option value="{{ $type->id }}">{{ $type->name }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>
@@ -221,11 +221,11 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Tipe Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_type" id="edit_supplier_type" class="form-control select2" required>
+                                <select name="supplier_type_id" id="edit_supplier_type_id" class="form-control select2" required>
                                     <option value="">Pilih Tipe Supplier</option>
-                                    <option value="Kemasan">Kemasan</option>
-                                    <option value="Bahan baku">Bahan baku</option>
-                                    <option value="Kemasan & Bahan baku">Kemasan & Bahan baku</option>
+                                    @foreach($supplier_types as $type)
+                                        <option value="{{ $type->id }}">{{ $type->name }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>
@@ -476,7 +476,7 @@ $(document).ready(function() {
         const prefix = $(this).data('prefix');
         const supplier_name = $(this).data('supplier_name');
         const supplier_code = $(this).data('supplier_code');
-        const supplier_type = $(this).data('supplier_type');
+        const supplier_type_id = $(this).data('supplier_type_id');
         const address = $(this).data('address');
         const phone = $(this).data('phone');
         const email = $(this).data('email');
@@ -486,7 +486,7 @@ $(document).ready(function() {
         $('#edit_prefix').val(prefix).trigger('change');
         $('#edit_supplier_name').val(supplier_name);
         $('#edit_supplier_code').val(supplier_code);
-        $('#edit_supplier_type').val(supplier_type).trigger('change');
+        $('#edit_supplier_type_id').val(supplier_type_id).trigger('change');
         $('#edit_address').val(address);
         $('#edit_phone').val(phone);
         $('#edit_email').val(email);

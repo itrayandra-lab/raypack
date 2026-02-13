@@ -46,6 +46,7 @@ use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\ConverterController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -425,7 +426,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Purchase Order System
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
-        Route::resource('purchase-orders', PurchaseOrderController::class);
+
+        Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {
+            Route::get('requests', [PurchaseOrderController::class , 'indexRequest'])->name('requests.index');
+            Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
+            Route::post('requests/{id}/approve', [PurchaseOrderController::class , 'approveRequest'])->name('requests.approve');
+            Route::post('requests/{id}/reject', [PurchaseOrderController::class , 'rejectRequest'])->name('requests.reject');
+
+            Route::resource('internal', PurchaseOrderController::class);
+            Route::resource('external', PurchaseOrderController::class);
+        }
+        );
+
+        # Currency Converter
+        Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
+        Route::resource('converters', ConverterController::class)->middleware('permission:view attributes'); // Using view attributes as a temporary permission or similar
     });
+
 
 require __DIR__ . '/rizki.php';

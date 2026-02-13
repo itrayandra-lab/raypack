@@ -19,7 +19,7 @@ class SupplierTemplateExport
         $sheet->setTitle('Data Supplier');
 
         $headers = ['Prefix', 'Nama Supplier', 'Kode Supplier', 'Tipe Supplier', 'Alamat', 'Telepon', 'Email', 'Contact Person', 'Status'];
-        
+
         $sheet->fromArray($headers, null, 'A1');
 
         $sampleData = [
@@ -27,7 +27,7 @@ class SupplierTemplateExport
             ['CV', 'Bahan Baku Prima', 'SUP002', 'Bahan baku', 'Jl. Kimia No. 456, Bandung', '022-7654321', 'sales@bahanprima.com', 'Jane Smith', 'Active'],
             ['', 'Multi Supplier Indonesia', 'SUP003', 'Kemasan & Bahan baku', 'Jl. Lengkap No. 789, Surabaya', '031-9876543', 'contact@multi.co.id', 'Bob Wilson', 'Inactive']
         ];
-        
+
         $sheet->fromArray($sampleData, null, 'A2');
 
         $headerStyle = [
@@ -69,7 +69,62 @@ class SupplierTemplateExport
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
-        $supplierTypes = ['Kemasan', 'Bahan baku', 'Kemasan & Bahan baku'];
+        $supplierAttributes = \App\Models\MasterData\Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'TYP_SUPPLIER');
+        })->get();
+
+        $supplierTypes = $supplierAttributes->pluck('name')->toArray();
+        $supplierTypeCodes = $supplierAttributes->map(function ($attr) {
+            return $attr->name . ': ' . $attr->description;
+        })->toArray();
+
+        $sampleData = [
+            ['PT', 'Supplier Kemasan Utama', 'SUP001', 'Kemasan', 'Jl. Industri No. 123, Jakarta', '021-1234567', 'info@supplierku.com', 'John Doe', 'Active'],
+            ['CV', 'Bahan Baku Prima', 'SUP002', 'Bahan Baku', 'Jl. Kimia No. 456, Bandung', '022-7654321', 'sales@bahanprima.com', 'Jane Smith', 'Active'],
+            ['', 'Multi Supplier Indonesia', 'SUP003', 'Kemasan & Bahan baku', 'Jl. Lengkap No. 789, Surabaya', '031-9876543', 'contact@multi.co.id', 'Bob Wilson', 'Inactive']
+        ];
+
+        $sheet->fromArray($sampleData, null, 'A2');
+
+        $headerStyle = [
+            'font' => [
+                'bold' => true,
+                'color' => ['rgb' => 'FFFFFF']
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '6f42c1']
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN
+                ]
+            ]
+        ];
+
+        $sampleStyle = [
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'E8D5F2']
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN
+                ]
+            ]
+        ];
+
+        $sheet->getStyle('A1:I1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A2:I4')->applyFromArray($sampleStyle);
+
+        foreach (range('A', 'I') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
         $typeValidation = $sheet->getCell('D2')->getDataValidation();
         $typeValidation->setType(DataValidation::TYPE_LIST);
         $typeValidation->setErrorStyle(DataValidation::STYLE_INFORMATION);
@@ -149,9 +204,13 @@ class SupplierTemplateExport
             ['- Kolom yang wajib diisi: Nama Supplier, Kode Supplier, Tipe Supplier, Alamat, Status'],
             [''],
             ['TIPE SUPPLIER:'],
-            ['- Kemasan: Supplier khusus kemasan produk'],
-            ['- Bahan baku: Supplier khusus bahan baku'],
-            ['- Kemasan & Bahan baku: Supplier yang menyediakan keduanya'],
+        ];
+
+        foreach ($supplierAttributes as $attr) {
+            $instructions[] = ['- ' . $attr->name . ': ' . $attr->description];
+        }
+
+        $instructions = array_merge($instructions, [
             [''],
             ['STATUS:'],
             ['- Active: Supplier aktif dan dapat digunakan'],
@@ -161,7 +220,7 @@ class SupplierTemplateExport
             ['- SUP001, SUP002, SUP003'],
             ['- KEMASAN001, BAHAN001'],
             ['- Gunakan format yang konsisten']
-        ];
+        ]);
 
         $row = 1;
         foreach ($instructions as $instruction) {
@@ -171,7 +230,8 @@ class SupplierTemplateExport
                     'font' => ['bold' => true, 'size' => 14],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E7E6E6']]
                 ]);
-            } elseif (in_array($row, [13, 20, 26, 30, 35])) {
+            }
+            elseif (in_array($row, [13, 20, 26, 30, 35])) {
                 $instructionSheet->getStyle('A' . $row)->applyFromArray([
                     'font' => ['bold' => true],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']]
@@ -186,7 +246,7 @@ class SupplierTemplateExport
 
         $filename = 'template_import_supplier_' . date('Y-m-d_H-i-s') . '.xlsx';
 
-        return new StreamedResponse(function() use ($spreadsheet) {
+        return new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
         }, 200, [

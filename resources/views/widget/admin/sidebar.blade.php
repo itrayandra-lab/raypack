@@ -353,14 +353,39 @@
                 <!-- Finance -->
                  <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Order']) }}">
+                        class="waves-effect {{ isActive($page, ['Purchase Order', 'PO Internal', 'PO Eksternal', 'Kurs']) }}">
                         <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Purchase Order') }}" href="{{ route('purchase-orders.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Purchase Order
+                            <a class="{{ isActive($page, 'PO Internal') }}" href="{{ route('purchase-orders.internal.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Internal
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PO Eksternal') }}" href="{{ route('purchase-orders.external.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Eksternal
+                            </a>
+                        </li>
+                        @if(auth()->user()->hasAnyRole(['admin', 'finance', 'ppic']))
+                        <li>
+                            <a class="{{ isActive($page, 'Purchase Order Requests') }}" href="{{ route('purchase-orders.requests.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Requests
+                                @php
+                                    $reqCount = \App\Models\PurchaseOrderRequest::whereHas('statusAttribute', function($q) {
+                                        $q->where('code', 'REQ_PENDING');
+                                    })->count();
+                                @endphp
+                                @if($reqCount > 0)
+                                    <span class="badge badge-danger pull-right" style="font-size: 9px;">{{ $reqCount }}</span>
+                                @endif
+                            </a>
+                        </li>
+                        @endif
+                        <li>
+                            <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kurs
                             </a>
                         </li>
                     </ul>

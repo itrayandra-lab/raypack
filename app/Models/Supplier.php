@@ -7,12 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 class Supplier extends Model
 {
     protected $table = 'm_supplier';
-    
+
     protected $fillable = [
         'prefix',
         'supplier_name',
         'supplier_code',
-        'supplier_type',
+        'supplier_type_id',
         'address',
         'phone',
         'email',
@@ -20,9 +20,14 @@ class Supplier extends Model
         'status'
     ];
 
+    public function type()
+    {
+        return $this->belongsTo(MasterData\Attribute::class , 'supplier_type_id');
+    }
+
     public function rawMaterials()
     {
-        return $this->hasMany(RawMaterial::class, 'supplier_id');
+        return $this->hasMany(RawMaterial::class , 'supplier_id');
     }
 
     public function getFullNameAttribute()

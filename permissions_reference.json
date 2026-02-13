@@ -689,6 +689,32 @@
           "tabel": "attributes"
         }
       ]
+    },
+    {
+      "group": "Finance - Purchase Order",
+      "tabel": "purchase_orders",
+      "permissions": [
+        {
+          "name": "view purchase order",
+          "tabel": "purchase_orders"
+        },
+        {
+          "name": "create purchase order",
+          "tabel": "purchase_orders"
+        },
+        {
+          "name": "edit purchase order",
+          "tabel": "purchase_orders"
+        },
+        {
+          "name": "cancel purchase order",
+          "tabel": "purchase_orders"
+        },
+        {
+          "name": "change status purchase order",
+          "tabel": "purchase_orders"
+        }
+      ]
     }
   ],
   "usage_instructions": {

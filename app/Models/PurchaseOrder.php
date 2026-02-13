@@ -18,7 +18,9 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'po_number',
+        'order_number',
         'po_date',
+        'po_type_id',
         'customer_id',
         'po_source',
         'brand_id',
@@ -26,6 +28,7 @@ class PurchaseOrder extends Model
         'po_category',
         'status',
         'subtotal',
+        'currency_id',
         'tax_status',
         'tax',
         'grand_total',
@@ -39,6 +42,16 @@ class PurchaseOrder extends Model
         'grand_total' => 'decimal:2',
         'tax_status' => 'boolean'
     ];
+
+    public function type()
+    {
+        return $this->belongsTo(Attribute::class , 'po_type_id');
+    }
+
+    public function currency()
+    {
+        return $this->belongsTo(Attribute::class , 'currency_id');
+    }
 
     public function customer()
     {
@@ -78,5 +91,10 @@ class PurchaseOrder extends Model
     public function creator()
     {
         return $this->belongsTo(User::class , 'created_by');
+    }
+
+    public function requests()
+    {
+        return $this->hasMany(PurchaseOrderRequest::class , 'purchase_order_id');
     }
 }

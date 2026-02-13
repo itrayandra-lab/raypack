@@ -26,10 +26,16 @@ class SupplierImport
 
             $headers = array_shift($rows);
             $expectedHeaders = ['Prefix', 'Nama Supplier', 'Kode Supplier', 'Tipe Supplier', 'Alamat', 'Telepon', 'Email', 'Contact Person', 'Status'];
-            
+
             if (count(array_intersect($expectedHeaders, $headers)) < 5) {
                 throw new \Exception('Format header tidak sesuai. Pastikan menggunakan template yang benar.');
             }
+
+            $typeMapping = \App\Models\MasterData\Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'TYP_SUPPLIER');
+            })->pluck('id', 'name')->toArray();
+
+            $validTypes = implode(',', array_keys($typeMapping));
 
             foreach ($rows as $index => $row) {
                 if (empty(array_filter($row))) {
@@ -53,7 +59,7 @@ class SupplierImport
                     'prefix' => 'nullable|string|max:255',
                     'supplier_name' => 'required|string|max:255',
                     'supplier_code' => 'required|string|max:255|unique:m_supplier,supplier_code',
-                    'supplier_type' => 'required|in:Kemasan,Bahan baku,Kemasan & Bahan baku',
+                    'supplier_type' => 'required|in:' . $validTypes,
                     'address' => 'required|string',
                     'phone' => 'nullable|string|max:255',
                     'email' => 'nullable|email|max:255',
@@ -71,11 +77,14 @@ class SupplierImport
                 }
 
                 try {
+                    $typeName = $data['Tipe Supplier'];
+                    $supplierTypeId = $typeMapping[$typeName] ?? null;
+
                     Supplier::create([
                         'prefix' => $data['Prefix'] ?: null,
                         'supplier_name' => $data['Nama Supplier'],
                         'supplier_code' => $data['Kode Supplier'],
-                        'supplier_type' => $data['Tipe Supplier'],
+                        'supplier_type_id' => $supplierTypeId,
                         'address' => $data['Alamat'],
                         'phone' => $data['Telepon'] ?: null,
                         'email' => $data['Email'] ?: null,
@@ -84,7 +93,8 @@ class SupplierImport
                     ]);
 
                     $this->successCount++;
-                } catch (\Exception $e) {
+                }
+                catch (\Exception $e) {
                     $this->errors[] = [
                         'row' => $rowNumber,
                         'errors' => ['Gagal menyimpan data: ' . $e->getMessage()]
@@ -94,7 +104,8 @@ class SupplierImport
             }
 
             return true;
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             throw new \Exception('Gagal memproses file: ' . $e->getMessage());
         }
     }

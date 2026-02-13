@@ -58,7 +58,7 @@
                                 <select name="supplier_id" class="form-control select2" required>
                                     <option value="">Select Supplier</option>
                                     @foreach($suppliers as $supplier)
-                                        <option value="{{ $supplier->id }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->supplier_name }}</option>
+                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->supplier_name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -92,11 +92,13 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="30%">Product / Description</th>
-                                <th width="15%">Qty</th>
-                                <th width="20%">Price</th>
-                                <th width="20%">Subtotal</th>
-                                <th width="15%">Notes</th>
+                                <th width="20%">Product / Description</th>
+                                <th width="10%" class="col-netto">Netto</th>
+                                <th width="10%" class="col-satuan">Satuan</th>
+                                <th width="15%" class="col-formulasi">Formulasi</th>
+                                <th width="10%">Qty</th>
+                                <th width="15%">Price</th>
+                                <th width="15%">Total</th>
                                 <th width="5%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
                             </tr>
                         </thead>
@@ -104,18 +106,57 @@
                             @foreach($purchaseOrder->items as $index => $item)
                             <tr class="item-row">
                                 <td>
-                                    <select name="items[{{ $index }}][product_id]" class="form-control select2 product-select" >
-                                        <option value="">Select Product</option>
-                                        @foreach($products as $prod)
-                                            <option value="{{ $prod->id }}" {{ $item->product_id == $prod->id ? 'selected' : '' }}>{{ $prod->name }}</option>
+                                    <select name="items[{{ $index }}][product_or_description]" class="form-control select2 product-select">
+                                        <option value="">Select Product or Type Description</option>
+                                            <option value="{{ $prod->id }}" 
+                                                data-brand-id="{{ $prod->brand_id }}"
+                                                data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
+                                                data-formula-id="{{ $prod->formulation->id ?? '' }}"
+                                                {{ $item->product_id == $prod->id ? 'selected' : '' }}>
+                                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
+                                            </option>
+                                        @if(!$item->product_id && $item->description)
+                                            <option value="{{ $item->description }}" selected>{{ $item->description }}</option>
+                                        @endif
+                                    </select>
+                                </td>
+                                <td class="col-netto">
+                                    <select name="items[{{ $index }}][netto]" class="form-control netto-select">
+                                        <option value="">-</option>
+                                        @if($item->product)
+                                            @foreach($item->product->variants as $v)
+                                                @php
+                                                    $formattedNetto = rtrim(rtrim(number_format($v->netto, 3, ',', '.'), '0'), ',');
+                                                @endphp
+                                                <option value="{{ $v->netto }}" data-uom-id="{{ $v->uom_id }}" {{ $item->netto == $v->netto ? 'selected' : '' }}>{{ $formattedNetto }}</option>
+                                            @endforeach
+                                        @elseif($item->netto)
+                                            @php
+                                                $formattedNetto = rtrim(rtrim(number_format($item->netto, 3, ',', '.'), '0'), ',');
+                                            @endphp
+                                            <option value="{{ $item->netto }}" selected>{{ $formattedNetto }}</option>
+                                        @endif
+                                    </select>
+                                </td>
+                                <td class="col-satuan">
+                                    <select name="items[{{ $index }}][uom_id]" class="form-control satuan-select">
+                                        <option value="">-</option>
+                                        @foreach($uoms as $uom)
+                                            <option value="{{ $uom->id }}" {{ $item->uom_id == $uom->id ? 'selected' : '' }}>{{ $uom->symbol }}</option>
                                         @endforeach
                                     </select>
-                                    <input type="text" name="items[{{ $index }}][description]" class="form-control mt-1" value="{{ $item->description }}" placeholder="Free text description">
+                                </td>
+                                <td class="col-formulasi">
+                                    <select name="items[{{ $index }}][formula_id]" class="form-control formulasi-select">
+                                        <option value="">-</option>
+                                        @foreach($formulas as $formula)
+                                            <option value="{{ $formula->id }}" {{ $item->formula_id == $formula->id ? 'selected' : '' }}>{{ $formula->formula_no }}</option>
+                                        @endforeach
+                                    </select>
                                 </td>
                                 <td><input type="number" name="items[{{ $index }}][qty]" class="form-control qty-input" value="{{ $item->qty }}" min="1" required></td>
-                                <td><input type="number" name="items[{{ $index }}][price_per_qty]" class="form-control price-input" value="{{ $item->price_per_qty }}" min="0" required></td>
+                                <td><input type="text" name="items[{{ $index }}][price_per_qty]" class="form-control price-input" value="{{ $item->price_per_qty }}" required></td>
                                 <td><input type="text" class="form-control subtotal-input" value="{{ number_format($item->qty * $item->price_per_qty, 2, '.', '') }}" readonly></td>
-                                <td><input type="text" name="items[{{ $index }}][notes]" class="form-control" value="{{ $item->notes }}"></td>
                                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
                             </tr>
                             @endforeach
@@ -161,7 +202,44 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    $('.select2').select2();
+    function formatCurrency(value) {
+        if (!value) return '0,00';
+        return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    }
+    
+    function parseCurrency(value) {
+        if (!value) return 0;
+        let clean = value.toString().replace(/\./g, '').replace(',', '.');
+        return parseFloat(clean) || 0;
+    }
+
+    function formatNetto(value) {
+        if (value === undefined || value === null || value === '') return '-';
+        return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(value);
+    }
+
+    $('.select2:not(.product-select)').select2();
+
+    function initProductSelect(selector) {
+        $(selector).select2({
+            tags: true,
+            placeholder: "Select Product or Type Description",
+            allowClear: true,
+            createTag: function (params) {
+                var term = $.trim(params.term);
+                if (term === '') {
+                    return null;
+                }
+                return {
+                    id: term,
+                    text: term,
+                    newTag: true 
+                };
+            }
+        });
+    }
+
+    initProductSelect('.product-select');
 
     let rowIdx = {{ $purchaseOrder->items->count() }};
 
@@ -170,23 +248,60 @@ $(document).ready(function() {
         let tr = `
             <tr class="item-row">
                 <td>
-                    <select name="items[${rowIdx}][product_id]" class="form-control select2 product-select">
-                        <option value="">Select Product</option>
+                    <select name="items[${rowIdx}][product_or_description]" class="form-control select2 product-select">
+                        <option value="">Select Product or Type Description</option>
                         @foreach($products as $prod)
-                            <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                            <option value="{{ $prod->id }}" 
+                                data-brand-id="{{ $prod->brand_id }}"
+                                data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
+                                data-formula-id="{{ $prod->formulation->id ?? '' }}"
+                            >
+                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
+                            </option>
                         @endforeach
                     </select>
-                    <input type="text" name="items[${rowIdx}][description]" class="form-control mt-1" placeholder="Free text description">
+                </td>
+                <td class="col-netto">
+                    <select name="items[${rowIdx}][netto]" class="form-control netto-select">
+                        <option value="">-</option>
+                    </select>
+                </td>
+                <td class="col-satuan">
+                    <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
+                        <option value="">-</option>
+                        @foreach($uoms as $uom)
+                            <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td class="col-formulasi">
+                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
+                        <option value="">-</option>
+                        @foreach($formulas as $formula)
+                            <option value="{{ $formula->id }}">{{ $formula->formula_no }}</option>
+                        @endforeach
+                    </select>
                 </td>
                 <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
-                <td><input type="number" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" min="0" required></td>
+                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
                 <td><input type="text" class="form-control subtotal-input" readonly></td>
-                <td><input type="text" name="items[${rowIdx}][notes]" class="form-control"></td>
                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
             </tr>
         `;
         $('#items-table tbody').append(tr);
-        $('.select2').select2();
+        initProductSelect(`.item-row:last .product-select`);
+        
+        // Init price format for new row
+        let newPriceInput = $(`.item-row:last .price-input`);
+        newPriceInput.on('blur', function() {
+            let val = parseCurrency($(this).val());
+            $(this).val(formatCurrency(val));
+            calculateTotals();
+        });
+
+        $('.select2:not(.product-select)').select2();
+        filterProducts();
+        toggleExtraColumns();
         rowIdx++;
     });
 
@@ -196,6 +311,33 @@ $(document).ready(function() {
             $(this).closest('tr').remove();
             calculateTotals();
         }
+    });
+
+    // Handle Price Input Formatting
+    $(document).on('blur', '.price-input', function() {
+        let val = parseCurrency($(this).val());
+        $(this).val(formatCurrency(val));
+    });
+    
+    $(document).on('focus', '.price-input', function() {
+        let val = parseCurrency($(this).val());
+        if(val === 0) $(this).val('');
+        else $(this).val(val);
+    });
+
+    // Subtotal calc on input
+    $(document).on('input change blur', '.qty-input, .price-input, .tax-status', function() {
+        let row = $(this).closest('tr');
+        if (row.length) {
+            let qty = parseFloat(row.find('.qty-input').val()) || 0;
+            let priceVal = row.find('.price-input').val();
+            let price = parseCurrency(priceVal);
+            
+            let subtotal = qty * price;
+            
+            row.find('.subtotal-input').val(formatCurrency(subtotal));
+        }
+        calculateTotals();
     });
 
     // Calculate Row Subtotal and Grand Totals
@@ -212,21 +354,21 @@ $(document).ready(function() {
     function calculateTotals() {
         let totalSub = 0;
         $('.subtotal-input').each(function() {
-            totalSub += parseFloat($(this).val()) || 0;
+            totalSub += parseCurrency($(this).val());
         });
 
-        $('#grand-subtotal').val(totalSub.toFixed(2));
+        $('#grand-subtotal').val(formatCurrency(totalSub));
 
         let taxStatus = $('input[name="tax_status"]:checked').val();
         let taxAmount = 0;
-        let taxRate = 11; // Default fallback, should be dynamic ideally
+        let taxRate = 11; 
 
         if (taxStatus === 'yes') {
             taxAmount = totalSub * (taxRate / 100);
         }
 
-        $('#tax-amount').val(taxAmount.toFixed(2));
-        $('#grand-total').val((totalSub + taxAmount).toFixed(2));
+        $('#tax-amount').val(formatCurrency(taxAmount));
+        $('#grand-total').val(formatCurrency(totalSub + taxAmount));
     }
     
     // Initial Calc
@@ -261,14 +403,154 @@ $(document).ready(function() {
         }
     }
 
+    // Auto-populate Netto Selection, Satuan, Formulasi when Product is selected
+    $(document).on('change', '.product-select', function() {
+        let option = $(this).find('option:selected');
+        let row = $(this).closest('tr');
+        let nettoSelect = row.find('.netto-select');
+        
+        // Reset selections
+        nettoSelect.empty().append('<option value="">-</option>');
+        row.find('.satuan-select').val('').trigger('change');
+        row.find('.formulasi-select').val('').trigger('change');
+
+        if (option.val() && !option.data('newTag')) {
+            let variants = option.data('variants');
+            let formulaId = option.data('formula-id');
+            
+            if (variants && variants.length > 0) {
+                variants.forEach(v => {
+                    nettoSelect.append(`<option value="${v.netto}" data-uom-id="${v.uom_id}">${formatNetto(v.netto)}</option>`);
+                });
+
+                // Auto select first variant if only one exists
+                if (variants.length === 1) {
+                    nettoSelect.val(variants[0].netto).trigger('change');
+                }
+            }
+
+            row.find('.formulasi-select').val(formulaId).trigger('change');
+        }
+    });
+
+    // Auto-populate Satuan when Netto is selected
+    $(document).on('change', '.netto-select', function() {
+        let option = $(this).find('option:selected');
+        let row = $(this).closest('tr');
+        let uomId = option.data('uom-id');
+        
+        if (uomId) {
+            row.find('.satuan-select').val(uomId).trigger('change');
+        } else {
+             row.find('.satuan-select').val('').trigger('change');
+        }
+    });
+
+    function toggleExtraColumns() {
+        let categoryCode = $('select[name="po_category"] option:selected').data('code');
+        
+        if (categoryCode === 'LEGAL') {
+            $('.col-netto, .col-satuan, .col-formulasi').hide();
+        } else if (categoryCode === 'PACK') {
+            $('.col-netto, .col-satuan').show();
+            $('.col-formulasi').hide();
+        } else {
+            $('.col-netto, .col-satuan, .col-formulasi').show();
+        }
+    }
+
+    function filterSuppliers() {
+        let categoryOption = $('select[name="po_category"] option:selected');
+        let categoryCode = categoryOption.data('code');
+        let supplierSelect = $('select[name="supplier_id"]');
+        let currentSupplierId = supplierSelect.val();
+        
+        if (!categoryCode) return;
+
+        // Store original options if not already stored
+        if (!window.allSupplierOptions) {
+            window.allSupplierOptions = supplierSelect.find('option').clone();
+        }
+
+        supplierSelect.empty();
+        window.allSupplierOptions.each(function() {
+            let option = $(this).clone();
+            let supplierTypeCode = option.data('type-code');
+            
+            if (option.val() === "") {
+                supplierSelect.append(option);
+                return;
+            }
+
+            let isVisible = false;
+            if (categoryCode === 'PACK') {
+                isVisible = (supplierTypeCode === 'SPLY_PACKAGING' || supplierTypeCode === 'SPLY_RAW_MAT_PKG');
+            } else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) {
+                isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
+            } else {
+                isVisible = true; 
+            }
+
+            if (isVisible) {
+                if (option.val() == currentSupplierId) {
+                    option.attr('selected', 'selected');
+                }
+                supplierSelect.append(option);
+            }
+        });
+
+        supplierSelect.trigger('change.select2');
+    }
+
+    function filterProducts() {
+        let brandId = $('select[name="brand_id"]').val();
+        $('.product-select').each(function() {
+            let select = $(this);
+            let currentValue = select.val();
+            
+            // Store original options if not already stored
+            if (!this.allOptions) {
+                this.allOptions = select.find('option').clone();
+            }
+
+            select.empty();
+            this.allOptions.each(function() {
+                let option = $(this).clone();
+                let productBrandId = option.data('brand-id');
+                
+                // Allow empty option, products with matching brand, or the currently selected value (especially for freetext tags)
+                if (option.val() === "" || !productBrandId || productBrandId == brandId || option.val() == currentValue) {
+                    if (option.val() == currentValue) {
+                        option.attr('selected', 'selected');
+                    }
+                    select.append(option);
+                }
+            });
+
+            select.trigger('change.select2');
+        });
+    }
+
     // Listeners for PO Number
     $('input[name="po_date"]').on('change input', function() {
         composePoNumber();
     });
 
-    $('select[name="brand_id"], select[name="po_category"]').on('change', function() {
+    $('select[name="brand_id"]').on('change', function() {
         composePoNumber();
+        filterProducts();
     });
+
+    $('select[name="po_category"]').on('change', function() {
+        composePoNumber();
+        filterSuppliers();
+        toggleExtraColumns();
+    });
+
+    // Initial filter
+    filterSuppliers();
+    toggleExtraColumns();
+    filterProducts();
 });
 </script>
 @endpush

@@ -14,9 +14,13 @@ class PurchaseOrderItem extends Model
     protected $fillable = [
         'purchase_orders_id',
         'product_id',
+        'netto',
+        'uom_id',
+        'formula_id',
         'description',
         'qty',
         'price_per_qty',
+        'currency_rate',
         'notes'
     ];
 
@@ -33,5 +37,15 @@ class PurchaseOrderItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function uom()
+    {
+        return $this->belongsTo(Uom::class);
+    }
+
+    public function formula()
+    {
+        return $this->belongsTo(Formula::class);
     }
 }
