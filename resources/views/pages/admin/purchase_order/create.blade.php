@@ -2,7 +2,7 @@
 @section('title', 'Create Purchase Order')
 
 @push('styles')
-    <link href="{{ asset('dist/plugins/select2/select2.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 @endpush
 
 @section('content')
@@ -147,19 +147,16 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('dist/plugins/select2/select2.min.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Format Currency Function
     function formatCurrency(value) {
         if (!value) return '0,00';
-        // Ribuan pakai titik, desimal pakai koma
         return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
     }
     
     function parseCurrency(value) {
         if (!value) return 0;
-        // Remove dots (thousands), replace comma with dot (decimal)
         let clean = value.toString().replace(/\./g, '').replace(',', '.');
         return parseFloat(clean) || 0;
     }
@@ -218,7 +215,7 @@ $(document).ready(function() {
         newPriceInput.on('blur', function() {
             let val = parseCurrency($(this).val());
             $(this).val(formatCurrency(val));
-            $(this).data('raw-value', val); // Store raw value if needed
+            $(this).data('raw-value', val);
             calculateTotals();
         });
         
@@ -240,10 +237,6 @@ $(document).ready(function() {
     });
     
     $(document).on('focus', '.price-input', function() {
-        // Optional: on focus show raw number? 
-        // For now, let's keep it simple. User might want to edit "1.000,00".
-        // It's often easier to clear formatting on focus or handle keys.
-        // Simple approach: On focus, strip formatting
         let val = parseCurrency($(this).val());
         if(val === 0) $(this).val('');
         else $(this).val(val);
@@ -254,21 +247,16 @@ $(document).ready(function() {
         let row = $(this).closest('tr');
         if (row.length) {
             let qty = parseFloat(row.find('.qty-input').val()) || 0;
-            // Get price from raw value or parse current input (if it's focused it might be raw, if blurred it's formatted)
-            // Safest is to parse whatever is there
             let priceVal = row.find('.price-input').val();
             let price = parseCurrency(priceVal);
             
             let subtotal = qty * price;
             
-            // Allow manual override logic if needed, but here simple calc
             row.find('.subtotal-input').val(formatCurrency(subtotal));
         }
         calculateTotals();
     });
     
-    // Also trigger on select2 change for Product (maybe fetch price later?)
-
     function calculateTotals() {
         let totalSub = 0;
         $('.subtotal-input').each(function() {
@@ -289,10 +277,8 @@ $(document).ready(function() {
         $('#grand-total').val(formatCurrency(totalSub + taxAmount));
     }
     
-    // Initial Calc
     calculateTotals();
 
-    // Instant PO Number Logic
     const companyCode = "{{ $companyCode }}";
     let currentSequence = "{{ $initialSequence }}";
     let lastDate = $('input[name="po_date"]').val();
@@ -316,7 +302,6 @@ $(document).ready(function() {
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
             
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
             let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
             console.log("Composed PO Number:", poNumber);
             $('input[name="po_number"]').val(poNumber);
@@ -325,7 +310,6 @@ $(document).ready(function() {
         }
     }
 
-    // Update sequence via AJAX only if Month/Year changes
     function checkSequenceUpdate() {
         let poDate = $('input[name="po_date"]').val();
         if (!poDate) return;
@@ -339,7 +323,6 @@ $(document).ready(function() {
                 type: "GET",
                 data: { po_date: poDate },
                 success: function(response) {
-                    // We just need the sequence part. Assume response.po_number starts with sequence
                     if(response.po_number) {
                         currentSequence = response.po_number.split('/')[0];
                         lastDate = poDate;
@@ -352,10 +335,8 @@ $(document).ready(function() {
         }
     }
 
-    // Initial composition
     composePoNumber();
 
-    // Listeners
     $('input[name="po_date"]').on('change input', function() {
         checkSequenceUpdate();
     });

@@ -51,20 +51,16 @@ class PurchaseOrderController extends Controller
     {
         $poDate = $request->get('po_date', date('Y-m-d'));
         $brandId = $request->get('brand_id');
-        // $companyCode = 'UNK'; // Default
 
         $user = Auth::user();
         $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
 
-        // Parsing Date
         $date = Carbon::parse($poDate);
         $monthRoman = $this->getRomanMonth($date->format('n'));
         $year = $date->format('Y');
 
-        // Category Code (Passed from frontend or fetched)
         $categoryId = $request->get('po_category');
 
-        // Brand Code
         $brandCode = 'XXX';
         if ($brandId) {
             $brand = Brand::find($brandId);
@@ -73,13 +69,11 @@ class PurchaseOrderController extends Controller
             }
         }
 
-        // Sequence
         $count = PurchaseOrder::whereYear('po_date', $year)
             ->whereMonth('po_date', $date->format('m'))
             ->count();
         $sequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
 
-        // Category Code
         $categoryCode = 'PO-XXX';
         if ($categoryId) {
             $category = Attribute::find($categoryId);
@@ -87,10 +81,6 @@ class PurchaseOrderController extends Controller
                 $categoryCode = 'PO-' . $category->code;
             }
         }
-
-        // Final Format
-        // [Sequence]/[CategoryPart]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
-        // Example: 001/PO-BULK/LCA-ELSKA/II/2026
 
         $generated = sprintf('%s/%s/%s-%s/%s/%s', $sequence, $categoryCode, $companyCode, $brandCode, $monthRoman, $year);
 
@@ -116,9 +106,7 @@ class PurchaseOrderController extends Controller
 
         $statusGroup = AttributeGroup::where('code', 'STS_ORDER')->first();
         $statuses = $statusGroup ? $statusGroup->attributes : [];
-        $defaultStatus = $statuses->where('name', 'Draft')->first(); // Or matching code if available
-
-        // Brands filtered by user's company
+        $defaultStatus = $statuses->where('name', 'Draft')->first(); 
 
         $brands = Brand::with('customer')
             ->when($companyId, function ($query) use ($companyId) {
@@ -131,7 +119,6 @@ class PurchaseOrderController extends Controller
 
         $suppliers = Supplier::all();
 
-        // Generate Pre-filled PO Number
         $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
         $monthRoman = $this->getRomanMonth(date('n'));
         $year = date('Y');
@@ -141,7 +128,6 @@ class PurchaseOrderController extends Controller
             ->count();
         $initialSequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
 
-        // Format: [Sequence]/PO-XXX/[CompanyCode]-XXX/[MonthRoman]/[Year]
         $generatedPoNumber = sprintf('%s/PO-XXX/%s-XXX/%s/%s', $initialSequence, $companyCode, $monthRoman, $year);
 
         return view('pages.admin.purchase_order.create', compact('customers', 'products', 'categories', 'statuses', 'page', 'brands', 'defaultStatus', 'suppliers', 'companyCode', 'initialSequence', 'generatedPoNumber'));
@@ -156,13 +142,9 @@ class PurchaseOrderController extends Controller
             'brand_id' => 'required|exists:m_brand,id',
             'supplier_id' => 'required|exists:m_supplier,id',
             'po_category' => 'required|exists:m_attribute,id',
-            'status' => 'required|exists:m_attribute,id', // Hidden input, default Draft
+            'status' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
             'items.*.qty' => 'required|integer|min:1',
-            // 'items.*.price_per_qty' => 'required|numeric|min:0', // This validation will fail if "1.000,00" is sent.
-            // We should sanitize input before validation or handle validation manually/looser.
-            // Or easier: use prepareForValidation logic if possible, or just parse in code and relax validation.
-            // Let's use 'string' for validation or better, manual parsing.
             'items.*.price_per_qty' => 'required',
         ]);
 
@@ -179,7 +161,6 @@ class PurchaseOrderController extends Controller
             $poSource = $user->employee ? $user->employee->company_id : null;
             $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
 
-            // Always Generate/Regenerate PO Number on Backend to ensure correctness
             $category = Attribute::find($request->po_category);
             $brand = Brand::find($request->brand_id);
             $catCode = $category && $category->code ? $category->code : 'XXX';
@@ -188,19 +169,17 @@ class PurchaseOrderController extends Controller
             $monthRoman = $this->getRomanMonth(date('n', strtotime($request->po_date)));
             $year = date('Y', strtotime($request->po_date));
 
-            // Sequence: no urut(kembali 001 lagi setiap bulan)
             $count = PurchaseOrder::whereYear('po_date', $year)
                 ->whereMonth('po_date', date('m', strtotime($request->po_date)))
                 ->count();
             $sequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
 
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
             $poNumber = sprintf('%s/PO-%s/%s-%s/%s/%s', $sequence, $catCode, $companyCode, $brandCode, $monthRoman, $year);
 
-            // Calculate Tax
             $subtotal = 0;
             foreach ($request->items as $item) {
-                $subtotal += $item['qty'] * $item['price_per_qty'];
+                $price = $parseCurrency($item['price_per_qty']);
+                $subtotal += $item['qty'] * $price;
             }
 
             $taxAmount = 0;
@@ -258,7 +237,7 @@ class PurchaseOrderController extends Controller
                     'product_id' => $productId,
                     'description' => $description,
                     'qty' => $item['qty'],
-                    'price_per_qty' => $item['price_per_qty'],
+                    'price_per_qty' => $parseCurrency($item['price_per_qty']),
                     'notes' => $item['notes'] ?? null,
                 ]);
             }
@@ -315,15 +294,11 @@ class PurchaseOrderController extends Controller
 
         $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
 
-        // We need the sequence for the MONTH of the PO, not necessarily today.
         $date = Carbon::parse($purchaseOrder->po_date);
         $count = PurchaseOrder::whereYear('po_date', $date->year)
             ->whereMonth('po_date', $date->month)
             ->count();
         $initialSequence = str_pad($count, 3, '0', STR_PAD_LEFT);
-        // Note: For existing PO, we use its own sequence if possible, 
-        // but here we just need a baseline for the month if they change something.
-        // Actually, the PO already has a number. We should extract the sequence from it.
         $parts = explode('/', $purchaseOrder->po_number);
         $currentSequence = $parts[0] ?? '001';
 
@@ -348,21 +323,19 @@ class PurchaseOrderController extends Controller
             'status' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
             'items.*.qty' => 'required|integer|min:1',
-            'items.*.price_per_qty' => 'required', // Relaxed for currency format
+            'items.*.price_per_qty' => 'required',
         ]);
 
         DB::beginTransaction();
         try {
             $po = PurchaseOrder::findOrFail($id);
 
-            // Helper to parse currency
             $parseCurrency = function ($val) {
                 if (is_numeric($val))
                     return $val;
                 return floatval(str_replace(['.', ','], ['', '.'], $val));
             };
 
-            // Calculate Tax
             $subtotal = 0;
             foreach ($request->items as $item) {
                 $price = $parseCurrency($item['price_per_qty']);
@@ -371,7 +344,6 @@ class PurchaseOrderController extends Controller
 
             $taxAmount = 0;
             if ($request->tax_status == 'yes') {
-                // Fetch TAX attribute logic again (should separate this into helper)
                 $taxGroup = AttributeGroup::where('code', 'TAX')->first();
                 if ($taxGroup) {
                     $taxAttr = $taxGroup->attributes()->first();
@@ -387,7 +359,6 @@ class PurchaseOrderController extends Controller
             $user = Auth::user();
             $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
 
-            // Always Regenerate PO Number on Backend to ensure correctness
             $category = Attribute::find($request->po_category);
             $brand = Brand::find($request->brand_id);
             $catCode = $category && $category->code ? $category->code : 'XXX';
@@ -397,11 +368,9 @@ class PurchaseOrderController extends Controller
             $monthRoman = $this->getRomanMonth($poDate->month);
             $year = $poDate->year;
 
-            // Extract original sequence from the existing PO number to keep it consistent
             $parts = explode('/', $po->po_number);
             $sequence = $parts[0] ?? '001';
 
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
             $poNumber = sprintf('%s/PO-%s/%s-%s/%s/%s', $sequence, $catCode, $companyCode, $brandCode, $monthRoman, $year);
 
             $po->update([
@@ -418,7 +387,6 @@ class PurchaseOrderController extends Controller
                 'grand_total' => $grandTotal,
             ]);
 
-            // Sync items (Delete all and re-create is easiest for now, or sophisticated sync)
             $po->items()->delete();
             foreach ($request->items as $item) {
                 $productOrDesc = $item['product_or_description'] ?? null;
@@ -445,7 +413,7 @@ class PurchaseOrderController extends Controller
                     'product_id' => $productId,
                     'description' => $description,
                     'qty' => $item['qty'],
-                    'price_per_qty' => $item['price_per_qty'],
+                    'price_per_qty' => $parseCurrency($item['price_per_qty']),
                     'notes' => $item['notes'] ?? null,
                 ]);
             }

@@ -277,6 +277,8 @@
                     </div>
                     <div class="row">
                         <div class="col-md-12">
+                    <div class="row">
+                        <div class="col-md-12">
                             <div class="form-group">
                                 <label>{{ __('page.sample_label_finishing') }}</label>
                                 <div class="row">
@@ -292,7 +294,6 @@
                                             @endforeach
                                         </div>
                                     @endforeach
-                                </div>
                                 </div>
                                 <small class="text-muted">
                                     {{ __('page.sample_note_finishing_select') }}
@@ -386,12 +387,13 @@
                                     
                                     <div class="form-group">
                                         <label>Type / Tipe Kemasan <span class="text-danger">*</span></label>
-                                        <select name="type" class="form-control select2-modal" required disabled>
+                                        <select name="type" id="packaging_type_select" class="form-control select2-modal" required disabled>
                                             <option value="">Pilih Tipe</option>
                                             <option value="Primary">Primary (Kemasan Utama)</option>
                                             <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Packaging Features">Packaging Features (Finishing & Aksesori)</option>
                                         </select>
-                                        <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
+                                        <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung | Packaging Features: finishing & aksesori</small>
                                     </div>
                                 </div>
                             </div>
@@ -533,13 +535,14 @@ $(document).ready(function() {
         $('#createPackagingForm')[0].reset();
         $('#packaging_type').val(type);
         
-        $('select[name="type"]').val(type).trigger('change');
+        $('#packaging_type_select').val(type).prop('disabled', false);
         
         setTimeout(function() {
             $('.select2-modal').select2({
                 width: '100%',
                 dropdownParent: $('#createPackagingModal')
             });
+            $('#packaging_type_select').val(type).trigger('change').prop('disabled', true);
         }, 100);
     });
     
@@ -549,6 +552,8 @@ $(document).ready(function() {
     
     $('#createPackagingForm').on('submit', function(e) {
         e.preventDefault();
+        
+        $('#packaging_type_select').prop('disabled', false);
         
         const submitBtn = $(this).find('button[type="submit"]');
         const originalText = submitBtn.html();
@@ -563,12 +568,27 @@ $(document).ready(function() {
                     const packaging = response.packaging;
                     const type = packaging.type;
                     
-                    const selectElement = type === 'Primary' ? 
-                        $('select[name="primary_pkg_ids[]"]') : 
-                        $('select[name="secondary_pkg_ids[]"]');
-                    
-                    const newOption = new Option(packaging.package_name, packaging.id, true, true);
-                    selectElement.append(newOption).trigger('change');
+                    if (type === 'Primary') {
+                        const selectElement = $('select[name="primary_pkg_ids[]"]');
+                        const newOption = new Option(packaging.package_name, packaging.id, true, true);
+                        selectElement.append(newOption).trigger('change');
+                    } else if (type === 'Packaging Features') {
+                        const checkboxHtml = `
+                            <div class="checkbox checkbox-primary">
+                                <input id="finishing_${packaging.id}" name="secondary_pkg_ids[]" type="checkbox" value="${packaging.id}" checked>
+                                <label for="finishing_${packaging.id}">
+                                    ${packaging.package_name}
+                                </label>
+                            </div>
+                        `;
+                        
+                        const finishingContainer = $('label:contains("{{ __("page.sample_label_finishing") }}")').closest('.form-group').find('.row .col-md-3').first();
+                        finishingContainer.append(checkboxHtml);
+                    } else {
+                        const selectElement = $('select[name="secondary_pkg_ids[]"]');
+                        const newOption = new Option(packaging.package_name, packaging.id, true, true);
+                        selectElement.append(newOption).trigger('change');
+                    }
                     
                     $('#createPackagingModal').modal('hide');
                     $('#createPackagingForm')[0].reset();

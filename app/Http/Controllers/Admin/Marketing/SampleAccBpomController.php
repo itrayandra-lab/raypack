@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin\Marketing;
 
 use App\Http\Controllers\Controller;
-use App\Models\SampleAccBpomRequest;
+use App\Models\Brand;
 use App\Models\Formula;
+use App\Models\SampleAccBpomRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Yajra\DataTables\Facades\DataTables;
@@ -115,25 +116,21 @@ class SampleAccBpomController extends Controller
         $data = $request->except(['netto_entries', 'selected_brand_id', 'customer_id_for_brand']);
         $data['created_by'] = auth()->id();
 
-        // Handle brand creation if it's a new brand
         $brandName = $request->bpom_brand_name;
         if ($request->selected_brand_id) {
-            // Existing brand selected
-            $brand = \App\Models\Brand::find($request->selected_brand_id);
+            $brand = Brand::find($request->selected_brand_id);
             if ($brand) {
                 $data['bpom_brand_name'] = $brand->brand_name;
             }
         } else {
-            // Check if brand exists for this customer
-            $existingBrand = \App\Models\Brand::where('brand_name', $brandName)
+            $existingBrand = Brand::where('brand_name', $brandName)
                 ->where('customer_id', $request->customer_id_for_brand)
                 ->first();
             
             if (!$existingBrand) {
-                // Create new brand with auto-generated code
-                $brandCode = strtoupper(substr($brandName, 0, 3)) . '-' . str_pad(\App\Models\Brand::where('customer_id', $request->customer_id_for_brand)->count() + 1, 3, '0', STR_PAD_LEFT);
+                $brandCode = strtoupper(substr($brandName, 0, 3)) . '-' . str_pad(Brand::where('customer_id', $request->customer_id_for_brand)->count() + 1, 3, '0', STR_PAD_LEFT);
                 
-                \App\Models\Brand::create([
+                Brand::create([
                     'brand_name' => $brandName,
                     'brand_code' => $brandCode,
                     'customer_id' => $request->customer_id_for_brand
@@ -150,10 +147,8 @@ class SampleAccBpomController extends Controller
             $data['product_knowledge_file'] = $path;
         }
 
-        // Create main record
         $accRequest = SampleAccBpomRequest::create($data);
 
-        // Create netto details
         foreach ($request->netto_entries as $netto) {
             if (!empty($netto['value']) && !empty($netto['uom_id'])) {
                 $accRequest->nettoDetails()->create([
@@ -235,10 +230,8 @@ class SampleAccBpomController extends Controller
             $data['product_knowledge_file'] = $path;
         }
 
-        // Update main record
         $accRequest->update($data);
 
-        // Delete existing netto details and create new ones
         $accRequest->nettoDetails()->delete();
         
         foreach ($request->netto_entries as $netto) {
@@ -425,7 +418,7 @@ class SampleAccBpomController extends Controller
     public function updateBrand(Request $request, $id)
     {
         try {
-            $brand = \App\Models\Brand::findOrFail($id);
+            $brand = Brand::findOrFail($id);
             
             $request->validate([
                 'brand_name' => 'required|string|max:255',

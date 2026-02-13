@@ -134,7 +134,6 @@ class SampleRequestController extends Controller
         $page = 'Buat Sample Request';
         $user = Auth::user();
         
-        // Filter customers by company via sales_pic -> employee -> company
         $customersQuery = Customer::query();
         if ($user->hasRole('MARKETING') && $user->company_code) {
             $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
@@ -145,7 +144,6 @@ class SampleRequestController extends Controller
         }
         $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
         
-        // Filter brands by company via customer -> sales_pic -> employee -> company
         $brandsQuery = Brand::query();
         if ($user->hasRole('MARKETING') && $user->company_code) {
             $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
@@ -446,7 +444,7 @@ class SampleRequestController extends Controller
                 'capacity_value' => 'nullable|numeric|min:0',
                 'uom_id' => 'nullable|exists:m_uom,id',
                 'capacity' => 'nullable|string|max:255',
-                'type' => 'required|in:Primary,Secondary'
+                'type' => 'required|in:Primary,Secondary,Packaging Features'
             ]);
 
             $material = Material::find($request->material_id);

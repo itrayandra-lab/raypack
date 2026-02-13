@@ -389,6 +389,10 @@
         {
           "name": "view sample feedback",
           "tabel": "sample_feedback"
+        },
+        {
+          "name": "create sample feedback",
+          "tabel": "sample_feedback"
         }
       ]
     },
