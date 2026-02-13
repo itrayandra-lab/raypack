@@ -302,10 +302,6 @@ $(document).ready(function() {
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
             
-<<<<<<< HEAD
-            // Format: {no_urut}/PO-{category_code}/{company_code}-{brand_code}/{bulan_romawi}/{tahun}
-=======
->>>>>>> b0ffaead9940c1a378462ed239abbd364b8667dc
             let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
             $('input[name="po_number"]').val(poNumber);
         }
@@ -325,13 +321,8 @@ $(document).ready(function() {
                 type: "GET",
                 data: { po_date: poDate },
                 success: function(response) {
-<<<<<<< HEAD
-                    if(response.next_sequence) {
-                        currentSequence = response.next_sequence;
-=======
                     if(response.po_number) {
                         currentSequence = response.po_number.split('/')[0];
->>>>>>> b0ffaead9940c1a378462ed239abbd364b8667dc
                         lastDate = poDate;
                         composePoNumber();
                     }
@@ -342,12 +333,7 @@ $(document).ready(function() {
         }
     }
 
-<<<<<<< HEAD
     // Listeners
-=======
-    composePoNumber();
-
->>>>>>> b0ffaead9940c1a378462ed239abbd364b8667dc
     $('input[name="po_date"]').on('change input', function() {
         checkSequenceUpdate();
     });
