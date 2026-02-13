@@ -52,7 +52,7 @@ class SampleRequest extends Model
 
     public static function generateInternalRequestNumber()
     {
-        $year = date('y'); // 2 digit year
+        $year = date('y');
         $prefix = "RND{$year}-S";
         
         $lastRequest = self::where('no_request', 'like', "{$prefix}%")

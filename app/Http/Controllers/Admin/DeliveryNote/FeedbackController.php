@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Formula;
 use App\Models\SampleDelivery;
+use App\Models\SampleDeliveryItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -24,12 +27,14 @@ class FeedbackController extends Controller
                 return response()->json($this->getStatusCounts());
             }
 
-            $query = \App\Models\SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula', 'unit', 'feedbackBy'])
+            $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula.sales', 'unit', 'feedbackBy'])
                 ->select('t_sample_delivery_item.*')
                 ->whereHas('delivery', function($q) {
                     $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
                 })
                 ->orderBy('t_sample_delivery_item.created_at', 'desc');
+            
+            $query = $this->applyCompanyFilter($query);
 
             if ($request->has('status') && $request->status !== 'all') {
                 $query->where('status_item', $request->status);
@@ -64,15 +69,15 @@ class FeedbackController extends Controller
                     $html = '';
                     
                     if ($row->status_item === 'revision' && $row->formula_id) {
-                        $latestTrial = \App\Models\Formula::where('sample_request_id', $row->formula->sample_request_id)
+                        $latestTrial = Formula::where('sample_request_id', $row->formula->sample_request_id)
                             ->where('sequence_no', $row->formula->sequence_no)
                             ->where('id', '!=', $row->formula_id)
                             ->orderBy('trial_no', 'desc')
                             ->first();
                         
                         if ($latestTrial && $latestTrial->status !== 'draft') {
-                            $html .= '<span class="badge ' . $row->status_color . '" style="text-decoration: line-through;">' . $row->status_label . '</span>';
-                            $html .= '<br><span class="badge badge-success" style="margin-top: 4px;">Sudah Dikerjakan</span>';
+                            $html .= '<span class="badge ' . $row->status_color . '" style="text-decoration: line-through; font-style: italic;">' . $row->status_label . '</span>';
+                            $html .= ' <small class="text-success" style="font-weight: 600;">Sudah Dikerjakan</small>';
                         } elseif ($latestTrial && $latestTrial->status === 'draft') {
                             $html .= '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
                             $html .= '<br><span class="badge badge-warning" style="margin-top: 4px;">Sedang Dikerjakan</span>';
@@ -89,43 +94,70 @@ class FeedbackController extends Controller
                     if ($row->feedbackBy) {
                         $html .= '<br><small class="text-muted">oleh: ' . $row->feedbackBy->name . '</small>';
                     }
+                    if ($row->feedback_notes) {
+                        $html .= '<br><small class="text-muted" style="font-style: italic;">"' . htmlspecialchars($row->feedback_notes) . '"</small>';
+                    }
                     return $html;
                 })
                 ->addColumn('action', function($row) {
                     $html = '';
                     
                     if ($row->status_item === 'pending') {
-                        $html .= '
-                            <button type="button" class="btn btn-primary btn-xs btn-feedback" 
-                                data-item-id="' . $row->id . '" 
-                                data-formula="' . ($row->formula->formula_no ?? '-') . '">
-                                <i class="fa fa-edit"></i> Beri Feedback
-                            </button>
-                        ';
+                        if (auth()->user()->can('create sample feedback')) {
+                            $html .= '
+                                <button type="button" class="btn btn-primary btn-xs btn-feedback" 
+                                    data-item-id="' . $row->id . '" 
+                                    data-formula="' . ($row->formula->formula_no ?? '-') . '">
+                                    <i class="fa fa-edit"></i> Beri Feedback
+                                </button>
+                            ';
+                        } else {
+                            $html = '<span class="text-muted">-</span>';
+                        }
                     } elseif ($row->status_item === 'revision' && $row->formula_id) {
-                        $latestTrial = \App\Models\Formula::where('sample_request_id', $row->formula->sample_request_id)
+                        $latestTrial = Formula::where('sample_request_id', $row->formula->sample_request_id)
                             ->where('sequence_no', $row->formula->sequence_no)
                             ->where('id', '!=', $row->formula_id)
                             ->orderBy('trial_no', 'desc')
                             ->with('creator')
                             ->first();
                         
-                        $html .= '
-                            <a href="' . route('formulas.create-trial', $row->formula_id) . '" 
-                               class="btn btn-warning btn-xs" 
-                               title="Buat Trial Baru">
-                                <i class="fa fa-flask"></i> Trial Baru
-                            </a>
-                        ';
-                        
-                        if ($latestTrial) {
+                        if ($latestTrial && $latestTrial->status !== 'draft') {
                             $html .= '<div style="margin-top: 8px;">';
+                            $html .= '<div style="font-size: 11px; line-height: 1.4;">';
+                            $html .= '<strong class="text-primary">' . $latestTrial->formula_no . '</strong>';
+                            $html .= '</div>';
                             $html .= '<small class="text-muted" style="font-size: 10px; line-height: 1.4;">';
-                            $html .= '<strong>' . $latestTrial->formula_no . '</strong><br>';
                             $html .= 'oleh: ' . ($latestTrial->creator->name ?? '-') . '<br>';
                             $html .= $latestTrial->created_at->format('d/m/Y H:i');
                             $html .= '</small>';
                             $html .= '</div>';
+                        } else {
+                            if (auth()->user()->can('create formulas')) {
+                                $html .= '
+                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '" 
+                                       class="btn btn-warning btn-xs" 
+                                       title="Buat Trial Baru">
+                                        <i class="fa fa-flask"></i> Trial Baru
+                                    </a>
+                                ';
+                            }
+                            
+                            if ($latestTrial) {
+                                $html .= '<div style="margin-top: 8px;">';
+                                $html .= '<div style="font-size: 11px; line-height: 1.4;">';
+                                $html .= '<strong class="text-primary">' . $latestTrial->formula_no . '</strong>';
+                                $html .= '</div>';
+                                $html .= '<small class="text-muted" style="font-size: 10px; line-height: 1.4;">';
+                                $html .= 'oleh: ' . ($latestTrial->creator->name ?? '-') . '<br>';
+                                $html .= $latestTrial->created_at->format('d/m/Y H:i');
+                                $html .= '</small>';
+                                $html .= '</div>';
+                            }
+                            
+                            if (!auth()->user()->can('create formulas') && !$latestTrial) {
+                                $html = '<span class="text-muted">-</span>';
+                            }
                         }
                     } else {
                         $html = '<span class="text-muted">-</span>';
@@ -138,7 +170,7 @@ class FeedbackController extends Controller
         }
         
         $statusCounts = $this->getStatusCounts();
-        $totalCount = array_sum($statusCounts);
+        $totalCount = $statusCounts['pending'] + $statusCounts['received'] + $statusCounts['revision_total'] + $statusCounts['cancelled'];
         
         $page = 'Feedback Sampel';
         return view('pages.admin.delivery_note.feedback.index', compact('page', 'statusCounts', 'totalCount'));
@@ -162,16 +194,56 @@ class FeedbackController extends Controller
             $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
         });
         
+        $items = $this->applyCompanyFilter($items);
+        
+        $revisionItems = \App\Models\SampleDeliveryItem::whereHas('delivery', function($q) {
+            $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
+        })
+        ->where('status_item', 'revision')
+        ->with('formula');
+        
+        $revisionItems = $this->applyCompanyFilter($revisionItems);
+        $revisionItems = $revisionItems->get();
+        
+        $revisionNew = 0;
+        $revisionWorked = 0;
+        
+        foreach ($revisionItems as $item) {
+            if ($item->formula_id) {
+                $latestTrial = \App\Models\Formula::where('sample_request_id', $item->formula->sample_request_id)
+                    ->where('sequence_no', $item->formula->sequence_no)
+                    ->where('id', '!=', $item->formula_id)
+                    ->orderBy('trial_no', 'desc')
+                    ->first();
+                
+                if ($latestTrial) {
+                    $revisionWorked++;
+                } else {
+                    $revisionNew++;
+                }
+            } else {
+                $revisionNew++;
+            }
+        }
+        
         return [
             'pending' => (clone $items)->where('status_item', 'pending')->count(),
             'received' => (clone $items)->where('status_item', 'received')->count(),
-            'revision' => (clone $items)->where('status_item', 'revision')->count(),
+            'revision' => $revisionNew . ' baru, ' . $revisionWorked . ' dikerjakan',
+            'revision_total' => $revisionNew + $revisionWorked,
             'cancelled' => (clone $items)->where('status_item', 'cancelled')->count(),
         ];
     }
 
     public function updateStatus(Request $request, $id)
     {
+        if (!auth()->user()->can('create sample feedback')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki izin untuk memberikan feedback'
+            ], 403);
+        }
+        
         $item = \App\Models\SampleDeliveryItem::findOrFail($id);
         
         $request->validate([
@@ -190,5 +262,23 @@ class FeedbackController extends Controller
             'success' => true,
             'message' => 'Feedback berhasil disimpan'
         ]);
+    }
+    
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        if ($user->hasRole('MARKETING')) {
+            $userCompanyCode = $user->company_code;
+            if ($userCompanyCode) {
+                $query->whereHas('formula', function($q) use ($userCompanyCode) {
+                    $q->whereRaw('LEFT(formula_no, 3) = ?', [$userCompanyCode]);
+                });
+            }
+        }
+        
+        return $query;
     }
 }

@@ -20,7 +20,7 @@
                         </div>
                         <div class="panel-body">
                             <div class="row">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label for="request_date">Tanggal Pengajuan ACC <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control" id="request_date" name="request_date" 
@@ -37,35 +37,36 @@
                             <h4 class="panel-title">Pilih Formulasi</h4>
                         </div>
                         <div class="panel-body">
-                            <div class="form-group">
-                                <label for="formula_id">Kode Formulasi <span class="text-danger">*</span></label>
-                                <select class="form-control select2" id="formula_id" name="formula_id" required>
-                                    <option value="">-- Pilih Formula yang akan di-ACC --</option>
-                                </select>
-                                <small class="text-muted">Pilih formulasi yang sudah selesai (completed) atau disetujui (approved) untuk di-ACC</small>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label for="formula_id">Kode Formulasi <span class="text-danger">*</span></label>
+                                        <select class="form-control select2" id="formula_id" name="formula_id" required>
+                                            <option value="">-- Pilih Formula yang akan di-ACC --</option>
+                                        </select>
+                                        <small class="text-muted">Pilih formulasi yang sudah selesai (completed) atau disetujui (approved) untuk di-ACC</small>
+                                    </div>
+                                </div>
                             </div>
                             
                             <!-- Auto-filled information -->
                             <div class="row" id="formula-info" style="display: none;">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>No. Request System</label>
                                         <input type="text" class="form-control" id="request_no" readonly>
-                                        <small class="text-muted">Nomor request asal dari sistem</small>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Nama Customer</label>
                                         <input type="text" class="form-control" id="customer_name" readonly>
-                                        <small class="text-muted">Customer yang mengajukan request</small>
                                     </div>
                                 </div>
-                                <div class="col-md-12">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Nama Produk Request</label>
                                         <input type="text" class="form-control" id="product_name" readonly>
-                                        <small class="text-muted">Nama produk dari request asal</small>
                                     </div>
                                 </div>
                             </div>
@@ -97,13 +98,12 @@
                                             <option value="">-- Pilih atau Ketik Nama Merek --</option>
                                         </select>
                                         <small class="text-muted">
-                                            Pilih merek yang sudah ada atau ketik nama baru. 
                                             <a href="javascript:void(0)" id="add-brand-btn" class="text-primary">
-                                                <i class="fa fa-plus"></i> Tambah Merek Baru
+                                                <i class="fa fa-plus"></i> Tambah Merek
                                             </a>
                                             <span id="edit-brand-section" style="display: none;">
                                                 | <a href="javascript:void(0)" id="edit-brand-btn" class="text-warning">
-                                                    <i class="fa fa-edit"></i> Edit Merek
+                                                    <i class="fa fa-edit"></i> Edit
                                                 </a>
                                             </span>
                                         </small>
@@ -116,26 +116,25 @@
                                     <div class="form-group">
                                         <label for="bpom_product_name">Nama Produk BPOM <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="bpom_product_name" name="bpom_product_name" 
-                                               placeholder="Masukkan nama produk untuk notifikasi BPOM" required>
-                                        <small class="text-muted">Nama produk yang akan didaftarkan ke BPOM</small>
+                                               placeholder="Nama produk untuk notifikasi BPOM" required>
                                     </div>
                                 </div>
                             </div>
                             
                             <div class="row">
-                                <div class="col-md-12">
+                                <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Netto Produk BPOM <span class="text-danger">*</span></label>
                                         <div id="netto-container">
                                             <div class="netto-entry" data-index="0">
                                                 <div class="row">
-                                                    <div class="col-md-4">
+                                                    <div class="col-md-5">
                                                         <input type="number" step="0.01" class="form-control" 
-                                                               name="netto_entries[0][value]" placeholder="Nilai netto" required>
+                                                               name="netto_entries[0][value]" placeholder="Nilai" required>
                                                     </div>
-                                                    <div class="col-md-6">
+                                                    <div class="col-md-5">
                                                         <select class="form-control select2-uom" name="netto_entries[0][uom_id]" required>
-                                                            <option value="">-- Pilih Satuan --</option>
+                                                            <option value="">-- Satuan --</option>
                                                         </select>
                                                     </div>
                                                     <div class="col-md-2">
@@ -147,21 +146,18 @@
                                             </div>
                                         </div>
                                         <small class="text-muted">
-                                            Tambahkan satu atau lebih varian netto untuk produk ini. 
                                             <a href="javascript:void(0)" id="add-uom-btn" class="text-primary">
-                                                <i class="fa fa-plus"></i> Tambah Satuan Baru
+                                                <i class="fa fa-plus"></i> Tambah Satuan
                                             </a>
                                         </small>
                                     </div>
                                 </div>
-                            </div>
                                 
-                                <div class="col-md-12">
+                                <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="bpom_packaging_type">Jenis Kemasan BPOM <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="bpom_packaging_type" name="bpom_packaging_type" 
-                                               placeholder="Contoh: Tube dan dus, Botol pump dan dus" required>
-                                        <small class="text-muted">Jenis kemasan untuk notifikasi BPOM</small>
+                                               placeholder="Contoh: Tube dan dus" required>
                                     </div>
                                 </div>
                             </div>
@@ -180,16 +176,15 @@
                                         <label for="product_knowledge_file">File Product Knowledge (PDF)</label>
                                         <input type="file" class="form-control" id="product_knowledge_file" name="product_knowledge_file" 
                                                accept=".pdf">
-                                        <small class="text-muted">Upload file PDF Product Knowledge (Maksimal 10MB)</small>
+                                        <small class="text-muted">Maksimal 10MB</small>
                                     </div>
                                 </div>
                                 
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="additional_note">Catatan Tambahan</label>
-                                        <textarea class="form-control" id="additional_note" name="additional_note" rows="4" 
-                                                  placeholder="Masukkan catatan tambahan jika diperlukan..."></textarea>
-                                        <small class="text-muted">Catatan tambahan untuk request BPOM</small>
+                                        <textarea class="form-control" id="additional_note" name="additional_note" rows="3" 
+                                                  placeholder="Catatan tambahan..."></textarea>
                                     </div>
                                 </div>
                             </div>

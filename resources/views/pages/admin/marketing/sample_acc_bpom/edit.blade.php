@@ -29,7 +29,7 @@
                         </div>
                         <div class="panel-body">
                             <div class="row">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label for="request_date">Tanggal Pengajuan ACC <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control" id="request_date" name="request_date" 
@@ -46,42 +46,43 @@
                             <h4 class="panel-title">Pilih Formulasi</h4>
                         </div>
                         <div class="panel-body">
-                            <div class="form-group">
-                                <label for="formula_id">Kode Formulasi <span class="text-danger">*</span></label>
-                                <select class="form-control select2" id="formula_id" name="formula_id" required>
-                                    @if($accRequest->formula)
-                                        <option value="{{ $accRequest->formula->id }}" selected>
-                                            {{ $accRequest->formula->formula_no }} - {{ $accRequest->formula->product_name }}
-                                        </option>
-                                    @endif
-                                </select>
-                                <small class="text-muted">Pilih formulasi yang sudah selesai (completed) atau disetujui (approved) untuk di-ACC</small>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label for="formula_id">Kode Formulasi <span class="text-danger">*</span></label>
+                                        <select class="form-control select2" id="formula_id" name="formula_id" required>
+                                            @if($accRequest->formula)
+                                                <option value="{{ $accRequest->formula->id }}" selected>
+                                                    {{ $accRequest->formula->formula_no }} - {{ $accRequest->formula->product_name }}
+                                                </option>
+                                            @endif
+                                        </select>
+                                        <small class="text-muted">Pilih formulasi yang sudah selesai (completed) atau disetujui (approved) untuk di-ACC</small>
+                                    </div>
+                                </div>
                             </div>
                             
                             <!-- Auto-filled information -->
                             <div class="row" id="formula-info">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>No. Request System</label>
                                         <input type="text" class="form-control" id="request_no" 
                                                value="{{ $accRequest->formula->sampleRequest->no_request ?? '-' }}" readonly>
-                                        <small class="text-muted">Nomor request asal dari sistem</small>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Nama Customer</label>
                                         <input type="text" class="form-control" id="customer_name" 
                                                value="{{ $accRequest->formula->sampleRequest->customer->nama_customer ?? '-' }}" readonly>
-                                        <small class="text-muted">Customer yang mengajukan request</small>
                                     </div>
                                 </div>
-                                <div class="col-md-12">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Nama Produk Request</label>
                                         <input type="text" class="form-control" id="product_name" 
                                                value="{{ $accRequest->formula->product_name ?? '-' }}" readonly>
-                                        <small class="text-muted">Nama produk dari request asal</small>
                                     </div>
                                 </div>
                             </div>
@@ -99,8 +100,7 @@
                                     <div class="form-group">
                                         <label for="bpom_brand_name">Nama Merek BPOM <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="bpom_brand_name" name="bpom_brand_name" 
-                                               value="{{ $accRequest->bpom_brand_name }}" placeholder="Masukkan nama merek untuk notifikasi BPOM" required>
-                                        <small class="text-muted">Nama merek yang akan didaftarkan ke BPOM</small>
+                                               value="{{ $accRequest->bpom_brand_name }}" placeholder="Nama merek untuk notifikasi BPOM" required>
                                     </div>
                                 </div>
                                 
@@ -108,25 +108,24 @@
                                     <div class="form-group">
                                         <label for="bpom_product_name">Nama Produk BPOM <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="bpom_product_name" name="bpom_product_name" 
-                                               value="{{ $accRequest->bpom_product_name }}" placeholder="Masukkan nama produk untuk notifikasi BPOM" required>
-                                        <small class="text-muted">Nama produk yang akan didaftarkan ke BPOM</small>
+                                               value="{{ $accRequest->bpom_product_name }}" placeholder="Nama produk untuk notifikasi BPOM" required>
                                     </div>
                                 </div>
                             </div>
                             
                             <div class="row">
-                                <div class="col-md-12">
+                                <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Netto Produk BPOM <span class="text-danger">*</span></label>
                                         <div id="netto-container">
                                             @foreach($accRequest->nettoDetails as $index => $netto)
                                                 <div class="netto-entry" data-index="{{ $index }}">
                                                     <div class="row" @if($index > 0) style="margin-top: 10px;" @endif>
-                                                        <div class="col-md-3">
+                                                        <div class="col-md-5">
                                                             <input type="number" step="0.01" class="form-control" 
                                                                    name="netto_entries[{{ $index }}][value]" 
                                                                    value="{{ $netto->netto_value == floor($netto->netto_value) ? number_format($netto->netto_value, 0, '.', '') : $netto->netto_value }}" 
-                                                                   placeholder="Nilai netto" required>
+                                                                   placeholder="Nilai" required>
                                                         </div>
                                                         <div class="col-md-5">
                                                             <select class="form-control select2-uom" name="netto_entries[{{ $index }}][uom_id]" required>
@@ -134,12 +133,6 @@
                                                                     {{ $netto->uom->name }} ({{ $netto->uom->symbol }})
                                                                 </option>
                                                             </select>
-                                                        </div>
-                                                        <div class="col-md-2">
-                                                            <button type="button" class="btn btn-info btn-sm add-uom-specific-btn" 
-                                                                    data-target="{{ $index }}" title="Tambah UOM Baru">
-                                                                <i class="fa fa-plus-circle"></i>
-                                                            </button>
                                                         </div>
                                                         <div class="col-md-2">
                                                             @if($index === 0)
@@ -159,20 +152,14 @@
                                             @if($accRequest->nettoDetails->count() === 0)
                                                 <div class="netto-entry" data-index="0">
                                                     <div class="row">
-                                                        <div class="col-md-3">
+                                                        <div class="col-md-5">
                                                             <input type="number" step="0.01" class="form-control" 
-                                                                   name="netto_entries[0][value]" placeholder="Nilai netto" required>
+                                                                   name="netto_entries[0][value]" placeholder="Nilai" required>
                                                         </div>
                                                         <div class="col-md-5">
                                                             <select class="form-control select2-uom" name="netto_entries[0][uom_id]" required>
                                                                 <option value="">-- Pilih Satuan --</option>
                                                             </select>
-                                                        </div>
-                                                        <div class="col-md-2">
-                                                            <button type="button" class="btn btn-info btn-sm add-uom-specific-btn" 
-                                                                    data-target="0" title="Tambah UOM Baru">
-                                                                <i class="fa fa-plus-circle"></i>
-                                                            </button>
                                                         </div>
                                                         <div class="col-md-2">
                                                             <button type="button" class="btn btn-success btn-sm add-netto-btn">
@@ -183,21 +170,14 @@
                                                 </div>
                                             @endif
                                         </div>
-                                        <small class="text-muted">
-                                            Tambahkan satu atau lebih varian netto untuk produk ini. 
-                                            Klik tombol <i class="fa fa-plus-circle text-info"></i> untuk menambah satuan baru.
-                                        </small>
                                     </div>
                                 </div>
-                            </div>
                                 
-                            <div class="row">
-                                <div class="col-md-12">
+                                <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="bpom_packaging_type">Jenis Kemasan BPOM <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="bpom_packaging_type" name="bpom_packaging_type" 
-                                               value="{{ $accRequest->bpom_packaging_type }}" placeholder="Contoh: Tube dan dus, Botol pump dan dus" required>
-                                        <small class="text-muted">Jenis kemasan untuk notifikasi BPOM</small>
+                                               value="{{ $accRequest->bpom_packaging_type }}" placeholder="Contoh: Tube dan dus" required>
                                     </div>
                                 </div>
                             </div>
@@ -216,16 +196,14 @@
                                         <label for="product_knowledge_file">File Product Knowledge (PDF)</label>
                                         <input type="file" class="form-control" id="product_knowledge_file" name="product_knowledge_file" 
                                                accept=".pdf">
-                                        <small class="text-muted">Upload file PDF Product Knowledge (Maksimal 10MB)</small>
+                                        <small class="text-muted">Maksimal 10MB</small>
                                         
                                         @if($accRequest->product_knowledge_file)
                                             <div class="mt-2">
-                                                <strong>File saat ini:</strong><br>
                                                 <a href="{{ Storage::url($accRequest->product_knowledge_file) }}" 
                                                    class="btn btn-info btn-xs" target="_blank">
-                                                    <i class="fa fa-file-pdf-o"></i> {{ basename($accRequest->product_knowledge_file) }}
+                                                    <i class="fa fa-file-pdf-o"></i> Lihat File Saat Ini
                                                 </a>
-                                                <br><small class="text-muted">Upload file baru untuk mengganti file yang ada</small>
                                             </div>
                                         @endif
                                     </div>
@@ -234,9 +212,8 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="additional_note">Catatan Tambahan</label>
-                                        <textarea class="form-control" id="additional_note" name="additional_note" rows="4" 
-                                                  placeholder="Masukkan catatan tambahan jika diperlukan...">{{ $accRequest->additional_note }}</textarea>
-                                        <small class="text-muted">Catatan tambahan untuk request BPOM</small>
+                                        <textarea class="form-control" id="additional_note" name="additional_note" rows="3" 
+                                                  placeholder="Catatan tambahan...">{{ $accRequest->additional_note }}</textarea>
                                     </div>
                                 </div>
                             </div>

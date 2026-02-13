@@ -44,7 +44,7 @@
                         <div class="status-nav-wrapper">
                             <ul class="status-nav">
                                 <li class="status-item">
-                                    <a href="javascript:void(0)" class="status-link status-filter" data-status="all">
+                                    <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
                                         <span class="status-icon bg-gray">
                                             <i class="fa fa-list"></i>
                                         </span>
@@ -55,7 +55,7 @@
                                     </a>
                                 </li>
                                 <li class="status-item">
-                                    <a href="javascript:void(0)" class="status-link status-filter active" data-status="pending">
+                                    <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
                                         <span class="status-icon bg-warning">
                                             <i class="fa fa-clock-o"></i>
                                         </span>
@@ -83,7 +83,7 @@
                                         </span>
                                         <div class="status-info">
                                             <span class="status-label">Revisi</span>
-                                            <span class="status-count">{{ $statusCounts['revision'] ?? 0 }}</span>
+                                            <span class="status-count" style="font-size: 11px; line-height: 1.2;">{{ $statusCounts['revision'] ?? '0 baru, 0 dikerjakan' }}</span>
                                         </div>
                                     </a>
                                 </li>
@@ -103,7 +103,7 @@
                     </div>
                 </div>
 
-                <div style="margin-bottom: 60px;">
+                <div style="margin-bottom: 100px;">
                     <table id="feedback-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                         <thead>
                             <tr>
@@ -231,6 +231,12 @@
     color: #333;
     line-height: 1;
 }
+.panel-body {
+    padding-bottom: 120px !important;
+}
+.dataTables_wrapper {
+    padding-bottom: 80px;
+}
 </style>
 @endpush
 
@@ -238,7 +244,7 @@
 <script>
 $(document).ready(function() {
     @can('view sample feedback')
-    let currentStatus = 'pending';
+    let currentStatus = 'all';
     
     const table = $('#feedback-table').DataTable({
         processing: true,
@@ -258,7 +264,8 @@ $(document).ready(function() {
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
-        pageLength: 25,
+        pageLength: 5,
+        lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "Semua"]],
         drawCallback: function(settings) {
             var api = this.api();
             var rows = api.rows({page:'current'}).nodes();
@@ -307,9 +314,9 @@ $(document).ready(function() {
             .done(function(data) {
                 $('.status-filter[data-status="pending"]').find('.status-count').text(data.pending || 0);
                 $('.status-filter[data-status="received"]').find('.status-count').text(data.received || 0);
-                $('.status-filter[data-status="revision"]').find('.status-count').text(data.revision || 0);
+                $('.status-filter[data-status="revision"]').find('.status-count').text(data.revision || '0 baru, 0 dikerjakan');
                 $('.status-filter[data-status="cancelled"]').find('.status-count').text(data.cancelled || 0);
-                const total = (data.pending || 0) + (data.received || 0) + (data.revision || 0) + (data.cancelled || 0);
+                const total = (data.pending || 0) + (data.received || 0) + (data.revision_total || 0) + (data.cancelled || 0);
                 $('.status-filter[data-status="all"]').find('.status-count').text(total);
             });
     }
