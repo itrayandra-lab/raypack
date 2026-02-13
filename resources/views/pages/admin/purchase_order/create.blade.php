@@ -294,7 +294,7 @@ $(document).ready(function() {
 
     // Instant PO Number Logic
     const companyCode = "{{ $companyCode }}";
-    let currentSequence = "{{ $initialSequence }}";
+    let currentSequence = "{{ $nextSequence }}";
     let lastDate = $('input[name="po_date"]').val();
 
     function getRomanMonth(month) {
@@ -316,12 +316,9 @@ $(document).ready(function() {
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
             
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
+            // Format: {no_urut}/PO-{category_code}/{company_code}-{brand_code}/{bulan_romawi}/{tahun}
             let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
-            console.log("Composed PO Number:", poNumber);
             $('input[name="po_number"]').val(poNumber);
-        } else {
-            console.warn("PO Date is missing, cannot compose PO Number");
         }
     }
 
@@ -333,15 +330,15 @@ $(document).ready(function() {
         let lastD = new Date(lastDate);
         let newD = new Date(poDate);
 
+        // Reset sequence if month or year changes
         if (lastD.getMonth() !== newD.getMonth() || lastD.getFullYear() !== newD.getFullYear()) {
              $.ajax({
                 url: "{{ route('purchase-orders.generate-number') }}",
                 type: "GET",
                 data: { po_date: poDate },
                 success: function(response) {
-                    // We just need the sequence part. Assume response.po_number starts with sequence
-                    if(response.po_number) {
-                        currentSequence = response.po_number.split('/')[0];
+                    if(response.next_sequence) {
+                        currentSequence = response.next_sequence;
                         lastDate = poDate;
                         composePoNumber();
                     }
@@ -352,18 +349,17 @@ $(document).ready(function() {
         }
     }
 
-    // Initial composition
-    composePoNumber();
-
     // Listeners
     $('input[name="po_date"]').on('change input', function() {
         checkSequenceUpdate();
     });
 
-    $('select[name="brand_id"], select[name="po_category"]').on('select2:select select2:unselect change', function() {
-        console.log("Selection changed, re-composing PO Number...");
+    $('select[name="brand_id"], select[name="po_category"]').on('change', function() {
         composePoNumber();
     });
+
+    // Initial composition
+    composePoNumber();
 });
 </script>
 @endpush

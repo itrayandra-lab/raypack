@@ -251,9 +251,8 @@ $(document).ready(function() {
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
             
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
+            // Format: {no_urut}/PO-{category_code}/{company_code}-{brand_code}/{bulan_romawi}/{tahun}
             let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
-            console.log("Edit Mode Composed PO Number:", poNumber);
             $('input[name="po_number"]').val(poNumber);
         }
     }
@@ -263,7 +262,7 @@ $(document).ready(function() {
         composePoNumber();
     });
 
-    $('select[name="brand_id"], select[name="po_category"]').on('select2:select select2:unselect change', function() {
+    $('select[name="brand_id"], select[name="po_category"]').on('change', function() {
         composePoNumber();
     });
 });

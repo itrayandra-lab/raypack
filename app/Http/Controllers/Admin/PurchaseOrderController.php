@@ -50,19 +50,36 @@ class PurchaseOrderController extends Controller
     public function generateNumber(Request $request)
     {
         $poDate = $request->get('po_date', date('Y-m-d'));
+        $categoryId = $request->get('po_category');
         $brandId = $request->get('brand_id');
-        // $companyCode = 'UNK'; // Default
 
         $user = Auth::user();
-        $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
+        $companyCode = $user->company_code;
 
-        // Parsing Date
         $date = Carbon::parse($poDate);
-        $monthRoman = $this->getRomanMonth($date->format('n'));
-        $year = $date->format('Y');
+        $monthRoman = $this->getRomanMonth($date->month);
+        $year = $date->year;
 
-        // Category Code (Passed from frontend or fetched)
-        $categoryId = $request->get('po_category');
+        // Sequence
+        $lastPo = PurchaseOrder::whereYear('po_date', $year)
+            ->whereMonth('po_date', $date->month)
+            ->orderBy('po_number', 'desc')
+            ->first();
+
+        $nextSequence = '001';
+        if ($lastPo) {
+            $lastSequence = (int)explode('/', $lastPo->po_number)[0];
+            $nextSequence = str_pad($lastSequence + 1, 3, '0', STR_PAD_LEFT);
+        }
+
+        // Category Code
+        $categoryCode = 'XXX';
+        if ($categoryId) {
+            $category = Attribute::find($categoryId);
+            if ($category && $category->code) {
+                $categoryCode = $category->code;
+            }
+        }
 
         // Brand Code
         $brandCode = 'XXX';
@@ -73,28 +90,13 @@ class PurchaseOrderController extends Controller
             }
         }
 
-        // Sequence
-        $count = PurchaseOrder::whereYear('po_date', $year)
-            ->whereMonth('po_date', $date->format('m'))
-            ->count();
-        $sequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        // Format: {no_urut}/PO-{category_code}/{company_code}-{brand_code}/{bulan_romawi}/{tahun}
+        $generated = sprintf('%s/PO-%s/%s-%s/%s/%s', $nextSequence, $categoryCode, $companyCode, $brandCode, $monthRoman, $year);
 
-        // Category Code
-        $categoryCode = 'PO-XXX';
-        if ($categoryId) {
-            $category = Attribute::find($categoryId);
-            if ($category && $category->code) {
-                $categoryCode = 'PO-' . $category->code;
-            }
-        }
-
-        // Final Format
-        // [Sequence]/[CategoryPart]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
-        // Example: 001/PO-BULK/LCA-ELSKA/II/2026
-
-        $generated = sprintf('%s/%s/%s-%s/%s/%s', $sequence, $categoryCode, $companyCode, $brandCode, $monthRoman, $year);
-
-        return response()->json(['po_number' => $generated]);
+        return response()->json([
+            'po_number' => $generated,
+            'next_sequence' => $nextSequence
+        ]);
     }
 
     public function create()
@@ -102,6 +104,7 @@ class PurchaseOrderController extends Controller
         $page = 'Purchase Order';
         $user = Auth::user();
         $companyId = $user->employee->company_id ?? null;
+        $companyCode = $user->company_code;
 
         $customers = Customer::when($companyId, function ($query) use ($companyId) {
             return $query->whereHas('salesPic.employee', function ($q) use ($companyId) {
@@ -116,9 +119,7 @@ class PurchaseOrderController extends Controller
 
         $statusGroup = AttributeGroup::where('code', 'STS_ORDER')->first();
         $statuses = $statusGroup ? $statusGroup->attributes : [];
-        $defaultStatus = $statuses->where('name', 'Draft')->first(); // Or matching code if available
-
-        // Brands filtered by user's company
+        $defaultStatus = $statuses->where('name', 'Draft')->first();
 
         $brands = Brand::with('customer')
             ->when($companyId, function ($query) use ($companyId) {
@@ -132,19 +133,23 @@ class PurchaseOrderController extends Controller
         $suppliers = Supplier::all();
 
         // Generate Pre-filled PO Number
-        $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
         $monthRoman = $this->getRomanMonth(date('n'));
         $year = date('Y');
 
-        $count = PurchaseOrder::whereYear('po_date', $year)
+        $lastPo = PurchaseOrder::whereYear('po_date', $year)
             ->whereMonth('po_date', date('m'))
-            ->count();
-        $initialSequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+            ->orderBy('po_number', 'desc')
+            ->first();
 
-        // Format: [Sequence]/PO-XXX/[CompanyCode]-XXX/[MonthRoman]/[Year]
-        $generatedPoNumber = sprintf('%s/PO-XXX/%s-XXX/%s/%s', $initialSequence, $companyCode, $monthRoman, $year);
+        $nextSequence = '001';
+        if ($lastPo) {
+            $lastSequence = (int)explode('/', $lastPo->po_number)[0];
+            $nextSequence = str_pad($lastSequence + 1, 3, '0', STR_PAD_LEFT);
+        }
 
-        return view('pages.admin.purchase_order.create', compact('customers', 'products', 'categories', 'statuses', 'page', 'brands', 'defaultStatus', 'suppliers', 'companyCode', 'initialSequence', 'generatedPoNumber'));
+        $generatedPoNumber = sprintf('%s/PO-XXX/%s-XXX/%s/%s', $nextSequence, $companyCode, $monthRoman, $year);
+
+        return view('pages.admin.purchase_order.create', compact('customers', 'products', 'categories', 'statuses', 'page', 'brands', 'defaultStatus', 'suppliers', 'companyCode', 'nextSequence', 'generatedPoNumber'));
     }
 
     public function store(Request $request)
@@ -177,30 +182,39 @@ class PurchaseOrderController extends Controller
 
             $user = Auth::user();
             $poSource = $user->employee ? $user->employee->company_id : null;
-            $companyCode = $user->employee && $user->employee->company ? $user->employee->company->code : 'UNK';
+            $companyCode = $user->company_code;
 
-            // Always Generate/Regenerate PO Number on Backend to ensure correctness
+            // Always Generate/Regenerate PO Number on Backend to ensure correctness and avoid race conditions
             $category = Attribute::find($request->po_category);
             $brand = Brand::find($request->brand_id);
             $catCode = $category && $category->code ? $category->code : 'XXX';
             $brandCode = $brand && $brand->brand_code ? $brand->brand_code : 'XXX';
 
-            $monthRoman = $this->getRomanMonth(date('n', strtotime($request->po_date)));
-            $year = date('Y', strtotime($request->po_date));
+            $date = Carbon::parse($request->po_date);
+            $monthRoman = $this->getRomanMonth($date->month);
+            $year = $date->year;
 
-            // Sequence: no urut(kembali 001 lagi setiap bulan)
-            $count = PurchaseOrder::whereYear('po_date', $year)
-                ->whereMonth('po_date', date('m', strtotime($request->po_date)))
-                ->count();
-            $sequence = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+            // Lock the table or use a reliable way to get the latest sequence
+            $lastPo = PurchaseOrder::whereYear('po_date', $year)
+                ->whereMonth('po_date', $date->month)
+                ->orderBy('po_number', 'desc')
+                ->lockForUpdate()
+                ->first();
 
-            // Format: [Sequence]/PO-[CategoryCode]/[CompanyCode]-[BrandCode]/[MonthRoman]/[Year]
-            $poNumber = sprintf('%s/PO-%s/%s-%s/%s/%s', $sequence, $catCode, $companyCode, $brandCode, $monthRoman, $year);
+            $nextSequence = '001';
+            if ($lastPo) {
+                $lastSequence = (int)explode('/', $lastPo->po_number)[0];
+                $nextSequence = str_pad($lastSequence + 1, 3, '0', STR_PAD_LEFT);
+            }
 
-            // Calculate Tax
+            // Format: {no_urut}/PO-{category_code}/{company_code}-{brand_code}/{bulan_romawi}/{tahun}
+            $poNumber = sprintf('%s/PO-%s/%s-%s/%s/%s', $nextSequence, $catCode, $companyCode, $brandCode, $monthRoman, $year);
+
+            // Calculate Totals and Tax
             $subtotal = 0;
             foreach ($request->items as $item) {
-                $subtotal += $item['qty'] * $item['price_per_qty'];
+                $price = $parseCurrency($item['price_per_qty']);
+                $subtotal += $item['qty'] * $price;
             }
 
             $taxAmount = 0;
