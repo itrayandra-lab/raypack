@@ -115,6 +115,19 @@
                                             </td>
                                         </tr>
                                         <tr>
+                                            <td class="bg-light"><strong>Bentuk</strong></td>
+                                            <td>
+                                                <select class="form-control select2" name="form_types" id="form_types" style="width: 100%;">
+                                                    <option value="">-- Pilih Bentuk --</option>
+                                                    @foreach($formTypes as $formType)
+                                                        <option value="{{ $formType }}" {{ old('form_types', $specification->form_types) == $formType ? 'selected' : '' }}>
+                                                            {{ $formType }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                        </tr>
+                                        <tr>
                                             <td class="bg-light"><strong>Bau</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="odor" id="odor" placeholder="Contoh: Khas Eo" value="{{ old('odor', $specification->odor) }}">

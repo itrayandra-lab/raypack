@@ -43,7 +43,7 @@
 
                 <div class="panel-action mb-3">
                     @can('create sample acc bpom')
-                    <a href="{{ route('marketing.sample-acc-bpom.create') }}" class="btn btn-success">
+                    <a href="{{ route('marketing.bpom.create') }}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Buat ACC & Request BPOM
                     </a>
                     @endcan
@@ -95,7 +95,7 @@ $(document).ready(function() {
         processing: true,
         serverSide: true,
         ajax: {
-            url: "{{ route('marketing.sample-acc-bpom.index') }}",
+            url: "{{ route('marketing.bpom.index') }}",
             type: 'GET',
             error: function(xhr, error, code) {
                 console.log('Ajax error:', xhr.responseText);

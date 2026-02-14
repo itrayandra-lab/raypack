@@ -17,6 +17,7 @@ class FormulaSpecification extends Model
         'formula_id',
         'dev_rnd_date',
         'color',
+        'form_types',
         'odor',
         'packaging_type_id',
         'homogeneity',

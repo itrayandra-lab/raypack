@@ -167,7 +167,7 @@
                             $bpomRequests = collect();
                             foreach($delivery->items as $item) {
                                 if($item->formula) {
-                                    $bpomRequest = \App\Models\SampleAccBpomRequest::with('nettoDetails.uom')
+                                    $bpomRequest = \App\Models\Bpom::with('nettoDetails.uom')
                                         ->where('formula_id', $item->formula->id)
                                         ->first();
                                     if($bpomRequest) {

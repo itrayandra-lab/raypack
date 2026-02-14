@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
-use App\Models\SampleRequest;
-use App\Models\Customer;
 use App\Models\Brand;
-use App\Models\ProductCategory;
+use App\Models\Customer;
+use App\Models\Material;
 use App\Models\PackagingType;
+use App\Models\ProductCategory;
+use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Models\User;
 use App\Traits\MasterAttributeTrait;
@@ -279,8 +280,9 @@ class SampleRequestController extends Controller
         $categories = ProductCategory::all();
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
         $uoms = Uom::all();
-        $materials = \App\Models\Material::all();
+        $materials = Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');
         
         return view('pages.admin.rnd.sample_request.edit', compact(

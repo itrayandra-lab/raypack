@@ -18,7 +18,7 @@
                     <br><small>Hanya request dengan status "Menunggu" atau "Perlu Revisi" yang dapat diedit.</small>
                 </div>
 
-                <form id="accBpomForm" action="{{ route('marketing.sample-acc-bpom.update', $accRequest->id) }}" method="POST" enctype="multipart/form-data">
+                <form id="accBpomForm" action="{{ route('marketing.bpom.update', $accRequest->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     
@@ -225,7 +225,7 @@
                         <button type="submit" class="btn btn-warning">
                             <i class="fa fa-save"></i> Update ACC & BPOM
                         </button>
-                        <a href="{{ route('marketing.sample-acc-bpom.index') }}" class="btn btn-default">
+                        <a href="{{ route('marketing.bpom.index') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
                     </div>
@@ -281,7 +281,7 @@ $(document).ready(function() {
         placeholder: '-- Pilih Formula yang akan di-ACC --',
         allowClear: true,
         ajax: {
-            url: "{{ route('marketing.sample-acc-bpom.search-formula') }}",
+            url: "{{ route('marketing.bpom.search-formula') }}",
             dataType: 'json',
             delay: 250,
             data: function (params) {

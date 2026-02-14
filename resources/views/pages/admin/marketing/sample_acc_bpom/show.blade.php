@@ -141,12 +141,12 @@
                 <!-- Action Buttons -->
                 <div class="form-group">
                     @if(in_array($accRequest->status_acc, ['pending', 'revision_needed']))
-                        <a href="{{ route('marketing.sample-acc-bpom.edit', $accRequest->id) }}" class="btn btn-warning">
+                        <a href="{{ route('marketing.bpom.edit', $accRequest->id) }}" class="btn btn-warning">
                             <i class="fa fa-edit"></i> Edit Request
                         </a>
                     @endif
                     
-                    <a href="{{ route('marketing.sample-acc-bpom.index') }}" class="btn btn-default">
+                    <a href="{{ route('marketing.bpom.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                 </div>
