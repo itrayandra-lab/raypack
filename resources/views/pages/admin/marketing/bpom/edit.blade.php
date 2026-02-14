@@ -51,7 +51,7 @@
                             <i class="fa fa-plus"></i> Tambah Produk
                         </button>
                         <div class="table-responsive">
-                            <table class="table table-bordered" id="productsTable">
+                            <table class="table table-bordered table-striped" id="productsTable">
                                 <thead>
                                     <tr>
                                         <th width="3%">No</th>
@@ -64,63 +64,7 @@
                                         <th width="7%">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody id="productsContainer">
-                                    @foreach($bpom->products as $index => $product)
-                                    <tr class="product-item">
-                                        <td class="text-center">{{ $index + 1 }}</td>
-                                        <td>
-                                            <strong>{{ $bpom->brand->brand_name }} {{ $product->product_name }}</strong><br>
-                                            <small class="text-muted">{{ $product->formula->formula_no }}</small>
-                                        </td>
-                                        <td>
-                                            @foreach($product->nettos as $netto)
-                                                {{ rtrim(rtrim(number_format($netto->netto_value, 2, '.', ''), '0'), '.') }} {{ $netto->uom->symbol }}{{ !$loop->last ? ', ' : '' }}
-                                            @endforeach
-                                        </td>
-                                        <td>
-                                            @php
-                                                $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary']);
-                                            @endphp
-                                            {{ $primerPackagings->pluck('package_name')->join(', ') ?: '-' }}
-                                        </td>
-                                        <td>
-                                            @php
-                                                $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Packaging Sekunder', 'Packaging Features']);
-                                            @endphp
-                                            {{ $sekunderPackagings->pluck('package_name')->join(', ') ?: '-' }}
-                                        </td>
-                                        <td>{{ $product->product_form ?: '-' }}</td>
-                                        <td>{{ $product->product_color ?: '-' }}</td>
-                                        <td class="text-center">
-                                            <div class="btn-group">
-                                                <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
-                                                    <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
-                                                </button>
-                                                <ul class="dropdown-menu dropdown-menu-right">
-                                                    <li>
-                                                        <a href="javascript:void(0);" class="editProduct" 
-                                                            data-id="{{ $product->id }}"
-                                                            data-formula-id="{{ $product->formula_id }}"
-                                                            data-formula-text="{{ $product->formula->formula_no }} - {{ $product->formula->product_name }}"
-                                                            data-product-name="{{ $product->product_name }}"
-                                                            data-product-form="{{ $product->product_form }}"
-                                                            data-product-color="{{ $product->product_color }}"
-                                                            data-primer-ids="{{ $primerPackagings->pluck('id')->join(',') }}"
-                                                            data-sekunder-ids="{{ $sekunderPackagings->pluck('id')->join(',') }}"
-                                                            data-nettos="{{ json_encode($product->nettos->map(function($n) { return ['value' => $n->netto_value, 'uom_id' => $n->uom_id]; })) }}">
-                                                            <i class="fa fa-edit text-warning"></i> Edit
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a href="javascript:void(0);" class="deleteProduct" data-id="{{ $product->id }}">
-                                                            <i class="fa fa-trash text-danger"></i> Hapus
-                                                        </a>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @endforeach
+                                <tbody>
                                 </tbody>
                             </table>
                         </div>
@@ -162,7 +106,7 @@
                                 <div class="form-group">
                                     <label>Penamaan Dalam Notifikasi BPOM <span class="text-danger">*</span></label>
                                     <div class="input-group">
-                                        <span class="input-group-addon" id="brand_name_prefix" style="min-width: 100px; font-weight: bold;">{{ $bpom->brand->brand_name }}</span>
+                                        <span class="input-group-addon" id="brand_name_prefix" style="min-width: 100px; font-weight: bold; text-transform: uppercase;">{{ $bpom->brand->brand_name }}</span>
                                         <input type="text" id="modal_product_name" class="form-control" placeholder="Nama produk akan terisi otomatis">
                                     </div>
                                     <small class="text-muted">Nama brand akan otomatis ditambahkan di depan</small>
@@ -280,6 +224,26 @@ $(document).ready(function() {
                 'padding': '5px'
             });
         }
+    });
+
+    const productsTable = $('#productsTable').DataTable({
+        processing: true,
+        ajax: {
+            url: "{{ route('marketing.bpom.get-products', $bpom->id) }}",
+            dataSrc: 'data'
+        },
+        columns: [
+            { data: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'product_name' },
+            { data: 'nettos' },
+            { data: 'primer_packaging' },
+            { data: 'sekunder_packaging' },
+            { data: 'product_form' },
+            { data: 'product_color' },
+            { data: 'action', orderable: false, searchable: false }
+        ],
+        order: [[0, 'asc']],
+        pageLength: 10
     });
 
     $('#modal_formula_select').select2({
@@ -444,14 +408,16 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
+                    $('#productModal').modal('hide');
+                    resetModal();
+                    productsTable.ajax.reload();
+                    
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil!',
                         text: editingProductId ? 'Produk berhasil diupdate' : 'Produk berhasil ditambahkan',
                         showConfirmButton: false,
                         timer: 1500
-                    }).then(function() {
-                        location.reload();
                     });
                 } else {
                     Swal.fire({
@@ -479,7 +445,6 @@ $(document).ready(function() {
 
     $(document).on('click', '.deleteProduct', function() {
         const productId = $(this).data('id');
-        const row = $(this).closest('tr');
         
         Swal.fire({
             title: 'Hapus Produk?',
@@ -500,15 +465,13 @@ $(document).ready(function() {
                     },
                     success: function(response) {
                         if (response.success) {
+                            productsTable.ajax.reload();
                             Swal.fire({
                                 icon: 'success',
                                 title: 'Terhapus!',
                                 text: 'Produk berhasil dihapus',
                                 showConfirmButton: false,
                                 timer: 1500
-                            }).then(function() {
-                                row.remove();
-                                updateRowNumbers();
                             });
                         } else {
                             Swal.fire({
@@ -627,12 +590,6 @@ function addModalNettoRow(value = '', uomId = '') {
         dropdownParent: $('#productModal'),
         placeholder: 'Pilih UOM',
         allowClear: true
-    });
-}
-
-function updateRowNumbers() {
-    $('#productsContainer tr').each(function(index) {
-        $(this).find('td:first').text(index + 1);
     });
 }
 </script>

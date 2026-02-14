@@ -362,6 +362,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                         Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
                         Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
                         Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
+                        Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
                     }
                 );
                     Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');

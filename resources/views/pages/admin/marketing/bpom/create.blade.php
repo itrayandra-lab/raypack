@@ -117,7 +117,7 @@
                                 <div class="form-group">
                                     <label>Penamaan Dalam Notifikasi BPOM <span class="text-danger">*</span></label>
                                     <div class="input-group">
-                                        <span class="input-group-addon" id="brand_name_prefix" style="min-width: 100px; font-weight: bold;">-</span>
+                                        <span class="input-group-addon" id="brand_name_prefix" style="min-width: 100px; font-weight: bold; text-transform: uppercase;">-</span>
                                         <input type="text" id="modal_product_name" class="form-control" placeholder="Nama produk akan terisi otomatis">
                                     </div>
                                     <small class="text-muted">Nama brand akan otomatis ditambahkan di depan</small>
