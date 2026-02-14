@@ -213,7 +213,7 @@
                 @endif
 
                 <!-- Surat Jalan -->
-                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view sample acc bpom') || auth()->user()->can('view delivery monitoring'))
+                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view bpom') || auth()->user()->can('view delivery monitoring'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel', 'ACC Sampel & BPOM']) }}">
@@ -235,9 +235,9 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view sample acc bpom')
+                        @can('view bpom')
                         <li>
-                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.sample-acc-bpom.index') }}">
+                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
                                 <i class="mdi mdi-circle-small"></i> ACC & BPOM
                             </a>
                         </li>

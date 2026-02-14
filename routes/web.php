@@ -25,27 +25,27 @@ use App\Http\Controllers\Admin\LogisticsLab\UomController;
 
 # RnD & Pre-Development Controllers (Aliased for uniqueness)
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
-use App\Http\Controllers\Admin\Marketing\SampleAccBpomController;
+use App\Http\Controllers\Admin\Marketing\BpomController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
 use App\Http\Controllers\Admin\MasterData\CompanyController;
 use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
-use App\Http\Controllers\Admin\MasterData\ProductController;
 
 # Delivery Note Controllers
+use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
-use App\Http\Controllers\Admin\RnD\FormulaController;
-use App\Http\Controllers\Admin\RnD\FormulaDetailController;
+use App\Http\Controllers\Admin\PurchaseOrderController;
 
 # Marketing Controllers
-use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
+use App\Http\Controllers\Admin\RnD\FormulaController;
 
 # Logistics & Lab Controllers
+use App\Http\Controllers\Admin\RnD\FormulaDetailController;
+use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
-use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\ConverterController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
@@ -56,6 +56,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use Illuminate\Support\Facades\Route;
+
 
 
 Route::get('/', [LoginController::class , 'showLoginForm']);
@@ -351,24 +352,26 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 }
                 );
 
-                # Marketing Routes
-                Route::prefix('marketing')->name('marketing.')->group(function () {
-            Route::get('sample-acc-bpom/create', [SampleAccBpomController::class , 'create'])->name('sample-acc-bpom.create');
-            Route::group(['middleware' => 'permission:view sample acc bpom'], function () {
-                    Route::get('sample-acc-bpom', [SampleAccBpomController::class , 'index'])->name('sample-acc-bpom.index');
-                    Route::get('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class , 'show'])->name('sample-acc-bpom.show');
-                    Route::get('sample-acc-bpom-search-formula', [SampleAccBpomController::class , 'searchFormula'])->name('sample-acc-bpom.search-formula');
-                    Route::get('sample-acc-bpom-search-brands', [SampleAccBpomController::class , 'searchBrands'])->name('sample-acc-bpom.search-brands');
-                    Route::get('sample-acc-bpom-search-product', [SampleAccBpomController::class , 'searchProductByFormula'])->name('sample-acc-bpom.search-product');
-                }
+            # Marketing Routes
+            Route::prefix('marketing')->name('marketing.')->group(function () {
+            Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
+            Route::group(['middleware' => 'permission:view bpom'], function () {
+                        Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
+                        Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
+                        Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
+                        Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
+                        Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
+                        Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
+                    }
                 );
-                Route::post('sample-acc-bpom', [SampleAccBpomController::class , 'store'])->name('sample-acc-bpom.store');
-                Route::get('sample-acc-bpom/{sampleAccBpom}/edit', [SampleAccBpomController::class , 'edit'])->name('sample-acc-bpom.edit');
-                Route::put('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class , 'update'])->name('sample-acc-bpom.update');
-                Route::delete('sample-acc-bpom/{sampleAccBpom}', [SampleAccBpomController::class , 'destroy'])->name('sample-acc-bpom.destroy');
-                Route::post('sample-acc-bpom-store-brand', [SampleAccBpomController::class , 'storeBrand'])->name('sample-acc-bpom.store-brand');
-                Route::put('sample-acc-bpom-update-brand/{id}', [SampleAccBpomController::class , 'updateBrand'])->name('sample-acc-bpom.update-brand');
-            }
+                    Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
+                    Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
+                    Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
+                    Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
+                    Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
+                    Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
+                    Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
+                }
             );
 
             # Logistics & Lab management
@@ -442,6 +445,5 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
         Route::resource('converters', ConverterController::class)->middleware('permission:view attributes'); // Using view attributes as a temporary permission or similar
     });
-
 
 require __DIR__ . '/rizki.php';

@@ -103,6 +103,19 @@
                                                     </td>
                                                 </tr>
                                                 <tr class="border-bottom">
+                                                    <td class="font-weight-bold py-3 pl-4">Bentuk</td>
+                                                    <td class="pr-4 py-2">
+                                                        <select class="form-control border-0 bg-white rounded-lg shadow-sm select2-modern" name="form_types" id="form_types">
+                                                            <option value="">-- Pilih Bentuk --</option>
+                                                            @foreach($formTypes as $formType)
+                                                                <option value="{{ $formType }}" {{ old('form_types', $existingSpecification ? $existingSpecification->form_types : '') == $formType ? 'selected' : '' }}>
+                                                                    {{ $formType }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                    </td>
+                                                </tr>
+                                                <tr class="border-bottom">
                                                     <td class="font-weight-bold py-3 pl-4">Bau</td>
                                                     <td class="pr-4 py-2">
                                                         <input type="text" class="form-control border-0 bg-white rounded-lg shadow-sm" name="odor" id="odor" placeholder="Contoh: Khas Eo" value="{{ old('odor', $existingSpecification ? $existingSpecification->odor : '') }}">

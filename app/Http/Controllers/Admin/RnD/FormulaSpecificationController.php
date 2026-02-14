@@ -231,6 +231,7 @@ class FormulaSpecificationController extends Controller
 
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
+        $formTypes = form_types();
 
         $operators = Employee::whereHas('division', function ($q) {
             $q->where('code_div', 'RND');
@@ -238,7 +239,7 @@ class FormulaSpecificationController extends Controller
             $q->where('nama', 'like', '%Lunaray%');
         })->orderBy('name')->get();
 
-        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes', 'operators'));
+        return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes', 'operators', 'formTypes'));
     }
 
     public function store(Request $request)
@@ -250,6 +251,7 @@ class FormulaSpecificationController extends Controller
                 'formula_id' => 'required|exists:t_formula,id',
                 'dev_rnd_date' => 'required|date',
                 'color' => 'nullable|string|max:255',
+                'form_types' => 'nullable|string|max:255',
                 'odor' => 'nullable|string|max:255',
                 'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
                 'homogeneity' => 'nullable|string|max:255',
@@ -342,6 +344,7 @@ class FormulaSpecificationController extends Controller
         $formulas = collect([$specification->formula]);
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
+        $formTypes = form_types();
         $operators = Employee::whereHas('division', function ($q) {
             $q->where('code_div', 'RND');
         })->whereHas('company', function ($q) {
@@ -349,7 +352,7 @@ class FormulaSpecificationController extends Controller
         })->orderBy('name')->get();
 
         $page = 'Edit Spesifikasi Formulasi';
-        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions', 'packagingTypes', 'operators'));
+        return view('pages.admin.rnd.formula_specification.edit', compact('page', 'specification', 'formulas', 'statusOptions', 'packagingTypes', 'operators', 'formTypes'));
     }
 
     public function update(Request $request, $id)
@@ -363,6 +366,7 @@ class FormulaSpecificationController extends Controller
                 'formula_id' => 'required|exists:t_formula,id',
                 'dev_rnd_date' => 'required|date',
                 'color' => 'nullable|string|max:255',
+                'form_types' => 'nullable|string|max:255',
                 'odor' => 'nullable|string|max:255',
                 'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
                 'homogeneity' => 'nullable|string|max:255',

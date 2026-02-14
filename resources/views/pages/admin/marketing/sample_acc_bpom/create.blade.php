@@ -10,7 +10,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form id="accBpomForm" action="{{ route('marketing.sample-acc-bpom.store') }}" method="POST" enctype="multipart/form-data">
+                <form id="accBpomForm" action="{{ route('marketing.bpom.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <!-- Basic Information -->
@@ -196,7 +196,7 @@
                         <button type="submit" class="btn btn-success">
                             <i class="fa fa-save"></i> Simpan ACC & BPOM
                         </button>
-                        <a href="{{ route('marketing.sample-acc-bpom.index') }}" class="btn btn-default">
+                        <a href="{{ route('marketing.bpom.index') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
                     </div>
@@ -251,7 +251,7 @@ $(document).ready(function() {
         placeholder: '-- Pilih Formula yang akan di-ACC --',
         allowClear: true,
         ajax: {
-            url: "{{ route('marketing.sample-acc-bpom.search-formula') }}",
+            url: "{{ route('marketing.bpom.search-formula') }}",
             dataType: 'json',
             delay: 250,
             data: function (params) {
@@ -321,7 +321,7 @@ $(document).ready(function() {
         }
         
         $.ajax({
-            url: "{{ route('marketing.sample-acc-bpom.search-product') }}",
+            url: "{{ route('marketing.bpom.search-product') }}",
             method: 'GET',
             data: {
                 formula_id: data.id
@@ -577,7 +577,7 @@ $(document).ready(function() {
             tags: true,
             disabled: false,
             ajax: {
-                url: "{{ route('marketing.sample-acc-bpom.search-brands') }}",
+                url: "{{ route('marketing.bpom.search-brands') }}",
                 dataType: 'json',
                 delay: 250,
                 data: function (params) {
@@ -669,7 +669,7 @@ $(document).ready(function() {
             const selectedOption = $('#bpom_brand_name').find('option:selected');
             currentName = selectedOption.text();
             // Get brand data via AJAX for editing
-            $.get("{{ route('marketing.sample-acc-bpom.search-brands') }}", {
+            $.get("{{ route('marketing.bpom.search-brands') }}", {
                 customer_id: customerId,
                 brand_id: brandId
             }).done(function(response) {
@@ -722,8 +722,8 @@ $(document).ready(function() {
             }).then((result) => {
                 if (result.isConfirmed) {
                     const url = mode === 'create' 
-                        ? "{{ route('marketing.sample-acc-bpom.store-brand') }}"
-                        : "{{ route('marketing.sample-acc-bpom.update-brand', ':id') }}".replace(':id', brandId);
+                        ? "{{ route('marketing.bpom.store-brand') }}"
+                        : "{{ route('marketing.bpom.update-brand', ':id') }}".replace(':id', brandId);
                     
                     const method = mode === 'create' ? 'POST' : 'PUT';
                     

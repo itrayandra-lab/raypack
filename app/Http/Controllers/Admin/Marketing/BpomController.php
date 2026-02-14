@@ -1,0 +1,610 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Marketing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Brand;
+use App\Models\Formula;
+use App\Models\Bpom;
+use App\Models\BpomProduct;
+use App\Models\Customer;
+use App\Models\PackagingType;
+use App\Models\Uom;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
+
+class BpomController extends Controller
+{
+    public function index(Request $request)
+    {
+        if (!auth()->user()->can('view bpom')) {
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Unauthorized'], 403);
+            }
+            abort(403);
+        }
+
+        if ($request->ajax()) {
+            $requests = Bpom::with(['brand.customer', 'creator', 'products'])
+                ->select('t_bpom.*')
+                ->orderBy('request_date', 'desc') 
+                ->orderBy('created_at', 'desc'); 
+            
+            return DataTables::of($requests)
+                ->addIndexColumn()
+                ->addColumn('formatted_request_date', function($row) {
+                    return $row->request_date ? \Carbon\Carbon::parse($row->request_date)->format('d/m/Y') : '-';
+                })
+                ->addColumn('code_info', function($row) {
+                    return '<strong class="text-primary">' . $row->code . '</strong>';
+                })
+                ->addColumn('brand_info', function($row) {
+                    return '
+                        <div>
+                            <strong>' . ($row->brand->brand_name ?? '-') . '</strong><br>
+                            <span class="text-muted">' . ($row->brand->customer->nama_customer ?? '-') . '</span>
+                        </div>
+                    ';
+                })
+                ->addColumn('product_count', function($row) {
+                    return $row->products->count() . ' produk';
+                })
+                ->addColumn('status_info', function($row) {
+                    return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
+                })
+                ->addColumn('action', function($row) {
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
+                    
+                    $actions .= '<li><a href="' . route('marketing.bpom.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    
+                    if (auth()->user()->can('edit bpom')) {
+                        $actions .= '<li><a href="' . route('marketing.bpom.edit', $row->id) . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
+                    }
+                    
+                    if (auth()->user()->can('delete bpom')) {
+                        $actions .= '<li><a href="javascript:void(0);" class="delete-bpom" data-id="' . $row->id . '"><i class="fa fa-trash text-danger"></i> Hapus</a></li>';
+                    }
+                    
+                    $actions .= '</ul></div>';
+                    
+                    return $actions;
+                })
+                ->rawColumns(['code_info', 'brand_info', 'status_info', 'action'])
+                ->make(true);
+        }
+        
+        $page = 'BPOM';
+        return view('pages.admin.marketing.bpom.index', compact('page'));
+    }
+
+    public function create()
+    {
+        if (!auth()->user()->can('create bpom')) {
+            abort(403);
+        }
+
+        $page = 'Buat BPOM';
+        $customers = Customer::orderBy('nama_customer')->get();
+        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $uoms = Uom::orderBy('name')->get();
+        
+        return view('pages.admin.marketing.bpom.create', compact('page', 'customers', 'packagingTypes', 'uoms'));
+    }
+
+    public function store(Request $request)
+    {
+        if (!auth()->user()->can('create bpom')) {
+            return back()->with('error', 'Anda tidak memiliki izin untuk membuat BPOM.');
+        }
+
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'required|exists:m_brand,id',
+            'request_date' => 'required|date',
+            'products' => 'required|array|min:1',
+            'products.*.formula_id' => 'required|exists:t_formula,id',
+            'products.*.product_name' => 'required|string|max:255',
+            'products.*.product_form' => 'nullable|string|max:100',
+            'products.*.product_color' => 'nullable|string|max:100',
+            'products.*.packaging_primer' => 'required|array|min:1',
+            'products.*.nettos' => 'required|array|min:1',
+            'products.*.nettos.*.value' => 'required|numeric|min:0',
+            'products.*.nettos.*.uom_id' => 'required|exists:m_uom,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $code = Bpom::generateCode($request->brand_id);
+            
+            $bpom = Bpom::create([
+                'code' => $code,
+                'brand_id' => $request->brand_id,
+                'request_date' => $request->request_date,
+                'status' => 'submission',
+                'created_by' => auth()->id()
+            ]);
+
+            foreach ($request->products as $productData) {
+                $product = BpomProduct::create([
+                    'bpom_id' => $bpom->id,
+                    'formula_id' => $productData['formula_id'],
+                    'product_name' => $productData['product_name'],
+                    'product_form' => $productData['product_form'] ?? null,
+                    'product_color' => $productData['product_color'] ?? null,
+                ]);
+
+                if (!empty($productData['packaging_primer'])) {
+                    $product->packagingTypes()->attach($productData['packaging_primer']);
+                }
+
+                if (!empty($productData['nettos'])) {
+                    foreach ($productData['nettos'] as $netto) {
+                        $product->nettos()->create([
+                            'netto_value' => $netto['value'],
+                            'uom_id' => $netto['uom_id']
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+            return redirect()->route('marketing.bpom.index')->with('success', 'BPOM berhasil dibuat');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function show($id)
+    {
+        if (!auth()->user()->can('view bpom')) {
+            abort(403);
+        }
+
+        $bpom = Bpom::with(['brand.customer', 'creator', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
+        
+        $page = 'Detail BPOM';
+        return view('pages.admin.marketing.bpom.show', compact('page', 'bpom'));
+    }
+
+    public function edit($id)
+    {
+        if (!auth()->user()->can('edit bpom')) {
+            abort(403);
+        }
+
+        $bpom = Bpom::with(['brand.customer', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
+        
+        $page = 'Edit BPOM';
+        $customers = Customer::orderBy('nama_customer')->get();
+        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $uoms = Uom::orderBy('name')->get();
+        
+        return view('pages.admin.marketing.bpom.edit', compact('page', 'bpom', 'customers', 'packagingTypes', 'uoms'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit bpom')) {
+            return back()->with('error', 'Anda tidak memiliki izin untuk mengedit BPOM.');
+        }
+
+        $bpom = Bpom::findOrFail($id);
+
+        $request->validate([
+            'customer_id' => 'required|exists:m_customer,id',
+            'brand_id' => 'required|exists:m_brand,id',
+            'request_date' => 'required|date',
+            'products' => 'required|array|min:1',
+            'products.*.formula_id' => 'required|exists:t_formula,id',
+            'products.*.product_name' => 'required|string|max:255',
+            'products.*.product_form' => 'nullable|string|max:100',
+            'products.*.product_color' => 'nullable|string|max:100',
+            'products.*.packaging_primer' => 'required|array|min:1',
+            'products.*.nettos' => 'required|array|min:1',
+            'products.*.nettos.*.value' => 'required|numeric|min:0',
+            'products.*.nettos.*.uom_id' => 'required|exists:m_uom,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $code = Bpom::generateCode($request->brand_id);
+            
+            $bpom->update([
+                'code' => $code,
+                'brand_id' => $request->brand_id,
+                'request_date' => $request->request_date,
+            ]);
+
+            $bpom->products()->delete();
+
+            foreach ($request->products as $productData) {
+                $product = BpomProduct::create([
+                    'bpom_id' => $bpom->id,
+                    'formula_id' => $productData['formula_id'],
+                    'product_name' => $productData['product_name'],
+                    'product_form' => $productData['product_form'] ?? null,
+                    'product_color' => $productData['product_color'] ?? null,
+                ]);
+
+                if (!empty($productData['packaging_primer'])) {
+                    $product->packagingTypes()->attach($productData['packaging_primer']);
+                }
+
+                if (!empty($productData['nettos'])) {
+                    foreach ($productData['nettos'] as $netto) {
+                        $product->nettos()->create([
+                            'netto_value' => $netto['value'],
+                            'uom_id' => $netto['uom_id']
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+            return redirect()->route('marketing.bpom.index')->with('success', 'BPOM berhasil diperbarui');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function searchFormula(Request $request)
+    {
+        try {
+            $search = $request->get('q', '');
+            
+            if (strlen($search) < 2) {
+                return response()->json(['results' => []]);
+            }
+            
+            $formulas = Formula::with(['sampleRequest.customer'])
+                ->where(function($query) use ($search) {
+                    $query->where('formula_no', 'like', "%{$search}%")
+                          ->orWhere('product_name', 'like', "%{$search}%");
+                })
+                ->whereIn('status', ['release', 'approved'])
+                ->limit(20)
+                ->get();
+
+            $results = [];
+            foreach ($formulas as $formula) {
+                $results[] = [
+                    'id' => $formula->id,
+                    'text' => $formula->formula_no . ' - ' . ($formula->product_name ?? 'No Name'),
+                    'formula_no' => $formula->formula_no,
+                    'product_name' => $formula->product_name ?? '',
+                ];
+            }
+            
+            return response()->json([
+                'results' => $results,
+                'total_count' => count($results)
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'results' => [],
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function getBrandsByCustomer(Request $request)
+    {
+        try {
+            $customerId = $request->get('customer_id');
+            
+            if (!$customerId) {
+                return response()->json(['brands' => []]);
+            }
+            
+            $brands = Brand::where('customer_id', $customerId)
+                ->orderBy('brand_name')
+                ->get();
+
+            return response()->json(['brands' => $brands]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'brands' => [],
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function generateCode(Request $request)
+    {
+        try {
+            $brandId = $request->get('brand_id');
+            
+            if (!$brandId) {
+                return response()->json(['code' => '']);
+            }
+            
+            $code = Bpom::generateCode($brandId);
+
+            return response()->json(['code' => $code]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'code' => '',
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function storeProduct(Request $request)
+    {
+        try {
+            $request->validate([
+                'bpom_id' => 'nullable|exists:t_bpom,id',
+                'brand_id' => 'required|exists:m_brand,id',
+                'request_date' => 'required|date',
+                'formula_id' => 'required|exists:t_formula,id',
+                'product_name' => 'required|string|max:255',
+                'product_form' => 'nullable|string|max:100',
+                'product_color' => 'nullable|string|max:100',
+                'packaging_primer' => 'required|array|min:1',
+                'packaging_sekunder' => 'nullable|array',
+                'nettos' => 'required|array|min:1',
+                'nettos.*.value' => 'required|numeric|min:0',
+                'nettos.*.uom_id' => 'required|exists:m_uom,id',
+            ]);
+
+            DB::beginTransaction();
+
+            if ($request->bpom_id) {
+                $bpom = Bpom::findOrFail($request->bpom_id);
+            } else {
+                $code = Bpom::generateCode($request->brand_id);
+                
+                $bpom = Bpom::create([
+                    'code' => $code,
+                    'brand_id' => $request->brand_id,
+                    'request_date' => $request->request_date,
+                    'created_by' => auth()->id()
+                ]);
+            }
+
+            $product = BpomProduct::create([
+                'bpom_id' => $bpom->id,
+                'formula_id' => $request->formula_id,
+                'product_name' => $request->product_name,
+                'product_form' => $request->product_form,
+                'product_color' => $request->product_color,
+            ]);
+
+            $packagingIds = array_merge(
+                $request->packaging_primer ?? [],
+                $request->packaging_sekunder ?? []
+            );
+            
+            if (!empty($packagingIds)) {
+                $product->packagingTypes()->attach($packagingIds);
+            }
+
+            foreach ($request->nettos as $netto) {
+                $product->nettos()->create([
+                    'netto_value' => $netto['value'],
+                    'uom_id' => $netto['uom_id']
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk berhasil ditambahkan',
+                'bpom_id' => $bpom->id,
+                'product_id' => $product->id
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function deleteProduct($id)
+    {
+        try {
+            $product = BpomProduct::findOrFail($id);
+            
+            $product->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk berhasil dihapus'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function updateProduct(Request $request, $id)
+    {
+        try {
+            $request->validate([
+                'formula_id' => 'required|exists:t_formula,id',
+                'product_name' => 'required|string|max:255',
+                'product_form' => 'nullable|string|max:100',
+                'product_color' => 'nullable|string|max:100',
+                'packaging_primer' => 'required|array|min:1',
+                'packaging_sekunder' => 'nullable|array',
+                'nettos' => 'required|array|min:1',
+                'nettos.*.value' => 'required|numeric|min:0',
+                'nettos.*.uom_id' => 'required|exists:m_uom,id',
+            ]);
+
+            DB::beginTransaction();
+
+            $product = BpomProduct::findOrFail($id);
+            
+            $product->update([
+                'formula_id' => $request->formula_id,
+                'product_name' => $request->product_name,
+                'product_form' => $request->product_form,
+                'product_color' => $request->product_color,
+            ]);
+
+            $product->packagingTypes()->detach();
+            $packagingIds = array_merge(
+                $request->packaging_primer ?? [],
+                $request->packaging_sekunder ?? []
+            );
+            
+            if (!empty($packagingIds)) {
+                $product->packagingTypes()->attach($packagingIds);
+            }
+
+            $product->nettos()->delete();
+            foreach ($request->nettos as $netto) {
+                $product->nettos()->create([
+                    'netto_value' => $netto['value'],
+                    'uom_id' => $netto['uom_id']
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk berhasil diupdate',
+                'product_id' => $product->id
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function getFormulaDetails(Request $request)
+    {
+        try {
+            $formulaId = $request->get('formula_id');
+            
+            if (!$formulaId) {
+                return response()->json(['error' => 'Formula ID required'], 400);
+            }
+            
+            $formula = Formula::with(['sampleRequest', 'specification'])->find($formulaId);
+
+            if (!$formula) {
+                return response()->json(['error' => 'Formula not found'], 404);
+            }
+
+            $specification = $formula->specification;
+            
+            $primaryPackagings = [];
+            $secondaryPackagings = [];
+            $selectedPrimaryIds = [];
+            $selectedSecondaryIds = [];
+            
+            if ($formula->sampleRequest) {
+                if ($formula->sampleRequest->primary_pkg_id) {
+                    $ids = explode(',', $formula->sampleRequest->primary_pkg_id);
+                    $selectedPrimaryIds = array_map('intval', array_map('trim', $ids));
+                }
+                
+                if ($formula->sampleRequest->secondary_pkg_id) {
+                    $ids = explode(',', $formula->sampleRequest->secondary_pkg_id);
+                    $selectedSecondaryIds = array_map('intval', array_map('trim', $ids));
+                }
+            }
+
+            $allPrimaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Primer', 'Primary'])->get();
+            foreach ($allPrimaryPackagings as $pkg) {
+                $primaryPackagings[] = [
+                    'id' => $pkg->id,
+                    'name' => $pkg->package_name,
+                    'checked' => in_array($pkg->id, $selectedPrimaryIds)
+                ];
+            }
+            
+            usort($primaryPackagings, function($a, $b) {
+                if ($a['checked'] === $b['checked']) {
+                    return 0;
+                }
+                return $a['checked'] ? -1 : 1;
+            });
+
+            $allSecondaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Sekunder', 'Packaging Features'])->get();
+            foreach ($allSecondaryPackagings as $pkg) {
+                $secondaryPackagings[] = [
+                    'id' => $pkg->id,
+                    'name' => $pkg->package_name,
+                    'checked' => in_array($pkg->id, $selectedSecondaryIds)
+                ];
+            }
+            
+            usort($secondaryPackagings, function($a, $b) {
+                if ($a['checked'] === $b['checked']) {
+                    return 0;
+                }
+                return $a['checked'] ? -1 : 1;
+            });
+
+            return response()->json([
+                'product_name' => $formula->product_name ?? '',
+                'product_form' => $specification ? ($specification->form_types ?? '') : '',
+                'product_color' => $specification ? ($specification->color ?? '') : '',
+                'primary_packagings' => $primaryPackagings,
+                'secondary_packagings' => $secondaryPackagings,
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        if (!auth()->user()->can('delete bpom')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki izin untuk menghapus BPOM.'
+            ], 403);
+        }
+
+        try {
+            $bpom = Bpom::findOrFail($id);
+            
+            DB::beginTransaction();
+            
+            $bpom->delete();
+            
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'BPOM berhasil dihapus'
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+}
