@@ -432,6 +432,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
             Route::post('requests/{id}/approve', [PurchaseOrderController::class , 'approveRequest'])->name('requests.approve');
             Route::post('requests/{id}/reject', [PurchaseOrderController::class , 'rejectRequest'])->name('requests.reject');
+            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
 
             Route::resource('internal', PurchaseOrderController::class);
             Route::resource('external', PurchaseOrderController::class);

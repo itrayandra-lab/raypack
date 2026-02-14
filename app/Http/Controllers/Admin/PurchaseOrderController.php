@@ -54,40 +54,61 @@ class PurchaseOrderController extends Controller
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) use ($mode) {
-                $btn = '<a href="' . route('purchase-orders.' . $mode . '.show', $row->id) . '" class="btn btn-info btn-sm">View</a>';
+                $viewUrl = route('purchase-orders.' . $mode . '.show', $row->id);
+                $editUrl = route('purchase-orders.' . $mode . '.edit', $row->id);
 
                 $isAdminFinance = Auth::user()->hasAnyRole(['admin', 'finance']);
                 $canEdit = $isAdminFinance || $this->isRequestApproved($row->id, 'edit');
                 $canCancel = $isAdminFinance || $this->isRequestApproved($row->id, 'cancel');
 
+                $btn = '<div class="btn-group">';
+                $btn .= '<button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                $btn .= 'Action <span class="caret"></span>';
+                $btn .= '</button>';
+                $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+
+                // Lihat Detail
+                $btn .= '<li><a href="' . $viewUrl . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+
+                // Ajukan Edit logic
                 if ($canEdit) {
-                    $btn .= ' <a href="' . route('purchase-orders.' . $mode . '.edit', $row->id) . '" class="btn btn-primary btn-sm">Edit</a>';
+                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit"></i> Ajukan Edit</a></li>';
                 }
                 else {
-                    $editReq = $row->requests()->where('type', 'edit')->latest()->first();
-                    if ($editReq && $editReq->statusAttribute->code == 'REQ_PENDING') {
-                        $btn .= ' <button class="btn btn-warning btn-sm" disabled>Edit Pending</button>';
-                    }
-                    else {
-                        $btn .= ' <button type="button" class="btn btn-primary btn-sm btn-ajukan" data-id="' . $row->id . '" data-type="edit">Ajukan Edit</button>';
-                    }
-                }
+                    $editReq = $row->requests()->where('type', 'edit')->whereHas('statusAttribute', function ($q) {
+                                $q->where('code', 'REQ_PENDING');
+                            }
+                            )->latest()->first();
+                            if ($editReq) {
+                                $btn .= '<li class="disabled"><a href="javascript:void(0)"><i class="fa fa-hourglass-half"></i> Edit Pending</a></li>';
+                            }
+                            else {
+                                $btn .= '<li><a href="javascript:void(0)" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-edit"></i> Ajukan Edit</a></li>';
+                            }
+                        }
 
-                if ($canCancel) {
-                    $btn .= ' <button type="button" class="btn btn-danger btn-sm" onclick="deleteData(' . $row->id . ')">Delete</button>';
-                }
-                else {
-                    $cancelReq = $row->requests()->where('type', 'cancel')->latest()->first();
-                    if ($cancelReq && $cancelReq->statusAttribute->code == 'REQ_PENDING') {
-                        $btn .= ' <button class="btn btn-warning btn-sm" disabled>Cancel Pending</button>';
-                    }
-                    else {
-                        $btn .= ' <button type="button" class="btn btn-danger btn-sm btn-ajukan" data-id="' . $row->id . '" data-type="cancel">Ajukan Cancel</button>';
-                    }
-                }
+                        // Ajukan Cancel logic
+                        if ($canCancel) {
+                            $btn .= '<li><a href="javascript:void(0)" onclick="deleteData(' . $row->id . ')"><i class="fa fa-trash"></i> Ajukan Cancel</a></li>';
+                        }
+                        else {
+                            $cancelReq = $row->requests()->where('type', 'cancel')->whereHas('statusAttribute', function ($q) {
+                                $q->where('code', 'REQ_PENDING');
+                            }
+                            )->latest()->first();
+                            if ($cancelReq) {
+                                $btn .= '<li class="disabled"><a href="javascript:void(0)"><i class="fa fa-hourglass-half"></i> Cancel Pending</a></li>';
+                            }
+                            else {
+                                $btn .= '<li><a href="javascript:void(0)" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-times"></i> Ajukan Cancel</a></li>';
+                            }
+                        }
 
-                return $btn;
-            })
+                        $btn .= '</ul>';
+                        $btn .= '</div>';
+
+                        return $btn;
+                    })
                 ->addColumn('date', function ($row) {
                 return $row->po_date ? $row->po_date->format('d-m-Y') : '';
             })
@@ -373,6 +394,10 @@ class PurchaseOrderController extends Controller
                     }
                 }
 
+                if (in_array($catCode, ['FG', 'BULK'])) {
+                    $description = null;
+                }
+
                 PurchaseOrderItem::create([
                     'purchase_orders_id' => $po->id,
                     'product_id' => $productId,
@@ -398,7 +423,17 @@ class PurchaseOrderController extends Controller
 
     public function show(Request $request, $id)
     {
-        $purchaseOrder = PurchaseOrder::with(['items.product', 'customer', 'supplier', 'brand', 'category', 'statusAttribute', 'currency'])->findOrFail($id);
+        $purchaseOrder = PurchaseOrder::with(['items.product.brand', 'items.uom', 'customer', 'supplier', 'brand', 'category', 'statusAttribute', 'currency', 'source'])->findOrFail($id);
+        if (Auth::user()->hasRole('finance') && $purchaseOrder->statusAttribute && $purchaseOrder->statusAttribute->code === 'DRAFT_SO') {
+            $konfirmasiStatus = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_ORDER');
+            })->where('code', 'KONFIRMASI_SO')->first();
+
+            if ($konfirmasiStatus) {
+                $purchaseOrder->update(['status' => $konfirmasiStatus->id]);
+            }
+        }
+
         $page = 'Purchase Order Detail';
         return view($this->getViewPath($request) . '.show', compact('purchaseOrder', 'page'));
     }
@@ -530,6 +565,9 @@ class PurchaseOrderController extends Controller
                 'grand_total' => $grandTotal,
             ]);
 
+            $category = Attribute::find($request->po_category);
+            $catCode = $category && $category->code ? $category->code : 'XXX';
+
             $po->items()->delete();
             foreach ($request->items as $item) {
                 $productOrDesc = $item['product_or_description'] ?? null;
@@ -550,6 +588,10 @@ class PurchaseOrderController extends Controller
                     else {
                         $description = $productOrDesc;
                     }
+                }
+
+                if (in_array($catCode, ['FG', 'BULK'])) {
+                    $description = null;
                 }
 
                 PurchaseOrderItem::create([
@@ -582,10 +624,16 @@ class PurchaseOrderController extends Controller
         }
 
         $po = PurchaseOrder::findOrFail($id);
-        $po->items()->delete();
-        $po->delete();
-        return response()->json(['success' => 'Purchase Order deleted successfully.']);
-    }
+        $statusBatal = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'BATAL_SO')->first();
+
+        if ($statusBatal) {
+            $po->update(['status' => $statusBatal->id]);
+            return response()->json(['success' => 'Purchase Order cancelled successfully.']);
+        }
+
+        return response()->json(['error' => 'Cancellation status not found.'], 404);    }
 
     public function indexRequest(Request $request)
     {
@@ -646,13 +694,32 @@ class PurchaseOrderController extends Controller
         $req = PurchaseOrderRequest::findOrFail($id);
         $statusApproved = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_REQUEST');
-        })->where('code', 'REQ_APPROVED')->first();
+        })->where('code', 'APPROVED_SR')->first();
 
         $req->update([
             'status_id' => $statusApproved->id,
             'reviewed_by' => Auth::id(),
             'reviewed_at' => now(),
         ]);
+
+        // Update PO status based on request type
+        $po = $req->purchaseOrder;
+        if ($req->type === 'cancel') {
+            $batalStatus = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_ORDER');
+            })->where('code', 'BATAL_SO')->first();
+            if ($batalStatus) {
+                $po->update(['status' => $batalStatus->id]);
+            }
+        }
+        elseif ($req->type === 'edit') {
+            $draftStatus = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_ORDER');
+            })->where('code', 'DRAFT_SO')->first();
+            if ($draftStatus) {
+                $po->update(['status' => $draftStatus->id]);
+            }
+        }
 
         return response()->json(['success' => 'Request approved.']);
     }
@@ -666,7 +733,7 @@ class PurchaseOrderController extends Controller
         $req = PurchaseOrderRequest::findOrFail($id);
         $statusRejected = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_REQUEST');
-        })->where('code', 'REQ_REJECTED')->first();
+        })->where('code', 'REJECTED_SR')->first();
 
         $req->update([
             'status_id' => $statusRejected->id,
@@ -675,6 +742,44 @@ class PurchaseOrderController extends Controller
         ]);
 
         return response()->json(['success' => 'Request rejected.']);
+    }
+
+    public function processOrder(Request $request, $id)
+    {
+        if (!Auth::user()->hasAnyRole(['admin', 'ppic'])) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $po = PurchaseOrder::findOrFail($id);
+        $statusProses = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'PROSES_SO')->first();
+
+        if ($statusProses) {
+            $po->update(['status' => $statusProses->id]);
+            return response()->json(['success' => 'Purchase Order processed.']);
+        }
+
+        return response()->json(['error' => 'Status not found.'], 404);
+    }
+
+    public function completeOrder(Request $request, $id)
+    {
+        if (!Auth::user()->hasAnyRole(['admin', 'ppic', 'finance'])) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $po = PurchaseOrder::findOrFail($id);
+        $statusSelesai = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'SELESAI_SO')->first();
+
+        if ($statusSelesai) {
+            $po->update(['status' => $statusSelesai->id]);
+            return response()->json(['success' => 'Purchase Order completed.']);
+        }
+
+        return response()->json(['error' => 'Status not found.'], 404);
     }
 
     private function isRequestApproved($poId, $type)
