@@ -453,16 +453,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
 
         Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {
-            // Purchase Order Requests
-            Route::get('requests', [PurchaseOrderController::class , 'indexRequest'])->name('requests.index')->middleware('permission:view purchase order requests');
+            // Request Store (for modal submission)
             Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
-            Route::post('requests/{id}/approve', [PurchaseOrderController::class , 'approveRequest'])->name('requests.approve');
-            Route::post('requests/{id}/reject', [PurchaseOrderController::class , 'rejectRequest'])->name('requests.reject');
             
             // Internal PO Actions
             Route::post('internal/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('internal.process');
             Route::post('internal/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('internal.complete');
             Route::post('internal/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('internal.confirm');
+            Route::post('internal/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('internal.reject');
             Route::post('internal/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('internal.approve-finance');
             Route::post('internal/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('internal.reject-finance');
             
@@ -470,6 +468,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
             Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
             Route::post('external/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('external.confirm');
+            Route::post('external/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('external.reject');
             Route::post('external/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('external.approve-finance');
             Route::post('external/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('external.reject-finance');
 

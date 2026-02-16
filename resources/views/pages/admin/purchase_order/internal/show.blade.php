@@ -227,6 +227,10 @@
                                 @csrf
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi Purchase Order ini?')">Konfirmasi</button>
                             </form>
+                            <form action="{{ route($routePrefix . '.reject', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-danger" onclick="return confirm('Tolak Purchase Order ini?')">Tolak</button>
+                            </form>
                         @endif
                         
                     @elseif($status === 'CONFIRM_SO')
@@ -253,8 +257,8 @@
                         @endif
                     @endif
 
-                    {{-- 3. Request Edit/Cancel (Marketing) --}}
-                    @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO')
+                    {{-- 3. Request Edit/Cancel (Marketing) - Hide when status is DRAFT_SO --}}
+                    @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO' && $status !== 'DRAFT_SO')
                         {{-- Ajukan Edit: Only if NO active request --}}
                         @if($canRequestEdit && !$hasActiveRequest)
                             <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>

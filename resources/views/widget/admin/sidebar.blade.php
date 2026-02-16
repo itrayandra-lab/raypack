@@ -380,21 +380,6 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view purchase order requests')
-                        <li>
-                            <a class="{{ isActive($page, 'Purchase Order Requests') }}" href="{{ route('purchase-orders.requests.index') }}">
-                                <i class="mdi mdi-circle-small"></i> PO Requests
-                                @php
-                                    $reqCount = \App\Models\PurchaseOrderRequest::whereHas('statusAttribute', function($q) {
-                                        $q->where('code', 'REQ_PENDING');
-                                    })->count();
-                                @endphp
-                                @if($reqCount > 0)
-                                    <span class="badge badge-danger pull-right" style="font-size: 9px;">{{ $reqCount }}</span>
-                                @endif
-                            </a>
-                        </li>
-                        @endcan
                         @can('view converters')
                         <li>
                             <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
