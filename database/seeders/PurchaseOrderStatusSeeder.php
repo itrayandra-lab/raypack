@@ -8,48 +8,64 @@ use Illuminate\Database\Seeder;
 
 class PurchaseOrderStatusSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
+    public function run()
     {
-        // STS_ORDER group for PO Lifecycle
-        $poGroup = AttributeGroup::updateOrCreate(
+        // 1. Status Order (STS_ORDER) - Main 5 Statuses
+        $groupOrder = AttributeGroup::firstOrCreate(
         ['code' => 'STS_ORDER'],
-        ['name' => 'Status Order', 'description' => 'Status lifecycle Purchase Order']
+        ['name' => 'Status Order']
         );
 
-        $poStatuses = [
+        $statusesOrder = [
             ['code' => 'DRAFT_SO', 'name' => 'Draft'],
-            ['code' => 'KONFIRMASI_SO', 'name' => 'Konfirmasi'],
-            ['code' => 'PROSES_SO', 'name' => 'Proses'],
-            ['code' => 'SELESAI_SO', 'name' => 'Selesai'],
-            ['code' => 'BATAL_SO', 'name' => 'Dibatalkan'],
+            ['code' => 'CONFIRM_SO', 'name' => 'Konfirmasi'],
+            ['code' => 'PROCESS_SO', 'name' => 'Proses'],
+            ['code' => 'DONE_SO', 'name' => 'Selesai'],
+            ['code' => 'CANCELLED_SO', 'name' => 'Cancel'],
         ];
 
-        foreach ($poStatuses as $status) {
+        foreach ($statusesOrder as $status) {
             Attribute::updateOrCreate(
-            ['group_id' => $poGroup->id, 'code' => $status['code']],
+            ['code' => $status['code'], 'group_id' => $groupOrder->id],
             ['name' => $status['name'], 'is_active' => true]
             );
         }
 
-        // STS_REQUEST group for Approval Flow
-        $reqGroup = AttributeGroup::updateOrCreate(
+        // 2. Status Request (STS_REQUEST)
+        $groupRequest = AttributeGroup::firstOrCreate(
         ['code' => 'STS_REQUEST'],
-        ['name' => 'Status Request', 'description' => 'Status approval for Edit/Cancel requests']
+        ['name' => 'Status Request']
         );
 
-        $reqStatuses = [
+        $statusesRequest = [
             ['code' => 'REQ_PENDING', 'name' => 'Pending'],
-            ['code' => 'APPROVED_SR', 'name' => 'Diterima'],
-            ['code' => 'REJECTED_SR', 'name' => 'Ditolak'],
+            ['code' => 'REQ_APPROVED', 'name' => 'Disetujui'],
+            ['code' => 'REQ_REJECTED', 'name' => 'Ditolak'],
+            ['code' => 'REQ_COMPLETED', 'name' => 'Selesai'],
         ];
 
-        foreach ($reqStatuses as $status) {
+        foreach ($statusesRequest as $status) {
             Attribute::updateOrCreate(
-            ['group_id' => $reqGroup->id, 'code' => $status['code']],
+            ['code' => $status['code'], 'group_id' => $groupRequest->id],
             ['name' => $status['name'], 'is_active' => true]
+            );
+        }
+
+        // 3. Type Request (TYP_REQUEST)
+        $groupTypeRequest = AttributeGroup::firstOrCreate(
+        ['code' => 'TYP_REQUEST'],
+        ['name' => 'Tipe Request']
+        );
+
+        $typesRequest = [
+            ['code' => 'REQ_TYPE_EDIT', 'name' => 'Edit'],
+            ['code' => 'REQ_TYPE_CANCEL', 'name' => 'Cancel'],
+        ];
+
+        foreach ($typesRequest as $type) {
+            Attribute::updateOrCreate(
+            ['code' => $type['code'], 'group_id' => $groupTypeRequest->id],
+            ['name' => $type['name'], 'is_active' => true]
             );
         }
     }

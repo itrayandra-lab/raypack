@@ -352,26 +352,26 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 }
                 );
 
-            # Marketing Routes
-            Route::prefix('marketing')->name('marketing.')->group(function () {
+                # Marketing Routes
+                Route::prefix('marketing')->name('marketing.')->group(function () {
             Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
             Route::group(['middleware' => 'permission:view bpom'], function () {
-                        Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
-                        Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
-                        Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
-                        Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
-                        Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
-                        Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
-                    }
-                );
-                    Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
-                    Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
-                    Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
-                    Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
-                    Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
-                    Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
-                    Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
+                    Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
+                    Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
+                    Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
+                    Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
+                    Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
+                    Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
                 }
+                );
+                Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
+                Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
+                Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
+                Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
+                Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
+                Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
+                Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
+            }
             );
 
             # Logistics & Lab management
@@ -435,8 +435,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
             Route::post('requests/{id}/approve', [PurchaseOrderController::class , 'approveRequest'])->name('requests.approve');
             Route::post('requests/{id}/reject', [PurchaseOrderController::class , 'rejectRequest'])->name('requests.reject');
+            Route::post('internal/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('internal.process');
+            Route::post('internal/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('internal.complete');
+            Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
+            Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
+
             Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
             Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+
+            Route::post('internal/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('internal.confirm');
+            Route::post('internal/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('internal.approve-finance');
+            Route::post('internal/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('internal.reject-finance');
+
+            Route::post('external/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('external.confirm');
+            Route::post('external/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('external.approve-finance');
+            Route::post('external/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('external.reject-finance');
 
             Route::resource('internal', PurchaseOrderController::class);
             Route::resource('external', PurchaseOrderController::class);

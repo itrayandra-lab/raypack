@@ -79,12 +79,22 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Status <span class="text-danger">*</span></label>
-                                <select name="status" class="form-control select2" required>
-                                    <option value="">Select Status</option>
-                                    @foreach($statuses as $sts)
-                                        <option value="{{ $sts->id }}" {{ $purchaseOrder->status == $sts->id ? 'selected' : '' }}>{{ $sts->name }}</option>
-                                    @endforeach
-                                </select>
+                                @if(Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']))
+                                    <select name="status_order_id" class="form-control select2" required>
+                                        <option value="">Select Status</option>
+                                        @foreach($statuses as $sts)
+                                            <option value="{{ $sts->id }}" {{ $purchaseOrder->status_order_id == $sts->id ? 'selected' : '' }}>{{ $sts->name }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    @php
+                                        $currentStatus = $statuses->firstWhere('id', $purchaseOrder->status_order_id);
+                                    @endphp
+                                    <div style="padding-top: 7px;">
+                                        <span class="label label-primary" style="font-size: 100%;">{{ $currentStatus ? $currentStatus->name : '-' }}</span>
+                                        <input type="hidden" name="status_order_id" value="{{ $purchaseOrder->status_order_id }}">
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     </div>

@@ -46,69 +46,102 @@ class PurchaseOrderController extends Controller
     {
         $type = $this->getOrderType($request);
         $mode = $this->getRouteMode($request);
+        $user = Auth::user();
+        $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']);
+        $companyId = $user->employee ? $user->employee->company_id : null;
 
         if ($request->ajax()) {
-            $data = PurchaseOrder::with(['customer', 'category', 'statusAttribute'])
+            $data = PurchaseOrder::with(['customer', 'category', 'statusOrder', 'activeRequest.statusAttribute', 'activeRequest.typeAttribute'])
                 ->where('po_type_id', $type->id);
+
+            if ($companyId && !$isAdmin) {
+                $data->where('po_source', $companyId);
+            }
+
+            if ($filter = $request->get('filter')) {
+                switch ($filter) {
+                    case 'draft':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'DRAFT_SO');
+                        })->whereNull('active_request_id');
+                        break;
+                    case 'request':
+                        $data->whereNotNull('active_request_id');
+                        break;
+                    case 'confirmed':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'CONFIRM_SO');
+                        })->whereNull('active_request_id');
+                        break;
+                    case 'proses':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'PROCESS_SO');
+                        })->whereNull('active_request_id');
+                        break;
+                    case 'cancel':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'CANCELED_SO');
+                        });
+                        break;
+                    case 'selesai':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'DONE_SO');
+                        });
+                        break;
+                }
+            }
 
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) use ($mode) {
-                $viewUrl = route('purchase-orders.' . $mode . '.show', $row->id);
-                $editUrl = route('purchase-orders.' . $mode . '.edit', $row->id);
-
-                $isAdminFinance = Auth::user()->hasAnyRole(['admin', 'finance']);
-                $canEdit = $isAdminFinance || $this->isRequestApproved($row->id, 'edit');
-                $canCancel = $isAdminFinance || $this->isRequestApproved($row->id, 'cancel');
-
                 $btn = '<div class="btn-group">';
-                $btn .= '<button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                $btn .= '<button type="button" class="btn btn-default btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                 $btn .= 'Action <span class="caret"></span>';
                 $btn .= '</button>';
                 $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
 
-                // Lihat Detail
-                $btn .= '<li><a href="' . $viewUrl . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                $user = Auth::user();
+                $isMarketing = $user->hasAnyRole(['Marketing', 'MARKETING', 'marketing']);
+                $isFinance = $user->hasAnyRole(['Finance', 'finance', 'FINANCE']);
+                $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'ADMIN', 'finance', 'Finance']); // Finance often seen as admin in previous logic
 
-                // Ajukan Edit logic
-                if ($canEdit) {
-                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit"></i> Ajukan Edit</a></li>';
+                $isApprovedEdit = $row->activeRequest && $row->activeRequest->typeAttribute && $row->activeRequest->typeAttribute->code == 'REQ_TYPE_EDIT' && $row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_APPROVED';
+                $hasActiveRequest = $row->activeRequest !== null;
+                $hasPendingRequest = $row->activeRequest && $row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_PENDING';
+
+                // 1. View (All Roles)
+                $btn .= '<li><a href="' . route('purchase-orders.' . $mode . '.show', $row->id) . '"><i class="fa fa-eye"></i> View</a></li>';
+
+                // 2. Edit (Marketing only if Edit Request is Approved, or Admin always if not locked by pending)
+                // Note: Super Admin/Admin can always edit if no pending request.
+                $canAdminEdit = $user->hasAnyRole(['Super Admin', 'admin']) && !$hasPendingRequest;
+                if (($isMarketing && $isApprovedEdit) || $canAdminEdit) {
+                    $btn .= '<li><a href="' . route('purchase-orders.' . $mode . '.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                 }
-                else {
-                    $editReq = $row->requests()->where('type', 'edit')->whereHas('statusAttribute', function ($q) {
-                                $q->where('code', 'REQ_PENDING');
-                            }
-                            )->latest()->first();
-                            if ($editReq) {
-                                $btn .= '<li class="disabled"><a href="javascript:void(0)"><i class="fa fa-hourglass-half"></i> Edit Pending</a></li>';
-                            }
-                            else {
-                                $btn .= '<li><a href="javascript:void(0)" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-edit"></i> Ajukan Edit</a></li>';
-                            }
-                        }
 
-                        // Ajukan Cancel logic
-                        if ($canCancel) {
-                            $btn .= '<li><a href="javascript:void(0)" onclick="deleteData(' . $row->id . ')"><i class="fa fa-trash"></i> Ajukan Cancel</a></li>';
-                        }
-                        else {
-                            $cancelReq = $row->requests()->where('type', 'cancel')->whereHas('statusAttribute', function ($q) {
-                                $q->where('code', 'REQ_PENDING');
-                            }
-                            )->latest()->first();
-                            if ($cancelReq) {
-                                $btn .= '<li class="disabled"><a href="javascript:void(0)"><i class="fa fa-hourglass-half"></i> Cancel Pending</a></li>';
-                            }
-                            else {
-                                $btn .= '<li><a href="javascript:void(0)" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-times"></i> Ajukan Cancel</a></li>';
-                            }
-                        }
+                // 3. Ajukan Edit (Marketing only, if NO active request)
+                if ($isMarketing && !$hasActiveRequest) {
+                    $btn .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-pencil-square-o"></i> Ajukan Edit</a></li>';
+                }
 
-                        $btn .= '</ul>';
-                        $btn .= '</div>';
+                $btn .= '<li role="separator" class="divider"></li>';
 
-                        return $btn;
-                    })
+                // 4. Ajukan Cancel (Marketing only, if no pending request and (no active request OR is approved edit))
+                if ($isMarketing && (!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))) {
+                    $btn .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
+                }
+
+                // 5. Delete/Cancel (Admin only, if not locked by pending)
+                if ($user->hasAnyRole(['Super Admin', 'admin']) && !$hasPendingRequest) {
+                    $btn .= '<li><a href="#" onclick="deleteData(' . $row->id . ')"><i class="fa fa-trash"></i> Delete/Cancel</a></li>';
+                }
+
+                // Remove redundant locked messages to keep menu clean
+                $btn .= '</ul>';
+                $btn .= '</div>';
+
+                return $btn;
+            })
                 ->addColumn('date', function ($row) {
                 return $row->po_date ? $row->po_date->format('d-m-Y') : '';
             })
@@ -116,24 +149,58 @@ class PurchaseOrderController extends Controller
                 return $row->customer ? $row->customer->nama_customer : '-';
             })
                 ->addColumn('status_label', function ($row) {
-                $label = $row->statusAttribute ? $row->statusAttribute->name : '-';
-                $lastReq = $row->requests()->latest()->first();
-                if ($lastReq && $lastReq->statusAttribute->code == 'REQ_PENDING') {
-                    $label .= ' <span class="label label-warning">Req ' . ucfirst($lastReq->type) . '</span>';
+                $label = $row->statusOrder ? $row->statusOrder->name : '-';
+
+                if ($row->activeRequest) {
+                    $reqType = $row->activeRequest->typeAttribute->name ?? 'Req';
+                    $reqStatus = $row->activeRequest->statusAttribute->name ?? 'Pending';
+
+                    $badgeClass = 'label-warning';
+                    if ($row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_APPROVED') {
+                        $badgeClass = 'label-success';
+                        $reqStatus = 'Disetujui';
+                    }
+                    elseif ($row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_REJECTED') {
+                        $badgeClass = 'label-danger';
+                        $reqStatus = 'Ditolak';
+                    }
+
+                    $label .= ' <br><span class="label ' . $badgeClass . '">' . $reqType . ': ' . $reqStatus . '</span>';
                 }
-                elseif ($lastReq && $lastReq->statusAttribute->code == 'REQ_APPROVED') {
-                    $label .= ' <span class="label label-success">' . ucfirst($lastReq->type) . ' Approved</span>';
-                }
-                elseif ($lastReq && $lastReq->statusAttribute->code == 'REQ_REJECTED') {
-                    $label .= ' <span class="label label-danger">' . ucfirst($lastReq->type) . ' Rejected</span>';
-                }
+
                 return $label;
             })
                 ->rawColumns(['action', 'status_label'])
                 ->make(true);
         }
+
+        $baseQuery = PurchaseOrder::where('po_type_id', $type->id);
+        if ($companyId && !$isAdmin) {
+            $baseQuery->where('po_source', $companyId);
+        }
+
+        $counts = [
+            'all' => (clone $baseQuery)->count(),
+            'draft' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'DRAFT_SO');
+        })->whereNull('active_request_id')->count(),
+            'request' => (clone $baseQuery)->whereNotNull('active_request_id')->count(),
+            'confirmed' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'CONFIRM_SO');
+        })->whereNull('active_request_id')->count(),
+            'proses' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'PROCESS_SO');
+        })->whereNull('active_request_id')->count(),
+            'cancel' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'CANCELED_SO');
+        })->count(),
+            'finish' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'DONE_SO');
+        })->count()
+        ];
+
         $page = 'Purchase Order ' . $type->name;
-        return view($this->getViewPath($request) . '.index', compact('page'));
+        return view($this->getViewPath($request) . '.index', compact('page', 'counts'));
     }
 
     public function generateNumber(Request $request)
@@ -365,7 +432,9 @@ class PurchaseOrderController extends Controller
                 'supplier_id' => $request->supplier_id,
                 'po_category' => $request->po_category,
                 'currency_id' => $request->currency_id,
-                'status' => $statusDraft->id,
+                'status_order_id' => $statusDraft->id,
+                'active_request_id' => null,
+                'is_locked' => false,
                 'subtotal' => $subtotal,
                 'tax_status' => $request->tax_status == 'yes',
                 'tax' => $taxAmount,
@@ -423,28 +492,186 @@ class PurchaseOrderController extends Controller
 
     public function show(Request $request, $id)
     {
-        $purchaseOrder = PurchaseOrder::with(['items.product.brand', 'items.uom', 'customer', 'supplier', 'brand', 'category', 'statusAttribute', 'currency', 'source'])->findOrFail($id);
-        if (Auth::user()->hasRole('finance') && $purchaseOrder->statusAttribute && $purchaseOrder->statusAttribute->code === 'DRAFT_SO') {
-            $konfirmasiStatus = Attribute::whereHas('group', function ($q) {
-                $q->where('code', 'STS_ORDER');
-            })->where('code', 'KONFIRMASI_SO')->first();
-
-            if ($konfirmasiStatus) {
-                $purchaseOrder->update(['status' => $konfirmasiStatus->id]);
-            }
-        }
-
+        $purchaseOrder = PurchaseOrder::with(['items.product.brand', 'items.uom', 'customer', 'supplier', 'brand', 'category', 'statusAttribute', 'currency', 'source', 'requests.statusAttribute', 'requests.requester'])->findOrFail($id);
         $page = 'Purchase Order Detail';
         return view($this->getViewPath($request) . '.show', compact('purchaseOrder', 'page'));
     }
 
+    public function approveFinance($id)
+    {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+            return redirect()->back()->with('error', 'Unauthorized');
+        }
+
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->activeRequest) {
+            $req = $po->activeRequest;
+            $statusApproved = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_REQUEST');
+            })->where('code', 'REQ_APPROVED')->first();
+
+            $req->update([
+                'request_status' => $statusApproved->id,
+                'reviewed_by' => Auth::id(),
+                'reviewed_at' => now(),
+                'approved_by_finance' => Auth::id(),
+                'approved_at_finance' => now(),
+            ]);
+
+            $updateData = [
+                'is_locked' => true, // Keep locked as per point 6 flow
+                'active_request_id' => $req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_EDIT' ? $req->id : null
+            ];
+
+            if ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_CANCEL') {
+                $statusCancelled = Attribute::whereHas('group', function ($q) {
+                    $q->where('code', 'STS_ORDER');
+                })->where('code', 'CANCELED_SO')->first();
+
+                if ($statusCancelled) {
+                    $updateData['status_order_id'] = $statusCancelled->id;
+                }
+            }
+
+            $po->update($updateData);
+
+            return redirect()->back()->with('success', 'Request approved successfully.');
+        }
+
+        // Default approval flow (e.g., Draft -> Confirm)
+        $statusConfirm = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'CONFIRM_SO')->first();
+
+        if ($statusConfirm) {
+            $po->update(['status_order_id' => $statusConfirm->id]);
+            return redirect()->back()->with('success', 'Purchase Order confirmed.');
+        }
+
+        return redirect()->back()->with('error', 'Status CONFIRM_SO not found.');
+    }
+
+    public function rejectFinance($id)
+    {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+            return redirect()->back()->with('error', 'Unauthorized');
+        }
+
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->activeRequest) {
+            $req = $po->activeRequest;
+            $statusRejected = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_REQUEST');
+            })->where('code', 'REQ_REJECTED')->first();
+
+            $req->update([
+                'request_status' => $statusRejected->id,
+                'reviewed_by' => Auth::id(),
+                'reviewed_at' => now(),
+            ]);
+
+            $po->update([
+                'is_locked' => true,
+                'active_request_id' => null
+            ]);
+
+            return redirect()->back()->with('success', 'Request rejected.');
+        }
+
+        // Default rejection flow -> Cancel PO?
+        $statusCancelled = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'CANCELLED_SO')->first();
+
+        if ($statusCancelled) {
+            $po->update(['status_order_id' => $statusCancelled->id]);
+            return redirect()->back()->with('success', 'Purchase Order cancelled/rejected.');
+        }
+
+        return redirect()->back()->with('error', 'Status CANCELLED_SO not found.');
+    }
+
+    public function confirm($id)
+    {
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->is_locked) {
+            return redirect()->back()->with('error', 'Purchase Order is locked.');
+        }
+
+        $statusConfirm = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'CONFIRM_SO')->first();
+
+        if (!$statusConfirm) {
+            return redirect()->back()->with('error', 'Status CONFIRM_SO not found. Please run seeders.');
+        }
+
+        $po->update(['status_order_id' => $statusConfirm->id]);
+
+        return redirect()->back()->with('success', 'Purchase Order confirmed successfully.');
+    }
+
+    public function processOrder($id)
+    {
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->is_locked) {
+            return redirect()->back()->with('error', 'Purchase Order is locked.');
+        }
+
+        $statusProcess = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'PROCESS_SO')->first();
+
+        if ($statusProcess) {
+            $po->update(['status_order_id' => $statusProcess->id]);
+        }
+
+        return redirect()->back()->with('success', 'Purchase Order processing started.');
+    }
+
+    public function completeOrder($id)
+    {
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->is_locked) {
+            return redirect()->back()->with('error', 'Purchase Order is locked.');
+        }
+
+        $statusDone = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'DONE_SO')->first();
+
+        if ($statusDone) {
+            $po->update(['status_order_id' => $statusDone->id]);
+        }
+
+        return redirect()->back()->with('success', 'Purchase Order completed.');
+    }
+
+    private function isRequestApproved($poId, $type)
+    {
+        $typeCode = $type == 'edit' ? 'REQ_TYPE_EDIT' : 'REQ_TYPE_CANCEL';
+
+        return PurchaseOrderRequest::where('purchase_order_id', $poId)
+            ->whereHas('typeAttribute', function ($q) use ($typeCode) {
+            $q->where('code', $typeCode);
+        })
+            ->whereHas('statusAttribute', function ($q) {
+            $q->where('code', 'REQ_APPROVED');
+        })
+            ->exists();
+    }
+
     public function edit(Request $request, $id)
     {
-        $purchaseOrder = PurchaseOrder::with('items.product.variants')->findOrFail($id);
-        $purchaseOrder = PurchaseOrder::findOrFail($id);
+        $purchaseOrder = PurchaseOrder::with(['items.product.variants', 'statusOrder'])->findOrFail($id);
 
         // Check if user is not Finance/Admin and needs approval
-        if (!Auth::user()->hasAnyRole(['admin', 'finance']) && !$this->isRequestApproved($id, 'edit')) {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']) && !$this->isRequestApproved($id, 'edit')) {
             return redirect()->back()->with('error', 'Editing this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
         }
 
@@ -501,8 +728,9 @@ class PurchaseOrderController extends Controller
     public function update(Request $request, $id)
     {
         // Check if user is not Finance/Admin and needs approval
-        if (!Auth::user()->hasAnyRole(['admin', 'finance']) && !$this->isRequestApproved($id, 'edit')) {
-            return redirect()->back()->with('error', 'Updating this PO requires approval from Finance.');
+        $isAdminFinance = Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']);
+        if (!$isAdminFinance && !$this->isRequestApproved($id, 'edit')) {
+            return redirect()->back()->with('error', 'Using logic Updating this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
         }
 
         $mode = $this->getRouteMode($request);
@@ -550,7 +778,7 @@ class PurchaseOrderController extends Controller
             $poNumber = $request->po_number;
             $orderNumber = explode('/', $poNumber)[0] ?? '001';
 
-            $po->update([
+            $updateData = [
                 'po_number' => $poNumber,
                 'order_number' => $orderNumber,
                 'po_date' => $request->po_date,
@@ -563,7 +791,14 @@ class PurchaseOrderController extends Controller
                 'tax_status' => $request->tax_status == 'yes',
                 'tax' => $taxAmount,
                 'grand_total' => $grandTotal,
-            ]);
+            ];
+
+            // Update status if provided (Admin only, usually)
+            if ($request->has('status_order_id')) {
+                $updateData['status_order_id'] = $request->status_order_id;
+            }
+
+            $po->update($updateData);
 
             $category = Attribute::find($request->po_category);
             $catCode = $category && $category->code ? $category->code : 'XXX';
@@ -608,6 +843,46 @@ class PurchaseOrderController extends Controller
             }
 
             DB::commit();
+            if (!$isAdminFinance) {
+                // Find active edit request that was approved (REQ_APPROVED)
+                $editRequest = $po->requests()
+                    ->whereHas('typeAttribute', function ($q) {
+                    $q->where('code', 'REQ_TYPE_EDIT');
+                })
+                    ->whereHas('statusAttribute', function ($q) {
+                    $q->where('code', 'REQ_APPROVED');
+                })->latest()->first();
+
+                if ($editRequest) {
+                    $statusCompleted = Attribute::whereHas('group', function ($q) {
+                        $q->where('code', 'STS_REQUEST');
+                    })->where('code', 'REQ_COMPLETED')->first();
+
+                    if ($statusCompleted) {
+                        $editRequest->update([
+                            'request_status' => $statusCompleted->id
+                        ]);
+                    }
+                }
+
+                // Unlock and clear active_request_id (User wants it NOT locked after edit)
+                // And ensure it goes back to Confirmed status
+                $statusConfirmed = Attribute::whereHas('group', function ($q) {
+                    $q->where('code', 'STS_PURCHASE_ORDER');
+                })->where('code', 'CONFIRM_SO')->first();
+
+                $updateData = [
+                    'is_locked' => false,
+                    'active_request_id' => null
+                ];
+
+                if ($statusConfirmed) {
+                    $updateData['status_order_id'] = $statusConfirmed->id;
+                }
+
+                $po->update($updateData);
+            }
+
             return redirect()->route('purchase-orders.' . $mode . '.index')->with('success', 'Purchase Order updated successfully.');
         }
         catch (\Exception $e) {
@@ -619,38 +894,32 @@ class PurchaseOrderController extends Controller
     public function destroy($id)
     {
         // Check if user is not Finance/Admin and needs approval
-        if (!Auth::user()->hasAnyRole(['admin', 'finance']) && !$this->isRequestApproved($id, 'cancel')) {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']) && !$this->isRequestApproved($id, 'cancel')) {
             return response()->json(['error' => 'Canceling this PO requires approval from Finance.'], 403);
         }
 
         $po = PurchaseOrder::findOrFail($id);
-        $statusBatal = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'STS_ORDER');
-        })->where('code', 'BATAL_SO')->first();
-
-        if ($statusBatal) {
-            $po->update(['status' => $statusBatal->id]);
-            return response()->json(['success' => 'Purchase Order cancelled successfully.']);
-        }
-
-        return response()->json(['error' => 'Cancellation status not found.'], 404);    }
+        $po->items()->delete();
+        $po->delete();
+        return response()->json(['success' => 'Purchase Order deleted successfully.']);
+    }
 
     public function indexRequest(Request $request)
     {
-        if (!Auth::user()->hasAnyRole(['admin', 'finance', 'ppic'])) {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance', 'ppic', 'PPIC'])) {
             return redirect()->back()->with('error', 'You do not have permission to access requests.');
         }
 
         $page = 'Purchase Order Requests';
         if ($request->ajax()) {
-            $data = PurchaseOrderRequest::with(['purchaseOrder', 'requester', 'statusAttribute'])->latest();
+            $data = PurchaseOrderRequest::with(['purchaseOrder', 'requester', 'statusAttribute', 'typeAttribute'])->latest();
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->editColumn('type', function ($row) {
-                return ucfirst($row->type);
+                return $row->typeAttribute->name ?? '-';
             })
                 ->addColumn('action', function ($row) {
-                if ($row->statusAttribute->code == 'REQ_PENDING') {
+                if ($row->statusAttribute && $row->statusAttribute->code == 'REQ_PENDING') {
                     return '<button class="btn btn-sm btn-success btn-approve" data-id="' . $row->id . '">Approve</button>
                                 <button class="btn btn-sm btn-danger btn-reject" data-id="' . $row->id . '">Reject</button>';
                 }
@@ -670,126 +939,126 @@ class PurchaseOrderController extends Controller
             'reason' => 'required|string',
         ]);
 
+        $po = PurchaseOrder::findOrFail($request->purchase_order_id);
+
+        if ($po->is_locked) {
+            return response()->json(['error' => 'Purchase Order is already locked with an active request.'], 400);
+        }
+
+        $typeCode = $request->type == 'edit' ? 'REQ_TYPE_EDIT' : 'REQ_TYPE_CANCEL';
+        $typeAttr = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'TYP_REQUEST');
+        })->where('code', $typeCode)->first();
+
         $statusPending = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_REQUEST');
         })->where('code', 'REQ_PENDING')->first();
 
-        PurchaseOrderRequest::create([
-            'purchase_order_id' => $request->purchase_order_id,
-            'type' => $request->type,
-            'reason' => $request->reason,
-            'status_id' => $statusPending->id,
-            'requested_by' => Auth::id(),
-        ]);
+        DB::beginTransaction();
+        try {
+            $newRequest = PurchaseOrderRequest::create([
+                'purchase_order_id' => $request->purchase_order_id,
+                'request_type' => $typeAttr->id,
+                'reason' => $request->reason,
+                'request_status' => $statusPending->id,
+                'requested_by' => Auth::id(),
+            ]);
 
-        return response()->json(['success' => 'Request submitted successfully.']);
+            $po->update([
+                'is_locked' => true,
+                'active_request_id' => $newRequest->id
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => 'Request submitted successfully.']);
+        }
+        catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['error' => 'Error submitting request: ' . $e->getMessage()], 500);
+        }
     }
 
     public function approveRequest($id)
     {
-        if (!Auth::user()->hasAnyRole(['admin', 'finance', 'ppic'])) {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
-        $req = PurchaseOrderRequest::findOrFail($id);
-        $statusApproved = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'STS_REQUEST');
-        })->where('code', 'APPROVED_SR')->first();
+        DB::beginTransaction();
+        try {
+            $req = PurchaseOrderRequest::with('purchaseOrder')->findOrFail($id);
+            $po = $req->purchaseOrder;
 
-        $req->update([
-            'status_id' => $statusApproved->id,
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
+            $statusApproved = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_REQUEST');
+            })->where('code', 'REQ_APPROVED')->first();
 
-        // Update PO status based on request type
-        $po = $req->purchaseOrder;
-        if ($req->type === 'cancel') {
-            $batalStatus = Attribute::whereHas('group', function ($q) {
-                $q->where('code', 'STS_ORDER');
-            })->where('code', 'BATAL_SO')->first();
-            if ($batalStatus) {
-                $po->update(['status' => $batalStatus->id]);
+            $req->update([
+                'request_status' => $statusApproved->id,
+                'reviewed_by' => Auth::id(),
+                'reviewed_at' => now(),
+            ]);
+
+            // If it's a cancel request, update PO status
+            if ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_CANCEL') {
+                $statusCancelled = Attribute::whereHas('group', function ($q) {
+                    $q->where('code', 'STS_ORDER');
+                })->where('code', 'CANCELLED_SO')->first();
+
+                if ($statusCancelled) {
+                    $po->update(['status_order_id' => $statusCancelled->id]);
+                }
             }
-        }
-        elseif ($req->type === 'edit') {
-            $draftStatus = Attribute::whereHas('group', function ($q) {
-                $q->where('code', 'STS_ORDER');
-            })->where('code', 'DRAFT_SO')->first();
-            if ($draftStatus) {
-                $po->update(['status' => $draftStatus->id]);
-            }
-        }
 
-        return response()->json(['success' => 'Request approved.']);
+            // Unlock PO and reset active request
+            $po->update([
+                'is_locked' => false,
+                'active_request_id' => null
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => 'Request approved.']);
+        }
+        catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['error' => 'Error: ' . $e->getMessage()], 500);
+        }
     }
 
     public function rejectRequest($id)
     {
-        if (!Auth::user()->hasAnyRole(['admin', 'finance', 'ppic'])) {
+        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
-        $req = PurchaseOrderRequest::findOrFail($id);
-        $statusRejected = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'STS_REQUEST');
-        })->where('code', 'REJECTED_SR')->first();
+        DB::beginTransaction();
+        try {
+            $req = PurchaseOrderRequest::with('purchaseOrder')->findOrFail($id);
+            $po = $req->purchaseOrder;
 
-        $req->update([
-            'status_id' => $statusRejected->id,
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
+            $statusRejected = Attribute::whereHas('group', function ($q) {
+                $q->where('code', 'STS_REQUEST');
+            })->where('code', 'REQ_REJECTED')->first();
 
-        return response()->json(['success' => 'Request rejected.']);
-    }
+            $req->update([
+                'request_status' => $statusRejected->id,
+                'reviewed_by' => Auth::id(),
+                'reviewed_at' => now(),
+            ]);
 
-    public function processOrder(Request $request, $id)
-    {
-        if (!Auth::user()->hasAnyRole(['admin', 'ppic'])) {
-            return response()->json(['error' => 'Unauthorized'], 403);
+            // Unlock PO and reset active request
+            $po->update([
+                'is_locked' => false,
+                'active_request_id' => null
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => 'Request rejected.']);
         }
-
-        $po = PurchaseOrder::findOrFail($id);
-        $statusProses = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'STS_ORDER');
-        })->where('code', 'PROSES_SO')->first();
-
-        if ($statusProses) {
-            $po->update(['status' => $statusProses->id]);
-            return response()->json(['success' => 'Purchase Order processed.']);
+        catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['error' => 'Error: ' . $e->getMessage()], 500);
         }
-
-        return response()->json(['error' => 'Status not found.'], 404);
-    }
-
-    public function completeOrder(Request $request, $id)
-    {
-        if (!Auth::user()->hasAnyRole(['admin', 'ppic', 'finance'])) {
-            return response()->json(['error' => 'Unauthorized'], 403);
-        }
-
-        $po = PurchaseOrder::findOrFail($id);
-        $statusSelesai = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'STS_ORDER');
-        })->where('code', 'SELESAI_SO')->first();
-
-        if ($statusSelesai) {
-            $po->update(['status' => $statusSelesai->id]);
-            return response()->json(['success' => 'Purchase Order completed.']);
-        }
-
-        return response()->json(['error' => 'Status not found.'], 404);
-    }
-
-    private function isRequestApproved($poId, $type)
-    {
-        return PurchaseOrderRequest::where('purchase_order_id', $poId)
-            ->where('type', $type)
-            ->whereHas('statusAttribute', function ($q) {
-            $q->where('code', 'REQ_APPROVED');
-        })
-            ->exists();
     }
 
     private function getRomanMonth($month)

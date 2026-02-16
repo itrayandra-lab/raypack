@@ -26,7 +26,9 @@ class PurchaseOrder extends Model
         'brand_id',
         'supplier_id',
         'po_category',
-        'status',
+        'status_order_id', // Renamed from status
+        'is_locked',
+        'active_request_id',
         'subtotal',
         'currency_id',
         'tax_status',
@@ -40,7 +42,8 @@ class PurchaseOrder extends Model
         'subtotal' => 'decimal:2',
         'tax' => 'decimal:2',
         'grand_total' => 'decimal:2',
-        'tax_status' => 'boolean'
+        'tax_status' => 'boolean',
+        'is_locked' => 'boolean'
     ];
 
     public function type()
@@ -80,7 +83,18 @@ class PurchaseOrder extends Model
 
     public function statusAttribute()
     {
-        return $this->belongsTo(Attribute::class , 'status');
+        return $this->belongsTo(Attribute::class , 'status_order_id');
+    }
+
+    // Alias for clearer usage as per refactor
+    public function statusOrder()
+    {
+        return $this->belongsTo(Attribute::class , 'status_order_id');
+    }
+
+    public function activeRequest()
+    {
+        return $this->belongsTo(PurchaseOrderRequest::class , 'active_request_id');
     }
 
     public function items()
