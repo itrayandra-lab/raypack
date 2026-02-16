@@ -358,6 +358,7 @@
                 @endif
 
                 <!-- Finance -->
+                @if(auth()->user()->can('view purchase orders internal') || auth()->user()->can('view purchase orders external') || auth()->user()->can('view purchase order requests') || auth()->user()->can('view converters'))
                  <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Purchase Order', 'PO Internal', 'PO Eksternal', 'Kurs']) }}">
@@ -365,17 +366,21 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view purchase orders internal')
                         <li>
                             <a class="{{ isActive($page, 'PO Internal') }}" href="{{ route('purchase-orders.internal.index') }}">
                                 <i class="mdi mdi-circle-small"></i> PO Internal
                             </a>
                         </li>
+                        @endcan
+                        @can('view purchase orders external')
                         <li>
                             <a class="{{ isActive($page, 'PO Eksternal') }}" href="{{ route('purchase-orders.external.index') }}">
                                 <i class="mdi mdi-circle-small"></i> PO Eksternal
                             </a>
                         </li>
-                        @if(auth()->user()->hasAnyRole(['admin', 'finance', 'ppic']))
+                        @endcan
+                        @can('view purchase order requests')
                         <li>
                             <a class="{{ isActive($page, 'Purchase Order Requests') }}" href="{{ route('purchase-orders.requests.index') }}">
                                 <i class="mdi mdi-circle-small"></i> PO Requests
@@ -389,14 +394,17 @@
                                 @endif
                             </a>
                         </li>
-                        @endif
+                        @endcan
+                        @can('view converters')
                         <li>
                             <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Kurs
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
+                @endif
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

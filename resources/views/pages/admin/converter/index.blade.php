@@ -7,11 +7,14 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Master Kurs</h3>
-                <div class="pull-right" style="margin-top: -25px;">
-                    <a href="{{ route('converters.create') }}" class="btn btn-success btn-sm">Add New Kurs</a>
-                </div>
             </div>
             <div class="panel-body">
+                <div class="panel-action" style="margin-bottom: 20px;">
+                    <a href="{{ route('converters.create') }}" class="btn btn-success btn-sm">
+                        <i class="fa fa-plus"></i> Add New Kurs
+                    </a>
+                </div>
+
                 <table class="table table-bordered table-striped" id="converters-table">
                     <thead>
                         <tr>

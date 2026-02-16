@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Admin;
+namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Converter;
@@ -29,6 +29,12 @@ class ConverterController extends Controller
             })
                 ->editColumn('rate', function ($row) {
                 return number_format($row->rate, 4, ',', '.');
+            })
+                ->editColumn('start_date', function ($row) {
+                return $row->start_date ? \Carbon\Carbon::parse($row->start_date)->format('d/m/Y') : '-';
+            })
+                ->editColumn('end_date', function ($row) {
+                return $row->end_date ? \Carbon\Carbon::parse($row->end_date)->format('d/m/Y') : '-';
             })
                 ->rawColumns(['action'])
                 ->make(true);

@@ -16,7 +16,7 @@
                     <ul class="status-nav">
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
-                                <span class="status-icon bg-info"><i class="fa fa-list"></i></span>
+                                <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">All Purchase Order</span>
                                     <span class="status-count">{{ $counts['all'] ?? 0 }}</span>
@@ -25,7 +25,7 @@
                         </li>
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
-                                <span class="status-icon bg-warning"><i class="fa fa-file-text-o"></i></span>
+                                <span class="status-icon bg-warning"><i class="fa fa-file-o"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Draft</span>
                                     <span class="status-count">{{ $counts['draft'] ?? 0 }}</span>
@@ -34,7 +34,7 @@
                         </li>
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="request">
-                                <span class="status-icon bg-danger"><i class="fa fa-exclamation-circle"></i></span>
+                                <span class="status-icon bg-danger"><i class="fa fa-clock-o"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Request (Edit/Cancel)</span>
                                     <span class="status-count">{{ $counts['request'] ?? 0 }}</span>
@@ -43,7 +43,7 @@
                         </li>
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="confirmed">
-                                <span class="status-icon bg-primary" style="background-color: #3c8dbc"><i class="fa fa-check"></i></span>
+                                <span class="status-icon bg-info"><i class="fa fa-check"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Confirmed</span>
                                     <span class="status-count">{{ $counts['confirmed'] ?? 0 }}</span>
@@ -52,7 +52,7 @@
                         </li>
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="proses">
-                                <span class="status-icon bg-info" style="background-color: #00c0ef"><i class="fa fa-refresh"></i></span>
+                                <span class="status-icon bg-info"><i class="fa fa-refresh"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Process</span>
                                     <span class="status-count">{{ $counts['proses'] ?? 0 }}</span>
@@ -61,7 +61,7 @@
                         </li>
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
-                                <span class="status-icon bg-danger" style="background-color: #dd4b39"><i class="fa fa-ban"></i></span>
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Cancel</span>
                                     <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
@@ -80,13 +80,13 @@
                     </ul>
                 </div>
 
-                @if(!Auth::user()->hasAnyRole(['finance', 'Finance']))
+                @can('create purchase orders internal')
                 <div class="panel-action mb-3">
                     <a href="{{ route('purchase-orders.internal.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
                 </div>
-                @endif
+                @endcan
 
                 <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
@@ -159,10 +159,10 @@
 .status-link {
     display: flex;
     align-items: center;
-    padding: 15px;
+    padding: 10px 15px;
     background: #fff;
     border: 1px solid #e0e0e0;
-    border-radius: 4px; /* Using existing theme style usually square/slightly rounded */
+    border-radius: 8px;
     text-decoration: none !important;
     transition: all 0.2s ease-in-out;
 }
@@ -172,43 +172,47 @@
     color: inherit;
 }
 .status-link.active {
-    border-color: #337ab7; /* Primary color */
+    border-color: #337ab7;
     background: #f4f8fb;
-    border-left: 5px solid #337ab7;
+    border-width: 2px;
 }
 .status-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-right: 15px;
+    margin-right: 12px;
     color: #fff;
-    font-size: 18px;
+    font-size: 14px;
 }
-.bg-gray { background-color: #d2d6de; color: #444; }
-.bg-info { background-color: #00c0ef; }
+.bg-gray { background-color: #808b96; }
+.bg-info { background-color: #3498db; }
 .bg-warning { background-color: #f39c12; }
-.bg-success { background-color: #00a65a; }
-.bg-danger { background-color: #dd4b39; }
+.bg-success { background-color: #27ae60; }
+.bg-danger { background-color: #e74c3c; }
 
 .status-info {
     display: flex;
     flex-direction: column;
 }
 .status-label {
-    font-size: 12px;
+    font-size: 11px;
     color: #888;
     font-weight: 600;
     text-transform: uppercase;
-    margin-bottom: 5px;
+    line-height: 1;
+    margin-bottom: 4px;
 }
 .status-count {
-    font-size: 20px;
+    font-size: 16px;
     font-weight: 700;
     color: #333;
     line-height: 1;
+}
+.status-link.active .status-label {
+    color: #337ab7;
 }
 </style>
 <script>

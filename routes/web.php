@@ -36,7 +36,7 @@ use App\Http\Controllers\Admin\MasterData\EmployeeController;
 # Delivery Note Controllers
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
-use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 
 # Marketing Controllers
 use App\Http\Controllers\Admin\RnD\FormulaController;
@@ -48,9 +48,9 @@ use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
-use App\Http\Controllers\Admin\ConverterController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
+use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Admin\UserController;
@@ -369,7 +369,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                             Route::get('/status-counts', [MonitorController::class , 'getStatusCounts'])->name('status-counts');
                             Route::get('/{id}', [MonitorController::class , 'show'])->name('show');
                         }
-                        );
+                        );  
                     }
                     );
                 }
@@ -377,16 +377,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
                 # Marketing Routes
                 Route::prefix('marketing')->name('marketing.')->group(function () {
-            Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
-            Route::group(['middleware' => 'permission:view bpom'], function () {
-<<<<<<< HEAD
-                    Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
-                    Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
-                    Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
-                    Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
-                    Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
-                    Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
-=======
+                    Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
+                    Route::group(['middleware' => 'permission:view bpom'], function () {
                         Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
                         Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
                         Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
@@ -394,8 +386,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                         Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
                         Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
                         Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
-                    }
-                );
+                    });
                     Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
                     Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
                     Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
@@ -403,18 +394,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                     Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
                     Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
                     Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
->>>>>>> 8d49a26f498eb40a8675fb175c575614ddd1ab1b
-                }
-                );
-                Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
-                Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
-                Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
-                Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
-                Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
-                Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
-                Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
-            }
-            );
+                });
 
             # Logistics & Lab management
             Route::group(['middleware' => 'permission:view ingredient master'], function () {
@@ -473,34 +453,57 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
 
         Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {
-            Route::get('requests', [PurchaseOrderController::class , 'indexRequest'])->name('requests.index');
+            // Purchase Order Requests
+            Route::get('requests', [PurchaseOrderController::class , 'indexRequest'])->name('requests.index')->middleware('permission:view purchase order requests');
             Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
             Route::post('requests/{id}/approve', [PurchaseOrderController::class , 'approveRequest'])->name('requests.approve');
             Route::post('requests/{id}/reject', [PurchaseOrderController::class , 'rejectRequest'])->name('requests.reject');
+            
+            // Internal PO Actions
             Route::post('internal/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('internal.process');
             Route::post('internal/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('internal.complete');
-            Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
-            Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
-
-            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-
             Route::post('internal/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('internal.confirm');
             Route::post('internal/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('internal.approve-finance');
             Route::post('internal/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('internal.reject-finance');
-
+            
+            // External PO Actions
+            Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
+            Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
             Route::post('external/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('external.confirm');
             Route::post('external/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('external.approve-finance');
             Route::post('external/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('external.reject-finance');
 
-            Route::resource('internal', PurchaseOrderController::class);
-            Route::resource('external', PurchaseOrderController::class);
-        }
-        );
+            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+
+            // Internal PO Resource
+            Route::get('internal', [PurchaseOrderController::class , 'index'])->name('internal.index')->middleware('permission:view purchase orders internal');
+            Route::get('internal/create', [PurchaseOrderController::class , 'create'])->name('internal.create')->middleware('permission:create purchase orders internal');
+            Route::post('internal', [PurchaseOrderController::class , 'store'])->name('internal.store')->middleware('permission:create purchase orders internal');
+            Route::get('internal/{internal}', [PurchaseOrderController::class , 'show'])->name('internal.show')->middleware('permission:view purchase orders internal');
+            Route::get('internal/{internal}/edit', [PurchaseOrderController::class , 'edit'])->name('internal.edit')->middleware('permission:edit purchase orders internal');
+            Route::put('internal/{internal}', [PurchaseOrderController::class , 'update'])->name('internal.update')->middleware('permission:edit purchase orders internal');
+            Route::delete('internal/{internal}', [PurchaseOrderController::class , 'destroy'])->name('internal.destroy')->middleware('permission:delete purchase orders internal');
+
+            // External PO Resource
+            Route::get('external', [PurchaseOrderController::class , 'index'])->name('external.index')->middleware('permission:view purchase orders external');
+            Route::get('external/create', [PurchaseOrderController::class , 'create'])->name('external.create')->middleware('permission:create purchase orders external');
+            Route::post('external', [PurchaseOrderController::class , 'store'])->name('external.store')->middleware('permission:create purchase orders external');
+            Route::get('external/{external}', [PurchaseOrderController::class , 'show'])->name('external.show')->middleware('permission:view purchase orders external');
+            Route::get('external/{external}/edit', [PurchaseOrderController::class , 'edit'])->name('external.edit')->middleware('permission:edit purchase orders external');
+            Route::put('external/{external}', [PurchaseOrderController::class , 'update'])->name('external.update')->middleware('permission:edit purchase orders external');
+            Route::delete('external/{external}', [PurchaseOrderController::class , 'destroy'])->name('external.destroy')->middleware('permission:delete purchase orders external');
+        });
 
         # Currency Converter
         Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
-        Route::resource('converters', ConverterController::class)->middleware('permission:view attributes'); // Using view attributes as a temporary permission or similar
+        Route::get('converters', [ConverterController::class , 'index'])->name('converters.index')->middleware('permission:view converters');
+        Route::get('converters/create', [ConverterController::class , 'create'])->name('converters.create')->middleware('permission:create converters');
+        Route::post('converters', [ConverterController::class , 'store'])->name('converters.store')->middleware('permission:create converters');
+        Route::get('converters/{converter}', [ConverterController::class , 'show'])->name('converters.show')->middleware('permission:view converters');
+        Route::get('converters/{converter}/edit', [ConverterController::class , 'edit'])->name('converters.edit')->middleware('permission:edit converters');
+        Route::put('converters/{converter}', [ConverterController::class , 'update'])->name('converters.update')->middleware('permission:edit converters');
+        Route::delete('converters/{converter}', [ConverterController::class , 'destroy'])->name('converters.destroy')->middleware('permission:delete converters');
     });
 
 require __DIR__ . '/rizki.php';

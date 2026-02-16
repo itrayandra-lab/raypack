@@ -164,55 +164,63 @@
                     </div>
                     <div class="panel-body">
                         @php
-                            $bpomRequests = collect();
+                            $bpomProducts = collect();
                             foreach($delivery->items as $item) {
                                 if($item->formula) {
-                                    $bpomRequest = \App\Models\Bpom::with('nettoDetails.uom')
+                                    $bpomProduct = \App\Models\BpomProduct::with(['bpom.brand', 'nettos.uom', 'packagingTypes'])
                                         ->where('formula_id', $item->formula->id)
                                         ->first();
-                                    if($bpomRequest) {
-                                        $bpomRequests->push($bpomRequest);
+                                    if($bpomProduct) {
+                                        $bpomProducts->push($bpomProduct);
                                     }
                                 }
                             }
-                            $bpomRequests = $bpomRequests->unique('id');
+                            $bpomProducts = $bpomProducts->unique('id');
                         @endphp
 
-                        @if($bpomRequests->count() > 0)
+                        @if($bpomProducts->count() > 0)
                             <div class="table-responsive">
                                 <table class="table table-bordered table-striped">
                                     <thead>
                                         <tr>
                                             <th width="5%">No</th>
+                                            <th width="12%">Kode BPOM</th>
                                             <th width="15%">Formula</th>
-                                            <th width="20%">Nama Merek BPOM</th>
-                                            <th width="20%">Nama Produk BPOM</th>
-                                            <th width="15%">Netto BPOM</th>
-                                            <th width="15%">Jenis Kemasan</th>
-                                            <th width="10%">Status ACC</th>
+                                            <th width="15%">Nama Merek</th>
+                                            <th width="18%">Nama Produk</th>
+                                            <th width="10%">Bentuk</th>
+                                            <th width="15%">Netto</th>
+                                            <th width="10%">Kemasan</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach($bpomRequests as $index => $bpomRequest)
+                                        @foreach($bpomProducts as $index => $bpomProduct)
                                         <tr>
                                             <td>{{ $index + 1 }}</td>
                                             <td>
-                                                <strong class="text-primary">{{ $bpomRequest->formula->formula_no ?? '-' }}</strong>
+                                                <strong class="text-success">{{ $bpomProduct->bpom->code ?? '-' }}</strong>
                                             </td>
-                                            <td>{{ $bpomRequest->bpom_brand_name }}</td>
-                                            <td>{{ $bpomRequest->bpom_product_name }}</td>
                                             <td>
-                                                @if($bpomRequest->nettoDetails && $bpomRequest->nettoDetails->count() > 0)
-                                                    @foreach($bpomRequest->nettoDetails as $netto)
+                                                <strong class="text-primary">{{ $bpomProduct->formula->formula_no ?? '-' }}</strong>
+                                            </td>
+                                            <td>{{ $bpomProduct->bpom->brand->brand_name ?? '-' }}</td>
+                                            <td>{{ $bpomProduct->product_name ?? '-' }}</td>
+                                            <td>{{ $bpomProduct->product_form ?? '-' }}</td>
+                                            <td>
+                                                @if($bpomProduct->nettos && $bpomProduct->nettos->count() > 0)
+                                                    @foreach($bpomProduct->nettos as $netto)
                                                         <span class="badge badge-info">{{ $netto->formatted_netto }}</span>
                                                     @endforeach
                                                 @else
                                                     <span class="text-muted">-</span>
                                                 @endif
                                             </td>
-                                            <td>{{ $bpomRequest->bpom_packaging_type }}</td>
                                             <td>
-                                                <span class="badge {{ $bpomRequest->status_color }}">{{ $bpomRequest->status_label }}</span>
+                                                @if($bpomProduct->packagingTypes && $bpomProduct->packagingTypes->count() > 0)
+                                                    {{ $bpomProduct->packagingTypes->pluck('name')->implode(', ') }}
+                                                @else
+                                                    <span class="text-muted">-</span>
+                                                @endif
                                             </td>
                                         </tr>
                                         @endforeach
@@ -222,7 +230,7 @@
                         @else
                             <div class="alert alert-warning">
                                 <i class="fa fa-exclamation-triangle"></i>
-                                <strong>Informasi:</strong> Belum ada request ACC BPOM untuk formula yang dikirim dalam surat jalan ini.
+                                <strong>Informasi:</strong> Belum ada data BPOM untuk formula yang dikirim dalam surat jalan ini.
                             </div>
                         @endif
                     </div>

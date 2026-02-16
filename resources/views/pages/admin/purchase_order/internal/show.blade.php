@@ -180,13 +180,20 @@
                     
                     @php
                         $user = Auth::user();
-                        $isMarketing = $user->hasAnyRole(['Marketing', 'MARKETING', 'marketing']);
-                        $isFinance = $user->hasAnyRole(['Finance', 'finance', 'FINANCE']);
-                        $isPPICRegis = $user->hasAnyRole(['ppic', 'PPIC', 'regis', 'REGIS']);
-                        $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'ADMIN']);
+                        
+                        // Determine route mode
+                        $routePrefix = request()->routeIs('purchase-orders.internal.*') ? 'purchase-orders.internal' : 'purchase-orders.external';
+                        $mode = request()->routeIs('purchase-orders.internal.*') ? 'internal' : 'external';
+                        
+                        // Permission checks - specific to workflow
+                        $canEditPO = $user->can('edit purchase orders ' . $mode);
+                        $canRequestEdit = $user->can('request edit purchase orders ' . $mode);
+                        $canRequestCancel = $user->can('request cancel purchase orders ' . $mode);
+                        $canApproveRequests = $user->can('approve purchase order requests');
+                        $canConfirmPO = $user->can('confirm purchase orders ' . $mode);
+                        $canProcessPO = $user->can('process purchase orders ' . $mode);
                         
                         $status = $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->code : '';
-                        $isLocked = $purchaseOrder->is_locked;
                         $hasActiveRequest = $purchaseOrder->activeRequest;
                         
                         $isApprovedEdit = $hasActiveRequest && 
@@ -195,12 +202,10 @@
                         
                         $hasPendingRequest = $hasActiveRequest && 
                                              ($hasActiveRequest->statusAttribute->code ?? '') == 'REQ_PENDING';
-                                             
-                        $routePrefix = request()->routeIs('purchase-orders.internal.*') ? 'purchase-orders.internal' : 'purchase-orders.external';
                     @endphp
 
-                    {{-- 1. Request Handling (Finance reviews requests) --}}
-                    @if(($isFinance || $isAdmin) && $hasPendingRequest)
+                    {{-- 1. Request Handling (Finance reviews pending requests) --}}
+                    @if($canApproveRequests && $hasPendingRequest)
                         <div class="alert alert-info" style="margin-top: 10px;">
                             <strong>Request Pending:</strong> {{ $hasActiveRequest->typeAttribute->name ?? '-' }} - Reason: {{ $hasActiveRequest->reason }}
                         </div>
@@ -214,34 +219,33 @@
                         </form>
                     @endif
 
-                    {{-- 2. Stage-based Buttons --}}
+                    {{-- 2. Stage-based Buttons by Status --}}
                     @if($status === 'DRAFT_SO')
-                        {{-- Finance can Confirm Draft --}}
-                        @if($isFinance || $isAdmin)
+                        {{-- Finance can Confirm Draft to Confirmed --}}
+                        @if($canConfirmPO)
                             <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi Purchase Order ini?')">Konfirmasi</button>
                             </form>
                         @endif
-                        {{-- Marketing only has Back (already handled by common Back button) --}}
+                        
                     @elseif($status === 'CONFIRM_SO')
-                        {{-- If Edit Request is Approved, Marketing sees Edit button --}}
-                        @if($isMarketing && $isApprovedEdit)
+                        {{-- Marketing can Edit if request approved --}}
+                        @if($canEditPO && $isApprovedEdit)
                             <a href="{{ route($routePrefix . '.edit', $purchaseOrder->id) }}" class="btn btn-primary">Edit (Approved)</a>
                         @endif
                         
-                        {{-- PPIC/Regis see 'Proses' --}}
-                        @if($isPPICRegis || $isAdmin)
-                             @if(!$hasPendingRequest)
-                                <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                                    @csrf
-                                    <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
-                                </form>
-                             @endif
+                        {{-- PPIC/Regis can Process (Confirmed → Process) --}}
+                        @if($canProcessPO && !$hasPendingRequest)
+                            <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
+                            </form>
                         @endif
+                        
                     @elseif($status === 'PROCESS_SO')
-                        {{-- PPIC/Regis see 'Selesai' --}}
-                        @if($isPPICRegis || $isAdmin)
+                        {{-- PPIC/Regis can Complete (Process → Done) --}}
+                        @if($canProcessPO)
                             <form action="{{ route($routePrefix . '.complete', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan Purchase Order ini?')">Selesai</button>
@@ -249,18 +253,16 @@
                         @endif
                     @endif
 
-                    {{-- 3. Ajukan Edit/Cancel (Marketing only) --}}
+                    {{-- 3. Request Edit/Cancel (Marketing) --}}
                     @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO')
-                        @if($isMarketing)
-                            {{-- Ajukan Edit: Only if NO active request --}}
-                            @if(!$hasActiveRequest)
-                                <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
-                            @endif
+                        {{-- Ajukan Edit: Only if NO active request --}}
+                        @if($canRequestEdit && !$hasActiveRequest)
+                            <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
+                        @endif
 
-                            {{-- Ajukan Cancel: If no pending request and (no active request OR approved edit) --}}
-                            @if(!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))
-                                <button class="btn btn-danger btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="cancel">Ajukan Cancel</button>
-                            @endif
+                        {{-- Ajukan Cancel: If no pending request and (no active request OR approved edit) --}}
+                        @if($canRequestCancel && !$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))
+                            <button class="btn btn-danger btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="cancel">Ajukan Cancel</button>
                         @endif
                     @endif
                 </div>

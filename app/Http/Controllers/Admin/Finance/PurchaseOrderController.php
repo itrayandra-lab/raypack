@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Admin;
+namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -47,14 +47,17 @@ class PurchaseOrderController extends Controller
         $type = $this->getOrderType($request);
         $mode = $this->getRouteMode($request);
         $user = Auth::user();
-        $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']);
+        
+        $viewPermission = 'view purchase orders ' . $mode;
+        $hasViewPermission = $user->can($viewPermission);
+        
         $companyId = $user->employee ? $user->employee->company_id : null;
 
         if ($request->ajax()) {
             $data = PurchaseOrder::with(['customer', 'category', 'statusOrder', 'activeRequest.statusAttribute', 'activeRequest.typeAttribute'])
                 ->where('po_type_id', $type->id);
 
-            if ($companyId && !$isAdmin) {
+            if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin'])) {
                 $data->where('po_source', $companyId);
             }
 
@@ -94,53 +97,50 @@ class PurchaseOrderController extends Controller
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) use ($mode) {
-                $btn = '<div class="btn-group">';
-                $btn .= '<button type="button" class="btn btn-default btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                $btn .= 'Action <span class="caret"></span>';
-                $btn .= '</button>';
-                $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                $actions = '<div class="btn-group">
+                                <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                    <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-right">';
 
                 $user = Auth::user();
-                $isMarketing = $user->hasAnyRole(['Marketing', 'MARKETING', 'marketing']);
-                $isFinance = $user->hasAnyRole(['Finance', 'finance', 'FINANCE']);
-                $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'ADMIN', 'finance', 'Finance']); // Finance often seen as admin in previous logic
+                
+                // Determine permission based on mode
+                $viewPermission = 'view purchase orders ' . $mode;
+                $editPermission = 'edit purchase orders ' . $mode;
+                $deletePermission = 'delete purchase orders ' . $mode;
 
                 $isApprovedEdit = $row->activeRequest && $row->activeRequest->typeAttribute && $row->activeRequest->typeAttribute->code == 'REQ_TYPE_EDIT' && $row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_APPROVED';
                 $hasActiveRequest = $row->activeRequest !== null;
                 $hasPendingRequest = $row->activeRequest && $row->activeRequest->statusAttribute && $row->activeRequest->statusAttribute->code == 'REQ_PENDING';
 
-                // 1. View (All Roles)
-                $btn .= '<li><a href="' . route('purchase-orders.' . $mode . '.show', $row->id) . '"><i class="fa fa-eye"></i> View</a></li>';
-
-                // 2. Edit (Marketing only if Edit Request is Approved, or Admin always if not locked by pending)
-                // Note: Super Admin/Admin can always edit if no pending request.
-                $canAdminEdit = $user->hasAnyRole(['Super Admin', 'admin']) && !$hasPendingRequest;
-                if (($isMarketing && $isApprovedEdit) || $canAdminEdit) {
-                    $btn .= '<li><a href="' . route('purchase-orders.' . $mode . '.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                if ($user->can($viewPermission)) {
+                    $actions .= '<li><a href="' . route('purchase-orders.' . $mode . '.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                 }
 
-                // 3. Ajukan Edit (Marketing only, if NO active request)
-                if ($isMarketing && !$hasActiveRequest) {
-                    $btn .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-pencil-square-o"></i> Ajukan Edit</a></li>';
+                if ($user->can($editPermission)) {
+                    $canEdit = $isApprovedEdit || !$hasPendingRequest;
+                    if ($canEdit) {
+                        $actions .= '<li><a href="' . route('purchase-orders.' . $mode . '.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    }
                 }
 
-                $btn .= '<li role="separator" class="divider"></li>';
-
-                // 4. Ajukan Cancel (Marketing only, if no pending request and (no active request OR is approved edit))
-                if ($isMarketing && (!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))) {
-                    $btn .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
+                if ($user->can('request purchase orders ' . $mode) && !$hasActiveRequest) {
+                    $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-pencil-square-o"></i> Ajukan Edit</a></li>';
                 }
 
-                // 5. Delete/Cancel (Admin only, if not locked by pending)
-                if ($user->hasAnyRole(['Super Admin', 'admin']) && !$hasPendingRequest) {
-                    $btn .= '<li><a href="#" onclick="deleteData(' . $row->id . ')"><i class="fa fa-trash"></i> Delete/Cancel</a></li>';
+                if ($user->can('request purchase orders ' . $mode) && (!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))) {
+                    $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
                 }
 
-                // Remove redundant locked messages to keep menu clean
-                $btn .= '</ul>';
-                $btn .= '</div>';
+                if ($user->can($deletePermission) && !$hasPendingRequest) {
+                    $actions .= '<li class="divider"></li>';
+                    $actions .= '<li><a href="#" onclick="deleteData(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
+                }
 
-                return $btn;
+                $actions .= '</ul></div>';
+
+                return $actions;
             })
                 ->addColumn('date', function ($row) {
                 return $row->po_date ? $row->po_date->format('d-m-Y') : '';
@@ -175,7 +175,9 @@ class PurchaseOrderController extends Controller
         }
 
         $baseQuery = PurchaseOrder::where('po_type_id', $type->id);
-        if ($companyId && !$isAdmin) {
+        
+        // Filter by company if user doesn't have admin-level permissions
+        if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin'])) {
             $baseQuery->where('po_source', $companyId);
         }
 
@@ -499,7 +501,7 @@ class PurchaseOrderController extends Controller
 
     public function approveFinance($id)
     {
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+        if (!Auth::user()->can('approve purchase order requests')) {
             return redirect()->back()->with('error', 'Unauthorized');
         }
 
@@ -554,7 +556,7 @@ class PurchaseOrderController extends Controller
 
     public function rejectFinance($id)
     {
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+        if (!Auth::user()->can('approve purchase order requests')) {
             return redirect()->back()->with('error', 'Unauthorized');
         }
 
@@ -671,7 +673,7 @@ class PurchaseOrderController extends Controller
         $purchaseOrder = PurchaseOrder::with(['items.product.variants', 'statusOrder'])->findOrFail($id);
 
         // Check if user is not Finance/Admin and needs approval
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']) && !$this->isRequestApproved($id, 'edit')) {
+        if (!Auth::user()->can('edit purchase orders internal') && !Auth::user()->can('edit purchase orders external') && !$this->isRequestApproved($id, 'edit')) {
             return redirect()->back()->with('error', 'Editing this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
         }
 
@@ -728,7 +730,7 @@ class PurchaseOrderController extends Controller
     public function update(Request $request, $id)
     {
         // Check if user is not Finance/Admin and needs approval
-        $isAdminFinance = Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']);
+        $isAdminFinance = Auth::user()->can('edit purchase orders internal') || Auth::user()->can('edit purchase orders external');
         if (!$isAdminFinance && !$this->isRequestApproved($id, 'edit')) {
             return redirect()->back()->with('error', 'Using logic Updating this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
         }
@@ -894,7 +896,7 @@ class PurchaseOrderController extends Controller
     public function destroy($id)
     {
         // Check if user is not Finance/Admin and needs approval
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']) && !$this->isRequestApproved($id, 'cancel')) {
+        if (!Auth::user()->can('edit purchase orders internal') && !Auth::user()->can('edit purchase orders external') && !$this->isRequestApproved($id, 'cancel')) {
             return response()->json(['error' => 'Canceling this PO requires approval from Finance.'], 403);
         }
 
@@ -906,7 +908,7 @@ class PurchaseOrderController extends Controller
 
     public function indexRequest(Request $request)
     {
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance', 'ppic', 'PPIC'])) {
+        if (!Auth::user()->can('view purchase order requests')) {
             return redirect()->back()->with('error', 'You do not have permission to access requests.');
         }
 
@@ -980,7 +982,7 @@ class PurchaseOrderController extends Controller
 
     public function approveRequest($id)
     {
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+        if (!Auth::user()->can('approve purchase order requests')) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -1027,7 +1029,7 @@ class PurchaseOrderController extends Controller
 
     public function rejectRequest($id)
     {
-        if (!Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance'])) {
+        if (!Auth::user()->can('approve purchase order requests')) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 

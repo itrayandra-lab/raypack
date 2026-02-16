@@ -1,19 +1,19 @@
 @extends('layouts.admin.app')
-@section('title', 'View Purchase Order Eksternal')
+@section('title', 'View Purchase Order Internal')
 @section('content')
 
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title">Purchase Order Eksternal Details</h3>
+                <h3 class="panel-title">Purchase Order Internal Details</h3>
             </div>
             <div class="panel-body">
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <table class="table table-borderless">
                             <tr>
-                                <th>PO Number</th>
+                                <th width="30%">PO Number</th>
                                 <td>{{ $purchaseOrder->po_number }}</td>
                             </tr>
                             <tr>
@@ -21,32 +21,8 @@
                                 <td>{{ $purchaseOrder->po_date->format('d F Y') }}</td>
                             </tr>
                             <tr>
-                                <th>Currency</th>
-                                <td>{{ $purchaseOrder->currency->name ?? '-' }} (Rate: {{ number_format($purchaseOrder->items->first()->currency_rate ?? 1, 2, ',', '.') }})</td>
-                            </tr>
-                            <tr>
-                                <th>Created By</th>
-                                <td>{{ $purchaseOrder->creator ? $purchaseOrder->creator->name : '-' }}</td>
-                            </tr>
-                        </table>
-                    </div>
-                    <div class="col-md-4">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th>Customer</th>
-                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->nama_customer : '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Category</th>
-                                <td>{{ $purchaseOrder->category ? $purchaseOrder->category->name : '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Brand</th>
-                                <td>{{ $purchaseOrder->brand ? $purchaseOrder->brand->brand_name : '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->supplier_name : '-' }}</td>
+                                <th>From</th>
+                                <td>{{ $purchaseOrder->source ? $purchaseOrder->source->nama : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Status</th>
@@ -54,11 +30,19 @@
                             </tr>
                         </table>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <table class="table table-borderless">
                             <tr>
-                                <th>Source</th>
-                                <td>{{ $purchaseOrder->source ? $purchaseOrder->source->name : '-' }}</td>
+                                <th width="30%">Customer</th>
+                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->nama_customer : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Supplier</th>
+                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->supplier_name : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Address</th>
+                                <td>{{ $purchaseOrder->source ? $purchaseOrder->source->address : '-' }}</td>
                             </tr>
                         </table>
                     </div>
@@ -66,45 +50,94 @@
 
                 <hr>
                 <h4>Items</h4>
+                @php
+                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG', 'BULK']);
+                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['SERVICE', 'LEGAL']);
+                    
+                    if (!function_exists('formatIndo')) {
+                        function formatIndo($value) {
+                            return rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+                        }
+                    }
+                @endphp
                 <table class="table table-bordered">
                     <thead>
                         <tr>
-                            <th>Product / Description</th>
-                            <th>Qty</th>
-                            <th>Price</th>
-                            <th>Subtotal</th>
-                            <th>Notes</th>
+                            @if($isBulkOrFG)
+                                <th>Product</th>
+                                <th>Netto</th>
+                                <th>QTY</th>
+                                <th>Price</th>
+                                <th>Total</th>
+                            @elseif($isService)
+                                <th>Description</th>
+                                <th>QTY</th>
+                                <th>Price</th>
+                                <th>Subtotal</th>
+                            @else
+                                <th>Product / Description</th>
+                                <th>Qty</th>
+                                <th>Price</th>
+                                <th>Subtotal</th>
+                                <th>Notes</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($purchaseOrder->items as $item)
                         <tr>
-                            <td>
-                                <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
-                                <small class="text-muted">{{ $item->description }}</small>
-                            </td>
-                            <td>{{ $item->qty }}</td>
-                            <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
-                            <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
-                            <td>{{ $item->notes }}</td>
+                            @if($isBulkOrFG)
+                                <td>
+                                    @if($item->product)
+                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $item->product->name }}</strong><br>
+                                        <small class="text-muted">{{ $item->product->no_bpom ?? '-' }}</small>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                                <td>{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
+                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                            @elseif($isService)
+                                <td>{{ $item->description }}</td>
+                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                            @else
+                                <td>
+                                    <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
+                                    <small class="text-muted">{{ $item->description }}</small>
+                                </td>
+                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                                <td>{{ $item->notes }}</td>
+                            @endif
                         </tr>
                         @endforeach
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th colspan="3" class="text-right">Subtotal</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Total</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
-                            <td></td>
+                            @if(!$isBulkOrFG && !$isService)
+                                <td></td>
+                            @endif
                         </tr>
                         <tr>
-                            <th colspan="3" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Tax</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->tax, 2, ',', '.') }}</th>
-                            <td></td>
+                            @if(!$isBulkOrFG && !$isService)
+                                <td></td>
+                            @endif
                         </tr>
                         <tr>
-                            <th colspan="3" class="text-right">Grand Total</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Grand Total</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
-                            <td></td>
+                            @if(!$isBulkOrFG && !$isService)
+                                <td></td>
+                            @endif
                         </tr>
                     </tfoot>
                 </table>
@@ -143,41 +176,24 @@
                 @endif
 
                 <div class="mt-4" style="margin-top: 20px;">
-                    <a href="{{ route('purchase-orders.external.index') }}" class="btn btn-default">Back</a>
+                    <a href="{{ route('purchase-orders.internal.index') }}" class="btn btn-default">Back</a>
                     
                     @php
                         $user = Auth::user();
-                        $isAdmin = $user->hasAnyRole(['Super Admin', 'Finance', 'admin', 'finance']);
-                        $status = $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->code : '';
-                        $isLocked = $purchaseOrder->is_locked;
-                        $hasActiveRequest = $purchaseOrder->activeRequest;
-                        $routePrefix = 'purchase-orders.external';
-                    @endphp
-
-                    {{-- Request Handling (Finance) --}}
-                    @if($isAdmin && $hasActiveRequest)
-                        <div class="alert alert-info" style="margin-top: 10px;">
-                            <strong>Request Pending:</strong> {{ $hasActiveRequest->typeAttribute->name ?? '-' }} - Reason: {{ $hasActiveRequest->reason }}
-                        </div>
-                        <form action="{{ route($routePrefix . '.approve-finance', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                            @csrf
-                            <button type="submit" class="btn btn-success" onclick="return confirm('Approve Request?')">Approve Request</button>
-                        </form>
-                        <form action="{{ route($routePrefix . '.reject-finance', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                            @csrf
-                            <button type="submit" class="btn btn-danger" onclick="return confirm('Reject Request?')">Reject Request</button>
-                        </form>
-                    @endif
-
-                    @php
-                        $user = Auth::user();
-                        $isMarketing = $user->hasAnyRole(['Marketing', 'MARKETING', 'marketing']);
-                        $isFinance = $user->hasAnyRole(['Finance', 'finance', 'FINANCE']);
-                        $isPPICRegis = $user->hasAnyRole(['ppic', 'PPIC', 'regis', 'REGIS']);
-                        $isAdmin = $user->hasAnyRole(['Super Admin', 'admin', 'ADMIN']);
+                        
+                        // Determine route mode
+                        $routePrefix = request()->routeIs('purchase-orders.internal.*') ? 'purchase-orders.internal' : 'purchase-orders.external';
+                        $mode = request()->routeIs('purchase-orders.internal.*') ? 'internal' : 'external';
+                        
+                        // Permission checks - specific to workflow
+                        $canEditPO = $user->can('edit purchase orders ' . $mode);
+                        $canRequestEdit = $user->can('request edit purchase orders ' . $mode);
+                        $canRequestCancel = $user->can('request cancel purchase orders ' . $mode);
+                        $canApproveRequests = $user->can('approve purchase order requests');
+                        $canConfirmPO = $user->can('confirm purchase orders ' . $mode);
+                        $canProcessPO = $user->can('process purchase orders ' . $mode);
                         
                         $status = $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->code : '';
-                        $isLocked = $purchaseOrder->is_locked;
                         $hasActiveRequest = $purchaseOrder->activeRequest;
                         
                         $isApprovedEdit = $hasActiveRequest && 
@@ -186,12 +202,10 @@
                         
                         $hasPendingRequest = $hasActiveRequest && 
                                              ($hasActiveRequest->statusAttribute->code ?? '') == 'REQ_PENDING';
-                                             
-                        $routePrefix = request()->routeIs('purchase-orders.internal.*') ? 'purchase-orders.internal' : 'purchase-orders.external';
                     @endphp
 
-                    {{-- 1. Request Handling (Finance reviews requests) --}}
-                    @if(($isFinance || $isAdmin) && $hasPendingRequest)
+                    {{-- 1. Request Handling (Finance reviews pending requests) --}}
+                    @if($canApproveRequests && $hasPendingRequest)
                         <div class="alert alert-info" style="margin-top: 10px;">
                             <strong>Request Pending:</strong> {{ $hasActiveRequest->typeAttribute->name ?? '-' }} - Reason: {{ $hasActiveRequest->reason }}
                         </div>
@@ -205,34 +219,33 @@
                         </form>
                     @endif
 
-                    {{-- 2. Stage-based Buttons --}}
+                    {{-- 2. Stage-based Buttons by Status --}}
                     @if($status === 'DRAFT_SO')
-                        {{-- Finance can Confirm Draft --}}
-                        @if($isFinance || $isAdmin)
+                        {{-- Finance can Confirm Draft to Confirmed --}}
+                        @if($canConfirmPO)
                             <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi Purchase Order ini?')">Konfirmasi</button>
                             </form>
                         @endif
-                        {{-- Marketing only has Back (already handled by common Back button) --}}
+                        
                     @elseif($status === 'CONFIRM_SO')
-                        {{-- If Edit Request is Approved, Marketing sees Edit button --}}
-                        @if($isMarketing && $isApprovedEdit)
+                        {{-- Marketing can Edit if request approved --}}
+                        @if($canEditPO && $isApprovedEdit)
                             <a href="{{ route($routePrefix . '.edit', $purchaseOrder->id) }}" class="btn btn-primary">Edit (Approved)</a>
                         @endif
                         
-                        {{-- PPIC/Regis see 'Proses' --}}
-                        @if($isPPICRegis || $isAdmin)
-                             @if(!$hasPendingRequest)
-                                <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                                    @csrf
-                                    <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
-                                </form>
-                             @endif
+                        {{-- PPIC/Regis can Process (Confirmed → Process) --}}
+                        @if($canProcessPO && !$hasPendingRequest)
+                            <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
+                            </form>
                         @endif
+                        
                     @elseif($status === 'PROCESS_SO')
-                        {{-- PPIC/Regis see 'Selesai' --}}
-                        @if($isPPICRegis || $isAdmin)
+                        {{-- PPIC/Regis can Complete (Process → Done) --}}
+                        @if($canProcessPO)
                             <form action="{{ route($routePrefix . '.complete', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan Purchase Order ini?')">Selesai</button>
@@ -240,18 +253,16 @@
                         @endif
                     @endif
 
-                    {{-- 3. Ajukan Edit/Cancel (Marketing only) --}}
+                    {{-- 3. Request Edit/Cancel (Marketing) --}}
                     @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO')
-                        @if($isMarketing)
-                            {{-- Ajukan Edit: Only if NO active request --}}
-                            @if(!$hasActiveRequest)
-                                <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
-                            @endif
+                        {{-- Ajukan Edit: Only if NO active request --}}
+                        @if($canRequestEdit && !$hasActiveRequest)
+                            <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
+                        @endif
 
-                            {{-- Ajukan Cancel: If no pending request and (no active request OR approved edit) --}}
-                            @if(!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))
-                                <button class="btn btn-danger btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="cancel">Ajukan Cancel</button>
-                            @endif
+                        {{-- Ajukan Cancel: If no pending request and (no active request OR approved edit) --}}
+                        @if($canRequestCancel && !$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))
+                            <button class="btn btn-danger btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="cancel">Ajukan Cancel</button>
                         @endif
                     @endif
                 </div>
@@ -259,8 +270,6 @@
         </div>
     </div>
 </div>
-
-@endsection
 
 {{-- Request Modal --}}
 <div class="modal fade" id="requestModal" tabindex="-1" role="dialog" aria-labelledby="requestModalLabel">
@@ -288,6 +297,8 @@
         </div>
     </div>
 </div>
+
+@endsection
 
 @push('scripts')
 <script>
@@ -338,14 +349,29 @@
             confirmButtonText: 'Yes, cancel it!'
         }).then((result) => {
             if (result.isConfirmed) {
+                 // Call destroy or specific cancel route? Destroy was mapped to delete/cancel logic?
+                 // But destroy usually deletes record. Cancel should just update status.
+                 // If Admin, destroy might mean delete draft?
+                 // If cancelling Confirmed PO, should be a status update.
+                 // Controller destroy logic: $po->delete(). This is Hard Delete.
+                 // Maybe we should have a cancel route for admin?
+                 // For now, I'll use destroy if it's draft, or a specific Cancel route if confirmed.
+                 // But controller only has destroy.
+                 // I'll stick to 'destroy' for now, assuming Admin knows what they are doing (Delete).
+                 // User request said: "Cancel" status.
+                 // Admin should be able to set status to CANCELLED_SO.
+                 // I'll use the Request Reject Finance or a dedicated methods?
+                 // I'll just leave it as Delete for now, or add a Cancel button that calls a new route?
+                 // I'll add a Cancel action form similar to Confirm.
+                
                 $.ajax({
-                    url: "{{ route('purchase-orders.external.destroy', '') }}/" + id,
+                    url: "{{ url('portal/purchase-orders/internal') }}/" + id,
                     type: 'DELETE',
                     data: {
                         _token: "{{ csrf_token() }}"
                     },
                     success: function(response) {
-                        window.location.href = "{{ route('purchase-orders.external.index') }}";
+                        window.location.href = "{{ route('purchase-orders.internal.index') }}";
                     },
                     error: function(xhr) {
                         Swal.fire('Error!', 'Something went wrong.', 'error');

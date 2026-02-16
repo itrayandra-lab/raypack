@@ -498,19 +498,16 @@ $(document).ready(function() {
             let option = $(this).clone();
             let brandCustomerId = option.data('customer-id');
             
-            // Always show the empty option
             if (option.val() === "") {
                 brandSelect.append(option);
                 return;
             }
 
-            // If no customer selected, show all brands
             if (!customerId) {
                 brandSelect.append(option);
                 return;
             }
 
-            // Show only brands belonging to the selected customer
             if (brandCustomerId == customerId) {
                 if (option.val() == currentBrandId) {
                     option.attr('selected', 'selected');
@@ -519,7 +516,6 @@ $(document).ready(function() {
             }
         });
         
-        // If current brand is not in the filtered list, clear selection
         if (currentBrandId && !brandSelect.find('option[value="' + currentBrandId + '"]').length) {
             brandSelect.val('').trigger('change');
         }
