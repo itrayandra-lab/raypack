@@ -188,6 +188,68 @@ class BpomController extends Controller
         return view('pages.admin.marketing.bpom.edit', compact('page', 'bpom', 'customers', 'packagingTypes', 'uoms'));
     }
 
+    public function getProducts(Request $request, $id)
+    {
+        $bpom = Bpom::with(['brand', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
+        
+        $products = $bpom->products->map(function($product, $index) use ($bpom) {
+            $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary']);
+            $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Packaging Sekunder', 'Packaging Features']);
+            
+            $nettos = $product->nettos->map(function($netto) {
+                $value = rtrim(rtrim(number_format($netto->netto_value, 2, '.', ''), '0'), '.');
+                return $value . ' ' . $netto->uom->symbol;
+            })->join(', ');
+            
+            return [
+                'DT_RowIndex' => $index + 1,
+                'product_name' => '<strong>' . '<span style="text-transform: uppercase;">' . $bpom->brand->brand_name . '</span>' . ' ' . $product->product_name . '</strong><br><small class="text-muted">' . $product->formula->formula_no . '</small>',
+                'nettos' => $nettos,
+                'primer_packaging' => $primerPackagings->pluck('package_name')->join(', ') ?: '-',
+                'sekunder_packaging' => $sekunderPackagings->pluck('package_name')->join(', ') ?: '-',
+                'product_form' => $product->product_form ?: '-',
+                'product_color' => $product->product_color ?: '-',
+                'action' => $this->getProductActionButtons($product, $primerPackagings, $sekunderPackagings)
+            ];
+        });
+        
+        return response()->json(['data' => $products]);
+    }
+
+    private function getProductActionButtons($product, $primerPackagings, $sekunderPackagings)
+    {
+        $nettos = $product->nettos->map(function($n) {
+            return ['value' => $n->netto_value, 'uom_id' => $n->uom_id];
+        });
+        
+        return '<div class="btn-group">
+                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-right">
+                        <li>
+                            <a href="javascript:void(0);" class="editProduct" 
+                                data-id="' . $product->id . '"
+                                data-formula-id="' . $product->formula_id . '"
+                                data-formula-text="' . $product->formula->formula_no . ' - ' . $product->formula->product_name . '"
+                                data-product-name="' . $product->product_name . '"
+                                data-product-form="' . $product->product_form . '"
+                                data-product-color="' . $product->product_color . '"
+                                data-primer-ids="' . $primerPackagings->pluck('id')->join(',') . '"
+                                data-sekunder-ids="' . $sekunderPackagings->pluck('id')->join(',') . '"
+                                data-nettos=\'' . json_encode($nettos) . '\'>
+                                <i class="fa fa-edit text-warning"></i> Edit
+                            </a>
+                        </li>
+                        <li>
+                            <a href="javascript:void(0);" class="deleteProduct" data-id="' . $product->id . '">
+                                <i class="fa fa-trash text-danger"></i> Hapus
+                            </a>
+                        </li>
+                    </ul>
+                </div>';
+    }
+
     public function update(Request $request, $id)
     {
         if (!auth()->user()->can('edit bpom')) {

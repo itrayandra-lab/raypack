@@ -356,12 +356,31 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::prefix('marketing')->name('marketing.')->group(function () {
             Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
             Route::group(['middleware' => 'permission:view bpom'], function () {
+<<<<<<< HEAD
                     Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
                     Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
                     Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
                     Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
                     Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
                     Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
+=======
+                        Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
+                        Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
+                        Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
+                        Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
+                        Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
+                        Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
+                        Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
+                    }
+                );
+                    Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
+                    Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
+                    Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
+                    Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
+                    Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
+                    Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
+                    Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
+>>>>>>> 8d49a26f498eb40a8675fb175c575614ddd1ab1b
                 }
                 );
                 Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
