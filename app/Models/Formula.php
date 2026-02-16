@@ -86,6 +86,11 @@ class Formula extends Model
         return $this->hasOne(FormulaSpecification::class);
     }
 
+    public function productApproval()
+    {
+        return $this->hasOne(ProductApproval::class, 'formula_id');
+    }
+
     public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)
     {
         $currentDate = now();

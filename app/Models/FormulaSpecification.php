@@ -85,4 +85,17 @@ class FormulaSpecification extends Model
     {
         return $this->belongsTo(PackagingType::class , 'packaging_type_id');
     }
+
+    // Accessor for viscosity (combined format)
+    public function getViscosityAttribute()
+    {
+        if ($this->viscosity_result_rotor) {
+            $viscosity = $this->viscosity_result_rotor;
+            if ($this->revs_result) {
+                $viscosity .= ' @ ' . $this->revs_result . ' RPM';
+            }
+            return $viscosity;
+        }
+        return null;
+    }
 }

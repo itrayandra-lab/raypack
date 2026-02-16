@@ -1,0 +1,455 @@
+<?php
+
+namespace App\Http\Controllers\Admin\RnD;
+
+use App\Helpers\FileHelper;
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Formula;
+use App\Models\ProductApproval;
+use App\Models\ProductApprovalAttachment;
+use App\Models\ProductApprovalSignoff;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Yajra\DataTables\Facades\DataTables;
+
+class ProductApprovalController extends Controller
+{
+    public function index(Request $request)
+    {
+        if (!auth()->user()->can('view product approvals')) {
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Unauthorized'], 403);
+            }
+            abort(403);
+        }
+
+        if ($request->ajax()) {
+            $approvals = ProductApproval::with(['formula', 'manufacture', 'creator'])
+                ->select('t_product_approval.*')
+                ->orderBy('created_at', 'desc');
+            
+            return DataTables::of($approvals)
+                ->addIndexColumn()
+                ->addColumn('approval_info', function($row) {
+                    return '<strong class="text-primary">' . $row->approval_no . '</strong><br>' .
+                           '<small class="text-muted">' . ($row->approval_date ? $row->approval_date->format('d/m/Y') : '-') . '</small>';
+                })
+                ->addColumn('formula_info', function($row) {
+                    return '<strong>' . ($row->formula->formula_no ?? '-') . '</strong><br>' .
+                           '<small>' . ($row->formula->product_name ?? '-') . '</small>';
+                })
+                ->addColumn('manufacture_info', function($row) {
+                    return $row->manufacture->nama ?? '-';
+                })
+                ->addColumn('status_badge', function($row) {
+                    $colors = [
+                        'draft' => 'default',
+                        'waiting_signoff' => 'warning',
+                        'approved' => 'success',
+                        'rejected' => 'danger',
+                        'cancelled' => 'dark'
+                    ];
+                    $labels = [
+                        'draft' => 'Draft',
+                        'waiting_signoff' => 'Waiting Signoff',
+                        'approved' => 'Approved',
+                        'rejected' => 'Rejected',
+                        'cancelled' => 'Cancelled'
+                    ];
+                    return '<span class="badge badge-' . ($colors[$row->status] ?? 'default') . '">' . 
+                           ($labels[$row->status] ?? $row->status) . '</span>';
+                })
+                ->addColumn('action', function($row) {
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
+                    
+                    $actions .= '<li><a href="' . route('product-approvals.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    
+                    if (auth()->user()->can('edit product approvals') && $row->status !== 'approved') {
+                        $actions .= '<li><a href="' . route('product-approvals.edit', $row->id) . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
+                    }
+                    
+                    if (auth()->user()->can('delete product approvals') && $row->status !== 'approved') {
+                        $actions .= '<li><a href="javascript:void(0);" class="delete-approval" data-id="' . $row->id . '"><i class="fa fa-trash text-danger"></i> Hapus</a></li>';
+                    }
+                    
+                    $actions .= '</ul></div>';
+                    
+                    return $actions;
+                })
+                ->rawColumns(['approval_info', 'formula_info', 'status_badge', 'action'])
+                ->make(true);
+        }
+        
+        $page = 'Product Approval';
+        return view('pages.admin.rnd.product_approval.index', compact('page'));
+    }
+
+    public function create()
+    {
+        if (!auth()->user()->can('create product approvals')) {
+            abort(403);
+        }
+
+        $page = 'Buat Product Approval';
+        $sampleRequests = \App\Models\SampleRequest::whereHas('formulas', function($query) {
+            $query->whereIn('status', ['release', 'approved'])
+                  ->whereDoesntHave('productApproval');
+        })->orderBy('no_request', 'desc')->get();
+        
+        $companies = Company::orderBy('nama')->get();
+        
+        return view('pages.admin.rnd.product_approval.create', compact('page', 'sampleRequests', 'companies'));
+    }
+
+    public function store(Request $request)
+    {
+        if (!auth()->user()->can('create product approvals')) {
+            return back()->with('error', 'Anda tidak memiliki izin untuk membuat product approval.');
+        }
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id|unique:t_product_approval,formula_id',
+            'manufacture_id' => 'nullable|exists:m_company,id',
+            'approval_date' => 'required|date',
+            'application' => 'nullable|string',
+            'other_notes' => 'nullable|string',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $approval = ProductApproval::create([
+                'approval_no' => ProductApproval::generateApprovalNo(),
+                'approval_date' => $request->approval_date,
+                'formula_id' => $request->formula_id,
+                'manufacture_id' => $request->manufacture_id,
+                'application' => $request->application,
+                'other_notes' => $request->other_notes,
+                'status' => 'draft',
+                'created_by' => auth()->id(),
+            ]);
+
+            $roles = ['rnd', 'marketing', 'customer'];
+            foreach ($roles as $index => $role) {
+                ProductApprovalSignoff::create([
+                    'product_approval_id' => $approval->id,
+                    'role' => $role,
+                    'sign_status' => 'pending',
+                    'order' => $index + 1,
+                ]);
+            }
+
+            DB::commit();
+            return redirect()->route('product-approvals.show', $approval->id)
+                ->with('success', 'Product Approval berhasil dibuat');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function edit($id)
+    {
+        if (!auth()->user()->can('edit product approvals')) {
+            abort(403);
+        }
+
+        $approval = ProductApproval::with(['formula', 'manufacture'])->findOrFail($id);
+        
+        if ($approval->status === 'approved') {
+            return redirect()->route('product-approvals.show', $id)
+                ->with('error', 'Product Approval yang sudah approved tidak dapat diedit');
+        }
+
+        $page = 'Edit Product Approval';
+        $formulas = Formula::whereIn('status', ['release', 'approved'])
+            ->where(function($query) use ($approval) {
+                $query->whereDoesntHave('productApproval')
+                      ->orWhere('id', $approval->formula_id);
+            })
+            ->orderBy('formula_no', 'desc')
+            ->get();
+        $companies = Company::orderBy('nama')->get();
+        
+        return view('pages.admin.rnd.product_approval.edit', compact('page', 'approval', 'formulas', 'companies'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit product approvals')) {
+            return back()->with('error', 'Anda tidak memiliki izin untuk mengedit product approval.');
+        }
+
+        $approval = ProductApproval::findOrFail($id);
+
+        if ($approval->status === 'approved') {
+            return back()->with('error', 'Product Approval yang sudah approved tidak dapat diedit');
+        }
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id|unique:t_product_approval,formula_id,' . $id,
+            'manufacture_id' => 'nullable|exists:m_company,id',
+            'approval_date' => 'required|date',
+            'application' => 'nullable|string',
+            'other_notes' => 'nullable|string',
+            'status' => 'required|in:draft,waiting_signoff,approved,rejected,cancelled',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $approval->update([
+                'approval_date' => $request->approval_date,
+                'formula_id' => $request->formula_id,
+                'manufacture_id' => $request->manufacture_id,
+                'application' => $request->application,
+                'other_notes' => $request->other_notes,
+                'status' => $request->status,
+                'updated_by' => auth()->id(),
+            ]);
+
+            DB::commit();
+            return redirect()->route('product-approvals.show', $approval->id)
+                ->with('success', 'Product Approval berhasil diupdate');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+        }
+    }
+
+    public function destroy($id)
+    {
+        if (!auth()->user()->can('delete product approvals')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki izin untuk menghapus product approval.'
+            ], 403);
+        }
+
+        try {
+            $approval = ProductApproval::findOrFail($id);
+            
+            if ($approval->status === 'approved') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product Approval yang sudah approved tidak dapat dihapus'
+                ], 400);
+            }
+
+            DB::beginTransaction();
+            $approval->delete();
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product Approval berhasil dihapus'
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function uploadAttachment(Request $request, $approvalId)
+    {
+        $request->validate([
+            'type' => 'required|in:product_bulk,primary_packaging,secondary_packaging,mockup,other',
+            'file' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+            'title' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'meta' => 'nullable|array',
+        ]);
+
+        $approval = ProductApproval::findOrFail($approvalId);
+        
+        $file = $request->file('file');
+        $type = $request->input('type');
+        
+        $folder = "product_approvals/{$approvalId}/{$type}";
+        $nameFile = "attachment_{$type}";
+        
+        $filePath = FileHelper::saveFile($file, $folder, $nameFile);
+        
+        $attachment = ProductApprovalAttachment::create([
+            'product_approval_id' => $approvalId,
+            'type' => $type,
+            'title' => $request->input('title'),
+            'description' => $request->input('description'),
+            'file_path' => $filePath,
+            'file_name' => $file->getClientOriginalName(),
+            'mime_type' => $file->getMimeType(),
+            'size' => $file->getSize(),
+            'meta' => $request->input('meta'),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'File berhasil diupload',
+            'data' => $attachment->load('productApproval')
+        ], 201);
+    }
+
+    public function deleteAttachment($approvalId, $attachmentId)
+    {
+        $approval = ProductApproval::findOrFail($approvalId);
+        
+        $attachment = ProductApprovalAttachment::where('product_approval_id', $approvalId)
+            ->where('id', $attachmentId)
+            ->firstOrFail();
+
+        FileHelper::deleteFile($attachment->file_path);
+        
+        $attachment->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'File berhasil dihapus'
+        ]);
+    }
+
+    public function show($id)
+    {
+        $approval = ProductApproval::with([
+            'formula' => function($query) {
+                $query->with(['specification', 'sampleRequest']);
+            },
+            'manufacture',
+            'creator',
+            'updater',
+            'signoffs' => function($query) {
+                $query->with('signedBy')->orderBy('order');
+            },
+            'attachments' => function($query) {
+                $query->orderBy('type')->orderBy('order');
+            }
+        ])->findOrFail($id);
+
+        $attachmentsByType = $approval->attachments->groupBy('type');
+        $page = 'Detail Product Approval';
+
+        return view('pages.admin.rnd.product_approval.show', compact('approval', 'attachmentsByType', 'page'));
+    }
+
+    public function getFormulaSpecification($formulaId)
+    {
+        $formula = Formula::with(['specification', 'sampleRequest.brand'])->findOrFail($formulaId);
+        
+        $bpomProduct = \App\Models\BpomProduct::where('formula_id', $formulaId)
+            ->with('bpom.brand')
+            ->first();
+        
+        $productNotifName = null;
+        if ($bpomProduct && $bpomProduct->bpom && $bpomProduct->bpom->brand) {
+            $brandName = $bpomProduct->bpom->brand->brand_name;
+            $productNotifName = $brandName . ' ' . $bpomProduct->product_name;
+        }
+        
+        return response()->json([
+            'success' => true,
+            'specification' => $formula->specification,
+            'bpom_product' => $bpomProduct,
+            'product_notif_name' => $productNotifName
+        ]);
+    }
+
+    public function getFormulasBySampleRequest($sampleRequestId)
+    {
+        $formulas = Formula::where('sample_request_id', $sampleRequestId)
+            ->whereIn('status', ['release', 'approved'])
+            ->whereDoesntHave('productApproval')
+            ->with('specification')
+            ->orderBy('formula_no', 'desc')
+            ->get();
+        
+        return response()->json([
+            'success' => true,
+            'formulas' => $formulas
+        ]);
+    }
+
+    public function signApproval(Request $request, $approvalId, $signoffId)
+    {
+        try {
+            $approval = ProductApproval::findOrFail($approvalId);
+            $signoff = ProductApprovalSignoff::where('product_approval_id', $approvalId)
+                ->where('id', $signoffId)
+                ->firstOrFail();
+
+            if ($signoff->sign_status !== 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Signoff sudah diproses sebelumnya'
+                ], 400);
+            }
+
+            $action = $request->input('action');
+            $note = $request->input('note');
+
+            if ($action === 'approve') {
+                if ($signoff->role === 'customer') {
+                    $customerName = $request->input('customer_name');
+                    if (!$customerName) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Nama customer harus diisi'
+                        ], 400);
+                    }
+                    $result = $signoff->signAsCustomer(auth()->id(), $customerName, $note);
+                } else {
+                    $result = $signoff->sign(auth()->id(), $note);
+                }
+
+                if (!$result) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Anda tidak memiliki izin untuk menandatangani signoff ini'
+                    ], 403);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Berhasil menandatangani approval',
+                    'verification_code' => $signoff->verification_code
+                ]);
+            } elseif ($action === 'reject') {
+                if (!$note) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Catatan penolakan harus diisi'
+                    ], 400);
+                }
+
+                $result = $signoff->reject(auth()->id(), $note);
+
+                if (!$result) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Anda tidak memiliki izin untuk menolak signoff ini'
+                    ], 403);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Approval berhasil ditolak'
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Action tidak valid'
+            ], 400);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+}

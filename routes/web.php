@@ -46,6 +46,8 @@ use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
+use App\Http\Controllers\Admin\RnD\ProductApprovalController;
+use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
 use App\Http\Controllers\Admin\ConverterController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
@@ -55,12 +57,15 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
 
 
 Route::get('/', [LoginController::class , 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class , 'pending']);
+
+Route::get('/verify/{code?}', [VerificationController::class, 'verify'])->name('verification.verify');
 
 // Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
@@ -305,6 +310,24 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('procedures/{procedure}/edit', [ProcedureController::class , 'edit'])->name('procedures.edit');
         Route::put('procedures/{procedure}', [ProcedureController::class , 'update'])->name('procedures.update');
         Route::delete('procedures/{procedure}', [ProcedureController::class , 'destroy'])->name('procedures.destroy');
+
+        # Product Approval System
+        Route::prefix('product-approvals')->name('product-approvals.')->group(function () {
+            Route::get('/', [ProductApprovalController::class , 'index'])->name('index')->middleware('permission:view product approvals');
+            Route::get('/create', [ProductApprovalController::class , 'create'])->name('create')->middleware('permission:create product approvals');
+            Route::post('/', [ProductApprovalController::class , 'store'])->name('store')->middleware('permission:create product approvals');
+            Route::get('/{approval}', [ProductApprovalController::class , 'show'])->name('show')->middleware('permission:view product approvals');
+            Route::get('/{approval}/edit', [ProductApprovalController::class , 'edit'])->name('edit')->middleware('permission:edit product approvals');
+            Route::get('/{approval}/print', [ProductApprovalPrintController::class , 'print'])->name('print')->middleware('permission:view product approvals');
+            Route::put('/{approval}', [ProductApprovalController::class , 'update'])->name('update')->middleware('permission:edit product approvals');
+            Route::delete('/{approval}', [ProductApprovalController::class , 'destroy'])->name('destroy')->middleware('permission:delete product approvals');
+            Route::post('/{approval}/attachments', [ProductApprovalController::class , 'uploadAttachment'])->name('attachments.upload');
+            Route::delete('/{approval}/attachments/{attachment}', [ProductApprovalController::class , 'deleteAttachment'])->name('attachments.delete');
+            Route::post('/{approval}/signoffs/{signoff}/sign', [ProductApprovalController::class , 'signApproval'])->name('signoffs.sign');
+        });
+
+        Route::get('api/formula/{formula}/specification', [ProductApprovalController::class, 'getFormulaSpecification']);
+        Route::get('api/sample-request/{sampleRequest}/formulas', [ProductApprovalController::class, 'getFormulasBySampleRequest']);
 
         # Delivery Note System
         Route::prefix('delivery-note')->name('delivery-note.')->group(function () {

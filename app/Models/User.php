@@ -42,6 +42,18 @@ class User extends Authenticatable
         return $this->belongsTo(Employee::class);
     }
 
+    public function division()
+    {
+        return $this->hasOneThrough(
+            Division::class,
+            Employee::class,
+            'id',
+            'id',
+            'employee_id',
+            'division_id'
+        );
+    }
+
     public function getCompanyCodeAttribute()
     {
         if ($this->employee && $this->employee->company) {
