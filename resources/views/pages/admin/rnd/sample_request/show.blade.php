@@ -88,11 +88,15 @@
                             </tr>
                             <tr>
                                 <td><strong>{{ __('page.sample_label_customer') }}</strong></td>
-                                <td>{{ $sampleRequest->customer->nama_customer ?? '-' }}</td>
+                                <td>{{ $sampleRequest->customer->full_name ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>{{ __('page.sample_label_brand') }}</strong></td>
                                 <td>{{ $sampleRequest->brand->brand_name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Sales</strong></td>
+                                <td>{{ $sampleRequest->customer->salesPic->name ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>
