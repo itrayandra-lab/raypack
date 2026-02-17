@@ -235,13 +235,6 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view bpom')
-                        <li>
-                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
-                                <i class="mdi mdi-circle-small"></i> ACC & BPOM
-                            </a>
-                        </li>
-                        @endcan
                         @can('view product approvals')
                         <li>
                             <a class="{{ isActive($page, 'Product Approval') }}" href="{{ route('product-approvals.index') }}">
@@ -249,6 +242,15 @@
                             </a>
                         </li>
                         @endcan
+                                
+                        @can('view bpom')
+                        <li>
+                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
+                                <i class="mdi mdi-circle-small"></i> ACC & BPOM
+                            </a>
+                        </li>
+                        @endcan
+                        
                         @can('view delivery monitoring')
                         <li>
                             <a class="{{ isActive($page, 'Monitor Surat Jalan Sampel') }}" href="{{ route('delivery-note.monitor.index') }}">
