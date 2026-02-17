@@ -30,4 +30,12 @@ class Customer extends Model
     {
         return $this->hasMany(Brand::class);
     }
+
+    public function getFullNameAttribute()
+    {
+        if ($this->greeting) {
+            return $this->greeting . ' ' . $this->nama_customer;
+        }
+        return $this->nama_customer;
+    }
 }

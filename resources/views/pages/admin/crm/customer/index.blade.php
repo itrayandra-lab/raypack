@@ -258,7 +258,7 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'nama_customer', name: 'nama_customer' },
+            { data: 'full_name', name: 'full_name' },
             { data: 'code_cust', name: 'code_cust' },
             { data: 'address', name: 'address' },
             { data: 'sales_pic_name', name: 'sales_pic_name' }

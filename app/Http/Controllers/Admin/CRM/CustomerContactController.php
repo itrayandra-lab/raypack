@@ -25,16 +25,13 @@ class CustomerContactController extends Controller
                 'customer.salesPic.employee.company'
             ]);
 
-            // Filter berdasarkan company affiliation
             if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-                // Super Admin/IT Raycorp dapat filter manual berdasarkan company_id
                 if ($request->has('company_id') && $request->company_id) {
                     $query->whereHas('customer.salesPic.employee', function($q) use ($request) {
                         $q->where('company_id', $request->company_id);
                     });
                 }
             } else {
-                // User biasa hanya melihat data dari company mereka
                 if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
                     $userCompanyId = $user->employee->company_id;
                     $query->whereHas('customer.salesPic.employee', function($q) use ($userCompanyId) {
@@ -47,6 +44,9 @@ class CustomerContactController extends Controller
             
             return DataTables::of($contacts)
                 ->addIndexColumn()
+                ->addColumn('full_name', function($row) {
+                    return $row->full_name;
+                })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">';
                     

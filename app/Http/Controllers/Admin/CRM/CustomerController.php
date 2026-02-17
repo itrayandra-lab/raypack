@@ -45,6 +45,9 @@ class CustomerController extends Controller
             
             return DataTables::of($customers)
                 ->addIndexColumn()
+                ->addColumn('full_name', function($row) {
+                    return $row->full_name;
+                })
                 ->addColumn('sales_pic_name', function($row) {
                     return $row->salesPic ? $row->salesPic->name : '-';
                 })
@@ -237,7 +240,7 @@ class CustomerController extends Controller
             'customers' => $customers->map(function($customer) {
                 return [
                     'id' => $customer->id,
-                    'nama_customer' => $customer->nama_customer,
+                    'nama_customer' => $customer->full_name,
                     'code_cust' => $customer->code_cust,
                     'address' => $customer->address,
                     'sales_pic_name' => $customer->salesPic ? $customer->salesPic->name : '-',

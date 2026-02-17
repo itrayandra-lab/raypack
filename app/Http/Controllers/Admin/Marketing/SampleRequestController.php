@@ -37,7 +37,7 @@ class SampleRequestController extends Controller
             return DataTables::of($requests)
                 ->addIndexColumn()
                 ->addColumn('customer_name', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
+                    return $row->customer ? $row->customer->full_name : '-';
                 })
                 ->addColumn('brand_name', function($row) {
                     return $row->brand ? $row->brand->brand_name : '-';

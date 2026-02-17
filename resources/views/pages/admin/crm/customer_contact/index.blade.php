@@ -87,7 +87,6 @@
                         <tr>
                             <th>{{ __('page.th_no') }}</th>
                             <th>{{ __('page.contact_th_customer') }}</th>
-                            <th>{{ __('page.contact_th_salutation') }}</th>
                             <th>{{ __('page.contact_th_pic_name') }}</th>
                             <th>{{ __('page.contact_th_position') }}</th>
                             <th>{{ __('page.contact_th_phone') }}</th>
@@ -306,8 +305,7 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'customer_id', name: 'customer_id' },
-            { data: 'salutation', name: 'salutation' },
-            { data: 'pic_name', name: 'pic_name' },
+            { data: 'full_name', name: 'full_name' },
             { data: 'position', name: 'position' },
             { data: 'phone', name: 'phone' }
             @canany(['edit customer contacts', 'delete customer contacts'])

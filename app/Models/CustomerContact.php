@@ -20,4 +20,12 @@ class CustomerContact extends Model
     {
         return $this->belongsTo(Customer::class);
     }
+
+    public function getFullNameAttribute()
+    {
+        if ($this->salutation) {
+            return $this->salutation . ' ' . $this->pic_name;
+        }
+        return $this->pic_name;
+    }
 }
