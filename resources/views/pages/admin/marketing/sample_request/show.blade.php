@@ -89,6 +89,10 @@
                                 <td>{{ $sampleRequest->brand->brand_name ?? '-' }}</td>
                             </tr>
                             <tr>
+                                <td><strong>Sales</strong></td>
+                                <td>{{ $sampleRequest->creator->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
                                 <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>
                                 <td>{{ $sampleRequest->product_name }}</td>
                             </tr>
