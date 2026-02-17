@@ -68,13 +68,13 @@ if (!function_exists('form_types')) {
             'Serbuk',
             'Serbuk Compact',
             'Krim',
-            'Lotion',
             'Krim Foam',
             'Krim Gel',
             'Gel',
-            'Paste',
+            'Pasta',
             'Clay',
             'Oil',
+            'Jelly'
         ];
     }
 }
