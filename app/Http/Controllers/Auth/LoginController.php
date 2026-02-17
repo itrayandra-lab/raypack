@@ -28,23 +28,25 @@ class LoginController extends Controller
 
         $credentials = $request->validate(
             [
-                'email' => ['required', 'email', 'max:255'],
+                'email' => ['required', 'string', 'max:255'],
                 'password' => ['required', 'string', 'min:3'],
             ],
             [
-                'email.required' => 'Email wajib diisi.',
-                'email.email' => 'Format email tidak valid.',
-                'email.max' => 'Email maksimal 255 karakter.',
+                'email.required' => 'Email/Employee ID wajib diisi.',
+                'email.max' => 'Email/Employee ID maksimal 255 karakter.',
                 'password.required' => 'Password wajib diisi.',
                 'password.min' => 'Password minimal 3 karakter.',
             ],
         );
 
-        $user = User::where('email', $credentials['email'])->first();
+        $loginField = $credentials['email'];
+        $password = $credentials['password'];
+        
+        $user = $this->findUserByLoginField($loginField);
 
         if (!$user) {
             RateLimiter::hit($this->throttleKey($request));
-            return back()->with('error', 'Email atau password salah. Silakan coba lagi.');
+            return back()->with('error', 'Email/Employee ID atau password salah. Silakan coba lagi.');
         }
 
         if (!$user->is_active) {
@@ -53,7 +55,7 @@ class LoginController extends Controller
 
         $remember = $request->boolean('remember-me');
 
-        if (Auth::attempt($credentials, $remember)) {
+        if (Auth::attempt(['email' => $user->email, 'password' => $password], $remember)) {
             $request->session()->regenerate();
             $user->updateLoginInfo();
             RateLimiter::clear($this->throttleKey($request));
@@ -63,7 +65,28 @@ class LoginController extends Controller
 
         RateLimiter::hit($this->throttleKey($request));
 
-        return back()->with('error', 'Email atau password salah. Silakan coba lagi.');
+        return back()->with('error', 'Email/Employee ID atau password salah. Silakan coba lagi.');
+    }
+
+    protected function findUserByLoginField($loginField)
+    {
+        $user = User::where('email', $loginField)->first();
+        
+        if ($user) {
+            return $user;
+        }
+
+        $employee = \App\Models\Employee::where('employee_id', $loginField)->first();
+        
+        if ($employee && $employee->email) {
+            $user = User::where('email', $employee->email)->first();
+            
+            if ($user) {
+                return $user;
+            }
+        }
+
+        return null;
     }
 
     protected function ensureIsNotRateLimited(Request $request)

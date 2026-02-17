@@ -231,4 +231,10 @@ class RolePermissionController extends Controller
             ], 500);
         }
     }
+
+    public function export()
+    {
+        $exporter = new \App\Exports\PermissionsExport();
+        return $exporter->export();
+    }
 }

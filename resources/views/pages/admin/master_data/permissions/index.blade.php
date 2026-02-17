@@ -16,6 +16,9 @@
                             <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createPermissionModal" id="create-permission-btn">
                                 <i class="fa fa-plus"></i> <span>Tambah Permission</span>
                             </button>
+                            <a href="{{ route('permissions.export') }}" class="btn btn-primary btn-sm">
+                                <i class="fa fa-file-excel-o"></i> <span>Export Excel</span>
+                            </a>
                             <div class="btn-group">
                                 <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-toggle="dropdown">
                                     <i class="fa fa-download"></i> Import Data <span class="caret"></span>

@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Carbon\Carbon;
 
 class Notification extends Model
 {
+    protected $table = 'notifications';
+    
     protected $fillable = [
         'title',
         'message',
@@ -13,7 +16,12 @@ class Notification extends Model
         'redirect_url',
         'from_user_id',
         'to_user_id',
-        'to_division_id',
+        'to_division_id'
+    ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime'
     ];
 
     public function fromUser()
@@ -31,61 +39,90 @@ class Notification extends Model
         return $this->belongsTo(Division::class, 'to_division_id');
     }
 
-    public function readByUsers()
+    public function scopeForUser($query, $userId, $divisionId = null)
     {
-        return $this->belongsToMany(User::class, 'notification_reads', 'notification_id', 'user_id')
-                    ->withPivot('read_at')
-                    ->withTimestamps();
-    }
-
-    public function isReadBy($userId)
-    {
-        return $this->readByUsers()->where('user_id', $userId)->exists();
-    }
-
-    public function markAsReadBy($userId)
-    {
-        if (!$this->isReadBy($userId)) {
-            $this->readByUsers()->attach($userId, ['read_at' => now()]);
-        }
-    }
-
-    public function getTotalReadsAttribute()
-    {
-        return $this->readByUsers()->count();
-    }
-
-    public function scopeForUser($query, $userId)
-    {
-        $user = User::find($userId);
-        
-        return $query->where(function($q) use ($userId, $user) {
-            $q->where('to_user_id', $userId)
-              ->orWhere('to_division_id', $user->division_id)
-              ->orWhereNull('to_user_id')->whereNull('to_division_id');
+        return $query->where(function($q) use ($userId, $divisionId) {
+            $q->where('to_user_id', $userId);
+            
+            if ($divisionId) {
+                $q->orWhere('to_division_id', $divisionId);
+            }
+            
+            $q->orWhereNull('to_user_id')
+              ->whereNull('to_division_id');
         });
     }
 
-    public function scopeUnreadBy($query, $userId)
+    public function scopeRecent($query)
     {
-        return $query->whereDoesntHave('readByUsers', function($q) use ($userId) {
-            $q->where('user_id', $userId);
-        });
+        return $query->orderBy('created_at', 'desc');
     }
 
     public static function getUnreadForUser($userId)
     {
-        return self::forUser($userId)
-                   ->unreadBy($userId)
-                   ->with(['fromUser', 'toDivision'])
-                   ->orderBy('created_at', 'desc')
-                   ->get();
+        $user = User::find($userId);
+        $divisionId = $user && $user->employee ? $user->employee->division_id : null;
+        
+        return self::forUser($userId, $divisionId)
+            ->recent()
+            ->limit(10)
+            ->get();
     }
 
-    public static function getUnreadCountForUser($userId)
+    public function getTimeAgoAttribute()
     {
-        return self::forUser($userId)
-                   ->unreadBy($userId)
-                   ->count();
+        $diff = Carbon::now()->diffInMinutes($this->created_at);
+        
+        if ($diff < 1) {
+            return 'Just now';
+        } elseif ($diff < 60) {
+            return $diff . ' min ago';
+        } elseif ($diff < 1440) {
+            $hours = floor($diff / 60);
+            return $hours . ' hour' . ($hours > 1 ? 's' : '') . ' ago';
+        } elseif ($diff < 2880) {
+            return 'Yesterday';
+        } else {
+            return $this->created_at->format('d M Y');
+        }
+    }
+
+    public function getInitialsAttribute()
+    {
+        if ($this->fromUser) {
+            $words = explode(' ', $this->fromUser->name);
+            if (count($words) >= 2) {
+                return strtoupper(substr($words[0], 0, 1) . substr($words[1], 0, 1));
+            }
+            return strtoupper(substr($this->fromUser->name, 0, 2));
+        }
+        
+        return 'SY';
+    }
+
+    public function getAvatarColorAttribute()
+    {
+        $colors = [
+            'info' => '#5bc0de',
+            'success' => '#5cb85c',
+            'warning' => '#f0ad4e',
+            'danger' => '#d9534f',
+            'primary' => '#4472C4'
+        ];
+        
+        return $colors[$this->type] ?? '#777';
+    }
+
+    public function getBadgeClassAttribute()
+    {
+        $classes = [
+            'info' => 'bg-info',
+            'success' => 'bg-success',
+            'warning' => 'bg-warning',
+            'danger' => 'bg-danger',
+            'primary' => 'bg-primary'
+        ];
+        
+        return $classes[$this->type] ?? 'bg-default';
     }
 }

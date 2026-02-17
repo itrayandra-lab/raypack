@@ -122,6 +122,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Permission management
         Route::group(['prefix' => 'permissions', 'controller' => RolePermissionController::class , 'middleware' => ['auth', 'permission:manage permissions']], function () {
             Route::get('/', 'indexPermissions')->name('permissions.index');
+            Route::get('/export', 'export')->name('permissions.export');
             Route::get('/template/download', 'downloadTemplate')->name('permissions.download-template');
             Route::post('/import', 'import')->name('permissions.import');
             Route::get('/import/instructions', 'getImportInstructions')->name('permissions.import.instructions');

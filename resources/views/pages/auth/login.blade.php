@@ -10,7 +10,7 @@
             @csrf
             <div class="form-group">
                 <div class="col-xs-12">
-                    <input class="form-control" type="email" name="email" required="" placeholder="Email">
+                    <input class="form-control" type="text" name="email" required="" placeholder="Email atau Employee ID">
                 </div>
             </div>
 
@@ -40,11 +40,19 @@
             </div>
             <div class="form-group text-center m-t-20">
                 <div class="col-xs-12">
-                    <a href="{{ route('google.login') }}" class="btn btn-danger btn-block waves-effect waves-light" type="submit">
-                        <i class="fa fa-lock"></i> Log In With Google
-                    </a>
+                    <button type="button" class="btn btn-danger btn-block waves-effect waves-light" onclick="showGoogleLoginAlert()">
+                        <i class="fa fa-google"></i> Log In With Google
+                    </button>
                 </div>
             </div>
         </form>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    function showGoogleLoginAlert() {
+        alert('Fitur Login dengan Google belum diaktifkan.');
+    }
+</script>
+@endpush

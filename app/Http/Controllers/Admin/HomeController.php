@@ -3,13 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Notification;
+use Illuminate\Support\Facades\Auth;
 
 class HomeController extends Controller
 {
     public function index()
     {
         $page = 'Dashboard';
-        return view('pages.admin.home.index', compact('page'));
+        $user = Auth::user();
+        
+        $divisionId = $user->employee ? $user->employee->division_id : null;
+        
+        $notifications = Notification::with(['fromUser', 'toUser', 'toDivision'])
+            ->forUser($user->id, $divisionId)
+            ->recent()
+            ->limit(20)
+            ->get();
+        
+        $unreadCount = $notifications->count();
+        
+        return view('pages.admin.home.index', compact('page', 'notifications', 'unreadCount'));
     }
 }
