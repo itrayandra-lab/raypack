@@ -90,7 +90,7 @@
                             </tr>
                             <tr>
                                 <td><strong>Sales</strong></td>
-                                <td>{{ $sampleRequest->creator->name ?? '-' }}</td>
+                                <td>{{ $sampleRequest->customer->salesPic->name ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>

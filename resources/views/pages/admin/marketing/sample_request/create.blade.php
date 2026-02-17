@@ -40,7 +40,7 @@
                                     <option value="">{{ __('page.sample_placeholder_customer') }}</option>
                                     @foreach($customers as $customer)
                                         <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>
-                                            {{ $customer->nama_customer }}
+                                            {{ $customer->full_name }}
                                         </option>
                                     @endforeach
                                 </select>
