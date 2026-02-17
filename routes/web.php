@@ -405,7 +405,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         );
         Route::resource('ingredient-master', IngredientMasterController::class)->middleware('permission:view ingredient master');
         Route::get('ingredient-master/download-template', [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template');
-        Route::get('ingredient-master/{ingredientMaster}', [IngredientMasterController::class , 'show'])->name('ingredient-master.show');
         Route::post('ingredient-master/import', [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
         Route::post('ingredient-master/link-inci', [IngredientMasterController::class , 'linkInciMap'])->name('ingredient-master.link-inci');
         Route::delete('ingredient-master/{ingredientId}/unlink-inci/{inciMapId}', [IngredientMasterController::class , 'unlinkInciMap'])->name('ingredient-master.unlink-inci');
