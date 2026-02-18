@@ -8,6 +8,7 @@ use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -269,13 +270,27 @@ class FeedbackController extends Controller
         if (!$user) {
             $user = Auth::user();
         }
-        
-        if ($user->hasRole('MARKETING')) {
+
+        if ($user && $user->hasRole('MARKETING')) {
             $userCompanyCode = $user->company_code;
+
+            Log::debug('DEBUG FILTER: Memulai filter untuk user', [
+                'user_id' => $user->id,
+                'company_code_user' => $userCompanyCode,
+            ]);
+
             if ($userCompanyCode) {
-                $query->whereHas('formula', function($q) use ($userCompanyCode) {
-                    $q->whereRaw('LEFT(formula_no, 3) = ?', [$userCompanyCode]);
-                });
+                $company = \App\Models\Company::where('code', $userCompanyCode)->first();
+                
+                if ($company) {
+                    $query->whereHas('formula', function($q) use ($company) {
+                        $q->where('sales_id', $company->id);
+                    });
+                } else {
+                    Log::error('DEBUG FILTER: Company dengan code ' . $userCompanyCode . ' tidak ditemukan!');
+                }
+            } else {
+                Log::error('DEBUG FILTER: User Marketing tidak punya company_code!');
             }
         }
         

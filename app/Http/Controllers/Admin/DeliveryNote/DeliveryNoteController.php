@@ -36,7 +36,7 @@ class DeliveryNoteController extends Controller
                     $q->with('formula');
                 }])
                 ->select('t_sample_delivery.*')
-                ->orderBy('created_at', 'desc');
+                ->orderBy('id', 'desc');
 
             if ($request->has('status') && $request->status !== 'all') {
                 $query->where('status_delivery', $request->status);
@@ -770,15 +770,21 @@ class DeliveryNoteController extends Controller
     public function getCustomerData(Request $request)
     {
         $customerId = $request->get('customer_id');
-        $customer = Customer::find($customerId);
+        $customer = Customer::with('salesPic.employee')->find($customerId);
         
         if (!$customer) {
             return response()->json(['error' => 'Customer not found'], 404);
         }
         
+        $salesEmployeeId = null;
+        if ($customer->salesPic && $customer->salesPic->employee) {
+            $salesEmployeeId = $customer->salesPic->employee->id;
+        }
+        
         return response()->json([
-            'nama_customer' => $customer->nama_customer,
-            'alamat_customer' => $customer->address ?? ''
+            'customer_name' => $customer->full_name,
+            'customer_address' => $customer->address ?? '',
+            'sales_employee_id' => $salesEmployeeId
         ]);
     }
 

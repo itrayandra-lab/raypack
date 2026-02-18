@@ -257,13 +257,13 @@ $(document).ready(function() {
                 },
                 success: function(response) {
                     // Auto-fill receiver name with customer name
-                    if (response.full_name && !$('#receiver_name').val()) {
-                        $('#receiver_name').val(response.full_name);
+                    if (response.customer_name && !$('#receiver_name').val()) {
+                        $('#receiver_name').val(response.customer_name);
                     }
                     
                     // Auto-fill delivery address with customer address
-                    if (response.alamat_customer && !$('#delivery_address').val()) {
-                        $('#delivery_address').val(response.alamat_customer);
+                    if (response.customer_address && !$('#delivery_address').val()) {
+                        $('#delivery_address').val(response.customer_address);
                     }
                     
                     // Auto-select sender (staff) based on customer's sales PIC

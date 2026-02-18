@@ -60,9 +60,11 @@
                                     <i class="fa fa-edit"></i> Edit Formulasi
                                 </a>
                             @endif
-                            <a href="{{ route('formulas.create-trial', $formula->id) }}" class="btn btn-primary btn-sm">
-                                <i class="fa fa-plus"></i> Buat Trial Baru
-                            </a>
+                            @can('create formulas')
+                                <a href="{{ route('formulas.create-trial', $formula->id) }}" class="btn btn-primary btn-sm">
+                                    <i class="fa fa-plus"></i> Buat Trial Baru
+                                </a>
+                            @endcan
                             <a href="{{ route('formulas.index') }}" class="btn btn-default btn-sm">
                                 <i class="fa fa-arrow-left"></i> Kembali
                             </a>
