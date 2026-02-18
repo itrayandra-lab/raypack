@@ -34,14 +34,22 @@ class SampleRequestController extends Controller
             
             return DataTables::of($requests)
                 ->addIndexColumn()
-                ->addColumn('customer_name', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
-                })
-                ->addColumn('brand_name', function($row) {
-                    return $row->brand ? $row->brand->brand_name : '-';
+                ->addColumn('product_info', function($row) {
+                    $customer = $row->customer ? $row->customer->full_name : '-';
+                    $brand = $row->brand ? $row->brand->brand_name : '-';
+                    $product = $row->product_name;
+                    
+                    return '<div style="line-height: 1.4;">
+                                <strong style="color: #2c3e50;">' . $customer . '</strong><br>
+                                <span style="color: #7f8c8d; font-size: 11px;">' . $brand . '</span><br>
+                                <span style="color: #34495e;">' . $product . '</span>
+                            </div>';
                 })
                 ->addColumn('category_name', function($row) {
                     return $row->category ? $row->category->category_name : '-';
+                })
+                ->addColumn('sales_name', function($row) {
+                    return $row->customer && $row->customer->salesPic ? $row->customer->salesPic->name : '-';
                 })
                 ->addColumn('creator_info', function($row) {
                     $creatorName = $row->creator ? $row->creator->name : '-';
@@ -102,7 +110,7 @@ class SampleRequestController extends Controller
                     
                     return '<div class="btn-group">' . $actions . '</div>';
                 })
-                ->rawColumns(['creator_info', 'status_badge', 'action'])
+                ->rawColumns(['product_info', 'creator_info', 'status_badge', 'action'])
                 ->make(true);
         }
 

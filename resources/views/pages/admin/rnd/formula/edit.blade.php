@@ -63,7 +63,14 @@
                     </div>
                 </div>
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Sales (PIC)</label>
+                            <input type="text" class="form-control" value="{{ $formula->customer->salesPic->name ?? '-' }}" readonly style="background-color: #f5f5f5;">
+                            <small class="text-muted">Dari customer</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label>Sales (Marketing)</label>
                             <select name="sales_id" class="form-control select2 auto-save" data-field="sales_id">
@@ -76,7 +83,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label>Formulator</label>
                             <input type="text" class="form-control" value="{{ $formula->formulator->name ?? '-' }}" readonly>
@@ -292,7 +299,7 @@
                                 <th>%</th>
                                 <th>Jumlah</th>
                                 <th>Catatan</th>
-                                <th>Action</th>
+                                <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="ingredients-tbody">
@@ -483,6 +490,22 @@
     border-radius: 5px;
     box-shadow: 0 4px 8px rgba(0,0,0,0.2);
 }
+
+.panel-edit-mode {
+    border: 3px solid #28a745 !important;
+    box-shadow: 0 0 20px rgba(40, 167, 69, 0.3) !important;
+    transition: all 0.3s ease;
+}
+
+.panel-edit-mode .panel-heading {
+    background-color: #28a745 !important;
+    border-color: #28a745 !important;
+    color: white !important;
+}
+
+.panel-edit-mode .panel-body {
+    background-color: #f1f9f4 !important;
+}
 </style>
 
 <script>
@@ -631,6 +654,32 @@ $(document).ready(function() {
         if (percentage) {
             percentage = percentage.replace(',', '.');
         }
+        
+        // Get current total percentage
+        const currentTotalText = $('#total-percentage').text();
+        const currentTotal = parseFloat(currentTotalText.replace('%', '').replace(',', '.')) || 0;
+        const newPercentage = parseFloat(percentage) || 0;
+        const projectedTotal = currentTotal + newPercentage;
+        
+        // Validate if total will exceed 100%
+        if (projectedTotal > 100) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Total Persentase Melebihi 100%!',
+                html: `
+                    <p>Tidak dapat menambahkan bahan karena total persentase akan melebihi 100%</p>
+                    <hr>
+                    <p><strong>Total saat ini:</strong> ${formatNumber(currentTotal)}%</p>
+                    <p><strong>Persentase yang akan ditambahkan:</strong> ${formatNumber(newPercentage)}%</p>
+                    <p><strong>Total proyeksi:</strong> <span class="text-danger">${formatNumber(projectedTotal)}%</span></p>
+                    <hr>
+                    <p class="text-muted">Maksimal persentase yang bisa ditambahkan: <strong>${formatNumber(100 - currentTotal)}%</strong></p>
+                `,
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#d33'
+            });
+            return;
+        }
 
         const formData = {
             formula_id: {{ $formula->id }},
@@ -690,6 +739,8 @@ $(document).ready(function() {
                 
                 $('#ingredients-tbody').append(newRow);
                 
+                const totalQty = calculateTotalQuantity();
+                
                 if ($('#ingredients-footer').length === 0) {
                     $('#ingredients-table').append(`
                         <tfoot id="ingredients-footer">
@@ -708,11 +759,24 @@ $(document).ready(function() {
                     $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
                 }
                 
-                // Update total percentage in header
                 $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
                 
                 $('#add-ingredient-form')[0].reset();
                 $('.select2').val(null).trigger('change');
+                
+                // Reset panel to normal mode
+                const formPanel = $('#add-ingredient-form').closest('.panel');
+                formPanel.removeClass('panel-edit-mode');
+                formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-plus"></i> Tambah Bahan Baku</h4>');
+                
+                Swal.fire({
+                    position: 'bottom-end',
+                    icon: 'success',
+                    title: 'Bahan berhasil ditambahkan',
+                    showConfirmButton: false,
+                    toast: true,
+                    timer: 2000
+                });
             },
             error: function(xhr) {
                 Swal.fire({
@@ -862,6 +926,16 @@ $(document).ready(function() {
         const btn = $(this);
         const data = btn.data();
         
+        // Highlight the form panel with green color
+        const formPanel = $('#add-ingredient-form').closest('.panel');
+        formPanel.addClass('panel-edit-mode');
+        formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-edit"></i> Edit Bahan Baku</h4>');
+        
+        // Scroll to form
+        $('html, body').animate({
+            scrollTop: formPanel.offset().top - 100
+        }, 500);
+        
         // Populate the form fields
         $('select[name="phase"]').val(data.phase).trigger('change');
         $('select[name="ingredient_master_id"]').val(data.ingredient).trigger('change');
@@ -916,6 +990,13 @@ $(document).ready(function() {
                 });
             }
         });
+    });
+    
+    // Reset form panel when form is submitted or reset
+    $('#add-ingredient-form').on('submit', function() {
+        const formPanel = $(this).closest('.panel');
+        formPanel.removeClass('panel-edit-mode');
+        formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-plus"></i> Tambah Bahan Baku</h4>');
     });
 });
 </script>

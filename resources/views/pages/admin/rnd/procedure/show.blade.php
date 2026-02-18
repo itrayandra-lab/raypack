@@ -24,7 +24,7 @@
                             </tr>
                             <tr>
                                 <th>Customer:</th>
-                                <td>{{ $formula->customer ? $formula->customer->nama_customer : '-' }}</td>
+                                <td>{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
                             </tr>
                         </table>
                     </div>

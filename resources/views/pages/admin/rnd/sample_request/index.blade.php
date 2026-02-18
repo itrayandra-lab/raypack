@@ -141,7 +141,7 @@
                             <th>Brand</th>
                             <th>Nama Produk</th>
                             <th>Kategori</th>
-                            <th>Dibuat Oleh</th>
+                            <th>Sales</th>
                             <th>Divisi</th>
                             <th>Tanggal Dibuat</th>
                             <th>Target Price</th>
@@ -268,7 +268,7 @@ $(document).ready(function() {
             { data: 'brand_name', name: 'brand_name' },
             { data: 'product_name', name: 'product_name' },
             { data: 'category_name', name: 'category_name' },
-            { data: 'creator_name', name: 'creator_name' },
+            { data: 'sales_name', name: 'sales_name' },
             { data: 'creator_division', name: 'creator_division' },
             { data: 'created_date', name: 'created_at' },
             { data: 'target_price_display', name: 'target_price' },

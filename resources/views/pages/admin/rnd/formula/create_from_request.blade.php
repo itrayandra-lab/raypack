@@ -42,17 +42,19 @@
                                     <td width="20%"><strong>No. Sample Request</strong></td>
                                     <td width="30%">{{ $sampleRequest->no_request }}</td>
                                     <td width="20%"><strong>Customer</strong></td>
-                                    <td width="30%">{{ $sampleRequest->customer->nama_customer ?? '' }}</td>
+                                    <td width="30%">{{ $sampleRequest->customer->full_name ?? '' }}</td>
                                 </tr>
                                 <tr>
                                     <td><strong>Brand</strong></td>
                                     <td>{{ $sampleRequest->brand->brand_name ?? '' }}</td>
-                                    <td><strong>Kategori</strong></td>
-                                    <td>{{ $sampleRequest->category->category_name ?? '' }}</td>
+                                    <td><strong>Sales</strong></td>
+                                    <td>{{ $sampleRequest->customer->salesPic->name ?? '-' }}</td>
                                 </tr>
                                 <tr>
+                                    <td><strong>Kategori</strong></td>
+                                    <td>{{ $sampleRequest->category->category_name ?? '' }}</td>
                                     <td><strong>Nama Produk</strong></td>
-                                    <td colspan="3">{{ $sampleRequest->product_name }}</td>
+                                    <td>{{ $sampleRequest->product_name }}</td>
                                 </tr>
                             </table>
                         </div>

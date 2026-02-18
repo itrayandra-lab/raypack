@@ -239,7 +239,7 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'sj_info', name: 'sj_no' },
-            { data: 'customer_info', name: 'customer.nama_customer' },
+            { data: 'customer_info', name: 'customer.full_name' },
             { data: 'sender_info', name: 'sender.name' },
             { data: 'products_info', name: 'products_info', orderable: false, searchable: true },
             { data: 'items_summary', name: 'items_summary', orderable: false, searchable: false },

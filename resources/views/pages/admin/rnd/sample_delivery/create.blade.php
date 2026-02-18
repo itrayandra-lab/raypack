@@ -40,7 +40,7 @@
                                         <select class="form-control select2" id="customer_id" name="customer_id" required>
                                             <option value="">-- Pilih Customer --</option>
                                             @foreach($customers as $customer)
-                                                <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                                <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                                             @endforeach
                                         </select>
                                     </div>

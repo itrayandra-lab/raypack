@@ -13,6 +13,7 @@ class Customer extends Model
         'greeting',
         'code_cust',
         'address',
+        'phone',
         'sales_pic_id'
     ];
 
@@ -29,6 +30,11 @@ class Customer extends Model
     public function brands()
     {
         return $this->hasMany(Brand::class);
+    }
+
+    public function sampleRequests()
+    {
+        return $this->hasMany(SampleRequest::class);
     }
 
     public function getFullNameAttribute()

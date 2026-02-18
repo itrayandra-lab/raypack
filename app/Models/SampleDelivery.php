@@ -79,9 +79,8 @@ class SampleDelivery extends Model
     {
         $date = $deliveryDate ? Carbon::parse($deliveryDate) : Carbon::now();
         $currentYear = $date->year;
-        $dateFormat = $date->format('dmy'); // DDMMYY format
+        $dateFormat = $date->format('dmy');
         
-        // Get the highest sequential number for current year
         $lastSj = self::whereYear('created_at', $currentYear)
                      ->orderBy('sj_no', 'desc')
                      ->first();
@@ -93,7 +92,6 @@ class SampleDelivery extends Model
             $newNumber = 1;
         }
         
-        // Format: 087/SJ/030724 (sequential/SJ/DDMMYY)
         return str_pad($newNumber, 3, '0', STR_PAD_LEFT) . '/SJ/' . $dateFormat;
     }
 

@@ -40,7 +40,7 @@
                                         <select class="form-control select2" id="customer_id" name="customer_id" required>
                                             <option value="">-- Pilih Customer --</option>
                                             @foreach($customers as $customer)
-                                                <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                                <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                                             @endforeach
                                         </select>
                                         <small class="text-muted">Pilih customer akan otomatis mengisi nama penerima dan alamat pengiriman</small>
@@ -257,13 +257,22 @@ $(document).ready(function() {
                 },
                 success: function(response) {
                     // Auto-fill receiver name with customer name
-                    if (response.nama_customer && !$('#receiver_name').val()) {
-                        $('#receiver_name').val(response.nama_customer);
+                    if (response.full_name && !$('#receiver_name').val()) {
+                        $('#receiver_name').val(response.full_name);
                     }
                     
                     // Auto-fill delivery address with customer address
                     if (response.alamat_customer && !$('#delivery_address').val()) {
                         $('#delivery_address').val(response.alamat_customer);
+                    }
+                    
+                    // Auto-select sender (staff) based on customer's sales PIC
+                    if (response.sales_employee_id) {
+                        // Find if the sales_employee_id exists in sender dropdown
+                        var senderOption = $('#sender_id option[value="' + response.sales_employee_id + '"]');
+                        if (senderOption.length > 0) {
+                            $('#sender_id').val(response.sales_employee_id).trigger('change');
+                        }
                     }
                 },
                 error: function(xhr) {

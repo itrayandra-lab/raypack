@@ -21,7 +21,7 @@
                             <tr>
                                 <td><strong>Customer</strong></td>
                                 <td>:</td>
-                                <td>{{ $delivery->customer->nama_customer ?? '-' }}</td>
+                                <td>{{ $delivery->customer->full_name ?? '-' }}</td>
                             </tr>
                         </table>
                     </div>

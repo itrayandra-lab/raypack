@@ -61,6 +61,7 @@
                             <th>Brand</th>
                             <th>Nama Produk</th>
                             <th>Kategori</th>
+                            <th>Sales</th>
                             <th>Tanggal Disetujui</th>
                             <th>Status</th>
                             @can('create formulasi request')
@@ -101,13 +102,14 @@ $(document).ready(function() {
             { data: 'brand_name', name: 'brand_name' },
             { data: 'product_name', name: 'product_name' },
             { data: 'category_name', name: 'category_name' },
+            { data: 'sales_name', name: 'sales_name' },
             { data: 'approved_date', name: 'updated_at' },
             { data: 'status_badge', name: 'status' }
             @if(auth()->user()->can('create formulasi request'))
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endif
         ],
-        order: [[6, 'desc']] // Order by approved date desc
+        order: [[7, 'desc']] // Order by approved date desc
     });
     @endif
 });

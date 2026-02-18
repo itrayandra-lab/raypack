@@ -54,7 +54,7 @@
                                     <tr>
                                         <td width="40%"><strong>Customer</strong></td>
                                         <td width="5%">:</td>
-                                        <td>{{ $delivery->customer->nama_customer ?? '-' }}</td>
+                                        <td>{{ $delivery->customer->full_name ?? '-' }}</td>
                                     </tr>
                                     <tr>
                                         <td><strong>Alamat Pengiriman</strong></td>
@@ -151,6 +151,11 @@
                                         <td>:</td>
                                         <td>{{ $delivery->sender->division->nama_divisi ?? '-' }}</td>
                                     </tr>
+                                    <tr>
+                                        <td><strong>No. Telepon</strong></td>
+                                        <td>:</td>
+                                        <td>{{ $delivery->sender->phone ?? '-' }}</td>
+                                    </tr>
                                 </table>
                             </div>
                             
@@ -164,7 +169,12 @@
                                     <tr>
                                         <td><strong>Lokasi</strong></td>
                                         <td>:</td>
-                                        <td>{{ $delivery->customer->nama_customer ?? '-' }}</td>
+                                        <td>{{ $delivery->customer->full_name ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>No. Telepon</strong></td>
+                                        <td>:</td>
+                                        <td>{{ $delivery->customer->phone ?? '-' }}</td>
                                     </tr>
                                 </table>
                             </div>

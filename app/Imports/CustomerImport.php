@@ -26,7 +26,7 @@ class CustomerImport
             }
 
             $headers = array_shift($rows);
-            $expectedHeaders = ['Nama Customer', 'Kode Customer', 'Alamat', 'NIK Sales PIC'];
+            $expectedHeaders = ['Nama Customer', 'Kode Customer', 'Alamat', 'No. Telepon', 'NIK Sales PIC'];
             
             if (count(array_intersect($expectedHeaders, $headers)) < 4) {
                 throw new \Exception('Format header tidak sesuai. Pastikan menggunakan template yang benar.');
@@ -49,11 +49,13 @@ class CustomerImport
                     'nama_customer' => $data['Nama Customer'] ?? '',
                     'code_cust' => $data['Kode Customer'] ?? '',
                     'address' => $data['Alamat'] ?? '',
+                    'phone' => $data['No. Telepon'] ?? '',
                     'sales_nik' => $salesNik
                 ], [
                     'nama_customer' => 'required|string|max:255',
                     'code_cust' => 'required|string|max:255|unique:m_customer,code_cust',
                     'address' => 'required|string',
+                    'phone' => 'nullable|string|max:20',
                     'sales_nik' => 'required|string'
                 ]);
 
@@ -80,6 +82,7 @@ class CustomerImport
                         'nama_customer' => $data['Nama Customer'],
                         'code_cust' => strtoupper($data['Kode Customer']),
                         'address' => $data['Alamat'],
+                        'phone' => $data['No. Telepon'] ?? null,
                         'sales_pic_id' => $usersByNik[$salesNik]
                     ]);
                     $this->successCount++;

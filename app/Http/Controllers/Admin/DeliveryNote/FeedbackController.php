@@ -46,7 +46,7 @@ class FeedbackController extends Controller
                     $html = '<div style="line-height: 1.6;">';
                     $html .= '<strong class="text-primary">' . ($row->delivery->sj_no ?? '-') . '</strong><br>';
                     $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->delivery->delivery_date ? $row->delivery->delivery_date->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->delivery && $row->delivery->customer ? $row->delivery->customer->nama_customer : '-') . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->delivery && $row->delivery->customer ? $row->delivery->customer->full_name : '-') . '</small><br>';
                     $html .= '<small class="text-muted"><i class="fa fa-user"></i> ' . ($row->delivery && $row->delivery->sender ? $row->delivery->sender->name : '-') . '</small>';
                     $html .= '</div>';
                     $html .= '<span class="delivery-id" data-delivery-id="' . $row->delivery_id . '" style="display:none;"></span>';

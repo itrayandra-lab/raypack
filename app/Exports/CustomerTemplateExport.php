@@ -20,14 +20,14 @@ class CustomerTemplateExport
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Data Customer');
 
-        $headers = ['Nama Customer', 'Kode Customer', 'Alamat', 'NIK Sales PIC'];
+        $headers = ['Nama Customer', 'Kode Customer', 'Alamat', 'No. Telepon', 'NIK Sales PIC'];
         
         $sheet->fromArray($headers, null, 'A1');
 
         $sampleData = [
-            ['PT Contoh Client', 'CLI001', 'Jl. Sudirman No. 123, Jakarta Pusat', 'EMP001'],
-            ['CV Maju Jaya', 'CLI002', 'Jl. Gatot Subroto No. 456, Jakarta Selatan', 'EMP002'],
-            ['PT Global Solutions', 'CLI003', 'Jl. Thamrin No. 789, Jakarta Pusat', 'EMP001']
+            ['PT Contoh Client', 'CLI001', 'Jl. Sudirman No. 123, Jakarta Pusat', '021-1234567', 'EMP001'],
+            ['CV Maju Jaya', 'CLI002', 'Jl. Gatot Subroto No. 456, Jakarta Selatan', '08123456789', 'EMP002'],
+            ['PT Global Solutions', 'CLI003', 'Jl. Thamrin No. 789, Jakarta Pusat', '021-9876543', 'EMP001']
         ];
         
         $sheet->fromArray($sampleData, null, 'A2');
@@ -64,10 +64,10 @@ class CustomerTemplateExport
             ]
         ];
 
-        $sheet->getStyle('A1:D1')->applyFromArray($headerStyle);
-        $sheet->getStyle('A2:D4')->applyFromArray($sampleStyle);
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A2:E4')->applyFromArray($sampleStyle);
 
-        foreach (range('A', 'D') as $column) {
+        foreach (range('A', 'E') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
@@ -75,7 +75,7 @@ class CustomerTemplateExport
         $salesNiks = $users->pluck('employee.employee_id')->toArray();
         
         if (!empty($salesNiks)) {
-            $salesValidation = $sheet->getCell('D2')->getDataValidation();
+            $salesValidation = $sheet->getCell('E2')->getDataValidation();
             $salesValidation->setType(DataValidation::TYPE_LIST);
             $salesValidation->setErrorStyle(DataValidation::STYLE_STOP);
             $salesValidation->setAllowBlank(false);
@@ -89,7 +89,7 @@ class CustomerTemplateExport
             $salesValidation->setFormula1('"' . implode(',', $salesNiks) . '"');
 
             for ($row = 2; $row <= 1000; $row++) {
-                $sheet->getCell('D' . $row)->setDataValidation(clone $salesValidation);
+                $sheet->getCell('E' . $row)->setDataValidation(clone $salesValidation);
             }
         }
 
@@ -118,7 +118,8 @@ class CustomerTemplateExport
             ['1. Nama Customer: Wajib diisi, nama PT/CV atau perorangan'],
             ['2. Kode Customer: Wajib diisi, harus unik (contoh: CLI001)'],
             ['3. Alamat: Wajib diisi, alamat lengkap customer'],
-            ['4. NIK Sales PIC: Wajib diisi, pilih dari dropdown NIK karyawan'],
+            ['4. No. Telepon: Opsional, nomor telepon customer (contoh: 021-1234567 atau 08123456789)'],
+            ['5. NIK Sales PIC: Wajib diisi, pilih dari dropdown NIK karyawan'],
             [''],
             ['CATATAN PENTING:'],
             ['- Hapus data contoh sebelum mengisi data sebenarnya'],

@@ -159,7 +159,7 @@ class ProductApprovalController extends Controller
             abort(403);
         }
 
-        $approval = ProductApproval::with(['formula', 'manufacture'])->findOrFail($id);
+        $approval = ProductApproval::with(['formula.sampleRequest', 'manufacture'])->findOrFail($id);
         
         if ($approval->status === 'approved') {
             return redirect()->route('product-approvals.show', $id)
@@ -167,16 +167,9 @@ class ProductApprovalController extends Controller
         }
 
         $page = 'Edit Product Approval';
-        $formulas = Formula::whereIn('status', ['release', 'approved'])
-            ->where(function($query) use ($approval) {
-                $query->whereDoesntHave('productApproval')
-                      ->orWhere('id', $approval->formula_id);
-            })
-            ->orderBy('formula_no', 'desc')
-            ->get();
         $companies = Company::orderBy('nama')->get();
         
-        return view('pages.admin.rnd.product_approval.edit', compact('page', 'approval', 'formulas', 'companies'));
+        return view('pages.admin.rnd.product_approval.edit', compact('page', 'approval', 'companies'));
     }
 
     public function update(Request $request, $id)
@@ -451,5 +444,122 @@ class ProductApprovalController extends Controller
                 'message' => 'Error: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    // API endpoints for cascade selection
+    public function getCustomersWithApprovedSamples()
+    {
+        $currentFormulaId = request()->query('current_formula_id');
+        
+        $customers = \App\Models\Customer::whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
+            $query->where('status', 'release')
+                  ->whereHas('deliveryItems', function($q) {
+                      $q->where('status_item', 'received');
+                  })
+                  ->where(function($q) use ($currentFormulaId) {
+                      $q->whereDoesntHave('productApproval');
+                      if ($currentFormulaId) {
+                          $q->orWhere('id', $currentFormulaId);
+                      }
+                  });
+        })->with('salesPic')->get();
+
+        return response()->json([
+            'success' => true,
+            'customers' => $customers->map(function($customer) {
+                return [
+                    'id' => $customer->id,
+                    'full_name' => $customer->full_name
+                ];
+            })
+        ]);
+    }
+
+    public function getBrandsWithApprovedSamples($customerId)
+    {
+        $currentFormulaId = request()->query('current_formula_id');
+        
+        $brands = \App\Models\Brand::where('customer_id', $customerId)
+            ->whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
+                $query->where('status', 'release')
+                      ->whereHas('deliveryItems', function($q) {
+                          $q->where('status_item', 'received');
+                      })
+                      ->where(function($q) use ($currentFormulaId) {
+                          $q->whereDoesntHave('productApproval');
+                          if ($currentFormulaId) {
+                              $q->orWhere('id', $currentFormulaId);
+                          }
+                      });
+            })->get();
+
+        return response()->json([
+            'success' => true,
+            'brands' => $brands->map(function($brand) {
+                return [
+                    'id' => $brand->id,
+                    'brand_name' => $brand->brand_name
+                ];
+            })
+        ]);
+    }
+
+    public function getSampleRequestsWithReceivedFormulas($brandId)
+    {
+        $currentFormulaId = request()->query('current_formula_id');
+        
+        $sampleRequests = \App\Models\SampleRequest::where('brand_id', $brandId)
+            ->whereHas('formulas', function($query) use ($currentFormulaId) {
+                $query->where('status', 'release')
+                      ->whereHas('deliveryItems', function($q) {
+                          $q->where('status_item', 'received');
+                      })
+                      ->where(function($q) use ($currentFormulaId) {
+                          $q->whereDoesntHave('productApproval');
+                          if ($currentFormulaId) {
+                              $q->orWhere('id', $currentFormulaId);
+                          }
+                      });
+            })->get();
+
+        return response()->json([
+            'success' => true,
+            'sampleRequests' => $sampleRequests->map(function($sr) {
+                return [
+                    'id' => $sr->id,
+                    'no_request' => $sr->no_request,
+                    'product_name' => $sr->product_name
+                ];
+            })
+        ]);
+    }
+
+    public function getFormulasReceived($sampleRequestId)
+    {
+        $currentFormulaId = request()->query('current_formula_id');
+        
+        $formulas = Formula::where('sample_request_id', $sampleRequestId)
+            ->where('status', 'release')
+            ->whereHas('deliveryItems', function($q) {
+                $q->where('status_item', 'received');
+            })
+            ->where(function($query) use ($currentFormulaId) {
+                $query->whereDoesntHave('productApproval');
+                if ($currentFormulaId) {
+                    $query->orWhere('id', $currentFormulaId);
+                }
+            })
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'formulas' => $formulas->map(function($formula) {
+                return [
+                    'id' => $formula->id,
+                    'formula_no' => $formula->formula_no,
+                    'product_name' => $formula->product_name
+                ];
+            })
+        ]);
     }
 }

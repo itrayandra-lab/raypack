@@ -38,7 +38,7 @@ class MonitorController extends Controller
                     ';
                 })
                 ->addColumn('customer_info', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
+                    return $row->customer ? $row->customer->full_name : '-';
                 })
                 ->addColumn('sender_info', function($row) {
                     $senderInfo = $row->sender ? $row->sender->name : '-';
@@ -86,7 +86,8 @@ class MonitorController extends Controller
                 })
                 ->filterColumn('customer_info', function($query, $keyword) {
                     $query->whereHas('customer', function($q) use ($keyword) {
-                        $q->where('nama_customer', 'like', "%{$keyword}%");
+                        $q->where('nama_customer', 'like', "%{$keyword}%")
+                          ->orWhere('greeting', 'like', "%{$keyword}%");
                     });
                 })
                 ->filterColumn('sender_info', function($query, $keyword) {

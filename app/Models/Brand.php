@@ -19,4 +19,9 @@ class Brand extends Model
     {
         return $this->belongsTo(Customer::class);
     }
+
+    public function sampleRequests()
+    {
+        return $this->hasMany(SampleRequest::class);
+    }
 }

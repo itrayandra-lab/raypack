@@ -149,10 +149,9 @@
                         <tr>
                             <th>No</th>
                             <th>No. Request</th>
-                            <th>Customer</th>
-                            <th>Brand</th>
-                            <th>Nama Produk</th>
+                            <th>Customer / Brand / Produk</th>
                             <th>Kategori</th>
+                            <th>Sales</th>
                             <th>Dibuat Oleh</th>
                             <th>Target Price</th>
                             <th>Status</th>
@@ -271,10 +270,9 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'no_request', name: 'no_request' },
-            { data: 'customer_name', name: 'customer_name' },
-            { data: 'brand_name', name: 'brand_name' },
-            { data: 'product_name', name: 'product_name' },
+            { data: 'product_info', name: 'product_info', orderable: false },
             { data: 'category_name', name: 'category_name' },
+            { data: 'sales_name', name: 'sales_name' },
             { data: 'creator_info', name: 'creator_info', orderable: false },
             { data: 'target_price_display', name: 'target_price' },
             { data: 'status_badge', name: 'status' },

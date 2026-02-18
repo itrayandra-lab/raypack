@@ -65,7 +65,7 @@
                                     <tr>
                                         <td width="40%"><strong>Customer</strong></td>
                                         <td width="5%">:</td>
-                                        <td>{{ $delivery->customer->nama_customer ?? '-' }}</td>
+                                        <td>{{ $delivery->customer->full_name ?? '-' }}</td>
                                     </tr>
                                     <tr>
                                         <td><strong>Alamat Pengiriman</strong></td>
@@ -253,7 +253,7 @@
                                     <tr>
                                         <td><strong>Lokasi Penerima</strong></td>
                                         <td>:</td>
-                                        <td>{{ $delivery->customer->nama_customer ?? '-' }}</td>
+                                        <td>{{ $delivery->customer->full_name ?? '-' }}</td>
                                     </tr>
                                 </table>
                             </div>

@@ -34,7 +34,7 @@
                                                 <option value="{{ $formula->id }}" 
                                                         data-formula-no="{{ $formula->formula_no }}"
                                                         data-product-name="{{ $formula->product_name }}"
-                                                        data-customer="{{ $formula->customer ? $formula->customer->nama_customer : '' }}"
+                                                        data-customer="{{ $formula->customer ? $formula->customer->full_name : '' }}"
                                                         data-trial-no="{{ $formula->trial_no }}">
                                                     {{ $formula->formula_no }} - {{ $formula->product_name }}
                                                 </option>

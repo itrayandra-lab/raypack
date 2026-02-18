@@ -87,6 +87,7 @@
                             <th>{{ __('page.th_no') }}</th>
                             <th>{{ __('page.th_customer_name') }}</th>
                             <th>{{ __('page.th_code') }}</th>
+                            <th>No. Telepon</th>
                             <th>{{ __('page.th_address') }}</th>
                             <th>{{ __('page.th_sales_pic') }}</th>
                             @canany(['edit customers', 'delete customers'])
@@ -143,23 +144,28 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
-                                <select class="form-control" id="sales_pic_id" name="sales_pic_id" required>
-                                    <option value="">{{ __('page.choose_sales') }}</option>
-                                    @foreach($users as $user)
-                                        <option value="{{ $user->id }}">
-                                            {{ $user->name }}
-                                            @if($user->employee && $user->employee->company)
-                                                - {{ $user->employee->company->name }}
-                                            @endif
-                                            @if($user->employee && $user->employee->division)
-                                                ({{ $user->employee->division->division_name }})
-                                            @endif
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <label>No. Telepon</label>
+                                <input type="text" class="form-control" id="phone" name="phone" placeholder="Contoh: 021-1234567 atau 08123456789">
                             </div>
                         </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
+                        <select class="form-control" id="sales_pic_id" name="sales_pic_id" required>
+                            <option value="">{{ __('page.choose_sales') }}</option>
+                            @foreach($users as $user)
+                                <option value="{{ $user->id }}">
+                                    {{ $user->name }}
+                                    @if($user->employee && $user->employee->company)
+                                        - {{ $user->employee->company->name }}
+                                    @endif
+                                    @if($user->employee && $user->employee->division)
+                                        ({{ $user->employee->division->division_name }})
+                                    @endif
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
                     
                     <div class="form-group">
@@ -260,6 +266,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'full_name', name: 'full_name' },
             { data: 'code_cust', name: 'code_cust' },
+            { data: 'phone', name: 'phone' },
             { data: 'address', name: 'address' },
             { data: 'sales_pic_name', name: 'sales_pic_name' }
             @canany(['edit customers', 'delete customers'])
@@ -354,6 +361,7 @@ $(document).ready(function() {
         const nama_customer = $(this).data('nama_customer');
         const code_cust = $(this).data('code_cust');
         const address = $(this).data('address');
+        const phone = $(this).data('phone');
         const sales_pic_id = $(this).data('sales_pic_id');
         const greeting = $(this).data('greeting');
         
@@ -361,6 +369,7 @@ $(document).ready(function() {
         $('#nama_customer').val(nama_customer);
         $('#code_cust').val(code_cust);
         $('#address').val(address);
+        $('#phone').val(phone);
         $('#sales_pic_id').val(sales_pic_id);
         $('#greeting').val(greeting);
         $('#method').val('PUT');

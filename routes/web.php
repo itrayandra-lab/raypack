@@ -329,6 +329,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         Route::get('api/formula/{formula}/specification', [ProductApprovalController::class, 'getFormulaSpecification']);
         Route::get('api/sample-request/{sampleRequest}/formulas', [ProductApprovalController::class, 'getFormulasBySampleRequest']);
+        Route::get('api/customers-with-approved-samples', [ProductApprovalController::class, 'getCustomersWithApprovedSamples']);
+        Route::get('api/customer/{customer}/brands-with-approved-samples', [ProductApprovalController::class, 'getBrandsWithApprovedSamples']);
+        Route::get('api/brand/{brand}/sample-requests-with-received-formulas', [ProductApprovalController::class, 'getSampleRequestsWithReceivedFormulas']);
+        Route::get('api/sample-request/{sampleRequest}/formulas-received', [ProductApprovalController::class, 'getFormulasReceived']);
 
         # Delivery Note System
         Route::prefix('delivery-note')->name('delivery-note.')->group(function () {

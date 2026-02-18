@@ -46,7 +46,7 @@
                                             <option value="">-- Pilih Customer --</option>
                                             @foreach($customers as $customer)
                                                 <option value="{{ $customer->id }}" {{ $delivery->customer_id == $customer->id ? 'selected' : '' }}>
-                                                    {{ $customer->nama_customer }}
+                                                    {{ $customer->full_name }}
                                                 </option>
                                             @endforeach
                                         </select>

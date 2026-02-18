@@ -58,7 +58,7 @@ class SampleRequestController extends Controller
                             </a>';
                 })
                 ->addColumn('customer_name', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
+                    return $row->customer ? $row->customer->full_name : '-';
                 })
                 ->addColumn('brand_name', function($row) {
                     return $row->brand ? $row->brand->brand_name : '-';
@@ -66,8 +66,8 @@ class SampleRequestController extends Controller
                 ->addColumn('category_name', function($row) {
                     return $row->category ? $row->category->category_name : '-';
                 })
-                ->addColumn('creator_name', function($row) {
-                    return $row->creator ? $row->creator->name : '-';
+                ->addColumn('sales_name', function($row) {
+                    return $row->customer && $row->customer->salesPic ? $row->customer->salesPic->name : '-';
                 })
                 ->addColumn('creator_division', function($row) {
                     return $row->creator && $row->creator->employee && $row->creator->employee->division 
@@ -183,7 +183,7 @@ class SampleRequestController extends Controller
         $brands = Brand::all();
         $categories = ProductCategory::all();
         $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
         $uoms = Uom::all();
         $materials = \App\Models\Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');

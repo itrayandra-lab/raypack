@@ -34,7 +34,7 @@ class SampleDeliveryController extends Controller
                     ';
                 })
                 ->addColumn('customer_info', function($row) {
-                    return $row->customer ? $row->customer->nama_customer : '-';
+                    return $row->customer ? $row->customer->full_name : '-';
                 })
                 ->addColumn('sender_info', function($row) {
                     return $row->sender ? $row->sender->name : '-';

@@ -75,6 +75,7 @@ class CustomerController extends Controller
                                 data-nama_customer="'.$row->nama_customer.'" 
                                 data-code_cust="'.$row->code_cust.'" 
                                 data-address="'.$row->address.'" 
+                                data-phone="'.$row->phone.'"
                                 data-sales_pic_id="'.$row->sales_pic_id.'"
                                 data-greeting="'.$row->greeting.'">
                                 <i class="fa fa-edit"></i>
@@ -137,6 +138,7 @@ class CustomerController extends Controller
             'greeting' => 'nullable|string|max:20',
             'code_cust' => 'required|string|max:255|unique:m_customer,code_cust',
             'address' => 'required|string',
+            'phone' => 'nullable|string|max:20',
             'sales_pic_id' => 'required|exists:users,id'
         ]);
 
@@ -156,6 +158,7 @@ class CustomerController extends Controller
             'greeting' => 'nullable|string|max:20',
             'code_cust' => 'required|string|max:255|unique:m_customer,code_cust,' . $customer->id,
             'address' => 'required|string',
+            'phone' => 'nullable|string|max:20',
             'sales_pic_id' => 'required|exists:users,id'
         ]);
 

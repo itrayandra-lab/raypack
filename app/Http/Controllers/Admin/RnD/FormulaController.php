@@ -55,7 +55,7 @@ class FormulaController extends Controller
 
         if ($request->ajax()) {
             $query = Formula::with([
-                'sampleRequest', 'customer', 'formulator', 'operator', 'creator'
+                'sampleRequest.brand', 'customer', 'formulator', 'operator', 'creator'
             ])->whereIn('status', $allowedStatuses)->orderBy('created_at', 'desc');
 
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
@@ -73,8 +73,10 @@ class FormulaController extends Controller
                 return $row->sampleRequest ? $row->sampleRequest->no_request : '-';
             })
                 ->addColumn('product_info', function ($row) {
-                $customer = $row->customer ? $row->customer->nama_customer : '-';
-                return '<strong>' . $row->product_name . '</strong><br><small class="text-muted">' . $customer . '</small>';
+                $customer = $row->customer ? $row->customer->full_name : '-';
+                $brand = ($row->sampleRequest && $row->sampleRequest->brand) ? $row->sampleRequest->brand->brand_name : '';
+                $brandLine = $brand ? '<small class="text-muted">' . $brand . '</small><br>' : '';
+                return '<strong>' . $row->product_name . '</strong><br>' . $brandLine . '<small class="text-muted">' . $customer . '</small>';
             })
                 ->addColumn('team_specs_info', function ($row) {
                 $formulator = $row->formulator ? $row->formulator->name : '-';
@@ -245,13 +247,16 @@ class FormulaController extends Controller
             return DataTables::of($requests)
                 ->addIndexColumn()
                 ->addColumn('customer_name', function ($row) {
-                return $row->customer ? $row->customer->nama_customer : '-';
+                return $row->customer ? $row->customer->full_name : '-';
             })
                 ->addColumn('brand_name', function ($row) {
                 return $row->brand ? $row->brand->brand_name : '-';
             })
                 ->addColumn('category_name', function ($row) {
                 return $row->category ? $row->category->category_name : '-';
+            })
+                ->addColumn('sales_name', function ($row) {
+                return $row->customer && $row->customer->salesPic ? $row->customer->salesPic->name : '-';
             })
                 ->addColumn('approved_date', function ($row) {
                 return $row->updated_at ? $row->updated_at->format('d/m/Y H:i') : '-';
@@ -747,10 +752,9 @@ class FormulaController extends Controller
         Fpdf::SetAutoPageBreak(true, 10);
 
         $fullWidth = 190;
-        $primaryBlue = [17, 85, 204]; // #1155cc
+        $primaryBlue = [17, 85, 204]; 
         $lightBlue = [238, 243, 252];
 
-        // --- HELPER: NbLines (Calculate lines needed for a width using GetStringWidth) ---
         $getNbLines = function ($w, $txt) {
             if ($w <= 0)
                 return 1;
@@ -770,7 +774,7 @@ class FormulaController extends Controller
                         $lineText = $testLine;
                     }
                 }
-                $lines++; // Add the last line of the paragraph
+                $lines++; 
             }
             return max(1, $lines);
         };
@@ -858,7 +862,7 @@ class FormulaController extends Controller
         $netto = rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit;
 
         $drawInfoRow('No Formulasi', $formula->formula_no, 'Tanggal Develop', $devDate);
-        $drawInfoRow('Customer', $formula->customer->nama_customer ?? '-', 'Kemasan', $packagingName);
+        $drawInfoRow('Customer', $formula->customer->full_name ?? '-', 'Kemasan', $packagingName);
         $drawInfoRow('Produk', $formula->product_name, 'Analyst', $formula->operator->name ?? '-');
         $drawInfoRow('Netto', $netto, 'Sales / Mkt', $salesName);
 

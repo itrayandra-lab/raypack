@@ -514,7 +514,7 @@ class DeliveryNoteController extends Controller
         Fpdf::Cell($colWidthInfo, 6, 'Kepada Yth:', 0, 1, 'L');
         
         Fpdf::SetFont('Arial', '', 10);
-        $customerName = $delivery->customer->nama_customer ?? 'N/A';
+        $customerName = $delivery?->customer?->greeting . ' ' . $delivery->customer->nama_customer ?? 'N/A';
         Fpdf::Cell($colWidthInfo, 6, $customerName, 0, 1, 'L');
         
         if ($delivery->delivery_address) {
@@ -523,7 +523,7 @@ class DeliveryNoteController extends Controller
         
         Fpdf::SetFont('Arial', '', 10);
         Fpdf::SetX(10);
-        Fpdf::Cell($colWidthInfo, 6, 'Telp: -', 0, 1, 'L');
+        Fpdf::Cell($colWidthInfo, 6, 'Telp: '. $delivery?->customer?->phone, 0, 1, 'L');
         
         $endYKiri = Fpdf::GetY();
         
@@ -552,7 +552,7 @@ class DeliveryNoteController extends Controller
         Fpdf::SetFont('Arial', 'B', 10);
         Fpdf::Cell(35, 6, 'Penerima (di Lokasi)', 0, 0, 'L');
         Fpdf::SetFont('Arial', '', 10);
-        $receiverName = $delivery->receiver_name ?: '-';
+        $receiverName =  $delivery?->customer?->greeting . ' ' . $delivery->receiver_name ?: '-';
         Fpdf::Cell(0, 6, ': ' . $receiverName, 0, 1, 'L');
         
         $endYKanan = Fpdf::GetY();
@@ -672,8 +672,12 @@ class DeliveryNoteController extends Controller
         Fpdf::Cell(25, 5, 'Pengirim', 0, 0, 'L');
         Fpdf::Cell($boxWidth - 25, 5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
         
+        $receiver =  $receiverName  . ' (' . $delivery?->customer?->phone . ')';
         Fpdf::Cell(25, 5, 'Penerima', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $receiverName, 0, 1, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $receiver, 0, 1, 'L');
+
+        Fpdf::Cell(25, 5, 'Alamat', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery?->customer?->address, 0, 1, 'L');
         
         Fpdf::SetY(195);
         Fpdf::SetFont('Arial', 'I', 7);

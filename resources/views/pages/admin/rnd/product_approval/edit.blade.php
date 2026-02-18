@@ -61,24 +61,23 @@
                                 <div class="section-title">Produk Informasi</div>
 
                                 <div class="form-group">
+                                    <label>Customer <span class="text-danger">*</span></label>
+                                    <select name="customer_id" id="customer_id" class="form-control" required>
+                                        <option value="">Loading...</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Brand <span class="text-danger">*</span></label>
+                                    <select name="brand_id" id="brand_id" class="form-control" required disabled>
+                                        <option value="">Pilih Customer terlebih dahulu</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
                                     <label>No. Permintaan Sampel <span class="text-danger">*</span></label>
-                                    <select name="sample_request_id" id="sample_request_id" class="form-control" required>
-                                        <option value="">Pilih Sample Request</option>
-                                        @php
-                                            $currentSampleRequestId = $approval->formula->sample_request_id ?? null;
-                                            $sampleRequests = \App\Models\SampleRequest::whereHas('formulas', function($query) use ($approval) {
-                                                $query->whereIn('status', ['release', 'approved'])
-                                                      ->where(function($q) use ($approval) {
-                                                          $q->whereDoesntHave('productApproval')
-                                                            ->orWhere('id', $approval->formula_id);
-                                                      });
-                                            })->orderBy('no_request', 'desc')->get();
-                                        @endphp
-                                        @foreach($sampleRequests as $sr)
-                                            <option value="{{ $sr->id }}" {{ $currentSampleRequestId == $sr->id ? 'selected' : '' }}>
-                                                {{ $sr->no_request }}
-                                            </option>
-                                        @endforeach
+                                    <select name="sample_request_id" id="sample_request_id" class="form-control" required disabled>
+                                        <option value="">Pilih Brand terlebih dahulu</option>
                                     </select>
                                     @error('sample_request_id')
                                         <span class="text-danger">{{ $message }}</span>
@@ -87,15 +86,8 @@
 
                                 <div class="form-group">
                                     <label>No. Formulasi <span class="text-danger">*</span></label>
-                                    <select name="formula_id" id="formula_id" class="form-control" required>
-                                        <option value="">Pilih Formula</option>
-                                        @foreach($formulas as $formula)
-                                            <option value="{{ $formula->id }}" 
-                                                    data-product="{{ $formula->product_name }}"
-                                                    {{ old('formula_id', $approval->formula_id) == $formula->id ? 'selected' : '' }}>
-                                                {{ $formula->formula_no }} - {{ $formula->product_name }}
-                                            </option>
-                                        @endforeach
+                                    <select name="formula_id" id="formula_id" class="form-control" required disabled>
+                                        <option value="">Pilih Sample Request terlebih dahulu</option>
                                     </select>
                                     @error('formula_id')
                                         <span class="text-danger">{{ $message }}</span>
@@ -237,61 +229,81 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    $('#sample_request_id').select2({
-        placeholder: 'Pilih Sample Request',
+    // Initialize Select2
+    $('#customer_id, #brand_id, #sample_request_id, #formula_id, #manufacture_id').select2({
+        placeholder: function() {
+            return $(this).data('placeholder') || 'Pilih...';
+        },
         allowClear: true,
         width: '100%'
     });
 
-    $('#formula_id').select2({
-        placeholder: 'Pilih Formula',
-        allowClear: true,
-        width: '100%'
+    // Store initial values
+    const initialData = {
+        customerId: {{ $approval->formula->customer_id ?? 'null' }},
+        brandId: {{ $approval->formula->sampleRequest->brand_id ?? 'null' }},
+        sampleRequestId: {{ $approval->formula->sample_request_id ?? 'null' }},
+        formulaId: {{ $approval->formula_id }}
+    };
+
+    // Load customers on page load
+    loadCustomers();
+
+    // Customer change event
+    $('#customer_id').on('change', function() {
+        const customerId = $(this).val();
+        
+        $('#brand_id').prop('disabled', true).html('<option value="">Loading...</option>');
+        $('#sample_request_id').prop('disabled', true).html('<option value="">Pilih Brand terlebih dahulu</option>');
+        $('#formula_id').prop('disabled', true).html('<option value="">Pilih Sample Request terlebih dahulu</option>');
+        clearFormulaData();
+        
+        if (customerId) {
+            loadBrands(customerId);
+        } else {
+            $('#brand_id').html('<option value="">Pilih Customer terlebih dahulu</option>');
+        }
     });
 
-    $('#manufacture_id').select2({
-        placeholder: 'Pilih Manufacture',
-        allowClear: true,
-        width: '100%'
+    // Brand change event
+    $('#brand_id').on('change', function() {
+        const brandId = $(this).val();
+        
+        $('#sample_request_id').prop('disabled', true).html('<option value="">Loading...</option>');
+        $('#formula_id').prop('disabled', true).html('<option value="">Pilih Sample Request terlebih dahulu</option>');
+        clearFormulaData();
+        
+        if (brandId) {
+            loadSampleRequests(brandId);
+        } else {
+            $('#sample_request_id').html('<option value="">Pilih Brand terlebih dahulu</option>');
+        }
     });
 
+    // Sample Request change event
     $('#sample_request_id').on('change', function() {
         const sampleRequestId = $(this).val();
+        const selectedOption = $(this).find('option:selected');
+        const productName = selectedOption.data('product') || '';
         
         $('#formula_id').prop('disabled', true).html('<option value="">Loading...</option>');
         clearFormulaData();
         
+        if (productName) {
+            $('#product_name_display').text(productName);
+            $('#product_notif_name_display').text(productName);
+        }
+        
         if (sampleRequestId) {
-            $.ajax({
-                url: '/portal/api/sample-request/' + sampleRequestId + '/formulas',
-                method: 'GET',
-                success: function(response) {
-                    if (response.success && response.formulas.length > 0) {
-                        let options = '<option value="">Pilih Formula</option>';
-                        response.formulas.forEach(function(formula) {
-                            options += '<option value="' + formula.id + '" data-product="' + (formula.product_name || '') + '">' + formula.formula_no + ' - ' + (formula.product_name || '') + '</option>';
-                        });
-                        $('#formula_id').html(options).prop('disabled', false);
-                    } else {
-                        $('#formula_id').html('<option value="">Tidak ada formula tersedia</option>');
-                    }
-                },
-                error: function() {
-                    $('#formula_id').html('<option value="">Error loading formulas</option>');
-                }
-            });
+            loadFormulas(sampleRequestId);
         } else {
             $('#formula_id').html('<option value="">Pilih Sample Request terlebih dahulu</option>');
         }
     });
 
+    // Formula change event
     $('#formula_id').on('change', function() {
         const formulaId = $(this).val();
-        const selectedOption = $(this).find('option:selected');
-        const productName = selectedOption.data('product') || '';
-        
-        $('#product_name_display').text(productName || '-');
-        $('#product_notif_name_display').text(productName || '-');
         
         if (formulaId) {
             loadFormulaSpecification(formulaId);
@@ -299,6 +311,114 @@ $(document).ready(function() {
             clearSpecification();
         }
     });
+
+    function loadCustomers() {
+        $.ajax({
+            url: '/portal/api/customers-with-approved-samples?current_formula_id=' + initialData.formulaId,
+            method: 'GET',
+            success: function(response) {
+                if (response.success && response.customers.length > 0) {
+                    let options = '<option value="">Pilih Customer</option>';
+                    response.customers.forEach(function(customer) {
+                        const selected = customer.id == initialData.customerId ? 'selected' : '';
+                        options += '<option value="' + customer.id + '" ' + selected + '>' + customer.full_name + '</option>';
+                    });
+                    $('#customer_id').html(options);
+                    
+                    // Auto-load brands if customer is selected
+                    if (initialData.customerId) {
+                        loadBrands(initialData.customerId);
+                    }
+                } else {
+                    $('#customer_id').html('<option value="">Tidak ada customer tersedia</option>');
+                }
+            },
+            error: function() {
+                $('#customer_id').html('<option value="">Error loading customers</option>');
+            }
+        });
+    }
+
+    function loadBrands(customerId) {
+        $.ajax({
+            url: '/portal/api/customer/' + customerId + '/brands-with-approved-samples?current_formula_id=' + initialData.formulaId,
+            method: 'GET',
+            success: function(response) {
+                if (response.success && response.brands.length > 0) {
+                    let options = '<option value="">Pilih Brand</option>';
+                    response.brands.forEach(function(brand) {
+                        const selected = brand.id == initialData.brandId ? 'selected' : '';
+                        options += '<option value="' + brand.id + '" ' + selected + '>' + brand.brand_name + '</option>';
+                    });
+                    $('#brand_id').html(options).prop('disabled', false);
+                    
+                    // Auto-load sample requests if brand is selected
+                    if (initialData.brandId) {
+                        loadSampleRequests(initialData.brandId);
+                    }
+                } else {
+                    $('#brand_id').html('<option value="">Tidak ada brand tersedia</option>').prop('disabled', true);
+                }
+            },
+            error: function() {
+                $('#brand_id').html('<option value="">Error loading brands</option>').prop('disabled', true);
+            }
+        });
+    }
+
+    function loadSampleRequests(brandId) {
+        $.ajax({
+            url: '/portal/api/brand/' + brandId + '/sample-requests-with-received-formulas?current_formula_id=' + initialData.formulaId,
+            method: 'GET',
+            success: function(response) {
+                if (response.success && response.sampleRequests.length > 0) {
+                    let options = '<option value="">Pilih Sample Request</option>';
+                    response.sampleRequests.forEach(function(sr) {
+                        const selected = sr.id == initialData.sampleRequestId ? 'selected' : '';
+                        options += '<option value="' + sr.id + '" data-product="' + (sr.product_name || '') + '" ' + selected + '>' + sr.no_request + ' - ' + (sr.product_name || '') + '</option>';
+                    });
+                    $('#sample_request_id').html(options).prop('disabled', false);
+                    
+                    // Auto-load formulas if sample request is selected
+                    if (initialData.sampleRequestId) {
+                        loadFormulas(initialData.sampleRequestId);
+                    }
+                } else {
+                    $('#sample_request_id').html('<option value="">Tidak ada sample request tersedia</option>').prop('disabled', true);
+                }
+            },
+            error: function() {
+                $('#sample_request_id').html('<option value="">Error loading sample requests</option>').prop('disabled', true);
+            }
+        });
+    }
+
+    function loadFormulas(sampleRequestId) {
+        $.ajax({
+            url: '/portal/api/sample-request/' + sampleRequestId + '/formulas-received?current_formula_id=' + initialData.formulaId,
+            method: 'GET',
+            success: function(response) {
+                if (response.success && response.formulas.length > 0) {
+                    let options = '<option value="">Pilih Formula</option>';
+                    response.formulas.forEach(function(formula) {
+                        const selected = formula.id == initialData.formulaId ? 'selected' : '';
+                        options += '<option value="' + formula.id + '" data-product="' + (formula.product_name || '') + '" ' + selected + '>' + formula.formula_no + '</option>';
+                    });
+                    $('#formula_id').html(options).prop('disabled', false);
+                    
+                    // Auto-load specification if formula is selected
+                    if (initialData.formulaId) {
+                        loadFormulaSpecification(initialData.formulaId);
+                    }
+                } else {
+                    $('#formula_id').html('<option value="">Tidak ada formula tersedia</option>').prop('disabled', true);
+                }
+            },
+            error: function() {
+                $('#formula_id').html('<option value="">Error loading formulas</option>').prop('disabled', true);
+            }
+        });
+    }
 
     function loadFormulaSpecification(formulaId) {
         $.ajax({

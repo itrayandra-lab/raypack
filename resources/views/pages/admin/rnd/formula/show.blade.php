@@ -97,7 +97,11 @@
                             </tr>
                             <tr>
                                 <td><strong>Customer</strong></td>
-                                <td>{{ $formula->customer->nama_customer ?? '-' }}</td>
+                                <td>{{ $formula->customer->full_name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Sales</strong></td>
+                                <td>{{ $formula->customer->salesPic->name ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Nama Produk</strong></td>
@@ -148,7 +152,7 @@
                     <div class="col-md-4">
                         <div class="form-group">
                             <label><strong>Sales (Marketing):</strong></label>
-                            <p>{{ $formula->sales->company->nama ?? ($formula->sales->name ?? '-') }}</p>
+                            <p>{{ $formula->sales->nama ?? '-' }}</p>
                         </div>
                     </div>
                     <div class="col-md-4">

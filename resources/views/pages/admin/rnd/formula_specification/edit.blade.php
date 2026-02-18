@@ -71,9 +71,10 @@
                             <div class="form-group">
                                 <label for="formula_id">Formula <span class="text-danger">*</span></label>
                                 <select class="form-control" id="formula_id" name="formula_id" required>
+                                    <option value="">-- Pilih Formula --</option>
                                     @foreach($formulas as $formula)
                                     <option value="{{ $formula->id }}" {{ old('formula_id', $specification->formula_id) == $formula->id ? 'selected' : '' }}>
-                                        {{ $formula->formula_no }} - {{ $formula->product_name }} ({{ $formula->customer ? $formula->customer->nama_customer : '-' }})
+                                        {{ $formula->formula_no }} - {{ $formula->product_name }} ({{ $formula->customer ? $formula->customer->full_name : '-' }})
                                     </option>
                                     @endforeach
                                 </select>
@@ -296,33 +297,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    $('#formula_id').select2({
-        width: '100%',
-        allowClear: true,
-        placeholder: '-- Pilih No Formulasi --',
-        minimumInputLength: 0,
-        ajax: {
-            url: '{{ route("formula-specifications.search-formulas") }}',
-            dataType: 'json',
-            delay: 250,
-            data: function (params) {
-                return {
-                    q: params.term || ''
-                };
-            },
-            processResults: function (data) {
-                return {
-                    results: data.results
-                };
-            },
-            cache: true
-        }
-    }).on('select2:open', function() {
-        if (!$('#formula_id').val()) {
-            $(this).data('select2').trigger('query', { term: '' });
-        }
-    });
-
+    // Select2 only for packaging and operator, NOT for formula
     $('.select2').select2({
         placeholder: "-- Pilih Kemasan --",
         allowClear: true,

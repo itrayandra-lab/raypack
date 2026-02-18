@@ -340,8 +340,14 @@ class FormulaSpecificationController extends Controller
     {
         abort_unless(auth()->user()->can('edit formula specifications'), 403);
 
-        $specification = FormulaSpecification::with(['formula.customer'])->findOrFail($id);
-        $formulas = collect([$specification->formula]);
+        $specification = FormulaSpecification::with(['formula.customer', 'formula.formulator', 'formula.operator'])->findOrFail($id);
+        
+        // Load all released formulas for dropdown
+        $formulas = Formula::with(['customer'])
+            ->where('status', 'release')
+            ->orderBy('formula_no', 'desc')
+            ->get();
+            
         $statusOptions = FormulaSpecification::getStatusOptions();
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
         $formTypes = form_types();
@@ -479,10 +485,10 @@ class FormulaSpecificationController extends Controller
             ->get();
 
         $results = $formulas->map(function ($formula) {
-            $customerName = $formula->customer ? $formula->customer->nama_customer : '-';
+            $customerName = $formula->customer ? $formula->customer->full_name : '-';
             return [
             'id' => $formula->id,
-            'text' => $formula->formula_no . ' (' . $customerName . ' - ' . $formula->product_name . ')'
+            'text' => $formula->formula_no . ' - ' . $formula->product_name . ' (' . $customerName . ')'
             ];
         });
 
