@@ -17,7 +17,7 @@
                 <h3 class="panel-title">{{ __('page.sample_title_edit') }} - {{ $sampleRequest->no_request }}</h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('marketing.sample-requests.update', $sampleRequest->id) }}" method="POST">
+                <form action="{{ route('marketing.sample-requests.update', $sampleRequest->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     
@@ -352,6 +352,64 @@
                                 <label>{{ __('page.sample_label_rd_note') }}</label>
                                 <textarea name="note_marketing" class="form-control" rows="3">{{ $sampleRequest->note_marketing }}</textarea>
                                 <small class="text-muted">{{ __('page.sample_placeholder_rd_note') }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Color Reference File -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <h4 class="text-primary"><i class="fa fa-file-image-o"></i> Color Reference</h4>
+                            <hr>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Color Reference File</label>
+                                
+                                @if($sampleRequest->color_reference_file)
+                                    <div style="background: #f9f9f9; border: 1px solid #ddd; padding: 15px; border-radius: 4px; margin-bottom: 10px;">
+                                        <strong>Current File:</strong>
+                                        @php
+                                            $fileExtension = strtolower(pathinfo($sampleRequest->color_reference_file, PATHINFO_EXTENSION));
+                                            $isImage = in_array($fileExtension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                        @endphp
+                                        
+                                        @if($isImage)
+                                            <div class="text-center" style="margin-top: 10px;">
+                                                <img src="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                                     alt="Color Reference" 
+                                                     class="img-responsive" 
+                                                     style="max-width: 300px; max-height: 300px; border: 1px solid #ddd; border-radius: 4px;">
+                                            </div>
+                                        @else
+                                            <div class="text-center" style="margin-top: 10px;">
+                                                <i class="fa fa-file-pdf-o fa-3x text-danger"></i>
+                                                <p style="margin-top: 5px;">
+                                                    <strong>{{ basename($sampleRequest->color_reference_file) }}</strong>
+                                                </p>
+                                            </div>
+                                        @endif
+                                        
+                                        <div class="text-center" style="margin-top: 10px;">
+                                            <a href="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                               target="_blank" 
+                                               class="btn btn-sm btn-info">
+                                                <i class="fa fa-download"></i> Download Current File
+                                            </a>
+                                        </div>
+                                    </div>
+                                @endif
+                                
+                                <input type="file" name="color_reference_file" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                                <small class="text-muted">
+                                    Upload new color reference file (JPG, JPEG, PNG, PDF - Max 5MB)
+                                    @if($sampleRequest->color_reference_file)
+                                        <br><span class="text-warning">Uploading a new file will replace the existing one</span>
+                                    @endif
+                                </small>
                             </div>
                         </div>
                     </div>

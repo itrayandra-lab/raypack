@@ -323,6 +323,58 @@
                 </div>
                 @endif
 
+                <!-- Color Reference File -->
+                @if($sampleRequest->color_reference_file)
+                <div class="row">
+                    <div class="col-md-12">
+                        <h4 class="text-primary"><i class="fa fa-file-image-o"></i> Color Reference</h4>
+                        <hr>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label><strong>Color Reference File:</strong></label>
+                            <div style="background: #f9f9f9; border: 1px solid #ddd; padding: 15px; border-radius: 4px;">
+                                @php
+                                    $fileExtension = strtolower(pathinfo($sampleRequest->color_reference_file, PATHINFO_EXTENSION));
+                                    $isImage = in_array($fileExtension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                @endphp
+                                
+                                @if($isImage)
+                                    <div class="text-center">
+                                        <img src="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                             alt="Color Reference" 
+                                             class="img-responsive" 
+                                             style="max-width: 400px; max-height: 400px; border: 1px solid #ddd; border-radius: 4px;">
+                                    </div>
+                                    <div class="text-center" style="margin-top: 10px;">
+                                        <a href="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                           target="_blank" 
+                                           class="btn btn-sm btn-primary">
+                                            <i class="fa fa-download"></i> Download Image
+                                        </a>
+                                    </div>
+                                @else
+                                    <div class="text-center">
+                                        <i class="fa fa-file-pdf-o fa-5x text-danger"></i>
+                                        <p style="margin-top: 10px;">
+                                            <strong>{{ basename($sampleRequest->color_reference_file) }}</strong>
+                                        </p>
+                                        <a href="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                           target="_blank" 
+                                           class="btn btn-sm btn-primary">
+                                            <i class="fa fa-download"></i> Download PDF
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <!-- Notes -->
                 @if($sampleRequest->note_marketing || $sampleRequest->note_rnd)
                 <div class="row">

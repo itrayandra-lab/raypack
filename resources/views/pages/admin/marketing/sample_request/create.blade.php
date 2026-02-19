@@ -21,7 +21,7 @@
                 <h3 class="panel-title">{{ __('page.sample_title_create') }}</h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('marketing.sample-requests.store') }}" method="POST">
+                <form action="{{ route('marketing.sample-requests.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <!-- Basic Information -->
@@ -334,6 +334,19 @@
                                 <label>{{ __('page.sample_label_rd_note') }}</label>
                                 <textarea name="note_marketing" class="form-control" rows="3">{{ old('note_marketing') }}</textarea>
                                 <small class="text-muted">{{ __('page.sample_placeholder_rd_note') }}</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Referensi Warna (Color Reference)</label>
+                                <input type="file" name="color_reference_file" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                                <small class="text-muted">Upload file gambar atau PDF sebagai referensi warna produk. Max: 5MB. Format: JPG, PNG, PDF</small>
+                                @error('color_reference_file')
+                                    <span class="text-danger">{{ $message }}</span>
+                                @enderror
                             </div>
                         </div>
                     </div>

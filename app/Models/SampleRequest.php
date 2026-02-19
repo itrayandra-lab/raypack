@@ -37,6 +37,7 @@ class SampleRequest extends Model
         'secondary_pkg_id',
         'note_marketing',
         'note_rnd',
+        'color_reference_file',
         'status',
         'created_by',
         'updated_by',

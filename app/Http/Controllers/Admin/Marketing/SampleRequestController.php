@@ -6,6 +6,7 @@ use App\Models\Uom;
 use App\Models\Brand;
 use App\Models\Customer;
 use App\Models\Material;
+use App\Helpers\FileHelper;
 use Illuminate\Http\Request;
 use App\Models\PackagingType;
 use App\Models\SampleRequest;
@@ -219,10 +220,11 @@ class SampleRequestController extends Controller
             'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'secondary_pkg_ids' => 'nullable|array',
             'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
-            'note_marketing' => 'nullable|string'
+            'note_marketing' => 'nullable|string',
+            'color_reference_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
         ]);
 
-        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file']);
         
         // Apply proper case formatting (ucwords)
         if (!empty($data['product_name'])) {
@@ -258,6 +260,14 @@ class SampleRequestController extends Controller
         $data['no_request'] = SampleRequest::generateRequestNumber();
         $data['created_by'] = $user->id;
         $data['status'] = 'new';
+
+        // Handle color reference file upload using FileHelper
+        if ($request->hasFile('color_reference_file')) {
+            $file = $request->file('color_reference_file');
+            $folder = 'sample_requests/color_references';
+            $filename = 'color_ref_' . time();
+            $data['color_reference_file'] = FileHelper::saveFile($file, $folder, $filename);
+        }
 
         if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
             $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
@@ -360,11 +370,23 @@ class SampleRequestController extends Controller
             'primary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'secondary_pkg_ids' => 'nullable|array',
             'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
-            'note_marketing' => 'nullable|string'
+            'note_marketing' => 'nullable|string',
+            'color_reference_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
         ]);
 
-        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file']);
         $data['updated_by'] = $user->id;
+
+        if ($request->hasFile('color_reference_file')) {
+            if ($sampleRequest->color_reference_file) {
+                FileHelper::deleteFile($sampleRequest->color_reference_file);
+            }
+            
+            $file = $request->file('color_reference_file');
+            $folder = 'sample_requests/color_references';
+            $filename = 'color_ref_' . time();
+            $data['color_reference_file'] = FileHelper::saveFile($file, $folder, $filename);
+        }
 
         if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
             $data['primary_pkg_id'] = implode(',', $request->primary_pkg_ids);
@@ -400,6 +422,11 @@ class SampleRequestController extends Controller
         $query = $this->applyCompanyFilter($query, $user);
         
         $sampleRequest = $query->findOrFail($id);
+
+        // Delete color reference file if exists
+        if ($sampleRequest->color_reference_file) {
+            FileHelper::deleteFile($sampleRequest->color_reference_file);
+        }
 
         $sampleRequest->delete();
 
