@@ -24,7 +24,7 @@ class CustomerController extends Controller
             $query = Customer::with([
                 'salesPic.employee.company',
                 'salesPic.employee.division'
-            ]);
+            ])->select('m_customer.*');
 
             if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
                 if ($request->has('company_id') && $request->company_id) {
@@ -40,10 +40,8 @@ class CustomerController extends Controller
                     });
                 }
             }
-
-            $customers = $query->get();
             
-            return DataTables::of($customers)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('full_name', function($row) {
                     return $row->full_name;
@@ -100,6 +98,26 @@ class CustomerController extends Controller
                     }
                     
                     return $actions;
+                })
+                ->filterColumn('full_name', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('nama_customer', 'like', "%{$keyword}%")
+                          ->orWhere('greeting', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('code_cust', function($query, $keyword) {
+                    $query->where('code_cust', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('address', function($query, $keyword) {
+                    $query->where('address', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('phone', function($query, $keyword) {
+                    $query->where('phone', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('sales_pic_name', function($query, $keyword) {
+                    $query->whereHas('salesPic', function($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
                 })
                 ->rawColumns(['action'])
                 ->make(true);

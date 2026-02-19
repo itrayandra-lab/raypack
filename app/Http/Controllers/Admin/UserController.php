@@ -159,10 +159,11 @@ class UserController extends Controller
         
         $request->validate([
             'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:3|confirmed',
         ]);
 
-        $userData = $request->only(['name']);
+        $userData = $request->only(['name', 'email']);
         
         if ($request->filled('password')) {
             $userData['password'] = Hash::make($request->password);

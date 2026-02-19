@@ -21,10 +21,10 @@ class SampleRequestController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        
+            
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
-            ->orderBy('created_at', 'desc');
+                ->select('t_sample_request.*');
             
             $query = $this->applyCompanyFilter($query, $user);
             
@@ -32,9 +32,7 @@ class SampleRequestController extends Controller
                 $query->where('status', $request->status_filter);
             }
             
-            $requests = $query->get();
-            
-            return DataTables::of($requests)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('customer_name', function($row) {
                     return $row->customer ? $row->customer->full_name : '-';
@@ -44,7 +42,7 @@ class SampleRequestController extends Controller
                 })
                 ->addColumn('category_name', function($row) {
                     return $row->category ? $row->category->category_name : '-';
-                })
+                })                                  
                 ->addColumn('created_date', function($row) {
                     return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
                 })
@@ -106,6 +104,25 @@ class SampleRequestController extends Controller
                     }
                     
                     return '<div class="btn-group">' . $actions . '</div>';
+                })
+                ->filterColumn('no_request', function($query, $keyword) {
+                    $query->where('no_request', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('product_name', function($query, $keyword) {
+                    $query->where('product_name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('customer_name', function($query, $keyword) {
+                    $query->whereHas('customer', function($q) use ($keyword) {
+                        $q->where('nama_customer', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('brand_name', function($query, $keyword) {
+                    $query->whereHas('brand', function($q) use ($keyword) {
+                        $q->where('brand_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->orderColumn('created_at', function($query, $order) {
+                    $query->orderBy('created_at', $order);
                 })
                 ->rawColumns(['status_badge', 'action'])
                 ->make(true);

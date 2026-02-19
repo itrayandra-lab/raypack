@@ -62,8 +62,8 @@ class IngredientMasterImport
                     'name' => 'required|string|max:255',
                     'cas_number' => 'nullable|string|max:255',
                     'usage_percentage' => 'nullable|string|max:255',
-                    'dosage_form' => 'nullable|in:2 Phase,Padat,Cair,Cairan Kental,Serbuk,Serbuk Compact,Krim,Lotion,Krim Foam,Krim Gel,Gel,Paste,Clay,Oil',
-                    'function_codes' => 'required|string',
+                    'dosage_form' => 'nullable|string|max:255',
+                    'function_codes' => 'nullable|string',
                     'inci_names' => 'nullable|string',
                     'security_statement' => 'nullable|string'
                 ]);
@@ -92,14 +92,15 @@ class IngredientMasterImport
                     }
                 }
 
-                if (empty($validFunctionIds)) {
-                    $this->errors[] = [
-                        'row' => $rowNumber,
-                        'errors' => ['Minimal satu kode fungsi harus valid']
-                    ];
-                    $this->errorCount++;
-                    continue;
-                }
+                // Fungsi sekarang optional, jadi tidak perlu validasi minimal satu fungsi
+                // if (empty($validFunctionIds)) {
+                //     $this->errors[] = [
+                //         'row' => $rowNumber,
+                //         'errors' => ['Minimal satu kode fungsi harus valid']
+                //     ];
+                //     $this->errorCount++;
+                //     continue;
+                // }
 
                 try {
                     $ingredient = IngredientMaster::create([
@@ -110,7 +111,10 @@ class IngredientMasterImport
                         'security_statement' => $data['Pernyataan Keamanan'] ?: null
                     ]);
 
-                    $ingredient->functions()->sync($validFunctionIds);
+                    // Sync functions only if there are valid function IDs
+                    if (!empty($validFunctionIds)) {
+                        $ingredient->functions()->sync($validFunctionIds);
+                    }
 
                     // Create basic INCI mappings if INCI names are provided
                     if (!empty($inciNamesArray)) {

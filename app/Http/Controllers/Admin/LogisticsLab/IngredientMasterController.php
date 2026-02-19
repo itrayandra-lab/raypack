@@ -24,7 +24,8 @@ class IngredientMasterController extends Controller
         }
 
         if ($request->ajax()) {
-            $ingredients = IngredientMaster::with(['functions', 'inciMaps'])->orderBy('name', 'asc')->get();
+            $    = IngredientMaster::with(['functions', 'inciMaps'])
+                ->select('m_ingredient_master.*');
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
@@ -50,6 +51,34 @@ class IngredientMasterController extends Controller
                 })
                 ->addColumn('usage_percentage', function($row) {
                     return $row->usage_percentage ? '<span class="badge badge-info">' . $row->usage_percentage . '</span>' : '-';
+                })
+                ->filterColumn('name', function($query, $keyword) {
+                    $query->where('name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('cas_number', function($query, $keyword) {
+                    $query->where('cas_number', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('function_names', function($query, $keyword) {
+                    $query->whereHas('functions', function($q) use ($keyword) {
+                        $q->where('function_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('inci_names', function($query, $keyword) {
+                    $query->whereHas('inciMaps', function($q) use ($keyword) {
+                        $q->where('inci_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->orderColumn('name', function($query, $order) {
+                    $query->orderBy('name', $order);
+                })
+                ->orderColumn('cas_number', function($query, $order) {
+                    $query->orderBy('cas_number', $order);
+                })
+                ->orderColumn('usage_percentage', function($query, $order) {
+                    $query->orderBy('usage_percentage', $order);
+                })
+                ->orderColumn('dosage_form', function($query, $order) {
+                    $query->orderBy('dosage_form', $order);
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">';
@@ -112,8 +141,8 @@ class IngredientMasterController extends Controller
             'cas_number' => 'nullable|string|max:255',
             'usage_percentage' => 'nullable|string|max:255',
             'security_statement' => 'nullable|string',
-            'dosage_form' => 'nullable|in:2 Phase,Padat,Cair,Cairan Kental,Serbuk,Serbuk Compact,Krim,Lotion,Krim Foam,Krim Gel,Gel,Paste,Clay,Oil',
-            'function_ids' => 'required|array|min:1',
+            'dosage_form' => 'nullable|string|max:255',
+            'function_ids' => 'nullable|array',
             'function_ids.*' => 'exists:m_ingredient_function,id',
             'cir_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
         ]);
@@ -125,7 +154,11 @@ class IngredientMasterController extends Controller
         }
 
         $ingredient = IngredientMaster::create($data);
-        $ingredient->functions()->sync($request->function_ids);
+        
+        // Sync functions only if provided
+        if ($request->has('function_ids') && is_array($request->function_ids)) {
+            $ingredient->functions()->sync($request->function_ids);
+        }
 
         return response()->json([
             'message' => 'Master bahan berhasil ditambahkan',
@@ -181,8 +214,8 @@ class IngredientMasterController extends Controller
             'cas_number' => 'nullable|string|max:255',
             'usage_percentage' => 'nullable|string|max:255',
             'security_statement' => 'nullable|string',
-            'dosage_form' => 'nullable|in:2 Phase,Padat,Cair,Cairan Kental,Serbuk,Serbuk Compact,Krim,Lotion,Krim Foam,Krim Gel,Gel,Paste,Clay,Oil',
-            'function_ids' => 'required|array|min:1',
+            'dosage_form' => 'nullable|string|max:255',
+            'function_ids' => 'nullable|array',
             'function_ids.*' => 'exists:m_ingredient_function,id',
             'cir_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
         ]);
@@ -197,7 +230,11 @@ class IngredientMasterController extends Controller
         }
 
         $ingredient->update($data);
-        $ingredient->functions()->sync($request->function_ids);
+        
+        // Sync functions only if provided
+        if ($request->has('function_ids') && is_array($request->function_ids)) {
+            $ingredient->functions()->sync($request->function_ids);
+        }
 
         return response()->json(['message' => 'Master bahan berhasil diperbarui']);
     }

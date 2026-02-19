@@ -40,7 +40,8 @@ class EmployeeController extends Controller
                 return response()->json(['data' => $employees]);
             }
             
-            $employees = Employee::with(['division', 'company'])->get();
+            $employees = Employee::with(['division', 'company'])
+                ->select('m_employee.*');
             
             return DataTables::of($employees)
                 ->addIndexColumn()
@@ -101,6 +102,22 @@ class EmployeeController extends Controller
                 ->editColumn('status', function($row) {
                     $class = $row->status === 'Active' ? 'success' : ($row->status === 'Resigned' ? 'warning' : 'danger');
                     return '<span class="label label-'.$class.'">'.$row->status.'</span>';
+                })
+                ->filterColumn('employee_id', function($query, $keyword) {
+                    $query->where('employee_id', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('name', function($query, $keyword) {
+                    $query->where('name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('division_id', function($query, $keyword) {
+                    $query->whereHas('division', function($q) use ($keyword) {
+                        $q->where('division_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('company_id', function($query, $keyword) {
+                    $query->whereHas('company', function($q) use ($keyword) {
+                        $q->where('nama', 'like', "%{$keyword}%");
+                    });
                 })
                 ->rawColumns(['action', 'status'])
                 ->make(true);
