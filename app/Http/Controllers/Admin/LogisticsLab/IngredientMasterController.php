@@ -24,7 +24,7 @@ class IngredientMasterController extends Controller
         }
 
         if ($request->ajax()) {
-            $    = IngredientMaster::with(['functions', 'inciMaps'])
+            $ingredients = IngredientMaster::with(['functions', 'inciMaps'])
                 ->select('m_ingredient_master.*');
             
             return DataTables::of($ingredients)
