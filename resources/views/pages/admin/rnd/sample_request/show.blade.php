@@ -300,7 +300,7 @@
                 @endif
 
                 <!-- Additional Information -->
-                @if($sampleRequest->claim || $sampleRequest->how_to_use)
+                @if($sampleRequest->claim || $sampleRequest->how_to_use || $sampleRequest->color_reference_file)
                 <div class="row">
                     <div class="col-md-12">
                         <h4 class="text-primary"><i class="fa fa-file-text"></i> {{ __('page.sample_section_additional') }}</h4>
@@ -326,6 +326,36 @@
                     </div>
                     @endif
                 </div>
+                
+                @if($sampleRequest->color_reference_file)
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label><strong>Color Reference File:</strong></label>
+                            @php
+                                $fileExtension = strtolower(pathinfo($sampleRequest->color_reference_file, PATHINFO_EXTENSION));
+                                $isImage = in_array($fileExtension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                            @endphp
+                            
+                            @if($isImage)
+                                <div>
+                                    <img src="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                         alt="Color Reference" 
+                                         style="max-width: 300px; max-height: 300px; border: 1px solid #ddd; border-radius: 4px; margin-top: 5px;">
+                                </div>
+                            @else
+                                <div style="margin-top: 5px;">
+                                    <a href="{{ asset('storage/' . $sampleRequest->color_reference_file) }}" 
+                                       target="_blank" 
+                                       class="btn btn-sm btn-primary">
+                                        <i class="fa fa-file-pdf-o"></i> {{ basename($sampleRequest->color_reference_file) }}
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                @endif
                 @endif
 
                 <!-- Notes -->

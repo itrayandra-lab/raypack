@@ -25,9 +25,7 @@ class BrandController extends Controller
                 'customer.salesPic.employee.company'
             ]);
 
-            // Filter berdasarkan company affiliation
             if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-                // Super Admin/IT Raycorp dapat filter manual berdasarkan company_id
                 if ($request->has('company_id') && $request->company_id) {
                     $query->whereHas('customer.salesPic.employee', function ($q) use ($request) {
                         $q->where('company_id', $request->company_id);
