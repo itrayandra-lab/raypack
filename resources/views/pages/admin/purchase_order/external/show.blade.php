@@ -34,11 +34,11 @@
                         <table class="table table-borderless">
                             <tr>
                                 <th width="30%">Customer</th>
-                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->nama_customer : '-' }}</td>
+                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->supplier_name : '-' }}</td>
+                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Address</th>

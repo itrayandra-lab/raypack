@@ -6,6 +6,17 @@
 
  <div class="row">
     <div class="col-md-12">
+        @if(isset($isPPIC) && $isPPIC && isset($counts['confirmed']) && $counts['confirmed'] > 0)
+        <div class="alert alert-warning alert-dismissible" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <h4><i class="fa fa-exclamation-triangle"></i> Perhatian!</h4>
+            <p>Terdapat <strong>{{ $counts['confirmed'] }}</strong> Purchase Order yang masih berstatus <strong>Confirmed</strong> dan belum Anda proses.</p>
+            <p>Silakan segera proses PO tersebut agar tidak terjadi keterlambatan.</p>
+        </div>
+        @endif
+        
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Data Purchase Order Internal</h3>
@@ -15,7 +26,7 @@
                 <div class="status-nav-wrapper">
                     <ul class="status-nav">
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                            <a href="javascript:void(0)" class="status-link status-filter {{ (!isset($isPPIC) || !$isPPIC) ? 'active' : '' }}" data-status="all">
                                 <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">All Purchase Order</span>
@@ -23,6 +34,7 @@
                                 </div>
                             </a>
                         </li>
+                        @if(!isset($isPPIC) || !$isPPIC)
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
                                 <span class="status-icon bg-warning"><i class="fa fa-file-o"></i></span>
@@ -41,8 +53,18 @@
                                 </div>
                             </a>
                         </li>
+                        @endif
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter" data-status="confirmed">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                                <span class="status-icon bg-warning"><i class="fa fa-hourglass-half"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Pending</span>
+                                    <span class="status-count">{{ $counts['pending'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter {{ (isset($isPPIC) && $isPPIC) ? 'active' : '' }}" data-status="confirmed">
                                 <span class="status-icon bg-info"><i class="fa fa-check"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Confirmed</span>
@@ -60,15 +82,6 @@
                             </a>
                         </li>
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
-                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                                <div class="status-info">
-                                    <span class="status-label">Cancel</span>
-                                    <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
-                                </div>
-                            </a>
-                        </li>
-                        <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="selesai">
                                 <span class="status-icon bg-success"><i class="fa fa-check-circle"></i></span>
                                 <div class="status-info">
@@ -77,6 +90,26 @@
                                 </div>
                             </a>
                         </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="kirim">
+                                <span class="status-icon bg-primary"><i class="fa fa-truck"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Delivery</span>
+                                    <span class="status-count">{{ $counts['kirim'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        @if(!isset($isPPIC) || !$isPPIC)
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Cancel</span>
+                                    <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        @endif
                     </ul>
                 </div>
 
@@ -108,7 +141,9 @@
                             <th>PO Number</th>
                             <th>Customer</th>
                             <th>Status</th>
+                            @can('view purchase order prices')
                             <th>Grand Total</th>
+                            @endcan
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -232,7 +267,11 @@
 </style>
 <script>
 $(document).ready(function() {
+    @if(isset($isPPIC) && $isPPIC)
+    let currentFilter = 'confirmed';
+    @else
     let currentFilter = 'all';
+    @endif
     let currentCompany = '';
 
     $('#companyFilter').select2({
@@ -260,7 +299,9 @@ $(document).ready(function() {
             { data: 'po_number', name: 'po_number' },
             { data: 'customer_name', name: 'customer.nama_customer' },
             { data: 'status_label', name: 'statusAttribute.name' },
+            @can('view purchase order prices')
             { data: 'grand_total', name: 'grand_total', render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
+            @endcan
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });

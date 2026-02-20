@@ -34,12 +34,12 @@
                         <table class="table table-borderless">
                             <tr>
                                 <th width="30%">Customer</th>
-                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->nama_customer : '-' }}</td>
+                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->supplier_name : '-' }}</td>
-                            </tr>
+                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
+            </tr>
                             <tr>
                                 <th>Address</th>
                                 <td>{{ $purchaseOrder->source ? $purchaseOrder->source->address : '-' }}</td>
@@ -67,18 +67,24 @@
                                 <th>Product</th>
                                 <th>Netto</th>
                                 <th>QTY</th>
+                                @can('view purchase order prices')
                                 <th>Price</th>
                                 <th>Total</th>
+                                @endcan
                             @elseif($isService)
                                 <th>Description</th>
                                 <th>QTY</th>
+                                @can('view purchase order prices')
                                 <th>Price</th>
                                 <th>Subtotal</th>
+                                @endcan
                             @else
                                 <th>Product / Description</th>
                                 <th>Qty</th>
+                                @can('view purchase order prices')
                                 <th>Price</th>
                                 <th>Subtotal</th>
+                                @endcan
                                 <th>Notes</th>
                             @endif
                         </tr>
@@ -97,26 +103,33 @@
                                 </td>
                                 <td>{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
                                 <td>{{ formatIndo($item->qty) }}</td>
+                                @can('view purchase order prices')
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                                @endcan
                             @elseif($isService)
                                 <td>{{ $item->description }}</td>
                                 <td>{{ formatIndo($item->qty) }}</td>
+                                @can('view purchase order prices')
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                                @endcan
                             @else
                                 <td>
                                     <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
                                     <small class="text-muted">{{ $item->description }}</small>
                                 </td>
                                 <td>{{ formatIndo($item->qty) }}</td>
+                                @can('view purchase order prices')
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                                @endcan
                                 <td>{{ $item->notes }}</td>
                             @endif
                         </tr>
                         @endforeach
                     </tbody>
+                    @can('view purchase order prices')
                     <tfoot>
                         <tr>
                             <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Total</th>
@@ -140,6 +153,7 @@
                             @endif
                         </tr>
                     </tfoot>
+                    @endcan
                 </table>
 
                 @if($purchaseOrder->requests->count() > 0)
@@ -239,6 +253,14 @@
                             <a href="{{ route($routePrefix . '.edit', $purchaseOrder->id) }}" class="btn btn-primary">Edit (Approved)</a>
                         @endif
                         
+                        {{-- PPIC can set to Pending --}}
+                        @can('set pending purchase orders')
+                            <form action="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-warning" onclick="return confirm('Set Purchase Order ini ke Pending?')">Set Pending</button>
+                            </form>
+                        @endcan
+                        
                         {{-- PPIC/Regis can Process (Confirmed → Process) --}}
                         @if($canProcessPO && !$hasPendingRequest)
                             <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -247,7 +269,24 @@
                             </form>
                         @endif
                         
+                    @elseif($status === 'PENDING_SO')
+                        {{-- PPIC can move from Pending to Confirmed --}}
+                        @can('set pending purchase orders')
+                            <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi Purchase Order ini?')">Konfirmasi</button>
+                            </form>
+                        @endcan
+                        
                     @elseif($status === 'PROCESS_SO')
+                        {{-- PPIC can set to Pending from Process --}}
+                        @can('set pending purchase orders')
+                            <form action="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-warning" onclick="return confirm('Set Purchase Order ini ke Pending?')">Set Pending</button>
+                            </form>
+                        @endcan
+                        
                         {{-- PPIC/Regis can Complete (Process → Done) --}}
                         @if($canProcessPO)
                             <form action="{{ route($routePrefix . '.complete', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -255,10 +294,19 @@
                                 <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan Purchase Order ini?')">Selesai</button>
                             </form>
                         @endif
+                        
+                    @elseif($status === 'DONE_SO')
+                        {{-- PPIC can Send (Done → Sent) --}}
+                        @can('send purchase orders')
+                            <form action="{{ route($routePrefix . '.send', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-primary" onclick="return confirm('Kirim Purchase Order ini?')"><i class="fa fa-truck"></i> Kirim</button>
+                            </form>
+                        @endcan
                     @endif
 
                     {{-- 3. Request Edit/Cancel (Marketing) - Hide when status is DRAFT_SO --}}
-                    @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO' && $status !== 'DRAFT_SO')
+                    @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO' && $status !== 'DRAFT_SO' && $status !== 'SENT_SO')
                         {{-- Ajukan Edit: Only if NO active request --}}
                         @if($canRequestEdit && !$hasActiveRequest)
                             <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>

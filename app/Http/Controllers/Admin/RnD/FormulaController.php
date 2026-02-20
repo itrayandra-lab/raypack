@@ -339,11 +339,7 @@ class FormulaController extends Controller
         abort_unless(Auth::user()->can('create formulas'), 403);
 
         $page = 'Buat Formulasi Inovasi';
-        $customers = Customer::with('contacts')
-            ->whereHas('salesPic.employee', function ($q) {
-            $q->where('company_id', 3);
-        })
-            ->orderBy('nama_customer', 'asc')
+        $customers = Customer::orderBy('nama_customer', 'asc')
             ->get();
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
         $rndEmployees = Employee::whereHas('division', function ($q) {
@@ -919,7 +915,7 @@ class FormulaController extends Controller
         foreach ($formula->details as $index => $detail) {
             $bahan = $detail->ingredientMaster ? $detail->ingredientMaster->name : '-';
             $fungsi = $detail->function ? $detail->function->function_name : '-';
-            $supplier = $detail->supplier ? $detail->supplier->supplier_name : '-';
+            $supplier = $detail->supplier ? $detail->supplier->full_name : '-';
             $update = $detail->note_change ?: '-';
 
             // Calc max height

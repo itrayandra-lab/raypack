@@ -48,7 +48,7 @@
                                 <select name="supplier_id" class="form-control select2" required>
                                     <option value="">Select Supplier</option>
                                     @foreach($suppliers as $supplier)
-                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}">{{ $supplier->supplier_name }}</option>
+                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}">{{ $supplier->full_name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -59,7 +59,7 @@
                                 <select name="customer_id" class="form-control select2" required>
                                     <option value="">Select Customer</option>
                                     @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                        <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                                     @endforeach
                                 </select>
                             </div>

@@ -58,7 +58,7 @@
                                 <select name="supplier_id" class="form-control select2" required>
                                     <option value="">Select Supplier</option>
                                     @foreach($suppliers as $supplier)
-                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->supplier_name }}</option>
+                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->full_name }}</option>
                                     @endforeach
                                 </select>
                             </div>

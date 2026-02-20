@@ -52,29 +52,47 @@ class PurchaseOrderController extends Controller
         $hasViewPermission = $user->can($viewPermission);
         
         $companyId = $user->employee ? $user->employee->company_id : null;
+        $isPPIC = $user->hasRole('PPIC');
 
         if ($request->ajax()) {
             $data = PurchaseOrder::with(['customer', 'category', 'statusOrder', 'activeRequest.statusAttribute', 'activeRequest.typeAttribute'])
                 ->where('po_type_id', $type->id)
                 ->orderBy('id', 'desc');
 
-            if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance'])) {
+            if ($isPPIC) {
+                $data->where(function($q) {
+                    $q->whereHas('statusOrder', function ($sq) {
+                        $sq->whereIn('code', ['PENDING_SO', 'CONFIRM_SO', 'PROCESS_SO', 'SENT_SO', 'DONE_SO']);
+                    });
+                });
+            }
+
+            if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
                 $data->where('po_source', $companyId);
             }
 
-            if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance']) && $request->get('company_filter')) {
+            if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC']) && $request->get('company_filter')) {
                 $data->where('po_source', $request->get('company_filter'));
             }
 
             if ($filter = $request->get('filter')) {
                 switch ($filter) {
                     case 'draft':
-                        $data->whereHas('statusOrder', function ($q) {
-                            $q->where('code', 'DRAFT_SO');
-                        })->whereNull('active_request_id');
+                        if (!$isPPIC) {
+                            $data->whereHas('statusOrder', function ($q) {
+                                $q->where('code', 'DRAFT_SO');
+                            })->whereNull('active_request_id');
+                        }
                         break;
                     case 'request':
-                        $data->whereNotNull('active_request_id');
+                        if (!$isPPIC) {
+                            $data->whereNotNull('active_request_id');
+                        }
+                        break;
+                    case 'pending':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'PENDING_SO');
+                        })->whereNull('active_request_id');
                         break;
                     case 'confirmed':
                         $data->whereHas('statusOrder', function ($q) {
@@ -86,9 +104,14 @@ class PurchaseOrderController extends Controller
                             $q->where('code', 'PROCESS_SO');
                         })->whereNull('active_request_id');
                         break;
+                    case 'kirim':
+                        $data->whereHas('statusOrder', function ($q) {
+                            $q->where('code', 'SENT_SO');
+                        })->whereNull('active_request_id');
+                        break;
                     case 'cancel':
                         $data->whereHas('statusOrder', function ($q) {
-                            $q->where('code', 'CANCELED_SO');
+                            $q->whereIn('code', ['CANCELED_SO', 'CANCEL_SO']);
                         });
                         break;
                     case 'selesai':
@@ -153,7 +176,7 @@ class PurchaseOrderController extends Controller
                 return $row->po_date ? $row->po_date->format('d-m-Y') : '';
             })
                 ->addColumn('customer_name', function ($row) {
-                return $row->customer ? $row->customer->nama_customer : '-';
+                return $row->customer ? $row->customer->full_name : '-';
             })
                 ->addColumn('status_label', function ($row) {
                 $label = $row->statusOrder ? $row->statusOrder->name : '-';
@@ -183,25 +206,40 @@ class PurchaseOrderController extends Controller
 
         $baseQuery = PurchaseOrder::where('po_type_id', $type->id);
         
+        // Filter untuk PPIC: hanya tampilkan pending, confirmed, proses, kirim, finish (tanpa draft, request, cancel)
+        if ($isPPIC) {
+            $baseQuery->where(function($q) {
+                $q->whereHas('statusOrder', function ($sq) {
+                    $sq->whereIn('code', ['PENDING_SO', 'CONFIRM_SO', 'PROCESS_SO', 'SENT_SO', 'DONE_SO']);
+                });
+            });
+        }
+        
         // Filter by company if user doesn't have admin-level permissions
-        if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance'])) {
+        if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
             $baseQuery->where('po_source', $companyId);
         }
 
         $counts = [
             'all' => (clone $baseQuery)->count(),
-            'draft' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            'draft' => $isPPIC ? 0 : (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'DRAFT_SO');
         })->whereNull('active_request_id')->count(),
-            'request' => (clone $baseQuery)->whereNotNull('active_request_id')->count(),
+            'request' => $isPPIC ? 0 : (clone $baseQuery)->whereNotNull('active_request_id')->count(),
+            'pending' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'PENDING_SO');
+        })->whereNull('active_request_id')->count(),
             'confirmed' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'CONFIRM_SO');
         })->whereNull('active_request_id')->count(),
             'proses' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'PROCESS_SO');
         })->whereNull('active_request_id')->count(),
-            'cancel' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
-            $q->where('code', 'CANCELED_SO');
+            'kirim' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->where('code', 'SENT_SO');
+        })->whereNull('active_request_id')->count(),
+            'cancel' => $isPPIC ? 0 : (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            $q->whereIn('code', ['CANCELED_SO', 'CANCEL_SO']);
         })->count(),
             'finish' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'DONE_SO');
@@ -209,12 +247,12 @@ class PurchaseOrderController extends Controller
         ];
 
         $companies = [];
-        if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance'])) {
+        if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
             $companies = \App\Models\Company::orderBy('nama', 'asc')->get();
         }
 
         $page = 'Purchase Order ' . $type->name;
-        return view($this->getViewPath($request) . '.index', compact('page', 'counts', 'companies'));
+        return view($this->getViewPath($request) . '.index', compact('page', 'counts', 'companies', 'isPPIC'));
     }
 
     public function generateNumber(Request $request)
@@ -323,9 +361,8 @@ class PurchaseOrderController extends Controller
                 );
             })->get();
 
-        $suppliers = Supplier::all(); // Suppliers seem to be shared or need a different filter
+        $suppliers = Supplier::all();
 
-        // Generate Pre-filled PO Number
         $monthRoman = $this->getRomanMonth(date('n'));
         $year = date('Y');
 
@@ -666,6 +703,54 @@ class PurchaseOrderController extends Controller
         }
 
         return redirect()->back()->with('success', 'Purchase Order completed.');
+    }
+
+    public function setPending($id)
+    {
+        abort_unless(auth()->user()->can('set pending purchase orders'), 403);
+        
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->is_locked) {
+            return redirect()->back()->with('error', 'Purchase Order is locked.');
+        }
+
+        $statusPending = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'PENDING_SO')->first();
+
+        if ($statusPending) {
+            $po->update(['status_order_id' => $statusPending->id]);
+        }
+
+        return redirect()->back()->with('success', 'Purchase Order set to Pending.');
+    }
+
+    public function send($id)
+    {
+        abort_unless(auth()->user()->can('send purchase orders'), 403);
+        
+        $po = PurchaseOrder::findOrFail($id);
+
+        if ($po->is_locked) {
+            return redirect()->back()->with('error', 'Purchase Order is locked.');
+        }
+
+        // Hanya bisa kirim jika status DONE_SO
+        $currentStatus = $po->statusOrder ? $po->statusOrder->code : null;
+        if ($currentStatus !== 'DONE_SO') {
+            return redirect()->back()->with('error', 'Purchase Order harus berstatus Finish sebelum bisa dikirim.');
+        }
+
+        $statusSent = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'SENT_SO')->first();
+
+        if ($statusSent) {
+            $po->update(['status_order_id' => $statusSent->id]);
+        }
+
+        return redirect()->back()->with('success', 'Purchase Order telah dikirim.');
     }
 
     public function reject($id)

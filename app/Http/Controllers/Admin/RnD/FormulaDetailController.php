@@ -160,7 +160,12 @@ class FormulaDetailController extends Controller
         $suppliers = \Illuminate\Support\Facades\DB::table('m_ingredient_inci_map')
             ->join('m_supplier', 'm_ingredient_inci_map.supplier_id', '=', 'm_supplier.id')
             ->where('m_ingredient_inci_map.ingredient_master_id', $ingredientId)
-            ->select('m_supplier.id', 'm_supplier.supplier_name', 'm_supplier.prefix')
+            ->select(
+                'm_supplier.id', 
+                'm_supplier.supplier_name', 
+                'm_supplier.prefix',
+                DB::raw("CONCAT(COALESCE(m_supplier.prefix, ''), IF(m_supplier.prefix IS NOT NULL AND m_supplier.prefix != '', ' ', ''), m_supplier.supplier_name) as full_name")
+            )
             ->distinct()
             ->get();
 

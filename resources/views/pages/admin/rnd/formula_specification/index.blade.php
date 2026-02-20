@@ -133,9 +133,7 @@
                             <th>Tim</th>
                             <th>Status Spesifikasi</th>
                             <th>Parameter Fisik</th>
-                            <th>pH</th>
-                            <th>Viskositas</th>
-                            <th>Berat Jenis</th>
+                            <th>Keterangan</th>
                             <th>Tanggal</th>
                             @if(auth()->user()->can('view formula specifications') || auth()->user()->can('edit formula specifications') || auth()->user()->can('delete formula specifications') || auth()->user()->can('create formula specifications'))
                             <th>Aksi</th>
@@ -257,15 +255,13 @@ $(document).ready(function() {
             {data: 'team_info', name: 'team_info', orderable: false, width: '10%'},
             {data: 'specification_status', name: 'specification_status', orderable: false, width: '12%'},
             {data: 'physical_params', name: 'physical_params', orderable: false, width: '15%'},
-            {data: 'ph_comparison', name: 'ph_comparison', orderable: false, width: '10%'},
-            {data: 'viscosity_comparison', name: 'viscosity_comparison', orderable: false, width: '12%'},
-            {data: 'density_comparison', name: 'density_comparison', orderable: false, width: '10%'},
+            {data: 'notes', name: 'notes', orderable: false, width: '20%'},
             {data: 'created_date', name: 'created_at', width: '8%'},
             @if(auth()->user()->can('view formula specifications') || auth()->user()->can('edit formula specifications') || auth()->user()->can('delete formula specifications') || auth()->user()->can('create formula specifications'))
             {data: 'action', name: 'action', orderable: false, searchable: false, width: '8%'}
             @endif
         ],
-        order: [[8, 'desc']],
+        order: [[6, 'desc']],
         pageLength: 25,
         language: {
             url: "//cdn.datatables.net/plug-ins/1.10.24/i18n/Indonesian.json"

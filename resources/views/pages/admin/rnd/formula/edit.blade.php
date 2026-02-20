@@ -308,7 +308,7 @@
                                     <td>{{ $index + 1 }}</td>
                                     <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
                                     <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
-                                    <td>{{ $detail->supplier ? $detail->supplier->prefix . ' ' . $detail->supplier->supplier_name : '-' }}</td>
+                                    <td>{{ $detail->supplier ? $detail->supplier->full_name : '-' }}</td>
                                     <td>{{ $detail->function->function_name ?? '-' }}</td>
                                     <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
                                     <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
@@ -637,7 +637,7 @@ $(document).ready(function() {
                 method: 'GET',
                 success: function(suppliers) {
                     suppliers.forEach(function(supplier) {
-                        const fullName = supplier.prefix ? supplier.prefix + ' ' + supplier.supplier_name : supplier.supplier_name;
+                        const fullName = supplier.full_name || supplier.supplier_name;
                         supplierSelect.append('<option value="' + supplier.id + '">' + fullName + '</option>');
                     });
                     supplierSelect.select2();
@@ -714,7 +714,7 @@ $(document).ready(function() {
                         <td>${ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
                         <td>${response.detail.ingredient_master?.name || '-'}</td>
-                        <td>${response.detail.supplier ? (response.detail.supplier.prefix + ' ' + response.detail.supplier.supplier_name) : '-'}</td>
+                        <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
                         <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
                         <td class="text-right">${formatNumber(response.detail.quantity_weighted)} {{ $formula->unit }}</td>

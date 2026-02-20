@@ -463,6 +463,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             // Internal PO Actions
             Route::post('internal/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('internal.process');
             Route::post('internal/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('internal.complete');
+            Route::post('internal/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('internal.set-pending');
+            Route::post('internal/{id}/send', [PurchaseOrderController::class , 'send'])->name('internal.send');
             Route::post('internal/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('internal.confirm');
             Route::post('internal/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('internal.reject');
             Route::post('internal/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('internal.approve-finance');
@@ -471,6 +473,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             // External PO Actions
             Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
             Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
+            Route::post('external/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('external.set-pending');
+            Route::post('external/{id}/send', [PurchaseOrderController::class , 'send'])->name('external.send');
             Route::post('external/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('external.confirm');
             Route::post('external/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('external.reject');
             Route::post('external/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('external.approve-finance');

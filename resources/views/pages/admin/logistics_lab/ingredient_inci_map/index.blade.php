@@ -427,7 +427,7 @@ $(document).ready(function() {
                         <div class="col-md-6">
                             <table class="table table-borderless">
                                 <tr><td><strong>Bahan Master:</strong></td><td>${data.ingredient_master ? data.ingredient_master.name : '-'}</td></tr>
-                                <tr><td><strong>Supplier:</strong></td><td>${data.supplier ? data.supplier.supplier_name : '-'}</td></tr>
+                                <tr><td><strong>Supplier:</strong></td><td>${data.supplier ? data.supplier.full_name : '-'}</td></tr>
                                 <tr><td><strong>INCI Name:</strong></td><td>${data.inci_name}</td></tr>
                             </table>
                         </div>

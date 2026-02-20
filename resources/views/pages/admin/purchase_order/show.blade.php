@@ -42,7 +42,7 @@
                             </tr>
                             <tr>
                                 <th>Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->supplier_name : '-' }}</td>
+                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Status</th>

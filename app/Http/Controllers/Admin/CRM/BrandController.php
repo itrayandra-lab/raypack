@@ -33,7 +33,6 @@ class BrandController extends Controller
                 }
             }
             else {
-                // User biasa hanya melihat data dari company mereka
                 if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
                     $userCompanyId = $user->employee->company_id;
                     $query->whereHas('customer.salesPic.employee', function ($q) use ($userCompanyId) {
@@ -83,7 +82,7 @@ class BrandController extends Controller
 
                 $actions .= '
                             </ul>
-                        </div>';
+                        </div>';    
 
                 if (!auth()->user()->can('edit brands') && !auth()->user()->can('delete brands')) {
                     $actions = '<span class="text-muted">Tidak ada aksi</span>';
@@ -101,7 +100,6 @@ class BrandController extends Controller
         $page = 'Brand';
         $user = auth()->user();
 
-        // Filter customers berdasarkan company affiliation
         $customersQuery = Customer::with(['salesPic.employee.company']);
 
         if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
@@ -114,7 +112,6 @@ class BrandController extends Controller
 
         $customers = $customersQuery->get();
 
-        // Companies untuk filter dropdown (hanya untuk Super Admin/IT Raycorp)
         $companies = [];
         if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
             $companies = \App\Models\Company::all();
@@ -124,7 +121,7 @@ class BrandController extends Controller
     }
 
     public function store(Request $request)
-    {
+    {   
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'brand_name' => 'required|string|max:255',

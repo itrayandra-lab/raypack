@@ -89,33 +89,10 @@ class FormulaSpecificationController extends Controller
                     return '<span class="text-muted">Belum ada data</span>';
                 }
             })
-                ->addColumn('ph_comparison', function ($row) {
+                ->addColumn('notes', function ($row) {
                 if ($row->specification) {
                     $spec = $row->specification;
-                    return '<strong>Standar:</strong> ' . ($spec->ph_standard ?: '-') . '<br>' .
-                        '<strong>Hasil:</strong> ' . ($spec->ph_result ?: '-');
-                }
-                else {
-                    return '<span class="text-muted">Belum ada data</span>';
-                }
-            })
-                ->addColumn('viscosity_comparison', function ($row) {
-                if ($row->specification) {
-                    $spec = $row->specification;
-                    return '<strong>Rotor S:</strong> ' . ($spec->viscosity_standard_rotor ?: '-') . '<br>' .
-                        '<strong>Rotor H:</strong> ' . ($spec->viscosity_result_rotor ?: '-') . '<br>' .
-                        '<strong>Revs S:</strong> ' . ($spec->revs_standard ?: '-') . '<br>' .
-                        '<strong>Revs H:</strong> ' . ($spec->revs_result ?: '-');
-                }
-                else {
-                    return '<span class="text-muted">Belum ada data</span>';
-                }
-            })
-                ->addColumn('density_comparison', function ($row) {
-                if ($row->specification) {
-                    $spec = $row->specification;
-                    return '<strong>BJ Standar:</strong> ' . ($spec->density_standard ?: '-') . '<br>' .
-                        '<strong>BJ Hasil:</strong> ' . ($spec->density_result ?: '-');
+                    return $spec->notes ? nl2br(e($spec->notes)) : '<span class="text-muted">Tidak ada keterangan</span>';
                 }
                 else {
                     return '<span class="text-muted">Belum ada data</span>';
@@ -156,7 +133,7 @@ class FormulaSpecificationController extends Controller
 
                 return $actions;
             })
-                ->rawColumns(['formula_info', 'team_info', 'specification_status', 'physical_params', 'ph_comparison', 'viscosity_comparison', 'density_comparison', 'action'])
+                ->rawColumns(['formula_info', 'team_info', 'specification_status', 'physical_params', 'notes', 'action'])
                 ->make(true);
         }
 
