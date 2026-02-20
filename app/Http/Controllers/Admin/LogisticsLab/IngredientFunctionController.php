@@ -105,13 +105,15 @@ class IngredientFunctionController extends Controller
         return response()->json(['message' => 'Fungsi bahan berhasil diperbarui']);
     }
 
-    public function destroy(IngredientFunction $ingredientFunction)
+    public function destroy($id)
     {
+
+        $ingredientFunction = IngredientFunction::findOrFail($id);
         if (!auth()->user()->can('delete ingredient functions')) {
             return response()->json(['message' => 'Anda tidak memiliki izin untuk menghapus fungsi bahan.'], 403);
         }
 
-        if ($ingredientFunction->rawMaterials()->count() > 0) {
+        if ($ingredientFunction->ingredientMasters()->count() > 0) {
             return response()->json(['message' => 'Tidak dapat menghapus fungsi yang masih digunakan oleh bahan baku'], 422);
         }
 

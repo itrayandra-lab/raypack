@@ -27,7 +27,7 @@ class Supplier extends Model
 
     public function rawMaterials()
     {
-        return $this->hasMany(RawMaterial::class , 'supplier_id');
+        return $this->hasMany(IngredientsTechnical::class, 'supplier_id');
     }
 
     public function getFullNameAttribute()
