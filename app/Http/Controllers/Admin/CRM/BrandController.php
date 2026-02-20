@@ -46,43 +46,28 @@ class BrandController extends Controller
             return DataTables::of($brands)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) {
-                $actions = '
-                        <div class="btn-group">
-                            <button type="button" class="btn btn-default btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                Aksi <span class="caret"></span>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-right">';
+                $actions = '';
 
                 if (auth()->user()->can('edit brands')) {
-                    $actions .= '
-                                <li>
-                                    <a href="javascript:void(0)" class="edit-brand" 
-                                        data-id="' . $row->id . '" 
-                                        data-customer_id="' . $row->customer_id . '" 
-                                        data-brand_name="' . $row->brand_name . '" 
-                                        data-brand_code="' . $row->brand_code . '" 
-                                        data-haki_number="' . $row->haki_number . '">
-                                        <i class="fa fa-edit text-warning"></i> Edit
-                                    </a>
-                                </li>';
+                    $actions .= '<button type="button" class="btn btn-warning btn-xs edit-brand" 
+                                    data-id="' . $row->id . '" 
+                                    data-customer_id="' . $row->customer_id . '" 
+                                    data-brand_name="' . $row->brand_name . '" 
+                                    data-brand_code="' . $row->brand_code . '" 
+                                    data-haki_number="' . $row->haki_number . '">
+                                    <i class="fa fa-edit"></i>
+                                </button> ';
                 }
 
                 if (auth()->user()->can('delete brands')) {
-                    $actions .= '
-                                <li>
-                                    <form action="' . route('brands.destroy', $row->id) . '" method="POST" class="delete-brand-form">
-                                        ' . csrf_field() . '
-                                        ' . method_field('DELETE') . '
-                                        <a href="javascript:void(0)" class="delete-brand-btn text-danger">
-                                            <i class="fa fa-trash"></i> Hapus
-                                        </a>
-                                    </form>
-                                </li>';
+                    $actions .= '<form action="' . route('brands.destroy', $row->id) . '" method="POST" class="delete-brand-form" style="display:inline-block;">
+                                    ' . csrf_field() . '
+                                    ' . method_field('DELETE') . '
+                                    <button type="button" class="btn btn-danger btn-xs delete-brand-btn">
+                                        <i class="fa fa-trash"></i> 
+                                    </button>
+                                </form>';
                 }
-
-                $actions .= '
-                            </ul>
-                        </div>';    
 
                 if (!auth()->user()->can('edit brands') && !auth()->user()->can('delete brands')) {
                     $actions = '<span class="text-muted">Tidak ada aksi</span>';
@@ -91,7 +76,7 @@ class BrandController extends Controller
                 return $actions;
             })
                 ->editColumn('customer_id', function ($row) {
-                return $row->customer ? $row->customer->nama_customer : '-';
+                return $row->customer ? $row->customer->full_name : '-';
             })
                 ->rawColumns(['action'])
                 ->make(true);
@@ -156,8 +141,9 @@ class BrandController extends Controller
         return response()->json(['message' => 'Brand berhasil diperbarui']);
     }
 
-    public function destroy(Brand $brand)
+    public function destroy($id)
     {
+        $brand = Brand::findOrFail($id);
         $brand->delete();
 
         return response()->json(['message' => 'Brand berhasil dihapus']);

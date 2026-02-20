@@ -117,7 +117,7 @@
                         <select name="customer_id" class="form-control" required>
                             <option value="">{{ __('page.brand_placeholder_customer') }}</option>
                             @foreach($customers as $customer)
-                                <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -169,7 +169,7 @@
                         <select name="customer_id" id="edit_customer_id" class="form-control" required>
                             <option value="">Pilih Customer</option>
                             @foreach($customers as $customer)
-                                <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -446,7 +446,7 @@ $(document).ready(function() {
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: 'Gagal menghapus data'
+                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
                         });
                     }
                 });
