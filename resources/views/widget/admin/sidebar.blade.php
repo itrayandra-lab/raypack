@@ -393,6 +393,24 @@
                 </li>
                 @endif
 
+                <!-- Registration -->
+                @can('view service legal review')
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Service Legal Review']) }}">
+                        <i class="fa fa-file-text"></i> <span>Registration</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Service Legal Review') }}" href="{{ route('registration.service-legal-review.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Service Legal Review
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endcan
+
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
                 <li class="has_sub">

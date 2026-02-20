@@ -502,6 +502,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('external/{external}', [PurchaseOrderController::class , 'destroy'])->name('external.destroy')->middleware('permission:delete purchase orders external');
         });
 
+        # Registration Module (Service Legal Review)
+        Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
+            Route::get('service-legal-review', [\App\Http\Controllers\Admin\Registration\ServiceLegalReviewController::class, 'index'])->name('service-legal-review.index');
+            Route::get('service-legal-review/{id}', [\App\Http\Controllers\Admin\Registration\ServiceLegalReviewController::class, 'show'])->name('service-legal-review.show');
+        });
+
         # Currency Converter
         Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
         Route::get('converters', [ConverterController::class , 'index'])->name('converters.index')->middleware('permission:view converters');

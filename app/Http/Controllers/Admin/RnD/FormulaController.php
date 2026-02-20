@@ -121,6 +121,9 @@ class FormulaController extends Controller
                 elseif ($row->status === 'checking' && Auth::user()->can('edit formulas checking')) {
                     $canEdit = true;
                 }
+                elseif ($row->status === 'release' && Auth::user()->can('edit formulas checking')) {
+                    $canEdit = true;
+                }
 
                 if ($canEdit) {
                     $actions .= '<li><a href="' . route('formulas.edit', $row->id) . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';

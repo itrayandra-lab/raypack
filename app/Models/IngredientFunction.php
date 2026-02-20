@@ -19,3 +19,4 @@ class IngredientFunction extends Model
         return $this->belongsToMany(IngredientMaster::class, 'm_ingredient_function_map', 'function_id', 'ingredient_master_id');
     }
 }
+    
