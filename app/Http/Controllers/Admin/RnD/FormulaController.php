@@ -301,7 +301,6 @@ class FormulaController extends Controller
                 ->with('error', 'Hanya sample request yang sudah disetujui yang bisa dibuat formulasi');
         }
 
-        // Generate formula number: LCA/{sequential_4_digits}/{trial_3_digits}/{date_ddmmyy}
         $currentYear = date('Y');
         $currentDate = date('dmy'); // ddmmyy format (6 digits)
 
@@ -365,7 +364,7 @@ class FormulaController extends Controller
 
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
-            'category_id' => 'required|exists:m_product_category,id', // Added as it's now primarily innovation
+            'category_id' => 'required|exists:m_product_category,id', 
             'type_request' => 'required|string',
             'product_purpose' => 'required|string',
             'product_name' => 'required|string|max:255',
@@ -466,8 +465,7 @@ class FormulaController extends Controller
             abort_unless(Auth::user()->can('edit formulas checking'), 403);
         }
         elseif ($formula->status === 'release') {
-            return redirect()->route('formulas.show', $id)
-                ->with('error', 'Formula yang sudah release tidak dapat diedit.');
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
         }
 
         $page = 'Edit Formulasi';
@@ -513,10 +511,7 @@ class FormulaController extends Controller
             abort_unless(Auth::user()->can('edit formulas checking'), 403);
         }
         elseif ($currentStatus === 'release') {
-            if ($request->ajax()) {
-                return response()->json(['error' => 'Formula yang sudah release tidak dapat diedit.'], 403);
-            }
-            return back()->with('error', 'Formula yang sudah release tidak dapat diedit.');
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
         }
 
         if ($request->ajax()) {

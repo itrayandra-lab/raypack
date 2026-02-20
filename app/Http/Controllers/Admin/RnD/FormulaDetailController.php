@@ -7,6 +7,8 @@ use App\Models\Formula;
 use App\Models\FormulaDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
 class FormulaDetailController extends Controller
 {
     private function checkRnDAccess()
@@ -29,6 +31,8 @@ class FormulaDetailController extends Controller
         if ($status === 'draft') {
             return Auth::user()->can('edit formulas draft');
         } elseif ($status === 'checking') {
+            return Auth::user()->can('edit formulas checking');
+        } elseif ($status === 'release') {
             return Auth::user()->can('edit formulas checking');
         }
         return false;
