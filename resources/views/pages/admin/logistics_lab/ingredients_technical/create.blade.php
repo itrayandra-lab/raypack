@@ -40,7 +40,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label>Ingredient Name / Nama Bahan <span class="text-danger">*</span></label>
-                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Trade name dari supplier" value="{{ old('ingredient_name') }}" required>
+                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Pilih Master Bahan terlebih dahulu" value="{{ old('ingredient_name') }}" readonly required>
                                     @error('ingredient_name')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
@@ -284,6 +284,13 @@
     border-left: 4px solid #17a2b8 !important;
 }
 
+/* Field updated animation */
+.field-updated {
+    background-color: #d4edda !important;
+    border-color: #28a745 !important;
+    transition: all 0.3s ease;
+}
+
 /* Select2 Styling */
 .select2-container--default .select2-selection--single {
     border: 1px solid #ddd !important;
@@ -401,8 +408,12 @@ $(document).ready(function() {
     // Handle ingredient master selection
     $('select[name="ingredient_master_id"]').on('change', function() {
         var masterId = $(this).val();
+        var selectedText = $(this).find('option:selected').text().trim();
         
         if (masterId) {
+            // Auto-fill ingredient name with master name (editable)
+            $('input[name="ingredient_name"]').val(selectedText);
+            
             $.ajax({
                 url: '/portal/ingredient-master/' + masterId,
                 method: 'GET',
@@ -412,8 +423,10 @@ $(document).ready(function() {
                     
                     // Add visual feedback
                     $('.auto-field').addClass('field-updated');
+                    $('input[name="ingredient_name"]').addClass('field-updated');
                     setTimeout(function() {
                         $('.auto-field').removeClass('field-updated');
+                        $('input[name="ingredient_name"]').removeClass('field-updated');
                     }, 1000);
                 },
                 error: function(xhr) {
@@ -421,6 +434,7 @@ $(document).ready(function() {
                 }
             });
         } else {
+            $('input[name="ingredient_name"]').val('');
             $('#cas_number').val('');
             $('#dosage_form').val('');
         }
