@@ -113,7 +113,7 @@ $(document).ready(function() {
     @can('delete ingredients technical')
     $(document).on('click', '.delete-ingredient', function(e) {
         e.preventDefault();
-        const form = $(this).closest('form');
+        const id = $(this).data('id');
         
         Swal.fire({
             title: 'Yakin ingin menghapus?',
@@ -127,9 +127,11 @@ $(document).ready(function() {
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: form.attr('action'),
-                    method: 'POST',
-                    data: form.serialize(),
+                    url: "{{ route('ingredients-technical.index') }}/" + id,
+                    method: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
                     success: function(response) {
                         table.ajax.reload();
                         Swal.fire({

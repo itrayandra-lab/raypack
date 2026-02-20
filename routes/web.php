@@ -422,9 +422,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('ingredient-functions/import', [IngredientFunctionController::class , 'import'])->name('ingredient-functions.import');
         Route::get('ingredient-functions/import/instructions', [IngredientFunctionController::class , 'getImportInstructions'])->name('ingredient-functions.import.instructions');
 
-        Route::resource('suppliers', SupplierController::class)->middleware('permission:view suppliers');
         Route::get('suppliers/download-template', [SupplierController::class , 'downloadTemplate'])->name('suppliers.download-template');
         Route::post('suppliers/import', [SupplierController::class , 'import'])->name('suppliers.import');
+        Route::resource('suppliers', SupplierController::class)->middleware('permission:view suppliers');
 
         Route::resource('warehouses', WarehouseController::class)->middleware('permission:view warehouses');
 

@@ -93,14 +93,20 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="pendaftar_bpom">Pendaftar BPOM</label>
-                                        <select class="form-control select2-pendaftar" id="pendaftar_bpom" name="pendaftar_bpom">
-                                            <option value="">-- Pilih atau Ketik Nama Pendaftar --</option>
+                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
+                                        <input type="text" 
+                                               class="form-control" 
+                                               id="pendaftar_bpom" 
+                                               name="pendaftar_bpom" 
+                                               list="pendaftar-list"
+                                               placeholder="Ketik atau pilih nama pendaftar"
+                                               required>
+                                        <datalist id="pendaftar-list">
                                             @foreach($companies as $company)
-                                                <option value="{{ $company->nama }}">{{ $company->nama }}</option>
+                                                <option value="{{ $company->nama }}">
                                             @endforeach
-                                        </select>
-                                        <small class="text-muted">Pilih atau ketik nama baru</small>
+                                        </datalist>
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -423,11 +429,6 @@ $(document).ready(function() {
         allowClear: false
     });
 
-    $('.select2-pendaftar').select2({
-        placeholder: '-- Pilih atau Ketik Nama Pendaftar --',
-        allowClear: true,
-        tags: true
-    });
     
     $('.select2-uom').select2({
         placeholder: '-- Pilih Satuan --',

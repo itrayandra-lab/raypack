@@ -101,6 +101,15 @@ class SupplierController extends Controller
         return response()->json(['message' => 'Supplier berhasil ditambahkan']);
     }
 
+    public function show(Supplier $supplier)
+    {
+        if (!auth()->user()->can('view suppliers')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return response()->json($supplier->load('type'));
+    }
+
     public function update(Request $request, Supplier $supplier)
     {
         if (!auth()->user()->can('edit suppliers')) {

@@ -102,19 +102,21 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="pendaftar_bpom">Pendaftar BPOM</label>
-                                        <select class="form-control select2-pendaftar" id="pendaftar_bpom" name="pendaftar_bpom">
-                                            <option value="">-- Pilih atau Ketik Nama Pendaftar --</option>
-                                            @if($product->pendaftar_bpom && !$companies->contains('nama', $product->pendaftar_bpom))
-                                                <option value="{{ $product->pendaftar_bpom }}" selected>{{ $product->pendaftar_bpom }}</option>
-                                            @endif
+                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
+                                        <input type="text" 
+                                               class="form-control" 
+                                               id="pendaftar_bpom" 
+                                               name="pendaftar_bpom" 
+                                               list="pendaftar-list"
+                                               value="{{ $product->pendaftar_bpom }}"
+                                               placeholder="Ketik atau pilih nama pendaftar"
+                                               required>
+                                        <datalist id="pendaftar-list">
                                             @foreach($companies as $company)
-                                                <option value="{{ $company->nama }}" {{ $product->pendaftar_bpom == $company->nama ? 'selected' : '' }}>
-                                                    {{ $company->nama }}
-                                                </option>
+                                                <option value="{{ $company->nama }}">
                                             @endforeach
-                                        </select>
-                                        <small class="text-muted">Pilih atau ketik nama baru</small>
+                                        </datalist>
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -417,12 +419,7 @@ $(document).ready(function() {
         allowClear: false
     });
 
-    $('.select2-pendaftar').select2({
-        placeholder: '-- Pilih atau Ketik Nama Pendaftar --',
-        allowClear: true,
-        tags: true
-    });
-
+    
     $('.select2-brand').select2({
         placeholder: '-- Pilih Brand --',
         allowClear: true,
