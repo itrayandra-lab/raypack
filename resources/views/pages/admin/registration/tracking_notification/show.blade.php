@@ -6,7 +6,7 @@
     <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title">Service Legal Review - Purchase Order Details</h3>
+                <h3 class="panel-title">Tracking/Notif - Purchase Order Details</h3>
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -105,7 +105,7 @@
                 </table>
 
                 <div class="mt-4" style="margin-top: 20px;">
-                    <a href="{{ route('registration.service-legal-review.index') }}" class="btn btn-default">
+                    <a href="{{ route('registration.tracking-notification.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Back to List
                     </a>
                 </div>

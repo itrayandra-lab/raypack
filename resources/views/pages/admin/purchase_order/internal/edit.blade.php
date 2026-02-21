@@ -448,9 +448,15 @@ $(document).ready(function() {
 
     function toggleExtraColumns() {
         let categoryCode = $('select[name="po_category"] option:selected').data('code');
-        if (categoryCode === 'LEGAL') $('.col-netto, .col-satuan, .col-formulasi').hide();
-        else if (categoryCode === 'PACK') { $('.col-netto, .col-satuan').show(); $('.col-formulasi').hide(); }
-        else $('.col-netto, .col-satuan, .col-formulasi').show();
+        if (categoryCode === 'LEGAL') {
+            $('.col-netto, .col-satuan').hide();
+            $('.col-formulasi').show();
+        } else if (categoryCode === 'PACK') {
+            $('.col-netto, .col-satuan').show();
+            $('.col-formulasi').hide();
+        } else {
+            $('.col-netto, .col-satuan, .col-formulasi').show();
+        }
     }
 
     function filterSuppliers() {

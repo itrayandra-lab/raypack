@@ -67,6 +67,10 @@ Route::get('/pending', [InterfaceController::class , 'pending']);
 
 Route::get('/verify/{code?}', [VerificationController::class, 'verify'])->name('verification.verify');
 
+// Public Customer Sign for Product Approval
+Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class, 'customerSignPage'])->name('public.product-approval.customer-sign');
+Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class, 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
+
 // Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
 
@@ -325,6 +329,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{approval}/attachments', [ProductApprovalController::class , 'uploadAttachment'])->name('attachments.upload');
             Route::delete('/{approval}/attachments/{attachment}', [ProductApprovalController::class , 'deleteAttachment'])->name('attachments.delete');
             Route::post('/{approval}/signoffs/{signoff}/sign', [ProductApprovalController::class , 'signApproval'])->name('signoffs.sign');
+            Route::get('/{approval}/generate-customer-link', [ProductApprovalController::class , 'generateCustomerSignLink'])->name('generate-customer-link');
         });
 
         Route::get('api/formula/{formula}/specification', [ProductApprovalController::class, 'getFormulaSpecification']);
@@ -502,10 +507,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('external/{external}', [PurchaseOrderController::class , 'destroy'])->name('external.destroy')->middleware('permission:delete purchase orders external');
         });
 
-        # Registration Module (Service Legal Review)
+        # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
-            Route::get('service-legal-review', [\App\Http\Controllers\Admin\Registration\ServiceLegalReviewController::class, 'index'])->name('service-legal-review.index');
-            Route::get('service-legal-review/{id}', [\App\Http\Controllers\Admin\Registration\ServiceLegalReviewController::class, 'show'])->name('service-legal-review.show');
+            Route::get('tracking-notification', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'index'])->name('tracking-notification.index');
+            Route::get('tracking-notification/{id}', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'show'])->name('tracking-notification.show');
         });
 
         # Currency Converter

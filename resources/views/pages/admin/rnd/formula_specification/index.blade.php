@@ -48,8 +48,10 @@
                 $colors = [
                     'PENDING' => 'info',
                     'PROCESS' => 'warning',
+                    'REVISION' => 'warning',
                     'FINISH' => 'success',
-                    'CANCEL' => 'danger'
+                    'CANCEL' => 'danger',
+                    'CANCELED' => 'danger'
                 ];
             @endphp
             @foreach($statusOptions as $code => $label)
@@ -57,7 +59,7 @@
                 <div class="panel panel-{{ $colors[strtoupper($code)] ?? 'secondary' }}">
                     <div class="panel-body text-center">
                         <h3 class="text-{{ $colors[strtoupper($code)] ?? 'muted' }}">{{ $stats[strtolower($code) . '_count'] ?? 0 }}</h3>
-                        <p class="mb-0">{{ $label->code }}</p>
+                        <p class="mb-0">{{ $label->name ?? $label }}</p>
                     </div>
                 </div>
             </div>
@@ -97,14 +99,18 @@
                                     @php
                                         $iconColors = [
                                             'PENDING' => 'info',
+                                            'PROCESS' => 'warning',
                                             'REVISION' => 'warning',
                                             'FINISH' => 'success',
+                                            'CANCEL' => 'danger',
                                             'CANCELED' => 'danger'
                                         ];
                                         $icons = [
                                             'PENDING' => 'clock-o',
+                                            'PROCESS' => 'cog',
                                             'REVISION' => 'cog',
                                             'FINISH' => 'check',
+                                            'CANCEL' => 'times',
                                             'CANCELED' => 'times'
                                         ];
                                     @endphp
@@ -113,7 +119,7 @@
                                         <a href="javascript:void(0)" class="status-link status-filter" data-status="{{ $code }}">
                                             <span class="status-icon bg-{{ $iconColors[strtoupper($code)] ?? 'gray' }}"><i class="fa fa-{{ $icons[strtoupper($code)] ?? 'circle' }}"></i></span>
                                             <div class="status-info">
-                                                <span class="status-label">{{ $label }}</span>
+                                                <span class="status-label">{{ $label->name ?? $label }}</span>
                                                 <span class="status-count">{{ $statusCounts[strtolower($code)] ?? 0 }}</span>
                                             </div>
                                         </a>
@@ -132,7 +138,6 @@
                             <th>Formulasi & Produk</th>
                             <th>Tim</th>
                             <th>Status Spesifikasi</th>
-                            <th>Parameter Fisik</th>
                             <th>Keterangan</th>
                             <th>Tanggal</th>
                             @if(auth()->user()->can('view formula specifications') || auth()->user()->can('edit formula specifications') || auth()->user()->can('delete formula specifications') || auth()->user()->can('create formula specifications'))
@@ -251,14 +256,13 @@ $(document).ready(function() {
         },
         columns: [
             {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, width: '5%'},
-            {data: 'formula_info', name: 'formula_info', orderable: false, width: '15%'},
-            {data: 'team_info', name: 'team_info', orderable: false, width: '10%'},
-            {data: 'specification_status', name: 'specification_status', orderable: false, width: '12%'},
-            {data: 'physical_params', name: 'physical_params', orderable: false, width: '15%'},
-            {data: 'notes', name: 'notes', orderable: false, width: '20%'},
-            {data: 'created_date', name: 'created_at', width: '8%'},
+            {data: 'formula_info', name: 'formula_info', orderable: false, width: '20%'},
+            {data: 'team_info', name: 'team_info', orderable: false, width: '15%'},
+            {data: 'specification_status', name: 'specification_status', orderable: false, width: '15%'},
+            {data: 'notes', name: 'notes', orderable: false, width: '25%'},
+            {data: 'created_date', name: 'created_at', width: '10%'},
             @if(auth()->user()->can('view formula specifications') || auth()->user()->can('edit formula specifications') || auth()->user()->can('delete formula specifications') || auth()->user()->can('create formula specifications'))
-            {data: 'action', name: 'action', orderable: false, searchable: false, width: '8%'}
+            {data: 'action', name: 'action', orderable: false, searchable: false, width: '10%'}
             @endif
         ],
         order: [[6, 'desc']],
@@ -321,6 +325,24 @@ $(document).ready(function() {
     setInterval(function() {
         updateStatusCounts();
     }, 30000);
+    
+    // Read More / Read Less functionality
+    $(document).on('click', '.read-more-link', function(e) {
+        e.preventDefault();
+        const container = $(this).closest('.note-container');
+        const shortNote = container.find('.note-short');
+        const fullNote = container.find('.note-full');
+        
+        if (fullNote.is(':visible')) {
+            fullNote.hide();
+            shortNote.show();
+            $(this).text('Read More');
+        } else {
+            shortNote.hide();
+            fullNote.show();
+            $(this).text('Read Less');
+        }
+    });
     @endif
 });
 </script>

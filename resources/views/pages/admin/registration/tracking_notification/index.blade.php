@@ -8,8 +8,8 @@
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
-            <h4><i class="fa fa-info-circle"></i> Service Legal Review</h4>
-            <p>This page displays Purchase Orders with <strong>LEGAL (Service)</strong> category for legal review and registration purposes.</p>
+            <h4><i class="fa fa-bell"></i> Tracking/Notif - Service Legal Review</h4>
+            <p>This page displays Purchase Orders with <strong>LEGAL (Service)</strong> category that are in progress (excluding Draft and Confirmed status).</p>
         </div>
         
         <div class="panel panel-primary">
@@ -24,7 +24,6 @@
                             <th>PO Info</th>
                             <th>Formula No / Product</th>
                             <th>Customer</th>
-                            <th>Status</th>
                         </tr>
                     </thead>
                 </table>
@@ -42,7 +41,7 @@ $(document).ready(function() {
         processing: true,
         serverSide: true,
         ajax: {
-            url: "{{ route('registration.service-legal-review.index') }}",
+            url: "{{ route('registration.tracking-notification.index') }}",
             error: function(xhr, error, code) {
                 console.log('Ajax error:', xhr.responseText);
                 Swal.fire({
@@ -56,8 +55,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'po_info', name: 'purchaseOrder.po_number' },
             { data: 'formula_info', name: 'formula.formula_no' },
-            { data: 'customer_name', name: 'purchaseOrder.customer.nama_customer' },
-            { data: 'status', name: 'purchaseOrder.statusOrder.name', orderable: false }
+            { data: 'customer_name', name: 'purchaseOrder.customer.nama_customer' }
         ],
         order: [[1, 'desc']], // Order by PO info descending
         language: {

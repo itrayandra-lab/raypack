@@ -397,14 +397,14 @@
                 @can('view service legal review')
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Service Legal Review']) }}">
+                        class="waves-effect {{ isActive($page, ['Tracking/Notif']) }}">
                         <i class="fa fa-file-text"></i> <span>Registration</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Service Legal Review') }}" href="{{ route('registration.service-legal-review.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Service Legal Review
+                            <a class="{{ isActive($page, 'Tracking/Notif') }}" href="{{ route('registration.tracking-notification.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Tracking/Notif
                             </a>
                         </li>
                     </ul>

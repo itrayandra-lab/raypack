@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin\RnD;
 
 use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
 use App\Models\Formula;
 use App\Models\ProductApproval;
 use App\Models\ProductApprovalAttachment;
 use App\Models\ProductApprovalSignoff;
+use App\Models\SampleRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -479,19 +481,8 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        $brands = \App\Models\Brand::where('customer_id', $customerId)
-            ->whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
-                $query->where('status', 'release')
-                      ->whereHas('deliveryItems', function($q) {
-                          $q->where('status_item', 'received');
-                      })
-                      ->where(function($q) use ($currentFormulaId) {
-                          $q->whereDoesntHave('productApproval');
-                          if ($currentFormulaId) {
-                              $q->orWhere('id', $currentFormulaId);
-                          }
-                      });
-            })->get();
+        // Get all brands for this customer
+        $brands = \App\Models\Brand::where('customer_id', $customerId)->get();
 
         return response()->json([
             'success' => true,
@@ -508,19 +499,17 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        $sampleRequests = \App\Models\SampleRequest::where('brand_id', $brandId)
-            ->whereHas('formulas', function($query) use ($currentFormulaId) {
-                $query->where('status', 'release')
-                      ->whereHas('deliveryItems', function($q) {
-                          $q->where('status_item', 'received');
-                      })
-                      ->where(function($q) use ($currentFormulaId) {
-                          $q->whereDoesntHave('productApproval');
-                          if ($currentFormulaId) {
-                              $q->orWhere('id', $currentFormulaId);
-                          }
-                      });
-            })->get();
+        $brand = Brand::find($brandId);
+        
+        if (!$brand) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Brand not found',
+                'sampleRequests' => []
+            ]);
+        }
+        
+        $sampleRequests = SampleRequest::where('customer_id', $brand->customer_id)->get();
 
         return response()->json([
             'success' => true,
@@ -538,17 +527,9 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
+        // Get all formulas for this sample request with status release
         $formulas = Formula::where('sample_request_id', $sampleRequestId)
             ->where('status', 'release')
-            ->whereHas('deliveryItems', function($q) {
-                $q->where('status_item', 'received');
-            })
-            ->where(function($query) use ($currentFormulaId) {
-                $query->whereDoesntHave('productApproval');
-                if ($currentFormulaId) {
-                    $query->orWhere('id', $currentFormulaId);
-                }
-            })
             ->get();
 
         return response()->json([
@@ -560,6 +541,136 @@ class ProductApprovalController extends Controller
                     'product_name' => $formula->product_name
                 ];
             })
+        ]);
+    }
+
+    // Public customer sign methods
+    public function customerSignPage($approvalId, $token)
+    {
+        $approval = ProductApproval::with([
+            'formula.specification',
+            'manufacture',
+            'signoffs' => function($query) {
+                $query->where('role', 'customer')->orderBy('order');
+            }
+        ])->findOrFail($approvalId);
+
+        // Verify token
+        $signoff = $approval->signoffs->first();
+        if (!$signoff || $signoff->verification_code !== $token) {
+            abort(403, 'Invalid or expired link');
+        }
+
+        // Check if already signed
+        if ($signoff->sign_status !== 'pending') {
+            return view('pages.public.product_approval_already_signed', compact('approval', 'signoff'));
+        }
+
+        $page = 'Customer Approval - ' . $approval->approval_no;
+        return view('pages.public.product_approval_customer_sign', compact('approval', 'signoff', 'token', 'page'));
+    }
+
+    public function customerSignSubmit(Request $request, $approvalId, $token)
+    {
+        try {
+            $approval = ProductApproval::findOrFail($approvalId);
+            
+            $signoff = ProductApprovalSignoff::where('product_approval_id', $approvalId)
+                ->where('role', 'customer')
+                ->where('verification_code', $token)
+                ->firstOrFail();
+
+            if ($signoff->sign_status !== 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Approval sudah ditandatangani sebelumnya'
+                ], 400);
+            }
+
+            $request->validate([
+                'action' => 'required|in:approve,reject',
+                'customer_name' => 'required_if:action,approve|string|max:255',
+                'note' => 'nullable|string|max:1000'
+            ]);
+
+            if ($request->action === 'approve') {
+                $result = $signoff->signAsCustomer(null, $request->customer_name, $request->note);
+                
+                if (!$result) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Gagal menandatangani approval'
+                    ], 400);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Berhasil menandatangani approval',
+                    'verification_code' => $signoff->verification_code
+                ]);
+            } elseif ($request->action === 'reject') {
+                if (!$request->note) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Catatan penolakan harus diisi'
+                    ], 400);
+                }
+
+                $result = $signoff->reject(null, $request->note);
+
+                if (!$result) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Gagal menolak approval'
+                    ], 400);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Approval berhasil ditolak'
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Action tidak valid'
+            ], 400);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function generateCustomerSignLink($approvalId)
+    {
+        $approval = ProductApproval::with('signoffs')->findOrFail($approvalId);
+        
+        $customerSignoff = $approval->signoffs->where('role', 'customer')->first();
+        
+        if (!$customerSignoff) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer signoff not found'
+            ], 404);
+        }
+
+        // Generate token if not exists
+        if (!$customerSignoff->verification_code) {
+            $customerSignoff->verification_code = \Illuminate\Support\Str::random(32);
+            $customerSignoff->save();
+        }
+
+        $link = route('public.product-approval.customer-sign', [
+            'approval' => $approvalId,
+            'token' => $customerSignoff->verification_code
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'link' => $link,
+            'token' => $customerSignoff->verification_code
         ]);
     }
 }

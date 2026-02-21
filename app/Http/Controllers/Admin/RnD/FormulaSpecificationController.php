@@ -44,7 +44,7 @@ class FormulaSpecificationController extends Controller
                 }
                 else {
                     $query->whereHas('specification', function ($q) use ($request) {
-                        $q->where('status', $request->status_filter);
+                        $q->whereRaw('UPPER(status) = ?', [strtoupper($request->status_filter)]);
                     });
                 }
             }
@@ -90,13 +90,21 @@ class FormulaSpecificationController extends Controller
                 }
             })
                 ->addColumn('notes', function ($row) {
-                if ($row->specification) {
-                    $spec = $row->specification;
-                    return $spec->notes ? nl2br(e($spec->notes)) : '<span class="text-muted">Tidak ada keterangan</span>';
+                if ($row->specification && $row->specification->note) {
+                    $note = $row->specification->note;
+                    $noteEscaped = e($note);
+                    
+                    if (strlen($note) > 100) {
+                        $shortNote = e(substr($note, 0, 100));
+                        return '<div class="note-container" style="max-width:100%; word-wrap:break-word; white-space:normal;">
+                                    <div class="note-short">' . $shortNote . '...</div>
+                                    <div class="note-full" style="display:none; word-wrap:break-word; white-space:pre-wrap;">' . nl2br($noteEscaped) . '</div>
+                                    <a href="javascript:void(0)" class="read-more-link text-primary" style="font-size:11px; display:block; margin-top:5px;">Read More</a>
+                                </div>';
+                    }
+                    return '<div style="word-wrap:break-word; white-space:pre-wrap;">' . nl2br($noteEscaped) . '</div>';
                 }
-                else {
-                    return '<span class="text-muted">Belum ada data</span>';
-                }
+                return '<span class="text-muted">-</span>';
             })
                 ->addColumn('created_date', function ($row) {
                 return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
@@ -149,7 +157,7 @@ class FormulaSpecificationController extends Controller
         foreach ($statusOptions as $code => $label) {
             $key = strtolower($code) . '_count';
             $stats[$key] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
-                $q->where('status', $code);
+                $q->whereRaw('UPPER(status) = ?', [strtoupper($code)]);
             })->count();
         }
 
@@ -182,7 +190,7 @@ class FormulaSpecificationController extends Controller
 
         foreach ($statusOptions as $code => $label) {
             $counts[strtolower($code)] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
-                $q->where('status', $code);
+                $q->whereRaw('UPPER(status) = ?', [strtoupper($code)]);
             })->count();
         }
 

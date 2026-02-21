@@ -46,10 +46,10 @@ class FormulaSpecification extends Model
         $group = AttributeGroup::where('code', 'STS_SPECK')->first();
 
         if (!$group) {
-            return [];
+            return collect([]);
         }
 
-        return Attribute::where('group_id', $group->id)->get();
+        return Attribute::where('group_id', $group->id)->get()->keyBy('code');
     }
 
     public function getStatusLabelAttribute()
@@ -64,10 +64,12 @@ class FormulaSpecification extends Model
         switch (strtoupper($this->status)) {
             case 'PENDING':
                 return 'badge-info';
+            case 'PROCESS':
             case 'REVISION':
                 return 'badge-warning';
             case 'FINISH':
                 return 'badge-success';
+            case 'CANCEL':
             case 'CANCELED':
                 return 'badge-danger';
             default:

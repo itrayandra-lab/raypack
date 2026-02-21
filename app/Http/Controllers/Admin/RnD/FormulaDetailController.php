@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -161,17 +162,19 @@ class FormulaDetailController extends Controller
     {
         $this->checkRnDAccess();
 
-        $suppliers = \Illuminate\Support\Facades\DB::table('m_ingredient_inci_map')
-            ->join('m_supplier', 'm_ingredient_inci_map.supplier_id', '=', 'm_supplier.id')
-            ->where('m_ingredient_inci_map.ingredient_master_id', $ingredientId)
-            ->select(
-                'm_supplier.id', 
-                'm_supplier.supplier_name', 
-                'm_supplier.prefix',
-                DB::raw("CONCAT(COALESCE(m_supplier.prefix, ''), IF(m_supplier.prefix IS NOT NULL AND m_supplier.prefix != '', ' ', ''), m_supplier.supplier_name) as full_name")
-            )
-            ->distinct()
-            ->get();
+        $suppliers = Supplier::whereHas('rawMaterials', function ($query) use ($ingredientId) {
+            $query->where('ingredient_master_id', $ingredientId);
+        })
+        ->select('id', 'supplier_name', 'prefix')
+        ->get()
+        ->map(function ($supplier) {
+            return [
+                'id' => $supplier->id,
+                'supplier_name' => $supplier->supplier_name,
+                'prefix' => $supplier->prefix,
+                'full_name' => $supplier->full_name, // accessor otomatis
+            ];
+        });
 
         return response()->json($suppliers);
     }

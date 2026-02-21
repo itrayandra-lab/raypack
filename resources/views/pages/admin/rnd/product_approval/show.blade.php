@@ -313,6 +313,23 @@
                                                 @endphp
                                                 @if($canSign)
                                                     <div style="padding: 30px 10px;">
+                                                        @if($roleKey === 'customer')
+                                                            <button class="btn btn-primary btn-sm" id="btnGenerateCustomerLink" style="margin-bottom: 10px;">
+                                                                <i class="fa fa-link"></i> Generate Link
+                                                            </button>
+                                                            <div id="customerLinkContainer" style="display: none; margin-bottom: 10px;">
+                                                                <div class="input-group input-group-sm">
+                                                                    <input type="text" id="customerLinkInput" class="form-control" readonly style="font-size: 11px;">
+                                                                    <span class="input-group-btn">
+                                                                        <button class="btn btn-default" id="btnCopyLink" type="button">
+                                                                            <i class="fa fa-copy"></i>
+                                                                        </button>
+                                                                    </span>
+                                                                </div>
+                                                                <small class="text-muted">Share link ini ke customer</small>
+                                                            </div>
+                                                            <br>
+                                                        @endif
                                                         <button class="btn btn-success btn-sign" 
                                                                 data-signoff-id="{{ $signoff->id }}"
                                                                 data-role="{{ $signoff->role }}">
@@ -729,6 +746,49 @@ $(document).ready(function() {
                 $('#btnReject').prop('disabled', false).html('<i class="fa fa-times"></i> Tolak');
             }
         });
+    });
+    
+    // Generate Customer Link
+    $('#btnGenerateCustomerLink').on('click', function() {
+        $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Loading...');
+        
+        $.ajax({
+            url: '/portal/product-approvals/{{ $approval->id }}/generate-customer-link',
+            method: 'GET',
+            success: function(response) {
+                if (response.success) {
+                    $('#customerLinkInput').val(response.link);
+                    $('#customerLinkContainer').slideDown();
+                    $('#btnGenerateCustomerLink').html('<i class="fa fa-check"></i> Link Generated').removeClass('btn-primary').addClass('btn-success');
+                } else {
+                    alert(response.message || 'Gagal generate link');
+                    $('#btnGenerateCustomerLink').prop('disabled', false).html('<i class="fa fa-link"></i> Generate Link');
+                }
+            },
+            error: function(xhr) {
+                const response = xhr.responseJSON;
+                alert(response?.message || 'Terjadi kesalahan');
+                $('#btnGenerateCustomerLink').prop('disabled', false).html('<i class="fa fa-link"></i> Generate Link');
+            }
+        });
+    });
+    
+    // Copy Link
+    $('#btnCopyLink').on('click', function() {
+        const linkInput = document.getElementById('customerLinkInput');
+        linkInput.select();
+        linkInput.setSelectionRange(0, 99999); // For mobile devices
+        
+        try {
+            document.execCommand('copy');
+            $(this).html('<i class="fa fa-check"></i>').removeClass('btn-default').addClass('btn-success');
+            
+            setTimeout(() => {
+                $(this).html('<i class="fa fa-copy"></i>').removeClass('btn-success').addClass('btn-default');
+            }, 2000);
+        } catch (err) {
+            alert('Gagal copy link');
+        }
     });
     
     $('.btn-upload').on('click', function() {
