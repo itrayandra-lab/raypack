@@ -415,8 +415,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('ingredient-master', IngredientMasterController::class)->middleware('permission:view ingredient master');
         Route::get('ingredient-master/download-template', [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template');
         Route::post('ingredient-master/import', [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
-        Route::post('ingredient-master/link-inci', [IngredientMasterController::class , 'linkInciMap'])->name('ingredient-master.link-inci');
-        Route::delete('ingredient-master/{ingredientId}/unlink-inci/{inciMapId}', [IngredientMasterController::class , 'unlinkInciMap'])->name('ingredient-master.unlink-inci');
+        Route::post('ingredient-master/{id}/create-inci', [IngredientMasterController::class , 'createInci'])->name('ingredient-master.create-inci');
 
         Route::resource('ingredient-inci-map', IngredientInciMapController::class)->middleware('permission:view ingredient inci map');
         Route::get('ingredient-inci-map/download-template', [IngredientInciMapController::class , 'downloadTemplate'])->name('ingredient-inci-map.download-template');
@@ -460,6 +459,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Purchase Order System
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
+        Route::get('purchase-orders/search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('purchase-orders.search-formulas');
 
         Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {
             // Request Store (for modal submission)
@@ -511,6 +511,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
             Route::get('tracking-notification', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'index'])->name('tracking-notification.index');
             Route::get('tracking-notification/{id}', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'show'])->name('tracking-notification.show');
+            Route::get('tracking-notification/{id}/items', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'getItems'])->name('tracking-notification.items');
+            Route::post('tracking-notification/update-status', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateStatus'])->name('tracking-notification.update-status');
+            Route::post('tracking-notification/{id}/update-detail', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateDetail'])->name('tracking-notification.update-detail');
+            
+            Route::get('formulation-inciname', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'index'])->name('formulation-inciname.index');
+            Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'show'])->name('formulation-inciname.show');
         });
 
         # Currency Converter

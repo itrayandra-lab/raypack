@@ -125,11 +125,8 @@
                                     </select>
                                 </td>
                                 <td class="col-formulasi">
-                                    <select name="items[0][formula_id]" class="form-control formulasi-select">
-                                        <option value="">-</option>
-                                        @foreach($formulas as $formula)
-                                            <option value="{{ $formula->id }}">{{ $formula->formula_no }}</option>
-                                        @endforeach
+                                    <select name="items[0][formula_id]" class="form-control formulasi-select select2-formula" style="width: 100%;">
+                                        <option value="">Pilih Formulasi</option>
                                     </select>
                                 </td>
                                 <td><input type="number" name="items[0][qty]" class="form-control qty-input" value="1" min="1" required></td>
@@ -210,7 +207,34 @@ $(document).ready(function() {
         });
     }
     
+    function initFormulaSelect(selector) {
+        $(selector).select2({
+            ajax: {
+                url: '{{ route("purchase-orders.search-formulas") }}',
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return {
+                        q: params.term,
+                        page: params.page || 1
+                    };
+                },
+                processResults: function (data) {
+                    return {
+                        results: data.results
+                    };
+                },
+                cache: true
+            },
+            placeholder: 'Cari No Formulasi atau Nama Produk',
+            allowClear: true,
+            minimumInputLength: 0,
+            width: '100%'
+        });
+    }
+    
     initProductSelect('.product-select');
+    initFormulaSelect('.select2-formula');
 
     let rowIdx = 1;
 
@@ -245,11 +269,8 @@ $(document).ready(function() {
                     </select>
                 </td>
                 <td class="col-formulasi">
-                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
-                        <option value="">-</option>
-                        @foreach($formulas as $formula)
-                            <option value="{{ $formula->id }}">{{ $formula->formula_no }}</option>
-                        @endforeach
+                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select select2-formula" style="width: 100%;">
+                        <option value="">Pilih Formulasi</option>
                     </select>
                 </td>
                 <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
@@ -260,6 +281,7 @@ $(document).ready(function() {
         `;
         $('#items-table tbody').append(tr);
         initProductSelect(`.item-row:last .product-select`);
+        initFormulaSelect(`.item-row:last .select2-formula`);
         
         let newPriceInput = $(`.item-row:last .price-input`);
         newPriceInput.on('blur', function() {
@@ -444,25 +466,56 @@ $(document).ready(function() {
         let currentSupplierId = supplierSelect.val();
         
         if (!categoryCode) return;
-        if (!window.allSupplierOptions) window.allSupplierOptions = supplierSelect.find('option').clone();
+        
+        // Store all options on first run
+        if (!window.allSupplierOptions) {
+            window.allSupplierOptions = supplierSelect.find('option').clone();
+        }
 
+        // Destroy Select2 before manipulating options
+        if (supplierSelect.hasClass('select2-hidden-accessible')) {
+            supplierSelect.select2('destroy');
+        }
+
+        // Clear and rebuild options
         supplierSelect.empty();
         window.allSupplierOptions.each(function() {
             let option = $(this).clone();
             let supplierTypeCode = option.data('type-code');
-            if (option.val() === "") { supplierSelect.append(option); return; }
+            
+            // Always add empty option
+            if (option.val() === "") { 
+                supplierSelect.append(option); 
+                return; 
+            }
 
             let isVisible = false;
-            if (categoryCode === 'PACK') isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
-            else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
-            else isVisible = true;
+            if (categoryCode === 'PACK') {
+                isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
+            } else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) {
+                isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
+            } else {
+                isVisible = true;
+            }
 
             if (isVisible) {
-                if (option.val() == currentSupplierId) option.attr('selected', 'selected');
+                if (option.val() == currentSupplierId) {
+                    option.attr('selected', 'selected');
+                }
                 supplierSelect.append(option);
             }
         });
-        supplierSelect.trigger('change.select2');
+        
+        // Reinitialize Select2
+        supplierSelect.select2({
+            placeholder: 'Select Supplier',
+            allowClear: true
+        });
+        
+        // Set the value back if it's still in the filtered list
+        if (currentSupplierId && supplierSelect.find('option[value="' + currentSupplierId + '"]').length > 0) {
+            supplierSelect.val(currentSupplierId).trigger('change');
+        }
     }
 
     function filterProducts() {

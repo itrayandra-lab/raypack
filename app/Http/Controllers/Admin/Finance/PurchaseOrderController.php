@@ -1077,4 +1077,52 @@ class PurchaseOrderController extends Controller
         $roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
         return $roman[$month - 1] ?? 'I';
     }
+
+    public function searchFormulas(Request $request)
+    {
+        $search = $request->get('q', '');
+        $id = $request->get('id');
+
+        // If searching by ID (for edit mode)
+        if ($id) {
+            $formula = Formula::find($id);
+            if ($formula) {
+                return response()->json([
+                    'results' => [[
+                        'id' => $formula->id,
+                        'text' => $formula->formula_no . ' - ' . ($formula->product_name ?? ''),
+                        'formula_no' => $formula->formula_no,
+                        'product_name' => $formula->product_name ?? ''
+                    ]]
+                ]);
+            }
+            return response()->json(['results' => []]);
+        }
+
+        // Search formulas
+        $query = Formula::query();
+
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('formula_no', 'like', "%{$search}%")
+                  ->orWhere('product_name', 'like', "%{$search}%");
+            });
+        }
+
+        $formulas = $query->orderBy('created_at', 'desc')
+                          ->limit(20)
+                          ->get();
+
+        $results = [];
+        foreach ($formulas as $formula) {
+            $results[] = [
+                'id' => $formula->id,
+                'text' => $formula->formula_no . ' - ' . ($formula->product_name ?? ''),
+                'formula_no' => $formula->formula_no,
+                'product_name' => $formula->product_name ?? ''
+            ];
+        }
+
+        return response()->json(['results' => $results]);
+    }
 }

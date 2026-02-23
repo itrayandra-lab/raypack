@@ -32,12 +32,7 @@ class IngredientMaster extends Model
 
     public function inciMaps()
     {
-        return $this->belongsToMany(
-            IngredientInciMap::class, 
-            'm_inci_ingredient', 
-            'id_m_ingredient_master', 
-            'id_m_ingredient_inci_map'
-        );
+        return $this->hasMany(IngredientInciMap::class, 'ingredient_master_id');
     }
 
     public function technicalIngredients()

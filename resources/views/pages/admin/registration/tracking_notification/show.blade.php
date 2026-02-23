@@ -1,117 +1,340 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title">Tracking/Notif - Purchase Order Details</h3>
+                <h3 class="panel-title">
+                    <i class="fa fa-bell"></i> {{ $page }}
+                </h3>
             </div>
             <div class="panel-body">
                 <div class="row">
-                    <div class="col-md-6">
-                        <table class="table table-borderless">
+                    <!-- Left Column: Information -->
+                    <div class="col-md-7">
+                        <h4 class="text-primary" style="margin-top: 0;">Informasi Purchase Order</h4>
+                        <table class="table table-borderless table-condensed">
                             <tr>
-                                <th width="30%">PO Number</th>
-                                <td>{{ $purchaseOrder->po_number }}</td>
+                                <td width="35%"><strong>No. Purchase Order</strong></td>
+                                <td width="5%">:</td>
+                                <td>{{ $item->purchaseOrder->po_number }}</td>
                             </tr>
                             <tr>
-                                <th>Date</th>
-                                <td>{{ $purchaseOrder->po_date->format('d F Y') }}</td>
+                                <td><strong>Tanggal PO</strong></td>
+                                <td>:</td>
+                                <td>{{ $item->purchaseOrder->po_date->format('d/m/Y') }}</td>
                             </tr>
                             <tr>
-                                <th>Customer</th>
-                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->full_name : '-' }}</td>
+                                <td><strong>Customer</strong></td>
+                                <td>:</td>
+                                <td>{{ $item->purchaseOrder->customer->full_name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <th>Brand</th>
-                                <td>{{ $purchaseOrder->brand ? $purchaseOrder->brand->brand_name : '-' }}</td>
+                                <td><strong>Brand</strong></td>
+                                <td>:</td>
+                                <td>{{ $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
                             </tr>
                         </table>
-                    </div>
-                    <div class="col-md-6">
-                        <table class="table table-borderless">
+
+                        <h4 class="text-primary" style="margin-top: 20px;">Informasi Formula & Produk</h4>
+                        <table class="table table-borderless table-condensed">
                             <tr>
-                                <th width="30%">Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Category</th>
-                                <td><span class="badge badge-info">{{ $purchaseOrder->category ? $purchaseOrder->category->name : '-' }}</span></td>
-                            </tr>
-                            <tr>
-                                <th>Status</th>
+                                <td width="35%"><strong>No. Formula</strong></td>
+                                <td width="5%">:</td>
                                 <td>
                                     @php
-                                        $badgeClass = 'badge-secondary';
-                                        if ($purchaseOrder->statusOrder) {
-                                            switch($purchaseOrder->statusOrder->code) {
-                                                case 'DRAFT_SO': $badgeClass = 'badge-secondary'; break;
-                                                case 'REQUEST_SO': $badgeClass = 'badge-warning'; break;
-                                                case 'CONFIRM_SO': $badgeClass = 'badge-info'; break;
-                                                case 'PROCESS_SO': $badgeClass = 'badge-primary'; break;
-                                                case 'DONE_SO': $badgeClass = 'badge-success'; break;
-                                                case 'CANCELED_SO': $badgeClass = 'badge-danger'; break;
-                                            }
+                                        $formulaNo = '-';
+                                        if ($item->formula_id && $item->formula) {
+                                            $formulaNo = $item->formula->formula_no;
                                         }
                                     @endphp
-                                    <span class="badge {{ $badgeClass }}">{{ $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->name : '-' }}</span>
+                                    <strong class="text-primary">{{ $formulaNo }}</strong>
                                 </td>
                             </tr>
                             <tr>
-                                <th>From</th>
-                                <td>{{ $purchaseOrder->source ? $purchaseOrder->source->nama : '-' }}</td>
+                                <td><strong>Nama Produk</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @php
+                                        $productName = '-';
+                                        if ($item->formula_id && $item->formula && $item->formula->product_name) {
+                                            $productName = $item->formula->product_name;
+                                        } elseif ($item->product_id && $item->product) {
+                                            $productName = $item->product->name;
+                                        } elseif ($item->description) {
+                                            $productName = $item->description;
+                                        }
+                                    @endphp
+                                    {{ $productName }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Brand Produk</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($bpomData)
+                                        <i class="fa fa-tag text-muted"></i> {{ $bpomData['brand_name'] }}
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Penamaan BPOM</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($bpomData)
+                                        <span class="text-success">
+                                            <i class="fa fa-file-text-o"></i> {{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}
+                                        </span>
+                                    @else
+                                        <span class="text-danger">
+                                            <i class="fa fa-exclamation-circle"></i> Belum ada data penamaan
+                                        </span>
+                                    @endif
+                                </td>
                             </tr>
                         </table>
+
+                        @if($bpomData)
+                        <h4 class="text-primary" style="margin-top: 20px;">Detail Penamaan BPOM</h4>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm">
+                                <thead class="bg-primary" style="background-color: #337ab7; color: white;">
+                                    <tr>
+                                        <th>PENAMAAN</th>
+                                        <th>NETTO</th>
+                                        <th>KEMASAN PRIMER</th>
+                                        <th>BENTUK</th>
+                                        <th>WARNA</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>{{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}</strong></td>
+                                        <td>{{ $bpomData['nettos'] }}</td>
+                                        <td>{{ $bpomData['packaging_primer'] }}</td>
+                                        <td>{{ $bpomData['product_form'] }}</td>
+                                        <td>{{ $bpomData['product_color'] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        @endif
+                    </div>
+
+                    <!-- Right Column: Update Form -->
+                    <div class="col-md-5">
+                        <div class="panel panel-default" style="border: 2px solid #337ab7;">
+                            <div class="panel-heading" style="background-color: #337ab7; color: white;">
+                                <h4 class="panel-title" style="margin: 0;">
+                                    <i class="fa fa-edit"></i> Form Update Notifikasi
+                                </h4>
+                            </div>
+                            <div class="panel-body">
+                                @if(!$bpomData)
+                                    <div class="alert alert-danger">
+                                        <i class="fa fa-exclamation-triangle"></i> <strong>Tidak dapat update status!</strong><br>
+                                        Data penamaan BPOM belum tersedia untuk formula ini. Silakan lengkapi data penamaan BPOM terlebih dahulu.
+                                    </div>
+                                @else
+                                <form id="update-form">
+                                    @csrf
+                                    
+                                    <div class="form-group">
+                                        <label>Notif Akun <span class="text-danger">*</span></label>
+                                        <select name="manufacture_id" id="manufacture_id" class="form-control" required>
+                                            <option value="">-- Pilih Notif Akun --</option>
+                                            @foreach($companies as $company)
+                                                <option value="{{ $company->id }}" {{ $manufacture && $manufacture->id == $company->id ? 'selected' : '' }}>
+                                                    {{ $company->code }} - {{ $company->nama }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <small class="text-muted">
+                                            @if($manufacture)
+                                                <i class="fa fa-info-circle"></i> Saat ini: {{ $manufacture->code }}
+                                            @else
+                                                <i class="fa fa-exclamation-triangle text-warning"></i> Belum ada data manufaktur
+                                            @endif
+                                        </small>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Status Notif <span class="text-danger">*</span></label>
+                                        <select name="status_notif" id="status_notif" class="form-control" required>
+                                            <option value="">-- Pilih Status --</option>
+                                            <option value="SUBMITTED_REG" {{ $item->status_notif == 'SUBMITTED_REG' ? 'selected' : '' }}>📤 Proses Notif</option>
+                                            <option value="APPROVED_REG" {{ $item->status_notif == 'APPROVED_REG' ? 'selected' : '' }}>✅ Diterima</option>
+                                            <option value="REJECTED_REG" {{ $item->status_notif == 'REJECTED_REG' ? 'selected' : '' }}>❌ Ditolak</option>
+                                            <option value="REFORMULATION_REG" {{ $item->status_notif == 'REFORMULATION_REG' ? 'selected' : '' }}>🔄 Reformulasi</option>
+                                            <option value="INCINAME_REG" {{ $item->status_notif == 'INCINAME_REG' ? 'selected' : '' }}>🏷️ Inciname</option>
+                                            <option value="PENDING_REG" {{ $item->status_notif == 'PENDING_REG' ? 'selected' : '' }}>⏸️ Menunggu</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>No NA</label>
+                                        <input type="text" name="na_number" id="na_number" class="form-control" 
+                                               value="{{ $item->na_number }}" 
+                                               placeholder="Contoh: NA18241702055">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Notifikasi BPOM</small>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Keterangan</label>
+                                        <textarea name="notes" id="notes" class="form-control" rows="3" 
+                                                  placeholder="Catatan atau keterangan tambahan...">{{ $item->notes }}</textarea>
+                                    </div>
+
+                                    <div class="form-group" style="margin-top: 20px;">
+                                        <button type="submit" class="btn btn-primary btn-block">
+                                            <i class="fa fa-save"></i> Simpan Update
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div class="alert alert-info" style="margin-top: 15px; margin-bottom: 0;">
+                                    <small>
+                                        <i class="fa fa-lightbulb-o"></i> <strong>Info:</strong><br>
+                                        - Jika produk belum ada, akan dibuat otomatis<br>
+                                        - Status produk akan diubah menjadi "Selesai BPOM"
+                                    </small>
+                                </div>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <hr>
-                <h4>Service Items</h4>
-                <table class="table table-bordered">
-                    <thead>
-                        <tr>
-                            <th width="50%">Description</th>
-                            <th width="15%">Quantity</th>
-                            <th width="15%">Price</th>
-                            <th width="20%">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($purchaseOrder->items as $item)
-                        <tr>
-                            <td>{{ $item->description }}</td>
-                            <td>{{ number_format($item->qty, 0) }}</td>
-                            <td>{{ $purchaseOrder->currency ? $purchaseOrder->currency->code : 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
-                            <td>{{ $purchaseOrder->currency ? $purchaseOrder->currency->code : 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <th colspan="3" class="text-right">Subtotal</th>
-                            <th>{{ $purchaseOrder->currency ? $purchaseOrder->currency->code : 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
-                        </tr>
-                        <tr>
-                            <th colspan="3" class="text-right">Tax ({{ $purchaseOrder->tax_status ? '11%' : '0%' }})</th>
-                            <th>{{ $purchaseOrder->currency ? $purchaseOrder->currency->code : 'IDR' }} {{ number_format($purchaseOrder->tax, 2, ',', '.') }}</th>
-                        </tr>
-                        <tr>
-                            <th colspan="3" class="text-right">Grand Total</th>
-                            <th>{{ $purchaseOrder->currency ? $purchaseOrder->currency->code : 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                <div class="mt-4" style="margin-top: 20px;">
+                <div class="form-group" style="margin-top: 20px;">
                     <a href="{{ route('registration.tracking-notification.index') }}" class="btn btn-default">
-                        <i class="fa fa-arrow-left"></i> Back to List
+                        <i class="fa fa-arrow-left"></i> Kembali ke List
                     </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
 @endsection
+
+@push('styles')
+<style>
+.table-borderless td {
+    border: none !important;
+    padding: 5px 8px !important;
+}
+.table-condensed td {
+    padding: 5px 8px !important;
+}
+@media (max-width: 768px) {
+    .col-md-7, .col-md-5 {
+        margin-bottom: 20px;
+    }
+}
+</style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    $('#update-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        var manufactureId = $('#manufacture_id').val();
+        var statusNotif = $('#status_notif').val();
+        var naNumber = $('#na_number').val();
+        var notes = $('#notes').val();
+        
+        if (!manufactureId) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Peringatan',
+                text: 'Silakan pilih Notif Akun terlebih dahulu'
+            });
+            return;
+        }
+        
+        if (!statusNotif) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Peringatan',
+                text: 'Silakan pilih Status Notif terlebih dahulu'
+            });
+            return;
+        }
+        
+        Swal.fire({
+            title: 'Konfirmasi',
+            text: 'Apakah Anda yakin ingin menyimpan update ini?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya, Simpan!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Show loading
+                Swal.fire({
+                    title: 'Menyimpan...',
+                    text: 'Mohon tunggu',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                
+                $.ajax({
+                    url: '{{ route("registration.tracking-notification.update-detail", $item->id) }}',
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        manufacture_id: manufactureId,
+                        status_notif: statusNotif,
+                        na_number: naNumber,
+                        notes: notes
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Berhasil',
+                                html: response.message,
+                                timer: 3000,
+                                showConfirmButton: true
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: response.message || 'Terjadi kesalahan'
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        let errorMessage = 'Terjadi kesalahan saat menyimpan data';
+                        
+                        if (xhr.responseJSON && xhr.responseJSON.errors) {
+                            const errors = xhr.responseJSON.errors;
+                            errorMessage = Object.values(errors).flat().join('<br>');
+                        } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMessage = xhr.responseJSON.message;
+                        }
+                        
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            html: errorMessage
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+@endpush

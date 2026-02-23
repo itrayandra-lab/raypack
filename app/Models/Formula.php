@@ -96,6 +96,16 @@ class Formula extends Model
         return $this->hasMany(SampleDeliveryItem::class, 'formula_id');
     }
 
+    public function bpomProducts()
+    {
+        return $this->hasMany(BpomProduct::class, 'formula_id');
+    }
+
+    public function purchaseOrderItems()
+    {
+        return $this->hasMany(PurchaseOrderItem::class, 'formula_id');
+    }
+
     public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)
     {
         $currentDate = now();

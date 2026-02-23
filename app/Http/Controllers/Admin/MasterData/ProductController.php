@@ -21,7 +21,8 @@ class ProductController extends Controller
     {
         if ($request->ajax()) {
             $products = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])
-                ->select('m_products.*');
+                ->select('m_products.*')
+                ->orderBy('created_at', 'desc');
 
             return DataTables::of($products)
                 ->addIndexColumn()

@@ -55,18 +55,26 @@ class ProductApprovalSignoff extends Model
             return false;
         }
 
-        $divisionCode = strtoupper($user->division_code ?? '');
-        
+        // Check based on role instead of division
         $roleMapping = [
-            'rnd' => 'RND',
-            'marketing' => 'MKT',
+            'rnd' => ['RnD', 'RnD Admin', 'Marketing & RnD'],
+            'marketing' => ['MARKETING', 'Marketing & RnD', 'Bus Dev'],
         ];
 
         if (!isset($roleMapping[$this->role])) {
             return false;
         }
 
-        return $divisionCode === $roleMapping[$this->role];
+        $allowedRoles = $roleMapping[$this->role];
+        
+        // Check if user has any of the allowed roles
+        foreach ($allowedRoles as $roleName) {
+            if ($user->hasRole($roleName)) {
+                return true;
+            }
+        }
+        
+        return false;
     }
 
     public function sign($userId, $note = null): bool

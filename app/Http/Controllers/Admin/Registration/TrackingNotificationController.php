@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Admin\Registration;
 
 use App\Http\Controllers\Controller;
-use App\Models\PurchaseOrder;
+use App\Models\BpomProduct;
+use App\Models\Company;
+use App\Models\Product;
+use App\Models\ProductApproval;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class TrackingNotificationController extends Controller
@@ -13,130 +17,382 @@ class TrackingNotificationController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = PurchaseOrderItem::with([
-                'purchaseOrder.customer',
-                'purchaseOrder.statusOrder',
-                'product',
-                'formula'
+            if ($request->has('get_counts')) {
+                return response()->json($this->getStatusCounts());
+            }
+
+            $query = PurchaseOrderItem::query()
+            ->select('t_purchase_orders_items.*')
+            ->with([
+                'purchaseOrder:id,po_number,po_date,customer_id',
+                'purchaseOrder.customer:id,nama_customer,greeting',
+                'formula:id,formula_no,product_name',
+                'statusNotifAttribute:id,code,name'
             ])
             ->whereHas('purchaseOrder', function($q) {
                 $q->whereHas('category', function($cat) {
                     $cat->where('code', 'LEGAL');
                 })
                 ->whereHas('statusOrder', function($status) {
-                    // Exclude only DRAFT_SO, include CONFIRM_SO and others
                     $status->where('code', '!=', 'DRAFT_SO');
                 });
-            })  
-            ->orderBy('t_purchase_orders_items.created_at', 'desc');
+            })
+            ->orderBy('t_purchase_orders_items.id', 'desc');
+
+            if ($request->has('status') && $request->status !== 'all') {
+                if ($request->status === 'pending') {
+                    $query->where(function($q) {
+                        $q->whereNull('status_notif')
+                          ->orWhere('status_notif', '');
+                    });
+                } else {
+                    $query->where('status_notif', $request->status);
+                }
+            }
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->has('search') && $request->search['value'] != '') {
+                        $searchValue = $request->search['value'];
+                        
+                        $query->where(function($q) use ($searchValue) {
+                            $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
+                                $po->where('po_number', 'like', "%{$searchValue}%")
+                                   ->orWhere('po_date', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
+                                $cust->where('nama_customer', 'like', "%{$searchValue}%")
+                                     ->orWhere('greeting', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('formula', function($formula) use ($searchValue) {
+                                $formula->where('formula_no', 'like', "%{$searchValue}%")
+                                        ->orWhere('product_name', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhere('description', 'like', "%{$searchValue}%");
+                        });
+                    }
+                })
                 ->addColumn('po_info', function($row) {
                     $html = '<div style="line-height: 1.6;">';
                     $html .= '<strong class="text-primary">' . ($row->purchaseOrder->po_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder->po_date ? $row->purchaseOrder->po_date->format('d/m/Y') : '-') . '</small>';
+                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder->po_date ? $row->purchaseOrder->po_date->format('d/m/Y') : '-') . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->purchaseOrder->customer ? $row->purchaseOrder->customer->full_name : '-') . '</small>';
                     $html .= '</div>';
+                    $html .= '<span class="po-id" data-po-id="' . $row->purchase_orders_id . '" style="display:none;"></span>';
+                    
                     return $html;
                 })
                 ->addColumn('formula_info', function($row) {
                     $formulaNo = '-';
                     $productName = '-';
+                    $brandName = '';
+                    $fullBpomName = '';
                     
-                    // Get formula number
                     if ($row->formula_id && $row->formula) {
                         $formulaNo = $row->formula->formula_no;
-                        // Get product name from formula if available
-                        if ($row->formula->product_name) {
-                            $productName = $row->formula->product_name;
+                        $productName = $row->formula->product_name ?? '-';
+                        
+                        $bpomProduct = DB::table('t_bpom_product')
+                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+                            ->where('t_bpom_product.formula_id', $row->formula_id)
+                            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+                            ->first();
+                        
+                        if ($bpomProduct) {
+                            $brandName = $bpomProduct->brand_name;
+                            $fullBpomName = $brandName . ' ' . $bpomProduct->product_name;
                         }
                     }
                     
-                    // Get product name from product_id if not from formula
                     if ($row->product_id && $row->product && $productName === '-') {
-                        $productName = $row->product->product_name;
+                        $productName = $row->product->name ?? '-';
                     }
                     
-                    // Fallback to description if no product name
                     if ($row->description && $productName === '-') {
                         $productName = $row->description;
                     }
                     
-                    return '
-                        <div>
-                            <strong class="text-primary">' . $formulaNo . '</strong><br>
-                            <small>' . $productName . '</small>
-                        </div>
-                    ';
-                })
-                ->addColumn('customer_name', function($row) {
-                    return $row->purchaseOrder && $row->purchaseOrder->customer 
-                        ? $row->purchaseOrder->customer->full_name 
-                        : '-';
-                })
-                ->addColumn('status', function($row) {
-                    if (!$row->purchaseOrder || !$row->purchaseOrder->statusOrder) {
-                        return '<span class="badge badge-secondary">-</span>';
+                    $html = '<div style="line-height: 1.8;">';
+                    $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
+                    $html .= '<small>' . $productName . '</small>';
+                    
+                    if ($brandName) {
+                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
                     }
                     
-                    $statusCode = $row->purchaseOrder->statusOrder->code;
-                    $statusName = $row->purchaseOrder->statusOrder->name;
-                    $badgeClass = 'badge-secondary';
-                    
-                    // Map status to badge colors
-                    switch($statusCode) {
-                        case 'CONFIRM_SO':
-                            $badgeClass = 'badge-success';
-                            break;
-                        case 'PROCESSING_SO':
-                        case 'PROCESS_SO':
-                            $badgeClass = 'badge-primary';
-                            break;
-                        case 'DONE_SO':
-                            $badgeClass = 'badge-success';
-                            break;
-                        case 'CANCELED_SO':
-                        case 'CANCELLED_SO':
-                            $badgeClass = 'badge-danger';
-                            break;
-                        case 'PENDING_SO':
-                            $badgeClass = 'badge-warning';
-                            break;
-                        case 'SENT_SO':
-                            $badgeClass = 'badge-info';
-                            break;
+                    if ($fullBpomName) {
+                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan: ' . $fullBpomName . '</small>';
+                    } else {
+                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan: Belum ada data penamaan</small>';
                     }
                     
-                    return '<span class="badge ' . $badgeClass . '">' . $statusName . '</span>';
+                    $html .= '</div>';
+                    return $html;
                 })
-                ->rawColumns(['po_info', 'formula_info', 'status'])
+                ->addColumn('status_info', function($row) {
+                    $html = '';
+                    
+                    if (empty($row->status_notif)) {
+                        $html .= '<span class="badge badge-warning">Belum Diproses</span>';
+                    } elseif ($row->statusNotifAttribute) {
+                        $statusName = $row->statusNotifAttribute->name;
+                        $statusCode = $row->statusNotifAttribute->code;
+                        
+                        $badgeClass = 'badge-secondary';
+                        switch($statusCode) {
+                            case 'SUBMITTED_REG':
+                                $badgeClass = 'badge-info';
+                                break;
+                            case 'APPROVED_REG':
+                                $badgeClass = 'badge-success';
+                                break;
+                            case 'REJECTED_REG':
+                                $badgeClass = 'badge-danger';
+                                break;
+                            case 'REFORMULATION_REG':
+                                $badgeClass = 'badge-warning';
+                                break;
+                            case 'INCINAME_REG':
+                                $badgeClass = 'badge-primary';
+                                break;
+                            case 'PENDING_REG':
+                                $badgeClass = 'badge-default';
+                                break;
+                        }
+                        
+                        $html .= '<span class="badge ' . $badgeClass . '">' . $statusName . '</span>';
+                    }
+                    
+                    return $html;
+                })
+                ->addColumn('action', function($row) {
+                    $html = '<a href="' . route('registration.tracking-notification.show', $row->id) . '" class="btn btn-primary btn-xs">
+                                <i class="fa fa-eye"></i> Detail
+                              </a>';
+                    
+                    return $html;
+                })
+                ->rawColumns(['po_info', 'formula_info', 'status_info', 'action'])
                 ->make(true);
         }
 
+        $statusCounts = $this->getStatusCounts();
+        $totalCount = $statusCounts['pending'] + $statusCounts['submitted'] + $statusCounts['approved'] + $statusCounts['rejected'] + $statusCounts['reformulation'] + $statusCounts['inciname'] + $statusCounts['pending_reg'];
+        
         $page = 'Tracking/Notif';
-        return view('pages.admin.registration.tracking_notification.index', compact('page'));
+        return view('pages.admin.registration.tracking_notification.index', compact('page', 'statusCounts', 'totalCount'));
+    }
+
+    public function getStatusCounts()
+    {
+        $items = PurchaseOrderItem::whereHas('purchaseOrder', function($q) {
+            $q->whereHas('category', function($cat) {
+                $cat->where('code', 'LEGAL');
+            })
+            ->whereHas('statusOrder', function($status) {
+                $status->where('code', '!=', 'DRAFT_SO');
+            });
+        });
+        
+        return [
+            'pending' => (clone $items)->where(function($q) {
+                $q->whereNull('status_notif')->orWhere('status_notif', '');
+            })->count(),
+            'submitted' => (clone $items)->where('status_notif', 'SUBMITTED_REG')->count(),
+            'approved' => (clone $items)->where('status_notif', 'APPROVED_REG')->count(),
+            'rejected' => (clone $items)->where('status_notif', 'REJECTED_REG')->count(),
+            'reformulation' => (clone $items)->where('status_notif', 'REFORMULATION_REG')->count(),
+            'inciname' => (clone $items)->where('status_notif', 'INCINAME_REG')->count(),
+            'pending_reg' => (clone $items)->where('status_notif', 'PENDING_REG')->count(),
+        ];
+    }
+
+
+
+    public function updateStatus(Request $request)
+    {
+        $request->validate([
+            'item_id' => 'required|exists:t_purchase_orders_items,id',
+            'status_notif' => 'required|string'
+        ]);
+
+        $item = PurchaseOrderItem::findOrFail($request->item_id);
+        $item->status_notif = $request->status_notif;
+        $item->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Status berhasil diupdate'
+        ]);
     }
 
     public function show($id)
     {
-        $purchaseOrder = PurchaseOrder::with([
-            'customer',
-            'supplier',
-            'brand',
-            'category',
-            'statusOrder',
-            'source',
-            'items.product',
-            'items.uom',
-            'currency'
+        $item = PurchaseOrderItem::with([
+            'purchaseOrder.customer',
+            'purchaseOrder.brand',
+            'purchaseOrder.category',
+            'purchaseOrder.statusOrder',
+            'formula',
+            'product',
+            'statusNotifAttribute'
         ])->findOrFail($id);
 
-        // Check if it's LEGAL category
-        if (!$purchaseOrder->category || $purchaseOrder->category->code !== 'LEGAL') {
-            abort(404, 'Purchase Order not found in Legal/Service category');
+        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'LEGAL') {
+            abort(404, 'Item not found in Legal/Service category');
         }
 
-        $page = 'Tracking/Notif Detail';
-        return view('pages.admin.registration.tracking_notification.show', compact('page', 'purchaseOrder'));
+        $bpomData = null;
+        if ($item->formula_id && $item->formula) {
+            $bpomProduct = $item->formula->bpomProducts()
+                ->with([
+                    'bpom.brand',
+                    'nettos.uom',
+                    'packagingTypes'
+                ])
+                ->first();
+            
+            if ($bpomProduct) {
+                $nettos = $bpomProduct->nettos->map(function($netto) {
+                    $value = $netto->netto_value == floor($netto->netto_value) 
+                        ? number_format($netto->netto_value, 0) 
+                        : number_format($netto->netto_value, 2);
+                    return $value . ' ' . ($netto->uom->symbol ?? '');
+                })->implode(', ');
+                
+                $packagingPrimer = '-';
+                if ($bpomProduct->packagingTypes && $bpomProduct->packagingTypes->count() > 0) {
+                    $packagingPrimer = $bpomProduct->packagingTypes->pluck('package_name')->implode(', ');
+                }
+                
+                $bpomData = [
+                    'brand_name' => $bpomProduct->bpom->brand->brand_name ?? '-',
+                    'product_name' => $bpomProduct->product_name,
+                    'product_form' => $bpomProduct->product_form ?? '-',
+                    'product_color' => $bpomProduct->product_color ?? '-',
+                    'nettos' => $nettos ?: '-',
+                    'packaging_primer' => $packagingPrimer,
+                    'packaging_sekunder' => 'shrink, dus - tanpa dus',
+                    'no_notif' => '-',
+                ];
+            }
+        }
+
+        $manufacture = null;
+        if ($item->formula_id && $item->formula) {
+            $productApproval = ProductApproval::where('formula_id', $item->formula_id)->first();
+            if ($productApproval && $productApproval->manufacture_id) {
+                $manufacture = Company::find($productApproval->manufacture_id);
+            }
+        }
+
+        $companies = Company::orderBy('nama')->get();
+
+        $page = 'Detail Item - ' . ($item->formula->formula_no ?? $item->description ?? 'Item #' . $id);
+        return view('pages.admin.registration.tracking_notification.show', compact('page', 'item', 'bpomData', 'manufacture', 'companies'));
     }
+
+    public function updateDetail(Request $request, $id)
+    {
+        $request->validate([
+            'manufacture_id' => 'required|exists:m_company,id',
+            'status_notif' => 'required|string',
+            'na_number' => 'nullable|string|max:100',
+            'notes' => 'nullable|string'
+        ]);
+
+        $item = PurchaseOrderItem::findOrFail($id);
+        
+        // Check if BPOM product data exists
+        if ($item->formula_id) {
+            $bpomProduct = \App\Models\BpomProduct::where('formula_id', $item->formula_id)->first();
+            if (!$bpomProduct) {
+                return response()->json([
+                    'success' => false,
+                    'message' => '❌ Tidak dapat update status. Data penamaan BPOM belum tersedia untuk formula ini.'
+                ], 422);
+            }
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => '❌ Tidak dapat update status. Item ini tidak memiliki formula yang terkait.'
+            ], 422);
+        }
+        
+        $item->update([
+            'status_notif' => $request->status_notif,
+            'na_number' => $request->na_number,
+            'notes' => $request->notes
+        ]);
+
+        $messages = [];
+        $messages[] = '✅ Status notifikasi berhasil diupdate';
+
+        $company = Company::find($request->manufacture_id);
+        
+        if ($item->formula_id) {
+            $bpomProduct = BpomProduct::where('formula_id', $item->formula_id)->first();
+            $bpomProductName = $bpomProduct ? $bpomProduct->product_name : null;
+            
+            $productApproval = ProductApproval::where('formula_id', $item->formula_id)->first();
+            
+            if ($productApproval) {
+                if (!$productApproval->manufacture_id) {
+                    $productApproval->update(['manufacture_id' => $request->manufacture_id]);
+                    $messages[] = '✅ Manufaktur berhasil diupdate di Product Approval';
+                }
+            }
+
+            $product = Product::where('formulation_id', $item->formula_id)->first();
+            
+            if ($product) {
+                $updateData = [];
+                
+                if ($bpomProductName && (!$product->name || $product->name != $bpomProductName)) {
+                    $updateData['name'] = $bpomProductName;
+                }
+                
+                if ($request->na_number && (!$product->no_bpom || $product->no_bpom != $request->na_number)) {
+                    $updateData['no_bpom'] = $request->na_number;
+                }
+                
+                if ($company && (!$product->pendaftar_bpom || $product->pendaftar_bpom != $company->nama)) {
+                    $updateData['pendaftar_bpom'] = $company->nama;
+                }
+                
+                if ($request->status_notif == 'APPROVED_REG' && $product->status != 'Selesai BPOM') {
+                    $updateData['status'] = 'Selesai BPOM';
+                }
+                
+                if (!empty($updateData)) {
+                    $product->update($updateData);
+                    $messages[] = '✅ Data produk berhasil diupdate';
+                }
+            } else {
+                if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
+                    $brand = $item->purchaseOrder->brand;
+                    
+                    if ($brand) {
+                        Product::create([
+                            'brand_id' => $brand->id,
+                            'formulation_id' => $item->formula_id,
+                            'name' => $bpomProductName, 
+                            'no_bpom' => $request->na_number,
+                            'pendaftar_bpom' => $company->nama,
+                            'status' => 'Selesai BPOM'
+                        ]);
+                        $messages[] = '✅ Produk baru berhasil dibuat dengan status "Selesai BPOM"';
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => implode('<br>', $messages)
+        ]);
+    }
+
 }

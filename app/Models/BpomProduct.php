@@ -59,7 +59,7 @@ class BpomProduct extends Model
     {
         $packagings = $this->packagingTypes;
         if ($packagings->count() > 0) {
-            return $packagings->pluck('name')->implode(', ');
+            return $packagings->pluck('package_name')->implode(', ');
         }
         return '-';
     }

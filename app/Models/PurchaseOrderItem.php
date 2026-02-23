@@ -21,7 +21,9 @@ class PurchaseOrderItem extends Model
         'qty',
         'price_per_qty',
         'currency_rate',
-        'notes'
+        'notes',
+        'status_notif',
+        'na_number'
     ];
 
     protected $casts = [
@@ -47,5 +49,10 @@ class PurchaseOrderItem extends Model
     public function formula()
     {
         return $this->belongsTo(Formula::class);
+    }
+
+    public function statusNotifAttribute()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_notif', 'code');
     }
 }

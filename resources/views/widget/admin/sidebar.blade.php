@@ -397,7 +397,7 @@
                 @can('view service legal review')
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Tracking/Notif']) }}">
+                        class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname']) }}">
                         <i class="fa fa-file-text"></i> <span>Registration</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -405,6 +405,11 @@
                         <li>
                             <a class="{{ isActive($page, 'Tracking/Notif') }}" href="{{ route('registration.tracking-notification.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Tracking/Notif
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Formulasi Inciname') }}" href="{{ route('registration.formulation-inciname.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Formulasi Inciname
                             </a>
                         </li>
                     </ul>

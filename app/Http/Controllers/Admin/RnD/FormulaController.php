@@ -742,10 +742,10 @@ class FormulaController extends Controller
         $salesName = $formula->sales ? $formula->sales->nama : '-';
 
         Fpdf::AddPage('P', 'A4');
-        Fpdf::SetMargins(10, 10, 10);
-        Fpdf::SetAutoPageBreak(true, 10);
+        Fpdf::SetMargins(3, 3, 3);
+        Fpdf::SetAutoPageBreak(true, 3);
 
-        $fullWidth = 190;
+        $fullWidth = 204;
         $primaryBlue = [17, 85, 204]; 
         $lightBlue = [238, 243, 252];
 
@@ -775,80 +775,82 @@ class FormulaController extends Controller
 
         // --- HEADER ---
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::Rect(10, 10, $fullWidth, 25, 'F');
+        Fpdf::Rect(3, 3, $fullWidth, 12, 'F');
 
         $logoPath = public_path('assets/Asset 1@3x.png');
         if (file_exists($logoPath)) {
-            Fpdf::Image($logoPath, 150, 13, 45);
+            Fpdf::Image($logoPath, 177, 4, 25);
         }
 
-        Fpdf::SetFont('Arial', 'B', 16);
+        Fpdf::SetFont('Arial', 'B', 10);
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetXY(15, 18);
-        Fpdf::Cell(100, 10, 'Research & Development', 0, 1, 'L');
+        Fpdf::SetXY(6, 8);
+        Fpdf::Cell(100, 5, 'Research & Development', 0, 1, 'L');
 
         Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetY(40);
+        Fpdf::SetY(18);
 
         $colLabel = 35;
-        $colValue = 60;
+        $colValue = 67;
+        // Total per pair: 35 + 67 = 102
+        // Total both pairs: 102 + 102 = 204 (full width)
 
         // --- SECTION 1: INFORMASI FORMULASI ---
-        Fpdf::SetFont('Arial', 'B', 10);
+        Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 7, ' INFORMASI FORMULASI', 0, 1, 'L', true);
-        Fpdf::Ln(2);
+        Fpdf::Cell($fullWidth, 4, ' INFORMASI FORMULASI', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
 
         $drawInfoRow = function ($label1, $value1, $label2, $value2) use ($colLabel, $colValue, $primaryBlue, $lightBlue, $getNbLines) {
             // Calculate lines for both values
-            Fpdf::SetFont('Arial', '', 9);
+            Fpdf::SetFont('Arial', '', 6);
             $lines1 = $getNbLines($colValue - 2, $value1);
             $lines2 = $getNbLines($colValue - 2, $value2);
             $maxLines = max($lines1, $lines2);
-            $rowHeight = $maxLines * 5; // Approx 5mm per line
-            if ($rowHeight < 7)
-                $rowHeight = 7;
+            $rowHeight = $maxLines * 3; // Approx 3mm per line
+            if ($rowHeight < 4)
+                $rowHeight = 4;
 
             $currX = Fpdf::GetX();
             $currY = Fpdf::GetY();
 
             // Left Pair
-            Fpdf::SetFont('Arial', 'B', 9);
+            Fpdf::SetFont('Arial', 'B', 6);
             Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
             Fpdf::SetTextColor(255, 255, 255);
             Fpdf::Cell($colLabel, $rowHeight, ' ' . $label1, 0, 0, 'L', true);
 
-            Fpdf::SetFont('Arial', '', 9);
+            Fpdf::SetFont('Arial', '', 6);
             Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
             Fpdf::SetTextColor(0, 0, 0);
 
             $valX = Fpdf::GetX();
             $valY = Fpdf::GetY();
             Fpdf::Cell($colValue, $rowHeight, '', 0, 0, 'L', true); // Background
-            Fpdf::SetXY($valX, $valY + ($rowHeight - ($lines1 * 4.5)) / 2); // Center text vertically
-            Fpdf::MultiCell($colValue, 4.5, ' ' . $value1, 0, 'L');
+            Fpdf::SetXY($valX + 0.5, $valY + ($rowHeight - ($lines1 * 3)) / 2); // Center text vertically with padding
+            Fpdf::MultiCell($colValue - 1, 3, $value1, 0, 'L');
 
             Fpdf::SetXY($currX + $colLabel + $colValue, $currY);
-            Fpdf::Cell(1, $rowHeight, '', 0, 0); // Spacer
+            // No spacer needed - directly place right pair
 
             // Right Pair
-            Fpdf::SetFont('Arial', 'B', 9);
+            Fpdf::SetFont('Arial', 'B', 6);
             Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
             Fpdf::SetTextColor(255, 255, 255);
             Fpdf::Cell($colLabel, $rowHeight, ' ' . $label2, 0, 0, 'L', true);
 
-            Fpdf::SetFont('Arial', '', 9);
+            Fpdf::SetFont('Arial', '', 6);
             Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
             Fpdf::SetTextColor(0, 0, 0);
 
             $valX2 = Fpdf::GetX();
             $valY2 = Fpdf::GetY();
-            Fpdf::Cell($colValue - 1, $rowHeight, '', 0, 1, 'L', true); // Background
-            Fpdf::SetXY($valX2, $valY2 + ($rowHeight - ($lines2 * 4.5)) / 2); // Center text vertically
-            Fpdf::MultiCell($colValue - 1, 4.5, ' ' . $value2, 0, 'L');
+            Fpdf::Cell($colValue, $rowHeight, '', 0, 1, 'L', true); // Background
+            Fpdf::SetXY($valX2 + 0.5, $valY2 + ($rowHeight - ($lines2 * 3)) / 2); // Center text vertically with padding
+            Fpdf::MultiCell($colValue - 1, 3, $value2, 0, 'L');
 
-            Fpdf::SetY($currY + $rowHeight + 1);
+            Fpdf::SetY($currY + $rowHeight + 0.2);
         };
 
         $devDate = $formula->specification && $formula->specification->dev_rnd_date
@@ -860,14 +862,14 @@ class FormulaController extends Controller
         $drawInfoRow('Produk', $formula->product_name, 'Analyst', $formula->operator->name ?? '-');
         $drawInfoRow('Netto', $netto, 'Sales / Mkt', $salesName);
 
-        Fpdf::Ln(4);
+        Fpdf::Ln(1);
 
         // --- SECTION 2: SPESIFIKASI ---
-        Fpdf::SetFont('Arial', 'B', 10);
+        Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 7, ' SPESIFIKASI', 0, 1, 'L', true);
-        Fpdf::Ln(2);
+        Fpdf::Cell($fullWidth, 4, ' SPESIFIKASI', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
 
         $spec = $formula->specification;
         $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
@@ -877,39 +879,40 @@ class FormulaController extends Controller
         $drawInfoRow('Warna', $spec->color ?? '-', 'Viskositas', $viscosity);
         $drawInfoRow('pH', $ph, 'Homogenitas', $spec->homogeneity ?? '-');
 
-        Fpdf::Ln(4);
+        Fpdf::Ln(1);
 
         // --- SECTION 3: FORMULASI ---
-        Fpdf::SetFont('Arial', 'B', 10);
+        Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 7, ' FORMULASI', 0, 1, 'L', true);
-        Fpdf::Ln(2);
+        Fpdf::Cell($fullWidth, 4, ' FORMULASI', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
 
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetFont('Arial', 'B', 6);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
 
-        $colNo = 8;
-        $colFase = 10;
-        $colBahan = 55;
-        $colPersen = 15;
-        $colTimbang = 20;
-        $colFungsi = 30;
-        $colSupplier = 23;
-        $colUpdate = 29;
+        $colNo = 6;
+        $colFase = 8;
+        $colBahan = 62;
+        $colPersen = 12;
+        $colTimbang = 16;
+        $colFungsi = 34;
+        $colSupplier = 28;
+        $colUpdate = 38;
+        // Total: 6+8+62+12+16+34+28+38 = 204
 
-        Fpdf::Cell($colNo, 8, 'No', 1, 0, 'C', true);
-        Fpdf::Cell($colFase, 8, 'Fase', 1, 0, 'C', true);
-        Fpdf::Cell($colBahan, 8, 'Nama Bahan Baku', 1, 0, 'C', true);
-        Fpdf::Cell($colPersen, 8, '%', 1, 0, 'C', true);
-        Fpdf::Cell($colTimbang, 8, 'Ditimbang', 1, 0, 'C', true);
-        Fpdf::Cell($colFungsi, 8, 'Fungsi', 1, 0, 'C', true);
-        Fpdf::Cell($colSupplier, 8, 'Supplier', 1, 0, 'C', true);
-        Fpdf::Cell($colUpdate, 8, 'Penambahan', 1, 1, 'C', true);
+        Fpdf::Cell($colNo, 6, 'No', 1, 0, 'C', true);
+        Fpdf::Cell($colFase, 6, 'Fase', 1, 0, 'C', true);
+        Fpdf::Cell($colBahan, 6, 'Nama Bahan Baku', 1, 0, 'C', true);
+        Fpdf::Cell($colPersen, 6, '%', 1, 0, 'C', true);
+        Fpdf::Cell($colTimbang, 6, 'Ditimbang', 1, 0, 'C', true);
+        Fpdf::Cell($colFungsi, 6, 'Fungsi', 1, 0, 'C', true);
+        Fpdf::Cell($colSupplier, 6, 'Supplier', 1, 0, 'C', true);
+        Fpdf::Cell($colUpdate, 6, 'Penambahan', 1, 1, 'C', true);
 
         Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetFont('Arial', '', 8);
+        Fpdf::SetFont('Arial', '', 6);
         foreach ($formula->details as $index => $detail) {
             $bahan = $detail->ingredientMaster ? $detail->ingredientMaster->name : '-';
             $fungsi = $detail->function ? $detail->function->function_name : '-';
@@ -922,15 +925,15 @@ class FormulaController extends Controller
             $nbSupplier = $getNbLines($colSupplier, $supplier);
             $nbUpdate = $getNbLines($colUpdate, $update);
             $maxNb = max($nbBahan, $nbFungsi, $nbSupplier, $nbUpdate);
-            $h = 5 * $maxNb;
-            if ($h < 7)
-                $h = 7;
+            $h = 3 * $maxNb;
+            if ($h < 5)
+                $h = 5;
 
             $currX = Fpdf::GetX();
             $currY = Fpdf::GetY();
 
             // Ensure no page break inside row
-            if ($currY + $h > 275) {
+            if ($currY + $h > 287) {
                 Fpdf::AddPage();
                 $currY = Fpdf::GetY();
             }
@@ -943,9 +946,9 @@ class FormulaController extends Controller
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
             Fpdf::Cell($colBahan, $h, '', 1, 0); // Border
-            $offsetBahan = ($h - ($nbBahan * 5)) / 2;
+            $offsetBahan = ($h - ($nbBahan * 3)) / 2;
             Fpdf::SetXY($x, $y + $offsetBahan);
-            Fpdf::MultiCell($colBahan, 5, $bahan, 0, 'L');
+            Fpdf::MultiCell($colBahan, 3, $bahan, 0, 'L');
             Fpdf::SetXY($x + $colBahan, $y);
 
             // Persen & Timbang (Fixed height h, centered by FPDF)
@@ -956,65 +959,66 @@ class FormulaController extends Controller
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
             Fpdf::Cell($colFungsi, $h, '', 1, 0); // Border
-            $offsetFungsi = ($h - ($nbFungsi * 5)) / 2;
+            $offsetFungsi = ($h - ($nbFungsi * 3)) / 2;
             Fpdf::SetXY($x, $y + $offsetFungsi);
-            Fpdf::MultiCell($colFungsi, 5, $fungsi, 0, 'L');
+            Fpdf::MultiCell($colFungsi, 3, $fungsi, 0, 'L');
             Fpdf::SetXY($x + $colFungsi, $y);
 
             // Supplier (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
             Fpdf::Cell($colSupplier, $h, '', 1, 0); // Border
-            $offsetSupplier = ($h - ($nbSupplier * 5)) / 2;
+            $offsetSupplier = ($h - ($nbSupplier * 3)) / 2;
             Fpdf::SetXY($x, $y + $offsetSupplier);
-            Fpdf::MultiCell($colSupplier, 5, $supplier, 0, 'L');
+            Fpdf::MultiCell($colSupplier, 3, $supplier, 0, 'L');
             Fpdf::SetXY($x + $colSupplier, $y);
 
             // Penambahan (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
             Fpdf::Cell($colUpdate, $h, '', 1, 0); // Border
-            $offsetUpdate = ($h - ($nbUpdate * 5)) / 2;
+            $offsetUpdate = ($h - ($nbUpdate * 3)) / 2;
             Fpdf::SetXY($x, $y + $offsetUpdate);
-            Fpdf::MultiCell($colUpdate, 5, $update, 0, 'L');
+            Fpdf::MultiCell($colUpdate, 3, $update, 0, 'L');
 
             Fpdf::SetY($currY + $h);
         }
 
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::Cell($colNo + $colFase + $colBahan, 8, 'TOTAL', 1, 0, 'R');
-        Fpdf::Cell($colPersen, 8, rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.') . '%', 1, 0, 'R');
-        Fpdf::Cell($colTimbang, 8, rtrim(rtrim(number_format($formula->netto, 3), '0'), '.'), 1, 1, 'R');
+        Fpdf::SetFont('Arial', 'B', 6);
+        Fpdf::Cell($colNo + $colFase + $colBahan, 6, 'TOTAL', 1, 0, 'R');
+        Fpdf::Cell($colPersen, 6, rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.') . '%', 1, 0, 'R');
+        Fpdf::Cell($colTimbang, 6, rtrim(rtrim(number_format($formula->netto, 3), '0'), '.'), 1, 0, 'R');
+        Fpdf::Cell($colFungsi + $colSupplier + $colUpdate, 6, '', 1, 1, 'C'); // Empty cells to fill width
 
-        Fpdf::Ln(4);
+        Fpdf::Ln(1);
 
         // --- SECTION 4: PROSEDUR ---
-        Fpdf::SetFont('Arial', 'B', 10);
+        Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 7, ' PROSEDUR PEMBUATAN', 0, 1, 'L', true);
-        Fpdf::Ln(2);
+        Fpdf::Cell($fullWidth, 4, ' PROSEDUR PEMBUATAN', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
 
         Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetFont('Arial', 'B', 6);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
 
-        $colStep = 30;
+        $colStep = 24;
         $colProc = $fullWidth - $colStep;
-        Fpdf::Cell($colStep, 8, 'Step', 1, 0, 'C', true);
-        Fpdf::Cell($colProc, 8, 'Prosedur', 1, 1, 'C', true);
+        Fpdf::Cell($colStep, 6, 'Step', 1, 0, 'C', true);
+        Fpdf::Cell($colProc, 6, 'Prosedur', 1, 1, 'C', true);
 
         Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetFont('Arial', '', 8);
+        Fpdf::SetFont('Arial', '', 6);
         foreach ($formula->procedures as $proc) {
             $nb = $getNbLines($colProc, $proc->description);
-            $h = 5 * $nb;
-            if ($h < 7)
-                $h = 7;
+            $h = 3 * $nb;
+            if ($h < 5)
+                $h = 5;
 
             $currX = Fpdf::GetX();
             $currY = Fpdf::GetY();
-            if ($currY + $h > 275) {
+            if ($currY + $h > 287) {
                 Fpdf::AddPage();
                 $currY = Fpdf::GetY();
             }
@@ -1024,9 +1028,9 @@ class FormulaController extends Controller
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
             Fpdf::Cell($colProc, $h, '', 1, 0); // Border
-            $offsetProc = ($h - ($nb * 5)) / 2;
+            $offsetProc = ($h - ($nb * 3)) / 2;
             Fpdf::SetXY($x, $y + $offsetProc);
-            Fpdf::MultiCell($colProc, 5, $proc->description, 0, 'L');
+            Fpdf::MultiCell($colProc, 3, $proc->description, 0, 'L');
 
             Fpdf::SetY($currY + $h);
         }

@@ -172,7 +172,7 @@ class FormulaDetailController extends Controller
                 'id' => $supplier->id,
                 'supplier_name' => $supplier->supplier_name,
                 'prefix' => $supplier->prefix,
-                'full_name' => $supplier->full_name, // accessor otomatis
+                'full_name' => $supplier->full_name,
             ];
         });
 

@@ -86,58 +86,105 @@
 
                 <div class="row">
                     <div class="col-md-12">
-                        <div class="panel panel-default" id="inci-names">
+                        <div class="panel panel-success">
                             <div class="panel-heading">
-                                <h4 class="panel-title">INCI Names</h4>
+                                <h4 class="panel-title">
+                                    <i class="fa fa-plus-circle"></i> Tambah INCI Name Baru
+                                </h4>
                             </div>
                             <div class="panel-body">
-                                <div class="row">
-                                    <div class="col-md-8">
-                                        <select id="inci-select" class="form-control">
-                                            <option value="">Pilih INCI name...</option>
-                                            @foreach($availableInciMaps as $inciMap)
-                                                <option value="{{ $inciMap->id }}">
-                                                    {{ $inciMap->inci_name }} 
-                                                    @if($inciMap->percentage_breakdown) - {{ $inciMap->percentage_breakdown }}% @endif
-                                                    @if($inciMap->ingredientFunction) - {{ $inciMap->ingredientFunction->function_name }} @endif
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                <form id="create-inci-form">
+                                    @csrf
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>INCI Name <span class="text-danger">*</span></label>
+                                                <input type="text" name="inci_name" class="form-control" placeholder="Contoh: BUTYLENE GLYCOL" required>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Percentage Breakdown <span class="text-danger">*</span></label>
+                                                <input type="number" name="percentage_breakdown" class="form-control" placeholder="0-100" min="0" max="100" step="0.01" required>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="col-md-4">
-                                        <button type="button" id="link-inci-btn" class="btn btn-success">
-                                            <i class="fa fa-link"></i> Hubungkan INCI
-                                        </button>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Supplier <span class="text-danger">*</span></label>
+                                                <select name="supplier_id" class="form-control select2" required>
+                                                    <option value="">Pilih Supplier</option>
+                                                    @foreach($suppliers as $supplier)
+                                                        <option value="{{ $supplier->id }}">{{ $supplier->full_name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Function <span class="text-danger">*</span></label>
+                                                <select name="function_id" class="form-control select2" required>
+                                                    <option value="">Pilih Function</option>
+                                                    @foreach($functions as $function)
+                                                        <option value="{{ $function->id }}">{{ $function->function_name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                                <br>
-                                
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="fa fa-save"></i> Simpan INCI Name
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="panel panel-default" id="inci-names">
+                            <div class="panel-heading">
+                                <h4 class="panel-title">
+                                    <i class="fa fa-list"></i> Daftar INCI Names
+                                </h4>
+                            </div>
+                            <div class="panel-body">
                                 @if($ingredient->inciMaps->count() > 0)
-                                    <div class="table-responsive mt-3">
-                                        <table class="table table-bordered table-striped">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped" id="inci-table">
                                             <thead>
                                                 <tr>
-                                                    <th>INCI Name</th>
-                                                    <th>Breakdown</th>
-                                                    <th>Fungsi</th>
-                                                    <th>Supplier</th>
-                                                    <th width="80">Aksi</th>
+                                                    <th width="5%">No</th>
+                                                    <th width="30%">INCI Name</th>
+                                                    <th width="15%">Breakdown</th>
+                                                    <th width="20%">Supplier</th>
+                                                    <th width="20%">Fungsi</th>
+                                                    <th width="10%">Aksi</th>
                                                 </tr>
                                             </thead>
-                                            <tbody id="inci-tbody">
-                                                @foreach($ingredient->inciMaps as $inciMap)
+                                            <tbody>
+                                                @foreach($ingredient->inciMaps as $index => $inciMap)
                                                 <tr id="inci-row-{{ $inciMap->id }}">
+                                                    <td class="text-center">{{ $index + 1 }}</td>
                                                     <td>
-                                                        <a href="{{ route('ingredient-inci-map.show', $inciMap->id) }}#inci-details" class="text-primary" title="Lihat detail INCI">
-                                                            {{ $inciMap->inci_name }} <i class="fa fa-external-link"></i>
+                                                        <a href="{{ route('ingredient-inci-map.show', $inciMap->id) }}" class="text-primary" title="Lihat detail">
+                                                            <strong>{{ $inciMap->inci_name }}</strong> <i class="fa fa-external-link"></i>
                                                         </a>
                                                     </td>
-                                                    <td>{{ $inciMap->percentage_breakdown ? $inciMap->percentage_breakdown.'%' : '-' }}</td>
-                                                    <td>{{ $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-' }}</td>
-                                                    <td>{{ $inciMap->supplier ? $inciMap->supplier->getFullNameAttribute() : '-' }}</td>
                                                     <td>
-                                                        <button type="button" class="btn btn-danger btn-xs unlink-inci" data-id="{{ $inciMap->id }}" data-inci-name="{{ $inciMap->inci_name }}">
-                                                            <i class="fa fa-unlink"></i>
+                                                        <span class="badge badge-info">{{ $inciMap->percentage_breakdown }}%</span>
+                                                    </td>
+                                                    <td>{{ $inciMap->supplier ? $inciMap->supplier->full_name : '-' }}</td>
+                                                    <td>{{ $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-' }}</td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-danger btn-xs delete-inci" data-id="{{ $inciMap->id }}" data-name="{{ $inciMap->inci_name }}">
+                                                            <i class="fa fa-trash"></i>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -146,8 +193,8 @@
                                         </table>
                                     </div>
                                 @else
-                                    <div class="alert alert-info mt-3" id="no-inci-message">
-                                        <i class="fa fa-info-circle"></i> Belum ada INCI name yang dihubungkan
+                                    <div class="alert alert-info" id="no-inci-alert">
+                                        <i class="fa fa-info-circle"></i> Belum ada INCI name yang terdaftar untuk ingredient ini.
                                     </div>
                                 @endif
                             </div>
@@ -177,184 +224,148 @@
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
-<style>
-.select2-container--default .select2-selection--single {
-    border: 1px solid #ddd !important;
-    border-radius: 4px !important;
-    height: 34px !important;
-}
-.select2-container--default .select2-selection--single .select2-selection__rendered {
-    line-height: 32px !important;
-    padding-left: 12px !important;
-}
-.select2-container--default .select2-selection--single .select2-selection__arrow {
-    height: 32px !important;
-}
-.select2-container--default.select2-container--focus .select2-selection--single {
-    border-color: #66afe9 !important;
-    box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102, 175, 233, .6) !important;
-}
-</style>
-
 <script>
 $(document).ready(function() {
-    let ingredientId = {{ $ingredient->id }};
-    
-    // Initialize Select2
-    $('#inci-select').select2({
-        placeholder: 'Pilih INCI name...',
-        allowClear: true,
+    $('.select2').select2({
         width: '100%'
     });
-    
-    // Auto scroll to INCI Names section if hash is present
-    if (window.location.hash === '#inci-names') {
-        setTimeout(function() {
-            $('html, body').animate({
-                scrollTop: $('#inci-names').offset().top - 100
-            }, 800);
-        }, 100);
-    }
-    
-    $('#link-inci-btn').on('click', function() {
-        const selectedOption = $('#inci-select option:selected');
+
+    $('#create-inci-form').on('submit', function(e) {
+        e.preventDefault();
         
-        if (!selectedOption.val()) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Peringatan',
-                text: 'Pilih INCI name terlebih dahulu'
-            });
-            return;
-        }
-        
-        const inciMapId = selectedOption.val();
-        const inciText = selectedOption.text();
-        
-        linkInciMap(inciMapId, inciText);
-        
-        selectedOption.remove();
-        $('#inci-select').val('').trigger('change');
-    });
-    
-    function linkInciMap(inciMapId, inciText) {
         $.ajax({
-            url: "{{ route('ingredient-master.link-inci') }}",
+            url: "{{ route('ingredient-master.create-inci', $ingredient->id) }}",
             method: 'POST',
-            data: {
-                ingredient_master_id: ingredientId,
-                inci_map_id: inciMapId,
-                _token: '{{ csrf_token() }}'
-            },
+            data: $(this).serialize(),
             success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: response.message,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+                
+                $('#create-inci-form')[0].reset();
+                $('.select2').val(null).trigger('change');
+                
+                if ($('#no-inci-alert').length) {
+                    $('#no-inci-alert').parent().html(
+                        '<div class="table-responsive">' +
+                            '<table class="table table-bordered table-striped" id="inci-table">' +
+                                '<thead>' +
+                                    '<tr>' +
+                                        '<th width="5%">No</th>' +
+                                        '<th width="30%">INCI Name</th>' +
+                                        '<th width="15%">Breakdown</th>' +
+                                        '<th width="20%">Supplier</th>' +
+                                        '<th width="20%">Fungsi</th>' +
+                                        '<th width="10%">Aksi</th>' +
+                                    '</tr>' +
+                                '</thead>' +
+                                '<tbody></tbody>' +
+                            '</table>' +
+                        '</div>'
+                    );
+                }
+                
                 const inciMap = response.inci_map;
-                const row = '<tr id="inci-row-' + inciMap.id + '">' +
+                const rowCount = $('#inci-table tbody tr').length + 1;
+                const newRow = '<tr id="inci-row-' + inciMap.id + '">' +
+                    '<td class="text-center">' + rowCount + '</td>' +
                     '<td>' +
-                        '<a href="{{ route('ingredient-inci-map.show', '') }}/' + inciMap.id + '#inci-details" class="text-primary" title="Lihat detail INCI">' +
-                            inciMap.inci_name + ' <i class="fa fa-external-link"></i>' +
+                        '<a href="{{ route("ingredient-inci-map.show", "") }}/' + inciMap.id + '" class="text-primary" title="Lihat detail">' +
+                            '<strong>' + inciMap.inci_name + '</strong> <i class="fa fa-external-link"></i>' +
                         '</a>' +
                     '</td>' +
-                    '<td>' + (inciMap.percentage_breakdown ? inciMap.percentage_breakdown + '%' : '-') + '</td>' +
-                    '<td>' + inciMap.function_name + '</td>' +
+                    '<td><span class="badge badge-info">' + inciMap.percentage_breakdown + '%</span></td>' +
                     '<td>' + inciMap.supplier_name + '</td>' +
-                    '<td>' +
-                        '<button type="button" class="btn btn-danger btn-xs unlink-inci" data-id="' + inciMap.id + '" data-inci-text="' + inciText + '">' +
-                            '<i class="fa fa-unlink"></i>' +
+                    '<td>' + inciMap.function_name + '</td>' +
+                    '<td class="text-center">' +
+                        '<button type="button" class="btn btn-danger btn-xs delete-inci" data-id="' + inciMap.id + '" data-name="' + inciMap.inci_name + '">' +
+                            '<i class="fa fa-trash"></i>' +
                         '</button>' +
                     '</td>' +
                 '</tr>';
                 
-                if ($('#inci-tbody').length === 0) {
-                    const tableHtml = '<div class="table-responsive mt-3">' +
-                        '<table class="table table-bordered table-striped">' +
-                            '<thead>' +
-                                '<tr>' +
-                                    '<th>INCI Name</th>' +
-                                    '<th>Breakdown</th>' +
-                                    '<th>Fungsi</th>' +
-                                    '<th>Supplier</th>' +
-                                    '<th width="80">Aksi</th>' +
-                                '</tr>' +
-                            '</thead>' +
-                            '<tbody id="inci-tbody">' +
-                            '</tbody>' +
-                        '</table>' +
-                    '</div>';
-                    $('#no-inci-message').replaceWith(tableHtml);
-                }
-                
-                $('#inci-tbody').append(row);
-                
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil!',
-                    text: response.message,
-                    timer: 1500,
-                    showConfirmButton: false
-                });
+                $('#inci-table tbody').append(newRow);
+                updateRowNumbers();
             },
             error: function(xhr) {
-                var message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Terjadi kesalahan';
+                let errorMessage = 'Terjadi kesalahan';
+                
+                if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const errors = xhr.responseJSON.errors;
+                    errorMessage = Object.values(errors).flat().join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMessage = xhr.responseJSON.message;
+                }
+                
                 Swal.fire({
                     icon: 'error',
                     title: 'Error',
-                    text: message
+                    html: errorMessage
                 });
-            }
-        });
-    }
-    
-    $(document).on('click', '.unlink-inci', function() {
-        const inciMapId = $(this).data('id');
-        const inciText = $(this).data('inci-text');
-        
-        Swal.fire({
-            title: 'Konfirmasi',
-            text: 'Putus hubungan INCI name ini?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Putus',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                unlinkInciMap(inciMapId, inciText);
             }
         });
     });
-    
-    function unlinkInciMap(inciMapId, inciText) {
-        $.ajax({
-            url: "{{ route('ingredient-master.unlink-inci', ['ingredientId' => $ingredient->id, 'inciMapId' => '__INCI_MAP_ID__']) }}".replace('__INCI_MAP_ID__', inciMapId),
-            method: 'DELETE',
-            data: {
-                _token: '{{ csrf_token() }}'
-            },
-            success: function(response) {
-                $('#inci-row-' + inciMapId).remove();
-                
-                const option = '<option value="' + inciMapId + '">' + inciText + '</option>';
-                $('#inci-select').append(option).trigger('change');
-                
-                if ($('#inci-tbody tr').length === 0) {
-                    $('.table-responsive').replaceWith('<div class="alert alert-info mt-3" id="no-inci-message"><i class="fa fa-info-circle"></i> Belum ada INCI name yang dihubungkan</div>');
-                }
-                
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil!',
-                    text: response.message,
-                    timer: 1500,
-                    showConfirmButton: false
-                });
-            },
-            error: function(xhr) {
-                var message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Terjadi kesalahan';
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: message
+
+    $(document).on('click', '.delete-inci', function() {
+        const inciId = $(this).data('id');
+        const inciName = $(this).data('name');
+        
+        Swal.fire({
+            title: 'Konfirmasi Hapus',
+            text: 'Hapus INCI "' + inciName + '"?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ route('ingredient-inci-map.destroy', '') }}/" + inciId,
+                    method: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        $('#inci-row-' + inciId).remove();
+                        updateRowNumbers();
+                        
+                        if ($('#inci-table tbody tr').length === 0) {
+                            $('#inci-table').parent().html(
+                                '<div class="alert alert-info" id="no-inci-alert">' +
+                                    '<i class="fa fa-info-circle"></i> Belum ada INCI name yang terdaftar untuk ingredient ini.' +
+                                '</div>'
+                            );
+                        }
+                        
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            text: 'INCI berhasil dihapus',
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan'
+                        });
+                    }
                 });
             }
+        });
+    });
+
+    function updateRowNumbers() {
+        $('#inci-table tbody tr').each(function(index) {
+            $(this).find('td:first').text(index + 1);
         });
     }
 });

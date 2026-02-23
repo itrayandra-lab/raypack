@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin\LogisticsLab;
 use App\Http\Controllers\Controller;
 use App\Models\IngredientMaster;
 use App\Models\IngredientInciMap;
-use App\Models\InciIngredient;
 use App\Models\IngredientFunction;
+use App\Models\Supplier;
 use App\Services\IngredientMasterImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -24,7 +24,7 @@ class IngredientMasterController extends Controller
         }
 
         if ($request->ajax()) {
-            $ingredients = IngredientMaster::with(['functions', 'inciMaps'])
+            $ingredients = IngredientMaster::with(['functions'])
                 ->select('m_ingredient_master.*');
             
             return DataTables::of($ingredients)
@@ -35,16 +35,7 @@ class IngredientMasterController extends Controller
                     </a>';
                 })
                 ->addColumn('inci_names', function($row) {
-                    if ($row->inciMaps->count() > 0) {
-                        $inciLinks = $row->inciMaps->map(function($inci) use ($row) {
-                            return '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" class="badge badge-info" title="Lihat INCI Names">'.$inci->inci_name.'</a>';
-                        })->implode(' ');
-                        return $inciLinks;
-                    } else {
-                        return '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" class="btn btn-success btn-xs" title="Tambah INCI Name">
-                            <i class="fa fa-plus"></i> Tambah INCI
-                        </a>';
-                    }
+                    return '<span class="text-muted">-</span>';
                 })
                 ->addColumn('function_names', function($row) {
                     return $row->functions->pluck('function_name')->implode(', ') ?: '-';
@@ -61,11 +52,6 @@ class IngredientMasterController extends Controller
                 ->filterColumn('function_names', function($query, $keyword) {
                     $query->whereHas('functions', function($q) use ($keyword) {
                         $q->where('function_name', 'like', "%{$keyword}%");
-                    });
-                })
-                ->filterColumn('inci_names', function($query, $keyword) {
-                    $query->whereHas('inciMaps', function($q) use ($keyword) {
-                        $q->where('inci_name', 'like', "%{$keyword}%");
                     });
                 })
                 ->orderColumn('name', function($query, $order) {
@@ -124,10 +110,9 @@ class IngredientMasterController extends Controller
         }
 
         $functions = IngredientFunction::all();
-        $allInciMaps = IngredientInciMap::with('ingredientFunction', 'supplier')->get();
         
         $page = 'Tambah Master Bahan Global';
-        return view('pages.admin.logistics_lab.ingredient_master.create', compact('page', 'functions', 'allInciMaps'));
+        return view('pages.admin.logistics_lab.ingredient_master.create', compact('page', 'functions'));
     }
 
     public function store(Request $request)
@@ -173,19 +158,17 @@ class IngredientMasterController extends Controller
             abort(403);
         }
 
-        $ingredient = IngredientMaster::with(['functions', 'inciMaps.ingredientFunction', 'inciMaps.supplier'])->findOrFail($id);
+        $ingredient = IngredientMaster::with(['functions', 'inciMaps.supplier', 'inciMaps.ingredientFunction'])->findOrFail($id);
         
         if (request()->ajax()) {
             return response()->json($ingredient);
         }
         
-        $linkedInciMapIds = $ingredient->inciMaps->pluck('id')->toArray();
-        $availableInciMaps = IngredientInciMap::with('ingredientFunction', 'supplier')
-            ->whereNotIn('id', $linkedInciMapIds)
-            ->get();
+        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $functions = IngredientFunction::orderBy('function_name')->get();
         
         $page = 'Detail Master Bahan Global';
-        return view('pages.admin.logistics_lab.ingredient_master.show', compact('page', 'ingredient', 'availableInciMaps'));
+        return view('pages.admin.logistics_lab.ingredient_master.show', compact('page', 'ingredient', 'suppliers', 'functions'));
     }
 
     public function edit($id)
@@ -194,7 +177,7 @@ class IngredientMasterController extends Controller
             abort(403);
         }
 
-        $ingredient = IngredientMaster::with(['functions', 'inciMaps'])->findOrFail($id);
+        $ingredient = IngredientMaster::with(['functions'])->findOrFail($id);
         $functions = IngredientFunction::all();
         
         $page = 'Edit Master Bahan Global';
@@ -252,63 +235,42 @@ class IngredientMasterController extends Controller
         }
 
         $ingredient->functions()->detach();
-        $ingredient->inciMaps()->detach();
         $ingredient->delete();
 
         return response()->json(['message' => 'Master bahan berhasil dihapus']);
     }
 
-    public function linkInciMap(Request $request)
+    public function createInci(Request $request, $id)
     {
+        $ingredient = IngredientMaster::findOrFail($id);
+
         $request->validate([
-            'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
-            'inci_map_id' => 'required|exists:m_ingredient_inci_map,id'
+            'supplier_id' => 'required|exists:m_supplier,id',
+            'inci_name' => 'required|string|max:255',
+            'percentage_breakdown' => 'required|numeric|min:0|max:100',
+            'function_id' => 'required|exists:m_ingredient_function,id'
         ]);
 
-        $ingredient = IngredientMaster::findOrFail($request->ingredient_master_id);
-        
-        $exists = InciIngredient::where('id_m_ingredient_master', $request->ingredient_master_id)
-            ->where('id_m_ingredient_inci_map', $request->inci_map_id)
-            ->exists();
-        
-        if ($exists) {
-            return response()->json(['message' => 'INCI sudah terhubung'], 422);
-        }
-
-        InciIngredient::create([
-            'id_m_ingredient_master' => $request->ingredient_master_id,
-            'id_m_ingredient_inci_map' => $request->inci_map_id
+        $inciMap = IngredientInciMap::create([
+            'ingredient_master_id' => $id,
+            'supplier_id' => $request->supplier_id,
+            'inci_name' => $request->inci_name,
+            'percentage_breakdown' => $request->percentage_breakdown,
+            'function_id' => $request->function_id
         ]);
 
-        $inciMap = IngredientInciMap::with('ingredientFunction', 'supplier')->findOrFail($request->inci_map_id);
+        $inciMap->load(['supplier', 'ingredientFunction']);
 
         return response()->json([
-            'message' => 'INCI berhasil dihubungkan',
+            'message' => 'INCINAME berhasil ditambahkan',
             'inci_map' => [
                 'id' => $inciMap->id,
                 'inci_name' => $inciMap->inci_name,
                 'percentage_breakdown' => $inciMap->percentage_breakdown,
                 'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-',
-                'supplier_name' => $inciMap->supplier ? $inciMap->supplier->getFullNameAttribute() : '-'
+                'supplier_name' => $inciMap->supplier ? $inciMap->supplier->full_name : '-'
             ]
         ]);
-    }
-
-    public function unlinkInciMap($ingredientId, $inciMapId)
-    {
-        $ingredient = IngredientMaster::findOrFail($ingredientId);
-        
-        $link = InciIngredient::where('id_m_ingredient_master', $ingredientId)
-            ->where('id_m_ingredient_inci_map', $inciMapId)
-            ->first();
-        
-        if (!$link) {
-            return response()->json(['message' => 'Link tidak ditemukan'], 404);
-        }
-
-        $link->delete();
-
-        return response()->json(['message' => 'INCI berhasil diputus hubungannya']);
     }
 
     public function downloadTemplate()
