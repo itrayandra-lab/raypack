@@ -417,9 +417,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('ingredient-master/import', [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
         Route::post('ingredient-master/{id}/create-inci', [IngredientMasterController::class , 'createInci'])->name('ingredient-master.create-inci');
 
-        Route::resource('ingredient-inci-map', IngredientInciMapController::class)->middleware('permission:view ingredient inci map');
-        Route::get('ingredient-inci-map/download-template', [IngredientInciMapController::class , 'downloadTemplate'])->name('ingredient-inci-map.download-template');
-        Route::post('ingredient-inci-map/import', [IngredientInciMapController::class , 'import'])->name('ingredient-inci-map.import');
+        // Keep only destroy route for deleting INCI from ingredient master detail page
+        Route::delete('ingredient-inci-map/{ingredient_inci_map}', [IngredientInciMapController::class, 'destroy'])->name('ingredient-inci-map.destroy');
 
         Route::resource('ingredient-functions', IngredientFunctionController::class)->middleware('permission:view ingredient functions');
         Route::get('ingredient-functions/template/download', [IngredientFunctionController::class , 'downloadTemplate'])->name('ingredient-functions.template.download');

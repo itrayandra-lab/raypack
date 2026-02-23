@@ -134,6 +134,7 @@ class FormulationIncinameController extends Controller
         $formula = Formula::with([
             'customer', 
             'purchaseOrderItems.purchaseOrder',
+            'details.ingredientMaster.inciMaps.ingredientFunction',  // Eager load inciMaps
             'details.supplier',
             'details.function'
         ])->findOrFail($id);
@@ -173,6 +174,21 @@ class FormulationIncinameController extends Controller
         $ingredients = $formula->details->map(function($detail, $index) {
             $ingredient = $detail->ingredientMaster;
             
+            // Get inciname list if ingredient has inciMaps
+            $incinameList = [];
+            $hasInciname = false;
+            
+            if ($ingredient && $ingredient->inciMaps && $ingredient->inciMaps->count() > 0) {
+                $hasInciname = true;
+                foreach ($ingredient->inciMaps as $inciMap) {
+                    $incinameList[] = [
+                        'inci_name' => $inciMap->inci_name,
+                        'percentage_breakdown' => $inciMap->percentage_breakdown,
+                        'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-'
+                    ];
+                }
+            }
+            
             return [
                 'no' => $index + 1,
                 'fase' => $detail->phase ?? '-',
@@ -180,8 +196,8 @@ class FormulationIncinameController extends Controller
                 'supplier' => $detail->supplier ? $detail->supplier->full_name : '-',
                 'function' => $detail->function ? $detail->function->function_name : '-',
                 'percentage' => $detail->percentage,
-                'inciname' => '',
-                'has_inciname' => false
+                'inciname_list' => $incinameList,
+                'has_inciname' => $hasInciname
             ];
         });
 

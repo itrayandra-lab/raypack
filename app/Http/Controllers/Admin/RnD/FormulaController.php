@@ -792,8 +792,6 @@ class FormulaController extends Controller
 
         $colLabel = 35;
         $colValue = 67;
-        // Total per pair: 35 + 67 = 102
-        // Total both pairs: 102 + 102 = 204 (full width)
 
         // --- SECTION 1: INFORMASI FORMULASI ---
         Fpdf::SetFont('Arial', 'B', 7);
@@ -803,12 +801,11 @@ class FormulaController extends Controller
         Fpdf::Ln(0.3);
 
         $drawInfoRow = function ($label1, $value1, $label2, $value2) use ($colLabel, $colValue, $primaryBlue, $lightBlue, $getNbLines) {
-            // Calculate lines for both values
             Fpdf::SetFont('Arial', '', 6);
             $lines1 = $getNbLines($colValue - 2, $value1);
             $lines2 = $getNbLines($colValue - 2, $value2);
             $maxLines = max($lines1, $lines2);
-            $rowHeight = $maxLines * 3; // Approx 3mm per line
+            $rowHeight = $maxLines * 3;
             if ($rowHeight < 4)
                 $rowHeight = 4;
 
@@ -827,12 +824,11 @@ class FormulaController extends Controller
 
             $valX = Fpdf::GetX();
             $valY = Fpdf::GetY();
-            Fpdf::Cell($colValue, $rowHeight, '', 0, 0, 'L', true); // Background
-            Fpdf::SetXY($valX + 0.5, $valY + ($rowHeight - ($lines1 * 3)) / 2); // Center text vertically with padding
+            Fpdf::Cell($colValue, $rowHeight, '', 0, 0, 'L', true);
+            Fpdf::SetXY($valX + 0.5, $valY + ($rowHeight - ($lines1 * 3)) / 2);
             Fpdf::MultiCell($colValue - 1, 3, $value1, 0, 'L');
 
             Fpdf::SetXY($currX + $colLabel + $colValue, $currY);
-            // No spacer needed - directly place right pair
 
             // Right Pair
             Fpdf::SetFont('Arial', 'B', 6);
@@ -846,8 +842,8 @@ class FormulaController extends Controller
 
             $valX2 = Fpdf::GetX();
             $valY2 = Fpdf::GetY();
-            Fpdf::Cell($colValue, $rowHeight, '', 0, 1, 'L', true); // Background
-            Fpdf::SetXY($valX2 + 0.5, $valY2 + ($rowHeight - ($lines2 * 3)) / 2); // Center text vertically with padding
+            Fpdf::Cell($colValue, $rowHeight, '', 0, 1, 'L', true); 
+            Fpdf::SetXY($valX2 + 0.5, $valY2 + ($rowHeight - ($lines2 * 3)) / 2); 
             Fpdf::MultiCell($colValue - 1, 3, $value2, 0, 'L');
 
             Fpdf::SetY($currY + $rowHeight + 0.2);
@@ -898,9 +894,8 @@ class FormulaController extends Controller
         $colPersen = 12;
         $colTimbang = 16;
         $colFungsi = 34;
-        $colSupplier = 28;
-        $colUpdate = 38;
-        // Total: 6+8+62+12+16+34+28+38 = 204
+        $colSupplier = 36;
+        $colUpdate = 30;
 
         Fpdf::Cell($colNo, 6, 'No', 1, 0, 'C', true);
         Fpdf::Cell($colFase, 6, 'Fase', 1, 0, 'C', true);
@@ -945,10 +940,10 @@ class FormulaController extends Controller
             // Nama Bahan (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
-            Fpdf::Cell($colBahan, $h, '', 1, 0); // Border
+            Fpdf::Cell($colBahan, $h, '', 1, 0);
             $offsetBahan = ($h - ($nbBahan * 3)) / 2;
-            Fpdf::SetXY($x, $y + $offsetBahan);
-            Fpdf::MultiCell($colBahan, 3, $bahan, 0, 'L');
+            Fpdf::SetXY($x + 0.5, $y + $offsetBahan);
+            Fpdf::MultiCell($colBahan - 1, 3, $bahan, 0, 'L');
             Fpdf::SetXY($x + $colBahan, $y);
 
             // Persen & Timbang (Fixed height h, centered by FPDF)
@@ -958,28 +953,28 @@ class FormulaController extends Controller
             // Fungsi (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
-            Fpdf::Cell($colFungsi, $h, '', 1, 0); // Border
+            Fpdf::Cell($colFungsi, $h, '', 1, 0);
             $offsetFungsi = ($h - ($nbFungsi * 3)) / 2;
-            Fpdf::SetXY($x, $y + $offsetFungsi);
-            Fpdf::MultiCell($colFungsi, 3, $fungsi, 0, 'L');
+            Fpdf::SetXY($x + 0.5, $y + $offsetFungsi);
+            Fpdf::MultiCell($colFungsi - 1, 3, $fungsi, 0, 'L');
             Fpdf::SetXY($x + $colFungsi, $y);
 
             // Supplier (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
-            Fpdf::Cell($colSupplier, $h, '', 1, 0); // Border
+            Fpdf::Cell($colSupplier, $h, '', 1, 0);
             $offsetSupplier = ($h - ($nbSupplier * 3)) / 2;
-            Fpdf::SetXY($x, $y + $offsetSupplier);
-            Fpdf::MultiCell($colSupplier, 3, $supplier, 0, 'L');
+            Fpdf::SetXY($x + 0.5, $y + $offsetSupplier);
+            Fpdf::MultiCell($colSupplier - 1, 3, $supplier, 0, 'L');
             Fpdf::SetXY($x + $colSupplier, $y);
 
             // Penambahan (Wrapped & Centered)
             $x = Fpdf::GetX();
             $y = Fpdf::GetY();
-            Fpdf::Cell($colUpdate, $h, '', 1, 0); // Border
+            Fpdf::Cell($colUpdate, $h, '', 1, 0);
             $offsetUpdate = ($h - ($nbUpdate * 3)) / 2;
-            Fpdf::SetXY($x, $y + $offsetUpdate);
-            Fpdf::MultiCell($colUpdate, 3, $update, 0, 'L');
+            Fpdf::SetXY($x + 0.5, $y + $offsetUpdate);
+            Fpdf::MultiCell($colUpdate - 1, 3, $update, 0, 'L');
 
             Fpdf::SetY($currY + $h);
         }

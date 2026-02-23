@@ -119,13 +119,7 @@
                                 </thead>
                                 <tbody>
                                     @forelse($ingredients as $ingredient)
-                                    <tr class="{{ !$ingredient['has_inciname'] ? 'danger' : '' }}" 
-                                        @if($ingredient['has_inciname'])
-                                        data-toggle="tooltip" 
-                                        data-placement="top" 
-                                        title="{{ $ingredient['inciname'] }}"
-                                        style="cursor: pointer;"
-                                        @endif>
+                                    <tr class="{{ !$ingredient['has_inciname'] ? 'danger' : '' }}">
                                         <td class="text-center">{{ $ingredient['no'] }}</td>
                                         <td class="text-center"><span class="badge badge-info">{{ $ingredient['fase'] }}</span></td>
                                         <td><small>{{ $ingredient['ingredient_name'] }}</small></td>
@@ -133,10 +127,52 @@
                                         <td><small>{{ $ingredient['function'] }}</small></td>
                                         <td class="text-right">{{ rtrim(rtrim(number_format($ingredient['percentage'], 3, ',', '.'), '0'), ',') }}%</td>
                                         <td class="text-center">
-                                            @if($ingredient['has_inciname'])
-                                                <i class="fa fa-check text-success"></i>
+                                            @if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0)
+                                                <a href="#" 
+                                                   class="inci-info-btn" 
+                                                   data-toggle="popover" 
+                                                   data-trigger="hover" 
+                                                   data-placement="left"
+                                                   data-html="true"
+                                                   data-content='
+                                                   <div>
+                                                       <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
+                                                           <i class="fa fa-flask"></i> <strong style="font-size: 13px;">INCI Name Information</strong>
+                                                       </div>
+                                                       @foreach($ingredient['inciname_list'] as $index => $inci)
+                                                       <div style="background: #f8f9fa; padding: 12px 15px; margin-bottom: 8px; border-left: 3px solid #667eea;">
+                                                           <div style="margin-bottom: 8px;">
+                                                               <strong style="color: #667eea; font-size: 14px; display: block;">{{ $inci['inci_name'] }}</strong>
+                                                           </div>
+                                                           <table style="width: 100%; font-size: 12px; color: #495057;">
+                                                               <tr>
+                                                                   <td style="width: 90px; padding: 2px 0; vertical-align: top;">
+                                                                       <i class="fa fa-percent" style="width: 18px; color: #6c757d;"></i>
+                                                                       <span style="color: #6c757d;">Breakdown:</span>
+                                                                   </td>
+                                                                   <td style="padding: 2px 0; vertical-align: top;">
+                                                                       <strong>{{ $inci['percentage_breakdown'] }}%</strong>
+                                                                   </td>
+                                                               </tr>
+                                                               <tr>
+                                                                   <td style="width: 90px; padding: 2px 0; vertical-align: top;">
+                                                                       <i class="fa fa-cog" style="width: 18px; color: #6c757d;"></i>
+                                                                       <span style="color: #6c757d;">Function:</span>
+                                                                   </td>
+                                                                   <td style="padding: 2px 0; vertical-align: top;">
+                                                                       <strong>{{ $inci['function_name'] }}</strong>
+                                                                   </td>
+                                                               </tr>
+                                                           </table>
+                                                       </div>
+                                                       @endforeach
+                                                   </div>
+                                                   '
+                                                   style="cursor: pointer;">
+                                                    <i class="fa fa-check-circle text-success" style="font-size: 16px;"></i>
+                                                </a>
                                             @else
-                                                <i class="fa fa-times text-danger"></i>
+                                                <i class="fa fa-times-circle text-danger" style="font-size: 16px;"></i>
                                             @endif
                                         </td>
                                     </tr>
@@ -158,37 +194,65 @@
                     </div>
 
                     <div class="col-md-5">
-                        <div class="panel panel-default" style="border: 2px solid #337ab7;">
-                            <div class="panel-heading" style="background-color: #337ab7; color: white;">
-                                <h4 class="panel-title" style="margin: 0;">
-                                    <i class="fa fa-edit"></i> Form Update Inciname
-                                </h4>
-                            </div>
-                            <div class="panel-body">
-                                @if(!$bpomData)
-                                    <div class="alert alert-danger">
-                                        <i class="fa fa-exclamation-triangle"></i> <strong>Tidak dapat update!</strong><br>
-                                        Data penamaan BPOM belum tersedia untuk formula ini.
-                                    </div>
-                                @else
-                                <form id="update-form">
-                                    @csrf
-                                    
-                                    <div class="alert alert-info">
-                                        <small>
-                                            <i class="fa fa-info-circle"></i> <strong>Info:</strong><br>
-                                            Form untuk update data Inciname akan ditambahkan di sini.
-                                        </small>
-                                    </div>
-
-                                    <div class="form-group" style="margin-top: 20px;">
-                                        <button type="submit" class="btn btn-primary btn-block" disabled>
-                                            <i class="fa fa-save"></i> Simpan Update (Coming Soon)
-                                        </button>
-                                    </div>
-                                </form>
-                                @endif
-                            </div>
+                        <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME</h4>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm table-hover">
+                                <thead class="bg-primary" style="background-color: #337ab7; color: white;">
+                                    <tr>
+                                        <th width="5%">No</th>
+                                        <th width="40%">Bahan Baku</th>
+                                        <th width="40%">Inciname</th>
+                                        <th width="15%">Presentase</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @php $no = 1; @endphp
+                                    @foreach($ingredients as $ingredient)
+                                        @if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0)
+                                            @foreach($ingredient['inciname_list'] as $index => $inci)
+                                            <tr>
+                                                <td class="text-center">{{ $no++ }}</td>
+                                                @if($index == 0)
+                                                <td rowspan="{{ count($ingredient['inciname_list']) }}" style="vertical-align: middle;">
+                                                    <small>{{ $ingredient['ingredient_name'] }}</small>
+                                                </td>
+                                                @endif
+                                                <td><small>{{ $inci['inci_name'] }}</small></td>
+                                                <td class="text-right">
+                                                    <input type="number" 
+                                                           class="form-control input-sm text-right percentage-input" 
+                                                           value="{{ rtrim(rtrim(number_format($inci['percentage_breakdown'], 2, '.', ''), '0'), '.') }}" 
+                                                           step="0.01" 
+                                                           min="0" 
+                                                           max="100"
+                                                           style="padding: 2px 5px; height: 26px; font-size: 12px;">
+                                                </td>
+                                            </tr>
+                                            @endforeach
+                                        @endif
+                                    @endforeach
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-light">
+                                        <td colspan="3" class="text-right"><strong>TOTAL PRESENTASE</strong></td>
+                                        <td class="text-right">
+                                            <strong id="total-percentage">
+                                                @php
+                                                    $total = 0;
+                                                    foreach($ingredients as $ingredient) {
+                                                        if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0) {
+                                                            foreach($ingredient['inciname_list'] as $inci) {
+                                                                $total += $inci['percentage_breakdown'];
+                                                            }
+                                                        }
+                                                    }
+                                                    echo rtrim(rtrim(number_format($total, 2, '.', ''), '0'), '.');
+                                                @endphp%
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -234,11 +298,22 @@
 .panel-title a.collapsed .fa-angle-down {
     transform: rotate(-90deg);
 }
-.tooltip-inner {
-    max-width: 300px;
-    text-align: left;
-    background-color: #333;
-    padding: 8px 12px;
+.popover {
+    max-width: 350px !important;
+    width: 350px !important;
+    border: none;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+}
+.popover-content {
+    padding: 0;
+    width: 350px;
+}
+.inci-info-btn {
+    text-decoration: none;
+    transition: all 0.3s;
+}
+.inci-info-btn:hover {
+    transform: scale(1.2);
 }
 @media (max-width: 768px) {
     .col-md-7, .col-md-5 {
@@ -251,9 +326,26 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    $('[data-toggle="tooltip"]').tooltip({
+     $('[data-toggle="popover"]').popover({
         html: true,
-        container: 'body'
+        container: 'body',
+        trigger: 'hover',
+        template: '<div class="popover" role="tooltip"><div class="arrow"></div><div class="popover-content"></div></div>'
+    });
+
+    function calculateTotal() {
+        let total = 0;
+        $('.percentage-input').each(function() {
+            let value = parseFloat($(this).val()) || 0;
+            total += value;
+        });
+        
+        let formattedTotal = total.toFixed(2).replace(/\.?0+$/, '');
+        $('#total-percentage').text(formattedTotal + '%');
+    }
+
+    $('.percentage-input').on('input change', function() {
+        calculateTotal();
     });
 });
 </script>

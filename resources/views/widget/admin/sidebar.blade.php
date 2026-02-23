@@ -299,13 +299,6 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view ingredient inci map')
-                        <li>
-                            <a class="{{ isActive($page, 'INCINAME') }}" href="{{ route('ingredient-inci-map.index') }}">
-                                <i class="mdi mdi-circle-small"></i> INCINAME
-                            </a>
-                        </li>
-                        @endcan
                     </ul>
                 </li>
                 @endif

@@ -84,6 +84,7 @@
                 </div>
                 @endif
 
+                <hr>
                 <div class="row">
                     <div class="col-md-12">
                         <div class="panel panel-success">
@@ -110,18 +111,7 @@
                                         </div>
                                     </div>
                                     <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label>Supplier <span class="text-danger">*</span></label>
-                                                <select name="supplier_id" class="form-control select2" required>
-                                                    <option value="">Pilih Supplier</option>
-                                                    @foreach($suppliers as $supplier)
-                                                        <option value="{{ $supplier->id }}">{{ $supplier->full_name }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
+                                        <div class="col-md-12">
                                             <div class="form-group">
                                                 <label>Function <span class="text-danger">*</span></label>
                                                 <select name="function_id" class="form-control select2" required>
@@ -161,10 +151,9 @@
                                             <thead>
                                                 <tr>
                                                     <th width="5%">No</th>
-                                                    <th width="30%">INCI Name</th>
-                                                    <th width="15%">Breakdown</th>
-                                                    <th width="20%">Supplier</th>
-                                                    <th width="20%">Fungsi</th>
+                                                    <th width="40%">INCI Name</th>
+                                                    <th width="20%">Breakdown</th>
+                                                    <th width="25%">Fungsi</th>
                                                     <th width="10%">Aksi</th>
                                                 </tr>
                                             </thead>
@@ -173,14 +162,13 @@
                                                 <tr id="inci-row-{{ $inciMap->id }}">
                                                     <td class="text-center">{{ $index + 1 }}</td>
                                                     <td>
-                                                        <a href="{{ route('ingredient-inci-map.show', $inciMap->id) }}" class="text-primary" title="Lihat detail">
-                                                            <strong>{{ $inciMap->inci_name }}</strong> <i class="fa fa-external-link"></i>
+                                                        <a href="#!">
+                                                            <strong>{{ $inciMap->inci_name }}</strong> 
                                                         </a>
                                                     </td>
                                                     <td>
-                                                        <span class="badge badge-info">{{ $inciMap->percentage_breakdown }}%</span>
+                                                        <span class="badge badge-info">{{ rtrim(rtrim(number_format($inciMap->percentage_breakdown, 2, ',', '.'), '0'), ',') }}%</span>
                                                     </td>
-                                                    <td>{{ $inciMap->supplier ? $inciMap->supplier->full_name : '-' }}</td>
                                                     <td>{{ $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-' }}</td>
                                                     <td class="text-center">
                                                         <button type="button" class="btn btn-danger btn-xs delete-inci" data-id="{{ $inciMap->id }}" data-name="{{ $inciMap->inci_name }}">
@@ -256,10 +244,9 @@ $(document).ready(function() {
                                 '<thead>' +
                                     '<tr>' +
                                         '<th width="5%">No</th>' +
-                                        '<th width="30%">INCI Name</th>' +
-                                        '<th width="15%">Breakdown</th>' +
-                                        '<th width="20%">Supplier</th>' +
-                                        '<th width="20%">Fungsi</th>' +
+                                        '<th width="40%">INCI Name</th>' +
+                                        '<th width="20%">Breakdown</th>' +
+                                        '<th width="25%">Fungsi</th>' +
                                         '<th width="10%">Aksi</th>' +
                                     '</tr>' +
                                 '</thead>' +
@@ -271,15 +258,19 @@ $(document).ready(function() {
                 
                 const inciMap = response.inci_map;
                 const rowCount = $('#inci-table tbody tr').length + 1;
+                
+                // Format percentage - remove trailing zeros
+                let percentage = parseFloat(inciMap.percentage_breakdown);
+                let formattedPercentage = percentage % 1 === 0 ? percentage.toFixed(0) : percentage.toFixed(2).replace(/\.?0+$/, '');
+                
                 const newRow = '<tr id="inci-row-' + inciMap.id + '">' +
                     '<td class="text-center">' + rowCount + '</td>' +
                     '<td>' +
-                        '<a href="{{ route("ingredient-inci-map.show", "") }}/' + inciMap.id + '" class="text-primary" title="Lihat detail">' +
-                            '<strong>' + inciMap.inci_name + '</strong> <i class="fa fa-external-link"></i>' +
+                        '<a href="#!">' +
+                            '<strong>' + inciMap.inci_name + '</strong>' +
                         '</a>' +
                     '</td>' +
-                    '<td><span class="badge badge-info">' + inciMap.percentage_breakdown + '%</span></td>' +
-                    '<td>' + inciMap.supplier_name + '</td>' +
+                    '<td><span class="badge badge-info">' + formattedPercentage + '%</span></td>' +
                     '<td>' + inciMap.function_name + '</td>' +
                     '<td class="text-center">' +
                         '<button type="button" class="btn btn-danger btn-xs delete-inci" data-id="' + inciMap.id + '" data-name="' + inciMap.inci_name + '">' +

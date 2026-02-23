@@ -8,6 +8,7 @@ use App\Models\IngredientInciMap;
 use App\Models\IngredientFunction;
 use App\Models\Supplier;
 use App\Services\IngredientMasterImportService;
+use App\Helpers\FileHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Yajra\DataTables\Facades\DataTables;
@@ -24,7 +25,7 @@ class IngredientMasterController extends Controller
         }
 
         if ($request->ajax()) {
-            $ingredients = IngredientMaster::with(['functions'])
+            $ingredients = IngredientMaster::with(['functions', 'inciMaps'])
                 ->select('m_ingredient_master.*');
             
             return DataTables::of($ingredients)
@@ -35,7 +36,19 @@ class IngredientMasterController extends Controller
                     </a>';
                 })
                 ->addColumn('inci_names', function($row) {
-                    return '<span class="text-muted">-</span>';
+                    $count = $row->inciMaps->count();
+                    
+                    if ($count > 0) {
+                        $html = '<span class="badge badge-success">' . $count . ' INCI</span> ';
+                    } else {
+                        $html = '<span class="badge badge-default">0 INCI</span> ';
+                    }
+                    
+                    $html .= '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" class="btn btn-primary btn-xs" title="Create INCI">
+                                <i class="fa fa-plus"></i> Create
+                              </a>';
+                    
+                    return $html;
                 })
                 ->addColumn('function_names', function($row) {
                     return $row->functions->pluck('function_name')->implode(', ') ?: '-';
@@ -135,7 +148,11 @@ class IngredientMasterController extends Controller
         $data = $request->except(['cir_file', 'function_ids']);
 
         if ($request->hasFile('cir_file')) {
-            $data['cir_file_path'] = $request->file('cir_file')->store('ingredients/cir', 'public');
+            $data['cir_file_path'] = FileHelper::saveFile(
+                $request->file('cir_file'), 
+                'ingredients/cir', 
+                'cir_' . str_replace(' ', '_', $request->name)
+            );
         }
 
         $ingredient = IngredientMaster::create($data);
@@ -158,17 +175,16 @@ class IngredientMasterController extends Controller
             abort(403);
         }
 
-        $ingredient = IngredientMaster::with(['functions', 'inciMaps.supplier', 'inciMaps.ingredientFunction'])->findOrFail($id);
+        $ingredient = IngredientMaster::with(['functions', 'inciMaps.ingredientFunction'])->findOrFail($id);
         
         if (request()->ajax()) {
             return response()->json($ingredient);
         }
         
-        $suppliers = Supplier::orderBy('supplier_name')->get();
         $functions = IngredientFunction::orderBy('function_name')->get();
         
         $page = 'Detail Master Bahan Global';
-        return view('pages.admin.logistics_lab.ingredient_master.show', compact('page', 'ingredient', 'suppliers', 'functions'));
+        return view('pages.admin.logistics_lab.ingredient_master.show', compact('page', 'ingredient', 'functions'));
     }
 
     public function edit($id)
@@ -207,14 +223,17 @@ class IngredientMasterController extends Controller
 
         if ($request->hasFile('cir_file')) {
             if ($ingredient->cir_file_path) {
-                Storage::disk('public')->delete($ingredient->cir_file_path);
+                FileHelper::deleteFile($ingredient->cir_file_path);
             }
-            $data['cir_file_path'] = $request->file('cir_file')->store('ingredients/cir', 'public');
+            $data['cir_file_path'] = FileHelper::saveFile(
+                $request->file('cir_file'), 
+                'ingredients/cir', 
+                'cir_' . str_replace(' ', '_', $request->name)
+            );
         }
 
         $ingredient->update($data);
         
-        // Sync functions only if provided
         if ($request->has('function_ids') && is_array($request->function_ids)) {
             $ingredient->functions()->sync($request->function_ids);
         }
@@ -231,7 +250,7 @@ class IngredientMasterController extends Controller
         $ingredient = IngredientMaster::findOrFail($id);
         
         if ($ingredient->cir_file_path) {
-            Storage::disk('public')->delete($ingredient->cir_file_path);
+            FileHelper::deleteFile($ingredient->cir_file_path);
         }
 
         $ingredient->functions()->detach();
@@ -245,7 +264,6 @@ class IngredientMasterController extends Controller
         $ingredient = IngredientMaster::findOrFail($id);
 
         $request->validate([
-            'supplier_id' => 'required|exists:m_supplier,id',
             'inci_name' => 'required|string|max:255',
             'percentage_breakdown' => 'required|numeric|min:0|max:100',
             'function_id' => 'required|exists:m_ingredient_function,id'
@@ -253,13 +271,12 @@ class IngredientMasterController extends Controller
 
         $inciMap = IngredientInciMap::create([
             'ingredient_master_id' => $id,
-            'supplier_id' => $request->supplier_id,
             'inci_name' => $request->inci_name,
             'percentage_breakdown' => $request->percentage_breakdown,
             'function_id' => $request->function_id
         ]);
 
-        $inciMap->load(['supplier', 'ingredientFunction']);
+        $inciMap->load(['ingredientFunction']);
 
         return response()->json([
             'message' => 'INCINAME berhasil ditambahkan',
@@ -267,8 +284,7 @@ class IngredientMasterController extends Controller
                 'id' => $inciMap->id,
                 'inci_name' => $inciMap->inci_name,
                 'percentage_breakdown' => $inciMap->percentage_breakdown,
-                'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-',
-                'supplier_name' => $inciMap->supplier ? $inciMap->supplier->full_name : '-'
+                'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-'
             ]
         ]);
     }

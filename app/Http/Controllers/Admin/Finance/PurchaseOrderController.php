@@ -341,7 +341,6 @@ class PurchaseOrderController extends Controller
             $q->where('code', 'CURRENCY');
         })->get();
 
-        // Default currency for Internal: IDR
         $defaultCurrency = null;
         if ($request->routeIs('purchase-orders.internal.*')) {
             $defaultCurrency = Attribute::whereHas('group', function ($q) {

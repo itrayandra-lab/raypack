@@ -123,15 +123,23 @@ class ProductController extends Controller
 
         $user = auth()->user();
         $companyId = $user->employee->company_id ?? null;
+        
+        $isSuperAdmin = $user->hasRole('Super Admin');
+        if($isSuperAdmin) {
+            $brands = Brand::with('customer')
+                    ->orderBy('brand_name')
+                    ->get();
+        } else {
+            $brands = Brand::with('customer')
+                ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
+                    return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                        $q->where('company_id', $companyId);
+                    });
+                })
+                ->orderBy('brand_name')
+                ->get();
+        }
 
-        $brands = Brand::with('customer')
-            ->when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
-                }
-                );
-            })
-            ->get();
         $categories = ProductCategory::all();
 
         $receivedFormulaIds = DB::table('t_sample_delivery_item')
@@ -139,18 +147,24 @@ class ProductController extends Controller
             ->pluck('formula_id')
             ->unique()
             ->toArray();
-
-        $formulations = Formula::whereIn('id', $receivedFormulaIds)
-            ->when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
-                }
-                );
-            })
-            ->get();
+        if ($isSuperAdmin) {
+            $formulations = Formula::whereIn('id', $receivedFormulaIds)
+                ->orderBy('formula_no')
+                ->get();
+        } else {
+            $formulations = Formula::whereIn('id', $receivedFormulaIds)
+                ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
+                    return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+                        $q->where('company_id', $companyId);
+                    });
+                })
+                ->orderBy('formula_no')
+                ->get();
+        }
+        
+            
         $uoms = Uom::all();
 
-        // Get statuses from attribute group STS_PPRODUCT
         $statuses = \Illuminate\Support\Facades\DB::table('m_attribute')
             ->join('m_attribute_group', 'm_attribute.group_id', '=', 'm_attribute_group.id')
             ->where('m_attribute_group.name', 'STS_PPRODUCT')
@@ -398,18 +412,19 @@ class ProductController extends Controller
 
         $user = auth()->user();
         $companyId = $user->employee->company_id ?? null;
+        
+        $isSuperAdmin = $user->hasRole('Super Admin');
 
         $formulations = Formula::query()->with(['customer', 'sampleRequest.customer'])
             ->where(function ($query) use ($search) {
-            $query->where('formula_no', 'like', "%{$search}%")
-                ->orWhere('product_name', 'like', "%{$search}%");
-        })
+                $query->where('formula_no', 'like', "%{$search}%")
+                    ->orWhere('product_name', 'like', "%{$search}%");
+            })
             ->whereIn('id', $receivedFormulaIds)
-            ->when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+            ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
+                return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
                     $q->where('company_id', $companyId);
-                }
-                );
+                });
             })
             ->limit(20)
             ->get();
@@ -447,6 +462,8 @@ class ProductController extends Controller
 
         $user = auth()->user();
         $companyId = $user->employee->company_id ?? null;
+        
+        $isSuperAdmin = $user->hasRole('Super Admin');
 
         $query = Brand::query()->with('customer');
 
@@ -454,12 +471,11 @@ class ProductController extends Controller
             $query->where('customer_id', $customerId);
         }
 
-        $query->when($companyId, function ($q) use ($companyId) {
+        $query->when(!$isSuperAdmin && $companyId, function ($q) use ($companyId) {
             return $q->whereHas('customer.salesPic.employee', function ($sub) use ($companyId) {
-                    $sub->where('company_id', $companyId);
-                }
-                );
+                $sub->where('company_id', $companyId);
             });
+        });
 
         if ($search) {
             $query->where('brand_name', 'like', "%{$search}%");

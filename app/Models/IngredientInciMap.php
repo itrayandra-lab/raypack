@@ -13,7 +13,6 @@ class IngredientInciMap extends Model
 
     protected $fillable = [
         'ingredient_master_id',
-        'supplier_id',
         'inci_name',
         'percentage_breakdown',
         'function_id'
