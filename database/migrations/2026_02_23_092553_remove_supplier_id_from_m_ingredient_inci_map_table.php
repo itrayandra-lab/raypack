@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
             if (Schema::hasColumn('m_ingredient_inci_map', 'supplier_id')) {
+                $table->dropForeign(['supplier_id']);
                 $table->dropColumn('supplier_id');
             }
         });
