@@ -8,7 +8,11 @@
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
-            <h4><i class="fa fa-check-circle"></i> Sample Request: {{ $sampleRequest->no_request }}</h4>
+            <h4><i class="fa fa-check-circle"></i> Sample Request: 
+                <a href="javascript:void(0)" class="btn-view-request" data-request-id="{{ $sampleRequest->id }}" style="color: #000000; text-decoration: underline; cursor: pointer;">
+                    {{ $sampleRequest->no_request }}
+                </a>
+            </h4>
             <p><strong>{{ $sampleRequest->product_name }}</strong> - {{ $sampleRequest->customer->nama_customer ?? '' }}</p>
             <p>Membuat formulasi dari sample request yang sudah disetujui. Data akan otomatis terisi dari sample request.</p>
         </div>
@@ -40,7 +44,11 @@
                             <table class="table table-bordered">
                                 <tr>
                                     <td width="20%"><strong>No. Sample Request</strong></td>
-                                    <td width="30%">{{ $sampleRequest->no_request }}</td>
+                                    <td width="30%">
+                                        <a href="javascript:void(0)" class="btn-view-request" data-request-id="{{ $sampleRequest->id }}" style="color: #337ab7; text-decoration: underline; cursor: pointer;">
+                                            {{ $sampleRequest->no_request }}
+                                        </a>
+                                    </td>
                                     <td width="20%"><strong>Customer</strong></td>
                                     <td width="30%">{{ $sampleRequest->customer->full_name ?? '' }}</td>
                                 </tr>
@@ -231,6 +239,27 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="requestDetailModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-file-text"></i> Detail Sample Request</h4>
+            </div>
+            <div class="modal-body" id="request-detail-content">
+                <div class="text-center">
+                    <i class="fa fa-spinner fa-spin fa-3x"></i>
+                    <p>Loading...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -341,6 +370,20 @@ $(document).ready(function() {
             });
         });
     }
+    
+    $('.btn-view-request').on('click', function() {
+        const requestId = $(this).data('request-id');
+        $('#requestDetailModal').modal('show');
+        $('#request-detail-content').html('<div class="text-center"><i class="fa fa-spinner fa-spin fa-3x"></i><p>Loading...</p></div>');
+        
+        $.get("{{ route('marketing.sample-requests.show', ':id') }}".replace(':id', requestId))
+            .done(function(response) {
+                $('#request-detail-content').html($(response).find('.panel-body').html());
+            })
+            .fail(function() {
+                $('#request-detail-content').html('<div class="alert alert-danger">Gagal memuat data</div>');
+            });
+    });
 });
 </script>
 @endpush

@@ -47,32 +47,140 @@
                             <!-- Formula Info Display -->
                             <div id="formula-info" class="row" style="display: none;">
                                 <div class="col-md-12">
-                                    <div class="well">
-                                        <h5><strong>Informasi Formulasi:</strong></h5>
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <table class="table table-borderless">
-                                                    <tr>
-                                                        <th width="40%">No. Formulasi:</th>
-                                                        <td id="info-formula-no">-</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th>Nama Produk:</th>
-                                                        <td id="info-product-name">-</td>
-                                                    </tr>
-                                                </table>
+                                    <div class="panel-group" id="accordion">
+                                        <div class="panel panel-default">
+                                            <div class="panel-heading">
+                                                <h4 class="panel-title">
+                                                    <a data-toggle="collapse" data-parent="#accordion" href="#collapseBasic">
+                                                        <i class="fa fa-info-circle"></i> Informasi Dasar
+                                                        <i class="fa fa-angle-down pull-right"></i>
+                                                    </a>
+                                                </h4>
                                             </div>
-                                            <div class="col-md-6">
-                                                <table class="table table-borderless">
-                                                    <tr>
-                                                        <th width="40%">Customer:</th>
-                                                        <td id="info-customer">-</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th>No Percobaan:</th>
-                                                        <td id="info-trial-no">-</td>
-                                                    </tr>
-                                                </table>
+                                            <div id="collapseBasic" class="panel-collapse collapse in">
+                                                <div class="panel-body">
+                                                    <div class="row">
+                                                        <div class="col-md-6">
+                                                            <table class="table table-borderless">
+                                                                <tr>
+                                                                    <th width="40%">No. Formulasi:</th>
+                                                                    <td id="info-formula-no">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Nama Produk:</th>
+                                                                    <td id="info-product-name">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Customer:</th>
+                                                                    <td id="info-customer">-</td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <table class="table table-borderless">
+                                                                <tr>
+                                                                    <th width="40%">No Percobaan:</th>
+                                                                    <td id="info-trial-no">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Netto:</th>
+                                                                    <td id="info-netto">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Total %:</th>
+                                                                    <td id="info-total-percentage">-</td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="panel panel-default">
+                                            <div class="panel-heading">
+                                                <h4 class="panel-title">
+                                                    <a data-toggle="collapse" data-parent="#accordion" href="#collapseSpec" class="collapsed">
+                                                        <i class="fa fa-flask"></i> Spesifikasi
+                                                        <i class="fa fa-angle-down pull-right"></i>
+                                                    </a>
+                                                </h4>
+                                            </div>
+                                            <div id="collapseSpec" class="panel-collapse collapse">
+                                                <div class="panel-body">
+                                                    <div class="row">
+                                                        <div class="col-md-6">
+                                                            <table class="table table-borderless">
+                                                                <tr>
+                                                                    <th width="40%">Bentuk:</th>
+                                                                    <td id="spec-form">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Warna:</th>
+                                                                    <td id="spec-color">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Aroma:</th>
+                                                                    <td id="spec-odor">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Kemasan:</th>
+                                                                    <td id="spec-packaging">-</td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <table class="table table-borderless">
+                                                                <tr>
+                                                                    <th width="40%">Viskositas:</th>
+                                                                    <td id="spec-viscosity">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>pH:</th>
+                                                                    <td id="spec-ph">-</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th>Homogenitas:</th>
+                                                                    <td id="spec-homogeneity">-</td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="panel panel-default">
+                                            <div class="panel-heading">
+                                                <h4 class="panel-title">
+                                                    <a data-toggle="collapse" data-parent="#accordion" href="#collapseIngredients" class="collapsed">
+                                                        <i class="fa fa-list"></i> Daftar Bahan Baku
+                                                        <i class="fa fa-angle-down pull-right"></i>
+                                                    </a>
+                                                </h4>
+                                            </div>
+                                            <div id="collapseIngredients" class="panel-collapse collapse">
+                                                <div class="panel-body">
+                                                    <div class="table-responsive">
+                                                        <table class="table table-bordered table-sm">
+                                                            <thead class="bg-primary" style="background-color: #337ab7; color: white;">
+                                                                <tr>
+                                                                    <th width="5%">No</th>
+                                                                    <th width="8%">Fase</th>
+                                                                    <th width="35%">Bahan Baku</th>
+                                                                    <th width="10%">%</th>
+                                                                    <th width="22%">Fungsi</th>
+                                                                    <th width="20%">Supplier</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody id="ingredients-tbody">
+                                                                <tr>
+                                                                    <td colspan="6" class="text-center text-muted">Tidak ada data</td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -168,6 +276,25 @@
         color: white;
         font-weight: bold;
     }
+    .table-borderless td, .table-borderless th {
+        border: none !important;
+        padding: 5px 8px !important;
+    }
+    .panel-title a {
+        display: block;
+        text-decoration: none;
+        color: #333;
+    }
+    .panel-title a:hover {
+        text-decoration: none;
+        color: #337ab7;
+    }
+    .panel-title a .fa-angle-down {
+        transition: transform 0.3s;
+    }
+    .panel-title a.collapsed .fa-angle-down {
+        transform: rotate(-90deg);
+    }
 </style>
 @endpush
 
@@ -183,14 +310,48 @@ $(document).ready(function() {
     $('#formula_id').on('change', function() {
         const val = $(this).val();
         if (val) {
-            const opt = $(this).find('option:selected');
-            $('#info-formula-no').text(opt.data('formula-no'));
-            $('#info-product-name').text(opt.data('product-name'));
-            $('#info-customer').text(opt.data('customer') || '-');
-            $('#info-trial-no').text(opt.data('trial-no'));
-            
-            $('#formula-info').show();
-            $('#procedure-section').show();
+            $.get("{{ route('procedures.formula-info', ':id') }}".replace(':id', val))
+                .done(function(data) {
+                    $('#info-formula-no').text(data.formula_no);
+                    $('#info-product-name').text(data.product_name);
+                    $('#info-customer').text(data.customer_name);
+                    $('#info-trial-no').text(data.trial_no);
+                    $('#info-netto').text(data.netto);
+                    $('#info-total-percentage').text(data.total_percentage + '%');
+                    
+                    $('#spec-form').text(data.specification.form);
+                    $('#spec-color').text(data.specification.color);
+                    $('#spec-odor').text(data.specification.odor);
+                    $('#spec-viscosity').text(data.specification.viscosity);
+                    $('#spec-ph').text(data.specification.ph);
+                    $('#spec-homogeneity').text(data.specification.homogeneity);
+                    $('#spec-packaging').text(data.specification.packaging);
+                    
+                    const tbody = $('#ingredients-tbody');
+                    tbody.empty();
+                    if (data.ingredients && data.ingredients.length > 0) {
+                        data.ingredients.forEach(function(ing) {
+                            tbody.append(`
+                                <tr>
+                                    <td class="text-center">${ing.no}</td>
+                                    <td class="text-center"><span class="badge badge-info">${ing.phase}</span></td>
+                                    <td><small>${ing.name}</small></td>
+                                    <td class="text-right">${ing.percentage}%</td>
+                                    <td><small>${ing.function}</small></td>
+                                    <td><small>${ing.supplier}</small></td>
+                                </tr>
+                            `);
+                        });
+                    } else {
+                        tbody.append('<tr><td colspan="6" class="text-center text-muted">Tidak ada data</td></tr>');
+                    }
+                    
+                    $('#formula-info').show();
+                    $('#procedure-section').show();
+                })
+                .fail(function() {
+                    Swal.fire('Error', 'Gagal mengambil data formulasi', 'error');
+                });
         } else {
             $('#formula-info').hide();
             $('#procedure-section').hide();

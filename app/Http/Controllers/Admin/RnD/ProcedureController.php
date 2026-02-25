@@ -81,8 +81,7 @@ class ProcedureController extends Controller
     {
         abort_unless(auth()->user()->can('create procedures'), 403);
         
-        // Get formulas that don't have procedures yet or can have more procedures
-        $formulas = Formula::with('customer')->get();
+        $formulas = Formula::with(['customer', 'specification', 'details.ingredientMaster', 'details.function'])->get();
         
         $page = 'Buat Prosedur Pembuatan';
         return view('pages.admin.rnd.procedure.create', compact('page', 'formulas'));
@@ -209,13 +208,47 @@ class ProcedureController extends Controller
 
     public function getFormulaInfo($id)
     {
-        $formula = Formula::with('customer')->findOrFail($id);
+        $formula = Formula::with([
+            'customer', 
+            'specification.packagingType',
+            'details.ingredientMaster', 
+            'details.function',
+            'details.supplier'
+        ])->findOrFail($id);
+        
+        $spec = $formula->specification;
+        $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
+        $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
+        
+        $ingredients = $formula->details->map(function($detail, $index) {
+            return [
+                'no' => $index + 1,
+                'phase' => $detail->phase ?? '-',
+                'name' => $detail->ingredientMaster ? $detail->ingredientMaster->name : '-',
+                'percentage' => rtrim(rtrim(number_format($detail->percentage, 3), '0'), '.'),
+                'function' => $detail->function ? $detail->function->function_name : '-',
+                'supplier' => $detail->supplier ? $detail->supplier->full_name : '-'
+            ];
+        });
+        
         return response()->json([
             'formula_no' => $formula->formula_no,
             'product_name' => $formula->product_name,
-            'customer_name' => $formula->customer ? $formula->customer->nama_customer : null,
+            'customer_name' => $formula->customer ? $formula->customer->full_name : '-',
             'trial_no' => $formula->trial_no,
-            'status' => $formula->status_label
+            'status' => $formula->status_label,
+            'netto' => rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit,
+            'total_percentage' => rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.'),
+            'specification' => [
+                'form' => $spec->form ?? '-',
+                'color' => $spec->color ?? '-',
+                'odor' => $spec->odor ?? '-',
+                'viscosity' => $viscosity,
+                'ph' => $ph,
+                'homogeneity' => $spec->homogeneity ?? '-',
+                'packaging' => $spec && $spec->packagingType ? $spec->packagingType->package_name : '-'
+            ],
+            'ingredients' => $ingredients
         ]);
     }
 }

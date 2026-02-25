@@ -237,6 +237,22 @@
 .dataTables_wrapper {
     padding-bottom: 80px;
 }
+.feedback-notes-wrapper {
+    max-width: 100%;
+}
+.feedback-notes-short,
+.feedback-notes-full {
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+.toggle-notes {
+    color: #337ab7;
+    cursor: pointer;
+    text-decoration: underline;
+}
+.toggle-notes:hover {
+    color: #23527c;
+}
 </style>
 @endpush
 
@@ -298,6 +314,23 @@ $(document).ready(function() {
                     }
                 }
             });
+        }
+    });
+
+    $(document).on('click', '.toggle-notes', function(e) {
+        e.preventDefault();
+        var wrapper = $(this).closest('.feedback-notes-wrapper');
+        var shortText = wrapper.find('.feedback-notes-short');
+        var fullText = wrapper.find('.feedback-notes-full');
+        
+        if (fullText.is(':visible')) {
+            fullText.hide();
+            shortText.show();
+            $(this).text('Lihat Selengkapnya');
+        } else {
+            shortText.hide();
+            fullText.show();
+            $(this).text('Sembunyikan');
         }
     });
 

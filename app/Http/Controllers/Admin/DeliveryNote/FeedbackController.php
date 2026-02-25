@@ -96,7 +96,15 @@ class FeedbackController extends Controller
                         $html .= '<br><small class="text-muted">oleh: ' . $row->feedbackBy->name . '</small>';
                     }
                     if ($row->feedback_notes) {
-                        $html .= '<br><small class="text-muted" style="font-style: italic;">"' . htmlspecialchars($row->feedback_notes) . '"</small>';
+                        $truncated = Str::limit($row->feedback_notes, 50, '...');
+                        $fullText = htmlspecialchars($row->feedback_notes);
+                        $html .= '<br><div class="feedback-notes-wrapper">';
+                        $html .= '<small class="text-muted feedback-notes-short" style="font-style: italic; display: block; word-wrap: break-word; white-space: normal;">"' . htmlspecialchars($truncated) . '"</small>';
+                        $html .= '<small class="text-muted feedback-notes-full" style="font-style: italic; display: none; word-wrap: break-word; white-space: normal;">"' . $fullText . '"</small>';
+                        if (strlen($row->feedback_notes) > 50) {
+                            $html .= '<a href="javascript:void(0)" class="toggle-notes" style="font-size: 11px;">Lihat Selengkapnya</a>';
+                        }
+                        $html .= '</div>';
                     }
                     return $html;
                 })
