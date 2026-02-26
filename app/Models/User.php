@@ -42,6 +42,28 @@ class User extends Authenticatable
         return $this->belongsTo(Employee::class);
     }
 
+    public function companies()
+    {
+        return $this->belongsToMany(Company::class, 'access_company')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
+    public function primaryCompany()
+    {
+        return $this->belongsToMany(Company::class, 'access_company')
+            ->wherePivot('is_primary', true)
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
+    public function activeCompanies()
+    {
+        return $this->belongsToMany(Company::class, 'access_company')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
     public function division()
     {
         return $this->hasOneThrough(

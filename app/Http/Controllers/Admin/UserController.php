@@ -30,20 +30,23 @@ class UserController extends Controller
                     return '<span class="text-muted">—</span>';
                 })
                 ->addColumn('action', function ($row) {
-                    $actions = '<div class="btn-group">';
+                    $actions = '<div class="btn-group">
+                                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
                     
                     if (auth()->user()->can('edit users')) {
-                        $actions .= '<a href="'.route('users.edit', $row->id).'" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>';
+                        $actions .= '<li><a href="'.route('users.edit', $row->id).'"><i class="fa fa-edit text-warning"></i> Edit User</a></li>';
+                        $actions .= '<li><a href="'.route('users.companies', $row->id).'"><i class="fa fa-building text-info"></i> Akses Company</a></li>';
                     }
                     
                     if (auth()->user()->can('delete users')) {
-                        $actions .= '<form action="'.route('users.destroy', $row->id).'" method="POST" class="delete-form d-inline">
-                                '.csrf_field().method_field('DELETE').'
-                                <button type="submit" class="btn btn-xs btn-danger delete-user"><i class="fa fa-trash"></i></button>
-                        </form>';
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><a href="#" class="delete-user" data-id="'.$row->id.'"><i class="fa fa-trash text-danger"></i> Hapus</a></li>';
                     }
                     
-                    $actions .= '</div>';
+                    $actions .= '</ul></div>';
                     
                     if (!auth()->user()->can('edit users') && !auth()->user()->can('delete users')) {
                         $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
@@ -184,5 +187,53 @@ class UserController extends Controller
             ]);
         }
         return response()->json(['error' => 'Employee not found'], 404);
+    }
+
+    public function manageCompanies(User $user)
+    {
+        if (!auth()->user()->can('edit users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin');
+        }
+
+        $companies = \App\Models\Company::all();
+        $userCompanies = $user->companies()->get();
+        $primaryCompany = $user->companies()->wherePivot('is_primary', true)->first();
+        
+        $employeeCompanyId = null;
+        if ($user->employee && $user->employee->company_id) {
+            $employeeCompanyId = $user->employee->company_id;
+            
+            if ($userCompanies->isEmpty() && $employeeCompanyId) {
+                $user->companies()->attach($employeeCompanyId, ['is_primary' => true]);
+                $userCompanies = $user->companies()->get();
+                $primaryCompany = $user->companies()->wherePivot('is_primary', true)->first();
+            }
+        }
+        
+        $page = 'Akses Company - ' . $user->name;
+        return view('pages.admin.master_data.users.companies', compact('user', 'companies', 'userCompanies', 'primaryCompany', 'employeeCompanyId', 'page'));
+    }
+
+    public function updateCompanies(Request $request, User $user)
+    {
+        if (!auth()->user()->can('edit users')) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak memiliki izin');
+        }
+
+        $request->validate([
+            'companies' => 'required|array|min:1',
+            'companies.*' => 'exists:m_company,id',
+            'primary_company' => 'required|in:' . implode(',', $request->companies ?? [])
+        ]);
+
+        $user->companies()->detach();
+
+        foreach ($request->companies as $companyId) {
+            $user->companies()->attach($companyId, [
+                'is_primary' => $companyId == $request->primary_company
+            ]);
+        }
+
+        return redirect()->route('users.companies', $user->id)->with('success', 'Company berhasil diupdate');
     }
 }

@@ -177,11 +177,23 @@ class SampleRequest extends Model
         return PackagingType::whereIn('id', $ids)->pluck('package_name')->toArray();
     }
 
-    public static function generateRequestNumber()
+    public static function generateRequestNumber($companyCode = null)
     {
         $user = auth()->user();
-        $companyCode = $user->company_code ?? 'LRY';
-        $year = date('y'); // 2 digit year
+        
+        if ($companyCode === null) {
+            $companyCode = $user->company_code ?? 'LRY';
+        } else {
+            if (!$user->company_code || $user->company_code !== $companyCode) {
+                $hasAccess = $user->companies()->where('m_company.code', $companyCode)->exists();
+                
+                if (!$hasAccess) {
+                    $companyCode = $user->company_code ?? 'LRY';
+                }
+            }
+        }
+        
+        $year = date('y');
         
         $lastRequest = self::where('no_request', 'like', "{$companyCode}{$year}-S%")
             ->orderBy('no_request', 'desc')

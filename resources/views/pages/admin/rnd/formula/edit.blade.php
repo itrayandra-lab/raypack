@@ -30,7 +30,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Customer <span class="text-danger">*</span></label>
-                            <select name="customer_id" class="form-control select2" data-field="customer_id" required {{ $formula->sample_request_id ? 'disabled' : '' }}>
+                            <select name="customer_id" class="form-control select2" data-field="customer_id" required>
                                 <option value="">Pilih Customer</option>
                                 @foreach($customers as $customer)
                                     <option value="{{ $customer->id }}" {{ $formula->customer_id == $customer->id ? 'selected' : '' }}>
@@ -43,7 +43,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>No Percobaan <span class="text-danger">*</span></label>
-                            <input type="text" name="trial_no" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="trial_no" value="{{ $formula->trial_no }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
+                            <input type="text" name="trial_no" class="form-control auto-save" data-field="trial_no" value="{{ $formula->trial_no }}" required>
                         </div>
                     </div>
                 </div>
@@ -52,13 +52,13 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Nama Produk <span class="text-danger">*</span></label>
-                            <input type="text" name="product_name" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="product_name" value="{{ $formula->product_name }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
+                            <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Tanggal <span class="text-danger">*</span></label>
-                            <input type="date" name="trial_date" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
+                            <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
                         </div>
                     </div>
                 </div>
@@ -96,13 +96,13 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Netto <span class="text-danger">*</span></label>
-                            <input type="text" name="netto" class="form-control {{ $formula->sample_request_id ? '' : 'auto-save' }}" data-field="netto" value="{{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }}" required {{ $formula->sample_request_id ? 'readonly' : '' }}>
+                            <input type="text" name="netto" class="form-control auto-save" data-field="netto" value="{{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }}" required>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Satuan <span class="text-danger">*</span></label>
-                            <select name="unit" class="form-control select2" data-field="unit" required {{ $formula->sample_request_id ? 'disabled' : '' }}>
+                            <select name="unit" class="form-control select2" data-field="unit" required>
                                 <option value="">Pilih Satuan</option>
                                 @foreach($uoms as $uom)
                                     <option value="{{ $uom->symbol }}" {{ $formula->unit == $uom->symbol ? 'selected' : '' }}>

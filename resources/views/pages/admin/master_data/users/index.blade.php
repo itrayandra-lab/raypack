@@ -104,7 +104,7 @@ $(document).ready(function() {
     @can('delete users')
     $(document).on('click', '.delete-user', function(e) {
         e.preventDefault();
-        const form = $(this).closest('form');
+        const userId = $(this).data('id');
         
         Swal.fire({
             title: 'Yakin ingin menghapus?',
@@ -117,7 +117,20 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
-                form.submit();
+                $.ajax({
+                    url: "{{ route('users.destroy', ':id') }}".replace(':id', userId),
+                    type: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        Swal.fire('Terhapus!', 'User berhasil dihapus.', 'success');
+                        table.ajax.reload();
+                    },
+                    error: function(xhr) {
+                        Swal.fire('Error!', 'Gagal menghapus user.', 'error');
+                    }
+                });
             }
         });
     });

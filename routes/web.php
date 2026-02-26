@@ -104,6 +104,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::put('/{id}', 'update')->name('users.update')->middleware('permission:edit users');
             Route::delete('/{user}', 'destroy')->name('users.destroy')->middleware('permission:delete users');
             Route::get('/employee/{id}', 'getEmployeeData')->name('users.employee.data');
+            Route::get('/{user}/companies', 'manageCompanies')->name('users.companies')->middleware('permission:edit users');
+            Route::post('/{user}/companies', 'updateCompanies')->name('users.companies.update')->middleware('permission:edit users');
             Route::get('profil', 'profil')->name('users.profil');
             Route::put('profil/update', 'profilUpdate')->name('users.profilUpdate');
         }

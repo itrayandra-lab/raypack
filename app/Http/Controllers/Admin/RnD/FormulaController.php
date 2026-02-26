@@ -62,10 +62,21 @@ class FormulaController extends Controller
                 $query->where('status', $request->status_filter);
             }
 
-            $formulas = $query->get();
-
-            return DataTables::of($formulas)
+            return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->has('search') && $request->search['value'] != '') {
+                        $searchValue = $request->search['value'];
+                        
+                        $query->where(function($q) use ($searchValue) {
+                            $q->where('formula_no', 'like', "%{$searchValue}%")
+                              ->orWhere('product_name', 'like', "%{$searchValue}%")
+                              ->orWhereHas('customer', function($customerQuery) use ($searchValue) {
+                                  $customerQuery->where('nama_customer', 'like', "%{$searchValue}%");
+                              });
+                        });
+                    }
+                })
                 ->addColumn('formula_no_link', function ($row) {
                 return '<a href="' . route('formulas.show', $row->id) . '" class="text-primary"><strong>' . $row->formula_no . '</strong></a>';
             })

@@ -226,7 +226,6 @@ class SampleRequestController extends Controller
 
         $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file']);
         
-        // Apply proper case formatting (ucwords)
         if (!empty($data['product_name'])) {
             $data['product_name'] = ucwords(strtolower($data['product_name']));
         }
@@ -240,7 +239,6 @@ class SampleRequestController extends Controller
             $data['active_ingredients'] = ucwords(strtolower($data['active_ingredients']));
         }
         
-        // Apply capitalize (ucfirst) formatting
         if (!empty($data['product_application'])) {
             $data['product_application'] = ucfirst(strtolower($data['product_application']));
         }
@@ -261,7 +259,6 @@ class SampleRequestController extends Controller
         $data['created_by'] = $user->id;
         $data['status'] = 'new';
 
-        // Handle color reference file upload using FileHelper
         if ($request->hasFile('color_reference_file')) {
             $file = $request->file('color_reference_file');
             $folder = 'sample_requests/color_references';

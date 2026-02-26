@@ -43,4 +43,18 @@ class Company extends Model
     {
         return $this->email ?? '-';
     }
+
+    public function users()
+    {
+        return $this->belongsToMany(User::class, 'access_company')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
+    public function activeUsers()
+    {
+        return $this->belongsToMany(User::class, 'access_company')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
 }

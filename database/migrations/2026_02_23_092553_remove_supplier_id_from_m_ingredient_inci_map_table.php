@@ -12,10 +12,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
-            if (Schema::hasColumn('m_ingredient_inci_map', 'supplier_id')) {
-                $table->dropForeign(['supplier_id']);
-                $table->dropColumn('supplier_id');
-            }
+            $table->dropUnique('ingredient_supplier_inci_unique');
+        });
+        
+        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+            $table->dropForeign(['supplier_id']);
+            $table->dropColumn('supplier_id');
+        });
+        
+        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+            $table->unique(['ingredient_master_id', 'inci_name'], 'ingredient_inci_unique');
         });
     }
 
@@ -25,7 +31,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
-            $table->unsignedBigInteger('supplier_id')->nullable()->after('ingredient_master_id');
+            $table->dropUnique('ingredient_inci_unique');
+        });
+        
+        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+            $table->foreignId('supplier_id')->after('ingredient_master_id')->constrained('m_supplier')->onDelete('cascade');
+        });
+        
+        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+            $table->unique(['ingredient_master_id', 'supplier_id', 'inci_name'], 'ingredient_supplier_inci_unique');
         });
     }
 };
