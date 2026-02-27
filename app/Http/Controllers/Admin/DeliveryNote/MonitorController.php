@@ -18,10 +18,14 @@ class MonitorController extends Controller
             abort(403);
         }
 
+        $user = auth()->user();
+
         if ($request->ajax()) {
-            $deliveries = SampleDelivery::with(['customer', 'sender.division', 'items'])
+            $deliveries = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest'])
                 ->select('t_sample_delivery.*')
                 ->orderBy('created_at', 'desc');
+            
+            $deliveries = $this->applyCompanyFilter($deliveries, $user);
             
             if ($request->has('status') && $request->status !== 'semua') {
                 $deliveries->where('status_delivery', $request->status);
@@ -115,13 +119,18 @@ class MonitorController extends Controller
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
+        $user = auth()->user();
+        
+        $baseQuery = SampleDelivery::query();
+        $baseQuery = $this->applyCompanyFilter($baseQuery, $user);
+
         $counts = [
-            'semua' => SampleDelivery::count(),
-            'draft' => SampleDelivery::where('status_delivery', 'draft')->count(),
-            'sent' => SampleDelivery::where('status_delivery', 'sent')->count(),
-            'received' => SampleDelivery::where('status_delivery', 'received')->count(),
-            'revision' => SampleDelivery::where('status_delivery', 'revision')->count(),
-            'cancelled' => SampleDelivery::where('status_delivery', 'cancelled')->count(),
+            'semua' => (clone $baseQuery)->count(),
+            'draft' => (clone $baseQuery)->where('status_delivery', 'draft')->count(),
+            'sent' => (clone $baseQuery)->where('status_delivery', 'sent')->count(),
+            'received' => (clone $baseQuery)->where('status_delivery', 'received')->count(),
+            'revision' => (clone $baseQuery)->where('status_delivery', 'revision')->count(),
+            'cancelled' => (clone $baseQuery)->where('status_delivery', 'cancelled')->count(),
         ];
 
         return response()->json($counts);
@@ -137,5 +146,63 @@ class MonitorController extends Controller
         
         $page = 'Detail Monitor Surat Jalan - ' . $delivery->sj_no;
         return view('pages.admin.delivery_note.monitor.show', compact('page', 'delivery'));
+    }
+    
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = auth()->user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        $q->whereHas('items.formula.sampleRequest', function($srQuery) use ($companyCodes) {
+                            $srQuery->where(function($codeQuery) use ($companyCodes) {
+                                foreach ($companyCodes as $code) {
+                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                                }
+                            });
+                        });
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereHas('items.formula.sampleRequest', function($srQuery) {
+                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                            });
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->whereHas('items.formula.sampleRequest', function($srQuery) use ($company) {
+                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    });
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereHas('items.formula.sampleRequest', function($srQuery) {
+                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        });
+                    }
+                });
+            }
+        }
+        
+        return $query;
     }
 }

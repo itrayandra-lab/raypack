@@ -23,9 +23,13 @@ class SampleRequestController extends Controller
     {
         abort_unless(Auth::user()->can('view rnd sample requests'), 403);
         
+        $user = Auth::user();
+        
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator.employee.division'])
-                ->orderBy('updated_at', 'asc');
+                ->orderBy('created_at', 'desc');
+            
+            $query = $this->applyCompanyFilter($query, $user);
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 if ($request->status_filter === 'new') {
@@ -141,20 +145,23 @@ class SampleRequestController extends Controller
                 ->make(true);
         }
 
-        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
+        $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
+        $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+        
+        $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $rndNewCount = SampleRequest::where('status', 'new')
+        $rndNewCountQuery = SampleRequest::where('status', 'new')
             ->whereHas('creator.employee.division', function($divQuery) {
                 $divQuery->whereIn('code_div', ['RND', 'R&D']);
-            })
-            ->count();
+            });
+        $rndNewCountQuery = $this->applyCompanyFilter($rndNewCountQuery, $user);
+        $rndNewCount = $rndNewCountQuery->count();
 
         $statusCounts['new'] = $rndNewCount;
 
-        $totalCount = SampleRequest::where(function($q) {
+        $totalCountQuery = SampleRequest::where(function($q) {
             $q->where('status', '!=', 'new')
               ->orWhere(function($newQuery) {
                   $newQuery->where('status', 'new')
@@ -162,7 +169,9 @@ class SampleRequestController extends Controller
                                $divQuery->whereIn('code_div', ['RND', 'R&D']);
                            });
               });
-        })->count();
+        });
+        $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+        $totalCount = $totalCountQuery->count();
 
         $stats = [
             'pending_count' => $statusCounts['pending'] ?? 0,
@@ -231,7 +240,7 @@ class SampleRequestController extends Controller
         ]);
 
         $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids']);
-        $data['no_request'] = SampleRequest::generateRequestNumber();
+        $data['no_request'] = $this->generateRndRequestNumber();
         $data['created_by'] = $user->id;
 
         if ($request->has('primary_pkg_ids') && is_array($request->primary_pkg_ids)) {
@@ -483,5 +492,73 @@ class SampleRequestController extends Controller
                 ];
             })
         ]);
+    }
+    
+    private function generateRndRequestNumber()
+    {
+        $year = date('y');
+        $companyCode = 'RND';
+        
+        $lastRequest = SampleRequest::whereRaw('LEFT(no_request, 3) = ?', [$companyCode])
+            ->whereRaw('SUBSTRING(no_request, 4, 2) = ?', [$year])
+            ->orderByRaw('CAST(SUBSTRING(no_request, 8, 4) AS UNSIGNED) DESC')
+            ->first();
+        
+        if ($lastRequest) {
+            $lastNumber = (int) substr($lastRequest->no_request, 7, 4);
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+        
+        return sprintf('%s%s-S%04d', $companyCode, $year, $newNumber);
+    }
+    
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        foreach ($companyCodes as $code) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                        }
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                    }
+                });
+            }
+        }
+        
+        return $query;
     }
 }

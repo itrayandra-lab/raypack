@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\Formula;
 use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
@@ -279,27 +280,45 @@ class FeedbackController extends Controller
             $user = Auth::user();
         }
 
-        if ($user && $user->hasRole('MARKETING')) {
-            $userCompanyCode = $user->company_code;
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
 
-            Log::debug('DEBUG FILTER: Memulai filter untuk user', [
-                'user_id' => $user->id,
-                'company_code_user' => $userCompanyCode,
-            ]);
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
 
-            if ($userCompanyCode) {
-                $company = \App\Models\Company::where('code', $userCompanyCode)->first();
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
                 
-                if ($company) {
-                    $query->whereHas('formula', function($q) use ($company) {
-                        $q->where('sales_id', $company->id);
+                if (!empty($userCompanyIds)) {
+                    $query->where(function($q) use ($userCompanyIds, $isMarketing) {
+                        $q->whereHas('formula', function($fQuery) use ($userCompanyIds) {
+                            $fQuery->whereIn('sales_id', $userCompanyIds);
+                        });
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereHas('formula.sampleRequest', function($srQuery) {
+                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                            });
+                        }
                     });
-                } else {
-                    Log::error('DEBUG FILTER: Company dengan code ' . $userCompanyCode . ' tidak ditemukan!');
                 }
-            } else {
-                Log::error('DEBUG FILTER: User Marketing tidak punya company_code!');
             }
+        } elseif ($activeCompanyId) {
+            $query->where(function($q) use ($activeCompanyId, $isMarketing) {
+                $q->whereHas('formula', function($fQuery) use ($activeCompanyId) {
+                    $fQuery->where('sales_id', $activeCompanyId);
+                });
+                
+                if (!$isMarketing) {
+                    $q->orWhereHas('formula.sampleRequest', function($srQuery) {
+                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                    });
+                }
+            });
         }
         
         return $query;

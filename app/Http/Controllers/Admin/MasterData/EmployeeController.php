@@ -22,7 +22,17 @@ class EmployeeController extends Controller
     {
         if ($request->ajax()) {
             if ($request->has('search') && !$request->has('columns')) {
+                $user = auth()->user();
                 $query = Employee::with(['division', 'company']);
+                
+                $activeCompanyId = session('active_company_id');
+                if (!$activeCompanyId) {
+                    $activeCompanyId = $user->getActiveCompanyId();
+                }
+
+                if ($activeCompanyId && $activeCompanyId !== 'all') {
+                    $query->where('company_id', $activeCompanyId);
+                }
                 
                 if ($request->search) {
                     $search = $request->search;
@@ -40,8 +50,18 @@ class EmployeeController extends Controller
                 return response()->json(['data' => $employees]);
             }
             
+            $user = auth()->user();
             $employees = Employee::with(['division', 'company'])
                 ->select('m_employee.*');
+            
+            $activeCompanyId = session('active_company_id');
+            if (!$activeCompanyId) {
+                $activeCompanyId = $user->getActiveCompanyId();
+            }
+
+            if ($activeCompanyId && $activeCompanyId !== 'all') {
+                $employees->where('company_id', $activeCompanyId);
+            }
             
             return DataTables::of($employees)
                 ->addIndexColumn()
