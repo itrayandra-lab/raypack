@@ -23,6 +23,7 @@ class PurchaseOrderItem extends Model
         'currency_rate',
         'notes',
         'status_notif',
+        'status_verif',
         'na_number'
     ];
 
@@ -54,5 +55,10 @@ class PurchaseOrderItem extends Model
     public function statusNotifAttribute()
     {
         return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_notif', 'code');
+    }
+
+    public function statusVerifAttribute()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_verif', 'code');
     }
 }

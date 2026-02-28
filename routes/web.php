@@ -526,6 +526,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'show'])->name('formulation-inciname.show');
         });
 
+        # Formulation Verification (RnD)
+        Route::middleware('permission:view formulation verification')->group(function () {
+            Route::get('formulation-verification', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'index'])->name('formulation-verification.index');
+            Route::get('formulation-verification/{id}', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'show'])->name('formulation-verification.show');
+        });
+        Route::middleware('permission:update formulation verification')->group(function () {
+            Route::post('formulation-verification/update-status', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateStatus'])->name('formulation-verification.update-status');
+            Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateDetail'])->name('formulation-verification.update-detail');
+        });
+
         # Currency Converter
         Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
         Route::get('converters', [ConverterController::class , 'index'])->name('converters.index')->middleware('permission:view converters');

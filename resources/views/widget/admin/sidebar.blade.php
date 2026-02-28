@@ -165,7 +165,7 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures'))
+                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures') || auth()->user()->can('view formulation verification'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
@@ -205,6 +205,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Prosedur Pembuatan') }}" href="{{ route('procedures.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Prosedur Pembuatan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view formulation verification')
+                        <li>
+                            <a class="{{ isActive($page, 'Verifikasi Formulasi') }}" href="{{ route('formulation-verification.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Verifikasi Formulasi
                             </a>
                         </li>
                         @endcan

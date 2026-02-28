@@ -67,12 +67,22 @@ class PurchaseOrderController extends Controller
                 });
             }
 
-            if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
-                $data->where('po_source', $companyId);
+            $activeCompanyId = session('active_company_id');
+            if (!$activeCompanyId) {
+                $activeCompanyId = $user->getActiveCompanyId();
             }
-
-            if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC']) && $request->get('company_filter')) {
-                $data->where('po_source', $request->get('company_filter'));
+            
+            $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+            
+            if ($activeCompanyId === 'all') {
+                if (!$isExcludedRole) {
+                    $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                    if (!empty($userCompanies)) {
+                        $data->whereIn('po_source', $userCompanies);
+                    }
+                }
+            } elseif ($activeCompanyId) {
+                $data->where('po_source', $activeCompanyId);
             }
 
             if ($filter = $request->get('filter')) {
@@ -206,7 +216,6 @@ class PurchaseOrderController extends Controller
 
         $baseQuery = PurchaseOrder::where('po_type_id', $type->id);
         
-        // Filter untuk PPIC: hanya tampilkan pending, confirmed, proses, kirim, finish (tanpa draft, request, cancel)
         if ($isPPIC) {
             $baseQuery->where(function($q) {
                 $q->whereHas('statusOrder', function ($sq) {
@@ -215,9 +224,22 @@ class PurchaseOrderController extends Controller
             });
         }
         
-        // Filter by company if user doesn't have admin-level permissions
-        if ($companyId && !$user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
-            $baseQuery->where('po_source', $companyId);
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                if (!empty($userCompanies)) {
+                    $baseQuery->whereIn('po_source', $userCompanies);
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $baseQuery->where('po_source', $activeCompanyId);
         }
 
         $counts = [
@@ -246,13 +268,8 @@ class PurchaseOrderController extends Controller
         })->count()
         ];
 
-        $companies = [];
-        if ($user->hasAnyRole(['Super Admin', 'admin', 'Finance', 'PPIC'])) {
-            $companies = \App\Models\Company::orderBy('nama', 'asc')->get();
-        }
-
         $page = 'Purchase Order ' . $type->name;
-        return view($this->getViewPath($request) . '.index', compact('page', 'counts', 'companies', 'isPPIC'));
+        return view($this->getViewPath($request) . '.index', compact('page', 'counts', 'isPPIC'));
     }
 
     public function generateNumber(Request $request)
@@ -268,7 +285,6 @@ class PurchaseOrderController extends Controller
         $monthRoman = $this->getRomanMonth($date->month);
         $year = $date->year;
 
-        // Sequence: Filtered by Category and Month
         $lastPo = PurchaseOrder::whereYear('po_date', $year)
             ->whereMonth('po_date', $date->month)
             ->when($categoryId, function ($q) use ($categoryId) {
@@ -327,7 +343,6 @@ class PurchaseOrderController extends Controller
         $uoms = Uom::all();
         $formulas = Formula::all();
 
-        // Category: Use SLS_CATEGORY for Internal, PO_CATEGORY for External
         $categoryGroupCode = $request->routeIs('purchase-orders.internal.*') ? 'SLS_CATEGORY' : 'PO_CATEGORY';
         $categories = Attribute::whereHas('group', function ($q) use ($categoryGroupCode) {
             $q->where('code', $categoryGroupCode);

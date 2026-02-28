@@ -122,7 +122,6 @@
     </div>
 </div>
 @endcannot
-@endsection
 
 <!-- Modal Feedback -->
 <div class="modal fade" id="feedbackModal" tabindex="-1" role="dialog">
@@ -160,6 +159,7 @@
         </div>
     </div>
 </div>
+@endsection
 
 @push('styles')
 <style>
