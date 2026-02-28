@@ -87,6 +87,10 @@ Route::group(['prefix' => 'portal', 'controller' => LoginController::class], fun
 Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     Route::get('home', [HomeController::class , 'index'])->name('admin.dashboard')->middleware('permission:view dashboard');
+    
+    Route::get('test-topbar', function () {
+        return view('test_topbar');
+    });
 
     # Image Handler
     Route::group(['prefix' => 'image', 'controller' => UploadImageEditor::class], function () {
@@ -106,6 +110,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/employee/{id}', 'getEmployeeData')->name('users.employee.data');
             Route::get('/{user}/companies', 'manageCompanies')->name('users.companies')->middleware('permission:edit users');
             Route::post('/{user}/companies', 'updateCompanies')->name('users.companies.update')->middleware('permission:edit users');
+            Route::post('/switch-company', 'switchCompany')->name('users.switch.company');
             Route::get('profil', 'profil')->name('users.profil');
             Route::put('profil/update', 'profilUpdate')->name('users.profilUpdate');
         }
@@ -271,6 +276,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('formulas/{formula}', [FormulaController::class , 'destroy'])->name('formulas.destroy');
         Route::get('formulas-from-request/{id}', [FormulaController::class , 'createFromRequest'])->name('formulas.create-from-request')->middleware('permission:create formulasi request');
         Route::get('formulas/{id}/create-trial', [FormulaController::class , 'createTrial'])->name('formulas.create-trial')->middleware('permission:create trial');
+        Route::get('formulas/sample-request/{id}/detail', [FormulaController::class , 'getSampleRequestDetail'])->name('formulas.sample-request.detail');
 
         # Formula Details management
         Route::post('formula-details', [FormulaDetailController::class , 'store'])->name('formula-details.store');
@@ -518,6 +524,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             
             Route::get('formulation-inciname', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'index'])->name('formulation-inciname.index');
             Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'show'])->name('formulation-inciname.show');
+        });
+
+        # Formulation Verification (RnD)
+        Route::middleware('permission:view formulation verification')->group(function () {
+            Route::get('formulation-verification', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'index'])->name('formulation-verification.index');
+            Route::get('formulation-verification/{id}', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'show'])->name('formulation-verification.show');
+        });
+        Route::middleware('permission:update formulation verification')->group(function () {
+            Route::post('formulation-verification/update-status', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateStatus'])->name('formulation-verification.update-status');
+            Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateDetail'])->name('formulation-verification.update-detail');
         });
 
         # Currency Converter

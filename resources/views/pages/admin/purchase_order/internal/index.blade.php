@@ -4,7 +4,7 @@
 
 @section('content')
 
- <div class="row">
+<div class="row">
     <div class="col-md-12">
         @if(isset($isPPIC) && $isPPIC && isset($counts['confirmed']) && $counts['confirmed'] > 0)
         <div class="alert alert-warning alert-dismissible" role="alert">
@@ -29,7 +29,7 @@
                             <a href="javascript:void(0)" class="status-link status-filter {{ (!isset($isPPIC) || !$isPPIC) ? 'active' : '' }}" data-status="all">
                                 <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">All Purchase Order</span>
+                                    <span class="status-label">All PO</span>
                                     <span class="status-count">{{ $counts['all'] ?? 0 }}</span>
                                 </div>
                             </a>
@@ -48,7 +48,7 @@
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="request">
                                 <span class="status-icon bg-danger"><i class="fa fa-clock-o"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">Request (Edit/Cancel)</span>
+                                    <span class="status-label">Request (E/C)</span>
                                     <span class="status-count">{{ $counts['request'] ?? 0 }}</span>
                                 </div>
                             </a>
@@ -120,18 +120,6 @@
                     </a>
                 </div>
                 @endcan
-                
-                @if(isset($companies) && count($companies) > 0)
-                <div class="form-group" style="margin-bottom: 20px;">
-                    <label for="companyFilter">Filter by Company:</label> <br>
-                    <select id="companyFilter" class="form-control select2" style="width: 300px;">
-                        <option value="">Semua Company</option>
-                        @foreach($companies as $company)
-                            <option value="{{ $company->id }}">{{ $company->nama }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                @endif
 
                 <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
@@ -152,8 +140,6 @@
         </div>
     </div>
 </div>
-
-@endsection
 
 <!-- Request Modal -->
 <div class="modal fade" id="requestModal" tabindex="-1" role="dialog" aria-labelledby="requestModalLabel">
@@ -182,11 +168,20 @@
     </div>
 </div>
 
+@endsection
+
+
 @push('scripts')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <style>
+#requestModal {
+    z-index: 1050 !important;
+}
+#requestModal .modal-backdrop {
+    z-index: 1040 !important;
+}
 .status-nav-wrapper {
     overflow-x: auto;
     padding-bottom: 10px;
@@ -265,19 +260,16 @@
     color: #337ab7;
 }
 </style>
-<script>
+@endpush
+
+@push('scripts')
+    <script>
 $(document).ready(function() {
     @if(isset($isPPIC) && $isPPIC)
     let currentFilter = 'confirmed';
     @else
     let currentFilter = 'all';
     @endif
-    let currentCompany = '';
-
-    $('#companyFilter').select2({
-        placeholder: 'Pilih Company',
-        allowClear: true
-    });
 
     const table = $('#po-table').DataTable({
         processing: true,
@@ -287,9 +279,6 @@ $(document).ready(function() {
             data: function(d) {
                 if(currentFilter !== 'all') {
                     d.filter = currentFilter;
-                }
-                if(currentCompany) {
-                    d.company_filter = currentCompany;
                 }
             }
         },
@@ -317,11 +306,6 @@ $(document).ready(function() {
 
         // Update Filter and Reload Table
         currentFilter = status;
-        table.ajax.reload();
-    });
-
-    $('#companyFilter').on('change', function() {
-        currentCompany = $(this).val();
         table.ajax.reload();
     });
 
@@ -397,4 +381,3 @@ function deleteData(id) {
 }
 </script>
 @endpush
-

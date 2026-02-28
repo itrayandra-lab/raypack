@@ -13,7 +13,6 @@ use App\Models\ProductApprovalSignoff;
 use App\Models\SampleRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProductApprovalController extends Controller
@@ -27,10 +26,14 @@ class ProductApprovalController extends Controller
             abort(403);
         }
 
+        $user = auth()->user();
+
         if ($request->ajax()) {
-            $approvals = ProductApproval::with(['formula', 'manufacture', 'creator'])
+            $approvals = ProductApproval::with(['formula.sampleRequest', 'manufacture', 'creator'])
                 ->select('t_product_approval.*')
                 ->orderBy('created_at', 'desc');
+            
+            $approvals = $this->applyCompanyFilter($approvals, $user);
             
             return DataTables::of($approvals)
                 ->addIndexColumn()
@@ -673,4 +676,63 @@ class ProductApprovalController extends Controller
             'token' => $customerSignoff->verification_code
         ]);
     }
+    
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = auth()->user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        $q->whereHas('formula.sampleRequest', function($srQuery) use ($companyCodes) {
+                            $srQuery->where(function($codeQuery) use ($companyCodes) {
+                                foreach ($companyCodes as $code) {
+                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                                }
+                            });
+                        });
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereHas('formula.sampleRequest', function($srQuery) {
+                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                            });
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->whereHas('formula.sampleRequest', function($srQuery) use ($company) {
+                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    });
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereHas('formula.sampleRequest', function($srQuery) {
+                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        });
+                    }
+                });
+            }
+        }
+        
+        return $query;
+    }
+
 }

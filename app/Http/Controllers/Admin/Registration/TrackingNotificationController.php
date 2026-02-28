@@ -136,9 +136,14 @@ class TrackingNotificationController extends Controller
                     
                     if (empty($row->status_notif)) {
                         $html .= '<span class="badge badge-warning">Belum Diproses</span>';
-                    } elseif ($row->statusNotifAttribute) {
-                        $statusName = $row->statusNotifAttribute->name;
-                        $statusCode = $row->statusNotifAttribute->code;
+                    } else {
+                        $statusName = $row->status_notif;
+                        $statusCode = $row->status_notif;
+                        
+                        if ($row->statusNotifAttribute) {
+                            $statusName = $row->statusNotifAttribute->name;
+                            $statusCode = $row->statusNotifAttribute->code;
+                        }
                         
                         $badgeClass = 'badge-secondary';
                         switch($statusCode) {

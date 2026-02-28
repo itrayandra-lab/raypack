@@ -22,9 +22,13 @@ class SampleRequestController extends Controller
     {
         abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
         
+        $user = Auth::user();
+        
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
                 ->orderBy('created_at', 'desc');
+            
+            $query = $this->applyCompanyFilter($query, $user);
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
@@ -114,12 +118,17 @@ class SampleRequestController extends Controller
                 ->make(true);
         }
 
-        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
+        $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
+        $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+        
+        $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $totalCountQuery = SampleRequest::query();
+        $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+        
+        $totalCount = $totalCountQuery->count();
 
         $stats = [
             'total_count' => $totalCount,
@@ -130,7 +139,6 @@ class SampleRequestController extends Controller
         ];
 
         $page = 'Monitoring Sample Request';
-        $user = Auth::user();
         $userDivisionName = $user->division_name;
         
         return view('pages.admin.pre_development.sample_request.index', compact('page', 'stats', 'userDivisionName', 'statusCounts', 'totalCount'));
@@ -140,10 +148,16 @@ class SampleRequestController extends Controller
     {
         abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
         
-        $sampleRequest = SampleRequest::with([
+        $user = Auth::user();
+        
+        $query = SampleRequest::with([
             'customer', 'brand', 'category', 
             'creator', 'updater', 'nettoUom'
-        ])->findOrFail($id);
+        ]);
+        
+        $query = $this->applyCompanyFilter($query, $user);
+        
+        $sampleRequest = $query->findOrFail($id);
         
         $page = 'Detail Sample Request';
         return view('pages.admin.pre_development.sample_request.show', compact('page', 'sampleRequest'));
@@ -154,15 +168,38 @@ class SampleRequestController extends Controller
         abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
 
         $page = 'Buat Sample Request';
-        $customers = Customer::orderBy('nama_customer', 'asc')->get();
-        $brands = Brand::orderBy('brand_name', 'asc')->get();
+        $user = Auth::user();
+        
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $customersQuery = Customer::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_customer.*');
+        }
+        $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
+        
+        $brandsQuery = Brand::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_brand.*');
+        }
+        $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
+        
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
         $primaryPackaging = PackagingType::where('type', 'Primary')->orderBy('package_name', 'asc')->get();
         $finishingAccessories = PackagingType::where('type', 'Packaging Features')->orderBy('package_name', 'asc')->get();
         $secondaryPackaging = PackagingType::where('type', 'Secondary')->orderBy('package_name', 'asc')->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
         
-        // Fetch app mechanics from Master Attribute
         $appMechs = $this->getAttributesByGroup('APP_MECH');
 
         return view('pages.admin.pre_development.sample_request.create', compact(
@@ -203,7 +240,20 @@ class SampleRequestController extends Controller
         ]);
 
         $data = $request->except(['secondary_pkg_ids']);
-        $data['no_request'] = SampleRequest::generateRequestNumber();
+        
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId || $activeCompanyId === 'all') {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $company = \App\Models\Company::find($activeCompanyId);
+            $data['no_request'] = SampleRequest::generateRequestNumber($company ? $company->code : null);
+        } else {
+            $data['no_request'] = SampleRequest::generateRequestNumber();
+        }
+        
         $data['created_by'] = Auth::id();
         $data['status'] = 'new';
         
@@ -308,16 +358,60 @@ class SampleRequestController extends Controller
     {
         abort_unless(auth()->user()->can('monitoring all sample requests'), 403);
         
-        $statusCounts = SampleRequest::selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
+        $user = Auth::user();
+        
+        $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
+        $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+        
+        $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $totalCount = SampleRequest::count();
+        $totalCountQuery = SampleRequest::query();
+        $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+        
+        $totalCount = $totalCountQuery->count();
 
         return response()->json([
             'counts' => $statusCounts,
             'total' => $totalCount
         ]);
+    }
+
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes) {
+                        foreach ($companyCodes as $code) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+            }
+        }
+        
+        return $query;
     }
 }

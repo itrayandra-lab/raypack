@@ -83,6 +83,34 @@
                 }
             });
         });
+
+        $('.switch-company').on('click', function(e) {
+            e.preventDefault();
+            
+            const companyId = $(this).data('company-id');
+            const companyName = $(this).data('company-name');
+            const $btn = $(this).closest('.btn-group').find('button');
+            
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengubah...');
+            
+            $.ajax({
+                url: "{{ route('users.switch.company') }}",
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    company_id: companyId
+                },
+                success: function(response) {
+                    if (response.success) {
+                        location.reload();
+                    }
+                },
+                error: function(xhr) {
+                    $btn.prop('disabled', false).html('<i class="fa fa-building text-primary"></i> <span id="active-company-name" style="font-weight: 500;">' + companyName + '</span> <i class="fa fa-angle-down" style="margin-left: 5px;"></i>');
+                    alert('Gagal mengubah company: ' + (xhr.responseJSON?.message || 'Terjadi kesalahan'));
+                }
+            });
+        });
     </script>
     
     @stack('scripts')

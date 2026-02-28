@@ -39,6 +39,8 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('view formulas'), 403);
 
+        $user = Auth::user();
+
         $allowedStatuses = [];
         if (Auth::user()->can('view formulas draft'))
             $allowedStatuses[] = 'draft';
@@ -57,6 +59,8 @@ class FormulaController extends Controller
             $query = Formula::with([
                 'sampleRequest.brand', 'customer', 'formulator', 'operator', 'creator'
             ])->whereIn('status', $allowedStatuses)->orderBy('created_at', 'desc');
+
+            $query = $this->applyCompanyFilterForFormulas($query, $user);
 
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
@@ -250,11 +254,15 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('view pending requests'), 403);
 
+        $user = Auth::user();
+
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
                 ->where('status', 'release')
                 ->whereDoesntHave('formulas')
                 ->orderBy('updated_at', 'desc');
+
+            $query = $this->applyCompanyFilterForRequests($query, $user);
 
             $requests = $query->get();
 
@@ -313,9 +321,8 @@ class FormulaController extends Controller
         }
 
         $currentYear = date('Y');
-        $currentDate = date('dmy'); // ddmmyy format (6 digits)
+        $currentDate = date('dmy'); 
 
-        // Get the last formula number for this year
         $lastFormula = Formula::whereYear('created_at', $currentYear)
             ->orderBy('id', 'desc')
             ->first();
@@ -330,7 +337,7 @@ class FormulaController extends Controller
         }
 
         $sequentialNoPadded = str_pad($sequentialNo, 4, '0', STR_PAD_LEFT);
-        $trialNo = 1; // Default trial number
+        $trialNo = 1; 
         $trialNoPadded = str_pad($trialNo, 3, '0', STR_PAD_LEFT);
         $generatedFormulaNo = "LCA/{$sequentialNoPadded}/{$trialNoPadded}/{$currentDate}";
 
@@ -388,15 +395,12 @@ class FormulaController extends Controller
             'notes' => 'nullable|string'
         ]);
 
-        // Find Uom ID for manual requests
         $uom = Uom::where('symbol', $request->unit)->first();
         $uomId = $uom ? $uom->id : null;
 
         DB::beginTransaction();
         try {
-            // Check if manual request creation is needed
             if ($request->has('create_manual_request') && $request->create_manual_request == 1) {
-                // Create new SampleRequest
                 $newRequestNo = SampleRequest::generateInternalRequestNumber();
 
                 $manualRequest = SampleRequest::create([
@@ -430,7 +434,7 @@ class FormulaController extends Controller
                 'product_name' => $request->product_name,
                 'sales_id' => $request->sales_id,
                 'formulator_id' => $request->formulator_id,
-                'operator_id' => null, // Operator dihide dan default null sesuai request
+                'operator_id' => null, 
                 'netto' => $request->netto,
                 'unit' => $request->unit,
                 'status' => 'draft',
@@ -1045,5 +1049,161 @@ class FormulaController extends Controller
         return response(Fpdf::Output('S', $filename))
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+    
+    private function applyCompanyFilterForRequests($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        foreach ($companyCodes as $code) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                        }
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                    }
+                });
+            }
+        }
+        
+        return $query;
+    }
+    
+    private function applyCompanyFilterForFormulas($query, $user = null)
+    {
+        if (!$user) {
+            $user = Auth::user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        $q->whereHas('sampleRequest', function($srQuery) use ($companyCodes) {
+                            $srQuery->where(function($codeQuery) use ($companyCodes) {
+                                foreach ($companyCodes as $code) {
+                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                                }
+                            });
+                        });
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereHas('sampleRequest', function($srQuery) {
+                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                            });
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->whereHas('sampleRequest', function($srQuery) use ($company) {
+                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    });
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereHas('sampleRequest', function($srQuery) {
+                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        });
+                    }
+                });
+            }
+        }
+        
+        return $query;
+    }
+    
+    public function getSampleRequestDetail($id)
+    {
+        $user = Auth::user();
+        
+        $sampleRequest = SampleRequest::with([
+            'customer.salesPic',
+            'brand',
+            'category',
+            'creator',
+            'updater',
+            'nettoUom'
+        ])->findOrFail($id);
+        
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'no_request' => $sampleRequest->no_request,
+                'customer_name' => $sampleRequest->customer ? $sampleRequest->customer->full_name : '-',
+                'brand_name' => $sampleRequest->brand ? $sampleRequest->brand->brand_name : '-',
+                'category_name' => $sampleRequest->category ? $sampleRequest->category->category_name : '-',
+                'product_name' => $sampleRequest->product_name,
+                'type_request' => $sampleRequest->type_request,
+                'product_purpose' => $sampleRequest->product_purpose,
+                'sales_pic' => $sampleRequest->customer && $sampleRequest->customer->salesPic ? $sampleRequest->customer->salesPic->name : '-',
+                'benchmark' => $sampleRequest->benchmark,
+                'target_price' => $sampleRequest->target_price ? 'Rp ' . number_format($sampleRequest->target_price, 0, ',', '.') : '-',
+                'distribution_channel' => $sampleRequest->distribution_channel,
+                'launching_schedule' => $sampleRequest->launching_schedule ? date('d/m/Y', strtotime($sampleRequest->launching_schedule)) : '-',
+                'skin_type' => $sampleRequest->skin_type,
+                'product_application' => $sampleRequest->product_application,
+                'claim' => $sampleRequest->claim,
+                'how_to_use' => $sampleRequest->how_to_use,
+                'color' => $sampleRequest->color,
+                'fragrance' => $sampleRequest->fragrance,
+                'formulation' => $sampleRequest->formulation,
+                'netto_value' => $sampleRequest->netto_value,
+                'netto_uom' => $sampleRequest->nettoUom ? $sampleRequest->nettoUom->symbol : '-',
+                'active_ingredients' => $sampleRequest->active_ingredients,
+                'primary_pkg_id' => $sampleRequest->primary_pkg_id,
+                'secondary_pkg_id' => $sampleRequest->secondary_pkg_id,
+                'note_marketing' => $sampleRequest->note_marketing,
+                'note_rnd' => $sampleRequest->note_rnd,
+                'status' => $sampleRequest->status,
+                'created_by' => $sampleRequest->creator ? $sampleRequest->creator->name : '-',
+                'created_at' => $sampleRequest->created_at ? $sampleRequest->created_at->format('d/m/Y H:i') : '-',
+                'updated_at' => $sampleRequest->updated_at ? $sampleRequest->updated_at->format('d/m/Y H:i') : '-'
+            ]
+        ]);
     }
 }

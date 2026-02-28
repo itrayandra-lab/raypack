@@ -236,4 +236,44 @@ class UserController extends Controller
 
         return redirect()->route('users.companies', $user->id)->with('success', 'Company berhasil diupdate');
     }
+
+    public function switchCompany(Request $request)
+    {
+        $request->validate([
+            'company_id' => 'required'
+        ]);
+
+        $user = auth()->user();
+        $companyId = $request->company_id;
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        if ($companyId !== 'all') {
+            $request->validate([
+                'company_id' => 'exists:m_company,id'
+            ]);
+
+            if (!$isExcludedRole) {
+                $hasAccess = $user->companies()->where('m_company.id', $companyId)->exists();
+
+                if (!$hasAccess) {
+                    return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke company ini'], 403);
+                }
+            }
+        } else {
+            if ($isExcludedRole) {
+                $userCompanies = \App\Models\Company::all();
+            } else {
+                $userCompanies = $user->companies()->get();
+            }
+            
+            if ($userCompanies->count() <= 1) {
+                return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke All Company'], 403);
+            }
+        }
+
+        session(['active_company_id' => $companyId]);
+
+        return response()->json(['success' => true, 'message' => 'Company berhasil diubah']);
+    }
 }

@@ -26,19 +26,27 @@ class CustomerController extends Controller
                 'salesPic.employee.division'
             ])->select('m_customer.*');
 
-            if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-                if ($request->has('company_id') && $request->company_id) {
-                    $query->whereHas('salesPic.employee', function($q) use ($request) {
-                        $q->where('company_id', $request->company_id);
-                    });
+            $activeCompanyId = session('active_company_id');
+            if (!$activeCompanyId) {
+                $activeCompanyId = $user->getActiveCompanyId();
+            }
+
+            $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+            if ($activeCompanyId === 'all') {
+                if (!$isExcludedRole) {
+                    $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+                    
+                    if (!empty($userCompanyIds)) {
+                        $query->whereHas('salesPic.employee', function($q) use ($userCompanyIds) {
+                            $q->whereIn('company_id', $userCompanyIds);
+                        });
+                    }
                 }
-            } else {
-                if ($user->employee && $user->employee->company_id) {
-                    $userCompanyId = $user->employee->company_id;
-                    $query->whereHas('salesPic.employee', function($q) use ($userCompanyId) {
-                        $q->where('company_id', $userCompanyId);
-                    });
-                }
+            } elseif ($activeCompanyId) {
+                $query->whereHas('salesPic.employee', function($q) use ($activeCompanyId) {
+                    $q->where('company_id', $activeCompanyId);
+                });
             }
             
             return DataTables::of($query)
@@ -52,7 +60,7 @@ class CustomerController extends Controller
                 ->addColumn('company_info', function($row) {
                     if ($row->salesPic && $row->salesPic->employee && $row->salesPic->employee->company) {
                         $company = $row->salesPic->employee->company;
-                        return $company->name . ' (' . $company->code . ')';
+                        return $company->nama . ' (' . $company->code . ')';
                     }
                     return '-';
                 })
@@ -126,27 +134,37 @@ class CustomerController extends Controller
         $page = 'Customer';
         $user = auth()->user();
         
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
         $usersQuery = User::with(['employee.company', 'employee.division'])
             ->whereHas('employee.company');
 
-        if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
-            if ($user->employee && $user->employee->company_id) {
-                $usersQuery->whereHas('employee', function($q) use ($user) {
-                    $q->where('company_id', $user->employee->company_id);
-                });
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+                
+                if (!empty($userCompanyIds)) {
+                    $usersQuery->whereHas('employee', function($q) use ($userCompanyIds) {
+                        $q->whereIn('company_id', $userCompanyIds);
+                    });
+                }
             }
+        } elseif ($activeCompanyId) {
+            $usersQuery->whereHas('employee', function($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
         }
 
         $users = $usersQuery->get();
 
-        $companies = [];
-        if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-            $companies = \App\Models\Company::all();
-        }
-
         $greetings = \greeting_prefixes();
         
-        return view('pages.admin.crm.customer.index', compact('page', 'users', 'companies', 'greetings'));
+        return view('pages.admin.crm.customer.index', compact('page', 'users', 'greetings'));
     }
 
     public function store(Request $request)

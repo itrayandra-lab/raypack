@@ -25,19 +25,27 @@ class CustomerContactController extends Controller
                 'customer.salesPic.employee.company'
             ]);
 
-            if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-                if ($request->has('company_id') && $request->company_id) {
-                    $query->whereHas('customer.salesPic.employee', function($q) use ($request) {
-                        $q->where('company_id', $request->company_id);
-                    });
+            $activeCompanyId = session('active_company_id');
+            if (!$activeCompanyId) {
+                $activeCompanyId = $user->getActiveCompanyId();
+            }
+
+            $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+            if ($activeCompanyId === 'all') {
+                if (!$isExcludedRole) {
+                    $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+                    
+                    if (!empty($userCompanyIds)) {
+                        $query->whereHas('customer.salesPic.employee', function($q) use ($userCompanyIds) {
+                            $q->whereIn('company_id', $userCompanyIds);
+                        });
+                    }
                 }
-            } else {
-                if ($user->employee && $user->employee->division && $user->employee->division->code_div === 'MKT') {
-                    $userCompanyId = $user->employee->company_id;
-                    $query->whereHas('customer.salesPic.employee', function($q) use ($userCompanyId) {
-                        $q->where('company_id', $userCompanyId);
-                    });
-                }
+            } elseif ($activeCompanyId) {
+                $query->whereHas('customer.salesPic.employee', function($q) use ($activeCompanyId) {
+                    $q->where('company_id', $activeCompanyId);
+                });
             }
 
             $contacts = $query->get();
@@ -92,26 +100,34 @@ class CustomerContactController extends Controller
         $page = 'PIC';
         $user = auth()->user();
         
-        // Filter customers berdasarkan company affiliation
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
         $customersQuery = Customer::with(['salesPic.employee.company']);
 
-        if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
-            if ($user->employee && $user->employee->company_id) {
-                $customersQuery->whereHas('salesPic.employee', function($q) use ($user) {
-                    $q->where('company_id', $user->employee->company_id);
-                });
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+                
+                if (!empty($userCompanyIds)) {
+                    $customersQuery->whereHas('salesPic.employee', function($q) use ($userCompanyIds) {
+                        $q->whereIn('company_id', $userCompanyIds);
+                    });
+                }
             }
+        } elseif ($activeCompanyId) {
+            $customersQuery->whereHas('salesPic.employee', function($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
         }
 
         $customers = $customersQuery->get();
 
-        // Companies untuk filter dropdown (hanya untuk Super Admin/IT Raycorp)
-        $companies = [];
-        if ($user->hasRole(['Super Admin', 'IT Raycorp'])) {
-            $companies = \App\Models\Company::all();
-        }
-
-        return view('pages.admin.crm.customer_contact.index', compact('page', 'customers', 'companies'));
+        return view('pages.admin.crm.customer_contact.index', compact('page', 'customers'));
     }
 
     public function store(Request $request)

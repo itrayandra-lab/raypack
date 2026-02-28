@@ -59,6 +59,20 @@ class LoginController extends Controller
             $request->session()->regenerate();
             $user->updateLoginInfo();
             RateLimiter::clear($this->throttleKey($request));
+            
+            // Set default active company
+            $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+            if ($isExcludedRole) {
+                $companies = \App\Models\Company::all();
+            } else {
+                $companies = $user->companies()->get();
+            }
+            
+            if ($companies->count() > 1) {
+                session(['active_company_id' => 'all']);
+            } elseif ($companies->count() == 1) {
+                session(['active_company_id' => $companies->first()->id]);
+            }
 
             return redirect()->intended('/portal/home')->with('success', 'Login berhasil! Selamat datang kembali.');
         }

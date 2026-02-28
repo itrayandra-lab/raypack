@@ -2,30 +2,32 @@
 
 namespace App\Http\Controllers\Admin\Marketing;
 
-use App\Models\Uom;
+use App\Helpers\FileHelper;
+use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Material;
-use App\Helpers\FileHelper;
-use Illuminate\Http\Request;
 use App\Models\PackagingType;
-use App\Models\SampleRequest;
 use App\Models\ProductCategory;
-use App\Http\Controllers\Controller;
+use App\Models\SampleRequest;
+use App\Models\Uom;
+use App\Traits\MasterAttributeTrait;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
-use App\Traits\MasterAttributeTrait;
 
 class SampleRequestController extends Controller
 {
     use MasterAttributeTrait;
+
     public function index(Request $request)
     {
         $user = Auth::user();
             
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
-                ->select('t_sample_request.*');
+                ->select('t_sample_request.*')->orderBy('id', 'desc');
             
             $query = $this->applyCompanyFilter($query, $user);
             
@@ -152,23 +154,26 @@ class SampleRequestController extends Controller
         $page = 'Buat Sample Request';
         $user = Auth::user();
         
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
         $customersQuery = Customer::query();
-        if ($user->hasRole('MARKETING') && $user->company_code) {
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
             $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
                 ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
-                ->join('m_company', 'm_employee.company_id', '=', 'm_company.id')
-                ->where('m_company.code', $user->company_code)
+                ->where('m_employee.company_id', $activeCompanyId)
                 ->select('m_customer.*');
         }
         $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
         
         $brandsQuery = Brand::query();
-        if ($user->hasRole('MARKETING') && $user->company_code) {
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
             $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
                 ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
                 ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
-                ->join('m_company', 'm_employee.company_id', '=', 'm_company.id')
-                ->where('m_company.code', $user->company_code)
+                ->where('m_employee.company_id', $activeCompanyId)
                 ->select('m_brand.*');
         }
         $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
@@ -255,7 +260,18 @@ class SampleRequestController extends Controller
             $data['note_marketing'] = ucfirst($data['note_marketing']);
         }
         
-        $data['no_request'] = SampleRequest::generateRequestNumber();
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId || $activeCompanyId === 'all') {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $company = Company::find($activeCompanyId);
+            $data['no_request'] = SampleRequest::generateRequestNumber($company ? $company->code : null);
+        } else {
+            $data['no_request'] = SampleRequest::generateRequestNumber();
+        }
+        
         $data['created_by'] = $user->id;
         $data['status'] = 'new';
 
@@ -284,8 +300,6 @@ class SampleRequestController extends Controller
 
     public function show($id)
     {
-        abort_unless(auth()->user()->can('view marketing sample requests'), 403);
-        
         $user = Auth::user();
         
         $query = SampleRequest::with([
@@ -525,10 +539,31 @@ class SampleRequestController extends Controller
             $user = Auth::user();
         }
         
-        if ($user->hasRole('MARKETING')) {
-            $userCompanyCode = $user->company_code;
-            if ($userCompanyCode) {
-                $query->whereRaw('LEFT(no_request, 3) = ?', [$userCompanyCode]);
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes) {
+                        foreach ($companyCodes as $code) {
+                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
             }
         }
         

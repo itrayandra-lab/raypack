@@ -99,4 +99,44 @@ class User extends Authenticatable
         }
         return 'Tidak Diketahui';
     }
+
+    public function getActiveCompanyId()
+    {
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $isExcludedRole = $this->hasRole(['Super Admin', 'IT Raycorp']);
+            
+            if ($isExcludedRole) {
+                $companies = \App\Models\Company::all();
+            } else {
+                $companies = $this->companies()->get();
+            }
+            
+            if ($companies->isNotEmpty()) {
+                if ($companies->count() > 1) {
+                    $activeCompanyId = 'all';
+                } else {
+                    $activeCompanyId = $companies->first()->id;
+                }
+            }
+            
+            if ($activeCompanyId) {
+                session(['active_company_id' => $activeCompanyId]);
+            }
+        }
+        
+        return $activeCompanyId;
+    }
+
+    public function getActiveCompany()
+    {
+        $activeCompanyId = $this->getActiveCompanyId();
+        
+        if ($activeCompanyId === 'all') {
+            return null;
+        }
+        
+        return $activeCompanyId ? Company::find($activeCompanyId) : null;
+    }
 }

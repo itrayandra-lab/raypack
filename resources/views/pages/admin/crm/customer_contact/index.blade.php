@@ -48,22 +48,6 @@
             </div>
             <div class="panel-body">
                 <div class="panel-action">
-                    @if(auth()->user()->hasRole(['Super Admin', 'IT Raycorp']))
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>{{ __('page.filter_company') }}</label>
-                                <select class="form-control" id="company-filter">
-                                    <option value="">{{ __('page.filter_all_companies') }}</option>
-                                    @foreach($companies as $company)
-                                        <option value="{{ $company->id }}">{{ $company->name }} ({{ $company->code }})</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    @endif
-                    
                     @can('create customer contacts')
                     <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#createContactModal">
                         <i class="fa fa-plus"></i> <span>{{ __('page.btn_add') }}</span>
@@ -290,9 +274,6 @@ $(document).ready(function() {
         serverSide: true,
         ajax: {
             url: "{{ route('customer-contacts.index') }}",
-            data: function(d) {
-                d.company_id = $('#company-filter').val();
-            },
             error: function(xhr, error, code) {
                 console.log('Ajax error:', xhr.responseText);
                 Swal.fire({
@@ -327,10 +308,6 @@ $(document).ready(function() {
             processing: "{{ __('page.dt_processing') }}",
             loadingRecords: "{{ __('page.dt_loading') }}"
         }
-    });
-
-    $('#company-filter').on('change', function() {
-        table.ajax.reload();
     });
     @endcan
 

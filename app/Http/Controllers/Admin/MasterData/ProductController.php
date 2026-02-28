@@ -20,9 +20,13 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $products = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])
+            $user = auth()->user();
+            
+            $products = Product::with(['brand.customer', 'category', 'formulation.sampleRequest', 'variants.uom'])
                 ->select('m_products.*')
                 ->orderBy('created_at', 'desc');
+            
+            $this->applyCompanyFilter($products, $user);
 
             return DataTables::of($products)
                 ->addIndexColumn()
@@ -640,5 +644,75 @@ class ProductController extends Controller
                 'symbol' => $uom->symbol
             ]
         ]);
+    }
+
+    private function applyCompanyFilter($query, $user = null)
+    {
+        if (!$user) {
+            $user = auth()->user();
+        }
+        
+        $activeCompanyId = session('active_company_id');
+        
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        $isMarketing = $user->hasRole('MARKETING');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->get();
+                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
+                
+                if (!empty($companyCodes)) {
+                    $query->where(function($q) use ($companyCodes, $isMarketing) {
+                        $q->where(function($subQ) use ($companyCodes) {
+                            $subQ->whereHas('formulation.sampleRequest', function($srQuery) use ($companyCodes) {
+                                $srQuery->where(function($codeQuery) use ($companyCodes) {
+                                    foreach ($companyCodes as $code) {
+                                        $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
+                                    }
+                                });
+                            })->orWhereHas('brand.customer.salesPic.employee', function($empQuery) use ($companyCodes) {
+                                $empQuery->whereIn('company_id', function($companyQuery) use ($companyCodes) {
+                                    $companyQuery->select('id')
+                                        ->from('m_company')
+                                        ->whereIn('code', $companyCodes);
+                                });
+                            });
+                        });
+                        
+                        if (!$isMarketing) {
+                            $q->orWhereHas('formulation.sampleRequest', function($srQuery) {
+                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                            });
+                        }
+                    });
+                }
+            }
+        } elseif ($activeCompanyId) {
+            $company = \App\Models\Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $query->where(function($q) use ($company, $isMarketing) {
+                    $q->where(function($subQ) use ($company) {
+                        $subQ->whereHas('formulation.sampleRequest', function($srQuery) use ($company) {
+                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                        })->orWhereHas('brand.customer.salesPic.employee', function($empQuery) use ($company) {
+                            $empQuery->where('company_id', $company->id);
+                        });
+                    });
+                    
+                    if (!$isMarketing) {
+                        $q->orWhereHas('formulation.sampleRequest', function($srQuery) {
+                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                        });
+                    }
+                });
+            }
+        }
+        
+        return $query;
     }
 }
