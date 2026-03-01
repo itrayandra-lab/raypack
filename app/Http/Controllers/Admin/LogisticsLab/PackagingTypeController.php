@@ -15,34 +15,43 @@ class PackagingTypeController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $packagingTypes = PackagingType::all();
+            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->get();
             
             return DataTables::of($packagingTypes)
                 ->addIndexColumn()
                 ->addColumn('material_name', function($row) {
-                    try {
-                        if ($row->material_id) {
-                            $material = Material::find($row->material_id);
-                            return $material ? $material->name : 'Material not found';
-                        }
-                        return $row->material ?: '-';
-                    } catch (\Exception $e) {
-                        return $row->material ?: '-';
+                    // Prioritas: relasi materialRelation, fallback ke kolom material (string)
+                    if ($row->materialRelation) {
+                        return $row->materialRelation->name;
                     }
+                    // Fallback ke kolom material yang berisi string
+                    return $row->material ?: '-';
+                })
+                ->addColumn('product_name', function($row) {
+                    return $row->product ? $row->product->name : '-';
+                })
+                ->addColumn('supplier_name', function($row) {
+                    return $row->supplier ? $row->supplier->supplier_name : '-';
                 })
                 ->addColumn('capacity_display', function($row) {
-                    try {
-                        if ($row->capacity_value && $row->uom_id) {
-                            $uom = Uom::find($row->uom_id);
-                            return $row->capacity_value . ' ' . ($uom ? $uom->symbol : '');
+                    if ($row->netto && $row->uom) {
+                        // Remove .00 from display
+                        $netto = $row->netto;
+                        if (floor($netto) == $netto) {
+                            $netto = (int)$netto;
                         }
-                        return $row->capacity ?: '-';
-                    } catch (\Exception $e) {
-                        return $row->capacity ?: '-';
+                        return $netto . ' ' . $row->uom->symbol;
                     }
+                    return '-';
                 })
                 ->addColumn('type_badge', function($row) {
-                    $badge = $row->type == 'Primary' ? 'primary' : 'success';
+                    $badges = [
+                        'Primary' => 'primary',
+                        'Secondary' => 'success',
+                        'Tertiary' => 'info',
+                        'Packaging Features' => 'warning'
+                    ];
+                    $badge = $badges[$row->type] ?? 'default';
                     return '<span class="badge badge-'.$badge.'">'.$row->type.'</span>';
                 })
                 ->addColumn('action', function($row) {
@@ -50,24 +59,17 @@ class PackagingTypeController extends Controller
                     
                     if (auth()->user()->can('edit packaging types')) {
                         $actions .= '
-                            <button class="btn btn-warning btn-xs edit-packaging" 
-                                data-id="'.$row->id.'" 
-                                data-package_name="'.$row->package_name.'" 
-                                data-material_id="'.($row->material_id ?? '').'" 
-                                data-capacity="'.($row->capacity ?? '').'" 
-                                data-capacity_value="'.($row->capacity_value ?? '').'" 
-                                data-uom_id="'.($row->uom_id ?? '').'" 
-                                data-type="'.$row->type.'">
+                            <a href="'.route('packaging-types.edit', $row->id).'" class="btn btn-warning btn-xs">
                                 <i class="fa fa-edit"></i>
-                            </button>';
+                            </a>';
                     }
                     
                     if (auth()->user()->can('delete packaging types')) {
                         $actions .= '
-                            <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;">
+                            <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;" class="delete-form">
                                 '.csrf_field().'
                                 '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs delete-packaging">
+                                <button type="submit" class="btn btn-danger btn-xs">
                                     <i class="fa fa-trash"></i>
                                 </button>
                             </form>';
@@ -86,9 +88,37 @@ class PackagingTypeController extends Controller
         }
 
         $page = 'Master Kemasan';
+        return view('pages.admin.logistics_lab.packaging_type.index', compact('page'));
+    }
+
+    public function create()
+    {
+        if (!auth()->user()->can('create packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $page = 'Tambah Master Kemasan';
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
-        return view('pages.admin.logistics_lab.packaging_type.index', compact('page', 'materials', 'uoms'));
+        $products = \App\Models\Product::orderBy('name')->get();
+        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        
+        return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers'));
+    }
+
+    public function edit(PackagingType $packagingType)
+    {
+        if (!auth()->user()->can('edit packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $page = 'Edit Master Kemasan';
+        $materials = Material::orderBy('name')->get();
+        $uoms = Uom::orderBy('name')->get();
+        $products = \App\Models\Product::orderBy('name')->get();
+        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        
+        return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers'));
     }
 
     public function store(Request $request)
@@ -99,21 +129,27 @@ class PackagingTypeController extends Controller
 
         $request->validate([
             'package_name' => 'required|string|max:255',
-            'material_id' => 'required|exists:m_material,id',
-            'capacity' => 'nullable|string|max:255',
-            'capacity_value' => 'nullable|numeric|min:0',
+            'material_id' => 'nullable|exists:m_material,id',
+            'product_id' => 'nullable|exists:m_products,id',
+            'supplier_id' => 'nullable|exists:m_supplier,id',
+            'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
         ]);
 
-        $material = Material::find($request->material_id);
-
         $data = $request->all();
-        $data['material'] = $material->name;
+        
+        // Set material name if material_id is provided
+        if ($request->material_id) {
+            $material = Material::find($request->material_id);
+            if ($material) {
+                $data['material'] = $material->name;
+            }
+        }
 
         PackagingType::create($data);
 
-        return response()->json(['message' => 'Master kemasan berhasil ditambahkan']);
+        return redirect()->route('packaging-types.index')->with('success', 'Master kemasan berhasil ditambahkan');
     }
 
     public function update(Request $request, PackagingType $packagingType)
@@ -124,16 +160,27 @@ class PackagingTypeController extends Controller
 
         $request->validate([
             'package_name' => 'required|string|max:255',
-            'material_id' => 'required|exists:m_material,id',
-            'capacity' => 'nullable|string|max:255',
-            'capacity_value' => 'nullable|numeric|min:0',
+            'material_id' => 'nullable|exists:m_material,id',
+            'product_id' => 'nullable|exists:m_products,id',
+            'supplier_id' => 'nullable|exists:m_supplier,id',
+            'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
         ]);
 
-        $packagingType->update($request->all());
+        $data = $request->all();
+        
+        // Set material name if material_id is provided
+        if ($request->material_id) {
+            $material = Material::find($request->material_id);
+            if ($material) {
+                $data['material'] = $material->name;
+            }
+        }
 
-        return response()->json(['message' => 'Master kemasan berhasil diperbarui']);
+        $packagingType->update($data);
+
+        return redirect()->route('packaging-types.index')->with('success', 'Master kemasan berhasil diperbarui');
     }
 
     public function destroy(PackagingType $packagingType)

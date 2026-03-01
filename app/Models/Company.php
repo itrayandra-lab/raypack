@@ -46,14 +46,14 @@ class Company extends Model
 
     public function users()
     {
-        return $this->belongsToMany(User::class, 'access_company')
+        return $this->belongsToMany(User::class, 't_access_company')
             ->withPivot('is_primary')
             ->withTimestamps();
     }
 
     public function activeUsers()
     {
-        return $this->belongsToMany(User::class, 'access_company')
+        return $this->belongsToMany(User::class, 't_access_company')
             ->withPivot('is_primary')
             ->withTimestamps();
     }

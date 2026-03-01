@@ -127,6 +127,30 @@ return [
             'path' => storage_path('logs/laravel.log'),
         ],
 
+        'auth' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/auth.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => 90,
+            'replace_placeholders' => true,
+        ],
+
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => env('LOG_LEVEL', 'warning'),
+            'days' => 90,
+            'replace_placeholders' => true,
+        ],
+
+        'deletion' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/deletion.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => 365, // Keep deletion logs for 1 year
+            'replace_placeholders' => true,
+        ],
+
     ],
 
 ];

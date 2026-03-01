@@ -15,8 +15,9 @@ class PackagingType extends Model
         'package_name',
         'material',
         'material_id',
-        'capacity',
-        'capacity_value',
+        'product_id',
+        'supplier_id',
+        'netto',
         'uom_id',
         'type'
     ];
@@ -26,7 +27,7 @@ class PackagingType extends Model
         $this->attributes['package_name'] = ucwords(strtolower($value));
     }
 
-    public function material()
+    public function materialRelation()
     {
         return $this->belongsTo(Material::class, 'material_id');
     }
@@ -34,5 +35,15 @@ class PackagingType extends Model
     public function uom()
     {
         return $this->belongsTo(Uom::class, 'uom_id');
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 }

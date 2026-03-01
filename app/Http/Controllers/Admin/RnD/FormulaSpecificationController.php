@@ -209,7 +209,6 @@ class FormulaSpecificationController extends Controller
             $existingSpecification = FormulaSpecification::where('formula_id', $request->formula_id)->first();
         }
         else {
-            // Optimasi: Jangan load semua formula, biarkan AJAX Select2 yang handle
             $formulas = collect();
             $existingSpecification = null;
         }
@@ -218,12 +217,12 @@ class FormulaSpecificationController extends Controller
         $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
         $formTypes = form_types();
 
-        $operators = Employee::whereHas('division', function ($q) {
-            $q->where('code_div', 'RND');
-        })->whereHas('company', function ($q) {
+       $operators = Employee::whereHas('company', function ($q) {
             $q->where('nama', 'like', '%Lunaray%');
-        })->orderBy('name')->get();
-
+        })
+        ->orderBy('name')
+        ->get();
+        
         return view('pages.admin.rnd.formula_specification.create', compact('page', 'formulas', 'statusOptions', 'existingSpecification', 'packagingTypes', 'operators', 'formTypes'));
     }
 
