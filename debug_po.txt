@@ -1,6 +1,0 @@
-$request = new Illuminate\Http\Request();
-$request->merge(['po_date' => '2026-02-23', 'brand_id' => 12, 'po_category' => 33]);
-$controller = new App\Http\Controllers\Admin\PurchaseOrderController();
-// Mock Auth if needed, or accept UNK
-$response = $controller->generateNumber($request);
-echo $response->getContent();

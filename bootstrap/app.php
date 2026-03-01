@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\LogSecurityEvents;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,9 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'setlocale' => SetLocale::class,
+            'log.security' => LogSecurityEvents::class,
        ]);
        $middleware->web(append: [
             SetLocale::class,
+            LogSecurityEvents::class,
        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
