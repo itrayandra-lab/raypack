@@ -585,4 +585,3 @@ Route::get('/test-email', function() {
     }
 });
 
-require __DIR__ . '/rizki.php';
