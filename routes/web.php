@@ -466,6 +466,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Purchase Order System
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
+        Route::get('purchase-orders/get-products', [PurchaseOrderController::class , 'getProducts'])->name('purchase-orders.get-products');
         Route::get('purchase-orders/search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('purchase-orders.search-formulas');
 
         Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {

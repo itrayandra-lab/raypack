@@ -13,7 +13,7 @@
             <div class="panel-body">
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>
-                    <strong>Informasi:</strong> Halaman ini menampilkan Purchase Order kategori LEGAL (Service) yang sedang dalam proses. Klik tombol Update Status untuk mengubah status notifikasi.
+                    <strong>Informasi:</strong> Halaman ini menampilkan Purchase Order kategori Finish Good yang sedang dalam proses. Klik tombol Update Status untuk mengubah status notifikasi.
                 </div>
 
                 <div class="row mb-4">

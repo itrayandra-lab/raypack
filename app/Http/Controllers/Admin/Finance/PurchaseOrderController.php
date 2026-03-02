@@ -65,6 +65,9 @@ class PurchaseOrderController extends Controller
                         $sq->whereIn('code', ['PENDING_SO', 'CONFIRM_SO', 'PROCESS_SO', 'SENT_SO', 'DONE_SO']);
                     });
                 });
+                
+                // Exclude PO with "PO-LEGAL" in po_number for PPIC
+                $data->where('po_number', 'NOT LIKE', '%PO-LEGAL%');
             }
 
             $activeCompanyId = session('active_company_id');
@@ -222,6 +225,8 @@ class PurchaseOrderController extends Controller
                     $sq->whereIn('code', ['PENDING_SO', 'CONFIRM_SO', 'PROCESS_SO', 'SENT_SO', 'DONE_SO']);
                 });
             });
+            
+            $baseQuery->where('po_number', 'NOT LIKE', '%PO-LEGAL%');
         }
         
         $activeCompanyId = session('active_company_id');
@@ -257,7 +262,7 @@ class PurchaseOrderController extends Controller
             'proses' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'PROCESS_SO');
         })->whereNull('active_request_id')->count(),
-            'kirim' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
+            'send' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
             $q->where('code', 'SENT_SO');
         })->whereNull('active_request_id')->count(),
             'cancel' => $isPPIC ? 0 : (clone $baseQuery)->whereHas('statusOrder', function ($q) {
@@ -324,20 +329,68 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    public function getProducts(Request $request)
+    {
+        $brandId = $request->get('brand_id');
+        
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])
+            ->when($brandId, function($q) use ($brandId) {
+                return $q->where('brand_id', $brandId);
+            })
+            ->get();
+
+        $productsData = $products->map(function($prod) {
+            return [
+                'id' => $prod->id,
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $prod->name . ' ' . ($prod->no_bpom ?? '-'),
+                'brand_id' => $prod->brand_id,
+                'variants' => $prod->variants->map(function($v) {
+                    return [
+                        'id' => $v->id,
+                        'netto' => $v->netto,
+                        'uom_id' => $v->uom_id,
+                        'uom_symbol' => $v->uom->symbol ?? ''
+                    ];
+                }),
+                'formula_id' => $prod->formulation->id ?? null
+            ];
+        });
+
+        return response()->json($productsData);
+    }
+
     public function create(Request $request)
     {
         $type = $this->getOrderType($request);
         $page = 'Purchase Order ' . $type->name;
         $user = Auth::user();
-        $companyId = $user->employee->company_id ?? null;
         $companyCode = $user->company_code;
 
-        $customers = Customer::when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        $customersQuery = Customer::query();
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                if (!empty($userCompanies)) {
+                    $customersQuery->whereHas('salesPic.employee', function ($q) use ($userCompanies) {
+                        $q->whereIn('company_id', $userCompanies);
+                    });
                 }
-                );
-            })->get();
+            }
+        } elseif ($activeCompanyId) {
+            $customersQuery->whereHas('salesPic.employee', function ($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
+        }
+        
+        $customers = $customersQuery->get();
 
         $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
         $uoms = Uom::all();
@@ -367,13 +420,24 @@ class PurchaseOrderController extends Controller
             }
         }
 
-        $brands = Brand::with('customer')
-            ->when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
+        $brandsQuery = Brand::with('customer');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                if (!empty($userCompanies)) {
+                    $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($userCompanies) {
+                        $q->whereIn('company_id', $userCompanies);
+                    });
                 }
-                );
-            })->get();
+            }
+        } elseif ($activeCompanyId) {
+            $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
+        }
+        
+        $brands = $brandsQuery->get();
 
         $suppliers = Supplier::all();
 
@@ -457,7 +521,6 @@ class PurchaseOrderController extends Controller
                 $orderNumber = str_pad($lastOrderNum + 1, 3, '0', STR_PAD_LEFT);
             }
 
-            // PO Number uses the category-based order number as prefix
             $poNumber = sprintf('%s/PO-%s/%s-%s/%s/%s', $orderNumber, $catCode, $companyCode, $brandCode, $monthRoman, $year);
 
             $subtotal = 0;
@@ -468,7 +531,7 @@ class PurchaseOrderController extends Controller
 
             $taxAmount = 0;
             if ($request->tax_status == 'yes') {
-                $taxRate = 11; // Default
+                $taxRate = 11;
                 $taxAmount = $subtotal * ($taxRate / 100);
             }
 
@@ -585,12 +648,11 @@ class PurchaseOrderController extends Controller
             ]);
 
             $updateData = [
-                'is_locked' => false, // Unlock untuk edit
+                'is_locked' => false, 
                 'active_request_id' => null
             ];
 
             if ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_EDIT') {
-                // Jika approve edit request, kembalikan ke DRAFT_SO
                 $statusDraft = Attribute::whereHas('group', function ($q) {
                     $q->where('code', 'STS_ORDER');
                 })->where('code', 'DRAFT_SO')->first();
@@ -615,7 +677,6 @@ class PurchaseOrderController extends Controller
             return redirect()->back()->with('success', 'Request approved successfully.');
         }
 
-        // Default approval flow (e.g., Draft -> Confirm)
         $statusConfirm = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_ORDER');
         })->where('code', 'CONFIRM_SO')->first();
@@ -648,9 +709,8 @@ class PurchaseOrderController extends Controller
                 'reviewed_at' => now(),
             ]);
 
-            // Jika tolak request, status PO tetap di status terakhir (tidak berubah)
             $po->update([
-                'is_locked' => false, // Unlock PO
+                'is_locked' => false,
                 'active_request_id' => null
             ]);
 
@@ -750,7 +810,6 @@ class PurchaseOrderController extends Controller
             return redirect()->back()->with('error', 'Purchase Order is locked.');
         }
 
-        // Hanya bisa kirim jika status DONE_SO
         $currentStatus = $po->statusOrder ? $po->statusOrder->code : null;
         if ($currentStatus !== 'DONE_SO') {
             return redirect()->back()->with('error', 'Purchase Order harus berstatus Finish sebelum bisa dikirim.');
@@ -806,7 +865,6 @@ class PurchaseOrderController extends Controller
     {
         $purchaseOrder = PurchaseOrder::with(['items.product.variants', 'statusOrder'])->findOrFail($id);
 
-        // Check if user is not Finance/Admin and needs approval
         if (!Auth::user()->can('edit purchase orders internal') && !Auth::user()->can('edit purchase orders external') && !$this->isRequestApproved($id, 'edit')) {
             return redirect()->back()->with('error', 'Editing this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
         }
@@ -814,15 +872,35 @@ class PurchaseOrderController extends Controller
         $type = $this->getOrderType($request);
         $page = 'Edit Purchase Order ' . $type->name;
         $user = Auth::user();
-        $companyId = $user->employee->company_id ?? null;
         $companyCode = $purchaseOrder->creator->company_code ?? $user->company_code;
 
-        $customers = Customer::when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
+        // Get activeCompanyId from session (topbar dropdown)
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        // Filter customers based on activeCompanyId
+        $customersQuery = Customer::query();
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                if (!empty($userCompanies)) {
+                    $customersQuery->whereHas('salesPic.employee', function ($q) use ($userCompanies) {
+                        $q->whereIn('company_id', $userCompanies);
+                    });
                 }
-                );
-            })->get();
+            }
+        } elseif ($activeCompanyId) {
+            $customersQuery->whereHas('salesPic.employee', function ($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
+        }
+        
+        $customers = $customersQuery->get();
 
         $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
         $uoms = Uom::all();
@@ -842,13 +920,25 @@ class PurchaseOrderController extends Controller
             $q->where('code', 'CURRENCY');
         })->get();
 
-        $brands = Brand::with('customer')
-            ->when($companyId, function ($query) use ($companyId) {
-            return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
+        // Filter brands based on activeCompanyId
+        $brandsQuery = Brand::with('customer');
+        
+        if ($activeCompanyId === 'all') {
+            if (!$isExcludedRole) {
+                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                if (!empty($userCompanies)) {
+                    $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($userCompanies) {
+                        $q->whereIn('company_id', $userCompanies);
+                    });
                 }
-                );
-            })->get();
+            }
+        } elseif ($activeCompanyId) {
+            $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($activeCompanyId) {
+                $q->where('company_id', $activeCompanyId);
+            });
+        }
+        
+        $brands = $brandsQuery->get();
 
         $suppliers = Supplier::all();
 
@@ -863,7 +953,6 @@ class PurchaseOrderController extends Controller
 
     public function update(Request $request, $id)
     {
-        // Check if user is not Finance/Admin and needs approval
         $isAdminFinance = Auth::user()->can('edit purchase orders internal') || Auth::user()->can('edit purchase orders external');
         if (!$isAdminFinance && !$this->isRequestApproved($id, 'edit')) {
             return redirect()->back()->with('error', 'Using logic Updating this PO requires approval from Finance. Please submit an "Ajukan Edit" request first.');
@@ -1029,7 +1118,6 @@ class PurchaseOrderController extends Controller
 
     public function destroy($id)
     {
-        // Check if user is not Finance/Admin and needs approval
         if (!Auth::user()->can('edit purchase orders internal') && !Auth::user()->can('edit purchase orders external') && !$this->isRequestApproved($id, 'cancel')) {
             return response()->json(['error' => 'Canceling this PO requires approval from Finance.'], 403);
         }
