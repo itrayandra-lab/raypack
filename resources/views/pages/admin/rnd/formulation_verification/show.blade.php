@@ -84,7 +84,7 @@
                         </table>
                     </div>
 
-                    <!-- Right Column: Update Form -->
+                    <!-- Right Column: Update Form / Preview -->
                     <div class="col-md-5">
                         <div class="panel panel-default" style="border: 2px solid #337ab7;">
                             <div class="panel-heading" style="background-color: #337ab7; color: white;">
@@ -93,31 +93,70 @@
                                 </h4>
                             </div>
                             <div class="panel-body">
-                                <form id="update-form">
-                                    @csrf
-                                    
+                                @can('update formulation verification')
+                                    {{-- Update Form for users with update permission --}}
+                                    <form id="update-form">
+                                        @csrf
+                                        
+                                        <div class="form-group">
+                                            <label>Status Verifikasi <span class="text-danger">*</span></label>
+                                            <select name="status_verif" id="status_verif" class="form-control" required>
+                                                <option value="">-- Pilih Status --</option>
+                                                <option value="PENDING_FORM" {{ $item->status_verif == 'PENDING_FORM' ? 'selected' : '' }}>Tertunda</option>
+                                                <option value="VERIFIED_FORM" {{ $item->status_verif == 'VERIFIED_FORM' ? 'selected' : '' }}>Terverifikasi</option>
+                                                <option value="CANCELED_FORM" {{ $item->status_verif == 'CANCELED_FORM' ? 'selected' : '' }}>Dibatalkan</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label>Keterangan</label>
+                                            <textarea name="notes" id="notes" class="form-control" rows="4" 
+                                                      placeholder="Catatan atau keterangan tambahan...">{{ $item->notes }}</textarea>
+                                        </div>
+
+                                        <div class="form-group" style="margin-top: 20px;">
+                                            <button type="submit" class="btn btn-primary btn-block">
+                                                <i class="fa fa-save"></i> Simpan Verifikasi
+                                            </button>
+                                        </div>
+                                    </form>
+                                @else
+                                    {{-- Read-only preview for users without update permission --}}
                                     <div class="form-group">
-                                        <label>Status Verifikasi <span class="text-danger">*</span></label>
-                                        <select name="status_verif" id="status_verif" class="form-control" required>
-                                            <option value="">-- Pilih Status --</option>
-                                            <option value="PENDING_FORM" {{ $item->status_verif == 'PENDING_FORM' ? 'selected' : '' }}>Tertunda</option>
-                                            <option value="VERIFIED_FORM" {{ $item->status_verif == 'VERIFIED_FORM' ? 'selected' : '' }}>Terverifikasi</option>
-                                            <option value="CANCELED_FORM" {{ $item->status_verif == 'CANCELED_FORM' ? 'selected' : '' }}>Dibatalkan</option>
-                                        </select>
+                                        <label>Status Verifikasi</label>
+                                        <div class="form-control-static">
+                                            @php
+                                                $statusDisplay = 'Tertunda';
+                                                $badgeClass = 'badge-warning';
+                                                
+                                                if ($item->status_verif == 'VERIFIED_FORM') {
+                                                    $statusDisplay = 'Terverifikasi';
+                                                    $badgeClass = 'badge-success';
+                                                } elseif ($item->status_verif == 'CANCELED_FORM') {
+                                                    $statusDisplay = 'Dibatalkan';
+                                                    $badgeClass = 'badge-danger';
+                                                } elseif ($item->status_verif == 'PENDING_FORM') {
+                                                    $statusDisplay = 'Tertunda';
+                                                    $badgeClass = 'badge-warning';
+                                                }
+                                            @endphp
+                                            <span class="badge {{ $badgeClass }}" style="font-size: 14px; padding: 6px 12px;">
+                                                {{ $statusDisplay }}
+                                            </span>
+                                        </div>
                                     </div>
 
                                     <div class="form-group">
                                         <label>Keterangan</label>
-                                        <textarea name="notes" id="notes" class="form-control" rows="4" 
-                                                  placeholder="Catatan atau keterangan tambahan...">{{ $item->notes }}</textarea>
+                                        <div class="form-control-static" style="min-height: 80px; padding: 10px; background-color: #f5f5f5; border-radius: 4px;">
+                                            {{ $item->notes ?: '-' }}
+                                        </div>
                                     </div>
 
-                                    <div class="form-group" style="margin-top: 20px;">
-                                        <button type="submit" class="btn btn-primary btn-block">
-                                            <i class="fa fa-save"></i> Simpan Verifikasi
-                                        </button>
+                                    <div class="alert alert-info" style="margin-top: 20px; margin-bottom: 0;">
+                                        <i class="fa fa-info-circle"></i> Anda tidak memiliki akses untuk mengubah verifikasi ini.
                                     </div>
-                                </form>
+                                @endcan
                             </div>
                         </div>
                     </div>

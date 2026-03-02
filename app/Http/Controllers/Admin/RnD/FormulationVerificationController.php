@@ -27,7 +27,7 @@ class FormulationVerificationController extends Controller
             ])
             ->whereHas('purchaseOrder', function($q) {
                 $q->whereHas('category', function($cat) {
-                    $cat->where('code', 'LEGAL');
+                    $cat->where('code', 'FG');
                 })
                 ->whereHas('statusOrder', function($status) {
                     $status->where('code', '!=', 'DRAFT_SO');
@@ -194,7 +194,7 @@ class FormulationVerificationController extends Controller
     {
         $items = PurchaseOrderItem::whereHas('purchaseOrder', function($q) {
             $q->whereHas('category', function($cat) {
-                $cat->where('code', 'LEGAL');
+                $cat->where('code', 'FG');
             })
             ->whereHas('statusOrder', function($status) {
                 $status->where('code', '!=', 'DRAFT_SO');
@@ -231,6 +231,11 @@ class FormulationVerificationController extends Controller
 
     public function show($id)
     {
+        // Allow view without update permission
+        if (!auth()->user()->can('view formulation verification')) {
+            abort(403, 'User does not have the right permissions.');
+        }
+
         $item = PurchaseOrderItem::with([
             'purchaseOrder.customer',
             'purchaseOrder.category',
@@ -240,8 +245,8 @@ class FormulationVerificationController extends Controller
             'statusVerifAttribute'
         ])->findOrFail($id);
 
-        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'LEGAL') {
-            abort(404, 'Item not found in Legal/Service category');
+        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'FG') {
+            abort(404, 'Item not found in FG/Service category');
         }
 
         $page = 'Detail Item - ' . ($item->formula->formula_no ?? $item->description ?? 'Item #' . $id);
@@ -250,6 +255,14 @@ class FormulationVerificationController extends Controller
 
     public function updateDetail(Request $request, $id)
     {
+        // Check update permission
+        if (!auth()->user()->can('update formulation verification')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User does not have the right permissions.'
+            ], 403);
+        }
+
         $request->validate([
             'status_verif' => 'required|string',
             'notes' => 'nullable|string'

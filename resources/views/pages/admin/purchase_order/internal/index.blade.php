@@ -95,7 +95,7 @@
                                 <span class="status-icon bg-primary"><i class="fa fa-truck"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Delivery</span>
-                                    <span class="status-count">{{ $counts['kirim'] ?? 0 }}</span>
+                                    <span class="status-count">{{ $counts['send'] ?? 0 }}</span>
                                 </div>
                             </a>
                         </li>

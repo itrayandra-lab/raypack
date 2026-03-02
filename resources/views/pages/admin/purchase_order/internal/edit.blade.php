@@ -18,7 +18,7 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>PO Number <span class="text-danger">*</span></label>
+                                <label>PO Number</label>
                                 <input type="text" name="po_number" class="form-control" value="{{ $purchaseOrder->po_number }}" readonly placeholder="Auto-generated">
                             </div>
                         </div>
@@ -26,41 +26,6 @@
                             <div class="form-group">
                                 <label>PO Date <span class="text-danger">*</span></label>
                                 <input type="date" name="po_date" class="form-control" value="{{ $purchaseOrder->po_date->format('Y-m-d') }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
-                                    <option value="">Select Brand</option>
-                                    @foreach($brands as $brand)
-                                        <option value="{{ $brand->id }}" data-code="{{ $brand->brand_code }}" {{ $purchaseOrder->brand_id == $brand->id ? 'selected' : '' }}>{{ $brand->brand_name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_id" class="form-control select2" required>
-                                    <option value="">Select Supplier</option>
-                                    @foreach($suppliers as $supplier)
-                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->full_name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Customer <span class="text-danger">*</span></label>
-                                <select name="customer_id" class="form-control select2" required>
-                                    <option value="">Select Customer</option>
-                                    @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}" {{ $purchaseOrder->customer_id == $customer->id ? 'selected' : '' }}>{{ $customer->full_name }}</option>
-                                    @endforeach
-                                </select>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -78,23 +43,35 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Status <span class="text-danger">*</span></label>
-                                @if(Auth::user()->hasAnyRole(['Super Admin', 'admin', 'finance', 'Finance']))
-                                    <select name="status_order_id" class="form-control select2" required>
-                                        <option value="">Select Status</option>
-                                        @foreach($statuses as $sts)
-                                            <option value="{{ $sts->id }}" {{ $purchaseOrder->status_order_id == $sts->id ? 'selected' : '' }}>{{ $sts->name }}</option>
-                                        @endforeach
-                                    </select>
-                                @else
-                                    @php
-                                        $currentStatus = $statuses->firstWhere('id', $purchaseOrder->status_order_id);
-                                    @endphp
-                                    <div style="padding-top: 7px;">
-                                        <span class="label label-primary" style="font-size: 100%;">{{ $currentStatus ? $currentStatus->name : '-' }}</span>
-                                        <input type="hidden" name="status_order_id" value="{{ $purchaseOrder->status_order_id }}">
-                                    </div>
-                                @endif
+                                <label>Customer <span class="text-danger">*</span></label>
+                                <select name="customer_id" class="form-control select2" required>
+                                    <option value="">Select Customer</option>
+                                    @foreach($customers as $customer)
+                                        <option value="{{ $customer->id }}" {{ $purchaseOrder->customer_id == $customer->id ? 'selected' : '' }}>{{ $customer->full_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Brand <span class="text-danger">*</span></label>
+                                <select name="brand_id" class="form-control select2" required>
+                                    <option value="">Select Brand</option>
+                                    @foreach($brands as $brand)
+                                        <option value="{{ $brand->id }}" data-code="{{ $brand->brand_code }}" data-customer-id="{{ $brand->customer_id }}" {{ $purchaseOrder->brand_id == $brand->id ? 'selected' : '' }}>{{ $brand->brand_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Supplier <span class="text-danger">*</span></label>
+                                <select name="supplier_id" class="form-control select2" required>
+                                    <option value="">Select Supplier</option>
+                                    @foreach($suppliers as $supplier)
+                                        <option value="{{ $supplier->id }}" data-type-code="{{ $supplier->type->code ?? '' }}" {{ $purchaseOrder->supplier_id == $supplier->id ? 'selected' : '' }}>{{ $supplier->full_name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -107,14 +84,14 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="20%">Product / Description</th>
-                                <th width="10%" class="col-netto">Netto</th>
-                                <th width="10%" class="col-satuan">Satuan</th>
-                                <th width="15%" class="col-formulasi">Formulasi</th>
-                                <th width="10%">Qty</th>
-                                <th width="15%">Price</th>
-                                <th width="15%">Total</th>
-                                <th width="5%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
+                                <th width="25%">Product / Description</th>
+                                <th width="8%" class="col-netto">Netto</th>
+                                <th width="8%" class="col-satuan">Satuan</th>
+                                <th width="20%" class="col-formulasi">Formulasi</th>
+                                <th width="7%">Qty</th>
+                                <th width="12%">Price</th>
+                                <th width="12%">Total</th>
+                                <th width="8%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -255,64 +232,97 @@ $(document).ready(function() {
     let rowIdx = {{ $purchaseOrder->items->count() }};
 
     $('.add-row').click(function() {
-        let tr = `
-            <tr class="item-row">
-                <td>
-                    <select name="items[${rowIdx}][product_or_description]" class="form-control select2 product-select">
-                        <option value="">Select Product or Type Description</option>
-                        @foreach($products as $prod)
-                            <option value="{{ $prod->id }}" 
-                                data-brand-id="{{ $prod->brand_id }}"
-                                data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
-                                data-formula-id="{{ $prod->formulation->id ?? '' }}"
-                            >
-                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
-                            </option>
-                        @endforeach
-                    </select>
-                </td>
-                <td class="col-netto">
-                    <select name="items[${rowIdx}][netto]" class="form-control netto-select">
-                        <option value="">-</option>
-                    </select>
-                </td>
-                <td class="col-satuan">
-                    <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
-                        <option value="">-</option>
-                        @foreach($uoms as $uom)
-                            <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
-                        @endforeach
-                    </select>
-                </td>
-                <td class="col-formulasi">
-                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
-                        <option value="">-</option>
-                        @foreach($formulas as $formula)
-                            <option value="{{ $formula->id }}">{{ $formula->formula_no }}</option>
-                        @endforeach
-                    </select>
-                </td>
-                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
-                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
-                <td><input type="text" class="form-control subtotal-input" readonly></td>
-                <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
-            </tr>
-        `;
-        $('#items-table tbody').append(tr);
-        initProductSelect(`.item-row:last .product-select`);
+        let brandId = $('select[name="brand_id"]').val();
         
-        let newPriceInput = $(`.item-row:last .price-input`);
-        newPriceInput.on('blur', function() {
-            let val = parseCurrency($(this).val());
-            $(this).val(formatCurrency(val));
-            calculateTotals();
-        });
+        if (!brandId) {
+            alert('Please select a brand first');
+            return;
+        }
+        
+        // Fetch products from server
+        $.ajax({
+            url: '{{ route("purchase-orders.get-products") }}',
+            method: 'GET',
+            data: { brand_id: brandId },
+            success: function(products) {
+                let productOptions = '<option value="">Select Product or Type Description</option>';
+                products.forEach(function(prod) {
+                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
+                    productOptions += `<option value="${prod.id}" 
+                        data-brand-id="${prod.brand_id}"
+                        data-variants='${variantsJson}'
+                        data-formula-id="${prod.formula_id || ''}"
+                    >${prod.text}</option>`;
+                });
+                
+                let tr = `
+                    <tr class="item-row">
+                        <td>
+                            <select name="items[${rowIdx}][product_or_description]" class="form-control product-select">
+                                ${productOptions}
+                            </select>
+                        </td>
+                        <td class="col-netto">
+                            <select name="items[${rowIdx}][netto]" class="form-control netto-select">
+                                <option value="">-</option>
+                            </select>
+                        </td>
+                        <td class="col-satuan">
+                            <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
+                                <option value="">-</option>
+                                @foreach($uoms as $uom)
+                                    <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td class="col-formulasi">
+                            <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
+                                <option value="">-</option>
+                                @foreach($formulas as $formula)
+                                    <option value="{{ $formula->id }}">{{ $formula->formula_no }}</option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
+                        <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
+                        <td><input type="text" class="form-control subtotal-input" readonly></td>
+                        <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
+                    </tr>
+                `;
+                
+                $('#items-table tbody').append(tr);
+                
+                // Get the new row
+                let newRow = $('.item-row:last');
+                
+                // Initialize Select2 for product select
+                let productSelect = newRow.find('.product-select');
+                initProductSelect(productSelect);
+                
+                // Initialize Select2 for other selects
+                newRow.find('.satuan-select, .formulasi-select').select2({
+                    placeholder: 'Select',
+                    allowClear: true
+                });
+                
+                // Bind price input events
+                let newPriceInput = newRow.find('.price-input');
+                newPriceInput.on('blur', function() {
+                    let val = parseCurrency($(this).val());
+                    $(this).val(formatCurrency(val));
+                    calculateTotals();
+                });
 
-        $('.select2:not(.product-select)').select2();
-        filterProducts();
-        toggleExtraColumns();
-        rowIdx++;
+                toggleExtraColumns();
+                rowIdx++;
+            },
+            error: function() {
+                alert('Failed to load products');
+            }
+        });
     });
+
+    // Remove filterProductsForRow function as it's no longer needed
 
     $(document).on('click', '.remove-row', function() {
         if ($('#items-table tbody tr').length > 1) {
@@ -403,6 +413,11 @@ $(document).ready(function() {
         }
     }
 
+    function getRomanMonth(month) {
+        const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+        return roman[month - 1] || 'I';
+    }
+
     function composePoNumber() {
         let poDate = $('input[name="po_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
@@ -463,51 +478,164 @@ $(document).ready(function() {
         let categoryCode = $('select[name="po_category"] option:selected').data('code');
         let supplierSelect = $('select[name="supplier_id"]');
         let currentSupplierId = supplierSelect.val();
+        
         if (!categoryCode) return;
-        if (!window.allSupplierOptions) window.allSupplierOptions = supplierSelect.find('option').clone();
+        
+        // Store all options on first run
+        if (!window.allSupplierOptions) {
+            window.allSupplierOptions = supplierSelect.find('option').clone();
+        }
+
+        // Destroy Select2 before manipulating options
+        if (supplierSelect.hasClass('select2-hidden-accessible')) {
+            supplierSelect.select2('destroy');
+        }
+
+        // Clear and rebuild options
         supplierSelect.empty();
         window.allSupplierOptions.each(function() {
             let option = $(this).clone();
             let supplierTypeCode = option.data('type-code');
-            if (option.val() === "") { supplierSelect.append(option); return; }
+            
+            // Always add empty option
+            if (option.val() === "") { 
+                supplierSelect.append(option); 
+                return; 
+            }
+
             let isVisible = false;
-            if (categoryCode === 'PACK') isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
-            else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
-            else isVisible = true;
+            if (categoryCode === 'PACK') {
+                isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
+            } else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) {
+                isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
+            } else {
+                isVisible = true;
+            }
+
             if (isVisible) {
-                if (option.val() == currentSupplierId) option.attr('selected', 'selected');
+                if (option.val() == currentSupplierId) {
+                    option.attr('selected', 'selected');
+                }
                 supplierSelect.append(option);
             }
         });
-        supplierSelect.trigger('change.select2');
+        
+        // Reinitialize Select2
+        supplierSelect.select2({
+            placeholder: 'Select Supplier',
+            allowClear: true
+        });
+        
+        // Set the value back if it's still in the filtered list
+        if (currentSupplierId && supplierSelect.find('option[value="' + currentSupplierId + '"]').length > 0) {
+            supplierSelect.val(currentSupplierId).trigger('change');
+        }
     }
 
     function filterProducts() {
         let brandId = $('select[name="brand_id"]').val();
         $('.product-select').each(function() {
             let select = $(this);
+            
+            // IMPORTANT: Save current value BEFORE any manipulation
             let currentValue = select.val();
-            if (!this.allOptions) this.allOptions = select.find('option').clone();
+            
+            // Store all options on first run for this specific select
+            if (!this.allOptions) {
+                this.allOptions = select.find('option').clone();
+            }
+
+            // Clear and rebuild
             select.empty();
+            
             this.allOptions.each(function() {
                 let option = $(this).clone();
                 let productBrandId = option.data('brand-id');
-                if (option.val() === "" || !productBrandId || productBrandId == brandId || option.val() == currentValue) {
-                    if (option.val() == currentValue) option.attr('selected', 'selected');
+                let optionValue = option.val();
+                
+                // Show option if:
+                // 1. It's empty option, OR
+                // 2. No brand selected yet, OR
+                // 3. Product has no brand, OR
+                // 4. Product brand matches selected brand, OR
+                // 5. This is the currently selected value (keep it visible)
+                let shouldShow = (
+                    optionValue === "" || 
+                    !brandId || 
+                    !productBrandId || 
+                    productBrandId == brandId || 
+                    optionValue == currentValue
+                );
+                
+                if (shouldShow) {
+                    // Mark as selected if it matches current value
+                    if (optionValue == currentValue && currentValue !== "") {
+                        option.prop('selected', true);
+                    }
                     select.append(option);
                 }
             });
-            select.trigger('change.select2');
+            
+            // Set the value back explicitly
+            if (currentValue) {
+                select.val(currentValue);
+            }
+            
+            // Trigger change only if select2 is initialized
+            if (select.hasClass('select2-hidden-accessible')) {
+                select.trigger('change.select2');
+            }
         });
     }
 
+    function filterBrands() {
+        let customerId = $('select[name="customer_id"]').val();
+        let brandSelect = $('select[name="brand_id"]');
+        let currentBrandId = brandSelect.val();
+        
+        if (!window.allBrandOptions) {
+            window.allBrandOptions = brandSelect.find('option').clone();
+        }
+
+        brandSelect.empty();
+        window.allBrandOptions.each(function() {
+            let option = $(this).clone();
+            let brandCustomerId = option.data('customer-id');
+            
+            if (option.val() === "") {
+                brandSelect.append(option);
+                return;
+            }
+
+            if (!customerId) {
+                brandSelect.append(option);
+                return;
+            }
+
+            if (brandCustomerId == customerId) {
+                if (option.val() == currentBrandId) {
+                    option.attr('selected', 'selected');
+                }
+                brandSelect.append(option);
+            }
+        });
+        
+        if (currentBrandId && !brandSelect.find('option[value="' + currentBrandId + '"]').length) {
+            brandSelect.val('').trigger('change');
+        }
+        
+        brandSelect.trigger('change.select2');
+    }
+
     $('input[name="po_date"]').on('change input', composePoNumber);
+    $('select[name="customer_id"]').on('change', function() { filterBrands(); });
     $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); });
     $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
 
     filterSuppliers();
     toggleExtraColumns();
     filterProducts();
+    filterBrands();
 });
 </script>
 @endpush

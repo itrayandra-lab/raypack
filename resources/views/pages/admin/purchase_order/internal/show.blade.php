@@ -25,8 +25,63 @@
                                 <td>{{ $purchaseOrder->source ? $purchaseOrder->source->nama : '-' }}</td>
                             </tr>
                             <tr>
+                                <th>Category</th>
+                                <td>
+                                    @php
+                                        $categoryBadgeClass = 'badge-default';
+                                        if ($purchaseOrder->category) {
+                                            switch($purchaseOrder->category->code) {
+                                                case 'FG':
+                                                    $categoryBadgeClass = 'badge-primary';
+                                                    break;
+                                                case 'BULK':
+                                                    $categoryBadgeClass = 'badge-info';
+                                                    break;
+                                                case 'SERVICE':
+                                                    $categoryBadgeClass = 'badge-warning';
+                                                    break;
+                                                case 'LEGAL':
+                                                    $categoryBadgeClass = 'badge-success';
+                                                    break;
+                                            }
+                                        }
+                                    @endphp
+                                    <span class="badge {{ $categoryBadgeClass }}">{{ $purchaseOrder->category ? $purchaseOrder->category->name : '-' }}</span>
+                                </td>
+                            </tr>
+                            <tr>
                                 <th>Status</th>
-                                <td><span class="badge">{{ $purchaseOrder->statusAttribute ? $purchaseOrder->statusAttribute->name : '-' }}</span></td>
+                                <td>
+                                    @php
+                                        $statusBadgeClass = 'badge-default';
+                                        if ($purchaseOrder->statusAttribute) {
+                                            switch($purchaseOrder->statusAttribute->code) {
+                                                case 'DRAFT_SO':
+                                                    $statusBadgeClass = 'badge-secondary';
+                                                    break;
+                                                case 'CONFIRM_SO':
+                                                    $statusBadgeClass = 'badge-primary';
+                                                    break;
+                                                case 'PENDING_SO':
+                                                    $statusBadgeClass = 'badge-warning';
+                                                    break;
+                                                case 'PROCESS_SO':
+                                                    $statusBadgeClass = 'badge-info';
+                                                    break;
+                                                case 'DONE_SO':
+                                                    $statusBadgeClass = 'badge-success';
+                                                    break;
+                                                case 'SENT_SO':
+                                                    $statusBadgeClass = 'badge-primary';
+                                                    break;
+                                                case 'CANCELED_SO':
+                                                    $statusBadgeClass = 'badge-danger';
+                                                    break;
+                                            }
+                                        }
+                                    @endphp
+                                    <span class="badge {{ $statusBadgeClass }}">{{ $purchaseOrder->statusAttribute ? $purchaseOrder->statusAttribute->name : '-' }}</span>
+                                </td>
                             </tr>
                         </table>
                     </div>
@@ -39,10 +94,14 @@
                             <tr>
                                 <th>Supplier</th>
                                 <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
-            </tr>
+                            </tr>
                             <tr>
                                 <th>Address</th>
                                 <td>{{ $purchaseOrder->source ? $purchaseOrder->source->address : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Currency</th>
+                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }}</td>
                             </tr>
                         </table>
                     </div>
@@ -132,22 +191,22 @@
                     @can('view purchase order prices')
                     <tfoot>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Total</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Subtotal</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
                         </tr>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Tax</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->tax, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
                         </tr>
-                        <tr>
+                        <tr class="bg-primary" style="background-color: #f0f8ff;">
                             <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Grand Total</th>
-                            <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
+                            <th style="font-size: 16px;">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
