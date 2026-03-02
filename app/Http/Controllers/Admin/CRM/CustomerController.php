@@ -144,21 +144,21 @@ class CustomerController extends Controller
         $usersQuery = User::with(['employee.company', 'employee.division'])
             ->whereHas('employee.company');
 
-        if ($activeCompanyId === 'all') {
-            if (!$isExcludedRole) {
-                $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+        // if ($activeCompanyId === 'all') {
+        //     if (!$isExcludedRole) {
+        //         $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
                 
-                if (!empty($userCompanyIds)) {
-                    $usersQuery->whereHas('employee', function($q) use ($userCompanyIds) {
-                        $q->whereIn('company_id', $userCompanyIds);
-                    });
-                }
-            }
-        } elseif ($activeCompanyId) {
-            $usersQuery->whereHas('employee', function($q) use ($activeCompanyId) {
-                $q->where('company_id', $activeCompanyId);
-            });
-        }
+        //         if (!empty($userCompanyIds)) {
+        //             $usersQuery->whereHas('employee', function($q) use ($userCompanyIds) {
+        //                 $q->whereIn('company_id', $userCompanyIds);
+        //             });
+        //         }
+        //     }
+        // } elseif ($activeCompanyId) {
+        //     $usersQuery->whereHas('employee', function($q) use ($activeCompanyId) {
+        //         $q->where('company_id', $activeCompanyId);
+        //     });
+        // }
 
         $users = $usersQuery->get();
 
