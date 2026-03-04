@@ -68,7 +68,7 @@ class LogSecurityEvents
                     'method' => $request->method(),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
-                    'request_data' => substr($requestData, 0, 500), // Limit to 500 chars
+                    'request_data' => substr($requestData, 0, 500),
                     'timestamp' => now()->toDateTimeString(),
                 ]);
                 break;
