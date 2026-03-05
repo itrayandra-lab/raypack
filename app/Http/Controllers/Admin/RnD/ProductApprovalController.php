@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\RnD;
 
 use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
+use App\Models\BpomProduct;
 use App\Models\Brand;
 use App\Models\Company;
 use App\Models\Customer;

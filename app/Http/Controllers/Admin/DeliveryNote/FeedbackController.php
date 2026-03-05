@@ -121,19 +121,19 @@ class FeedbackController extends Controller
                 ->addColumn('action', function($row) {
                     $html = '';
                     
-                    if ($row->status_item === 'pending') {
-                        if (auth()->user()->can('create sample feedback')) {
-                            $html .= '
-                                <button type="button" class="btn btn-primary btn-xs btn-feedback" 
-                                    data-item-id="' . $row->id . '" 
-                                    data-formula="' . ($row->formula->formula_no ?? '-') . '">
-                                    <i class="fa fa-edit"></i> Beri Feedback
-                                </button>
-                            ';
-                        } else {
-                            $html = '<span class="text-muted">-</span>';
-                        }
-                    } elseif ($row->status_item === 'revision' && $row->formula_id) {
+                    // Semua status bisa di-edit
+                    if (auth()->user()->can('create sample feedback')) {
+                        $html .= '
+                            <button type="button" class="btn btn-primary btn-xs btn-feedback" 
+                                data-item-id="' . $row->id . '" 
+                                data-formula="' . ($row->formula->formula_no ?? '-') . '">
+                                <i class="fa fa-edit"></i> Edit Feedback
+                            </button>
+                        ';
+                    }
+                    
+                    // Tambahan untuk status revision - tampilkan info trial baru
+                    if ($row->status_item === 'revision' && $row->formula_id) {
                         $feedbackRevision = FeedbackRevision::where('feedback_item_id', $row->id)
                             ->where('original_formula_id', $row->formula_id)
                             ->with(['revisionFormula.creator'])
@@ -167,15 +167,16 @@ class FeedbackController extends Controller
                                 $html .= '
                                     <a href="' . route('formulas.create-trial', $row->formula_id) . '?feedback_item_id=' . $row->id . '" 
                                        class="btn btn-warning btn-xs" 
+                                       style="margin-top: 4px;"
                                        title="Buat Trial Baru">
                                         <i class="fa fa-flask"></i> Trial Baru
                                     </a>
                                 ';
-                            } else {
-                                $html = '<span class="text-muted">-</span>';
                             }
                         }
-                    } else {
+                    }
+                    
+                    if (empty($html)) {
                         $html = '<span class="text-muted">-</span>';
                     }
                     

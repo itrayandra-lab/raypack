@@ -599,12 +599,36 @@ class DeliveryNoteController extends Controller
                 Fpdf::AddPage('L', 'A4');
             }
             
-            Fpdf::Cell($wFormulasi, 7, $formulaNo, 0, 0, 'L');
-            Fpdf::Cell($wTanggal, 7, $formulaDate, 0, 0, 'L');
-            Fpdf::Cell($wProduk, 7, $productName, 0, 0, 'L');
-            Fpdf::Cell($wNetto, 7, $nettoSatuan, 0, 0, 'L');
-            Fpdf::Cell($wQty, 7, $qty, 0, 0, 'L');
-            Fpdf::Cell($wKeterangan, 7, $keterangan, 0, 1, 'L');
+            // Simpan posisi Y awal untuk baris ini
+            $startY = Fpdf::GetY();
+            $startX = 10;
+            
+            // Hitung tinggi yang dibutuhkan untuk keterangan (MultiCell)
+            $tempY = Fpdf::GetY();
+            $tempX = Fpdf::GetX();
+            
+            // Hitung berapa baris yang dibutuhkan untuk keterangan
+            Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
+            Fpdf::MultiCell($wKeterangan, 7, $keterangan, 0, 'L');
+            $endY = Fpdf::GetY();
+            $cellHeight = $endY - $startY;
+            
+            // Reset posisi ke awal baris
+            Fpdf::SetXY($startX, $startY);
+            
+            // Gambar semua cell dengan tinggi yang sama
+            Fpdf::Cell($wFormulasi, $cellHeight, $formulaNo, 0, 0, 'L');
+            Fpdf::Cell($wTanggal, $cellHeight, $formulaDate, 0, 0, 'L');
+            Fpdf::Cell($wProduk, $cellHeight, $productName, 0, 0, 'L');
+            Fpdf::Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
+            Fpdf::Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
+            
+            // Gambar MultiCell untuk keterangan
+            Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
+            Fpdf::MultiCell($wKeterangan, 7, $keterangan, 0, 'L');
+            
+            // Set posisi Y ke akhir baris
+            Fpdf::SetY($endY);
         }
         
         Fpdf::Line(10, Fpdf::GetY(), 287, Fpdf::GetY());
@@ -634,11 +658,11 @@ class DeliveryNoteController extends Controller
             Fpdf::Line($x, $dashY, min($x + 2, 287), $dashY);
         }
         
-        Fpdf::Ln(3);
+        Fpdf::Ln(2);
         
         Fpdf::SetLineWidth(0.3);
         $boxStartY = Fpdf::GetY();
-        $boxHeight = 33; 
+        $boxHeight = 24; 
         $boxWidth = $printableWidth / 2; 
         $boxStartX = 10; 
         
@@ -655,30 +679,30 @@ class DeliveryNoteController extends Controller
             Fpdf::Line($boxStartX + $boxWidth, $y, $boxStartX + $boxWidth, min($y + 2, $boxStartY + $boxHeight));
         }
         
-        Fpdf::Ln(2);
-        
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell($boxWidth, 5, 'BUKTI PENERIMAAN SAMPEL', 0, 1, 'C');
         Fpdf::Ln(1);
         
-        Fpdf::SetFont('Arial', '', 8);
+        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::Cell($boxWidth, 4, 'BUKTI PENERIMAAN SAMPEL', 0, 1, 'C');
+        Fpdf::Ln(0.5);
         
-        Fpdf::Cell(25, 5, 'No. SJ', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery->sj_no, 0, 1, 'L');
+        Fpdf::SetFont('Arial', '', 7);
         
-        Fpdf::Cell(25, 5, 'Tanggal', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery->delivery_date->format('d/m/Y'), 0, 1, 'L');
+        Fpdf::Cell(20, 3.5, 'No. SJ', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $delivery->sj_no, 0, 1, 'L');
+        
+        Fpdf::Cell(20, 3.5, 'Tanggal', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $delivery->delivery_date->format('d/m/Y'), 0, 1, 'L');
         
         $senderPhone = $delivery->sender && $delivery->sender->phone ? ' (' . $delivery->sender->phone . ')' : '';
-        Fpdf::Cell(25, 5, 'Pengirim', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
+        Fpdf::Cell(20, 3.5, 'Pengirim', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
         
         $receiver =  $receiverName  . ' (' . $delivery?->customer?->phone . ')';
-        Fpdf::Cell(25, 5, 'Penerima', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $receiver, 0, 1, 'L');
+        Fpdf::Cell(20, 3.5, 'Penerima', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $receiver, 0, 1, 'L');
 
-        Fpdf::Cell(25, 5, 'Alamat', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 25, 5, ': ' . $delivery?->customer?->address, 0, 1, 'L');
+        Fpdf::Cell(20, 3.5, 'Alamat', 0, 0, 'L');
+        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $delivery?->customer?->address, 0, 1, 'L');
         
         Fpdf::SetY(195);
         Fpdf::SetFont('Arial', 'I', 7);

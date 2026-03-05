@@ -897,7 +897,7 @@ class FormulaController extends Controller
         $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
         $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
 
-        $drawInfoRow('Bentuk', $spec->color ?? '-', 'Aroma', $spec->odor ?? '-');
+        $drawInfoRow('Bentuk', $spec->form_types ?? '-', 'Aroma', $spec->odor ?? '-');
         $drawInfoRow('Warna', $spec->color ?? '-', 'Viskositas', $viscosity);
         $drawInfoRow('pH', $ph, 'Homogenitas', $spec->homogeneity ?? '-');
 

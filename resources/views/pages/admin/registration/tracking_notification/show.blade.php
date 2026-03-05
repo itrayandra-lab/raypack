@@ -13,27 +13,27 @@
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
-                        <h4 class="text-primary" style="margin-top: 0;">Informasi Purchase Order</h4>
+                        <h4 class="text-primary" style="margin-top: 0;">Informasi Sales Order</h4>
                         <table class="table table-borderless table-condensed">
                             <tr>
-                                <td width="35%"><strong>No. Purchase Order</strong></td>
+                                <td width="35%"><strong>No. Sales Order</strong></td>
                                 <td width="5%">:</td>
-                                <td>{{ $item->purchaseOrder->po_number }}</td>
+                                <td>{{ $item->salesOrder->so_number ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Tanggal PO</strong></td>
+                                <td><strong>Tanggal SO</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->purchaseOrder->po_date->format('d/m/Y') }}</td>
+                                <td>{{ $item->salesOrder && $item->salesOrder->so_date ? \Carbon\Carbon::parse($item->salesOrder->so_date)->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Customer</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->purchaseOrder->customer->full_name ?? '-' }}</td>
+                                <td>{{ $item->salesOrder && $item->salesOrder->customer ? $item->salesOrder->customer->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Brand</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
+                                <td>{{ $item->salesOrder && $item->salesOrder->brand ? $item->salesOrder->brand->brand_name : '-' }}</td>
                             </tr>
                         </table>
 

@@ -360,21 +360,14 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders') || auth()->user()->can('view converters') || auth()->user()->can('view sales orders'))
+                @if(auth()->user()->can('view converters') || auth()->user()->can('view sales orders'))
                  <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Order', 'Kurs', 'Sales Order']) }}">
+                        class="waves-effect {{ isActive($page, ['Kurs', 'Sales Order']) }}">
                         <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view purchase orders')
-                        <li>
-                            <a class="{{ isActive($page, 'Purchase Order') }}" href="{{ route('purchase-orders.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Purchase Order
-                            </a>
-                        </li>
-                        @endcan
                         @can('view sales orders')
                         <li>
                             <a class="{{ isActive($page, 'Sales Order') }}" href="{{ route('sales-orders.index') }}">
@@ -392,6 +385,29 @@
                     </ul>
                 </li>
                 @endif
+
+                <!-- Purchasing -->
+                @can('view purchase orders')
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['PO Bahan Baku', 'PO Kemasan']) }}">
+                        <i class="fa fa-shopping-cart"></i> <span>Purchasing</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'PO Bahan Baku') }}" href="{{ route('purchasing.ingredients.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Bahan Baku
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PO Kemasan') }}" href="{{ route('purchasing.packaging.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Kemasan
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endcan
 
                 <!-- Registration -->
                 @can('view service legal review')

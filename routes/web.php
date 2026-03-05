@@ -465,7 +465,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('uoms-list', [UomController::class , 'list'])->name('uoms.list');
         Route::resource('uoms', UomController::class)->except(['index', 'show']);
 
-        # Purchase Order System
+        # Purchase Order System (OLD - Keep for reference)
         Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
         Route::get('purchase-orders/get-products', [PurchaseOrderController::class , 'getProducts'])->name('purchase-orders.get-products');
         Route::get('purchase-orders/search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('purchase-orders.search-formulas');
@@ -485,6 +485,17 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         
         // Purchase Order Resource Routes
         Route::resource('purchase-orders', PurchaseOrderController::class)->middleware('permission:view purchase orders');
+
+        # Purchasing Module (NEW)
+        Route::group(['prefix' => 'purchasing', 'as' => 'purchasing.'], function () {
+            // PO Bahan Baku (Ingredients)
+            Route::resource('ingredients', \App\Http\Controllers\Admin\Purchasing\IngredientsPurchaseOrderController::class)
+                ->middleware('permission:view purchase orders');
+            
+            // PO Kemasan (Packaging)
+            Route::resource('packaging', \App\Http\Controllers\Admin\Purchasing\PackagingPurchaseOrderController::class)
+                ->middleware('permission:view purchase orders');
+        });
 
         # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {

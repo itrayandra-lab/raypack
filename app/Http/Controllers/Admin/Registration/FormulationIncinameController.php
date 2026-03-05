@@ -16,11 +16,11 @@ class FormulationIncinameController extends Controller
             $query = Formula::query()
                 ->select('t_formula.*')
                 ->with(['customer'])
-                ->whereHas('purchaseOrderItems.purchaseOrder', function($q) {
+                ->whereHas('salesOrderItems.salesOrder', function($q) {
                     $q->whereHas('category', function($cat) {
                         $cat->where('code', 'LEGAL');
                     })
-                    ->whereHas('statusOrder', function($status) {
+                    ->whereHas('status', function($status) {
                         $status->where('code', '!=', 'DRAFT_SO');
                     });
                 })
@@ -68,8 +68,8 @@ class FormulationIncinameController extends Controller
                     return $html;
                 })
                 ->addColumn('status_info', function($row) {
-                    $item = $row->purchaseOrderItems()
-                        ->whereHas('purchaseOrder', function($q) {
+                    $item = $row->salesOrderItems()
+                        ->whereHas('salesOrder', function($q) {
                             $q->whereHas('category', function($cat) {
                                 $cat->where('code', 'LEGAL');
                             });
@@ -133,7 +133,7 @@ class FormulationIncinameController extends Controller
     {
         $formula = Formula::with([
             'customer', 
-            'purchaseOrderItems.purchaseOrder',
+            'salesOrderItems.salesOrder',
             'details.ingredientMaster.inciMaps.ingredientFunction',  // Eager load inciMaps
             'details.supplier',
             'details.function'
