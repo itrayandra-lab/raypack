@@ -360,25 +360,25 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders internal') || auth()->user()->can('view purchase orders external') || auth()->user()->can('view purchase order requests') || auth()->user()->can('view converters'))
+                @if(auth()->user()->can('view purchase orders') || auth()->user()->can('view converters') || auth()->user()->can('view sales orders'))
                  <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Order', 'PO Internal', 'PO Eksternal', 'Kurs']) }}">
+                        class="waves-effect {{ isActive($page, ['Purchase Order', 'Kurs', 'Sales Order']) }}">
                         <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view purchase orders internal')
+                        @can('view purchase orders')
                         <li>
-                            <a class="{{ isActive($page, 'PO Internal') }}" href="{{ route('purchase-orders.internal.index') }}">
-                                <i class="mdi mdi-circle-small"></i> PO Internal
+                            <a class="{{ isActive($page, 'Purchase Order') }}" href="{{ route('purchase-orders.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchase Order
                             </a>
                         </li>
                         @endcan
-                        @can('view purchase orders external')
+                        @can('view sales orders')
                         <li>
-                            <a class="{{ isActive($page, 'PO Eksternal') }}" href="{{ route('purchase-orders.external.index') }}">
-                                <i class="mdi mdi-circle-small"></i> PO Eksternal
+                            <a class="{{ isActive($page, 'Sales Order') }}" href="{{ route('sales-orders.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Sales Order
                             </a>
                         </li>
                         @endcan

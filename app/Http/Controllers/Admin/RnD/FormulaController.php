@@ -686,12 +686,13 @@ class FormulaController extends Controller
         return response()->json(['message' => 'Formulasi berhasil dihapus']);
     }
 
-    public function createTrial($id)
+    public function createTrial($id, Request $request)
     {
         abort_unless(Auth::user()->can('create trial'), 403);
 
         $originalFormula = Formula::findOrFail($id);
         $user = Auth::user();
+        $feedbackItemId = $request->get('feedback_item_id'); // Ambil dari query parameter
 
         DB::beginTransaction();
         try {
@@ -729,6 +730,16 @@ class FormulaController extends Controller
             }
 
             $newFormula->updateTotalPercentage();
+
+            // Jika trial ini dibuat dari feedback revisi, rekam ke tabel t_feedback_revisions
+            if ($feedbackItemId) {
+                \App\Models\FeedbackRevision::create([
+                    'feedback_item_id' => $feedbackItemId,
+                    'original_formula_id' => $originalFormula->id,
+                    'revision_formula_id' => $newFormula->id,
+                    'created_by' => $user->id,
+                ]);
+            }
 
             DB::commit();
 

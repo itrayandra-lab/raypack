@@ -37,6 +37,7 @@ use App\Http\Controllers\Admin\MasterData\EmployeeController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
+use App\Http\Controllers\Admin\Finance\SalesOrderController;
 
 # Marketing Controllers
 use App\Http\Controllers\Admin\RnD\FormulaController;
@@ -469,51 +470,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('purchase-orders/get-products', [PurchaseOrderController::class , 'getProducts'])->name('purchase-orders.get-products');
         Route::get('purchase-orders/search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('purchase-orders.search-formulas');
 
-        Route::group(['prefix' => 'purchase-orders', 'as' => 'purchase-orders.'], function () {
-            // Request Store (for modal submission)
-            Route::post('requests', [PurchaseOrderController::class , 'storeRequest'])->name('requests.store');
-            
-            // Internal PO Actions
-            Route::post('internal/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('internal.process');
-            Route::post('internal/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('internal.complete');
-            Route::post('internal/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('internal.set-pending');
-            Route::post('internal/{id}/send', [PurchaseOrderController::class , 'send'])->name('internal.send');
-            Route::post('internal/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('internal.confirm');
-            Route::post('internal/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('internal.reject');
-            Route::post('internal/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('internal.approve-finance');
-            Route::post('internal/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('internal.reject-finance');
-            
-            // External PO Actions
-            Route::post('external/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('external.process');
-            Route::post('external/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('external.complete');
-            Route::post('external/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('external.set-pending');
-            Route::post('external/{id}/send', [PurchaseOrderController::class , 'send'])->name('external.send');
-            Route::post('external/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('external.confirm');
-            Route::post('external/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('external.reject');
-            Route::post('external/{id}/approve-finance', [PurchaseOrderController::class , 'approveFinance'])->name('external.approve-finance');
-            Route::post('external/{id}/reject-finance', [PurchaseOrderController::class , 'rejectFinance'])->name('external.reject-finance');
-
-            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-
-            // Internal PO Resource
-            Route::get('internal', [PurchaseOrderController::class , 'index'])->name('internal.index')->middleware('permission:view purchase orders internal');
-            Route::get('internal/create', [PurchaseOrderController::class , 'create'])->name('internal.create')->middleware('permission:create purchase orders internal');
-            Route::post('internal', [PurchaseOrderController::class , 'store'])->name('internal.store')->middleware('permission:create purchase orders internal');
-            Route::get('internal/{internal}', [PurchaseOrderController::class , 'show'])->name('internal.show')->middleware('permission:view purchase orders internal');
-            Route::get('internal/{internal}/edit', [PurchaseOrderController::class , 'edit'])->name('internal.edit')->middleware('permission:edit purchase orders internal');
-            Route::put('internal/{internal}', [PurchaseOrderController::class , 'update'])->name('internal.update')->middleware('permission:edit purchase orders internal');
-            Route::delete('internal/{internal}', [PurchaseOrderController::class , 'destroy'])->name('internal.destroy')->middleware('permission:delete purchase orders internal');
-
-            // External PO Resource
-            Route::get('external', [PurchaseOrderController::class , 'index'])->name('external.index')->middleware('permission:view purchase orders external');
-            Route::get('external/create', [PurchaseOrderController::class , 'create'])->name('external.create')->middleware('permission:create purchase orders external');
-            Route::post('external', [PurchaseOrderController::class , 'store'])->name('external.store')->middleware('permission:create purchase orders external');
-            Route::get('external/{external}', [PurchaseOrderController::class , 'show'])->name('external.show')->middleware('permission:view purchase orders external');
-            Route::get('external/{external}/edit', [PurchaseOrderController::class , 'edit'])->name('external.edit')->middleware('permission:edit purchase orders external');
-            Route::put('external/{external}', [PurchaseOrderController::class , 'update'])->name('external.update')->middleware('permission:edit purchase orders external');
-            Route::delete('external/{external}', [PurchaseOrderController::class , 'destroy'])->name('external.destroy')->middleware('permission:delete purchase orders external');
-        });
+        // Purchase Order Request Routes
+        Route::post('purchase-orders/requests/store', [\App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController::class, 'storeRequest'])->name('purchase-orders.requests.store');
+        Route::post('purchase-orders/{id}/approve-finance', [\App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController::class, 'approveFinance'])->name('purchase-orders.approve-finance');
+        Route::post('purchase-orders/{id}/reject-finance', [\App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController::class, 'rejectFinance'])->name('purchase-orders.reject-finance');
+        
+        // Purchase Order Action Routes
+        Route::post('purchase-orders/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('purchase-orders.process');
+        Route::post('purchase-orders/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('purchase-orders.complete');
+        Route::post('purchase-orders/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('purchase-orders.set-pending');
+        Route::post('purchase-orders/{id}/send', [PurchaseOrderController::class , 'send'])->name('purchase-orders.send');
+        Route::post('purchase-orders/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('purchase-orders.confirm');
+        Route::post('purchase-orders/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('purchase-orders.reject');
+        
+        // Purchase Order Resource Routes
+        Route::resource('purchase-orders', PurchaseOrderController::class)->middleware('permission:view purchase orders');
 
         # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
@@ -536,6 +507,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('formulation-verification/update-status', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateStatus'])->name('formulation-verification.update-status');
             Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateDetail'])->name('formulation-verification.update-detail');
         });
+
+        # Sales Order Management
+        Route::get('sales-orders/get-products', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'getProducts'])->name('sales-orders.get-products');
+        Route::post('sales-orders/{id}/confirm', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');
+        Route::post('sales-orders/{id}/set-pending', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'setPending'])->name('sales-orders.set-pending');
+        Route::post('sales-orders/{id}/process', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'processOrder'])->name('sales-orders.process');
+        Route::post('sales-orders/{id}/complete', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'completeOrder'])->name('sales-orders.complete');
+        Route::post('sales-orders/{id}/send', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'send'])->name('sales-orders.send');
+        Route::post('sales-orders/{id}/reject', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'reject'])->name('sales-orders.reject');
+        
+        // Sales Order Request Routes
+        Route::post('sales-orders/requests/store', [\App\Http\Controllers\Admin\Finance\SalesOrderRequestController::class, 'storeRequest'])->name('sales-orders.requests.store');
+        Route::post('sales-orders/{id}/approve', [\App\Http\Controllers\Admin\Finance\SalesOrderRequestController::class, 'approve'])->name('sales-orders.requests.approve');
+        Route::post('sales-orders/{id}/reject-request', [\App\Http\Controllers\Admin\Finance\SalesOrderRequestController::class, 'reject'])->name('sales-orders.requests.reject');
+        
+        Route::resource('sales-orders', \App\Http\Controllers\Admin\Finance\SalesOrderController::class)->middleware('permission:view sales orders');
 
         # Currency Converter
         Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');

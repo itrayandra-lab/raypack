@@ -118,53 +118,27 @@
                         </div>
                     @endcan
 
-                    @can('create purchase orders internal')
+                    @can('create purchase orders')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.internal.create') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders.create') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-info">
                                         <i class="fa fa-shopping-cart"></i>
                                     </div>
-                                    <small>PO Internal</small>
+                                    <small>Buat PO</small>
                                 </div>
                             </a>
                         </div>
                     @endcan
 
-                    @can('view purchase orders internal')
+                    @can('view purchase orders')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.internal.index') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-primary">
                                         <i class="fa fa-list"></i>
                                     </div>
-                                    <small>List PO Internal</small>
-                                </div>
-                            </a>
-                        </div>
-                    @endcan
-
-                    @can('create purchase orders external')
-                        <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.external.create') }}" style="text-decoration: none;">
-                                <div class="quick-action-card">
-                                    <div class="quick-action-icon text-danger">
-                                        <i class="fa fa-shopping-bag"></i>
-                                    </div>
-                                    <small>PO External</small>
-                                </div>
-                            </a>
-                        </div>
-                    @endcan
-
-                    @can('view purchase orders external')
-                        <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.external.index') }}" style="text-decoration: none;">
-                                <div class="quick-action-card">
-                                    <div class="quick-action-icon text-warning">
-                                        <i class="fa fa-list-alt"></i>
-                                    </div>
-                                    <small>List PO External</small>
+                                    <small>List Purchase Order</small>
                                 </div>
                             </a>
                         </div>

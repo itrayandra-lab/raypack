@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
-use App\Models\PurchaseOrderItem;
+use App\Models\SalesOrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -17,23 +17,23 @@ class FormulationVerificationController extends Controller
                 return response()->json($this->getStatusCounts());
             }
 
-            $query = PurchaseOrderItem::query()
-            ->select('t_purchase_orders_items.*')
+            $query = SalesOrderItem::query()
+            ->select('t_sales_order_items.*')
             ->with([
-                'purchaseOrder:id,po_number,po_date,customer_id',
-                'purchaseOrder.customer:id,nama_customer,greeting',
+                'salesOrder:id,so_number,so_date,customer_id',
+                'salesOrder.customer:id,nama_customer,greeting',
                 'formula:id,formula_no,product_name',
                 'statusVerifAttribute:id,code,name'
             ])
-            ->whereHas('purchaseOrder', function($q) {
+            ->whereHas('salesOrder', function($q) {
                 $q->whereHas('category', function($cat) {
                     $cat->where('code', 'FG');
                 })
-                ->whereHas('statusOrder', function($status) {
+                ->whereHas('status', function($status) {
                     $status->where('code', '!=', 'DRAFT_SO');
                 });
             })
-            ->orderBy('t_purchase_orders_items.id', 'desc');
+            ->orderBy('t_sales_order_items.id', 'desc');
 
             if ($request->has('status') && $request->status !== 'all') {
                 if ($request->status === 'pending') {
@@ -53,11 +53,11 @@ class FormulationVerificationController extends Controller
                         $searchValue = $request->search['value'];
                         
                         $query->where(function($q) use ($searchValue) {
-                            $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
-                                $po->where('po_number', 'like', "%{$searchValue}%")
-                                   ->orWhere('po_date', 'like', "%{$searchValue}%");
+                            $q->whereHas('salesOrder', function($so) use ($searchValue) {
+                                $so->where('so_number', 'like', "%{$searchValue}%")
+                                   ->orWhere('so_date', 'like', "%{$searchValue}%");
                             })
-                            ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
+                            ->orWhereHas('salesOrder.customer', function($cust) use ($searchValue) {
                                 $cust->where('nama_customer', 'like', "%{$searchValue}%")
                                      ->orWhere('greeting', 'like', "%{$searchValue}%");
                             })
@@ -69,13 +69,13 @@ class FormulationVerificationController extends Controller
                         });
                     }
                 })
-                ->addColumn('po_info', function($row) {
+                ->addColumn('so_info', function($row) {
                     $html = '<div style="line-height: 1.6;">';
-                    $html .= '<strong class="text-primary">' . ($row->purchaseOrder->po_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder->po_date ? $row->purchaseOrder->po_date->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->purchaseOrder->customer ? $row->purchaseOrder->customer->full_name : '-') . '</small>';
+                    $html .= '<strong class="text-primary">' . ($row->salesOrder->so_number ?? '-') . '</strong><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->salesOrder->so_date ? $row->salesOrder->so_date->format('d/m/Y') : '-') . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->salesOrder->customer ? $row->salesOrder->customer->full_name : '-') . '</small>';
                     $html .= '</div>';
-                    $html .= '<span class="po-id" data-po-id="' . $row->purchase_orders_id . '" style="display:none;"></span>';
+                    $html .= '<span class="so-id" data-so-id="' . $row->sales_order_id . '" style="display:none;"></span>';
                     
                     return $html;
                 })
@@ -179,7 +179,7 @@ class FormulationVerificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['po_info', 'formula_info', 'status_info', 'notes_info', 'action'])
+                ->rawColumns(['so_info', 'formula_info', 'status_info', 'notes_info', 'action'])
                 ->make(true);
         }
 
@@ -192,11 +192,11 @@ class FormulationVerificationController extends Controller
 
     public function getStatusCounts()
     {
-        $items = PurchaseOrderItem::whereHas('purchaseOrder', function($q) {
+        $items = SalesOrderItem::whereHas('salesOrder', function($q) {
             $q->whereHas('category', function($cat) {
                 $cat->where('code', 'FG');
             })
-            ->whereHas('statusOrder', function($status) {
+            ->whereHas('status', function($status) {
                 $status->where('code', '!=', 'DRAFT_SO');
             });
         });
@@ -215,11 +215,11 @@ class FormulationVerificationController extends Controller
     public function updateStatus(Request $request)
     {
         $request->validate([
-            'item_id' => 'required|exists:t_purchase_orders_items,id',
+            'item_id' => 'required|exists:t_sales_order_items,id',
             'status_verif' => 'required|string'
         ]);
 
-        $item = PurchaseOrderItem::findOrFail($request->item_id);
+        $item = SalesOrderItem::findOrFail($request->item_id);
         $item->status_verif = $request->status_verif;
         $item->save();
 
@@ -236,16 +236,16 @@ class FormulationVerificationController extends Controller
             abort(403, 'User does not have the right permissions.');
         }
 
-        $item = PurchaseOrderItem::with([
-            'purchaseOrder.customer',
-            'purchaseOrder.category',
-            'purchaseOrder.statusOrder',
+        $item = SalesOrderItem::with([
+            'salesOrder.customer',
+            'salesOrder.category',
+            'salesOrder.status',
             'formula',
             'product',
             'statusVerifAttribute'
         ])->findOrFail($id);
 
-        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'FG') {
+        if (!$item->salesOrder->category || $item->salesOrder->category->code !== 'FG') {
             abort(404, 'Item not found in FG/Service category');
         }
 
@@ -268,7 +268,7 @@ class FormulationVerificationController extends Controller
             'notes' => 'nullable|string'
         ]);
 
-        $item = PurchaseOrderItem::findOrFail($id);
+        $item = SalesOrderItem::findOrFail($id);
         
         $item->update([
             'status_verif' => $request->status_verif,

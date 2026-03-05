@@ -1,0 +1,348 @@
+@extends('layouts.admin.app')
+@section('title', 'Sales Order')
+
+@section('content')
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title">Data Sales Order</h3>
+            </div>
+            <div class="panel-body">
+                
+                <div class="status-nav-wrapper">
+                    <ul class="status-nav">
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                                <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">All SO</span>
+                                    <span class="status-count">{{ $counts['all'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
+                                <span class="status-icon bg-warning"><i class="fa fa-file-o"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Draft</span>
+                                    <span class="status-count">{{ $counts['draft'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="request">
+                                <span class="status-icon bg-danger"><i class="fa fa-clock-o"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Request</span>
+                                    <span class="status-count">{{ $counts['request'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                                <span class="status-icon bg-warning"><i class="fa fa-hourglass-half"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Pending</span>
+                                    <span class="status-count">{{ $counts['pending'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="confirmed">
+                                <span class="status-icon bg-info"><i class="fa fa-check"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Confirmed</span>
+                                    <span class="status-count">{{ $counts['confirmed'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="proses">
+                                <span class="status-icon bg-info"><i class="fa fa-refresh"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Process</span>
+                                    <span class="status-count">{{ $counts['proses'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="selesai">
+                                <span class="status-icon bg-success"><i class="fa fa-check-circle"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Finish</span>
+                                    <span class="status-count">{{ $counts['finish'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="kirim">
+                                <span class="status-icon bg-primary"><i class="fa fa-truck"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Delivery</span>
+                                    <span class="status-count">{{ $counts['send'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Cancel</span>
+                                    <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                @can('create sales orders')
+                <div class="panel-action mb-3">
+                    <a href="{{ route('sales-orders.create') }}" class="btn btn-success btn-sm">
+                        <i class="fa fa-plus"></i> Buat Sales Order
+                    </a>
+                </div>
+                @endcan
+
+                <table id="so-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Date</th>
+                            <th>SO Number</th>
+                            <th>Customer</th>
+                            <th>Status</th>
+                            <th>Grand Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Request Modal -->
+<div class="modal fade" id="requestModal" tabindex="-1" role="dialog" aria-labelledby="requestModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="requestModalLabel">Ajukan Request</h4>
+            </div>
+            <form id="requestForm">
+                @csrf
+                <div class="modal-body">
+                    <input type="hidden" name="sales_order_id" id="req_so_id">
+                    <input type="hidden" name="type" id="req_type">
+                    <div class="form-group">
+                        <label for="reason">Alasan <span class="text-danger">*</span></label>
+                        <textarea name="reason" id="reason" class="form-control" rows="4" required placeholder="Masukkan alasan request..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmitRequest">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@endsection
+
+@push('styles')
+<style>
+#requestModal {
+    z-index: 1050 !important;
+}
+#requestModal .modal-backdrop {
+    z-index: 1040 !important;
+}
+.status-nav-wrapper {
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+.status-nav-wrapper::-webkit-scrollbar {
+    display: none;
+}
+.status-nav {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 12px;
+    min-width: max-content;
+}
+.status-item {
+    flex: 1;
+}
+.status-link {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    text-decoration: none !important;
+    transition: all 0.2s ease-in-out;
+}
+.status-link:hover {
+    background: #fcfcfc;
+    border-color: #ccc;
+    color: inherit;
+}
+.status-link.active {
+    border-color: #337ab7;
+    background: #f4f8fb;
+    border-width: 2px;
+}
+.status-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    color: #fff;
+    font-size: 14px;
+}
+.bg-gray { background-color: #808b96; }
+.bg-info { background-color: #3498db; }
+.bg-warning { background-color: #f39c12; }
+.bg-success { background-color: #27ae60; }
+.bg-danger { background-color: #e74c3c; }
+.bg-primary { background-color: #337ab7; }
+
+.status-info {
+    display: flex;
+    flex-direction: column;
+}
+.status-label {
+    font-size: 11px;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+.status-count {
+    font-size: 16px;
+    font-weight: 700;
+    color: #333;
+    line-height: 1;
+}
+.status-link.active .status-label {
+    color: #337ab7;
+}
+</style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    let currentFilter = 'all';
+
+    const table = $('#so-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('sales-orders.index') }}",
+            data: function(d) {
+                if(currentFilter !== 'all') {
+                    d.filter = currentFilter;
+                }
+            }
+        },
+        columns: [
+            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'date', name: 'so_date' },
+            { data: 'so_number_link', name: 'so_number' },
+            { data: 'customer_name', name: 'customer_name', orderable: false },
+            { data: 'status_label', name: 'status_label', orderable: false },
+            { data: 'grand_total', name: 'grand_total', render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
+            { data: 'action', name: 'action', orderable: false, searchable: false }
+        ]
+    });
+
+    $('.status-filter').on('click', function(e) {
+        e.preventDefault();
+        const status = $(this).data('status');
+        
+        $('.status-filter').removeClass('active');
+        $(this).addClass('active');
+
+        currentFilter = status;
+        table.ajax.reload();
+    });
+
+    // Handle request modal
+    $(document).on('click', '.btn-ajukan', function() {
+        const id = $(this).data('id');
+        const type = $(this).data('type');
+        $('#req_so_id').val(id);
+        $('#req_type').val(type);
+        $('#requestModalLabel').text('Ajukan ' + (type === 'edit' ? 'Edit' : 'Cancel') + ' SO');
+        $('#reason').val('');
+        $('#requestModal').modal('show');
+    });
+
+    // Handle request form submit
+    $('#requestForm').on('submit', function(e) {
+        e.preventDefault();
+        const btn = $('#btnSubmitRequest');
+        btn.prop('disabled', true).text('Submitting...');
+
+        $.ajax({
+            url: "{{ route('sales-orders.requests.store') }}",
+            type: "POST",
+            data: $(this).serialize(),
+            success: function(response) {
+                $('#requestModal').modal('hide');
+                table.ajax.reload();
+                Swal.fire('Success', response.success, 'success');
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON.error || 'Something went wrong', 'error');
+            },
+            complete: function() {
+                btn.prop('disabled', false).text('Submit Request');
+            }
+        });
+    });
+});
+
+function deleteData(id) {
+    Swal.fire({
+        title: 'Apakah Anda yakin?',
+        text: "Data tidak dapat dikembalikan!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Ya, hapus!',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: "{{ url('portal/sales-orders') }}/" + id,
+                type: 'DELETE',
+                data: {
+                    _token: "{{ csrf_token() }}"
+                },
+                success: function(response) {
+                    $('#so-table').DataTable().ajax.reload();
+                    Swal.fire('Terhapus!', 'Data berhasil dihapus.', 'success');
+                },
+                error: function(xhr) {
+                    Swal.fire('Error!', 'Terjadi kesalahan.', 'error');
+                }
+            });
+        }
+    });
+}
+</script>
+@endpush

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\FeedbackRevision;
 use App\Models\Formula;
 use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
@@ -71,18 +72,26 @@ class FeedbackController extends Controller
                     $html = '';
                     
                     if ($row->status_item === 'revision' && $row->formula_id) {
-                        $latestTrial = Formula::where('sample_request_id', $row->formula->sample_request_id)
-                            ->where('sequence_no', $row->formula->sequence_no)
-                            ->where('id', '!=', $row->formula_id)
-                            ->orderBy('trial_no', 'desc')
+                        // Cek apakah ada revisi yang sudah dibuat untuk feedback ini
+                        $feedbackRevision = FeedbackRevision::where('feedback_item_id', $row->id)
+                            ->where('original_formula_id', $row->formula_id)
+                            ->with('revisionFormula')
                             ->first();
                         
-                        if ($latestTrial && $latestTrial->status !== 'draft') {
-                            $html .= '<span class="badge ' . $row->status_color . '" style="text-decoration: line-through; font-style: italic;">' . $row->status_label . '</span>';
-                            $html .= ' <small class="text-success" style="font-weight: 600;">Sudah Dikerjakan</small>';
-                        } elseif ($latestTrial && $latestTrial->status === 'draft') {
-                            $html .= '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
-                            $html .= '<br><span class="badge badge-warning" style="margin-top: 4px;">Sedang Dikerjakan</span>';
+                        if ($feedbackRevision && $feedbackRevision->revisionFormula) {
+                            $revisionFormula = $feedbackRevision->revisionFormula;
+                            
+                            if ($revisionFormula->status === 'release') {
+                                $html .= '<span class="badge badge-success">Revisi Sudah Selesai</span>';
+                            } elseif ($revisionFormula->status === 'checking') {
+                                $html .= '<span class="badge ' . $row->status_color . '" style="text-decoration: line-through; font-style: italic;">' . $row->status_label . '</span>';
+                                $html .= ' <small class="text-info" style="font-weight: 600;">Sedang Dicek</small>';
+                            } elseif ($revisionFormula->status === 'draft') {
+                                $html .= '<span class="badge ' . $row->status_color . '" style="text-decoration: line-through; font-style: italic;">' . $row->status_label . '</span>';
+                                $html .= ' <small class="text-warning" style="font-weight: 600;">Sedang Dikerjakan</small>';
+                            } else {
+                                $html .= '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
+                            }
                         } else {
                             $html .= '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
                         }
@@ -125,47 +134,44 @@ class FeedbackController extends Controller
                             $html = '<span class="text-muted">-</span>';
                         }
                     } elseif ($row->status_item === 'revision' && $row->formula_id) {
-                        $latestTrial = Formula::where('sample_request_id', $row->formula->sample_request_id)
-                            ->where('sequence_no', $row->formula->sequence_no)
-                            ->where('id', '!=', $row->formula_id)
-                            ->orderBy('trial_no', 'desc')
-                            ->with('creator')
+                        $feedbackRevision = FeedbackRevision::where('feedback_item_id', $row->id)
+                            ->where('original_formula_id', $row->formula_id)
+                            ->with(['revisionFormula.creator'])
                             ->first();
                         
-                        if ($latestTrial && $latestTrial->status !== 'draft') {
+                        if ($feedbackRevision && $feedbackRevision->revisionFormula) {
+                            $revisionFormula = $feedbackRevision->revisionFormula;
+                            
                             $html .= '<div style="margin-top: 8px;">';
                             $html .= '<div style="font-size: 11px; line-height: 1.4;">';
-                            $html .= '<strong class="text-primary">' . $latestTrial->formula_no . '</strong>';
+                            $html .= '<strong class="text-primary">' . $revisionFormula->formula_no . '</strong>';
                             $html .= '</div>';
                             $html .= '<small class="text-muted" style="font-size: 10px; line-height: 1.4;">';
-                            $html .= 'oleh: ' . ($latestTrial->creator->name ?? '-') . '<br>';
-                            $html .= $latestTrial->created_at->format('d/m/Y H:i');
+                            $html .= 'oleh: ' . ($revisionFormula->creator->name ?? '-') . '<br>';
+                            $html .= $revisionFormula->created_at->format('d/m/Y H:i');
                             $html .= '</small>';
                             $html .= '</div>';
-                        } else {
-                            if (auth()->user()->can('create formulas')) {
+                            
+                            if ($revisionFormula->status === 'draft' && auth()->user()->can('create formulas')) {
                                 $html .= '
-                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '" 
+                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '?feedback_item_id=' . $row->id . '" 
                                        class="btn btn-warning btn-xs" 
+                                       style="margin-top: 4px;"
                                        title="Buat Trial Baru">
                                         <i class="fa fa-flask"></i> Trial Baru
                                     </a>
                                 ';
                             }
-                            
-                            if ($latestTrial) {
-                                $html .= '<div style="margin-top: 8px;">';
-                                $html .= '<div style="font-size: 11px; line-height: 1.4;">';
-                                $html .= '<strong class="text-primary">' . $latestTrial->formula_no . '</strong>';
-                                $html .= '</div>';
-                                $html .= '<small class="text-muted" style="font-size: 10px; line-height: 1.4;">';
-                                $html .= 'oleh: ' . ($latestTrial->creator->name ?? '-') . '<br>';
-                                $html .= $latestTrial->created_at->format('d/m/Y H:i');
-                                $html .= '</small>';
-                                $html .= '</div>';
-                            }
-                            
-                            if (!auth()->user()->can('create formulas') && !$latestTrial) {
+                        } else {
+                            if (auth()->user()->can('create formulas')) {
+                                $html .= '
+                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '?feedback_item_id=' . $row->id . '" 
+                                       class="btn btn-warning btn-xs" 
+                                       title="Buat Trial Baru">
+                                        <i class="fa fa-flask"></i> Trial Baru
+                                    </a>
+                                ';
+                            } else {
                                 $html = '<span class="text-muted">-</span>';
                             }
                         }
@@ -220,13 +226,12 @@ class FeedbackController extends Controller
         
         foreach ($revisionItems as $item) {
             if ($item->formula_id) {
-                $latestTrial = \App\Models\Formula::where('sample_request_id', $item->formula->sample_request_id)
-                    ->where('sequence_no', $item->formula->sequence_no)
-                    ->where('id', '!=', $item->formula_id)
-                    ->orderBy('trial_no', 'desc')
+                // Cek apakah ada revisi yang sudah dibuat untuk feedback ini
+                $feedbackRevision = FeedbackRevision::where('feedback_item_id', $item->id)
+                    ->where('original_formula_id', $item->formula_id)
                     ->first();
                 
-                if ($latestTrial) {
+                if ($feedbackRevision) {
                     $revisionWorked++;
                 } else {
                     $revisionNew++;
