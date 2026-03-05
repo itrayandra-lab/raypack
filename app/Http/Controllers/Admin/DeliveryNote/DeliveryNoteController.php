@@ -552,7 +552,8 @@ class DeliveryNoteController extends Controller
         Fpdf::SetFont('Arial', 'B', 10);
         Fpdf::Cell(35, 6, 'Penerima (di Lokasi)', 0, 0, 'L');
         Fpdf::SetFont('Arial', '', 10);
-        $receiverName =  $delivery?->customer?->greeting . ' ' . $delivery->receiver_name ?: '-';
+        // Gunakan receiver_name langsung tanpa menambahkan greeting lagi
+        $receiverName = $delivery->receiver_name ?: '-';
         Fpdf::Cell(0, 6, ': ' . $receiverName, 0, 1, 'L');
         
         $endYKanan = Fpdf::GetY();

@@ -238,9 +238,15 @@ class SalesOrderController extends Controller
             ->get();
 
         $productsData = $products->map(function($prod) {
+            // Jika status Proses BPOM dan name kosong, ambil dari product_name di formula
+            $productName = $prod->name;
+            if (($prod->status == 'Proses BPOM' || empty($productName)) && $prod->formulation) {
+                $productName = $prod->formulation->product_name ?? $productName;
+            }
+            
             return [
                 'id' => $prod->id,
-                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $prod->name . ' ' . ($prod->no_bpom ?? '-'),
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $productName . ' ' . ($prod->no_bpom ?? '-'),
                 'brand_id' => $prod->brand_id,
                 'variants' => $prod->variants->map(function($v) {
                     return [
@@ -255,6 +261,66 @@ class SalesOrderController extends Controller
         });
 
         return response()->json($productsData);
+    }
+
+    public function searchFormulas(Request $request)
+    {
+        $search = $request->get('q', '');
+        $page = $request->get('page', 1);
+        $perPage = 10;
+
+        $query = Formula::with(['customer'])
+            ->where(function($q) use ($search) {
+                $q->where('formula_no', 'like', "%{$search}%")
+                  ->orWhere('product_name', 'like', "%{$search}%");
+            })
+            ->orderBy('created_at', 'desc');
+
+        $total = $query->count();
+        $formulas = $query->skip(($page - 1) * $perPage)
+                          ->take($perPage)
+                          ->get();
+
+        $results = $formulas->map(function($formula) {
+            return [
+                'id' => $formula->id,
+                'text' => $formula->formula_no . ' - ' . $formula->product_name
+            ];
+        });
+
+        return response()->json([
+            'results' => $results,
+            'pagination' => [
+                'more' => ($page * $perPage) < $total
+            ]
+        ]);
+    }
+
+    public function generateNumber(Request $request)
+    {
+        $soDate = $request->get('so_date');
+        $soCategory = $request->get('so_category');
+        
+        if (!$soDate || !$soCategory) {
+            return response()->json(['error' => 'Missing parameters'], 400);
+        }
+
+        $date = Carbon::parse($soDate);
+        $year = $date->year;
+        $month = $date->month;
+
+        $lastSo = SalesOrder::whereYear('so_date', $year)
+            ->whereMonth('so_date', $month)
+            ->where('so_category', $soCategory)
+            ->orderBy('order_number', 'desc')
+            ->first();
+
+        $nextSequence = '001';
+        if ($lastSo && $lastSo->order_number) {
+            $nextSequence = str_pad((int)$lastSo->order_number + 1, 3, '0', STR_PAD_LEFT);
+        }
+
+        return response()->json(['so_number' => $nextSequence]);
     }
 
     public function create()
@@ -288,17 +354,30 @@ class SalesOrderController extends Controller
         }
         
         $customers = $customersQuery->get();
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get()->map(function($prod) {
+            // Jika status Proses BPOM dan name kosong, ambil dari product_name di formula
+            if (($prod->status == 'Proses BPOM' || empty($prod->name)) && $prod->formulation) {
+                $prod->display_name = $prod->formulation->product_name ?? $prod->name;
+            } else {
+                $prod->display_name = $prod->name;
+            }
+            return $prod;
+        });
         $uoms = Uom::all();
         $formulas = Formula::all();
 
         $categories = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'SLS_CATEGORY');
-        })->get();
+        })->where('code', '!=', 'SERVICE')->get();
 
         $currencies = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
         })->get();
+        
+        // Get default currency (IDR)
+        $defaultCurrency = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'CURRENCY');
+        })->where('code', 'IDR')->first();
 
         $brandsQuery = Brand::with('customer');
         
@@ -337,7 +416,7 @@ class SalesOrderController extends Controller
 
         return view('pages.admin.finance.sales_order.create', compact(
             'customers', 'products', 'categories', 'page', 'brands', 'suppliers',
-            'companyCode', 'nextSequence', 'generatedSoNumber', 'uoms', 'formulas', 'currencies'
+            'companyCode', 'nextSequence', 'generatedSoNumber', 'uoms', 'formulas', 'currencies', 'defaultCurrency'
         ));
     }
 
@@ -523,7 +602,15 @@ class SalesOrderController extends Controller
         $page = 'Edit Sales Order';
         
         $customers = Customer::all();
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get()->map(function($prod) {
+            // Jika status Proses BPOM dan name kosong, ambil dari product_name di formula
+            if (($prod->status == 'Proses BPOM' || empty($prod->name)) && $prod->formulation) {
+                $prod->display_name = $prod->formulation->product_name ?? $prod->name;
+            } else {
+                $prod->display_name = $prod->name;
+            }
+            return $prod;
+        });
         $uoms = Uom::all();
         $formulas = Formula::all();
         $categories = Attribute::whereHas('group', function ($q) {

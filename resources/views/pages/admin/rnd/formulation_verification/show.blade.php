@@ -13,17 +13,44 @@
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
-                        <h4 class="text-primary" style="margin-top: 0;">Informasi Purchase Order</h4>
+                        <h4 class="text-primary" style="margin-top: 0;">Informasi Sales Order</h4>
                         <table class="table table-borderless table-condensed">
                             <tr>
-                                <td width="35%"><strong>No. Purchase Order</strong></td>
+                                <td width="35%"><strong>No. Sales Order</strong></td>
                                 <td width="5%">:</td>
-                                <td>{{ $item->purchaseOrder->po_number }}</td>
+                                <td>{{ $item->salesOrder->so_number ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tanggal SO</strong></td>
+                                <td>:</td>
+                                <td>{{ $item->salesOrder && $item->salesOrder->so_date ? \Carbon\Carbon::parse($item->salesOrder->so_date)->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Customer</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->purchaseOrder->customer->full_name ?? '-' }}</td>
+                                <td>{{ $item->salesOrder && $item->salesOrder->customer ? $item->salesOrder->customer->full_name : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Kategori</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($item->salesOrder && $item->salesOrder->category)
+                                        <span class="badge badge-info">{{ $item->salesOrder->category->name }}</span>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Status SO</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($item->salesOrder && $item->salesOrder->status)
+                                        <span class="badge badge-primary">{{ $item->salesOrder->status->name }}</span>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
                             </tr>
                         </table>
 
@@ -77,10 +104,40 @@
                                                 $brandName = $bpomProduct->brand_name;
                                             }
                                         }
+                                        
+                                        // Fallback to SO brand if available
+                                        if ($brandName === '-' && $item->salesOrder && $item->salesOrder->brand) {
+                                            $brandName = $item->salesOrder->brand->brand_name;
+                                        }
                                     @endphp
                                     {{ $brandName }}
                                 </td>
                             </tr>
+                            <tr>
+                                <td><strong>Qty</strong></td>
+                                <td>:</td>
+                                <td>{{ number_format($item->qty, 0, ',', '.') }}</td>
+                            </tr>
+                            @if($item->netto && $item->uom)
+                            <tr>
+                                <td><strong>Netto</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @php
+                                        // Format netto: hilangkan trailing zeros dan separator ribuan yang tidak perlu
+                                        $netto = floatval($item->netto);
+                                        // Jika angka bulat, tampilkan tanpa desimal
+                                        if ($netto == floor($netto)) {
+                                            $nettoFormatted = number_format($netto, 0, ',', '');
+                                        } else {
+                                            // Tampilkan dengan desimal, tapi hilangkan trailing zeros
+                                            $nettoFormatted = rtrim(rtrim(number_format($netto, 3, ',', ''), '0'), ',');
+                                        }
+                                    @endphp
+                                    {{ $nettoFormatted }} {{ $item->uom->symbol ?? '' }}
+                                </td>
+                            </tr>
+                            @endif
                         </table>
                     </div>
 

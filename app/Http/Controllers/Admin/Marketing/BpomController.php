@@ -320,19 +320,31 @@ class BpomController extends Controller
     {
         try {
             $search = $request->get('q', '');
+            $page = $request->get('page', 1);
+            $perPage = 10;
             
-            if (strlen($search) < 2) {
-                return response()->json(['results' => []]);
+            $query = Formula::with(['sampleRequest.customer'])
+                ->whereIn('status', ['release', 'approved']);
+            
+            // Jika ada search term, filter berdasarkan formula_no atau product_name
+            if (!empty($search)) {
+                $query->where(function($q) use ($search) {
+                    $q->where('formula_no', 'like', "%{$search}%")
+                      ->orWhere('product_name', 'like', "%{$search}%");
+                });
             }
             
-            $formulas = Formula::with(['sampleRequest.customer'])
-                ->where(function($query) use ($search) {
-                    $query->where('formula_no', 'like', "%{$search}%")
-                          ->orWhere('product_name', 'like', "%{$search}%");
-                })
-                ->whereIn('status', ['release', 'approved'])
-                ->limit(20)
-                ->get();
+            // Order by terbaru (created_at descending)
+            $query->orderBy('created_at', 'desc');
+            
+            // Pagination
+            $offset = ($page - 1) * $perPage;
+            $formulas = $query->skip($offset)->take($perPage + 1)->get();
+            
+            $hasMore = $formulas->count() > $perPage;
+            if ($hasMore) {
+                $formulas = $formulas->slice(0, $perPage);
+            }
 
             $results = [];
             foreach ($formulas as $formula) {
@@ -346,7 +358,9 @@ class BpomController extends Controller
             
             return response()->json([
                 'results' => $results,
-                'total_count' => count($results)
+                'pagination' => [
+                    'more' => $hasMore
+                ]
             ]);
             
         } catch (\Exception $e) {

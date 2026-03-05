@@ -1,5 +1,5 @@
 @extends('layouts.admin.app')
-@section('title', 'Create Purchase Order')
+@section('title', 'Create Sales Order')
 
 @push('styles')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -13,26 +13,26 @@
             @csrf
             <div class="panel panel-primary">
                 <div class="panel-heading">
-                    <h3 class="panel-title">Create Purchase Order</h3>
+                    <h3 class="panel-title">Create Sales Order</h3>
                 </div>
                 <div class="panel-body">
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>PO Number</label>
-                                <input type="text" name="po_number" class="form-control" value="{{ $generatedSoNumber ?? '' }}" readonly placeholder="Auto-generated">
+                                <label>SO Number</label>
+                                <input type="text" name="so_number" class="form-control" value="{{ $generatedSoNumber ?? '' }}" readonly placeholder="Auto-generated">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>PO Date <span class="text-danger">*</span></label>
-                                <input type="date" name="po_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                                <label>SO Date <span class="text-danger">*</span></label>
+                                <input type="date" name="so_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Category <span class="text-danger">*</span></label>
-                                <select name="po_category" class="form-control select2" required>
+                                <select name="so_category" class="form-control select2" required>
                                     <option value="">Select Category</option>
                                     @foreach($categories as $cat)
                                         <option value="{{ $cat->id }}" data-code="{{ $cat->code }}">{{ $cat->name }}</option>
@@ -84,7 +84,7 @@
                                 <select name="currency_id" class="form-control select2" required>
                                     <option value="">Select Currency</option>
                                     @foreach($currencies as $curr)
-                                        <option value="{{ $curr->id }}">{{ $curr->name }}</option>
+                                        <option value="{{ $curr->id }}" {{ isset($defaultCurrency) && $defaultCurrency->id == $curr->id ? 'selected' : '' }}>{{ $curr->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -117,7 +117,7 @@
                                                 data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
                                                 data-formula-id="{{ $prod->formulation->id ?? '' }}"
                                             >
-                                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
+                                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->display_name ?? $prod->name }} {{ $prod->no_bpom ?? '-' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -174,7 +174,7 @@
                 </div>
                 <div class="panel-footer text-right">
                     <a href="{{ route('sales-orders.index') }}" class="btn btn-default">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Save Purchase Order</button>
+                    <button type="submit" class="btn btn-primary">Save Sales Order</button>
                 </div>
             </div>
         </form>
@@ -287,7 +287,7 @@ $(document).ready(function() {
     function initFormulaSelect(selector) {
         $(selector).select2({
             ajax: {
-                url: '{{ route("purchase-orders.search-formulas") }}',
+                url: '{{ route("sales-orders.search-formulas") }}',
                 dataType: 'json',
                 delay: 250,
                 data: function (params) {
@@ -460,10 +460,10 @@ $(document).ready(function() {
 
     const companyCode = "{{ $companyCode }}";
     let currentSequence = "{{ $nextSequence }}";
-    let lastDate = $('input[name="po_date"]').val();
-    let lastCategory = $('select[name="po_category"]').val();
+    let lastDate = $('input[name="so_date"]').val();
+    let lastCategory = $('select[name="so_category"]').val();
 
-    $('input[name="po_date"], select[name="po_category"]').on('change', function() {
+    $('input[name="so_date"], select[name="so_category"]').on('change', function() {
         checkSequenceUpdate();
     });
 
@@ -477,9 +477,9 @@ $(document).ready(function() {
     }
 
     function composeSoNumber() {
-        let soDate = $('input[name="po_date"]').val();
+        let soDate = $('input[name="so_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
-        let categoryOption = $('select[name="po_category"] option:selected');
+        let categoryOption = $('select[name="so_category"] option:selected');
         
         let brandCode = brandOption.data('code') || 'XXX';
         let categoryCode = categoryOption.data('code') || 'XXX';
@@ -490,14 +490,14 @@ $(document).ready(function() {
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
             
-            let soNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
-            $('input[name="po_number"]').val(soNumber);
+            let soNumber = `${currentSequence}/SO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
+            $('input[name="so_number"]').val(soNumber);
         }
     }
 
     function checkSequenceUpdate() {
-        let soDate = $('input[name="po_date"]').val();
-        let soCategory = $('select[name="po_category"]').val();
+        let soDate = $('input[name="so_date"]').val();
+        let soCategory = $('select[name="so_category"]').val();
         if (!soDate || !soCategory) return;
 
         let lastD = new Date(lastDate);
@@ -506,15 +506,15 @@ $(document).ready(function() {
         // Fetch if Month/Year changed OR if Category changed
         if (lastD.getMonth() !== newD.getMonth() || lastD.getFullYear() !== newD.getFullYear() || lastCategory !== soCategory) {
              $.ajax({
-                url: "{{ route('purchase-orders.generate-number') }}",
+                url: "{{ route('sales-orders.generate-number') }}",
                 type: "GET",
                 data: { 
-                    po_date: soDate,
-                    po_category: soCategory
+                    so_date: soDate,
+                    so_category: soCategory
                 },
                 success: function(response) {
-                    if(response.po_number) {
-                        currentSequence = response.po_number.split('/')[0];
+                    if(response.so_number) {
+                        currentSequence = response.so_number.split('/')[0];
                         lastDate = soDate;
                         lastCategory = soCategory;
                         composeSoNumber();
@@ -559,7 +559,7 @@ $(document).ready(function() {
     });
 
     function toggleExtraColumns() {
-        let categoryCode = $('select[name="po_category"] option:selected').data('code');
+        let categoryCode = $('select[name="so_category"] option:selected').data('code');
         if (categoryCode === 'LEGAL') {
             $('.col-netto, .col-satuan').hide();
             $('.col-formulasi').show();
@@ -572,7 +572,7 @@ $(document).ready(function() {
     }
 
     function filterSuppliers() {
-        let categoryCode = $('select[name="po_category"] option:selected').data('code');
+        let categoryCode = $('select[name="so_category"] option:selected').data('code');
         let supplierSelect = $('select[name="supplier_id"]');
         let currentSupplierId = supplierSelect.val();
         
@@ -724,10 +724,10 @@ $(document).ready(function() {
         brandSelect.trigger('change.select2');
     }
 
-    $('input[name="po_date"]').on('change input', checkSequenceUpdate);
+    $('input[name="so_date"]').on('change input', checkSequenceUpdate);
     $('select[name="customer_id"]').on('change', function() { filterBrands(); });
     $('select[name="brand_id"]').on('change', function() { composeSoNumber(); filterProducts(); });
-    $('select[name="po_category"]').on('change', function() { composeSoNumber(); filterSuppliers(); toggleExtraColumns(); });
+    $('select[name="so_category"]').on('change', function() { composeSoNumber(); filterSuppliers(); toggleExtraColumns(); });
 
     composeSoNumber();
     filterSuppliers();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\SalesOrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -20,10 +21,27 @@ class FormulationVerificationController extends Controller
             $query = SalesOrderItem::query()
             ->select('t_sales_order_items.*')
             ->with([
-                'salesOrder:id,so_number,so_date,customer_id',
-                'salesOrder.customer:id,nama_customer,greeting',
-                'formula:id,formula_no,product_name',
-                'statusVerifAttribute:id,code,name'
+                'salesOrder' => function($q) {
+                    $q->select('id', 'so_number', 'so_date', 'customer_id', 'so_category', 'status_order_id');
+                },
+                'salesOrder.customer' => function($q) {
+                    $q->select('id', 'nama_customer', 'greeting');
+                },
+                'salesOrder.category' => function($q) {
+                    $q->select('id', 'code', 'name');
+                },
+                'salesOrder.status' => function($q) {
+                    $q->select('id', 'code', 'name');
+                },
+                'formula' => function($q) {
+                    $q->select('id', 'formula_no', 'product_name');
+                },
+                'product' => function($q) {
+                    $q->select('id', 'name');
+                },
+                'statusVerifAttribute' => function($q) {
+                    $q->select('id', 'code', 'name');
+                }
             ])
             ->whereHas('salesOrder', function($q) {
                 $q->whereHas('category', function($cat) {
@@ -72,8 +90,8 @@ class FormulationVerificationController extends Controller
                 ->addColumn('so_info', function($row) {
                     $html = '<div style="line-height: 1.6;">';
                     $html .= '<strong class="text-primary">' . ($row->salesOrder->so_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->salesOrder->so_date ? $row->salesOrder->so_date->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->salesOrder->customer ? $row->salesOrder->customer->full_name : '-') . '</small>';
+                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->salesOrder && $row->salesOrder->so_date ? \Carbon\Carbon::parse($row->salesOrder->so_date)->format('d/m/Y') : '-') . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->salesOrder && $row->salesOrder->customer ? $row->salesOrder->customer->full_name : '-') . '</small>';
                     $html .= '</div>';
                     $html .= '<span class="so-id" data-so-id="' . $row->sales_order_id . '" style="display:none;"></span>';
                     
@@ -232,7 +250,7 @@ class FormulationVerificationController extends Controller
     public function show($id)
     {
         // Allow view without update permission
-        if (!auth()->user()->can('view formulation verification')) {
+        if (!Auth::user()->can('view formulation verification')) {
             abort(403, 'User does not have the right permissions.');
         }
 
@@ -240,8 +258,10 @@ class FormulationVerificationController extends Controller
             'salesOrder.customer',
             'salesOrder.category',
             'salesOrder.status',
+            'salesOrder.brand',
             'formula',
             'product',
+            'uom',
             'statusVerifAttribute'
         ])->findOrFail($id);
 
@@ -249,14 +269,14 @@ class FormulationVerificationController extends Controller
             abort(404, 'Item not found in FG/Service category');
         }
 
-        $page = 'Detail Item - ' . ($item->formula->formula_no ?? $item->description ?? 'Item #' . $id);
+        $page = 'Detail Item - ' . ($item->formula && $item->formula->formula_no ? $item->formula->formula_no : ($item->description ?? 'Item #' . $id));
         return view('pages.admin.rnd.formulation_verification.show', compact('page', 'item'));
     }
 
     public function updateDetail(Request $request, $id)
     {
         // Check update permission
-        if (!auth()->user()->can('update formulation verification')) {
+        if (!Auth::user()->can('update formulation verification')) {
             return response()->json([
                 'success' => false,
                 'message' => 'User does not have the right permissions.'

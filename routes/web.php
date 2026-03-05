@@ -510,6 +510,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Sales Order Management
         Route::get('sales-orders/get-products', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'getProducts'])->name('sales-orders.get-products');
+        Route::get('sales-orders/search-formulas', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'searchFormulas'])->name('sales-orders.search-formulas');
+        Route::get('sales-orders/generate-number', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'generateNumber'])->name('sales-orders.generate-number');
         Route::post('sales-orders/{id}/confirm', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');
         Route::post('sales-orders/{id}/set-pending', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'setPending'])->name('sales-orders.set-pending');
         Route::post('sales-orders/{id}/process', [\App\Http\Controllers\Admin\Finance\SalesOrderController::class, 'processOrder'])->name('sales-orders.process');
