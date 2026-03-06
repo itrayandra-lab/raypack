@@ -13,30 +13,54 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'po_number',
+        'order_number',
+        'po_type_id',
+        'type', // in / out
         'po_date',
         'customer_id',
+        'po_source',
+        'brand_id',
+        'supplier_id',
         'po_category',
         'status_order_id',
-        'subtotal',
-        'tax_amount',
-        'grand_total',
         'is_locked',
+        'active_request_id',
+        'subtotal',
+        'tax_status',
+        'tax', 
+        'grand_total',
+        'currency_id',
         'created_by',
-        'updated_by',
     ];
 
     protected $casts = [
         'po_date' => 'date',
         'subtotal' => 'decimal:2',
-        'tax_amount' => 'decimal:2',
+        'tax' => 'decimal:2',
         'grand_total' => 'decimal:2',
         'is_locked' => 'boolean',
+        'tax_status' => 'integer',
     ];
 
     // Relationships
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    public function vendor()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function source()
+    {
+        return $this->belongsTo(Company::class, 'po_source');
     }
 
     public function category()
@@ -49,10 +73,19 @@ class PurchaseOrder extends Model
         return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_order_id');
     }
 
-    // Alias for compatibility
     public function status()
     {
-        return $this->statusOrder();
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_order_id');
+    }
+
+    public function currency()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'currency_id');
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class, 'brand_id');
     }
 
     public function creator()
@@ -60,13 +93,18 @@ class PurchaseOrder extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function updater()
+    public function activeRequest()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(PurchaseOrderRequest::class, 'active_request_id');
+    }
+
+    public function requests()
+    {
+        return $this->hasMany(PurchaseOrderRequest::class, 'purchase_order_id');
     }
 
     public function items()
     {
-        return $this->hasMany(PurchaseOrderItem::class, 'purchase_order_id');
+        return $this->hasMany(PurchaseOrderItem::class, 'purchase_orders_id');
     }
 }

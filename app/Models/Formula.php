@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Company;
-use App\Models\SalesOrderItem;
 
 class Formula extends Model
 {
@@ -105,11 +104,6 @@ class Formula extends Model
     public function purchaseOrderItems()
     {
         return $this->hasMany(PurchaseOrderItem::class, 'formula_id');
-    }
-
-    public function salesOrderItems()
-    {
-        return $this->hasMany(SalesOrderItem::class, 'formula_id');
     }
 
     public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)

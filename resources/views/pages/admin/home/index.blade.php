@@ -118,27 +118,29 @@
                         </div>
                     @endcan
 
-                    @can('create purchase orders')
+                    {{-- PEMISAHAN PO IN DAN PO OUT --}}
+                    
+                    @can('view purchase orders in')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.create') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders-in.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-info">
-                                        <i class="fa fa-shopping-cart"></i>
+                                        <i class="fa fa-arrow-circle-down"></i>
                                     </div>
-                                    <small>Buat PO</small>
+                                    <small>List PO In</small>
                                 </div>
                             </a>
                         </div>
                     @endcan
 
-                    @can('view purchase orders')
+                    @can('view purchase orders out')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.index') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders-out.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-primary">
-                                        <i class="fa fa-list"></i>
+                                        <i class="fa fa-arrow-circle-up"></i>
                                     </div>
-                                    <small>List Purchase Order</small>
+                                    <small>List PO Out</small>
                                 </div>
                             </a>
                         </div>

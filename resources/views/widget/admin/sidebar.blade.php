@@ -368,10 +368,20 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view sales orders')
+                        <!-- Menu Purchase Order In -->
+                        @can('view purchase orders in')
                         <li>
-                            <a class="{{ isActive($page, 'Sales Order') }}" href="{{ route('sales-orders.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Sales Order
+                            <a class="{{ isActive($page, 'Purchase Order In') }}" href="{{ route('purchase-orders-in.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchase Order In
+                            </a>    
+                        </li>
+                        @endcan
+
+                        <!-- Menu Purchase Order Out -->
+                        @can('view purchase orders out')
+                        <li>
+                            <a class="{{ isActive($page, 'Purchase Order Out') }}" href="{{ route('purchase-orders-out.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchase Order Out
                             </a>
                         </li>
                         @endcan
@@ -386,7 +396,7 @@
                 </li>
                 @endif
 
-                <!-- Purchasing -->
+                {{-- <!-- Purchasing -->
                 @can('view purchase orders')
                 <li class="has_sub">
                     <a href="javascript:void(0);"
@@ -407,7 +417,7 @@
                         </li>
                     </ul>
                 </li>
-                @endcan
+                @endcan --}}
 
                 <!-- Registration -->
                 @can('view service legal review')

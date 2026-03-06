@@ -229,7 +229,7 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'so_info', name: 'salesOrder.so_number', searchable: true },
+            { data: 'po_info', name: 'purchaseOrder.po_number', searchable: true },
             { data: 'formula_info', name: 'formula.formula_no', searchable: true },
             { data: 'status_info', name: 'status_notif', searchable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false }

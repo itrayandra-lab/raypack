@@ -7,7 +7,7 @@
 
 <div class="row">
     <div class="col-md-12">
-        <form action="{{ route('purchase-orders.internal.update', $purchaseOrder->id) }}" method="POST" id="po-form">
+        <form action="{{ route($routePrefix . '.update', $purchaseOrder->id) }}" method="POST" id="po-form">
             @csrf
             @method('PUT')
             <div class="panel panel-primary">
@@ -182,8 +182,8 @@
 
                 </div>
                 <div class="panel-footer text-right">
-                    <a href="{{ route('purchase-orders.internal.index') }}" class="btn btn-default">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Update Purchase Order Internal</button>
+                    <a href="{{ route($routePrefix . '.index') }}" class="btn btn-default">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Update Purchase Order</button>
                 </div>
             </div>
         </form>
@@ -241,7 +241,7 @@ $(document).ready(function() {
         
         // Fetch products from server
         $.ajax({
-            url: '{{ route("purchase-orders.get-products") }}',
+            url: '{{ route($routePrefix . ".get-products") }}',
             method: 'GET',
             data: { brand_id: brandId },
             success: function(products) {
@@ -393,7 +393,7 @@ $(document).ready(function() {
 
         if (lastD.getMonth() !== newD.getMonth() || lastD.getFullYear() !== newD.getFullYear() || lastCategory !== poCategory) {
              $.ajax({
-                url: "{{ route('purchase-orders.generate-number') }}",
+                url: "{{ route($routePrefix . '.generate-number') }}",
                 type: "GET",
                 data: { 
                     po_date: poDate,
@@ -636,6 +636,50 @@ $(document).ready(function() {
     toggleExtraColumns();
     filterProducts();
     filterBrands();
+
+    // AJAX Form Submit
+    $('#po-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.text();
+        submitBtn.prop('disabled', true).text('Updating...');
+        
+        $.ajax({
+            url: $(this).attr('action'),
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Success',
+                        text: response.message || 'Purchase Order updated successfully',
+                        showConfirmButton: false,
+                        timer: 1500
+                    }).then(() => {
+                        window.location.href = response.redirect || '{{ route($routePrefix . ".index") }}';
+                    });
+                }
+            },
+            error: function(xhr) {
+                let errorMsg = 'An error occurred';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    errorMsg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    html: errorMsg
+                });
+                
+                submitBtn.prop('disabled', false).text(originalText);
+            }
+        });
+    });
 });
 </script>
 @endpush

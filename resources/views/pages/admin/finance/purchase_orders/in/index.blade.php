@@ -115,7 +115,7 @@
 
                 @can('create purchase orders internal')
                 <div class="panel-action mb-3">
-                    <a href="{{ route('purchase-orders.internal.create') }}" class="btn btn-success btn-sm">
+                    <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
                 </div>
@@ -275,7 +275,7 @@ $(document).ready(function() {
         processing: true,
         serverSide: true,
         ajax: {
-            url: "{{ route('purchase-orders.internal.index') }}",
+            url: "{{ route('purchase-orders-in.index') }}",
             data: function(d) {
                 if(currentFilter !== 'all') {
                     d.filter = currentFilter;
@@ -325,7 +325,7 @@ $(document).ready(function() {
         btn.prop('disabled', true).text('Submitting...');
 
         $.ajax({
-            url: "{{ route('purchase-orders.requests.store') }}",
+            url: "{{ route('purchase-orders-in.requests.store') }}",
             type: "POST",
             data: $(this).serialize(),
             success: function(response) {
@@ -355,7 +355,7 @@ function deleteData(id) {
     }).then((result) => {
         if (result.isConfirmed) {
             $.ajax({
-                url: "{{ url('portal/purchase-orders/internal') }}/" + id,
+                url: "{{ url('/portal/purchase-orders-in') }}/" + id,
                 type: 'DELETE',
                 data: {
                     _token: "{{ csrf_token() }}"

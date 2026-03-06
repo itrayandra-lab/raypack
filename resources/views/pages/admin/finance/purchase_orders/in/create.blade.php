@@ -1,5 +1,5 @@
 @extends('layouts.admin.app')
-@section('title', 'Create Purchase Order')
+@section('title', 'Create Purchase Order Internal')
 
 @push('styles')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -9,31 +9,37 @@
 
 <div class="row">
     <div class="col-md-12">
-        <form action="{{ route('purchase-orders.store') }}" method="POST" id="PO-form">
+        <form action="{{ route('purchase-orders-in.store') }}" method="POST" id="po-form">
             @csrf
+            <input type="hidden" name="type" value="in">
+            <input type="hidden" name="currency_rate" value="1">
             <div class="panel panel-primary">
                 <div class="panel-heading">
-                    <h3 class="panel-title">Create Purchase Order</h3>
+                    <h3 class="panel-title">Create Purchase Order Internal</h3>
                 </div>
                 <div class="panel-body">
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>PO Number</label>
-                                <input type="text" name="PO_number" class="form-control" value="{{ $generatedPONumber ?? '' }}" readonly placeholder="Auto-generated">
+                                <input type="text" name="po_number" class="form-control" value="{{ $generatedPoNumber ?? '' }}" readonly placeholder="Auto-generated">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>PO Date <span class="text-danger">*</span></label>
-                                <input type="date" name="PO_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                                <input type="date" name="po_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Category <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" value="{{ $serviceCategory->name ?? 'Service' }}" readonly>
-                                <input type="hidden" name="po_category" value="{{ $serviceCategory->id ?? '' }}" data-code="{{ $serviceCategory->code ?? 'SERVICE' }}">
+                                <select name="po_category" class="form-control select2" required>
+                                    <option value="">Select Category</option>
+                                    @foreach($categories as $cat)
+                                        <option value="{{ $cat->id }}" data-code="{{ $cat->code }}">{{ $cat->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -73,19 +79,8 @@
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Currency <span class="text-danger">*</span></label>
-                                <select name="currency_id" class="form-control select2" required>
-                                    <option value="">Select Currency</option>
-                                    @foreach($currencies as $curr)
-                                        <option value="{{ $curr->id }}">{{ $curr->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
+                    <!-- Hidden fields for currency (default IDR) -->
+                    <input type="hidden" name="currency_id" value="{{ $defaultCurrency->id ?? '' }}">
 
                     <hr>
                     <h4>Items</h4>
@@ -169,8 +164,8 @@
 
                 </div>
                 <div class="panel-footer text-right">
-                    <a href="{{ route('purchase-orders.index') }}" class="btn btn-default">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Save Purchase Order</button>
+                    <a href="{{ route('purchase-orders-in.index') }}" class="btn btn-default">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save Purchase Order Internal</button>
                 </div>
             </div>
         </form>
@@ -183,72 +178,6 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Form Submit with AJAX
-    $('#PO-form').on('submit', function(e) {
-        e.preventDefault();
-        
-        let form = $(this);
-        let submitBtn = form.find('button[type="submit"]');
-        let originalBtnText = submitBtn.html();
-        
-        // Disable submit button
-        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
-        
-        $.ajax({
-            url: form.attr('action'),
-            method: 'POST',
-            data: form.serialize(),
-            dataType: 'json',
-            success: function(response) {
-                if (response.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Success!',
-                        text: response.message,
-                        showConfirmButton: false,
-                        timer: 1500
-                    }).then(function() {
-                        window.location.href = response.redirect;
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error!',
-                        text: response.message || 'Something went wrong'
-                    });
-                    submitBtn.prop('disabled', false).html(originalBtnText);
-                }
-            },
-            error: function(xhr) {
-                let errorMessage = 'Something went wrong';
-                
-                if (xhr.status === 422) {
-                    // Validation errors
-                    let errors = xhr.responseJSON.errors;
-                    if (errors) {
-                        errorMessage = '<ul style="text-align: left;">';
-                        $.each(errors, function(key, value) {
-                            errorMessage += '<li>' + value[0] + '</li>';
-                        });
-                        errorMessage += '</ul>';
-                    } else if (xhr.responseJSON.message) {
-                        errorMessage = xhr.responseJSON.message;
-                    }
-                } else if (xhr.responseJSON && xhr.responseJSON.message) {
-                    errorMessage = xhr.responseJSON.message;
-                }
-                
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error!',
-                    html: errorMessage
-                });
-                
-                submitBtn.prop('disabled', false).html(originalBtnText);
-            }
-        });
-    });
-
     function formatCurrency(value) {
         if (!value) return '0,00';
         return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -283,7 +212,7 @@ $(document).ready(function() {
     function initFormulaSelect(selector) {
         $(selector).select2({
             ajax: {
-                url: '{{ route("purchase-orders.search-formulas") }}',
+                url: '{{ route("purchase-orders-in.search-formulas") }}',
                 dataType: 'json',
                 delay: 250,
                 data: function (params) {
@@ -321,7 +250,7 @@ $(document).ready(function() {
         
         // Fetch products from server
         $.ajax({
-            url: '{{ route("purchase-orders.get-products") }}',
+            url: '{{ route("purchase-orders-in.get-products") }}',
             method: 'GET',
             data: { brand_id: brandId },
             success: function(products) {
@@ -402,6 +331,8 @@ $(document).ready(function() {
         });
     });
 
+    // Remove filterProductsForRow function as it's no longer needed
+
     $(document).on('click', '.remove-row', function() {
         if ($('#items-table tbody tr').length > 1) {
             $(this).closest('tr').remove();
@@ -457,14 +388,14 @@ $(document).ready(function() {
     const companyCode = "{{ $companyCode }}";
     let currentSequence = "{{ $nextSequence }}";
     let lastDate = $('input[name="po_date"]').val();
-    let lastCategory = $('input[name="po_category"]').val();
+    let lastCategory = $('select[name="po_category"]').val();
 
-    $('input[name="po_date"]').on('change', function() {
+    $('input[name="po_date"], select[name="po_category"]').on('change', function() {
         checkSequenceUpdate();
     });
 
     $('select[name="brand_id"]').on('change', function() {
-        composePONumber();
+        composePoNumber();
     });
 
     function getRomanMonth(month) {
@@ -472,13 +403,13 @@ $(document).ready(function() {
         return roman[month - 1] || 'I';
     }
 
-    function composePONumber() {
+    function composePoNumber() {
         let poDate = $('input[name="po_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
-        let categoryInput = $('input[name="po_category"]');
+        let categoryOption = $('select[name="po_category"] option:selected');
         
         let brandCode = brandOption.data('code') || 'XXX';
-        let categoryCode = categoryInput.data('code') || 'SERVICE';
+        let categoryCode = categoryOption.data('code') || 'XXX';
         
         if (poDate) {
             let dateObj = new Date(poDate);
@@ -493,7 +424,7 @@ $(document).ready(function() {
 
     function checkSequenceUpdate() {
         let poDate = $('input[name="po_date"]').val();
-        let poCategory = $('input[name="po_category"]').val();
+        let poCategory = $('select[name="po_category"]').val();
         if (!poDate || !poCategory) return;
 
         let lastD = new Date(lastDate);
@@ -502,7 +433,7 @@ $(document).ready(function() {
         // Fetch if Month/Year changed OR if Category changed
         if (lastD.getMonth() !== newD.getMonth() || lastD.getFullYear() !== newD.getFullYear() || lastCategory !== poCategory) {
              $.ajax({
-                url: "{{ route('purchase-orders.generate-number') }}",
+                url: "{{ route('purchase-orders-in.generate-number') }}",
                 type: "GET",
                 data: { 
                     po_date: poDate,
@@ -513,12 +444,12 @@ $(document).ready(function() {
                         currentSequence = response.po_number.split('/')[0];
                         lastDate = poDate;
                         lastCategory = poCategory;
-                        composePONumber();
+                        composePoNumber();
                     }
                 }
             });
         } else {
-            composePONumber();
+            composePoNumber();
         }
     }
 
@@ -555,7 +486,7 @@ $(document).ready(function() {
     });
 
     function toggleExtraColumns() {
-        let categoryCode = $('input[name="po_category"]').data('code');
+        let categoryCode = $('select[name="po_category"] option:selected').data('code');
         if (categoryCode === 'LEGAL') {
             $('.col-netto, .col-satuan').hide();
             $('.col-formulasi').show();
@@ -568,7 +499,7 @@ $(document).ready(function() {
     }
 
     function filterSuppliers() {
-        let categoryCode = $('input[name="po_category"]').data('code');
+        let categoryCode = $('select[name="po_category"] option:selected').data('code');
         let supplierSelect = $('select[name="supplier_id"]');
         let currentSupplierId = supplierSelect.val();
         
@@ -661,7 +592,6 @@ $(document).ready(function() {
                 );
                 
                 if (shouldShow) {
-                    // Mark as selected if it matches current value
                     if (optionValue == currentValue && currentValue !== "") {
                         option.prop('selected', true);
                     }
@@ -669,12 +599,10 @@ $(document).ready(function() {
                 }
             });
             
-            // Set the value back explicitly
             if (currentValue) {
                 select.val(currentValue);
             }
             
-            // Trigger change only if select2 is initialized
             if (select.hasClass('select2-hidden-accessible')) {
                 select.trigger('change.select2');
             }
@@ -722,14 +650,72 @@ $(document).ready(function() {
 
     $('input[name="po_date"]').on('change input', checkSequenceUpdate);
     $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePONumber(); filterProducts(); });
+    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); });
+    $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
 
-    composePONumber();
+    composePoNumber();
     filterSuppliers();
     toggleExtraColumns();
     filterProducts();
     filterBrands();
+
+    // AJAX Form Submit
+    $('#po-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        let formData = $(this).serialize();
+        let submitBtn = $(this).find('button[type="submit"]');
+        
+        // Disable submit button
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        
+        $.ajax({
+            url: $(this).attr('action'),
+            type: 'POST',
+            data: formData,
+            dataType: 'json',
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: response.message,
+                        showConfirmButton: false,
+                        timer: 1500
+                    }).then(function() {
+                        if (response.redirect) {
+                            window.location.href = response.redirect;
+                        }
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal!',
+                        text: response.message || 'Terjadi kesalahan saat menyimpan data.'
+                    });
+                    submitBtn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+                }
+            },
+            error: function(xhr) {
+                let errorMessage = 'Terjadi kesalahan saat menyimpan data.';
+                
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMessage = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    let errors = xhr.responseJSON.errors;
+                    errorMessage = Object.values(errors).flat().join('<br>');
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal!',
+                    html: errorMessage
+                });
+                
+                submitBtn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            }
+        });
+    });
 });
 </script>
 @endpush
-

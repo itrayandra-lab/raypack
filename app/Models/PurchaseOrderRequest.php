@@ -14,8 +14,8 @@ class PurchaseOrderRequest extends Model
 
     protected $fillable = [
         'purchase_order_id',
-        'request_type', // Replaces 'type'
-        'request_status', // Replaces 'status_id'
+        'request_type',
+        'request_status',
         'reason',
         'requested_by',
         'reviewed_by',
@@ -35,28 +35,67 @@ class PurchaseOrderRequest extends Model
         'approved_at_regis' => 'datetime',
     ];
 
+    /**
+     * Relasi ke Header Purchase Order.
+     */
     public function purchaseOrder()
     {
-        return $this->belongsTo(PurchaseOrder::class , 'purchase_order_id');
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id');
     }
 
+    /**
+     * Relasi ke Atribut Tipe Request (e.g., Revisi, Pembatalan).
+     */
     public function typeAttribute()
     {
-        return $this->belongsTo(Attribute::class , 'request_type');
+        return $this->belongsTo(Attribute::class, 'request_type');
     }
 
+    /**
+     * Relasi ke Atribut Status Request (e.g., Pending, Approved).
+     */
     public function statusAttribute()
     {
-        return $this->belongsTo(Attribute::class , 'request_status');
+        return $this->belongsTo(Attribute::class, 'request_status');
     }
 
+    /**
+     * User yang mengajukan request.
+     */
     public function requester()
     {
-        return $this->belongsTo(User::class , 'requested_by');
+        return $this->belongsTo(User::class, 'requested_by');
     }
 
+    /**
+     * User yang melakukan review awal.
+     */
     public function reviewer()
     {
-        return $this->belongsTo(User::class , 'reviewed_by');
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * Approver dari departemen Finance.
+     */
+    public function financeApprover()
+    {
+        return $this->belongsTo(User::class, 'approved_by_finance');
+    }
+
+    /**
+     * Approver dari departemen PPIC.
+     */
+    public function ppicApprover()
+    {
+        return $this->belongsTo(User::class, 'approved_by_ppic');
+    }
+
+    /**
+     * Approver dari bagian Registrasi/Admin.
+     */
+    public function regisApprover()
+    {
+        return $this->belongsTo(User::class, 'approved_by_regis');
     }
 }

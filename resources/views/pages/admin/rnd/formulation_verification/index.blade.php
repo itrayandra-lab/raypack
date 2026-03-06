@@ -13,7 +13,7 @@
             <div class="panel-body">
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>
-                    <strong>Informasi:</strong> Halaman ini menampilkan Sales Order kategori Finish Good yang sedang dalam proses. Klik tombol Detail untuk melihat dan mengubah status verifikasi.
+                    <strong>Informasi:</strong> Halaman ini menampilkan Purchase Order kategori Finish Good yang sedang dalam proses. Klik tombol Detail untuk melihat dan mengubah status verifikasi.
                 </div>
 
                 <div class="row mb-4">
@@ -215,7 +215,7 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'so_info', name: 'salesOrder.so_number', searchable: true },
+            { data: 'po_info', name: 'purchaseOrder.po_number', searchable: true },
             { data: 'formula_info', name: 'formula.formula_no', searchable: true },
             { data: 'status_info', name: 'status_verif', searchable: false },
             { data: 'notes_info', name: 'notes', searchable: true },
@@ -223,7 +223,7 @@ $(document).ready(function() {
         ],
         columnDefs: [
             { 
-                targets: [1, 2, 4], // so_info, formula_info, notes_info columns
+                targets: [1, 2, 4], // po_info, formula_info, notes_info columns
                 className: 'text-wrap'
             }
         ],

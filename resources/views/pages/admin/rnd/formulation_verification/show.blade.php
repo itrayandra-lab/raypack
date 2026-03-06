@@ -13,40 +13,40 @@
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
-                        <h4 class="text-primary" style="margin-top: 0;">Informasi Sales Order</h4>
+                        <h4 class="text-primary" style="margin-top: 0;">Informasi Purchase Order</h4>
                         <table class="table table-borderless table-condensed">
                             <tr>
-                                <td width="35%"><strong>No. Sales Order</strong></td>
+                                <td width="35%"><strong>No. Purchase Order</strong></td>
                                 <td width="5%">:</td>
-                                <td>{{ $item->salesOrder->so_number ?? '-' }}</td>
+                                <td>{{ $item->purchaseOrder->po_number ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Tanggal SO</strong></td>
+                                <td><strong>Tanggal PO</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->salesOrder && $item->salesOrder->so_date ? \Carbon\Carbon::parse($item->salesOrder->so_date)->format('d/m/Y') : '-' }}</td>
+                                <td>{{ $item->purchaseOrder && $item->purchaseOrder->po_date ? \Carbon\Carbon::parse($item->purchaseOrder->po_date)->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Customer</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->salesOrder && $item->salesOrder->customer ? $item->salesOrder->customer->full_name : '-' }}</td>
+                                <td>{{ $item->purchaseOrder && $item->purchaseOrder->customer ? $item->purchaseOrder->customer->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Kategori</strong></td>
                                 <td>:</td>
                                 <td>
-                                    @if($item->salesOrder && $item->salesOrder->category)
-                                        <span class="badge badge-info">{{ $item->salesOrder->category->name }}</span>
+                                    @if($item->purchaseOrder && $item->purchaseOrder->category)
+                                        <span class="badge badge-info">{{ $item->purchaseOrder->category->name }}</span>
                                     @else
                                         -
                                     @endif
                                 </td>
                             </tr>
                             <tr>
-                                <td><strong>Status SO</strong></td>
+                                <td><strong>Status PO</strong></td>
                                 <td>:</td>
                                 <td>
-                                    @if($item->salesOrder && $item->salesOrder->status)
-                                        <span class="badge badge-primary">{{ $item->salesOrder->status->name }}</span>
+                                    @if($item->purchaseOrder && $item->purchaseOrder->statusOrder)
+                                        <span class="badge badge-primary">{{ $item->purchaseOrder->statusOrder->name }}</span>
                                     @else
                                         -
                                     @endif
@@ -105,9 +105,9 @@
                                             }
                                         }
                                         
-                                        // Fallback to SO brand if available
-                                        if ($brandName === '-' && $item->salesOrder && $item->salesOrder->brand) {
-                                            $brandName = $item->salesOrder->brand->brand_name;
+                                        // Fallback to PO brand if available
+                                        if ($brandName === '-' && $item->purchaseOrder && $item->purchaseOrder->brand) {
+                                            $brandName = $item->purchaseOrder->brand->brand_name;
                                         }
                                     @endphp
                                     {{ $brandName }}

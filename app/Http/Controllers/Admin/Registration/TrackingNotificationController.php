@@ -7,7 +7,7 @@ use App\Models\BpomProduct;
 use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductApproval;
-use App\Models\SalesOrderItem;
+use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -21,22 +21,22 @@ class TrackingNotificationController extends Controller
                 return response()->json($this->getStatusCounts());
             }
 
-            $query = SalesOrderItem::query()
-            ->select('t_sales_order_items.*')
+            $query = PurchaseOrderItem::query()
+            ->select('t_purchase_orders_items.*')
             ->with([
-                'salesOrder' => function($q) {
-                    $q->select('id', 'so_number', 'so_date', 'customer_id', 'so_category', 'status_order_id', 'brand_id');
+                'purchaseOrder' => function($q) {
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
                 },
-                'salesOrder.customer' => function($q) {
+                'purchaseOrder.customer' => function($q) {
                     $q->select('id', 'nama_customer', 'greeting');
                 },
-                'salesOrder.category' => function($q) {
+                'purchaseOrder.category' => function($q) {
                     $q->select('id', 'code', 'name');
                 },
-                'salesOrder.status' => function($q) {
+                'purchaseOrder.statusOrder' => function($q) {
                     $q->select('id', 'code', 'name');
                 },
-                'salesOrder.brand' => function($q) {
+                'purchaseOrder.brand' => function($q) {
                     $q->select('id', 'brand_name');
                 },
                 'formula' => function($q) {
@@ -49,15 +49,15 @@ class TrackingNotificationController extends Controller
                     $q->select('id', 'code', 'name');
                 }
             ])
-            ->whereHas('salesOrder', function($q) {
+            ->whereHas('purchaseOrder', function($q) {
                 $q->whereHas('category', function($cat) {
                     $cat->where('code', 'LEGAL');
                 })
-                ->whereHas('status', function($status) {
-                    $status->where('code', '!=', 'DRAFT_SO');
+                ->whereHas('statusOrder', function($status) {
+                    $status->where('code', '!=', 'DRAFT_PO');
                 });
             })
-            ->orderBy('t_sales_order_items.id', 'desc');
+            ->orderBy('t_purchase_orders_items.id', 'desc');
 
             if ($request->has('status') && $request->status !== 'all') {
                 if ($request->status === 'pending') {
@@ -77,11 +77,11 @@ class TrackingNotificationController extends Controller
                         $searchValue = $request->search['value'];
                         
                         $query->where(function($q) use ($searchValue) {
-                            $q->whereHas('salesOrder', function($so) use ($searchValue) {
-                                $so->where('so_number', 'like', "%{$searchValue}%")
-                                   ->orWhere('so_date', 'like', "%{$searchValue}%");
+                            $q->whereHas('purchaseOrder', function($so) use ($searchValue) {
+                                $so->where('po_number', 'like', "%{$searchValue}%")
+                                   ->orWhere('po_date', 'like', "%{$searchValue}%");
                             })
-                            ->orWhereHas('salesOrder.customer', function($cust) use ($searchValue) {
+                            ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
                                 $cust->where('nama_customer', 'like', "%{$searchValue}%")
                                      ->orWhere('greeting', 'like', "%{$searchValue}%");
                             })
@@ -93,11 +93,11 @@ class TrackingNotificationController extends Controller
                         });
                     }
                 })
-                ->addColumn('so_info', function($row) {
+                ->addColumn('po_info', function($row) {
                     $html = '<div style="line-height: 1.6;">';
-                    $html .= '<strong class="text-primary">' . ($row->salesOrder->so_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->salesOrder && $row->salesOrder->so_date ? \Carbon\Carbon::parse($row->salesOrder->so_date)->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->salesOrder && $row->salesOrder->customer ? $row->salesOrder->customer->full_name : '-') . '</small>';
+                    $html .= '<strong class="text-primary">' . ($row->purchaseOrder->po_number ?? '-') . '</strong><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->po_date ? \Carbon\Carbon::parse($row->purchaseOrder->po_date)->format('d/m/Y') : '-') . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->customer ? $row->purchaseOrder->customer->full_name : '-') . '</small>';
                     $html .= '</div>';
                     $html .= '<span class="so-id" data-so-id="' . $row->sales_order_id . '" style="display:none;"></span>';
                     
@@ -127,8 +127,8 @@ class TrackingNotificationController extends Controller
                     }
                     
                     // Fallback to SO brand if available
-                    if (!$brandName && $row->salesOrder && $row->salesOrder->brand) {
-                        $brandName = $row->salesOrder->brand->brand_name;
+                    if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
+                        $brandName = $row->purchaseOrder->brand->brand_name;
                     }
                     
                     if ($row->product_id && $row->product && $productName === '-') {
@@ -204,7 +204,7 @@ class TrackingNotificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['so_info', 'formula_info', 'status_info', 'action'])
+                ->rawColumns(['po_info', 'formula_info', 'status_info', 'action'])
                 ->make(true);
         }
 
@@ -217,12 +217,12 @@ class TrackingNotificationController extends Controller
 
     public function getStatusCounts()
     {
-        $items = SalesOrderItem::whereHas('salesOrder', function($q) {
+        $items = PurchaseOrderItem::whereHas('purchaseOrder', function($q) {
             $q->whereHas('category', function($cat) {
                 $cat->where('code', 'LEGAL');
             })
-            ->whereHas('status', function($status) {
-                $status->where('code', '!=', 'DRAFT_SO');
+            ->whereHas('statusOrder', function($status) {
+                $status->where('code', '!=', 'DRAFT_PO');
             });
         });
         
@@ -244,11 +244,11 @@ class TrackingNotificationController extends Controller
     public function updateStatus(Request $request)
     {
         $request->validate([
-            'item_id' => 'required|exists:t_sales_order_items,id',
+            'item_id' => 'required|exists:t_purchase_orders_items,id',
             'status_notif' => 'required|string'
         ]);
 
-        $item = SalesOrderItem::findOrFail($request->item_id);
+        $item = PurchaseOrderItem::findOrFail($request->item_id);
         $item->status_notif = $request->status_notif;
         $item->save();
 
@@ -260,17 +260,17 @@ class TrackingNotificationController extends Controller
 
     public function show($id)
     {
-        $item = SalesOrderItem::with([
-            'salesOrder.customer',
-            'salesOrder.brand',
-            'salesOrder.category',
-            'salesOrder.status',
+        $item = PurchaseOrderItem::with([
+            'purchaseOrder.customer',
+            'purchaseOrder.brand',
+            'purchaseOrder.category',
+            'purchaseOrder.statusOrder',
             'formula',
             'product',
             'statusNotifAttribute'
         ])->findOrFail($id);
 
-        if (!$item->salesOrder->category || $item->salesOrder->category->code !== 'LEGAL') {
+        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'LEGAL') {
             abort(404, 'Item not found in Legal/Service category');
         }
 
@@ -333,11 +333,10 @@ class TrackingNotificationController extends Controller
             'notes' => 'nullable|string'
         ]);
 
-        $item = SalesOrderItem::findOrFail($id);
+        $item = PurchaseOrderItem::findOrFail($id);
         
-        // Check if BPOM product data exists
         if ($item->formula_id) {
-            $bpomProduct = \App\Models\BpomProduct::where('formula_id', $item->formula_id)->first();
+            $bpomProduct = BpomProduct::where('formula_id', $item->formula_id)->first();
             if (!$bpomProduct) {
                 return response()->json([
                     'success' => false,
@@ -402,7 +401,7 @@ class TrackingNotificationController extends Controller
                 }
             } else {
                 if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
-                    $brand = $item->salesOrder->brand;
+                    $brand = $item->purchaseOrder->brand;
                     
                     if ($brand) {
                         Product::create([

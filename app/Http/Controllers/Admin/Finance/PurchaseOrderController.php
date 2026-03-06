@@ -3,24 +3,43 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
-use App\Models\MasterData\Attribute;
-use App\Models\MasterData\AttributeGroup;
-use App\Models\Supplier;
 use App\Models\Brand;
+use App\Models\Customer;
+use App\Models\Formula;
+use App\Models\MasterData\Attribute;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
-use App\Models\SalesOrderItem;
-use App\Models\Formula;
+use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
 use App\Models\Uom;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Yajra\DataTables\Facades\DataTables;
 
 class PurchaseOrderController extends Controller
 {
+    protected $type;
+    protected $routePrefix;
+    protected $viewPath;
+
+    public function __construct()
+    {
+        $routeName = Route::currentRouteName();
+        if (str_contains($routeName, 'purchase-orders-in')) {
+            $this->type = 'in';
+            $this->routePrefix = 'purchase-orders-in';
+            $this->viewPath = 'pages.admin.finance.purchase_orders.in'; // Folder khusus PO IN
+        } else {
+            $this->type = 'out';
+            $this->routePrefix = 'purchase-orders-out';
+            $this->viewPath = 'pages.admin.finance.purchase_orders.out'; // Folder khusus PO OUT
+        }
+    }
+
     private function getRomanMonth($month)
     {
         $romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -30,32 +49,51 @@ class PurchaseOrderController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-
+        
         if ($request->ajax()) {
-            $data = PurchaseOrder::with(['customer', 'statusOrder'])
+            $data = PurchaseOrder::where('type', $this->type)
+                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute'])
                 ->orderBy('id', 'desc');
+
+            $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
+            $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+            
+            if ($activeCompanyId === 'all') {
+                if (!$isExcludedRole) {
+                    $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                    if (!empty($userCompanies)) {
+                        $data->whereIn('so_source', $userCompanies);
+                    }
+                }
+            } elseif ($activeCompanyId) {
+                $data->where('so_source', $activeCompanyId);
+            }
 
             if ($filter = $request->get('filter')) {
                 switch ($filter) {
                     case 'draft':
-                        $data->whereHas('statusOrder', function ($q) {
-                            $q->where('code', 'DRAFT_SO');
-                        });
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'DRAFT_PO'))->whereNull('active_request_id');
+                        break;
+                    case 'request':
+                        $data->whereNotNull('active_request_id');
+                        break;
+                    case 'pending':
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id');
                         break;
                     case 'confirmed':
-                        $data->whereHas('statusOrder', function ($q) {
-                            $q->where('code', 'CONFIRM_SO');
-                        });
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id');
                         break;
-                    case 'done':
-                        $data->whereHas('statusOrder', function ($q) {
-                            $q->where('code', 'DONE_SO');
-                        });
+                    case 'proses':
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
+                        break;
+                    case 'kirim':
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id');
                         break;
                     case 'cancel':
-                        $data->whereHas('statusOrder', function ($q) {
-                            $q->whereIn('code', ['CANCELED_SO', 'CANCEL_SO']);
-                        });
+                        $data->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']));
+                        break;
+                    case 'selesai':
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'));
                         break;
                 }
             }
@@ -63,117 +101,104 @@ class PurchaseOrderController extends Controller
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) {
+                    $user = Auth::user();
+                    $viewPerm = "view purchase orders {$this->type}";
+                    $editPerm = "edit purchase orders {$this->type}";
+                    $deletePerm = "delete purchase orders {$this->type}";
+                    $requestPerm = "request purchase orders {$this->type}";
+
+                    $isApprovedEdit = $row->activeRequest && $row->activeRequest->typeAttribute?->code == 'REQ_TYPE_EDIT' && $row->activeRequest->statusAttribute?->code == 'REQ_APPROVED';
+                    $hasActiveRequest = $row->activeRequest !== null;
+                    $hasPendingRequest = $row->activeRequest && $row->activeRequest->statusAttribute?->code == 'REQ_PENDING';
+                    $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
+                    $isConfirmed = $row->statusOrder?->code == 'CONFIRM_PO';
+
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
                                         <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-right">';
 
-                    $user = Auth::user();
-                    
-                    $viewPermission = 'view purchase orders';
-                    $editPermission = 'edit purchase orders';
-                    $deletePermission = 'delete purchase orders';
-
-                    $isDraft = $row->statusOrder && $row->statusOrder->code == 'DRAFT_SO';
-                    $isConfirmed = $row->statusOrder && $row->statusOrder->code == 'CONFIRM_SO';
-
-                    if ($user->can($viewPermission)) {
-                        $actions .= '<li><a href="' . route('purchase-orders.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    if ($user->can($viewPerm)) {
+                        $actions .= '<li><a href="' . route($this->routePrefix . '.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     }
 
-                    if ($isDraft && $user->can($editPermission)) {
-                        $actions .= '<li><a href="' . route('purchase-orders.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    if (!$isConfirmed && $user->can($editPerm)) {
+                        if ($isApprovedEdit || !$hasPendingRequest) {
+                            $actions .= '<li><a href="' . route($this->routePrefix . '.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                        }
                     }
 
-                    if ($isDraft && $user->can($deletePermission)) {
+                    if (!$isDraft && $user->can($requestPerm) && !$hasActiveRequest) {
+                        $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-pencil-square-o"></i> Ajukan Edit</a></li>';
+                    }
+
+                    if (!$isDraft && $user->can($requestPerm) && (!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))) {
+                        $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
+                    }
+
+                    if (!$isConfirmed && $user->can($deletePerm) && !$hasPendingRequest) {
                         $actions .= '<li class="divider"></li>';
                         $actions .= '<li><a href="#" onclick="deleteData(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
 
                     $actions .= '</ul></div>';
-
                     return $actions;
                 })
                 ->addColumn('po_number_link', function ($row) {
-                    $user = Auth::user();
-                    if ($user->can('view purchase orders')) {
-                        return '<a href="' . route('purchase-orders.show', $row->id) . '">' . $row->po_number . '</a>';
+                    if (Auth::user()->can("view purchase orders {$this->type}")) {
+                        return '<a href="' . route($this->routePrefix . '.show', $row->id) . '">' . ($row->po_number ?? $row->so_number) . '</a>';
                     }
-                    return $row->po_number;
+                    return $row->po_number ?? $row->so_number;
                 })
-                ->addColumn('date', function ($row) {
-                    return $row->po_date ? Carbon::parse($row->po_date)->format('d-m-Y') : '';
-                })
-                ->addColumn('customer_name', function ($row) {
-                    return $row->customer ? $row->customer->full_name : '-';
-                })
+                ->addColumn('date', fn($row) => $row->po_date ? Carbon::parse($row->po_date)->format('d-m-Y') : '')
+                ->addColumn('customer_name', fn($row) => $row->customer ? $row->customer->full_name : '-')
                 ->addColumn('status_label', function ($row) {
                     $label = $row->statusOrder ? $row->statusOrder->name : '-';
+                    if ($row->activeRequest) {
+                        $reqStatus = $row->activeRequest->statusAttribute ? $row->activeRequest->statusAttribute->name : 'Pending';
+                        $label .= ' <br><span class="label label-warning">Request: ' . $reqStatus . '</span>';
+                    }
                     return $label;
-                })
-                ->addColumn('grand_total', function ($row) {
-                    return 'Rp ' . number_format($row->grand_total, 2, ',', '.');
                 })
                 ->rawColumns(['action', 'status_label', 'po_number_link'])
                 ->make(true);
         }
 
-        $baseQuery = PurchaseOrder::query();
+        $baseQuery = PurchaseOrder::where('type', $this->type);
+        $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
+        
+        if ($activeCompanyId !== 'all' && $activeCompanyId) {
+            $baseQuery->where('so_source', $activeCompanyId);
+        } elseif ($activeCompanyId === 'all' && !$user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+            if (!empty($userCompanies)) $baseQuery->whereIn('so_source', $userCompanies);
+        }
 
         $counts = [
             'all' => (clone $baseQuery)->count(),
-            'draft' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
-                $q->where('code', 'DRAFT_SO');
-            })->count(),
-            'confirmed' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
-                $q->where('code', 'CONFIRM_SO');
-            })->count(),
-            'done' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
-                $q->where('code', 'DONE_SO');
-            })->count(),
-            'cancel' => (clone $baseQuery)->whereHas('statusOrder', function ($q) {
-                $q->whereIn('code', ['CANCELED_SO', 'CANCEL_SO']);
-            })->count(),
+            'draft' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DRAFT_PO'))->whereNull('active_request_id')->count(),
+            'request' => (clone $baseQuery)->whereNotNull('active_request_id')->count(),
+            'pending' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id')->count(),
+            'confirmed' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id')->count(),
+            'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
+            'send' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id')->count(),
+            'cancel' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']))->count(),
+            'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
         ];
 
-        $page = 'Purchase Order';
-        return view('pages.admin.finance.purchase_order.index', compact('page', 'counts'));
+        return view($this->viewPath . '.index', [
+            'page' => 'Purchase Order ' . ucfirst($this->type),
+            'counts' => $counts,
+            'type' => $this->type,
+            'routePrefix' => $this->routePrefix
+        ]);
     }
 
-    public function getProducts(Request $request)
+    public function create(Request $request)
     {
-        $brandId = $request->get('brand_id');
+        $page = 'Purchase Order ' . strtoupper($this->type);
         
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])
-            ->when($brandId, function($q) use ($brandId) {
-                return $q->where('brand_id', $brandId);
-            })
-            ->get();
-
-        $productsData = $products->map(function($prod) {
-            return [
-                'id' => $prod->id,
-                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $prod->name . ' ' . ($prod->no_bpom ?? '-'),
-                'brand_id' => $prod->brand_id,
-                'variants' => $prod->variants->map(function($v) {
-                    return [
-                        'id' => $v->id,
-                        'netto' => $v->netto,
-                        'uom_id' => $v->uom_id,
-                        'uom_symbol' => $v->uom->symbol ?? ''
-                    ];
-                }),
-                'formula_id' => $prod->formulation->id ?? null
-            ];
-        });
-
-        return response()->json($productsData);
-    }
-
-    public function create()
-    {
-        $page = 'Purchase Order';
         $user = Auth::user();
         $companyCode = $user->company_code;
 
@@ -181,9 +206,7 @@ class PurchaseOrderController extends Controller
         if (!$activeCompanyId) {
             $activeCompanyId = $user->getActiveCompanyId();
         }
-
         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
-
         $customersQuery = Customer::query();
         
         if ($activeCompanyId === 'all') {
@@ -202,7 +225,16 @@ class PurchaseOrderController extends Controller
         }
         
         $customers = $customersQuery->get();
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
+
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get()->map(function($prod) {
+            if (($prod->status == 'Proses BPOM' || empty($prod->name)) && $prod->formulation) {
+                $prod->display_name = $prod->formulation->product_name ?? $prod->name;
+            } else {
+                $prod->display_name = $prod->name;
+            }
+            return $prod;
+        });
+
         $uoms = Uom::all();
         $formulas = Formula::all();
 
@@ -213,9 +245,12 @@ class PurchaseOrderController extends Controller
         $currencies = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
         })->get();
+        
+        $defaultCurrency = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'CURRENCY');
+        })->where('code', 'IDR')->first();
 
         $brandsQuery = Brand::with('customer');
-        
         if ($activeCompanyId === 'all') {
             if (!$isExcludedRole) {
                 $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
@@ -230,40 +265,42 @@ class PurchaseOrderController extends Controller
                 $q->where('company_id', $activeCompanyId);
             });
         }
-        
         $brands = $brandsQuery->get();
+        
         $suppliers = Supplier::all();
 
         $monthRoman = $this->getRomanMonth(date('n'));
         $year = date('Y');
 
-        $lastSo = PurchaseOrder::whereYear('po_date', $year)
+        $lastOrder = PurchaseOrder::where('type', $this->type)
+            ->whereYear('po_date', $year)
             ->whereMonth('po_date', date('m'))
             ->orderBy('order_number', 'desc')
             ->first();
 
         $nextSequence = '001';
-        if ($lastSo && $lastSo->order_number) {
-            $nextSequence = str_pad((int)$lastSo->order_number + 1, 3, '0', STR_PAD_LEFT);
+        if ($lastOrder && $lastOrder->order_number) {
+            $nextSequence = str_pad((int)$lastOrder->order_number + 1, 3, '0', STR_PAD_LEFT);
         }
 
-        // Get SERVICE category as default
-        $serviceCategory = Attribute::whereHas('group', function ($q) {
-            $q->where('code', 'SLS_CATEGORY');
-        })->where('code', 'SERVICE')->first();
+        $docCode = ($this->type === 'out') ? 'PO-OUT' : 'PO-IN';
+        $generatedNumber = sprintf('%s/%s/%s/%s/%s', $nextSequence, $docCode, $companyCode, $monthRoman, $year);
 
-        $generatedPoNumber = sprintf('%s/PO-XXX/%s-XXX/%s/%s', $nextSequence, $companyCode, $monthRoman, $year);
+        $type = $this->type;
+        $routePrefix = $this->routePrefix;
 
-        return view('pages.admin.finance.purchase_order.create', compact(
+        return view($this->viewPath . '.create', compact(
             'customers', 'products', 'categories', 'page', 'brands', 'suppliers',
-            'companyCode', 'nextSequence', 'generatedPoNumber', 'uoms', 'formulas', 'currencies', 'serviceCategory'
+            'companyCode', 'nextSequence', 'generatedNumber', 'uoms', 'formulas', 
+            'currencies', 'defaultCurrency', 'type', 'routePrefix'
         ));
-    }
+    }  
 
     public function store(Request $request)
     {
         $request->validate([
-            'po_number' => 'nullable|string|unique:t_sales_orders',
+            'type' => 'required|in:in,out',
+            'po_number' => 'required|string', 
             'po_date' => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'brand_id' => 'nullable|exists:m_brand,id',
@@ -271,84 +308,63 @@ class PurchaseOrderController extends Controller
             'po_category' => 'required|exists:m_attribute,id',
             'currency_id' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
-            'items.*.qty' => 'required|integer|min:1',
+            'items.*.qty' => 'required|numeric|min:0.01',
             'items.*.price_per_qty' => 'required',
         ]);
 
         DB::beginTransaction();
         try {
-            $parseCurrency = function ($val) {
-                if (is_numeric($val)) return $val;
-                return floatval(str_replace(['.', ','], ['', '.'], $val));
+           
+            $parseNumber = function ($val) {
+                if (empty($val)) return 0;
+                if (is_numeric($val)) return (float)$val;
+                $clean = str_replace('.', '', $val);
+                $clean = str_replace(',', '.', $clean);
+                return (float)$clean;
             };
 
             $user = Auth::user();
-            $soSource = $user->employee ? $user->employee->company_id : null;
-            $companyCode = $user->company_code;
-
-            $category = Attribute::find($request->po_category);
-            $brand = Brand::find($request->brand_id);
-            $catCode = $category && $category->code ? $category->code : 'XXX';
-            $brandCode = $brand && $brand->brand_code ? $brand->brand_code : 'XXX';
-
-            $date = Carbon::parse($request->po_date);
-            $monthRoman = $this->getRomanMonth($date->month);
-            $year = $date->year;
-
-            $lastSoByCategory = PurchaseOrder::whereYear('po_date', $year)
-                ->whereMonth('po_date', $date->month)
-                ->where('po_category', $request->po_category)
-                ->orderBy('order_number', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $orderNumber = '001';
-            if ($lastSoByCategory && $lastSoByCategory->order_number) {
-                $lastOrderNum = (int)$lastSoByCategory->order_number;
-                $orderNumber = str_pad($lastOrderNum + 1, 3, '0', STR_PAD_LEFT);
-            }
-
-            $soNumber = sprintf('%s/SO-%s/%s-%s/%s/%s', $orderNumber, $catCode, $companyCode, $brandCode, $monthRoman, $year);
-
-            $subtotal = 0;
-            foreach ($request->items as $item) {
-                $price = $parseCurrency($item['price_per_qty']);
-                $subtotal += $item['qty'] * $price;
-            }
-
-            $taxAmount = 0;
-            if ($request->tax_status == 'yes') {
-                $taxRate = 11;
-                $taxAmount = $subtotal * ($taxRate / 100);
-            }
-
-            $grandTotal = $subtotal + $taxAmount;
+            $poSource = $user->employee ? $user->employee->company_id : null;
 
             $statusDraft = Attribute::whereHas('group', function ($q) {
                 $q->where('code', 'STS_ORDER');
             })->where('code', 'DRAFT_PO')->first();
 
-            $soTypeGroup = AttributeGroup::where('code', 'TYP_ORDER')->first();
-            $soType = Attribute::where('group_id', $soTypeGroup->id)->first();
+            $subtotal = 0;
+            foreach ($request->items as $item) {
+                $price = $parseNumber($item['price_per_qty']);
+                $qty = (float)$item['qty'];
+                $subtotal += ($qty * $price);
+            }
 
-            $so = PurchaseOrder::create([
-                'po_number' => $soNumber,
-                'order_number' => $orderNumber,
+            $taxAmount = 0;
+            if ($request->tax_status === 'yes') {
+                $taxAmount = $subtotal * 0.11;
+            }
+            
+            if ($request->tax_status === 'no' && $request->has('tax')) {
+                $taxAmount = $parseNumber($request->tax);
+            }
+
+            $grandTotal = $subtotal + $taxAmount;
+
+            $po = PurchaseOrder::create([
+                'po_number' => $request->po_number,
+                'order_number' => $request->order_number ?? substr($request->po_number, 0, 3), 
+                'type' => $request->type,
                 'po_date' => $request->po_date,
-                'po_type_id' => $soType->id,
                 'customer_id' => $request->customer_id,
-                'po_source' => $soSource,
+                'po_source' => $poSource,
                 'brand_id' => $request->brand_id,
                 'supplier_id' => $request->supplier_id,
                 'po_category' => $request->po_category,
-                'currency_id' => $request->currency_id,
-                'status_order_id' => $statusDraft->id,
-                'active_request_id' => null,
-                'is_locked' => false,
+                'status_order_id' => $statusDraft->id ?? null,
+                'is_locked' => 0,
                 'subtotal' => $subtotal,
-                'tax_status' => $request->tax_status == 'yes',
+                'tax_status' => ($request->tax_status === 'yes' ? 1 : 0),
                 'tax' => $taxAmount,
                 'grand_total' => $grandTotal,
+                'currency_id' => $request->currency_id,
                 'created_by' => Auth::id(),
             ]);
 
@@ -359,90 +375,102 @@ class PurchaseOrderController extends Controller
 
                 if ($productOrDesc) {
                     if (is_numeric($productOrDesc)) {
-                        $product = Product::find($productOrDesc);
-                        if ($product) {
-                            $productId = $product->id;
-                            $description = $product->name;
-                        } else {
-                            $description = $productOrDesc;
-                        }
+                        $productId = $productOrDesc;
                     } else {
                         $description = $productOrDesc;
                     }
                 }
 
-                if (in_array($catCode, ['FG', 'BULK'])) {
-                    $description = null;
-                }
-
-                SalesOrderItem::create([
-                    'sales_order_id' => $so->id,
+                PurchaseOrderItem::create([
+                    'purchase_orders_id' => $po->id, 
                     'product_id' => $productId,
-                    'netto' => $item['netto'] ?? null,
+                    'netto' => $parseNumber($item['netto'] ?? 0),
                     'uom_id' => $item['uom_id'] ?? null,
                     'formula_id' => $item['formula_id'] ?? null,
                     'description' => $description,
-                    'qty' => $item['qty'],
-                    'price_per_qty' => $parseCurrency($item['price_per_qty']),
+                    'qty' => (float)$item['qty'],
+                    'price_per_qty' => $parseNumber($item['price_per_qty']),
                     'currency_rate' => $request->currency_rate ?? 1,
                     'notes' => $item['notes'] ?? null,
                 ]);
             }
 
             DB::commit();
+
+            $msg = ($request->type === 'out') ? 'Sales Order' : 'Purchase Order Internal';
             
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Sales Order created successfully.',
-                    'redirect' => route('purchase-orders.index')
+                    'message' => "$msg berhasil disimpan dengan nomor: " . $request->po_number,
+                    'redirect' => route('purchase-orders-in.index')
                 ]);
             }
-            
-            return redirect()->route('purchase-orders.index')->with('success', 'Sales Order berhasil dibuat.');
+
+            return redirect()->route('purchase-orders-in.index')->with('success', "$msg berhasil disimpan.");
+
         } catch (\Exception $e) {
             DB::rollBack();
             
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error: ' . $e->getMessage()
+                    'message' => 'Terjadi kesalahan: ' . $e->getMessage()
                 ], 422);
             }
             
-            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+            return back()->with('error', 'Gagal menyimpan: ' . $e->getMessage())->withInput();
         }
     }
 
     public function show($id)
     {
-        $salesOrder = PurchaseOrder::with([
+        $purchaseOrder = PurchaseOrder::with([
             'items.product.brand', 
             'items.uom', 
             'customer', 
             'supplier', 
             'brand', 
-            'status', 
+            'statusOrder', 
             'currency',
             'creator',
-            'requests.requester'
+            'requests.requester',
+            'requests.typeAttribute',
+            'requests.statusAttribute',
+            'activeRequest.typeAttribute',
+            'activeRequest.statusAttribute'
         ])->findOrFail($id);
         
-        $salesOrder->load(['category' => function($query) {
+        $purchaseOrder->load(['category' => function($query) {
             $query->select('id', 'name', 'code');
         }]);
         
-        $page = 'Sales Order';
-        return view('pages.admin.finance.sales_order.show', compact('salesOrder', 'page'));
+        $page = 'Purchase Order';
+        $type = $this->type;
+        $routePrefix = $this->routePrefix;
+        
+        return view($this->viewPath . '.show', compact('purchaseOrder', 'page', 'type', 'routePrefix'));
     }
 
     public function edit($id)
     {
-        $salesOrder = PurchaseOrder::with(['items'])->findOrFail($id);
-        $page = 'Edit Sales Order';
+        $purchaseOrder = PurchaseOrder::with(['items.product', 'items.uom'])->findOrFail($id);
+        $page = 'Edit Purchase Order';
+        
+        $user = Auth::user();
+        $companyCode = $user->company_code;
+        
+        $currentSequence = $purchaseOrder->order_number ?? '001';
         
         $customers = Customer::all();
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get();
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])->get()->map(function($prod) {
+            if (($prod->status == 'Proses BPOM' || empty($prod->name)) && $prod->formulation) {
+                $prod->display_name = $prod->formulation->product_name ?? $prod->name;
+            } else {
+                $prod->display_name = $prod->name;
+            }
+            return $prod;
+        });
         $uoms = Uom::all();
         $formulas = Formula::all();
         $categories = Attribute::whereHas('group', function ($q) {
@@ -453,16 +481,20 @@ class PurchaseOrderController extends Controller
         })->get();
         $brands = Brand::all();
         $suppliers = Supplier::all();
+        
+        $type = $this->type;
+        $routePrefix = $this->routePrefix;
 
-        return view('pages.admin.finance.sales_order.edit', compact(
-            'salesOrder', 'page', 'customers', 'products', 'uoms', 'formulas',
-            'categories', 'currencies', 'brands', 'suppliers'
+        return view($this->viewPath . '.edit', compact(
+            'purchaseOrder', 'page', 'customers', 'products', 'uoms', 'formulas',
+            'categories', 'currencies', 'brands', 'suppliers', 'type', 'routePrefix', 
+            'companyCode', 'currentSequence'
         ));
     }
 
     public function update(Request $request, $id)
     {
-        $salesOrder = PurchaseOrder::findOrFail($id);
+        $purchaseOrder = PurchaseOrder::findOrFail($id);
 
         $request->validate([
             'po_date' => 'required|date',
@@ -491,7 +523,7 @@ class PurchaseOrderController extends Controller
 
             $grandTotal = $subtotal + $taxAmount;
 
-            $salesOrder->update([
+            $purchaseOrder->update([
                 'po_date' => $request->po_date,
                 'customer_id' => $request->customer_id,
                 'brand_id' => $request->brand_id,
@@ -504,7 +536,7 @@ class PurchaseOrderController extends Controller
                 'grand_total' => $grandTotal,
             ]);
 
-            $salesOrder->items()->delete();
+            $purchaseOrder->items()->delete();
 
             $category = Attribute::find($request->po_category);
             $catCode = $category && $category->code ? $category->code : 'XXX';
@@ -532,8 +564,8 @@ class PurchaseOrderController extends Controller
                     $description = null;
                 }
 
-                SalesOrderItem::create([
-                    'sales_order_id' => $salesOrder->id,
+                PurchaseOrderItem::create([
+                    'purchase_orders_id' => $purchaseOrder->id,
                     'product_id' => $productId,
                     'netto' => $item['netto'] ?? null,
                     'uom_id' => $item['uom_id'] ?? null,
@@ -551,12 +583,12 @@ class PurchaseOrderController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Sales Order updated successfully.',
-                    'redirect' => route('purchase-orders.index')
+                    'message' => 'Purchase Order updated successfully.',
+                    'redirect' => route($this->routePrefix . '.index')
                 ]);
             }
             
-            return redirect()->route('purchase-orders.index')->with('success', 'Sales Order berhasil diupdate.');
+            return redirect()->route($this->routePrefix . '.index')->with('success', 'Purchase Order updated successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
             
@@ -583,6 +615,109 @@ class PurchaseOrderController extends Controller
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
         }
     }
+
+    // -----------------------------------------------------------
+    // ------------------static function-------------------------
+    // -----------------------------------------------------------
+    public function generateNumber(Request $request)
+    {
+        $poDate = $request->get('po_date');
+        $poCategory = $request->get('po_category');
+        
+        if (!$poDate || !$poCategory) {
+            return response()->json(['error' => 'Missing parameters'], 400);
+        }
+
+        $date = Carbon::parse($poDate);
+        $year = $date->year;
+        $month = $date->month;
+
+        $lastPo = PurchaseOrder::whereYear('po_date', $year)
+            ->whereMonth('po_date', $month)
+            ->where('po_category', $poCategory)
+            ->orderBy('order_number', 'desc')
+            ->first();
+
+        $nextSequence = '001';
+        if ($lastPo && $lastPo->order_number) {
+            $nextSequence = str_pad((int)$lastPo->order_number + 1, 3, '0', STR_PAD_LEFT);
+        }
+
+        return response()->json(['po_number' => $nextSequence]);
+    }
+
+    public function getProducts(Request $request)
+    {
+        $brandId = $request->get('brand_id');
+        
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])
+            ->when($brandId, function($q) use ($brandId) {
+                return $q->where('brand_id', $brandId);
+            })
+            ->get();
+
+        $productsData = $products->map(function($prod) {
+            $productName = $prod->name;
+            if (($prod->status == 'Proses BPOM' || empty($productName)) && $prod->formulation) {
+                $productName = $prod->formulation->product_name ?? $productName;
+            }
+            
+            return [
+                'id' => $prod->id,
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $productName . ' ' . ($prod->no_bpom ?? '-'),
+                'brand_id' => $prod->brand_id,
+                'variants' => $prod->variants->map(function($v) {
+                    return [
+                        'id' => $v->id,
+                        'netto' => $v->netto,
+                        'uom_id' => $v->uom_id,
+                        'uom_symbol' => $v->uom->symbol ?? ''
+                    ];
+                }),
+                'formula_id' => $prod->formulation->id ?? null
+            ];
+        });
+
+        return response()->json($productsData);
+    }
+
+    public function searchFormulas(Request $request)
+    {
+        $search = $request->get('q', '');
+        $page = $request->get('page', 1);
+        $perPage = 10;
+
+        $query = Formula::with(['customer'])
+            ->where(function($q) use ($search) {
+                $q->where('formula_no', 'like', "%{$search}%")
+                  ->orWhere('product_name', 'like', "%{$search}%");
+            })
+            ->orderBy('created_at', 'desc');
+
+        $total = $query->count();
+        $formulas = $query->skip(($page - 1) * $perPage)
+                          ->take($perPage)
+                          ->get();
+
+        $results = $formulas->map(function($formula) {
+            return [
+                'id' => $formula->id,
+                'text' => $formula->formula_no . ' - ' . $formula->product_name
+            ];
+        });
+
+        return response()->json([
+            'results' => $results,
+            'pagination' => [
+                'more' => ($page * $perPage) < $total
+            ]
+        ]);
+    }
+
+
+    // -----------------------------------------------------------
+    // ---------------------Status Proses ------------------------
+    // -----------------------------------------------------------
 
     public function confirm($id)
     {

@@ -12,21 +12,73 @@ class PurchaseOrderItem extends Model
     protected $table = 't_purchase_orders_items';
 
     protected $fillable = [
-        'purchase_order_id',
+        'purchase_orders_id', 
+        'product_id',
+        'netto',
+        'uom_id',
+        'formula_id',
         'description',
         'qty',
         'price_per_qty',
+        'currency_rate',
         'notes',
+        'status_notif',
+        'status_verif',
+        'na_number',
     ];
 
     protected $casts = [
         'qty' => 'integer',
+        'netto' => 'decimal:3',
         'price_per_qty' => 'decimal:2',
+        'currency_rate' => 'decimal:2',
     ];
 
-    // Relationships
+    /**
+     * Relasi ke Header Purchase Order.
+     */
     public function purchaseOrder()
     {
-        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id');
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_orders_id');
+    }
+
+    /**
+     * Relasi ke Master Produk.
+     */
+    public function product()
+    {
+        return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    /**
+     * Relasi ke Master Satuan (UOM).
+     */
+    public function uom()
+    {
+        return $this->belongsTo(Uom::class, 'uom_id');
+    }
+
+    /**
+     * Relasi ke Formula Teknis.
+     */
+    public function formula()
+    {
+        return $this->belongsTo(Formula::class, 'formula_id');
+    }
+
+    /**
+     * Relasi ke Atribut Status Verifikasi.
+     */
+    public function statusVerifAttribute()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_verif');
+    }
+
+    /**
+     * Relasi ke Atribut Status Notifikasi.
+     */
+    public function statusNotifAttribute()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_notif');
     }
 }

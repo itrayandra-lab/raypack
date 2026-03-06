@@ -459,13 +459,7 @@ class ProductApprovalController extends Controller
         $currentFormulaId = request()->query('current_formula_id');
         
         $customers = Customer::whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
-            $query->where('status', 'release')
-                  ->where(function($q) use ($currentFormulaId) {
-                      $q->whereDoesntHave('productApproval');
-                      if ($currentFormulaId) {
-                          $q->orWhere('id', $currentFormulaId);
-                      }
-                  });
+            $query->where('status', 'release');
         })->orderBy('nama_customer')->get();
 
         return response()->json([
@@ -528,7 +522,6 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        // Get all formulas for this sample request with status release
         $formulas = Formula::where('sample_request_id', $sampleRequestId)
             ->where('status', 'release')
             ->get();
@@ -714,7 +707,7 @@ class ProductApprovalController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('formula.sampleRequest', function($srQuery) use ($company) {
