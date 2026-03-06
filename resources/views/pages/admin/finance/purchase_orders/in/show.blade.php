@@ -156,6 +156,8 @@
                                     @if($item->product)
                                         <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $item->product->name }}</strong><br>
                                         <small class="text-muted">{{ $item->product->no_bpom ?? '-' }}</small>
+                                    @elseif($item->description)
+                                        <strong>{{ $item->description }}</strong>
                                     @else
                                         -
                                     @endif
@@ -175,8 +177,14 @@
                                 @endcan
                             @else
                                 <td>
-                                    <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
-                                    <small class="text-muted">{{ $item->description }}</small>
+                                    @if($item->product)
+                                        <strong>{{ $item->product->name }}</strong><br>
+                                        <small class="text-muted">{{ $item->description }}</small>
+                                    @elseif($item->description)
+                                        <strong>{{ $item->description }}</strong>
+                                    @else
+                                        -
+                                    @endif
                                 </td>
                                 <td>{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
