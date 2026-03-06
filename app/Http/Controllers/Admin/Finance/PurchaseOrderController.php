@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin\Finance;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Customer;
+use App\Models\Division;
 use App\Models\Formula;
 use App\Models\MasterData\Attribute;
+use App\Models\Notification;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
@@ -395,6 +397,20 @@ class PurchaseOrderController extends Controller
                 ]);
             }
 
+            $financeDiv = Division::where('code_div', 'FIN')->first();
+            $poType = ($request->type === 'out') ? 'Eksternal' : 'Internal';
+
+            if ($financeDiv) {
+                Notification::create([
+                    'title' => "PO {$poType} Baru Dibuat",
+                    'message' => Auth::user()->name . " membuat Purchase Order {$poType} baru dengan nomor #{$request->po_number} untuk dikonfirmasi",
+                    'type' => 'info',
+                    'redirect_url' => route('purchase-orders-' . $request->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_division_id' => $financeDiv->id,
+                ]);
+            }
+
             DB::commit();
 
             $msg = ($request->type === 'out') ? 'Sales Order' : 'Purchase Order Internal';
@@ -721,18 +737,45 @@ class PurchaseOrderController extends Controller
 
     public function confirm($id)
     {
-        $salesOrder = PurchaseOrder::findOrFail($id);
+        $po = PurchaseOrder::findOrFail($id);
         
         $statusConfirm = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_ORDER');
         })->where('code', 'CONFIRM_PO')->first();
 
         if ($statusConfirm) {
-            $salesOrder->update(['status_order_id' => $statusConfirm->id]);
-            return redirect()->back()->with('success', 'Sales Order confirmed successfully.');
+            $po->update(['status_order_id' => $statusConfirm->id]);
+            
+            // Send notification to PO creator
+            $poType = $po->type == 'in' ? 'Internal' : 'Eksternal';
+            if ($po->created_by) {
+                Notification::create([
+                    'title' => "PO {$poType} Dikonfirmasi",
+                    'message' => "Purchase Order {$poType} Anda #{$po->po_number} telah dikonfirmasi oleh " . Auth::user()->name,
+                    'type' => 'success',
+                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id' => $po->created_by,
+                ]);
+            }
+            
+            // Send notification to PPIC division for processing
+            $ppicDiv = Division::where('code_div', 'PPIC')->first();
+            if ($ppicDiv) {
+                Notification::create([
+                    'title' => "PO {$poType} Siap Diproses",
+                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan siap untuk diproses",
+                    'type' => 'info',
+                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_division_id' => $ppicDiv->id,
+                ]);
+            }
+            
+            return redirect()->back()->with('success', 'Purchase Order confirmed successfully.');
         }
 
-        return redirect()->back()->with('error', 'Status CONFIRM_SO not found.');
+        return redirect()->back()->with('error', 'Status CONFIRM_PO not found.');
     }
 
     public function setPending($id)

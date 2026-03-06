@@ -39,6 +39,26 @@ class Notification extends Model
         return $this->belongsTo(Division::class, 'to_division_id');
     }
 
+    public function reads()
+    {
+        return $this->hasMany(NotificationRead::class, 'notification_id');
+    }
+
+    public function isReadBy($userId)
+    {
+        return $this->reads()->where('user_id', $userId)->exists();
+    }
+
+    public function markAsReadBy($userId)
+    {
+        return NotificationRead::firstOrCreate([
+            'notification_id' => $this->id,
+            'user_id' => $userId,
+        ], [
+            'read_at' => now()
+        ]);
+    }
+
     public function scopeForUser($query, $userId, $divisionId = null)
     {
         return $query->where(function($q) use ($userId, $divisionId) {
@@ -55,7 +75,7 @@ class Notification extends Model
 
     public function scopeRecent($query)
     {
-        return $query->orderBy('created_at', 'desc');
+        return $query->orderBy('id', 'desc');
     }
 
     public static function getUnreadForUser($userId)
@@ -64,9 +84,30 @@ class Notification extends Model
         $divisionId = $user && $user->employee ? $user->employee->division_id : null;
         
         return self::forUser($userId, $divisionId)
+            ->whereDoesntHave('reads', function($q) use ($userId) {
+                $q->where('user_id', $userId);
+            })
             ->recent()
             ->limit(10)
             ->get();
+    }
+
+    public static function markAllAsReadForUser($userId)
+    {
+        $user = User::find($userId);
+        $divisionId = $user && $user->employee ? $user->employee->division_id : null;
+        
+        $notifications = self::forUser($userId, $divisionId)
+            ->whereDoesntHave('reads', function($q) use ($userId) {
+                $q->where('user_id', $userId);
+            })
+            ->get();
+        
+        foreach ($notifications as $notification) {
+            $notification->markAsReadBy($userId);
+        }
+        
+        return $notifications->count();
     }
 
     public function getTimeAgoAttribute()

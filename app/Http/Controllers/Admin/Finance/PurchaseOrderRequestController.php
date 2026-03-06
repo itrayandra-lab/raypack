@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrderRequest;
 use App\Models\PurchaseOrder;
 use App\Models\MasterData\Attribute;
+use App\Models\Notification;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +59,22 @@ class PurchaseOrderRequestController extends Controller
                 'active_request_id' => $newRequest->id,
                 'is_locked' => true
             ]);
+
+            // Send notification to Finance users
+            $financeUsers = User::permission('approve purchase order requests')->get();
+            $requestTypeName = $request->type == 'edit' ? 'Edit' : 'Cancel';
+            $poType = $po->type == 'in' ? 'Internal' : 'External';
+            
+            foreach ($financeUsers as $financeUser) {
+                Notification::create([
+                    'title' => "Pengajuan {$requestTypeName} PO {$poType}",
+                    'message' => Auth::user()->name . " mengajukan {$requestTypeName} PO {$poType} #{$po->po_number}. Alasan: {$request->reason}",
+                    'type' => 'warning',
+                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id' => $financeUser->id,
+                ]);
+            }
 
             DB::commit();
             return response()->json(['success' => 'Request submitted successfully.']);
@@ -210,8 +228,13 @@ class PurchaseOrderRequestController extends Controller
             ];
 
             if ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_EDIT') {
-                // Keep status, just unlock for editing
-                $updateData['is_locked'] = false;
+                $statusDraft = Attribute::whereHas('group', function ($q) {
+                    $q->where('code', 'STS_ORDER');
+                })->where('code', 'DRAFT_PO')->first();
+
+                if ($statusDraft) {
+                    $updateData['status_order_id'] = $statusDraft->id;
+                }
             }
 
             if ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_CANCEL') {
@@ -225,6 +248,19 @@ class PurchaseOrderRequestController extends Controller
             }
 
             $po->update($updateData);
+
+            // Send notification to requester
+            $requestTypeName = ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_EDIT') ? 'Edit' : 'Cancel';
+            $poType = $po->type == 'in' ? 'Internal' : 'External';
+            
+            Notification::create([
+                'title' => "Pengajuan {$requestTypeName} PO Disetujui",
+                'message' => "Pengajuan {$requestTypeName} Anda untuk PO {$poType} #{$po->po_number} telah disetujui oleh " . Auth::user()->name,
+                'type' => 'success',
+                'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                'from_user_id' => Auth::id(),
+                'to_user_id' => $req->requested_by,
+            ]);
 
             DB::commit();
             return redirect()->back()->with('success', 'Request approved by Finance successfully.');
@@ -267,6 +303,19 @@ class PurchaseOrderRequestController extends Controller
             $po->update([
                 'is_locked' => false,
                 'active_request_id' => null
+            ]);
+
+            // Send notification to requester
+            $requestTypeName = ($req->typeAttribute && $req->typeAttribute->code == 'REQ_TYPE_EDIT') ? 'Edit' : 'Cancel';
+            $poType = $po->type == 'in' ? 'Internal' : 'External';
+            
+            Notification::create([
+                'title' => "Pengajuan {$requestTypeName} PO Ditolak",
+                'message' => "Pengajuan {$requestTypeName} Anda untuk PO {$poType} #{$po->po_number} telah ditolak oleh " . Auth::user()->name,
+                'type' => 'danger',
+                'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                'from_user_id' => Auth::id(),
+                'to_user_id' => $req->requested_by,
             ]);
 
             DB::commit();

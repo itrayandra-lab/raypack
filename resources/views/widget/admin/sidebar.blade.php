@@ -360,40 +360,41 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view converters') || auth()->user()->can('view sales orders'))
-                 <li class="has_sub">
-                    <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Kurs', 'Sales Order']) }}">
-                        <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
-                                class="mdi mdi-plus"></i></span>
-                    </a>
-                    <ul class="list-unstyled">
-                        <!-- Menu Purchase Order In -->
-                        @can('view purchase orders in')
-                        <li>
-                            <a class="{{ isActive($page, 'Purchase Order In') }}" href="{{ route('purchase-orders-in.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Purchase Order In
-                            </a>    
-                        </li>
-                        @endcan
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view converters'))
+                    <li class="has_sub">
+                        <a href="javascript:void(0);"
+                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs']) }}">
+                            <i class="fa fa-money"></i> <span>Finance</span>
+                            <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                        </a>
+                        <ul class="list-unstyled">
 
-                        <!-- Menu Purchase Order Out -->
-                        @can('view purchase orders out')
-                        <li>
-                            <a class="{{ isActive($page, 'Purchase Order Out') }}" href="{{ route('purchase-orders-out.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Purchase Order Out
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view converters')
-                        <li>
-                            <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Kurs
-                            </a>
-                        </li>
-                        @endcan
-                    </ul>
-                </li>
+                            @can('view purchase orders in')
+                            <li>
+                                <a class="{{ isActive($page, 'Purchase Order In') }}" href="{{ route('purchase-orders-in.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Purchase Order In
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view purchase orders out')
+                            <li>
+                                <a class="{{ isActive($page, 'Purchase Order Out') }}" href="{{ route('purchase-orders-out.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Purchase Order Out
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view converters')
+                            <li>
+                                <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Kurs
+                                </a>
+                            </li>
+                            @endcan
+
+                        </ul>
+                    </li>
                 @endif
 
                 {{-- <!-- Purchasing -->

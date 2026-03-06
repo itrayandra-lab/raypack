@@ -227,7 +227,6 @@ class FeedbackController extends Controller
         
         foreach ($revisionItems as $item) {
             if ($item->formula_id) {
-                // Cek apakah ada revisi yang sudah dibuat untuk feedback ini
                 $feedbackRevision = FeedbackRevision::where('feedback_item_id', $item->id)
                     ->where('original_formula_id', $item->formula_id)
                     ->first();
@@ -260,7 +259,7 @@ class FeedbackController extends Controller
             ], 403);
         }
         
-        $item = \App\Models\SampleDeliveryItem::findOrFail($id);
+        $item = SampleDeliveryItem::findOrFail($id);
         
         $request->validate([
             'status' => 'required|in:received,revision,cancelled',
