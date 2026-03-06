@@ -263,7 +263,7 @@
                         $user = Auth::user();
                         
                         // Determine mode based on type
-                        $mode = ($type ?? 'in') === 'in' ? 'internal' : 'external';
+                        $mode = ($type ?? 'in') === 'in' ? 'in' : 'out';
                         
                         // Permission checks - specific to workflow
                         $canEditPO = $user->can('edit purchase orders ' . $mode);
