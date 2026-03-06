@@ -62,11 +62,11 @@ class PurchaseOrderController extends Controller
                 if (!$isExcludedRole) {
                     $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
                     if (!empty($userCompanies)) {
-                        $data->whereIn('so_source', $userCompanies);
+                        $data->whereIn('po_source', $userCompanies);
                     }
                 }
             } elseif ($activeCompanyId) {
-                $data->where('so_source', $activeCompanyId);
+                $data->where('po_source', $activeCompanyId);
             }
 
             if ($filter = $request->get('filter')) {
@@ -169,10 +169,10 @@ class PurchaseOrderController extends Controller
         $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
         
         if ($activeCompanyId !== 'all' && $activeCompanyId) {
-            $baseQuery->where('so_source', $activeCompanyId);
+            $baseQuery->where('po_source', $activeCompanyId);
         } elseif ($activeCompanyId === 'all' && !$user->hasRole(['Super Admin', 'IT Raycorp'])) {
             $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
-            if (!empty($userCompanies)) $baseQuery->whereIn('so_source', $userCompanies);
+            if (!empty($userCompanies)) $baseQuery->whereIn('po_source', $userCompanies);
         }
 
         $counts = [
