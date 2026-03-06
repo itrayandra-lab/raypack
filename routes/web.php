@@ -467,27 +467,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('uoms-list', [UomController::class , 'list'])->name('uoms.list');
         Route::resource('uoms', UomController::class)->except(['index', 'show']);
 
-        // # Purchase Order System (OLD - Keep for reference)
-        // Route::get('purchase-orders/generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('purchase-orders.generate-number');
-        // Route::get('purchase-orders/get-products', [PurchaseOrderController::class , 'getProducts'])->name('purchase-orders.get-products');
-        // Route::get('purchase-orders/search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('purchase-orders.search-formulas');
-
-        // // Purchase Order Request Routes
-        // Route::post('purchase-orders/requests/store', [PurchaseOrderRequestController::class, 'storeRequest'])->name('purchase-orders.requests.store');
-        // Route::post('purchase-orders/{id}/approve-finance', [PurchaseOrderRequestController::class, 'approveFinance'])->name('purchase-orders.approve-finance');
-        // Route::post('purchase-orders/{id}/reject-finance', [PurchaseOrderRequestController::class, 'rejectFinance'])->name('purchase-orders.reject-finance');
-        
-        // // Purchase Order Action Routes
-        // Route::post('purchase-orders/{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('purchase-orders.process');
-        // Route::post('purchase-orders/{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('purchase-orders.complete');
-        // Route::post('purchase-orders/{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('purchase-orders.set-pending');
-        // Route::post('purchase-orders/{id}/send', [PurchaseOrderController::class , 'send'])->name('purchase-orders.send');
-        // Route::post('purchase-orders/{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('purchase-orders.confirm');
-        // Route::post('purchase-orders/{id}/reject', [PurchaseOrderController::class , 'reject'])->name('purchase-orders.reject');
-        
-        // // Purchase Order Resource Routes
-        // Route::resource('purchase-orders', PurchaseOrderController::class)->middleware('permission:view purchase orders');
-
       
         # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
