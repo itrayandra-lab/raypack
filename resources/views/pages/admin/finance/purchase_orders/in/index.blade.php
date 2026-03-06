@@ -113,7 +113,7 @@
                     </ul>
                 </div>
 
-                @can('create purchase orders internal')
+                @can('create purchase orders in')
                 <div class="panel-action mb-3">
                     <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
