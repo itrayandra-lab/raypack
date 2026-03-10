@@ -540,6 +540,7 @@ class PurchaseOrderController extends Controller
             $grandTotal = $subtotal + $taxAmount;
 
             $purchaseOrder->update([
+                'po_number' => $request->po_number,
                 'po_date' => $request->po_date,
                 'customer_id' => $request->customer_id,
                 'brand_id' => $request->brand_id,
