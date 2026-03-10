@@ -119,6 +119,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/switch-company', 'switchCompany')->name('users.switch.company');
             Route::get('profil', 'profil')->name('users.profil');
             Route::put('profil/update', 'profilUpdate')->name('users.profilUpdate');
+            Route::put('profil/avatar', 'updateAvatar')->name('users.avatar.update');
         }
         );
 

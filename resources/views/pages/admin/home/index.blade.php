@@ -82,7 +82,7 @@
     <div class="col-md-3">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-bolt"></i> Quick Actions</h3>
+                <h3 class="panel-title"><i class="fa fa-bolt"></i> {{ __('dashboard.quick_actions') }}</h3>
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -93,7 +93,7 @@
                                     <div class="quick-action-icon text-primary">
                                         <i class="fa fa-flask"></i>
                                     </div>
-                                    <small>New Sample Request</small>
+                                    <small>{{ __('dashboard.new_sample_request') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -106,7 +106,7 @@
                                     <div class="quick-action-icon text-warning">
                                         <i class="fa fa-clock-o"></i>
                                     </div>
-                                    <small>Formulasi Pending</small>
+                                    <small>{{ __('dashboard.pending_formulas') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -119,7 +119,7 @@
                                     <div class="quick-action-icon text-success">
                                         <i class="fa fa-truck"></i>
                                     </div>
-                                    <small>Surat Jalan</small>
+                                    <small>{{ __('dashboard.delivery_note') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -132,7 +132,7 @@
                                     <div class="quick-action-icon text-purple" style="color: #9c27b0;">
                                         <i class="fa fa-comments"></i>
                                     </div>
-                                    <small>Feedback Sample</small>
+                                    <small>{{ __('dashboard.sample_feedback') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -147,7 +147,7 @@
                                     <div class="quick-action-icon text-info">
                                         <i class="fa fa-arrow-circle-down"></i>
                                     </div>
-                                    <small>List PO In</small>
+                                    <small>{{ __('dashboard.po_in_list') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -160,7 +160,7 @@
                                     <div class="quick-action-icon text-primary">
                                         <i class="fa fa-arrow-circle-up"></i>
                                     </div>
-                                    <small>List PO Out</small>
+                                    <small>{{ __('dashboard.po_out_list') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -174,18 +174,18 @@
         <div class="panel panel-primary">
             <div class="panel-heading" style="position: relative;">
                 <h3 class="panel-title">
-                    <i class="fa fa-inbox"></i> Notifications & Activities
+                    <i class="fa fa-inbox"></i> {{ __('dashboard.notifications') }}
                     @if($unreadCount > 0)
-                        <span class="badge badge-light" style="background: white; color: #4472C4; margin-left: 10px;">{{ $unreadCount }} New</span>
+                        <span class="badge badge-light" style="background: white; color: #4472C4; margin-left: 10px;">{{ $unreadCount }} {{ __('dashboard.new') }}</span>
                     @endif
                 </h3>
                 @if($unreadCount > 0)
                     <div style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%);">
                         <button id="clear-all-btn" class="btn btn-sm" style="background: #f8f9fa; border: 1px solid #dee2e6; color: #6c757d; padding: 4px 12px; font-size: 12px; border-radius: 4px; margin-right: 5px;">
-                            <i class="fa fa-check-circle"></i> Clear All
+                            <i class="fa fa-check-circle"></i> {{ __('dashboard.clear_all') }}
                         </button>
                         <button id="delete-all-btn" class="btn btn-sm" style="background: #dc3545; border: 1px solid #dc3545; color: white; padding: 4px 12px; font-size: 12px; border-radius: 4px;">
-                            <i class="fa fa-trash"></i> Delete All
+                            <i class="fa fa-trash"></i> {{ __('dashboard.delete_all') }}
                         </button>
                     </div>
                 @endif
@@ -197,7 +197,7 @@
                     @empty
                         <div class="text-center" style="padding: 50px;">
                             <i class="fa fa-inbox fa-3x text-muted"></i>
-                            <p class="text-muted m-t-20">Tidak ada notifikasi</p>
+                            <p class="text-muted m-t-20">{{ __('dashboard.no_notifications') }}</p>
                         </div>
                     @endforelse
                 </div>
@@ -205,10 +205,10 @@
                 @if($notifications->count() > 0)
                     <div id="load-more-container" class="text-center" style="padding: 15px; border-top: 1px solid #e9ecef;">
                         <a href="javascript:void(0)" id="load-more-btn" class="text-primary" data-offset="{{ $notifications->count() }}">
-                            <i class="fa fa-refresh"></i> Load More Activities
+                            <i class="fa fa-refresh"></i> {{ __('dashboard.load_more') }}
                         </a>
                         <div id="loading-spinner" style="display: none;">
-                            <i class="fa fa-spinner fa-spin"></i> Loading...
+                            <i class="fa fa-spinner fa-spin"></i> {{ __('dashboard.loading') }}
                         </div>
                     </div>
                 @endif
@@ -226,20 +226,19 @@
         }
     }
 
-    // Clear All Notifications (Mark as Read)
     $('#clear-all-btn').on('click', function(e) {
         e.preventDefault();
         e.stopPropagation();
         
         Swal.fire({
-            title: 'Clear All Notifications?',
-            text: 'Semua notifikasi akan ditandai sebagai sudah dibaca',
+            title: '{{ __("dashboard.clear_all_confirm") }}',
+            text: '{{ __("dashboard.clear_all_text") }}',
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, Clear All',
-            cancelButtonText: 'Batal'
+            confirmButtonText: '{{ __("dashboard.yes_clear") }}',
+            cancelButtonText: '{{ __("dashboard.cancel") }}'
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
@@ -252,7 +251,7 @@
                         if (response.success) {
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Berhasil',
+                                title: '{{ __("dashboard.success") }}',
                                 text: response.message,
                                 timer: 1500,
                                 showConfirmButton: false
@@ -264,8 +263,8 @@
                     error: function(xhr) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: 'Gagal clear notifications'
+                            title: '{{ __("dashboard.error") }}',
+                            text: '{{ __("dashboard.clear_failed") }}'
                         });
                     }
                 });
@@ -273,20 +272,19 @@
         });
     });
 
-    // Delete All Notifications (Permanent)
     $('#delete-all-btn').on('click', function(e) {
         e.preventDefault();
         e.stopPropagation();
         
         Swal.fire({
-            title: 'Hapus Semua Notifikasi?',
-            text: 'Semua notifikasi akan dihapus secara permanen dan tidak dapat dikembalikan!',
+            title: '{{ __("dashboard.delete_all_confirm") }}',
+            text: '{{ __("dashboard.delete_all_text") }}',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, Hapus Semua',
-            cancelButtonText: 'Batal'
+            confirmButtonText: '{{ __("dashboard.yes_delete") }}',
+            cancelButtonText: '{{ __("dashboard.cancel") }}'
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
@@ -299,7 +297,7 @@
                         if (response.success) {
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Berhasil',
+                                title: '{{ __("dashboard.success") }}',
                                 text: response.message,
                                 timer: 1500,
                                 showConfirmButton: false
@@ -311,8 +309,8 @@
                     error: function(xhr) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: 'Gagal menghapus notifications'
+                            title: '{{ __("dashboard.error") }}',
+                            text: '{{ __("dashboard.delete_failed") }}'
                         });
                     }
                 });
@@ -320,7 +318,6 @@
         });
     });
 
-    // Load More Notifications
     $('#load-more-btn').on('click', function(e) {
         e.preventDefault();
         
@@ -345,7 +342,7 @@
                         btn.data('offset', response.nextOffset);
                         btn.show();
                     } else {
-                        $('#load-more-container').html('<p class="text-muted" style="margin: 0;">Tidak ada notifikasi lagi</p>');
+                        $('#load-more-container').html('<p class="text-muted" style="margin: 0;">{{ __("dashboard.no_more") }}</p>');
                     }
                 }
                 spinner.hide();
@@ -355,8 +352,8 @@
                 btn.show();
                 Swal.fire({
                     icon: 'error',
-                    title: 'Error',
-                    text: 'Gagal memuat notifikasi'
+                    title: '{{ __("dashboard.error") }}',
+                    text: '{{ __("dashboard.load_failed") }}'
                 });
             }
         });

@@ -16,6 +16,7 @@ class Employee extends Model
         'company_id',
         'phone',
         'email',
+        'avatar',
         'join_date',
         'status'
     ];

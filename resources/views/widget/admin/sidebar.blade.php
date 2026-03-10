@@ -2,13 +2,15 @@
     <div class="sidebar-inner slimscrollleft">
         <div class="user-details">
             <div class="text-center">
-                <img src="{{ Auth::user()->avatar ? Auth::user()->avatar : asset('dist/images/users/avatar-1.jpg') }}"
-                    alt="" class="img-circle">
+                @if(Auth::user()->employee && Auth::user()->employee->avatar)
+                    <img src="{{ getFile(Auth::user()->employee->avatar) }}" alt="" class="img-circle">
+                @else
+                    <img src="{{ asset('dist/images/users/avatar-1.jpg') }}" alt="" class="img-circle">
+                @endif
             </div>
             <div class="user-info">
                 <div class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-toggle="dropdown"
-                        aria-expanded="false">{{ auth()->user()->name }}</a>
+                    <a href="{{ route('users.profil') }}" class="dropdown-toggle">{{ auth()->user()->name }}</a>
                 </div>
                 <p class="text-muted m-0"><i class="fa fa-lock text-success"></i>
                     {{ auth()->user()->getRoleNames()->first() }}</p>

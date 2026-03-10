@@ -10,7 +10,7 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $page = 'Dashboard';
+        $page = __('dashboard.title');
         $user = Auth::user();
         
         $divisionId = $user->employee ? $user->employee->division_id : null;
