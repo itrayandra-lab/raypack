@@ -759,16 +759,42 @@ class PurchaseOrderController extends Controller
                 ]);
             }
             
-            // Send notification to PPIC division for processing
-            $ppicDiv = Division::where('code_div', 'PPIC')->first();
-            if ($ppicDiv) {
+            // Send notification to Administration division
+            $administrationDiv = Division::where('code_div', 'ADM')->first();
+            if ($administrationDiv) {
                 Notification::create([
                     'title' => "PO {$poType} Siap Diproses",
                     'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan siap untuk diproses",
                     'type' => 'info',
                     'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
                     'from_user_id' => Auth::id(),
-                    'to_division_id' => $ppicDiv->id,
+                    'to_division_id' => $administrationDiv->id,
+                ]);
+            }
+            
+            // Send notification to RND division
+            $rndDiv = Division::where('code_div', 'RND')->first();
+            if ($rndDiv) {
+                Notification::create([
+                    'title' => "PO {$poType} Dikonfirmasi",
+                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan perlu ditinjau",
+                    'type' => 'info',
+                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_division_id' => $rndDiv->id,
+                ]);
+            }
+            
+            // Send notification to REG (Registration) division
+            $regDiv = Division::where('code_div', 'REG')->first();
+            if ($regDiv) {
+                Notification::create([
+                    'title' => "PO {$poType} Dikonfirmasi",
+                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi untuk proses registrasi",
+                    'type' => 'info',
+                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id' => Auth::id(),
+                    'to_division_id' => $regDiv->id,
                 ]);
             }
             
