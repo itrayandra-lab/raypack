@@ -126,6 +126,7 @@
 
                     <!-- Right Column: Update Form -->
                     <div class="col-md-5">
+                        @can('edit tracking notifications')
                         <div class="panel panel-default" style="border: 2px solid #337ab7;">
                             <div class="panel-heading" style="background-color: #337ab7; color: white;">
                                 <h4 class="panel-title" style="margin: 0;">
@@ -205,6 +206,69 @@
                                 @endif
                             </div>
                         </div>
+                        @else
+                        <div class="panel panel-default" style="border: 2px solid #ddd;">
+                            <div class="panel-heading" style="background-color: #f5f5f5; color: #666;">
+                                <h4 class="panel-title" style="margin: 0;">
+                                    <i class="fa fa-eye"></i> Status Notifikasi
+                                </h4>
+                            </div>
+                            <div class="panel-body">
+                                <div class="form-group">
+                                    <label>Notif Akun</label>
+                                    <div class="form-control-static">
+                                        @if($manufacture)
+                                            {{ $manufacture->code }} - {{ $manufacture->nama }}
+                                        @else
+                                            <span class="text-muted">Belum ada data manufaktur</span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Status Notif</label>
+                                    <div class="form-control-static">
+                                        @if($item->status_notif)
+                                            @php
+                                                $statusLabels = [
+                                                    'SUBMITTED_REG' => '📤 Proses Notif',
+                                                    'APPROVED_REG' => '✅ Diterima',
+                                                    'REJECTED_REG' => '❌ Ditolak',
+                                                    'REFORMULATION_REG' => '🔄 Reformulasi',
+                                                    'INCINAME_REG' => '🏷️ Inciname',
+                                                    'PENDING_REG' => '⏸️ Menunggu'
+                                                ];
+                                            @endphp
+                                            {{ $statusLabels[$item->status_notif] ?? $item->status_notif }}
+                                        @else
+                                            <span class="text-muted">Belum diproses</span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>No NA</label>
+                                    <div class="form-control-static">
+                                        {{ $item->na_number ?: '-' }}
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Keterangan</label>
+                                    <div class="form-control-static">
+                                        {{ $item->notes ?: '-' }}
+                                    </div>
+                                </div>
+
+                                <div class="alert alert-info" style="margin-top: 15px; margin-bottom: 0;">
+                                    <small>
+                                        <i class="fa fa-info-circle"></i> <strong>Info:</strong><br>
+                                        Anda tidak memiliki akses untuk mengubah data notifikasi ini.
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        @endcan
                     </div>
                 </div>
 

@@ -423,7 +423,7 @@
                 @endcan --}}
 
                 <!-- Registration -->
-                @can('view service legal review')
+                @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname']) }}">
@@ -431,19 +431,23 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view tracking notifications')
                         <li>
                             <a class="{{ isActive($page, 'Tracking/Notif') }}" href="{{ route('registration.tracking-notification.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Tracking/Notif
                             </a>
                         </li>
+                        @endcan
+                        @can('view formulation inciname')
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Inciname') }}" href="{{ route('registration.formulation-inciname.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Inciname
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
-                @endcan
+                @endif
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

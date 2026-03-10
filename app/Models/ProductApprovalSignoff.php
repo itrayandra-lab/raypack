@@ -55,26 +55,20 @@ class ProductApprovalSignoff extends Model
             return false;
         }
 
-        // Check based on role instead of division
-        $roleMapping = [
-            'rnd' => ['RnD', 'RnD Admin', 'Marketing & RnD'],
-            'marketing' => ['MARKETING', 'Marketing & RnD', 'Bus Dev'],
+        // Permission-based access control for signing
+        $permissionMapping = [
+            'rnd' => 'sign rnd approval',
+            'marketing' => 'sign marketing approval',
         ];
 
-        if (!isset($roleMapping[$this->role])) {
+        if (!isset($permissionMapping[$this->role])) {
             return false;
         }
 
-        $allowedRoles = $roleMapping[$this->role];
+        $requiredPermission = $permissionMapping[$this->role];
         
-        // Check if user has any of the allowed roles
-        foreach ($allowedRoles as $roleName) {
-            if ($user->hasRole($roleName)) {
-                return true;
-            }
-        }
-        
-        return false;
+        // Check if user has the specific permission to sign for this role
+        return $user->can($requiredPermission);
     }
 
     public function sign($userId, $note = null): bool

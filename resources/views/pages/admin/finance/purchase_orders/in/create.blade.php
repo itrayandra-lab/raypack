@@ -22,7 +22,7 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>PO Number</label>
-                                <input type="text" name="po_number" class="form-control" value="{{ $generatedPoNumber ?? '' }}" readonly placeholder="Auto-generated">
+                                <input type="text" name="po_number" class="form-control" value="{{ $generatedPoNumber ?? '' }}" placeholder="Auto-generated">
                             </div>
                         </div>
                         <div class="col-md-4">

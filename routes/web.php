@@ -474,14 +474,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
       
         # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
-            Route::get('tracking-notification', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'index'])->name('tracking-notification.index');
-            Route::get('tracking-notification/{id}', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'show'])->name('tracking-notification.show');
-            Route::get('tracking-notification/{id}/items', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'getItems'])->name('tracking-notification.items');
-            Route::post('tracking-notification/update-status', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateStatus'])->name('tracking-notification.update-status');
-            Route::post('tracking-notification/{id}/update-detail', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateDetail'])->name('tracking-notification.update-detail');
+            Route::middleware('can:view tracking notifications')->group(function () {
+                Route::get('tracking-notification', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'index'])->name('tracking-notification.index');
+                Route::get('tracking-notification/{id}', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'show'])->name('tracking-notification.show');
+                Route::get('tracking-notification/{id}/items', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'getItems'])->name('tracking-notification.items');
+            });
             
-            Route::get('formulation-inciname', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'index'])->name('formulation-inciname.index');
-            Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'show'])->name('formulation-inciname.show');
+            Route::middleware('can:edit tracking notifications')->group(function () {
+                Route::post('tracking-notification/update-status', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateStatus'])->name('tracking-notification.update-status');
+                Route::post('tracking-notification/{id}/update-detail', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class, 'updateDetail'])->name('tracking-notification.update-detail');
+            });
+            
+            Route::middleware('can:view formulation inciname')->group(function () {
+                Route::get('formulation-inciname', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'index'])->name('formulation-inciname.index');
+                Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'show'])->name('formulation-inciname.show');
+                Route::get('formulation-inciname/{id}/print', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class, 'print'])->name('formulation-inciname.print');
+            });
         });
 
         # Formulation Verification (RnD)

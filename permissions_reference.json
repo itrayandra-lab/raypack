@@ -419,12 +419,84 @@
       ]
     },
     {
+      "group": "Product Approval Signoff",
+      "tabel": "product_approval_signoffs",
+      "permissions": [
+        {
+          "name": "view product approvals",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "create product approvals",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "edit product approvals",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "delete product approvals",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "sign rnd approval",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "sign marketing approval",
+          "tabel": "product_approval_signoffs"
+        },
+        {
+          "name": "sign customer approval",
+          "tabel": "product_approval_signoffs"
+        }
+      ]
+    },
+    {
       "group": "Monitor Surat Jalan Sampel",
       "tabel": "delivery_monitoring",
       "permissions": [
         {
           "name": "view delivery monitoring",
           "tabel": "delivery_monitoring"
+        }
+      ]
+    },
+    {
+      "group": "Registration",
+      "tabel": "registration",
+      "permissions": [
+        {
+          "name": "view tracking notifications",
+          "tabel": "registration"
+        },
+        {
+          "name": "create tracking notifications",
+          "tabel": "registration"
+        },
+        {
+          "name": "edit tracking notifications",
+          "tabel": "registration"
+        },
+        {
+          "name": "delete tracking notifications",
+          "tabel": "registration"
+        },
+        {
+          "name": "view formulation inciname",
+          "tabel": "registration"
+        },
+        {
+          "name": "create formulation inciname",
+          "tabel": "registration"
+        },
+        {
+          "name": "edit formulation inciname",
+          "tabel": "registration"
+        },
+        {
+          "name": "delete formulation inciname",
+          "tabel": "registration"
         }
       ]
     },
@@ -758,7 +830,17 @@
         "view sample acc bpom",
         "create sample acc bpom",
         "edit sample acc bpom",
-        "delete sample acc bpom"
+        "delete sample acc bpom",
+        "view product approvals",
+        "create product approvals",
+        "edit product approvals",
+        "sign marketing approval",
+        "view tracking notifications",
+        "create tracking notifications",
+        "edit tracking notifications",
+        "view formulation inciname",
+        "create formulation inciname",
+        "edit formulation inciname"
       ]
     },
     "rnd": {
@@ -798,7 +880,11 @@
         "delete procedures",
         "view ingredient master",
         "view ingredient functions",
-        "view suppliers"
+        "view suppliers",
+        "view product approvals",
+        "create product approvals",
+        "edit product approvals",
+        "sign rnd approval"
       ]
     },
     "rnd_formulator": {
@@ -841,6 +927,14 @@
         "delete formulas draft",
         "create formulas",
         "create trial"
+      ]
+    },
+    "customer": {
+      "description": "Customer access for product approval signing",
+      "suggested_permissions": [
+        "view dashboard",
+        "view product approvals",
+        "sign customer approval"
       ]
     }
   }

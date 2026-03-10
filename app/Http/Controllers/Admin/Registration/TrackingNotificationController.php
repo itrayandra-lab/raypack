@@ -14,6 +14,7 @@ use Yajra\DataTables\Facades\DataTables;
 
 class TrackingNotificationController extends Controller
 {
+   
     public function index(Request $request)
     {
         if ($request->ajax()) {

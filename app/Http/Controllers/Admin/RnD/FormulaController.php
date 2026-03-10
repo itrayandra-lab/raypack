@@ -1034,8 +1034,8 @@ class FormulaController extends Controller
         foreach ($formula->procedures as $proc) {
             $nb = $getNbLines($colProc, $proc->description);
             $h = 3 * $nb;
-            if ($h < 5)
-                $h = 5;
+            if ($h < 7)
+                $h = 7;
 
             $currX = Fpdf::GetX();
             $currY = Fpdf::GetY();

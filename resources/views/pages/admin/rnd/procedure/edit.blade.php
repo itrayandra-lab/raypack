@@ -11,34 +11,119 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th width="30%">No. Formulasi:</th>
-                                <td><strong class="text-primary">{{ $formula->formula_no }}</strong></td>
-                            </tr>
-                            <tr>
-                                <th>Nama Produk:</th>
-                                <td><strong>{{ $formula->product_name }}</strong></td>
-                            </tr>
-                            <tr>
-                                <th>Customer:</th>
-                                <td>{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
-                            </tr>
-                        </table>
+                <div class="panel-group" id="accordion">
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h4 class="panel-title">
+                                <a data-toggle="collapse" data-parent="#accordion" href="#collapseBasic">
+                                    <i class="fa fa-info-circle"></i> Informasi Dasar
+                                    <i class="fa fa-angle-down pull-right"></i>
+                                </a>
+                            </h4>
+                        </div>
+                        <div id="collapseBasic" class="panel-collapse collapse in">
+                            <div class="panel-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <table class="table table-borderless">
+                                            <tr>
+                                                <th width="40%">No. Formulasi:</th>
+                                                <td id="info-formula-no">{{ $formula->formula_no }}</td>
+                                            </tr>
+                                            <tr>
+                                                <th>Nama Produk:</th>
+                                                <td id="info-product-name">{{ $formula->product_name }}</td>
+                                            </tr>
+                                            <tr>
+                                                <th>Customer:</th>
+                                                <td id="info-customer">{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <table class="table table-borderless">
+                                            <tr>
+                                                <th width="40%">No Percobaan:</th>
+                                                <td id="info-trial-no">{{ $formula->trial_no }}</td>
+                                            </tr>
+                                            <tr>
+                                                <th>Netto:</th>
+                                                <td id="info-netto">-</td>
+                                            </tr>
+                                            <tr>
+                                                <th>Total %:</th>
+                                                <td id="info-total-percentage">-</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th width="30%">No Percobaan:</th>
-                                <td><span class="badge badge-warning">{{ $formula->trial_no }}</span></td>
-                            </tr>
-                            <tr>
-                                <th>Tanggal Trial:</th>
-                                <td>{{ $formula->trial_date ? $formula->trial_date->format('d/m/Y') : '-' }}</td>
-                            </tr>
-                        </table>
+
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h4 class="panel-title">
+                                <a data-toggle="collapse" data-parent="#accordion" href="#collapseSpec" class="collapsed">
+                                    <i class="fa fa-check-square-o"></i> Spesifikasi
+                                    <i class="fa fa-angle-down pull-right"></i>
+                                </a>
+                            </h4>
+                        </div>
+                        <div id="collapseSpec" class="panel-collapse collapse">
+                            <div class="panel-body">
+                                <table class="table table-bordered table-sm" id="spec-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Parameter</th>
+                                            <th>Spesifikasi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="2" class="text-center text-muted">Loading...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h4 class="panel-title">
+                                <a data-toggle="collapse" data-parent="#accordion" href="#collapseIngredients" class="collapsed">
+                                    <i class="fa fa-flask"></i> Daftar Bahan Baku
+                                    <i class="fa fa-angle-down pull-right"></i>
+                                </a>
+                            </h4>
+                        </div>
+                        <div id="collapseIngredients" class="panel-collapse collapse">
+                            <div class="panel-body">
+                                <table class="table table-bordered table-sm" id="ingredients-table">
+                                    <thead>
+                                        <tr>
+                                            <th width="50">No</th>
+                                            <th>Bahan</th>
+                                            <th width="100">%</th>
+                                            <th width="150">Fungsi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted">Loading...</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <th colspan="2" class="text-right">Total:</th>
+                                            <th id="ingredients-total">-</th>
+                                            <th></th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -158,6 +243,68 @@ $(document).ready(function() {
     }));
     
     $('.select2').select2();
+
+    // Load formula information on page load
+    loadFormulaInfo();
+
+    function loadFormulaInfo() {
+        $.get("{{ route('procedures.formula-info', $formula->id) }}")
+            .done(function(data) {
+                // Update basic information
+                $('#info-netto').text(data.netto);
+                $('#info-total-percentage').text(data.total_percentage + '%');
+                
+                // Update specification table
+                const specTbody = $('#spec-table tbody');
+                specTbody.empty();
+                
+                const specifications = [
+                    { label: 'Bentuk', value: data.specification.form },
+                    { label: 'Warna', value: data.specification.color },
+                    { label: 'Aroma', value: data.specification.odor },
+                    { label: 'Viskositas', value: data.specification.viscosity },
+                    { label: 'pH', value: data.specification.ph },
+                    { label: 'Homogenitas', value: data.specification.homogeneity },
+                    { label: 'Kemasan', value: data.specification.packaging }
+                ];
+                
+                specifications.forEach(function(spec) {
+                    specTbody.append(`
+                        <tr>
+                            <td><strong>${spec.label}</strong></td>
+                            <td>${spec.value}</td>
+                        </tr>
+                    `);
+                });
+                
+                // Update ingredients table
+                const ingredientsTbody = $('#ingredients-table tbody');
+                ingredientsTbody.empty();
+                
+                if (data.ingredients && data.ingredients.length > 0) {
+                    data.ingredients.forEach(function(ing) {
+                        ingredientsTbody.append(`
+                            <tr>
+                                <td class="text-center">${ing.no}</td>
+                                <td><small>${ing.name}</small></td>
+                                <td class="text-right">${ing.percentage}%</td>
+                                <td><small>${ing.function}</small></td>
+                            </tr>
+                        `);
+                    });
+                } else {
+                    ingredientsTbody.append('<tr><td colspan="4" class="text-center text-muted">Tidak ada data</td></tr>');
+                }
+                
+                // Update total percentage
+                $('#ingredients-total').text(data.total_percentage + '%');
+            })
+            .fail(function() {
+                console.error('Gagal mengambil data formulasi');
+                $('#spec-table tbody').html('<tr><td colspan="2" class="text-center text-danger">Gagal memuat data</td></tr>');
+                $('#ingredients-table tbody').html('<tr><td colspan="4" class="text-center text-danger">Gagal memuat data</td></tr>');
+            });
+    }
 
     function renderTable() {
         const tbody = $('#procedures-tbody');

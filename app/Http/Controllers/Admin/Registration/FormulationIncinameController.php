@@ -204,4 +204,318 @@ class FormulationIncinameController extends Controller
         $page = 'Detail Formulasi - ' . $formula->formula_no;
         return view('pages.admin.registration.formulation_inciname.show', compact('page', 'formula', 'bpomData', 'ingredients'));
     }
+
+    public function print($id)
+    {
+        $formula = Formula::with([
+            'customer', 
+            'specification',
+            'purchaseOrderItems.purchaseOrder',
+            'details.ingredientMaster.inciMaps.ingredientFunction', 
+            'details.supplier',
+            'details.function'
+        ])->findOrFail($id);
+
+        $bpomProduct = \DB::table('t_bpom_product')
+            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+            ->where('t_bpom_product.formula_id', $formula->id)
+            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+            ->first();
+
+        $ingredients = $formula->details->map(function($detail, $index) {
+            $ingredient = $detail->ingredientMaster;
+            
+            $incinameList = [];
+            $hasInciname = false;
+            
+            if ($ingredient && $ingredient->inciMaps && $ingredient->inciMaps->count() > 0) {
+                $hasInciname = true;
+                foreach ($ingredient->inciMaps as $inciMap) {
+                    $incinameList[] = [
+                        'inci_name' => $inciMap->inci_name,
+                        'percentage_breakdown' => $inciMap->percentage_breakdown,
+                        'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-'
+                    ];
+                }
+            }
+            
+            return [
+                'no' => $index + 1,
+                'fase' => $detail->phase ?? '-',
+                'ingredient_name' => $ingredient ? $ingredient->name : '-',
+                'supplier' => $detail->supplier ? $detail->supplier->full_name : '-',
+                'function' => $detail->function ? $detail->function->function_name : '-',
+                'percentage' => $detail->percentage,
+                'inciname_list' => $incinameList,
+                'has_inciname' => $hasInciname
+            ];
+        });
+
+        \Fpdf::AddPage('P', 'A4');
+        \Fpdf::SetMargins(15, 15, 15);
+        \Fpdf::SetAutoPageBreak(true, 15);
+        \Fpdf::AliasNbPages();
+        
+        $printableWidth = 210 - 15 - 15;
+        
+        // Watermark
+        $logoPath = public_path('assets/watermak.png');
+        if (file_exists($logoPath)) {
+            $logoWidth = 60;
+            $logoHeight = 50;
+            $watermarkX = (210 - $logoWidth) / 2;
+            $watermarkY = (297 - $logoHeight) / 2;
+            \Fpdf::Image($logoPath, $watermarkX, $watermarkY, $logoWidth, $logoHeight);
+        }
+        
+        $startY = \Fpdf::GetY();
+        
+        // Logo Company
+        $logoCompanyPath = public_path('assets/logo.png');
+        if (file_exists($logoCompanyPath)) {
+            \Fpdf::Image($logoCompanyPath, 15, $startY, 25);
+        }
+        
+        // Company Header
+        \Fpdf::SetFont('Arial', 'B', 12);
+        \Fpdf::SetXY(45, $startY);
+        \Fpdf::Cell(135, 6, 'Lunaray Beauty Factory', 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::SetX(45);
+        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217';
+        \Fpdf::MultiCell(135, 4, $alamat, 0, 'L');
+        
+        \Fpdf::SetX(45);
+        \Fpdf::Cell(135, 4, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
+        
+        \Fpdf::SetX(45);
+        $appUrl = env('URL_PRINT', env('APP_URL', 'https://lunaray.com'));
+        \Fpdf::Cell(135, 4, $appUrl, 0, 1, 'L');
+        
+        \Fpdf::Ln(3);
+        
+        // Line separator
+        \Fpdf::SetLineWidth(0.5);
+        \Fpdf::Line(15, \Fpdf::GetY(), 195, \Fpdf::GetY());
+        \Fpdf::Ln(3);
+        
+        // Two Column Layout with vertical separator
+        $colWidth = ($printableWidth - 5) / 2;
+        $startY = \Fpdf::GetY();
+        
+        // Left Column - Formula Information
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::SetTextColor(0, 0, 0);
+        \Fpdf::Cell(45, 5, 'No Formulasi', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $formula->formula_no, 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Merek', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $bpomProduct ? $bpomProduct->brand_name : '-', 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Penamaan Notifikasi', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        $penamaan = $bpomProduct ? $bpomProduct->brand_name . ' ' . $bpomProduct->product_name : '-';
+        \Fpdf::Cell($colWidth - 48, 5, $penamaan, 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Nama Produk', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $formula->product_name ?? '-', 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Customer', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $formula->customer ? $formula->customer->full_name : '-', 0, 1, 'L');
+        
+        $leftEndY = \Fpdf::GetY();
+        
+        // Draw vertical separator line
+        \Fpdf::SetLineWidth(0.3);
+        \Fpdf::Line(15 + $colWidth + 2.5, $startY, 15 + $colWidth + 2.5, max($leftEndY, $startY + 25));
+        
+        // Right Column
+        \Fpdf::SetXY(15 + $colWidth + 5, $startY);
+        
+        $spec = $formula->specification;
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Netto', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        $netto = rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit;
+        \Fpdf::Cell($colWidth - 38, 5, $netto, 0, 1, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Tanggal', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, $formula->trial_date ? $formula->trial_date->format('d/m/Y') : '-', 0, 1, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Percobaan', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, $formula->trial_no ?? '-', 0, 1, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Kemasan', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, '-', 0, 1, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Analyst', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, auth()->user()->name ?? '-', 0, 1, 'L');
+        
+        $rightEndY = \Fpdf::GetY();
+        
+        // Set Y to max of both columns
+        \Fpdf::SetY(max($leftEndY, $rightEndY));
+        \Fpdf::Ln(3);
+        
+        // Specification Section Header with underline
+        \Fpdf::SetFont('Arial', 'B', 9);
+        \Fpdf::Cell($printableWidth, 5, 'Spesifikasi', 0, 1, 'L');
+        \Fpdf::SetLineWidth(0.3);
+        \Fpdf::Line(15, \Fpdf::GetY(), 195, \Fpdf::GetY());
+        \Fpdf::Ln(2);
+        
+        \Fpdf::SetFont('Arial', '', 8);
+        
+        // Specification with vertical separator
+        $specStartY = \Fpdf::GetY();
+        
+        // Left side specifications
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Bentuk', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $spec->form ?? '-', 0, 0, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Bau', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, $spec->odor ?? '-', 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'Warna', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 48, 5, $spec->color ?? '-', 0, 0, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Viscositas', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
+        \Fpdf::Cell($colWidth - 38, 5, $viscosity, 0, 1, 'L');
+        
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(45, 5, 'PH', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
+        \Fpdf::Cell($colWidth - 48, 5, $ph, 0, 0, 'L');
+        
+        \Fpdf::SetX(15 + $colWidth + 5);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::Cell(35, 5, 'Homogenitas', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 8);
+        \Fpdf::Cell($colWidth - 38, 5, $spec->homogeneity ?? '-', 0, 1, 'L');
+        
+        $specEndY = \Fpdf::GetY();
+        
+        // Draw vertical separator line for specification
+        \Fpdf::SetLineWidth(0.3);
+        \Fpdf::Line(15 + $colWidth + 2.5, $specStartY, 15 + $colWidth + 2.5, $specEndY);
+        
+        \Fpdf::Ln(3);
+        
+        // Ingredients Table
+        \Fpdf::SetFont('Arial', 'B', 7);
+        \Fpdf::SetFillColor(64, 64, 64);
+        \Fpdf::SetTextColor(255, 255, 255);
+        \Fpdf::Cell(8, 6, 'No', 1, 0, 'C', true);
+        \Fpdf::Cell(50, 6, 'Bahan Baku', 1, 0, 'C', true);
+        \Fpdf::Cell(45, 6, 'Inciname', 1, 0, 'C', true);
+        \Fpdf::Cell(22, 6, 'Presentase', 1, 0, 'C', true);
+        \Fpdf::Cell(40, 6, 'Supplier', 1, 0, 'C', true);
+        \Fpdf::Cell(15, 6, 'Fungsi', 1, 1, 'C', true);
+        
+        // Table Body
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(0, 0, 0);
+        
+        $no = 1;
+        
+        foreach ($ingredients as $ingredient) {
+            if ($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0) {
+                foreach ($ingredient['inciname_list'] as $index => $inci) {
+                    $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                    $conversionFormatted = rtrim(rtrim(number_format($conversion, 3, ',', '.'), '0'), ',');
+                    
+                    // Check if we need a new page
+                    if (\Fpdf::GetY() > 270) {
+                        \Fpdf::AddPage();
+                        // Reprint header
+                        \Fpdf::SetFont('Arial', 'B', 7);
+                        \Fpdf::SetFillColor(64, 64, 64);
+                        \Fpdf::SetTextColor(255, 255, 255);
+                        \Fpdf::Cell(8, 6, 'No', 1, 0, 'C', true);
+                        \Fpdf::Cell(50, 6, 'Bahan Baku', 1, 0, 'C', true);
+                        \Fpdf::Cell(45, 6, 'Inciname', 1, 0, 'C', true);
+                        \Fpdf::Cell(22, 6, 'Presentase', 1, 0, 'C', true);
+                        \Fpdf::Cell(40, 6, 'Supplier', 1, 0, 'C', true);
+                        \Fpdf::Cell(15, 6, 'Fungsi', 1, 1, 'C', true);
+                        \Fpdf::SetFont('Arial', '', 7);
+                        \Fpdf::SetTextColor(0, 0, 0);
+                    }
+                    
+                    \Fpdf::Cell(8, 5, $no++, 1, 0, 'C');
+                    
+                    if ($index == 0) {
+                        \Fpdf::Cell(50, 5, substr($ingredient['ingredient_name'], 0, 35), 1, 0, 'L');
+                    } else {
+                        \Fpdf::Cell(50, 5, '', 1, 0, 'L');
+                    }
+                    
+                    \Fpdf::Cell(45, 5, substr($inci['inci_name'], 0, 30), 1, 0, 'L');
+                    \Fpdf::Cell(22, 5, $conversionFormatted, 1, 0, 'R');
+                    
+                    if ($index == 0) {
+                        \Fpdf::Cell(40, 5, substr($ingredient['supplier'], 0, 25), 1, 0, 'L');
+                    } else {
+                        \Fpdf::Cell(40, 5, '', 1, 0, 'L');
+                    }
+                    
+                    \Fpdf::Cell(15, 5, substr($inci['function_name'], 0, 10), 1, 1, 'L');
+                }
+            }
+        }
+        
+        \Fpdf::Output('I', 'Breakdown_INCINAME_' . $formula->formula_no . '.pdf');
+        exit;
+    }
+
 }

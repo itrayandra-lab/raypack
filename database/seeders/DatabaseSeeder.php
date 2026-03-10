@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             IngredientInciMapSeeder::class,
             SampleRequestSeeder::class,
             SuperAdminSeeder::class,
+            ProductApprovalSignoffPermissionsSeeder::class,
         ]);
     }
 }
