@@ -74,7 +74,8 @@
                     <div class="panel-body text-center">
                         <h3 class="text-danger">
                             @php
-                                $pendingRequests = \App\Models\SampleRequest::where('status', 'release')
+                                $pendingRequests = \App\Models\SampleRequest::select('id')
+                                    ->where('status', 'release')
                                     ->whereDoesntHave('formulas')->count();
                             @endphp
                             {{ $pendingRequests }}
@@ -120,7 +121,7 @@
                                     <select id="supplier-filter" class="form-control select2" style="width: 100%;">
                                         <option value="all">Semua Supplier</option>
                                         @foreach($suppliers as $supplier)
-                                            <option value="{{ $supplier->id }}">{{ $supplier->supplier_name }}</option>
+                                            <option value="{{ $supplier->id }}">{{ $supplier->full_name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -129,7 +130,7 @@
                                     <select id="customer-filter" class="form-control select2" style="width: 100%;">
                                         <option value="all">Semua Customer</option>
                                         @foreach($customers as $customer)
-                                            <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
+                                            <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -151,7 +152,7 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-2" style="display: none;">
                                     <label for="operator-filter">Operator:</label>
                                     <select id="operator-filter" class="form-control select2" style="width: 100%;">
                                         <option value="all">Semua Operator</option>
@@ -287,6 +288,7 @@ $(document).ready(function() {
     var table = $('#monitoring-table').DataTable({
         processing: true,
         serverSide: true,
+        deferRender: true,
         ajax: {
             url: '{{ route("monitoring-rnd.index") }}',
             type: 'GET',
@@ -311,8 +313,8 @@ $(document).ready(function() {
             { data: 'supplier_info', name: 'supplier.supplier_name' }
         ],
         order: [[1, 'desc']],
-        pageLength: 10,
-        lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "Semua"]],
+        pageLength: 5,
+        lengthMenu: [[5, 10, 25, 50], [5, 10, 25, 50]],
         drawCallback: function(settings) {
             var api = this.api();
             var rows = api.rows({page: 'current'}).nodes();

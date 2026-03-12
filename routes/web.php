@@ -504,7 +504,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateDetail'])->name('formulation-verification.update-detail');
         });
 
-        # Monitoring RnD
+        # Monitoring
         Route::middleware('permission:monitoring formulas')->group(function () {
             Route::get('monitoring-rnd', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class, 'index'])->name('monitoring-rnd.index');
             Route::get('monitoring-rnd/{id}', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class, 'show'])->name('monitoring-rnd.show');

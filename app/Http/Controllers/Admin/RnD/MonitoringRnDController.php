@@ -27,13 +27,22 @@ class MonitoringRnDController extends Controller
                 return $this->getStatusCounts();
             }
 
-            $query = FormulaDetail::with([
-                'formula.sampleRequest.brand', 
-                'formula.customer', 
-                'formula.formulator', 
-                'formula.operator',
-                'ingredientMaster',
-                'supplier'
+            $query = FormulaDetail::select([
+                't_formula_detail.id',
+                't_formula_detail.formula_id',
+                't_formula_detail.ingredient_master_id',
+                't_formula_detail.supplier_id',
+                't_formula_detail.percentage',
+                't_formula_detail.phase'
+            ])->with([
+                'formula:id,formula_no,product_name,customer_id,formulator_id,operator_id,sample_request_id,status,created_at',
+                'formula.sampleRequest:id,no_request,brand_id',
+                'formula.sampleRequest.brand:id,brand_name', 
+                'formula.customer:id,nama_customer,greeting', 
+                'formula.formulator:id,name', 
+                'formula.operator:id,name',
+                'ingredientMaster:id,name',
+                'supplier:id,supplier_name,prefix'
             ])->whereHas('formula', function($q) use ($user) {
                 $q->orderBy('created_at', 'desc');
                 // Apply company filter through sample request
@@ -175,7 +184,7 @@ class MonitoringRnDController extends Controller
                     return '<strong>' . rtrim(rtrim(number_format($row->percentage, 3), '0'), '.') . '%</strong>';
                 })
                 ->addColumn('supplier_info', function ($row) {
-                    return $row->supplier ? $row->supplier->supplier_name : '-';
+                    return $row->supplier ? $row->supplier->full_name : '-';
                 })
                 ->addColumn('action', function ($row) {
                     if (!$row->formula) return '-';
@@ -187,8 +196,8 @@ class MonitoringRnDController extends Controller
                 ->make(true);
         }
 
-        // Calculate stats with company filter
-        $statsQuery = Formula::query();
+        // Calculate stats with company filter - only select necessary fields
+        $statsQuery = Formula::select('id', 'status', 'sample_request_id');
         $this->applyCompanyFilterToFormula($statsQuery, $user);
         
         $stats = [
@@ -208,23 +217,40 @@ class MonitoringRnDController extends Controller
 
         $totalCount = $stats['total_count'];
 
-        // Get filter options
-        $suppliers = Supplier::orderBy('supplier_name')->get();
-        $customers = Customer::orderBy('nama_customer')->get();
-        $brands = Brand::orderBy('brand_name')->get();
-        $formulators = Employee::whereHas('user', function($q) {
-            $q->whereHas('roles', function($roleQuery) {
-                $roleQuery->where('name', 'like', '%rnd%');
-            });
-        })->orderBy('name')->get();
-        $operators = Employee::whereHas('user', function($q) {
-            $q->whereHas('roles', function($roleQuery) {
-                $roleQuery->where('name', 'like', '%rnd%');
-            });
-        })->orderBy('name')->get();
-        $ingredients = \App\Models\IngredientMaster::orderBy('name')->get();
+        // Get filter options - only select necessary fields with caching
+        $suppliers = cache()->remember('monitoring_rnd_suppliers', 3600, function() {
+            return Supplier::select('id', 'supplier_name', 'prefix')->orderBy('supplier_name')->get();
+        });
+        
+        $customers = cache()->remember('monitoring_rnd_customers', 3600, function() {
+            return Customer::select('id', 'nama_customer', 'greeting')->orderBy('nama_customer')->get();
+        });
+        
+        $brands = cache()->remember('monitoring_rnd_brands', 3600, function() {
+            return Brand::select('id', 'brand_name')->orderBy('brand_name')->get();
+        });
+        
+        $formulators = cache()->remember('monitoring_rnd_formulators', 3600, function() {
+            return Employee::select('id', 'name')->whereHas('user', function($q) {
+                $q->whereHas('roles', function($roleQuery) {
+                    $roleQuery->where('name', 'like', '%rnd%');
+                });
+            })->orderBy('name')->get();
+        });
+        
+        $operators = cache()->remember('monitoring_rnd_operators', 3600, function() {
+            return Employee::select('id', 'name')->whereHas('user', function($q) {
+                $q->whereHas('roles', function($roleQuery) {
+                    $roleQuery->where('name', 'like', '%rnd%');
+                });
+            })->orderBy('name')->get();
+        });
+        
+        $ingredients = cache()->remember('monitoring_rnd_ingredients', 3600, function() {
+            return \App\Models\IngredientMaster::select('id', 'name')->orderBy('name')->get();
+        });
 
-        $page = 'Monitoring RnD';
+        $page = 'Monitoring';
         return view('pages.admin.rnd.monitoring.index', compact(
             'page', 'stats', 'statusCounts', 'totalCount', 
             'suppliers', 'customers', 'brands', 'formulators', 'operators', 'ingredients'
@@ -235,7 +261,7 @@ class MonitoringRnDController extends Controller
     {
         $user = Auth::user();
         
-        $statsQuery = Formula::query();
+        $statsQuery = Formula::select('id', 'status', 'sample_request_id');
         $this->applyCompanyFilterToFormula($statsQuery, $user);
         
         $statusCounts = [
@@ -277,7 +303,7 @@ class MonitoringRnDController extends Controller
         
         $formula = $query->findOrFail($id);
         
-        $page = 'Detail Monitoring RnD';
+        $page = 'Detail Monitoring';
         return view('pages.admin.rnd.monitoring.show', compact('formula', 'page'));
     }
 

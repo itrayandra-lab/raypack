@@ -219,8 +219,8 @@
                         @endcan
                         @can('monitoring formulas')
                         <li>
-                            <a class="{{ isActive($page, 'Monitoring RnD') }}" href="{{ route('monitoring-rnd.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Monitoring RnD
+                            <a class="{{ isActive($page, 'Monitoring') }}" href="{{ route('monitoring-rnd.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Monitoring
                             </a>
                         </li>
                         @endcan
