@@ -309,6 +309,10 @@
         {
           "name": "delete formulas draft",
           "tabel": "formulas"
+        },
+        {
+          "name": "monitoring formulas",
+          "tabel": "formulas"
         }
       ]
     },
@@ -806,6 +810,7 @@
       "suggested_permissions": [
         "view dashboard",
         "monitoring all sample requests",
+        "monitoring formulas",
         "view delivery monitoring",
         "detail delivery monitoring"
       ]
@@ -870,6 +875,7 @@
         "change status draft to checking",
         "change status checking to release",
         "delete formulas draft",
+        "monitoring formulas",
         "view formula specifications",
         "create formula specifications",
         "edit formula specifications",

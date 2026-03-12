@@ -819,6 +819,20 @@ class FormulaController extends Controller
         $colLabel = 35;
         $colValue = 67;
 
+        // --- NOTES SECTION ---
+        Fpdf::SetFont('Arial', 'B', 7);
+        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
+        Fpdf::SetTextColor(255, 255, 255);
+        Fpdf::Cell($fullWidth, 4, ' KETERANGAN', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
+
+        // Empty notes area with border
+        Fpdf::SetFont('Arial', '', 6);
+        Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
+        Fpdf::SetTextColor(0, 0, 0);
+        Fpdf::Cell($fullWidth, 20, '', 1, 1, 'L', true); // 20mm height for notes
+        Fpdf::Ln(2);
+
         // --- SECTION 1: INFORMASI FORMULASI ---
         Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
@@ -882,7 +896,7 @@ class FormulaController extends Controller
         $drawInfoRow('No Formulasi', $formula->formula_no, 'Tanggal Develop', $devDate);
         $drawInfoRow('Customer', $formula->customer->full_name ?? '-', 'Kemasan', $packagingName);
         $drawInfoRow('Produk', $formula->product_name, 'Analyst', $formula->operator->name ?? '-');
-        $drawInfoRow('Netto', $netto, 'Sales / Mkt', $salesName);
+        $drawInfoRow('Netto', $netto, 'Formulator', $formula->formulator->name ?? '-');
 
         Fpdf::Ln(1);
 
@@ -1003,6 +1017,31 @@ class FormulaController extends Controller
             Fpdf::MultiCell($colUpdate - 1, 3, $update, 0, 'L');
 
             Fpdf::SetY($currY + $h);
+        }
+
+        // Add 5 empty rows for manual phase additions
+        for ($i = 1; $i <= 5; $i++) {
+            $emptyRowHeight = 7; // Standard height for empty rows
+            
+            $currY = Fpdf::GetY();
+            // Check if we need a new page
+            if ($currY + $emptyRowHeight > 287) {
+                Fpdf::AddPage();
+                $currY = Fpdf::GetY();
+            }
+            
+            Fpdf::SetFont('Arial', '', 6);
+            Fpdf::SetTextColor(0, 0, 0);
+            
+            // Draw empty cells with borders
+            Fpdf::Cell($colNo, $emptyRowHeight, '', 1, 0, 'C');           // No
+            Fpdf::Cell($colFase, $emptyRowHeight, '', 1, 0, 'C');         // Fase
+            Fpdf::Cell($colBahan, $emptyRowHeight, '', 1, 0, 'L');        // Nama Bahan Baku
+            Fpdf::Cell($colPersen, $emptyRowHeight, '', 1, 0, 'R');       // %
+            Fpdf::Cell($colTimbang, $emptyRowHeight, '', 1, 0, 'R');      // Ditimbang
+            Fpdf::Cell($colFungsi, $emptyRowHeight, '', 1, 0, 'L');       // Fungsi
+            Fpdf::Cell($colSupplier, $emptyRowHeight, '', 1, 0, 'L');     // Supplier
+            Fpdf::Cell($colUpdate, $emptyRowHeight, '', 1, 1, 'L');       // Penambahan
         }
 
         Fpdf::SetFont('Arial', 'B', 6);

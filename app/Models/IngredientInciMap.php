@@ -18,24 +18,17 @@ class IngredientInciMap extends Model
         'function_id'
     ];
 
+    protected $casts = [
+        'percentage_breakdown' => 'decimal:2'
+    ];
+
     public function ingredientMaster()
     {
         return $this->belongsTo(IngredientMaster::class, 'ingredient_master_id');
     }
 
-    public function supplier()
-    {
-        return $this->belongsTo(Supplier::class, 'supplier_id');
-    }
-
     public function ingredientFunction()
     {
         return $this->belongsTo(IngredientFunction::class, 'function_id');
-    }
-
-    // Alias untuk kemudahan akses
-    public function function()
-    {
-        return $this->ingredientFunction();
     }
 }

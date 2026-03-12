@@ -48,6 +48,7 @@ use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
+use App\Http\Controllers\Admin\RnD\MonitoringRnDController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
+
 
 
 
@@ -500,6 +502,13 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::middleware('permission:update formulation verification')->group(function () {
             Route::post('formulation-verification/update-status', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateStatus'])->name('formulation-verification.update-status');
             Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class, 'updateDetail'])->name('formulation-verification.update-detail');
+        });
+
+        # Monitoring RnD
+        Route::middleware('permission:monitoring formulas')->group(function () {
+            Route::get('monitoring-rnd', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class, 'index'])->name('monitoring-rnd.index');
+            Route::get('monitoring-rnd/{id}', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class, 'show'])->name('monitoring-rnd.show');
+            Route::get('monitoring-rnd/ingredient-detail/{id}', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class, 'ingredientDetail'])->name('monitoring-rnd.ingredient-detail');
         });
 
         #PO
