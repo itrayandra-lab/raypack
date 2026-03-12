@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\FormulationController;
+use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\GoogleSheetController;
 use App\Http\Middleware\ApiKeyMiddleware;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +10,15 @@ use Illuminate\Support\Facades\Route;
 // Route::get('/list-po', [GoogleSheetController::class, 'listPo']);
 
 Route::group(['middleware' => ApiKeyMiddleware::class], function () {
+    // Test endpoint
+    Route::get('/test', function() {
+        return response()->json([
+            'success' => true,
+            'message' => 'API is working!',
+            'timestamp' => now()
+        ]);
+    });
+    
     Route::get('/category-products', [CategoryProductController::class, 'index']);
     
     // Formulation API Routes
@@ -19,4 +29,9 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     Route::get('/formulations/{id}/specification', [FormulationController::class, 'specification']);
     Route::get('/formulations/{id}/approval', [FormulationController::class, 'approval']);
     Route::get('/formulations/{id}/procedures', [FormulationController::class, 'procedures']);
+    
+    // Purchase Order API Routes
+    Route::get('/purchase-orders', [PurchaseOrderController::class, 'index']);
+    Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
+    Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
 });

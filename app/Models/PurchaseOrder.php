@@ -48,19 +48,19 @@ class PurchaseOrder extends Model
         return $this->belongsTo(Customer::class, 'customer_id');
     }
 
-    public function vendor()
-    {
-        return $this->belongsTo(Supplier::class, 'supplier_id');
-    }
-
     public function supplier()
     {
         return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
-    public function source()
+    public function poSource()
     {
         return $this->belongsTo(Company::class, 'po_source');
+    }
+
+    public function poType()
+    {
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'po_type_id');
     }
 
     public function category()
@@ -69,11 +69,6 @@ class PurchaseOrder extends Model
     }
 
     public function statusOrder()
-    {
-        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_order_id');
-    }
-
-    public function status()
     {
         return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_order_id');
     }
