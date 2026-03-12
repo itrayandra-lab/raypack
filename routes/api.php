@@ -3,11 +3,11 @@
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\FormulationController;
 use App\Http\Controllers\Api\PurchaseOrderController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\GoogleSheetController;
 use App\Http\Middleware\ApiKeyMiddleware;
 use Illuminate\Support\Facades\Route;
 
-// Route::get('/list-po', [GoogleSheetController::class, 'listPo']);
 
 Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     // Test endpoint
@@ -34,4 +34,20 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index']);
     Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
     Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
+    
+    // User Management API Routes
+    Route::get('/users/statistics', [UserController::class, 'statistics']);
+    Route::get('/users', [UserController::class, 'index']);
+    Route::get('/users/{id}', [UserController::class, 'show']);
+    
+    // Company API Routes
+    Route::get('/companies', [UserController::class, 'companies']);
+    Route::get('/companies/{id}/employees', [UserController::class, 'employeesByCompany']);
+    
+    // Division API Routes
+    Route::get('/divisions', [UserController::class, 'divisions']);
+    Route::get('/divisions/{id}/employees', [UserController::class, 'employeesByDivision']);
+    
+    // Employee API Routes
+    Route::get('/employees', [UserController::class, 'employees']);
 });
