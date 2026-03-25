@@ -51,7 +51,7 @@ class EmployeeController extends Controller
             }
             
             $user = auth()->user();
-            $employees = Employee::with(['division', 'company'])
+            $employees = Employee::with(['division', 'company', 'bankAccounts.bank:id,bank_name,bank_code'])
                 ->select('m_employee.*');
             
             $activeCompanyId = session('active_company_id');
@@ -119,6 +119,20 @@ class EmployeeController extends Controller
                 ->editColumn('email', function($row) {
                     return $row->email ?? '-';
                 })
+                ->addColumn('bank_preview', function($row) {
+                    $accounts = $row->bankAccounts;
+                    if ($accounts->isEmpty()) return '<span class="text-muted">-</span>';
+
+                    $primary = $accounts->firstWhere('is_primary', true) ?? $accounts->first();
+                    $bankName = $primary->bank ? $primary->bank->bank_code . ' - ' . $primary->bank->bank_name : '-';
+                    $html = '<small><strong>' . e($bankName) . '</strong><br>' . e($primary->account_number) . '</small>';
+
+                    $remaining = $accounts->count() - 1;
+                    if ($remaining > 0) {
+                        $html .= ' <span class="badge badge-default">+' . $remaining . '</span>';
+                    }
+                    return $html;
+                })
                 ->editColumn('status', function($row) {
                     $class = $row->status === 'Active' ? 'success' : ($row->status === 'Resigned' ? 'warning' : 'danger');
                     return '<span class="label label-'.$class.'">'.$row->status.'</span>';
@@ -139,7 +153,7 @@ class EmployeeController extends Controller
                         $q->where('nama', 'like', "%{$keyword}%");
                     });
                 })
-                ->rawColumns(['action', 'status'])
+                ->rawColumns(['action', 'status', 'bank_preview'])
                 ->make(true);
         }
 

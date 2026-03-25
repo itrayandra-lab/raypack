@@ -160,6 +160,19 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('companies-import/process', [CompanyController::class , 'import'])->name('companies.import');
         Route::get('companies-import/instructions', [CompanyController::class , 'getImportInstructions'])->name('companies.import.instructions');
 
+        # Bank management - API only (no view index)
+        Route::get('banks/list', [\App\Http\Controllers\Admin\MasterData\BankController::class, 'list'])->name('banks.list');
+        Route::get('banks/{id}', [\App\Http\Controllers\Admin\MasterData\BankController::class, 'show'])->name('banks.show');
+        Route::post('banks', [\App\Http\Controllers\Admin\MasterData\BankController::class, 'store'])->name('banks.store');
+        Route::put('banks/{id}', [\App\Http\Controllers\Admin\MasterData\BankController::class, 'update'])->name('banks.update');
+        Route::delete('banks/{id}', [\App\Http\Controllers\Admin\MasterData\BankController::class, 'destroy'])->name('banks.destroy');
+
+        # Bank Account management (global - dipakai dari menu company, karyawan, supplier, customer)
+        Route::get('bank-accounts', [\App\Http\Controllers\Admin\MasterData\BankAccountController::class, 'index'])->name('bank-accounts.index');
+        Route::post('bank-accounts', [\App\Http\Controllers\Admin\MasterData\BankAccountController::class, 'store'])->name('bank-accounts.store');
+        Route::put('bank-accounts/{id}', [\App\Http\Controllers\Admin\MasterData\BankAccountController::class, 'update'])->name('bank-accounts.update');
+        Route::delete('bank-accounts/{id}', [\App\Http\Controllers\Admin\MasterData\BankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
+
         # Division management
         Route::resource('divisions', DivisionController::class)->middleware('permission:view divisions');
         Route::get('divisions-template/download', [DivisionController::class , 'downloadTemplate'])->name('divisions.template.download');
@@ -566,41 +579,5 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('converters/{converter}', [ConverterController::class , 'destroy'])->name('converters.destroy')->middleware('permission:delete converters');
     });
 
-// Test Email Route
-Route::get('/test-email', function() {
-    try {
-        $emailData = [
-            'from' => config('mail.from.address', 'noreply@lunaray.id'),
-            'fromName' => config('mail.from.name', 'Luna Ray ERP System'),
-            'subject' => 'Test Email - ERP System',
-            'body' => '
-                <h2>Halo!</h2>
-                <p>Ini adalah email testing dari sistem ERP Luna Ray.</p>
-                <p><strong>Informasi Testing:</strong></p>
-                <ul>
-                    <li>Tanggal: ' . now()->format('d/m/Y H:i:s') . '</li>
-                    <li>Server: ' . config('app.name') . '</li>
-                    <li>Environment: ' . config('app.env') . '</li>
-                </ul>
-                <p>Jika Anda menerima email ini, berarti konfigurasi email sudah berfungsi dengan baik.</p>
-                <p>Terima kasih!</p>
-            '
-        ];
-        
-        \Illuminate\Support\Facades\Mail::to('poetraarromadhon56@gmail.com')
-            ->send(new \App\Mail\GeneralEmail($emailData));
-        
-        return response()->json([
-            'success' => true,
-            'message' => 'Email berhasil dikirim ke poetraarromadhon56@gmail.com',
-            'timestamp' => now()->format('Y-m-d H:i:s')
-        ]);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Gagal mengirim email',
-            'error' => $e->getMessage()
-        ], 500);
-    }
-});
+
 
