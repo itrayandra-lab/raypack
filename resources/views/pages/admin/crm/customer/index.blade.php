@@ -74,6 +74,7 @@
                             <th>No. Telepon</th>
                             <th>{{ __('page.th_address') }}</th>
                             <th>{{ __('page.th_sales_pic') }}</th>
+                            <th>Bank</th>
                             @canany(['edit customers', 'delete customers'])
                             <th>{{ __('page.th_action') }}</th>
                             @endcanany
@@ -169,9 +170,172 @@
 </div>
 @endcan
 
-@can('create customers')
-<div class="modal fade" id="importModal" tabindex="-1">
+@can('edit customers')
+<div class="modal fade" id="editCustomerModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">{{ __('page.title_edit') }}</h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            {{-- Nav tabs di LUAR form --}}
+            <div class="modal-body" style="padding-bottom:0;">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a href="#edit-cust-info-tab" data-toggle="tab"><i class="fa fa-user"></i> Info Customer</a></li>
+                    <li><a href="#edit-cust-bank-tab" data-toggle="tab" id="edit-cust-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                {{-- TAB INFO: di dalam form --}}
+                <div class="tab-pane active" id="edit-cust-info-tab">
+                    <form id="editCustomerForm" method="POST">
+                        @csrf
+                        @method('PUT')
+                        <div class="modal-body" style="padding-top:15px;">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>{{ __('page.greeting') }}</label>
+                                        <select class="form-control" id="edit_greeting" name="greeting">
+                                            <option value="">{{ __('page.choose') }}</option>
+                                            @foreach($greetings as $greet)
+                                                <option value="{{ $greet }}">{{ $greet }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label>{{ __('page.name') }} <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="edit_nama_customer" name="nama_customer" required>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>{{ __('page.code') }} <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" id="edit_code_cust" name="code_cust" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>No. Telepon</label>
+                                        <input type="text" class="form-control" id="edit_phone" name="phone">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
+                                <select class="form-control" id="edit_sales_pic_id" name="sales_pic_id" required>
+                                    <option value="">{{ __('page.choose_sales') }}</option>
+                                    @foreach($users as $user)
+                                        <option value="{{ $user->id }}">
+                                            {{ $user->name }}
+                                            @if($user->employee && $user->employee->company)
+                                                - {{ $user->employee->company->name }}
+                                            @endif
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>{{ __('page.address') }} <span class="text-danger">*</span></label>
+                                <textarea class="form-control" id="edit_address" name="address" rows="3" required></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">{{ __('page.btn_cancel') }}</button>
+                            <button type="submit" class="btn btn-primary" id="edit-cust-submit-btn">
+                                <i class="fa fa-save"></i> {{ __('page.btn_save') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- TAB BANK: di LUAR form --}}
+                <div class="tab-pane" id="edit-cust-bank-tab">
+                    <div class="modal-body" style="padding-top:15px;">
+                        <div class="row" style="margin-bottom:10px;">
+                            <div class="col-md-12">
+                                <button type="button" class="btn btn-success btn-sm" id="btn-add-cust-bank">
+                                    <i class="fa fa-plus"></i> Tambah Rekening
+                                </button>
+                            </div>
+                        </div>
+                        <div id="cust-bank-accounts-list">
+                            <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
+                        </div>
+                        <div id="cust-bank-form-wrapper" style="display:none; margin-top:15px;">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <span id="cust-bank-form-title">Tambah Rekening</span>
+                                    <button type="button" class="close" id="btn-cancel-cust-bank"><span>&times;</span></button>
+                                </div>
+                                <div class="panel-body">
+                                    <input type="hidden" id="cust_bank_account_id">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Bank <span class="text-danger">*</span></label>
+                                                <select id="cust_ba_bank_id" class="form-control" required>
+                                                    <option value="">-- Pilih Bank --</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>No. Rekening <span class="text-danger">*</span></label>
+                                                <input type="text" id="cust_ba_account_number" class="form-control" placeholder="Nomor rekening">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Nama Pemilik <span class="text-danger">*</span></label>
+                                                <input type="text" id="cust_ba_account_name" class="form-control" placeholder="Nama sesuai rekening">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Cabang</label>
+                                                <input type="text" id="cust_ba_branch" class="form-control" placeholder="Cabang bank">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Catatan</label>
+                                                <input type="text" id="cust_ba_notes" class="form-control">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-top:25px;">
+                                                <label><input type="checkbox" id="cust_ba_is_primary"> Rekening Utama</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-sm" id="btn-save-cust-bank">
+                                        <i class="fa fa-save"></i> Simpan Rekening
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endcan
+
+@can('create customers')
+<div class="modal fade" id="importModal" tabindex="-1">    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h4 class="modal-title">Import Data Customer</h4>
@@ -211,7 +375,12 @@
 @endcan
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
+@endpush
+
 @push('scripts')
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
     // Auto format for Customer Code (Uppercase)
@@ -249,7 +418,8 @@ $(document).ready(function() {
             { data: 'code_cust', name: 'code_cust' },
             { data: 'phone', name: 'phone' },
             { data: 'address', name: 'address' },
-            { data: 'sales_pic_name', name: 'sales_pic_name' }
+            { data: 'sales_pic_name', name: 'sales_pic_name' },
+            { data: 'bank_preview', name: 'bank_preview', orderable: false, searchable: false }
             @canany(['edit customers', 'delete customers'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -334,26 +504,203 @@ $(document).ready(function() {
 
     @can('edit customers')
     $(document).on('click', '.edit-customer', function() {
-        const id = $(this).data('id');
-        const nama_customer = $(this).data('nama_customer');
-        const code_cust = $(this).data('code_cust');
-        const address = $(this).data('address');
-        const phone = $(this).data('phone');
-        const sales_pic_id = $(this).data('sales_pic_id');
-        const greeting = $(this).data('greeting');
-        
-        $('#customer_id').val(id);
-        $('#nama_customer').val(nama_customer);
-        $('#code_cust').val(code_cust);
-        $('#address').val(address);
-        $('#phone').val(phone);
-        $('#sales_pic_id').val(sales_pic_id);
-        $('#greeting').val(greeting);
-        $('#method').val('PUT');
-        $('#customerModalLabel').text("{{ __('page.title_edit') }}");
-        
-        $('#customerModal').modal('show');
+        const d = $(this).data();
+        $('#edit_greeting').val(d.greeting);
+        $('#edit_nama_customer').val(d.nama_customer);
+        $('#edit_code_cust').val(d.code_cust);
+        $('#edit_address').val(d.address);
+        $('#edit_phone').val(d.phone);
+        $('#edit_sales_pic_id').val(d.sales_pic_id);
+        $('#editCustomerForm').attr('action', "{{ url('portal/customers') }}/" + d.id);
+        // Reset bank tab
+        currentCustId = d.id;
+        custBankLoaded = false;
+        $('#cust-bank-form-wrapper').hide();
+        $('#cust-bank-accounts-list').html('<div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
+        $('#editCustomerModal a[href="#edit-cust-info-tab"]').tab('show');
+        $('#editCustomerModal').modal('show');
     });
+
+    $('#editCustomerForm').on('submit', function(e) {
+        e.preventDefault();
+        const btn = $('#edit-cust-submit-btn').prop('disabled', true);
+        $.ajax({
+            url: this.action,
+            method: 'POST',
+            data: $(this).serialize(),
+            success: function(response) {
+                $('#editCustomerModal').modal('hide');
+                table.ajax.reload();
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: response.message, timer: 2000 });
+            },
+            error: function(xhr) {
+                const errors = xhr.responseJSON?.errors;
+                const msg = errors ? Object.values(errors).map(e => e[0]).join('<br>') : (xhr.responseJSON?.message || 'Terjadi kesalahan');
+                Swal.fire({ icon: 'error', title: 'Error', html: msg });
+            },
+            complete: function() { btn.prop('disabled', false); }
+        });
+    });
+
+    // ===================== CUSTOMER BANK ACCOUNT LOGIC =====================
+    let currentCustId = null;
+    let custBankLoaded = false;
+    let custBankListLoaded = false;
+
+    function loadCustBankList(callback) {
+        if (custBankListLoaded) { callback(); return; }
+        $.get("{{ route('banks.list') }}", function(res) {
+            if (res.success) {
+                custBankListLoaded = true;
+                const opts = res.data.map(b => `<option value="${b.id}">${b.bank_code ? b.bank_code + ' - ' : ''}${b.bank_name}</option>`).join('');
+                $('#cust_ba_bank_id').append(opts);
+            }
+            $('#cust_ba_bank_id').select2({
+                placeholder: '-- Pilih Bank --',
+                allowClear: true,
+                dropdownParent: $('#edit-cust-bank-tab'),
+                width: '100%'
+            });
+            callback();
+        });
+    }
+
+    function loadCustBankAccounts(custId) {
+        $.get("{{ route('bank-accounts.index') }}", { type: 'customer', id: custId }, function(res) {
+            const list = $('#cust-bank-accounts-list');
+            if (!res.success || res.data.length === 0) {
+                list.html('<p class="text-muted text-center">Belum ada rekening bank.</p>');
+                return;
+            }
+            let html = '<table class="table table-bordered table-sm"><thead><tr><th>Bank</th><th>No. Rekening</th><th>Nama</th><th>Cabang</th><th>Utama</th><th>Aksi</th></tr></thead><tbody>';
+            res.data.forEach(function(acc) {
+                const bankName = acc.bank ? (acc.bank.bank_code ? acc.bank.bank_code + ' - ' : '') + acc.bank.bank_name : '-';
+                const primary = acc.is_primary ? '<span class="badge badge-success">Utama</span>' : '';
+                html += `<tr>
+                    <td>${bankName}</td>
+                    <td>${acc.account_number}</td>
+                    <td>${acc.account_name}</td>
+                    <td>${acc.branch || '-'}</td>
+                    <td>${primary}</td>
+                    <td>
+                        <button class="btn btn-xs btn-warning btn-edit-cust-bank"
+                            data-id="${acc.id}" data-bank_id="${acc.bank_id}"
+                            data-account_number="${acc.account_number}" data-account_name="${acc.account_name}"
+                            data-branch="${acc.branch || ''}" data-notes="${acc.notes || ''}"
+                            data-is_primary="${acc.is_primary ? 1 : 0}">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button class="btn btn-xs btn-danger btn-delete-cust-bank" data-id="${acc.id}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            list.html(html);
+        });
+    }
+
+    $('#edit-cust-bank-tab-link').on('click', function() {
+        if (!custBankLoaded && currentCustId) {
+            loadCustBankList(function() {
+                loadCustBankAccounts(currentCustId);
+                custBankLoaded = true;
+            });
+        }
+    });
+
+    $('#btn-add-cust-bank').on('click', function() {
+        $('#cust_bank_account_id').val('');
+        $('#cust_ba_account_number, #cust_ba_account_name, #cust_ba_branch, #cust_ba_notes').val('');
+        $('#cust_ba_is_primary').prop('checked', false);
+        $('#cust-bank-form-title').text('Tambah Rekening');
+        loadCustBankList(function() {
+            $('#cust_ba_bank_id').val('').trigger('change');
+            $('#cust-bank-form-wrapper').show();
+        });
+    });
+
+    $(document).on('click', '.btn-edit-cust-bank', function() {
+        const d = $(this).data();
+        $('#cust_bank_account_id').val(d.id);
+        $('#cust_ba_account_number').val(d.account_number);
+        $('#cust_ba_account_name').val(d.account_name);
+        $('#cust_ba_branch').val(d.branch);
+        $('#cust_ba_notes').val(d.notes);
+        $('#cust_ba_is_primary').prop('checked', d.is_primary == 1);
+        $('#cust-bank-form-title').text('Edit Rekening');
+        loadCustBankList(function() {
+            $('#cust_ba_bank_id').val(d.bank_id).trigger('change');
+            $('#cust-bank-form-wrapper').show();
+        });
+    });
+
+    $('#btn-cancel-cust-bank').on('click', function() { $('#cust-bank-form-wrapper').hide(); });
+
+    $('#btn-save-cust-bank').on('click', function() {
+        const accountId = $('#cust_bank_account_id').val();
+        const payload = {
+            bank_id: $('#cust_ba_bank_id').val(),
+            account_number: $('#cust_ba_account_number').val(),
+            account_name: $('#cust_ba_account_name').val(),
+            branch: $('#cust_ba_branch').val(),
+            notes: $('#cust_ba_notes').val(),
+            is_primary: $('#cust_ba_is_primary').is(':checked') ? 1 : 0,
+            _token: '{{ csrf_token() }}'
+        };
+        if (!payload.bank_id || !payload.account_number || !payload.account_name) {
+            Swal.fire('Perhatian', 'Bank, No. Rekening, dan Nama wajib diisi.', 'warning');
+            return;
+        }
+        let url, method;
+        if (accountId) {
+            url = "{{ url('portal/bank-accounts') }}/" + accountId;
+            method = 'PUT';
+        } else {
+            url = "{{ route('bank-accounts.store') }}";
+            method = 'POST';
+            payload.type = 'customer';
+            payload.id = currentCustId;
+        }
+        $.ajax({
+            url, method, data: payload,
+            success: function(res) {
+                if (res.success) {
+                    $('#cust-bank-form-wrapper').hide();
+                    loadCustBankAccounts(currentCustId);
+                    table.ajax.reload(null, false);
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                }
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-delete-cust-bank', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus rekening ini?', icon: 'warning',
+            showCancelButton: true, confirmButtonColor: '#d33',
+            confirmButtonText: 'Hapus', cancelButtonText: 'Batal'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/bank-accounts') }}/" + id,
+                    method: 'DELETE',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function() {
+                        loadCustBankAccounts(currentCustId);
+                        table.ajax.reload(null, false);
+                        Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1500, showConfirmButton: false });
+                    }
+                });
+            }
+        });
+    });
+    // ===================== END CUSTOMER BANK ACCOUNT LOGIC =====================
     @endcan
 
     @can('delete customers')

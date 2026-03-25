@@ -189,16 +189,20 @@
                 <h4 class="modal-title">Edit Karyawan</h4>
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
-            <form id="edit-employee-form" method="POST">
-                @csrf
-                @method('PUT')
-                <div class="modal-body">
-                    <ul class="nav nav-tabs" id="editEmployeeTabs">
-                        <li class="active"><a href="#edit-emp-info-tab" data-toggle="tab"><i class="fa fa-user"></i> Info Karyawan</a></li>
-                        <li><a href="#edit-emp-bank-tab" data-toggle="tab" id="edit-emp-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
-                    </ul>
-                    <div class="tab-content" style="padding-top:15px;">
-                        <div class="tab-pane active" id="edit-emp-info-tab">
+            {{-- Nav tabs di LUAR form --}}
+            <div class="modal-body" style="padding-bottom:0;">
+                <ul class="nav nav-tabs" id="editEmployeeTabs">
+                    <li class="active"><a href="#edit-emp-info-tab" data-toggle="tab"><i class="fa fa-user"></i> Info Karyawan</a></li>
+                    <li><a href="#edit-emp-bank-tab" data-toggle="tab" id="edit-emp-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                {{-- TAB INFO: di dalam form --}}
+                <div class="tab-pane active" id="edit-emp-info-tab">
+                    <form id="edit-employee-form" method="POST">
+                        @csrf
+                        @method('PUT')
+                        <div class="modal-body" style="padding-top:15px;">
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
@@ -281,86 +285,91 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary" id="edit-submit-btn">
+                                <i class="fa fa-save"></i> Update
+                            </button>
+                        </div>
+                    </form>
+                </div>
 
-                        {{-- Tab Rekening Bank --}}
-                        <div class="tab-pane" id="edit-emp-bank-tab">
-                            <div class="row" style="margin-bottom:10px;">
-                                <div class="col-md-12">
-                                    <button type="button" class="btn btn-success btn-sm" id="btn-add-emp-bank">
-                                        <i class="fa fa-plus"></i> Tambah Rekening
-                                    </button>
+                {{-- TAB BANK: di LUAR form --}}
+                <div class="tab-pane" id="edit-emp-bank-tab">
+                    <div class="modal-body" style="padding-top:15px;">
+                        <div class="row" style="margin-bottom:10px;">
+                            <div class="col-md-12">
+                                <button type="button" class="btn btn-success btn-sm" id="btn-add-emp-bank">
+                                    <i class="fa fa-plus"></i> Tambah Rekening
+                                </button>
+                            </div>
+                        </div>
+                        <div id="emp-bank-accounts-list">
+                            <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
+                        </div>
+                        <div id="emp-bank-form-wrapper" style="display:none; margin-top:15px;">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <span id="emp-bank-form-title">Tambah Rekening</span>
+                                    <button type="button" class="close" id="btn-cancel-emp-bank"><span>&times;</span></button>
                                 </div>
-                            </div>
-                            <div id="emp-bank-accounts-list">
-                                <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
-                            </div>
-                            <div id="emp-bank-form-wrapper" style="display:none; margin-top:15px;">
-                                <div class="panel panel-default">
-                                    <div class="panel-heading">
-                                        <span id="emp-bank-form-title">Tambah Rekening</span>
-                                        <button type="button" class="close" id="btn-cancel-emp-bank"><span>&times;</span></button>
+                                <div class="panel-body">
+                                    <input type="hidden" id="emp_bank_account_id">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Bank <span class="text-danger">*</span></label>
+                                                <select id="emp_ba_bank_id" class="form-control select2-emp-bank" required>
+                                                    <option value="">-- Pilih Bank --</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>No. Rekening <span class="text-danger">*</span></label>
+                                                <input type="text" id="emp_ba_account_number" class="form-control" placeholder="Nomor rekening">
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="panel-body">
-                                        <input type="hidden" id="emp_bank_account_id">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>Bank <span class="text-danger">*</span></label>
-                                                    <select id="emp_ba_bank_id" class="form-control select2-emp-bank" required>
-                                                        <option value="">-- Pilih Bank --</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>No. Rekening <span class="text-danger">*</span></label>
-                                                    <input type="text" id="emp_ba_account_number" class="form-control" placeholder="Nomor rekening">
-                                                </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Nama Pemilik <span class="text-danger">*</span></label>
+                                                <input type="text" id="emp_ba_account_name" class="form-control" placeholder="Nama sesuai rekening">
                                             </div>
                                         </div>
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>Nama Pemilik <span class="text-danger">*</span></label>
-                                                    <input type="text" id="emp_ba_account_name" class="form-control" placeholder="Nama sesuai rekening">
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>Cabang</label>
-                                                    <input type="text" id="emp_ba_branch" class="form-control" placeholder="Cabang bank">
-                                                </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Cabang</label>
+                                                <input type="text" id="emp_ba_branch" class="form-control" placeholder="Cabang bank">
                                             </div>
                                         </div>
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>Catatan</label>
-                                                    <input type="text" id="emp_ba_notes" class="form-control">
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group" style="margin-top:25px;">
-                                                    <label><input type="checkbox" id="emp_ba_is_primary"> Rekening Utama</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <button type="button" class="btn btn-primary btn-sm" id="btn-save-emp-bank">
-                                            <i class="fa fa-save"></i> Simpan Rekening
-                                        </button>
                                     </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Catatan</label>
+                                                <input type="text" id="emp_ba_notes" class="form-control">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-top:25px;">
+                                                <label><input type="checkbox" id="emp_ba_is_primary"> Rekening Utama</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-sm" id="btn-save-emp-bank">
+                                        <i class="fa fa-save"></i> Simpan Rekening
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                        <i class="fa fa-save"></i> Update
-                    </button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
@@ -535,7 +544,7 @@ $(document).ready(function() {
             $('#emp_ba_bank_id').select2({
                 placeholder: '-- Pilih Bank --',
                 allowClear: true,
-                dropdownParent: $('#editEmployeeModal'),
+                dropdownParent: $('#edit-emp-bank-tab'),
                 width: '100%'
             });
             callback();
