@@ -52,4 +52,40 @@ class IngredientsTechnical extends Model
     {
         return $this->halal_status === 'Halal' ? 'badge-success' : 'badge-warning';
     }
+
+    public static function getAsianCountries(): array
+    {
+        return [
+            'ID' => 'Indonesia',
+            'CN' => 'China',
+            'JP' => 'Japan',
+            'KR' => 'South Korea',
+            'IN' => 'India',
+            'TH' => 'Thailand',
+            'MY' => 'Malaysia',
+            'SG' => 'Singapore',
+            'PH' => 'Philippines',
+            'VN' => 'Vietnam',
+            'TW' => 'Taiwan',
+            'HK' => 'Hong Kong',
+            'PK' => 'Pakistan',
+            'BD' => 'Bangladesh',
+            'MM' => 'Myanmar',
+            'KH' => 'Cambodia',
+            'LA' => 'Laos',
+            'BN' => 'Brunei',
+            'MN' => 'Mongolia',
+            'NP' => 'Nepal',
+            'LK' => 'Sri Lanka',
+            'US' => 'United States',
+            'DE' => 'Germany',
+            'FR' => 'France',
+            'GB' => 'United Kingdom',
+            'IT' => 'Italy',
+            'ES' => 'Spain',
+            'NL' => 'Netherlands',
+            'CH' => 'Switzerland',
+            'AU' => 'Australia',
+        ];
+    }
 }

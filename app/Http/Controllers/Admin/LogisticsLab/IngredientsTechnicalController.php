@@ -109,6 +109,17 @@ class IngredientsTechnicalController extends Controller
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
 
+        // Generate ingredient_code otomatis: BB + YYMM + no urut 2 digit
+        $prefix = 'BB' . now()->format('ym');
+        $lastCode = IngredientsTechnical::where('ingredient_code', 'like', $prefix . '%')
+            ->orderByDesc('ingredient_code')
+            ->value('ingredient_code');
+        $nextNum = 1;
+        if ($lastCode) {
+            $nextNum = (int)substr($lastCode, strlen($prefix)) + 1;
+        }
+        $data['ingredient_code'] = $prefix . str_pad($nextNum, 2, '0', STR_PAD_LEFT);
+
         if ($request->hasFile('msds_file')) {
             $data['msds_file_path'] = $request->file('msds_file')->store('ingredients/msds', 'public');
         }
