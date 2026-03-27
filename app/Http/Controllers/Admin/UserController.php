@@ -152,8 +152,8 @@ class UserController extends Controller
 
     public function profil()
     {
-        $user = Auth::user();
-        return view('pages.admin.profil.index', compact('user'))->with('page', 'Akun Pribadi');
+        $user = Auth::user()->load(['employee.division', 'employee.company', 'roles']);
+        return view('pages.admin.profil.index', compact('user'))->with('page', __('profile.title'));
     }
 
     public function profilUpdate(Request $request)
@@ -164,6 +164,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:3|confirmed',
+            'phone' => 'nullable|string|max:20',
         ]);
 
         $userData = $request->only(['name', 'email']);
@@ -174,7 +175,79 @@ class UserController extends Controller
 
         $user->update($userData);
 
+        // Update phone di employee jika ada
+        if ($user->employee && $request->has('phone')) {
+            $user->employee->update([
+                'phone' => $request->phone
+            ]);
+        }
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Profil berhasil diperbarui'
+            ]);
+        }
+
         return redirect()->back()->with('success', 'Akun berhasil diperbarui');
+    }
+
+    public function updateAvatar(Request $request)
+    {
+        $user = Auth::user();
+        
+        if (!$user->employee) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User tidak memiliki data karyawan'
+            ], 400);
+        }
+
+        $request->validate([
+            'avatar' => 'required|image|mimes:jpeg,png,jpg,gif|max:10240',
+        ]);
+
+        try {
+            // Delete old avatar if exists
+            if ($user->employee->avatar) {
+                \App\Helpers\FileHelper::deleteFile($user->employee->avatar);
+            }
+            
+            // Upload new avatar using FileHelper
+            $path = \App\Helpers\FileHelper::saveFile(
+                $request->file('avatar'),
+                'avatars',
+                'avatar_' . $user->employee->employee_id
+            );
+            
+            // Update employee avatar path
+            $user->employee->update([
+                'avatar' => 'storage/' . $path
+            ]);
+
+            // Reload employee to get fresh data
+            $user->load('employee');
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Foto profil berhasil diperbarui',
+                    'avatar_url' => getFile('storage/' . $path),
+                    'saved_path' => 'storage/' . $path
+                ]);
+            }
+
+            return redirect()->back()->with('success', 'Foto profil berhasil diperbarui');
+        } catch (\Exception $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage()
+                ], 500);
+            }
+            
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     public function getEmployeeData($id)

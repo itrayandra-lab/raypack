@@ -1,26 +1,40 @@
 @extends('layouts.admin.app')
-@section('title', 'Purchase Order Eksternal')
+@section('title', 'Purchase Order Internal')
+@section('content')
+
 @section('content')
 
 <div class="row">
     <div class="col-md-12">
+        @if(isset($isPPIC) && $isPPIC && isset($counts['confirmed']) && $counts['confirmed'] > 0)
+        <div class="alert alert-warning alert-dismissible" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <h4><i class="fa fa-exclamation-triangle"></i> Perhatian!</h4>
+            <p>Terdapat <strong>{{ $counts['confirmed'] }}</strong> Purchase Order yang masih berstatus <strong>Confirmed</strong> dan belum Anda proses.</p>
+            <p>Silakan segera proses PO tersebut agar tidak terjadi keterlambatan.</p>
+        </div>
+        @endif
+        
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title">Data Purchase Order Eksternal</h3>
+                <h3 class="panel-title">Data Purchase Order Internal</h3>
             </div>
             <div class="panel-body">
-
+                
                 <div class="status-nav-wrapper">
                     <ul class="status-nav">
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                            <a href="javascript:void(0)" class="status-link status-filter {{ (!isset($isPPIC) || !$isPPIC) ? 'active' : '' }}" data-status="all">
                                 <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">All Purchase Order</span>
+                                    <span class="status-label">All PO</span>
                                     <span class="status-count">{{ $counts['all'] ?? 0 }}</span>
                                 </div>
                             </a>
                         </li>
+                        @if(!isset($isPPIC) || !$isPPIC)
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
                                 <span class="status-icon bg-warning"><i class="fa fa-file-o"></i></span>
@@ -34,13 +48,23 @@
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="request">
                                 <span class="status-icon bg-danger"><i class="fa fa-clock-o"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">Request (Edit/Cancel)</span>
+                                    <span class="status-label">Request (E/C)</span>
                                     <span class="status-count">{{ $counts['request'] ?? 0 }}</span>
                                 </div>
                             </a>
                         </li>
+                        @endif
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter" data-status="confirmed">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                                <span class="status-icon bg-warning"><i class="fa fa-hourglass-half"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Pending</span>
+                                    <span class="status-count">{{ $counts['pending'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter {{ (isset($isPPIC) && $isPPIC) ? 'active' : '' }}" data-status="confirmed">
                                 <span class="status-icon bg-info"><i class="fa fa-check"></i></span>
                                 <div class="status-info">
                                     <span class="status-label">Confirmed</span>
@@ -58,15 +82,6 @@
                             </a>
                         </li>
                         <li class="status-item">
-                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
-                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                                <div class="status-info">
-                                    <span class="status-label">Cancel</span>
-                                    <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
-                                </div>
-                            </a>
-                        </li>
-                        <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="selesai">
                                 <span class="status-icon bg-success"><i class="fa fa-check-circle"></i></span>
                                 <div class="status-info">
@@ -75,14 +90,36 @@
                                 </div>
                             </a>
                         </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="kirim">
+                                <span class="status-icon bg-primary"><i class="fa fa-truck"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Delivery</span>
+                                    <span class="status-count">{{ $counts['send'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        @if(!isset($isPPIC) || !$isPPIC)
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Cancel</span>
+                                    <span class="status-count">{{ $counts['cancel'] ?? 0 }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        @endif
                     </ul>
                 </div>
 
+                @can('create purchase orders in')
                 <div class="panel-action mb-3">
-                    <a href="{{ route('purchase-orders.external.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> Buat Purchase Order Eksternal
+                    <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
+                        <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
                 </div>
+                @endcan
 
                 <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
@@ -92,7 +129,9 @@
                             <th>PO Number</th>
                             <th>Customer</th>
                             <th>Status</th>
+                            @can('view purchase order prices')
                             <th>Grand Total</th>
+                            @endcan
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -112,12 +151,12 @@
             </div>
             <form id="requestForm">
                 @csrf
-                <input type="hidden" name="purchase_order_id" id="req_po_id">
-                <input type="hidden" name="type" id="req_type">
                 <div class="modal-body">
+                    <input type="hidden" name="purchase_order_id" id="req_po_id">
+                    <input type="hidden" name="type" id="req_type">
                     <div class="form-group">
-                        <label for="reason">Alasan/Keterangan <span class="text-danger">*</span></label>
-                        <textarea name="reason" id="reason" class="form-control" rows="4" required placeholder="Masukkan alasan pengajuan..."></textarea>
+                        <label for="reason">Alasan <span class="text-danger">*</span></label>
+                        <textarea name="reason" id="reason" class="form-control" rows="4" required placeholder="Masukkan alasan request..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -131,8 +170,18 @@
 
 @endsection
 
-@push('styles')
+
+@push('scripts')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
 <style>
+#requestModal {
+    z-index: 1050 !important;
+}
+#requestModal .modal-backdrop {
+    z-index: 1040 !important;
+}
 .status-nav-wrapper {
     overflow-x: auto;
     padding-bottom: 10px;
@@ -214,15 +263,19 @@
 @endpush
 
 @push('scripts')
-<script>
+    <script>
 $(document).ready(function() {
+    @if(isset($isPPIC) && $isPPIC)
+    let currentFilter = 'confirmed';
+    @else
     let currentFilter = 'all';
+    @endif
 
     const table = $('#po-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
-            url: "{{ route('purchase-orders.external.index') }}",
+            url: "{{ route('purchase-orders-in.index') }}",
             data: function(d) {
                 if(currentFilter !== 'all') {
                     d.filter = currentFilter;
@@ -235,7 +288,9 @@ $(document).ready(function() {
             { data: 'po_number', name: 'po_number' },
             { data: 'customer_name', name: 'customer.nama_customer' },
             { data: 'status_label', name: 'statusAttribute.name' },
+            @can('view purchase order prices')
             { data: 'grand_total', name: 'grand_total', render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
+            @endcan
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     });
@@ -244,7 +299,7 @@ $(document).ready(function() {
     $('.status-filter').on('click', function(e) {
         e.preventDefault();
         const status = $(this).data('status');
-
+        
         // Update UI
         $('.status-filter').removeClass('active');
         $(this).addClass('active');
@@ -270,7 +325,7 @@ $(document).ready(function() {
         btn.prop('disabled', true).text('Submitting...');
 
         $.ajax({
-            url: "{{ route('purchase-orders.requests.store') }}",
+            url: "{{ route('purchase-orders-in.requests.store') }}",
             type: "POST",
             data: $(this).serialize(),
             success: function(response) {
@@ -300,7 +355,7 @@ function deleteData(id) {
     }).then((result) => {
         if (result.isConfirmed) {
             $.ajax({
-                url: "{{ url('portal/purchase-orders/external') }}/" + id,
+                url: "{{ url('/portal/purchase-orders-in') }}/" + id,
                 type: 'DELETE',
                 data: {
                     _token: "{{ csrf_token() }}"

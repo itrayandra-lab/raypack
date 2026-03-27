@@ -9,12 +9,12 @@ class ApiKeyMiddleware
 {
     public function handle(Request $request, Closure $next)
     {
-        $apiKey = $request->header('X-API-KEY');
-
+        $apiKey = $request->query('key') ?? $request->header('X-API-Key');
+        
         if (!$apiKey || $apiKey !== config('app.api_access_key')) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized. Invalid API Key.'
+                'message' => 'Unauthorized - Invalid API Key'
             ], 401);
         }
 

@@ -2,13 +2,15 @@
     <div class="sidebar-inner slimscrollleft">
         <div class="user-details">
             <div class="text-center">
-                <img src="{{ Auth::user()->avatar ? Auth::user()->avatar : asset('dist/images/users/avatar-1.jpg') }}"
-                    alt="" class="img-circle">
+                @if(Auth::user()->employee && Auth::user()->employee->avatar)
+                    <img src="{{ getFile(Auth::user()->employee->avatar) }}" alt="" class="img-circle">
+                @else
+                    <img src="{{ asset('dist/images/users/avatar-1.jpg') }}" alt="" class="img-circle">
+                @endif
             </div>
             <div class="user-info">
                 <div class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-toggle="dropdown"
-                        aria-expanded="false">{{ auth()->user()->name }}</a>
+                    <a href="{{ route('users.profil') }}" class="dropdown-toggle">{{ auth()->user()->name }}</a>
                 </div>
                 <p class="text-muted m-0"><i class="fa fa-lock text-success"></i>
                     {{ auth()->user()->getRoleNames()->first() }}</p>
@@ -215,6 +217,13 @@
                             </a>
                         </li>
                         @endcan
+                        @can('monitoring formulas')
+                        <li>
+                            <a class="{{ isActive($page, 'Monitoring') }}" href="{{ route('monitoring-rnd.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Monitoring
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
                 @endif
@@ -360,41 +369,68 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders internal') || auth()->user()->can('view purchase orders external') || auth()->user()->can('view purchase order requests') || auth()->user()->can('view converters'))
-                 <li class="has_sub">
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view converters'))
+                    <li class="has_sub">
+                        <a href="javascript:void(0);"
+                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs']) }}">
+                            <i class="fa fa-money"></i> <span>Finance</span>
+                            <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                        </a>
+                        <ul class="list-unstyled">
+
+                            @can('view purchase orders in')
+                            <li>
+                                <a class="{{ isActive($page, 'Purchase Order In') }}" href="{{ route('purchase-orders-in.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Purchase Order In
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view purchase orders out')
+                            <li>
+                                <a class="{{ isActive($page, 'Purchase Order Out') }}" href="{{ route('purchase-orders-out.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Purchase Order Out
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view converters')
+                            <li>
+                                <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Kurs
+                                </a>
+                            </li>
+                            @endcan
+
+                        </ul>
+                    </li>
+                @endif
+
+                {{-- <!-- Purchasing -->
+                @can('view purchase orders')
+                <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Order', 'PO Internal', 'PO Eksternal', 'Kurs']) }}">
-                        <i class="fa fa-money"></i> <span>Finance</span> <span class="pull-right"><i
+                        class="waves-effect {{ isActive($page, ['PO Bahan Baku', 'PO Kemasan']) }}">
+                        <i class="fa fa-shopping-cart"></i> <span>Purchasing</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('view purchase orders internal')
                         <li>
-                            <a class="{{ isActive($page, 'PO Internal') }}" href="{{ route('purchase-orders.internal.index') }}">
-                                <i class="mdi mdi-circle-small"></i> PO Internal
+                            <a class="{{ isActive($page, 'PO Bahan Baku') }}" href="{{ route('purchasing.ingredients.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Bahan Baku
                             </a>
                         </li>
-                        @endcan
-                        @can('view purchase orders external')
                         <li>
-                            <a class="{{ isActive($page, 'PO Eksternal') }}" href="{{ route('purchase-orders.external.index') }}">
-                                <i class="mdi mdi-circle-small"></i> PO Eksternal
+                            <a class="{{ isActive($page, 'PO Kemasan') }}" href="{{ route('purchasing.packaging.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Kemasan
                             </a>
                         </li>
-                        @endcan
-                        @can('view converters')
-                        <li>
-                            <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Kurs
-                            </a>
-                        </li>
-                        @endcan
                     </ul>
                 </li>
-                @endif
+                @endcan --}}
 
                 <!-- Registration -->
-                @can('view service legal review')
+                @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname']) }}">
@@ -402,19 +438,23 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view tracking notifications')
                         <li>
                             <a class="{{ isActive($page, 'Tracking/Notif') }}" href="{{ route('registration.tracking-notification.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Tracking/Notif
                             </a>
                         </li>
+                        @endcan
+                        @can('view formulation inciname')
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Inciname') }}" href="{{ route('registration.formulation-inciname.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Inciname
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
-                @endcan
+                @endif
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

@@ -306,7 +306,7 @@
                                                 @php
                                                     $canSign = false;
                                                     if ($roleKey === 'customer') {
-                                                        $canSign = true;
+                                                        $canSign = auth()->user()->can('sign customer approval');
                                                     } else {
                                                         $canSign = $signoff->canUserSign(auth()->id());
                                                     }

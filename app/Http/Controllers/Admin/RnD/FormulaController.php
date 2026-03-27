@@ -686,12 +686,13 @@ class FormulaController extends Controller
         return response()->json(['message' => 'Formulasi berhasil dihapus']);
     }
 
-    public function createTrial($id)
+    public function createTrial($id, Request $request)
     {
         abort_unless(Auth::user()->can('create trial'), 403);
 
         $originalFormula = Formula::findOrFail($id);
         $user = Auth::user();
+        $feedbackItemId = $request->get('feedback_item_id'); // Ambil dari query parameter
 
         DB::beginTransaction();
         try {
@@ -729,6 +730,16 @@ class FormulaController extends Controller
             }
 
             $newFormula->updateTotalPercentage();
+
+            // Jika trial ini dibuat dari feedback revisi, rekam ke tabel t_feedback_revisions
+            if ($feedbackItemId) {
+                \App\Models\FeedbackRevision::create([
+                    'feedback_item_id' => $feedbackItemId,
+                    'original_formula_id' => $originalFormula->id,
+                    'revision_formula_id' => $newFormula->id,
+                    'created_by' => $user->id,
+                ]);
+            }
 
             DB::commit();
 
@@ -808,6 +819,20 @@ class FormulaController extends Controller
         $colLabel = 35;
         $colValue = 67;
 
+        // --- NOTES SECTION ---
+        Fpdf::SetFont('Arial', 'B', 7);
+        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
+        Fpdf::SetTextColor(255, 255, 255);
+        Fpdf::Cell($fullWidth, 4, ' KETERANGAN', 0, 1, 'L', true);
+        Fpdf::Ln(0.3);
+
+        // Empty notes area with border
+        Fpdf::SetFont('Arial', '', 6);
+        Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
+        Fpdf::SetTextColor(0, 0, 0);
+        Fpdf::Cell($fullWidth, 20, '', 1, 1, 'L', true); // 20mm height for notes
+        Fpdf::Ln(2);
+
         // --- SECTION 1: INFORMASI FORMULASI ---
         Fpdf::SetFont('Arial', 'B', 7);
         Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
@@ -871,7 +896,7 @@ class FormulaController extends Controller
         $drawInfoRow('No Formulasi', $formula->formula_no, 'Tanggal Develop', $devDate);
         $drawInfoRow('Customer', $formula->customer->full_name ?? '-', 'Kemasan', $packagingName);
         $drawInfoRow('Produk', $formula->product_name, 'Analyst', $formula->operator->name ?? '-');
-        $drawInfoRow('Netto', $netto, 'Sales / Mkt', $salesName);
+        $drawInfoRow('Netto', $netto, 'Formulator', $formula->formulator->name ?? '-');
 
         Fpdf::Ln(1);
 
@@ -886,7 +911,7 @@ class FormulaController extends Controller
         $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
         $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
 
-        $drawInfoRow('Bentuk', $spec->color ?? '-', 'Aroma', $spec->odor ?? '-');
+        $drawInfoRow('Bentuk', $spec->form_types ?? '-', 'Aroma', $spec->odor ?? '-');
         $drawInfoRow('Warna', $spec->color ?? '-', 'Viskositas', $viscosity);
         $drawInfoRow('pH', $ph, 'Homogenitas', $spec->homogeneity ?? '-');
 
@@ -994,6 +1019,31 @@ class FormulaController extends Controller
             Fpdf::SetY($currY + $h);
         }
 
+        // Add 5 empty rows for manual phase additions
+        for ($i = 1; $i <= 5; $i++) {
+            $emptyRowHeight = 7; // Standard height for empty rows
+            
+            $currY = Fpdf::GetY();
+            // Check if we need a new page
+            if ($currY + $emptyRowHeight > 287) {
+                Fpdf::AddPage();
+                $currY = Fpdf::GetY();
+            }
+            
+            Fpdf::SetFont('Arial', '', 6);
+            Fpdf::SetTextColor(0, 0, 0);
+            
+            // Draw empty cells with borders
+            Fpdf::Cell($colNo, $emptyRowHeight, '', 1, 0, 'C');           // No
+            Fpdf::Cell($colFase, $emptyRowHeight, '', 1, 0, 'C');         // Fase
+            Fpdf::Cell($colBahan, $emptyRowHeight, '', 1, 0, 'L');        // Nama Bahan Baku
+            Fpdf::Cell($colPersen, $emptyRowHeight, '', 1, 0, 'R');       // %
+            Fpdf::Cell($colTimbang, $emptyRowHeight, '', 1, 0, 'R');      // Ditimbang
+            Fpdf::Cell($colFungsi, $emptyRowHeight, '', 1, 0, 'L');       // Fungsi
+            Fpdf::Cell($colSupplier, $emptyRowHeight, '', 1, 0, 'L');     // Supplier
+            Fpdf::Cell($colUpdate, $emptyRowHeight, '', 1, 1, 'L');       // Penambahan
+        }
+
         Fpdf::SetFont('Arial', 'B', 6);
         Fpdf::Cell($colNo + $colFase + $colBahan, 6, 'TOTAL', 1, 0, 'R');
         Fpdf::Cell($colPersen, 6, rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.') . '%', 1, 0, 'R');
@@ -1023,8 +1073,8 @@ class FormulaController extends Controller
         foreach ($formula->procedures as $proc) {
             $nb = $getNbLines($colProc, $proc->description);
             $h = 3 * $nb;
-            if ($h < 5)
-                $h = 5;
+            if ($h < 7)
+                $h = 7;
 
             $currX = Fpdf::GetX();
             $currY = Fpdf::GetY();

@@ -173,9 +173,12 @@
                     </li>
                     <li class="dropdown">
                         <a href="" class="dropdown-toggle profile waves-effect waves-light"
-                            data-toggle="dropdown" aria-expanded="true"><img
-                                src="{{ Auth::user()->avatar ? Auth::user()->avatar : asset('dist/images/users/avatar-1.jpg') }}"
-                                alt="user-img" class="img-circle">
+                            data-toggle="dropdown" aria-expanded="true">
+                            @if(Auth::user()->employee && Auth::user()->employee->avatar)
+                                <img src="{{ getFile(Auth::user()->employee->avatar) }}" alt="user-img" class="img-circle">
+                            @else
+                                <img src="{{ asset('dist/images/users/avatar-1.jpg') }}" alt="user-img" class="img-circle">
+                            @endif
                         </a>
                         <ul class="dropdown-menu">
                             <li><a href="{{ route('users.profil') }}">Profile</a></li>

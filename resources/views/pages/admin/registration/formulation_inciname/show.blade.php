@@ -102,7 +102,7 @@
                 </div>
 
                 <div class="row">
-                    <div class="col-md-7">
+                    <div class="col-md-6">
                         <h4 class="text-primary" style="margin-top: 20px;">Daftar Bahan Baku & Inciname</h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
@@ -110,11 +110,10 @@
                                     <tr>
                                         <th width="5%">No</th>
                                         <th width="8%">Fase</th>
-                                        <th width="30%">Bahan Baku</th>
-                                        <th width="20%">Supplier</th>
+                                        <th width="40%">Bahan Baku</th>
                                         <th width="15%">Fungsi</th>
                                         <th width="10%">%</th>
-                                        <th width="12%">Inci</th>
+                                        <th width="10%">Inci</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -122,8 +121,10 @@
                                     <tr class="{{ !$ingredient['has_inciname'] ? 'danger' : '' }}">
                                         <td class="text-center">{{ $ingredient['no'] }}</td>
                                         <td class="text-center"><span class="badge badge-info">{{ $ingredient['fase'] }}</span></td>
-                                        <td><small>{{ $ingredient['ingredient_name'] }}</small></td>
-                                        <td><small>{{ $ingredient['supplier'] }}</small></td>
+                                        <td>
+                                            <small><strong>{{ $ingredient['ingredient_name'] }}</strong></small><br>
+                                            <small class="text-muted"><i class="fa fa-building-o"></i> {{ $ingredient['supplier'] }}</small>
+                                        </td>
                                         <td><small>{{ $ingredient['function'] }}</small></td>
                                         <td class="text-right">{{ rtrim(rtrim(number_format($ingredient['percentage'], 3, ',', '.'), '0'), ',') }}%</td>
                                         <td class="text-center">
@@ -178,13 +179,13 @@
                                     </tr>
                                     @empty
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted">Tidak ada data bahan baku</td>
+                                        <td colspan="6" class="text-center text-muted">Tidak ada data bahan baku</td>
                                     </tr>
                                     @endforelse
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-light">
-                                        <td colspan="5" class="text-right"><strong>TOTAL</strong></td>
+                                        <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
                                         <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong></td>
                                         <td></td>
                                     </tr>
@@ -193,16 +194,17 @@
                         </div>
                     </div>
 
-                    <div class="col-md-5">
+                    <div class="col-md-6">
                         <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME</h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
                                 <thead class="bg-primary" style="background-color: #337ab7; color: white;">
                                     <tr>
-                                        <th width="5%">No</th>
-                                        <th width="40%">Bahan Baku</th>
-                                        <th width="40%">Inciname</th>
-                                        <th width="15%">Presentase</th>
+                                        <th width="8%">No</th>
+                                        <th width="30%">Bahan Baku</th>
+                                        <th width="30%">Inciname</th>
+                                        <th width="20%">Fungsi</th>
+                                        <th width="12%">Konversi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -210,22 +212,68 @@
                                     @foreach($ingredients as $ingredient)
                                         @if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0)
                                             @foreach($ingredient['inciname_list'] as $index => $inci)
-                                            <tr>
+                                            <tr data-ingredient-percentage="{{ $ingredient['percentage'] }}">
                                                 <td class="text-center">{{ $no++ }}</td>
                                                 @if($index == 0)
                                                 <td rowspan="{{ count($ingredient['inciname_list']) }}" style="vertical-align: middle;">
                                                     <small>{{ $ingredient['ingredient_name'] }}</small>
+                                                    <a href="#" 
+                                                       class="calculation-info-btn" 
+                                                       data-toggle="popover" 
+                                                       data-trigger="hover" 
+                                                       data-placement="right"
+                                                       data-html="true"
+                                                       data-content='
+                                                       <div style="min-width: 280px;">
+                                                           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
+                                                               <i class="fa fa-calculator"></i> <strong style="font-size: 13px;">Perhitungan Konversi</strong>
+                                                           </div>
+                                                           <div style="background: #f8f9fa; padding: 12px; border-radius: 4px; margin-bottom: 10px;">
+                                                               <div style="margin-bottom: 8px;">
+                                                                   <strong style="color: #667eea;">Bahan Baku:</strong><br>
+                                                                   <span style="font-size: 13px;">{{ $ingredient['ingredient_name'] }}</span>
+                                                               </div>
+                                                               <div style="margin-bottom: 8px;">
+                                                                   <strong style="color: #667eea;">% Bahan dalam Formula:</strong><br>
+                                                                   <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.') }}%</span>
+                                                               </div>
+                                                           </div>
+                                                           <div style="font-size: 12px; color: #495057; padding: 5px;">
+                                                               <strong style="display: block; margin-bottom: 8px; color: #333;">Rumus untuk setiap INCI:</strong>
+                                                               @foreach($ingredient['inciname_list'] as $inciItem)
+                                                               @php
+                                                                   $conv = ($ingredient['percentage'] / 100) * $inciItem['percentage_breakdown'];
+                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 4, '.', ''), '0'), '.');
+                                                                   $percentBahan = rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.');
+                                                                   $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 2, '.', ''), '0'), '.');
+                                                               @endphp
+                                                               <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
+                                                                   <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem['inci_name'] }}</div>
+                                                                   <div style="font-family: monospace; background: #f0f0f0; padding: 8px; border-radius: 3px; margin-bottom: 5px;">
+                                                                       ({{ $percentBahan }}% ÷ 100) × {{ $percentInci }}%
+                                                                   </div>
+                                                                   <div style="text-align: right; font-weight: bold; color: #28a745;">
+                                                                       = {{ $convFormatted }}%
+                                                                   </div>
+                                                               </div>
+                                                               @endforeach
+                                                           </div>
+                                                       </div>
+                                                       '
+                                                       style="cursor: pointer; margin-left: 5px;">
+                                                        <i class="fa fa-info-circle text-info" style="font-size: 14px;"></i>
+                                                    </a>
                                                 </td>
                                                 @endif
                                                 <td><small>{{ $inci['inci_name'] }}</small></td>
-                                                <td class="text-right">
-                                                    <input type="number" 
-                                                           class="form-control input-sm text-right percentage-input" 
-                                                           value="{{ rtrim(rtrim(number_format($inci['percentage_breakdown'], 2, '.', ''), '0'), '.') }}" 
-                                                           step="0.01" 
-                                                           min="0" 
-                                                           max="100"
-                                                           style="padding: 2px 5px; height: 26px; font-size: 12px;">
+                                                <td><small>{{ $inci['function_name'] }}</small></td>
+                                                <td class="text-right conversion-cell" style="vertical-align: middle; background-color: #e8f5e9;">
+                                                    <small><strong class="text-success conversion-value">
+                                                        @php
+                                                            $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                                                            echo rtrim(rtrim(number_format($conversion, 4, '.', ''), '0'), '.');
+                                                        @endphp%
+                                                    </strong></small>
                                                 </td>
                                             </tr>
                                             @endforeach
@@ -234,19 +282,20 @@
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-light">
-                                        <td colspan="3" class="text-right"><strong>TOTAL PRESENTASE</strong></td>
+                                        <td colspan="4" class="text-right"><strong>TOTAL KONVERSI</strong></td>
                                         <td class="text-right">
-                                            <strong id="total-percentage">
+                                            <strong id="total-conversion" class="text-success">
                                                 @php
-                                                    $total = 0;
+                                                    $totalConversion = 0;
                                                     foreach($ingredients as $ingredient) {
                                                         if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0) {
                                                             foreach($ingredient['inciname_list'] as $inci) {
-                                                                $total += $inci['percentage_breakdown'];
+                                                                $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                                                                $totalConversion += $conversion;
                                                             }
                                                         }
                                                     }
-                                                    echo rtrim(rtrim(number_format($total, 2, '.', ''), '0'), '.');
+                                                    echo rtrim(rtrim(number_format($totalConversion, 4, '.', ''), '0'), '.');
                                                 @endphp%
                                             </strong>
                                         </td>
@@ -258,6 +307,9 @@
                 </div>
 
                 <div class="form-group" style="margin-top: 20px;">
+                    <a href="{{ route('registration.formulation-inciname.print', $formula->id) }}" class="btn btn-success" target="_blank">
+                        <i class="fa fa-print"></i> Print Report
+                    </a>
                     <a href="{{ route('registration.formulation-inciname.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali ke List
                     </a>
@@ -331,21 +383,6 @@ $(document).ready(function() {
         container: 'body',
         trigger: 'hover',
         template: '<div class="popover" role="tooltip"><div class="arrow"></div><div class="popover-content"></div></div>'
-    });
-
-    function calculateTotal() {
-        let total = 0;
-        $('.percentage-input').each(function() {
-            let value = parseFloat($(this).val()) || 0;
-            total += value;
-        });
-        
-        let formattedTotal = total.toFixed(2).replace(/\.?0+$/, '');
-        $('#total-percentage').text(formattedTotal + '%');
-    }
-
-    $('.percentage-input').on('input change', function() {
-        calculateTotal();
     });
 });
 </script>

@@ -24,7 +24,8 @@ class CompanyController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $companies = Company::forDataTable();
+            $companies = Company::forDataTable()
+                ->with(['bankAccounts.bank:id,bank_name,bank_code']);
             
             return DataTables::of($companies)
                 ->addIndexColumn()
@@ -33,7 +34,21 @@ class CompanyController extends Controller
                 ->editColumn('npwp', fn($row) => $row->formatted_npwp)
                 ->editColumn('phone', fn($row) => $row->formatted_phone)
                 ->editColumn('email', fn($row) => $row->formatted_email)
-                ->rawColumns(['action'])
+                ->addColumn('bank_preview', function($row) {
+                    $accounts = $row->bankAccounts;
+                    if ($accounts->isEmpty()) return '<span class="text-muted">-</span>';
+
+                    $primary = $accounts->firstWhere('is_primary', true) ?? $accounts->first();
+                    $bankName = $primary->bank ? $primary->bank->bank_code . ' - ' . $primary->bank->bank_name : '-';
+                    $html = '<small><strong>' . e($bankName) . '</strong><br>' . e($primary->account_number) . '</small>';
+
+                    $remaining = $accounts->count() - 1;
+                    if ($remaining > 0) {
+                        $html .= ' <span class="badge badge-default">+' . $remaining . '</span>';
+                    }
+                    return $html;
+                })
+                ->rawColumns(['action', 'bank_preview'])
                 ->make(true);
         }
 

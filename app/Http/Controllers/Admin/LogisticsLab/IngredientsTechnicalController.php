@@ -109,6 +109,14 @@ class IngredientsTechnicalController extends Controller
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
 
+        // Generate ingredient_code otomatis: BB + YYMM + no urut 3 digit
+        $prefix = 'BB' . now()->format('ym');
+        $lastCode = IngredientsTechnical::where('ingredient_code', 'like', $prefix . '%')
+            ->get('ingredient_code')
+            ->map(fn($r) => (int) substr($r->ingredient_code, strlen($prefix)))
+            ->max() ?? 0;
+        $data['ingredient_code'] = $prefix . str_pad($lastCode + 1, 3, '0', STR_PAD_LEFT);
+
         if ($request->hasFile('msds_file')) {
             $data['msds_file_path'] = $request->file('msds_file')->store('ingredients/msds', 'public');
         }
@@ -122,6 +130,14 @@ class IngredientsTechnicalController extends Controller
         }
 
         IngredientsTechnical::create($data);
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Bahan teknis berhasil ditambahkan',
+                'redirect' => route('ingredients-technical.index')
+            ]);
+        }
 
         return redirect()->route('ingredients-technical.index')
             ->with('success', 'Bahan teknis berhasil ditambahkan');
@@ -194,6 +210,14 @@ class IngredientsTechnicalController extends Controller
         }
 
         $ingredientsTechnical->update($data);
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Bahan teknis berhasil diperbarui',
+                'redirect' => route('ingredients-technical.index')
+            ]);
+        }
 
         return redirect()->route('ingredients-technical.index')
             ->with('success', 'Bahan teknis berhasil diperbarui');

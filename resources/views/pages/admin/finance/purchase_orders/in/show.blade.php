@@ -54,33 +54,33 @@
                                 <td>
                                     @php
                                         $statusBadgeClass = 'badge-default';
-                                        if ($purchaseOrder->statusAttribute) {
-                                            switch($purchaseOrder->statusAttribute->code) {
-                                                case 'DRAFT_SO':
+                                        if ($purchaseOrder->statusOrder) {
+                                            switch($purchaseOrder->statusOrder->code) {
+                                                case 'DRAFT_PO':
                                                     $statusBadgeClass = 'badge-secondary';
                                                     break;
-                                                case 'CONFIRM_SO':
+                                                case 'CONFIRM_PO':
                                                     $statusBadgeClass = 'badge-primary';
                                                     break;
-                                                case 'PENDING_SO':
+                                                case 'PENDING_PO':
                                                     $statusBadgeClass = 'badge-warning';
                                                     break;
-                                                case 'PROCESS_SO':
+                                                case 'PROCESS_PO':
                                                     $statusBadgeClass = 'badge-info';
                                                     break;
-                                                case 'DONE_SO':
+                                                case 'DONE_PO':
                                                     $statusBadgeClass = 'badge-success';
                                                     break;
-                                                case 'SENT_SO':
+                                                case 'SENT_PO':
                                                     $statusBadgeClass = 'badge-primary';
                                                     break;
-                                                case 'CANCELED_SO':
+                                                case 'CANCELED_PO':
                                                     $statusBadgeClass = 'badge-danger';
                                                     break;
                                             }
                                         }
                                     @endphp
-                                    <span class="badge {{ $statusBadgeClass }}">{{ $purchaseOrder->statusAttribute ? $purchaseOrder->statusAttribute->name : '-' }}</span>
+                                    <span class="badge {{ $statusBadgeClass }}">{{ $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->name : '-' }}</span>
                                 </td>
                             </tr>
                         </table>
@@ -156,6 +156,8 @@
                                     @if($item->product)
                                         <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $item->product->name }}</strong><br>
                                         <small class="text-muted">{{ $item->product->no_bpom ?? '-' }}</small>
+                                    @elseif($item->description)
+                                        <strong>{{ $item->description }}</strong>
                                     @else
                                         -
                                     @endif
@@ -175,8 +177,14 @@
                                 @endcan
                             @else
                                 <td>
-                                    <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
-                                    <small class="text-muted">{{ $item->description }}</small>
+                                    @if($item->product)
+                                        <strong>{{ $item->product->name }}</strong><br>
+                                        <small class="text-muted">{{ $item->description }}</small>
+                                    @elseif($item->description)
+                                        <strong>{{ $item->description }}</strong>
+                                    @else
+                                        -
+                                    @endif
                                 </td>
                                 <td>{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
@@ -249,14 +257,13 @@
                 @endif
 
                 <div class="mt-4" style="margin-top: 20px;">
-                    <a href="{{ route('purchase-orders.internal.index') }}" class="btn btn-default">Back</a>
+                    <a href="{{ route($routePrefix . '.index') }}" class="btn btn-default">Back</a>
                     
                     @php
                         $user = Auth::user();
                         
-                        // Determine route mode
-                        $routePrefix = request()->routeIs('purchase-orders.internal.*') ? 'purchase-orders.internal' : 'purchase-orders.external';
-                        $mode = request()->routeIs('purchase-orders.internal.*') ? 'internal' : 'external';
+                        // Determine mode based on type
+                        $mode = ($type ?? 'in') === 'in' ? 'in' : 'out';
                         
                         // Permission checks - specific to workflow
                         $canEditPO = $user->can('edit purchase orders ' . $mode);
@@ -293,7 +300,7 @@
                     @endif
 
                     {{-- 2. Stage-based Buttons by Status --}}
-                    @if($status === 'DRAFT_SO')
+                    @if($status === 'DRAFT_PO')
                         {{-- Finance can Confirm Draft to Confirmed --}}
                         @if($canConfirmPO)
                             <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -306,7 +313,7 @@
                             </form>
                         @endif
                         
-                    @elseif($status === 'CONFIRM_SO')
+                    @elseif($status === 'CONFIRM_PO')
                         {{-- Marketing can Edit if request approved --}}
                         @if($canEditPO && $isApprovedEdit)
                             <a href="{{ route($routePrefix . '.edit', $purchaseOrder->id) }}" class="btn btn-primary">Edit (Approved)</a>
@@ -328,7 +335,7 @@
                             </form>
                         @endif
                         
-                    @elseif($status === 'PENDING_SO')
+                    @elseif($status === 'PENDING_PO')
                         {{-- PPIC can move from Pending to Confirmed --}}
                         @can('set pending purchase orders')
                             <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -337,7 +344,7 @@
                             </form>
                         @endcan
                         
-                    @elseif($status === 'PROCESS_SO')
+                    @elseif($status === 'PROCESS_PO')
                         {{-- PPIC can set to Pending from Process --}}
                         @can('set pending purchase orders')
                             <form action="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -354,7 +361,7 @@
                             </form>
                         @endif
                         
-                    @elseif($status === 'DONE_SO')
+                    @elseif($status === 'DONE_PO')
                         {{-- PPIC can Send (Done → Sent) --}}
                         @can('send purchase orders')
                             <form action="{{ route($routePrefix . '.send', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
@@ -365,7 +372,7 @@
                     @endif
 
                     {{-- 3. Request Edit/Cancel (Marketing) - Hide when status is DRAFT_SO --}}
-                    @if($status !== 'DONE_SO' && $status !== 'CANCELED_SO' && $status !== 'DRAFT_SO' && $status !== 'SENT_SO')
+                    @if($status !== 'DONE_PO' && $status !== 'CANCELED_PO' && $status !== 'DRAFT_PO' && $status !== 'SENT_PO')
                         {{-- Ajukan Edit: Only if NO active request --}}
                         @if($canRequestEdit && !$hasActiveRequest)
                             <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
@@ -430,7 +437,7 @@
             btn.prop('disabled', true).text('Submitting...');
 
             $.ajax({
-                url: "{{ route('purchase-orders.requests.store') }}",
+                url: "{{ route($routePrefix . '.requests.store') }}",
                 type: "POST",
                 data: $(this).serialize(),
                 success: function(response) {
@@ -460,20 +467,6 @@
             confirmButtonText: 'Yes, cancel it!'
         }).then((result) => {
             if (result.isConfirmed) {
-                 // Call destroy or specific cancel route? Destroy was mapped to delete/cancel logic?
-                 // But destroy usually deletes record. Cancel should just update status.
-                 // If Admin, destroy might mean delete draft?
-                 // If cancelling Confirmed PO, should be a status update.
-                 // Controller destroy logic: $po->delete(). This is Hard Delete.
-                 // Maybe we should have a cancel route for admin?
-                 // For now, I'll use destroy if it's draft, or a specific Cancel route if confirmed.
-                 // But controller only has destroy.
-                 // I'll stick to 'destroy' for now, assuming Admin knows what they are doing (Delete).
-                 // User request said: "Cancel" status.
-                 // Admin should be able to set status to CANCELLED_SO.
-                 // I'll use the Request Reject Finance or a dedicated methods?
-                 // I'll just leave it as Delete for now, or add a Cancel button that calls a new route?
-                 // I'll add a Cancel action form similar to Confirm.
                 
                 $.ajax({
                     url: "{{ url('portal/purchase-orders/internal') }}/" + id,
@@ -482,7 +475,7 @@
                         _token: "{{ csrf_token() }}"
                     },
                     success: function(response) {
-                        window.location.href = "{{ route('purchase-orders.internal.index') }}";
+                        window.location.href = "{{ route($routePrefix . '.index') }}";
                     },
                     error: function(xhr) {
                         Swal.fire('Error!', 'Something went wrong.', 'error');

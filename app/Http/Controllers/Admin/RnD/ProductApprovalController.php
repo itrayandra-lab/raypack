@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin\RnD;
 
 use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
+use App\Models\BpomProduct;
 use App\Models\Brand;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Formula;
 use App\Models\ProductApproval;
 use App\Models\ProductApprovalAttachment;
@@ -339,7 +341,7 @@ class ProductApprovalController extends Controller
     {
         $formula = Formula::with(['specification', 'sampleRequest.brand'])->findOrFail($formulaId);
         
-        $bpomProduct = \App\Models\BpomProduct::where('formula_id', $formulaId)
+        $bpomProduct = BpomProduct::where('formula_id', $formulaId)
             ->with('bpom.brand')
             ->first();
         
@@ -456,18 +458,9 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        $customers = \App\Models\Customer::whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
-            $query->where('status', 'release')
-                  ->whereHas('deliveryItems', function($q) {
-                      $q->where('status_item', 'received');
-                  })
-                  ->where(function($q) use ($currentFormulaId) {
-                      $q->whereDoesntHave('productApproval');
-                      if ($currentFormulaId) {
-                          $q->orWhere('id', $currentFormulaId);
-                      }
-                  });
-        })->with('salesPic')->get();
+        $customers = Customer::whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
+            $query->where('status', 'release');
+        })->orderBy('nama_customer')->get();
 
         return response()->json([
             'success' => true,
@@ -484,8 +477,7 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        // Get all brands for this customer
-        $brands = \App\Models\Brand::where('customer_id', $customerId)->get();
+        $brands = Brand::where('customer_id', $customerId)->get();
 
         return response()->json([
             'success' => true,
@@ -530,7 +522,6 @@ class ProductApprovalController extends Controller
     {
         $currentFormulaId = request()->query('current_formula_id');
         
-        // Get all formulas for this sample request with status release
         $formulas = Formula::where('sample_request_id', $sampleRequestId)
             ->where('status', 'release')
             ->get();
@@ -716,7 +707,7 @@ class ProductApprovalController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('formula.sampleRequest', function($srQuery) use ($company) {

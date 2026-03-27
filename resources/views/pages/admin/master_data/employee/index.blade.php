@@ -63,6 +63,7 @@
                             <th>Telepon</th>
                             <th>Tanggal Masuk</th>
                             <th>Status</th>
+                            <th>Bank</th>
                             @canany(['edit employees', 'delete employees'])
                             <th>Action</th>
                             @endcanany
@@ -188,99 +189,187 @@
                 <h4 class="modal-title">Edit Karyawan</h4>
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
-            <form id="edit-employee-form" method="POST">
-                @csrf
-                @method('PUT')
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
+            {{-- Nav tabs di LUAR form --}}
+            <div class="modal-body" style="padding-bottom:0;">
+                <ul class="nav nav-tabs" id="editEmployeeTabs">
+                    <li class="active"><a href="#edit-emp-info-tab" data-toggle="tab"><i class="fa fa-user"></i> Info Karyawan</a></li>
+                    <li><a href="#edit-emp-bank-tab" data-toggle="tab" id="edit-emp-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                {{-- TAB INFO: di dalam form --}}
+                <div class="tab-pane active" id="edit-emp-info-tab">
+                    <form id="edit-employee-form" method="POST">
+                        @csrf
+                        @method('PUT')
+                        <div class="modal-body" style="padding-top:15px;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Sapaan</label>
+                                        <select name="salutation" id="edit_salutation" class="form-control">
+                                            <option value="">Pilih Sapaan</option>
+                                            <option value="Bpk.">Bpk.</option>
+                                            <option value="Ibu">Ibu</option>
+                                            <option value="Kak">Kak</option>
+                                            <option value="Mas">Mas</option>
+                                            <option value="Mbak">Mbak</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>NIK <span class="text-danger">*</span></label>
+                                        <input type="text" name="employee_id" id="edit_employee_id" class="form-control" placeholder="Masukkan NIK" required>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="form-group">
-                                <label>Sapaan</label>
-                                <select name="salutation" id="edit_salutation" class="form-control">
-                                    <option value="">Pilih Sapaan</option>
-                                    <option value="Bpk.">Bpk.</option>
-                                    <option value="Ibu">Ibu</option>
-                                    <option value="Kak">Kak</option>
-                                    <option value="Mas">Mas</option>
-                                    <option value="Mbak">Mbak</option>
-                                </select>
+                                <label>Nama Lengkap <span class="text-danger">*</span></label>
+                                <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama lengkap" required>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Divisi <span class="text-danger">*</span></label>
+                                        <select name="division_id" id="edit_division_id" class="form-control" required>
+                                            <option value="">Pilih Divisi</option>
+                                            @foreach($divisions as $division)
+                                                <option value="{{ $division->id }}">{{ $division->division_name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Perusahaan <span class="text-danger">*</span></label>
+                                        <select name="company_id" id="edit_company_id" class="form-control" required>
+                                            <option value="">Pilih Perusahaan</option>
+                                            @foreach($companies as $company)
+                                                <option value="{{ $company->id }}">{{ $company->nama }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email</label>
+                                        <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Telepon</label>
+                                        <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Tanggal Bergabung</label>
+                                        <input type="date" name="join_date" id="edit_join_date" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Status <span class="text-danger">*</span></label>
+                                        <select name="status" id="edit_status" class="form-control" required>
+                                            <option value="Active">Active</option>
+                                            <option value="Resigned">Resigned</option>
+                                            <option value="Terminated">Terminated</option>
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>NIK <span class="text-danger">*</span></label>
-                                <input type="text" name="employee_id" id="edit_employee_id" class="form-control" placeholder="Masukkan NIK" required>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary" id="edit-submit-btn">
+                                <i class="fa fa-save"></i> Update
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- TAB BANK: di LUAR form --}}
+                <div class="tab-pane" id="edit-emp-bank-tab">
+                    <div class="modal-body" style="padding-top:15px;">
+                        <div class="row" style="margin-bottom:10px;">
+                            <div class="col-md-12">
+                                <button type="button" class="btn btn-success btn-sm" id="btn-add-emp-bank">
+                                    <i class="fa fa-plus"></i> Tambah Rekening
+                                </button>
+                            </div>
+                        </div>
+                        <div id="emp-bank-accounts-list">
+                            <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
+                        </div>
+                        <div id="emp-bank-form-wrapper" style="display:none; margin-top:15px;">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <span id="emp-bank-form-title">Tambah Rekening</span>
+                                    <button type="button" class="close" id="btn-cancel-emp-bank"><span>&times;</span></button>
+                                </div>
+                                <div class="panel-body">
+                                    <input type="hidden" id="emp_bank_account_id">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Bank <span class="text-danger">*</span></label>
+                                                <select id="emp_ba_bank_id" class="form-control select2-emp-bank" required>
+                                                    <option value="">-- Pilih Bank --</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>No. Rekening <span class="text-danger">*</span></label>
+                                                <input type="text" id="emp_ba_account_number" class="form-control" placeholder="Nomor rekening">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Nama Pemilik <span class="text-danger">*</span></label>
+                                                <input type="text" id="emp_ba_account_name" class="form-control" placeholder="Nama sesuai rekening">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Cabang</label>
+                                                <input type="text" id="emp_ba_branch" class="form-control" placeholder="Cabang bank">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Catatan</label>
+                                                <input type="text" id="emp_ba_notes" class="form-control">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-top:25px;">
+                                                <label><input type="checkbox" id="emp_ba_is_primary"> Rekening Utama</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-sm" id="btn-save-emp-bank">
+                                        <i class="fa fa-save"></i> Simpan Rekening
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label>Nama Lengkap <span class="text-danger">*</span></label>
-                        <input type="text" name="name" id="edit_name" class="form-control" placeholder="Masukkan nama lengkap" required>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Divisi <span class="text-danger">*</span></label>
-                                <select name="division_id" id="edit_division_id" class="form-control" required>
-                                    <option value="">Pilih Divisi</option>
-                                    @foreach($divisions as $division)
-                                        <option value="{{ $division->id }}">{{ $division->division_name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Perusahaan <span class="text-danger">*</span></label>
-                                <select name="company_id" id="edit_company_id" class="form-control" required>
-                                    <option value="">Pilih Perusahaan</option>
-                                    @foreach($companies as $company)
-                                        <option value="{{ $company->id }}">{{ $company->nama }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Email</label>
-                                <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Telepon</label>
-                                <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Tanggal Bergabung</label>
-                                <input type="date" name="join_date" id="edit_join_date" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Status <span class="text-danger">*</span></label>
-                                <select name="status" id="edit_status" class="form-control" required>
-                                    <option value="Active">Active</option>
-                                    <option value="Resigned">Resigned</option>
-                                    <option value="Terminated">Terminated</option>
-                                </select>
-                            </div>
-                        </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                        <i class="fa fa-save"></i> Update
-                    </button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
@@ -328,7 +417,12 @@
 @endcan
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
+@endpush
+
 @push('scripts')
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
     @can('view employees')
@@ -355,7 +449,8 @@ $(document).ready(function() {
             { data: 'email', name: 'email' },
             { data: 'phone', name: 'phone' },
             { data: 'join_date', name: 'join_date' },
-            { data: 'status', name: 'status' }
+            { data: 'status', name: 'status' },
+            { data: 'bank_preview', name: 'bank_preview', orderable: false, searchable: false }
             @canany(['edit employees', 'delete employees'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -424,8 +519,174 @@ $(document).ready(function() {
         $('#edit_status').val(data.status);
         
         $('#edit-employee-form').attr('action', '{{ url('portal/employees') }}/' + data.id);
+        // Reset bank tab
+        currentEmpId = data.id;
+        empBankLoaded = false;
+        $('#emp-bank-form-wrapper').hide();
+        $('#emp-bank-accounts-list').html('<div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
+        $('#editEmployeeTabs a[href="#edit-emp-info-tab"]').tab('show');
         $('#editEmployeeModal').modal('show');
     });
+
+    // ===================== EMPLOYEE BANK ACCOUNT LOGIC =====================
+    let currentEmpId = null;
+    let empBankLoaded = false;
+    let empBankListLoaded = false;
+
+    function loadEmpBankList(callback) {
+        if (empBankListLoaded) { callback(); return; }
+        $.get("{{ route('banks.list') }}", function(res) {
+            if (res.success) {
+                empBankListLoaded = true;
+                const opts = res.data.map(b => `<option value="${b.id}">${b.bank_code ? b.bank_code + ' - ' : ''}${b.bank_name}</option>`).join('');
+                $('#emp_ba_bank_id').append(opts);
+            }
+            $('#emp_ba_bank_id').select2({
+                placeholder: '-- Pilih Bank --',
+                allowClear: true,
+                dropdownParent: $('#edit-emp-bank-tab'),
+                width: '100%'
+            });
+            callback();
+        });
+    }
+
+    function loadEmpBankAccounts(empId) {
+        $.get("{{ route('bank-accounts.index') }}", { type: 'employee', id: empId }, function(res) {
+            const list = $('#emp-bank-accounts-list');
+            if (!res.success || res.data.length === 0) {
+                list.html('<p class="text-muted text-center">Belum ada rekening bank.</p>');
+                return;
+            }
+            let html = '<table class="table table-bordered table-sm"><thead><tr><th>Bank</th><th>No. Rekening</th><th>Nama</th><th>Cabang</th><th>Utama</th><th>Aksi</th></tr></thead><tbody>';
+            res.data.forEach(function(acc) {
+                const bankName = acc.bank ? (acc.bank.bank_code ? acc.bank.bank_code + ' - ' : '') + acc.bank.bank_name : '-';
+                const primary = acc.is_primary ? '<span class="badge badge-success">Utama</span>' : '';
+                html += `<tr>
+                    <td>${bankName}</td>
+                    <td>${acc.account_number}</td>
+                    <td>${acc.account_name}</td>
+                    <td>${acc.branch || '-'}</td>
+                    <td>${primary}</td>
+                    <td>
+                        <button class="btn btn-xs btn-warning btn-edit-emp-bank"
+                            data-id="${acc.id}" data-bank_id="${acc.bank_id}"
+                            data-account_number="${acc.account_number}" data-account_name="${acc.account_name}"
+                            data-branch="${acc.branch || ''}" data-notes="${acc.notes || ''}"
+                            data-is_primary="${acc.is_primary ? 1 : 0}">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button class="btn btn-xs btn-danger btn-delete-emp-bank" data-id="${acc.id}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            list.html(html);
+        });
+    }
+
+    $('#edit-emp-bank-tab-link').on('click', function() {
+        if (!empBankLoaded && currentEmpId) {
+            loadEmpBankList(function() {
+                loadEmpBankAccounts(currentEmpId);
+                empBankLoaded = true;
+            });
+        }
+    });
+
+    $('#btn-add-emp-bank').on('click', function() {
+        $('#emp_bank_account_id').val('');
+        $('#emp_ba_account_number, #emp_ba_account_name, #emp_ba_branch, #emp_ba_notes').val('');
+        $('#emp_ba_is_primary').prop('checked', false);
+        $('#emp-bank-form-title').text('Tambah Rekening');
+        loadEmpBankList(function() {
+            $('#emp_ba_bank_id').val('').trigger('change');
+            $('#emp-bank-form-wrapper').show();
+        });
+    });
+
+    $(document).on('click', '.btn-edit-emp-bank', function() {
+        const d = $(this).data();
+        $('#emp_bank_account_id').val(d.id);
+        $('#emp_ba_account_number').val(d.account_number);
+        $('#emp_ba_account_name').val(d.account_name);
+        $('#emp_ba_branch').val(d.branch);
+        $('#emp_ba_notes').val(d.notes);
+        $('#emp_ba_is_primary').prop('checked', d.is_primary == 1);
+        $('#emp-bank-form-title').text('Edit Rekening');
+        loadEmpBankList(function() {
+            $('#emp_ba_bank_id').val(d.bank_id).trigger('change');
+            $('#emp-bank-form-wrapper').show();
+        });
+    });
+
+    $('#btn-cancel-emp-bank').on('click', function() { $('#emp-bank-form-wrapper').hide(); });
+
+    $('#btn-save-emp-bank').on('click', function() {
+        const accountId = $('#emp_bank_account_id').val();
+        const payload = {
+            bank_id: $('#emp_ba_bank_id').val(),
+            account_number: $('#emp_ba_account_number').val(),
+            account_name: $('#emp_ba_account_name').val(),
+            branch: $('#emp_ba_branch').val(),
+            notes: $('#emp_ba_notes').val(),
+            is_primary: $('#emp_ba_is_primary').is(':checked') ? 1 : 0,
+            _token: '{{ csrf_token() }}'
+        };
+        if (!payload.bank_id || !payload.account_number || !payload.account_name) {
+            Swal.fire('Perhatian', 'Bank, No. Rekening, dan Nama wajib diisi.', 'warning');
+            return;
+        }
+        let url, method;
+        if (accountId) {
+            url = "{{ url('portal/bank-accounts') }}/" + accountId;
+            method = 'PUT';
+        } else {
+            url = "{{ route('bank-accounts.store') }}";
+            method = 'POST';
+            payload.type = 'employee';
+            payload.id = currentEmpId;
+        }
+        $.ajax({
+            url, method, data: payload,
+            success: function(res) {
+                if (res.success) {
+                    $('#emp-bank-form-wrapper').hide();
+                    loadEmpBankAccounts(currentEmpId);
+                    table.ajax.reload(null, false);
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                }
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-delete-emp-bank', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus rekening ini?', icon: 'warning',
+            showCancelButton: true, confirmButtonColor: '#d33',
+            confirmButtonText: 'Hapus', cancelButtonText: 'Batal'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/bank-accounts') }}/" + id,
+                    method: 'DELETE',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function() {
+                        loadEmpBankAccounts(currentEmpId);
+                        table.ajax.reload(null, false);
+                        Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1500, showConfirmButton: false });
+                    }
+                });
+            }
+        });
+    });
+    // ===================== END EMPLOYEE BANK ACCOUNT LOGIC =====================
 
     $('#edit-employee-form').on('submit', function(e) {
         e.preventDefault();

@@ -99,6 +99,17 @@ return [
 
     'key' => env('APP_KEY'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | API Access Key
+    |--------------------------------------------------------------------------
+    |
+    | This key is used to authenticate API requests. Set this in your .env file.
+    |
+    */
+
+    'api_access_key' => env('API_ACCESS_KEY'),
+
     'previous_keys' => [
         ...array_filter(
             explode(',', env('APP_PREVIOUS_KEYS', ''))

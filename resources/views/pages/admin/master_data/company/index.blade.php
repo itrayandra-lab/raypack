@@ -61,6 +61,7 @@
                             <th>NPWP</th>
                             <th>Telepon</th>
                             <th>Email</th>
+                            <th>Bank</th>
                             @canany(['edit companies', 'delete companies'])
                             <th>Action</th>
                             @endcanany
@@ -84,51 +85,62 @@
             <form id="create-company-form" action="{{ route('companies.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
+                    <ul class="nav nav-tabs" id="createCompanyTabs">
+                        <li class="active"><a href="#create-info-tab" data-toggle="tab"><i class="fa fa-building"></i> Info Perusahaan</a></li>
+                        <li><a href="#create-bank-tab" data-toggle="tab"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                    </ul>
+                    <div class="tab-content" style="padding-top:15px;">
+                        <div class="tab-pane active" id="create-info-tab">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Nama Perusahaan <span class="text-danger">*</span></label>
+                                        <input type="text" name="nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kode Perusahaan <span class="text-danger">*</span></label>
+                                        <input type="text" name="code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="form-group">
-                                <label>Nama Perusahaan <span class="text-danger">*</span></label>
-                                <input type="text" name="nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
+                                <label>Alamat <span class="text-danger">*</span></label>
+                                <textarea name="address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>NPWP</label>
+                                        <input type="text" name="npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Telepon</label>
+                                        <input type="text" name="phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email</label>
+                                        <input type="email" name="email" class="form-control" placeholder="Masukkan email">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Logo Perusahaan</label>
+                                        <input type="file" name="logo" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Kode Perusahaan <span class="text-danger">*</span></label>
-                                <input type="text" name="code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Alamat <span class="text-danger">*</span></label>
-                        <textarea name="address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>NPWP</label>
-                                <input type="text" name="npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Telepon</label>
-                                <input type="text" name="phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Email</label>
-                                <input type="email" name="email" class="form-control" placeholder="Masukkan email">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Logo Perusahaan</label>
-                                <input type="file" name="logo" class="form-control" accept="image/*">
-                                <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
-                            </div>
+                        <div class="tab-pane" id="create-bank-tab">
+                            <p class="text-muted"><small><i class="fa fa-info-circle"></i> Rekening bank dapat ditambahkan setelah perusahaan disimpan.</small></p>
                         </div>
                     </div>
                 </div>
@@ -152,69 +164,159 @@
                 <h4 class="modal-title">Edit Perusahaan</h4>
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
-            <form id="edit-company-form" method="POST" enctype="multipart/form-data">
-                @csrf
-                @method('PUT')
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Nama Perusahaan <span class="text-danger">*</span></label>
-                                <input type="text" name="nama" id="edit_nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Kode Perusahaan <span class="text-danger">*</span></label>
-                                <input type="text" name="code" id="edit_code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Alamat <span class="text-danger">*</span></label>
-                        <textarea name="address" id="edit_address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>NPWP</label>
-                                <input type="text" name="npwp" id="edit_npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Telepon</label>
-                                <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Email</label>
-                                <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Logo Perusahaan</label>
-                                <div id="current-logo" class="mb-2" style="display: none;">
-                                    <img id="logo-preview" src="" alt="Logo" class="img-thumbnail" style="max-height: 100px;">
-                                    <p class="text-muted">Logo saat ini</p>
+            {{-- Nav tabs di LUAR form agar tidak bentrok --}}
+            <div class="modal-body" style="padding-bottom:0;">
+                <ul class="nav nav-tabs" id="editCompanyTabs">
+                    <li class="active"><a href="#edit-info-tab" data-toggle="tab"><i class="fa fa-building"></i> Info Perusahaan</a></li>
+                    <li><a href="#edit-bank-tab" data-toggle="tab" id="edit-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                {{-- TAB INFO: di dalam form --}}
+                <div class="tab-pane active" id="edit-info-tab">
+                    <form id="edit-company-form" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        @method('PUT')
+                        <div class="modal-body" style="padding-top:15px;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Nama Perusahaan <span class="text-danger">*</span></label>
+                                        <input type="text" name="nama" id="edit_nama" class="form-control" placeholder="Masukkan nama perusahaan" required>
+                                    </div>
                                 </div>
-                                <input type="file" name="logo" class="form-control" accept="image/*">
-                                <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah logo.</small>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kode Perusahaan <span class="text-danger">*</span></label>
+                                        <input type="text" name="code" id="edit_code" class="form-control" placeholder="Contoh: MKY" maxlength="10" required>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Alamat <span class="text-danger">*</span></label>
+                                <textarea name="address" id="edit_address" class="form-control" rows="3" placeholder="Masukkan alamat lengkap" required></textarea>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>NPWP</label>
+                                        <input type="text" name="npwp" id="edit_npwp" class="form-control" placeholder="Masukkan nomor NPWP" maxlength="20">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Telepon</label>
+                                        <input type="text" name="phone" id="edit_phone" class="form-control" placeholder="Masukkan nomor telepon" maxlength="20">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email</label>
+                                        <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Logo Perusahaan</label>
+                                        <div id="current-logo" class="mb-2" style="display: none;">
+                                            <img id="logo-preview" src="" alt="Logo" class="img-thumbnail" style="max-height: 100px;">
+                                            <p class="text-muted">Logo saat ini</p>
+                                        </div>
+                                        <input type="file" name="logo" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah logo.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary" id="edit-submit-btn">
+                                <i class="fa fa-save"></i> Update
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- TAB BANK: di LUAR form, tidak akan trigger submit --}}
+                <div class="tab-pane" id="edit-bank-tab">
+                    <div class="modal-body" style="padding-top:15px;">
+                        <div class="row" style="margin-bottom:10px;">
+                            <div class="col-md-12">
+                                <button type="button" class="btn btn-success btn-sm" id="btn-add-bank-account">
+                                    <i class="fa fa-plus"></i> Tambah Rekening
+                                </button>
+                            </div>
+                        </div>
+                        <div id="bank-accounts-list">
+                            <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
+                        </div>
+                        <div id="bank-account-form-wrapper" style="display:none; margin-top:15px;">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <span id="bank-form-title">Tambah Rekening</span>
+                                    <button type="button" class="close" id="btn-cancel-bank"><span>&times;</span></button>
+                                </div>
+                                <div class="panel-body">
+                                    <input type="hidden" id="bank_account_id">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Bank <span class="text-danger">*</span></label>
+                                                <select id="ba_bank_id" class="form-control select2-bank" required>
+                                                    <option value="">-- Pilih Bank --</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>No. Rekening <span class="text-danger">*</span></label>
+                                                <input type="text" id="ba_account_number" class="form-control" placeholder="Nomor rekening">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Nama Pemilik Rekening <span class="text-danger">*</span></label>
+                                                <input type="text" id="ba_account_name" class="form-control" placeholder="Nama sesuai rekening">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Cabang</label>
+                                                <input type="text" id="ba_branch" class="form-control" placeholder="Cabang bank">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Catatan</label>
+                                                <input type="text" id="ba_notes" class="form-control" placeholder="Catatan tambahan">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-top:25px;">
+                                                <label>
+                                                    <input type="checkbox" id="ba_is_primary"> Jadikan Rekening Utama
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-sm" id="btn-save-bank-account">
+                                        <i class="fa fa-save"></i> Simpan Rekening
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary" id="edit-submit-btn">
-                        <i class="fa fa-save"></i> Update
-                    </button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
@@ -262,9 +364,13 @@
 @endcan
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
+@endpush
+
 @push('scripts')
-<script>
-$(document).ready(function() {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script>$(document).ready(function() {
     @can('view companies')
     const table = $('#companies-table').DataTable({
         processing: true,
@@ -277,7 +383,8 @@ $(document).ready(function() {
             { data: 'address', name: 'address' },
             { data: 'npwp', name: 'npwp' },
             { data: 'phone', name: 'phone' },
-            { data: 'email', name: 'email' }
+            { data: 'email', name: 'email' },
+            { data: 'bank_preview', name: 'bank_preview', orderable: false, searchable: false }
             @canany(['edit companies', 'delete companies'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -352,9 +459,173 @@ $(document).ready(function() {
         }
         
         $('#edit-company-form').attr('action', "{{ url('portal/companies') }}/" + data.id);
+        // Reset bank tab state
+        currentCompanyId = data.id;
+        bankAccountsLoaded = false;
+        $('#bank-account-form-wrapper').hide();
+        $('#bank-accounts-list').html('<div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
+        // Kembali ke tab info
+        $('#editCompanyTabs a[href="#edit-info-tab"]').tab('show');
         $('#editCompanyModal').modal('show');
     });
 
+    // ===================== BANK ACCOUNT LOGIC =====================
+    let currentCompanyId = null;
+    let bankAccountsLoaded = false;
+    let bankListLoaded = false;
+
+    function loadBankList(callback) {
+        if (bankListLoaded) { callback(); return; }
+        $.get("{{ route('banks.list') }}", function(res) {
+            if (res.success) {
+                bankListLoaded = true;
+                const opts = res.data.map(b => `<option value="${b.id}">${b.bank_code ? b.bank_code + ' - ' : ''}${b.bank_name}</option>`).join('');
+                $('#ba_bank_id').append(opts);
+            }
+            // Init select2 after options loaded
+            $('#ba_bank_id').select2({
+                placeholder: '-- Pilih Bank --',
+                allowClear: true,
+                dropdownParent: $('#edit-bank-tab'),
+                width: '100%'
+            });
+            callback();
+        });
+    }
+
+    function loadBankAccounts(companyId) {
+        $.get("{{ route('bank-accounts.index') }}", { type: 'company', id: companyId }, function(res) {
+            const list = $('#bank-accounts-list');
+            if (!res.success || res.data.length === 0) {
+                list.html('<p class="text-muted text-center">Belum ada rekening bank.</p>');
+                return;
+            }
+            let html = '<table class="table table-bordered table-sm"><thead><tr><th>Bank</th><th>No. Rekening</th><th>Nama</th><th>Cabang</th><th>Utama</th><th>Aksi</th></tr></thead><tbody>';
+            res.data.forEach(function(acc) {
+                const bankName = acc.bank ? (acc.bank.bank_code ? acc.bank.bank_code + ' - ' : '') + acc.bank.bank_name : '-';
+                const primary = acc.is_primary ? '<span class="badge badge-success">Utama</span>' : '';
+                html += `<tr>
+                    <td>${bankName}</td>
+                    <td>${acc.account_number}</td>
+                    <td>${acc.account_name}</td>
+                    <td>${acc.branch || '-'}</td>
+                    <td>${primary}</td>
+                    <td>
+                        <button class="btn btn-xs btn-warning btn-edit-bank"
+                            data-id="${acc.id}" data-bank_id="${acc.bank_id}"
+                            data-account_number="${acc.account_number}" data-account_name="${acc.account_name}"
+                            data-branch="${acc.branch || ''}" data-notes="${acc.notes || ''}"
+                            data-is_primary="${acc.is_primary ? 1 : 0}">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button class="btn btn-xs btn-danger btn-delete-bank" data-id="${acc.id}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            list.html(html);
+        });
+    }
+
+    $('#edit-bank-tab-link').on('click', function() {
+        if (!bankAccountsLoaded && currentCompanyId) {
+            loadBankList(function() {
+                loadBankAccounts(currentCompanyId);
+                bankAccountsLoaded = true;
+            });
+        }
+    });
+
+    $('#btn-add-bank-account').on('click', function() {
+        $('#bank_account_id').val('');
+        $('#ba_account_number, #ba_account_name, #ba_branch, #ba_notes').val('');
+        $('#ba_is_primary').prop('checked', false);
+        $('#bank-form-title').text('Tambah Rekening');
+        loadBankList(function() {
+            $('#ba_bank_id').val('').trigger('change');
+            $('#bank-account-form-wrapper').show();
+        });
+    });
+
+    $(document).on('click', '.btn-edit-bank', function() {
+        const d = $(this).data();
+        $('#bank_account_id').val(d.id);
+        $('#ba_account_number').val(d.account_number);
+        $('#ba_account_name').val(d.account_name);
+        $('#ba_branch').val(d.branch);
+        $('#ba_notes').val(d.notes);
+        $('#ba_is_primary').prop('checked', d.is_primary == 1);
+        $('#bank-form-title').text('Edit Rekening');
+        loadBankList(function() {
+            $('#ba_bank_id').val(d.bank_id).trigger('change');
+            $('#bank-account-form-wrapper').show();
+        });
+    });
+
+    $('#btn-cancel-bank').on('click', function() { $('#bank-account-form-wrapper').hide(); });
+
+    $('#btn-save-bank-account').on('click', function() {
+        const accountId = $('#bank_account_id').val();
+        const payload = {
+            bank_id: $('#ba_bank_id').val(),            account_number: $('#ba_account_number').val(),
+            account_name: $('#ba_account_name').val(),
+            branch: $('#ba_branch').val(),
+            notes: $('#ba_notes').val(),
+            is_primary: $('#ba_is_primary').is(':checked') ? 1 : 0,
+            _token: '{{ csrf_token() }}'
+        };
+        if (!payload.bank_id || !payload.account_number || !payload.account_name) {
+            Swal.fire('Perhatian', 'Bank, No. Rekening, dan Nama wajib diisi.', 'warning');
+            return;
+        }
+        let url, method;
+        if (accountId) {
+            url = "{{ url('portal/bank-accounts') }}/" + accountId;
+            method = 'PUT';
+        } else {
+            url = "{{ route('bank-accounts.store') }}";
+            method = 'POST';
+            payload.type = 'company';
+            payload.id = currentCompanyId;
+        }
+        $.ajax({
+            url, method, data: payload,
+            success: function(res) {
+                if (res.success) {
+                    $('#bank-account-form-wrapper').hide();
+                    loadBankAccounts(currentCompanyId);
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                }
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-delete-bank', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus rekening ini?', icon: 'warning',
+            showCancelButton: true, confirmButtonColor: '#d33',
+            confirmButtonText: 'Hapus', cancelButtonText: 'Batal'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/bank-accounts') }}/" + id,
+                    method: 'DELETE',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function() {
+                        loadBankAccounts(currentCompanyId);
+                        Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1500, showConfirmButton: false });
+                    }
+                });
+            }
+        });
+    });
+    // ===================== END BANK ACCOUNT LOGIC =====================
     $('#edit-company-form').on('submit', function(e) {
         e.preventDefault();
         const btn = $('#edit-submit-btn').prop('disabled', true);

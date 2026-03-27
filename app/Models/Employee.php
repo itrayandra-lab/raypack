@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Employee extends Model
 {
+    use \App\Traits\HasBankAccounts;
     protected $table = 'm_employee';
     
     protected $fillable = [
@@ -16,6 +17,7 @@ class Employee extends Model
         'company_id',
         'phone',
         'email',
+        'avatar',
         'join_date',
         'status'
     ];

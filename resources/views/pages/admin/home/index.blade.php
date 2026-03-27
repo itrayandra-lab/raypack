@@ -37,6 +37,26 @@
         padding: 2px 6px;
         border-radius: 3px;
     }
+    #clear-all-btn, #delete-all-btn {
+        transition: all 0.2s ease;
+    }
+    #clear-all-btn:hover {
+        background: #e9ecef !important;
+        color: #495057 !important;
+        border-color: #adb5bd !important;
+        transform: scale(1.05);
+    }
+    #clear-all-btn:active {
+        transform: scale(0.98);
+    }
+    #delete-all-btn:hover {
+        background: #c82333 !important;
+        border-color: #bd2130 !important;
+        transform: scale(1.05);
+    }
+    #delete-all-btn:active {
+        transform: scale(0.98);
+    }
     .quick-action-card {
         border: 1px solid #e9ecef;
         border-radius: 8px;
@@ -62,7 +82,7 @@
     <div class="col-md-3">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-bolt"></i> Quick Actions</h3>
+                <h3 class="panel-title"><i class="fa fa-bolt"></i> {{ __('dashboard.quick_actions') }}</h3>
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -73,7 +93,7 @@
                                     <div class="quick-action-icon text-primary">
                                         <i class="fa fa-flask"></i>
                                     </div>
-                                    <small>New Sample Request</small>
+                                    <small>{{ __('dashboard.new_sample_request') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -86,7 +106,7 @@
                                     <div class="quick-action-icon text-warning">
                                         <i class="fa fa-clock-o"></i>
                                     </div>
-                                    <small>Formulasi Pending</small>
+                                    <small>{{ __('dashboard.pending_formulas') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -99,7 +119,7 @@
                                     <div class="quick-action-icon text-success">
                                         <i class="fa fa-truck"></i>
                                     </div>
-                                    <small>Surat Jalan</small>
+                                    <small>{{ __('dashboard.delivery_note') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -112,59 +132,35 @@
                                     <div class="quick-action-icon text-purple" style="color: #9c27b0;">
                                         <i class="fa fa-comments"></i>
                                     </div>
-                                    <small>Feedback Sample</small>
+                                    <small>{{ __('dashboard.sample_feedback') }}</small>
                                 </div>
                             </a>
                         </div>
                     @endcan
 
-                    @can('create purchase orders internal')
+                    {{-- PEMISAHAN PO IN DAN PO OUT --}}
+                    
+                    @can('view purchase orders in')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.internal.create') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders-in.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-info">
-                                        <i class="fa fa-shopping-cart"></i>
+                                        <i class="fa fa-arrow-circle-down"></i>
                                     </div>
-                                    <small>PO Internal</small>
+                                    <small>{{ __('dashboard.po_in_list') }}</small>
                                 </div>
                             </a>
                         </div>
                     @endcan
 
-                    @can('view purchase orders internal')
+                    @can('view purchase orders out')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.internal.index') }}" style="text-decoration: none;">
+                            <a href="{{ route('purchase-orders-out.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-primary">
-                                        <i class="fa fa-list"></i>
+                                        <i class="fa fa-arrow-circle-up"></i>
                                     </div>
-                                    <small>List PO Internal</small>
-                                </div>
-                            </a>
-                        </div>
-                    @endcan
-
-                    @can('create purchase orders external')
-                        <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.external.create') }}" style="text-decoration: none;">
-                                <div class="quick-action-card">
-                                    <div class="quick-action-icon text-danger">
-                                        <i class="fa fa-shopping-bag"></i>
-                                    </div>
-                                    <small>PO External</small>
-                                </div>
-                            </a>
-                        </div>
-                    @endcan
-
-                    @can('view purchase orders external')
-                        <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders.external.index') }}" style="text-decoration: none;">
-                                <div class="quick-action-card">
-                                    <div class="quick-action-icon text-warning">
-                                        <i class="fa fa-list-alt"></i>
-                                    </div>
-                                    <small>List PO External</small>
+                                    <small>{{ __('dashboard.po_out_list') }}</small>
                                 </div>
                             </a>
                         </div>
@@ -176,47 +172,44 @@
 
     <div class="col-md-9">
         <div class="panel panel-primary">
-            <div class="panel-heading">
+            <div class="panel-heading" style="position: relative;">
                 <h3 class="panel-title">
-                    <i class="fa fa-inbox"></i> Notifications & Activities
+                    <i class="fa fa-inbox"></i> {{ __('dashboard.notifications') }}
                     @if($unreadCount > 0)
-                        <span class="badge badge-light pull-right" style="background: white; color: #4472C4;">{{ $unreadCount }} New</span>
+                        <span class="badge badge-light" style="background: white; color: #4472C4; margin-left: 10px;">{{ $unreadCount }} {{ __('dashboard.new') }}</span>
                     @endif
                 </h3>
+                @if($unreadCount > 0)
+                    <div style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%);">
+                        <button id="clear-all-btn" class="btn btn-sm" style="background: #f8f9fa; border: 1px solid #dee2e6; color: #6c757d; padding: 4px 12px; font-size: 12px; border-radius: 4px; margin-right: 5px;">
+                            <i class="fa fa-check-circle"></i> {{ __('dashboard.clear_all') }}
+                        </button>
+                        <button id="delete-all-btn" class="btn btn-sm" style="background: #dc3545; border: 1px solid #dc3545; color: white; padding: 4px 12px; font-size: 12px; border-radius: 4px;">
+                            <i class="fa fa-trash"></i> {{ __('dashboard.delete_all') }}
+                        </button>
+                    </div>
+                @endif
             </div>
             <div class="panel-body" style="padding: 0; max-height: 600px; overflow-y: auto;">
-                @forelse($notifications as $notification)
-                    <div class="inbox-item {{ $loop->index < 2 ? 'unread' : '' }}" onclick="handleNotificationClick('{{ $notification->redirect_url }}')">
-                        <div class="row">
-                            <div class="col-xs-1">
-                                <div class="inbox-avatar" style="background: {{ $notification->avatar_color }};">
-                                    {{ $notification->initials }}
-                                </div>
-                            </div>
-                            <div class="col-xs-9">
-                                <strong>{{ $notification->fromUser ? $notification->fromUser->name : 'System' }}</strong>
-                                <span class="inbox-badge {{ $notification->badge_class }} text-white">{{ ucfirst($notification->type) }}</span>
-                                <p class="m-b-0 text-muted" style="font-size: 13px;">
-                                    {{ $notification->message }}
-                                </p>
-                            </div>
-                            <div class="col-xs-2 text-right">
-                                <span class="inbox-time">{{ $notification->time_ago }}</span>
-                            </div>
+                <div id="notifications-container">
+                    @forelse($notifications as $notification)
+                        @include('pages.admin.home.partials.notification-item', ['notification' => $notification])
+                    @empty
+                        <div class="text-center" style="padding: 50px;">
+                            <i class="fa fa-inbox fa-3x text-muted"></i>
+                            <p class="text-muted m-t-20">{{ __('dashboard.no_notifications') }}</p>
                         </div>
-                    </div>
-                @empty
-                    <div class="text-center" style="padding: 50px;">
-                        <i class="fa fa-inbox fa-3x text-muted"></i>
-                        <p class="text-muted m-t-20">Tidak ada notifikasi</p>
-                    </div>
-                @endforelse
+                    @endforelse
+                </div>
 
                 @if($notifications->count() > 0)
-                    <div class="text-center" style="padding: 15px; border-top: 1px solid #e9ecef;">
-                        <a href="#" class="text-primary">
-                            <i class="fa fa-refresh"></i> Load More Activities
+                    <div id="load-more-container" class="text-center" style="padding: 15px; border-top: 1px solid #e9ecef;">
+                        <a href="javascript:void(0)" id="load-more-btn" class="text-primary" data-offset="{{ $notifications->count() }}">
+                            <i class="fa fa-refresh"></i> {{ __('dashboard.load_more') }}
                         </a>
+                        <div id="loading-spinner" style="display: none;">
+                            <i class="fa fa-spinner fa-spin"></i> {{ __('dashboard.loading') }}
+                        </div>
                     </div>
                 @endif
             </div>
@@ -232,5 +225,138 @@
             window.location.href = url;
         }
     }
+
+    $('#clear-all-btn').on('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        Swal.fire({
+            title: '{{ __("dashboard.clear_all_confirm") }}',
+            text: '{{ __("dashboard.clear_all_text") }}',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: '{{ __("dashboard.yes_clear") }}',
+            cancelButtonText: '{{ __("dashboard.cancel") }}'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("notifications.clear-all") }}',
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: '{{ __("dashboard.success") }}',
+                                text: response.message,
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: '{{ __("dashboard.error") }}',
+                            text: '{{ __("dashboard.clear_failed") }}'
+                        });
+                    }
+                });
+            }
+        });
+    });
+
+    $('#delete-all-btn').on('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        Swal.fire({
+            title: '{{ __("dashboard.delete_all_confirm") }}',
+            text: '{{ __("dashboard.delete_all_text") }}',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: '{{ __("dashboard.yes_delete") }}',
+            cancelButtonText: '{{ __("dashboard.cancel") }}'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("notifications.delete-all") }}',
+                    type: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: '{{ __("dashboard.success") }}',
+                                text: response.message,
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: '{{ __("dashboard.error") }}',
+                            text: '{{ __("dashboard.delete_failed") }}'
+                        });
+                    }
+                });
+            }
+        });
+    });
+
+    $('#load-more-btn').on('click', function(e) {
+        e.preventDefault();
+        
+        const btn = $(this);
+        const offset = btn.data('offset');
+        const spinner = $('#loading-spinner');
+        
+        btn.hide();
+        spinner.show();
+        
+        $.ajax({
+            url: '{{ route("notifications.load-more") }}',
+            type: 'GET',
+            data: {
+                offset: offset
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#notifications-container').append(response.html);
+                    
+                    if (response.hasMore) {
+                        btn.data('offset', response.nextOffset);
+                        btn.show();
+                    } else {
+                        $('#load-more-container').html('<p class="text-muted" style="margin: 0;">{{ __("dashboard.no_more") }}</p>');
+                    }
+                }
+                spinner.hide();
+            },
+            error: function(xhr) {
+                spinner.hide();
+                btn.show();
+                Swal.fire({
+                    icon: 'error',
+                    title: '{{ __("dashboard.error") }}',
+                    text: '{{ __("dashboard.load_failed") }}'
+                });
+            }
+        });
+    });
 </script>
 @endpush

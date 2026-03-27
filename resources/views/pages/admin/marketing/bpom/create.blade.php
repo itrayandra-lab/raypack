@@ -265,15 +265,24 @@ $(document).ready(function() {
         dropdownParent: $('#productModal'),
         placeholder: 'Cari formula...',
         allowClear: true,
+        minimumInputLength: 0,
         ajax: {
             url: "{{ route('marketing.bpom.search-formula') }}",
             dataType: 'json',
             delay: 250,
             data: function(params) {
-                return { q: params.term };
+                return { 
+                    q: params.term || '',
+                    page: params.page || 1
+                };
             },
             processResults: function(data) {
-                return { results: data.results };
+                return { 
+                    results: data.results,
+                    pagination: {
+                        more: data.pagination && data.pagination.more
+                    }
+                };
             }
         }
     });

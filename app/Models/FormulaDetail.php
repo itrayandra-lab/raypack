@@ -47,6 +47,12 @@ class FormulaDetail extends Model
         return $this->belongsTo(Supplier::class);
     }
 
+    public function ingredientFunction()
+    {
+        return $this->belongsTo(IngredientFunction::class, 'function_id');
+    }
+
+    // Alias untuk backward compatibility
     public function function()
     {
         return $this->belongsTo(IngredientFunction::class, 'function_id');

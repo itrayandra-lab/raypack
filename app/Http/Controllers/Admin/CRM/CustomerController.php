@@ -23,7 +23,8 @@ class CustomerController extends Controller
             $user = auth()->user();
             $query = Customer::with([
                 'salesPic.employee.company',
-                'salesPic.employee.division'
+                'salesPic.employee.division',
+                'bankAccounts.bank:id,bank_name,bank_code'
             ])->select('m_customer.*');
 
             $activeCompanyId = session('active_company_id');
@@ -127,7 +128,17 @@ class CustomerController extends Controller
                         $q->where('name', 'like', "%{$keyword}%");
                     });
                 })
-                ->rawColumns(['action'])
+                ->addColumn('bank_preview', function($row) {
+                    $accounts = $row->bankAccounts;
+                    if ($accounts->isEmpty()) return '<span class="text-muted">-</span>';
+                    $primary = $accounts->firstWhere('is_primary', true) ?? $accounts->first();
+                    $bankName = $primary->bank ? $primary->bank->bank_code . ' - ' . $primary->bank->bank_name : '-';
+                    $html = '<small><strong>' . e($bankName) . '</strong><br>' . e($primary->account_number) . '</small>';
+                    $remaining = $accounts->count() - 1;
+                    if ($remaining > 0) $html .= ' <span class="badge badge-default">+' . $remaining . '</span>';
+                    return $html;
+                })
+                ->rawColumns(['action', 'bank_preview'])
                 ->make(true);
         }
 

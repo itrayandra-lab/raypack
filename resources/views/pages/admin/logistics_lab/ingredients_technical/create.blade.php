@@ -243,7 +243,7 @@
                         <a href="{{ route('ingredients-technical.index') }}" class="btn btn-default btn-lg">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
-                        <button type="submit" class="btn btn-primary btn-lg">
+                        <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
                             <i class="fa fa-save"></i> Simpan Data
                         </button>
                     </div>
@@ -411,7 +411,6 @@ $(document).ready(function() {
         var selectedText = $(this).find('option:selected').text().trim();
         
         if (masterId) {
-            // Auto-fill ingredient name with master name (editable)
             $('input[name="ingredient_name"]').val(selectedText);
             
             $.ajax({
@@ -421,7 +420,6 @@ $(document).ready(function() {
                     $('#cas_number').val(data.cas_number || '');
                     $('#dosage_form').val(data.dosage_form || '');
                     
-                    // Add visual feedback
                     $('.auto-field').addClass('field-updated');
                     $('input[name="ingredient_name"]').addClass('field-updated');
                     setTimeout(function() {
@@ -438,6 +436,58 @@ $(document).ready(function() {
             $('#cas_number').val('');
             $('#dosage_form').val('');
         }
+    });
+
+    // AJAX submit with loading button
+    $('form[action="{{ route('ingredients-technical.store') }}"]').on('submit', function(e) {
+        e.preventDefault();
+
+        const btn = $('#submit-btn');
+        const originalHtml = btn.html();
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        const formData = new FormData(this);
+
+        $.ajax({
+            url: this.action,
+            method: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            success: function(res) {
+                if (res.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: res.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.href = res.redirect;
+                    });
+                }
+            },
+            error: function(xhr) {
+                btn.prop('disabled', false).html(originalHtml);
+
+                if (xhr.status === 422 && xhr.responseJSON?.errors) {
+                    const errors = xhr.responseJSON.errors;
+                    let html = '<ul style="text-align:left;">';
+                    Object.values(errors).forEach(function(msgs) {
+                        msgs.forEach(function(msg) { html += '<li>' + msg + '</li>'; });
+                    });
+                    html += '</ul>';
+                    Swal.fire({ icon: 'error', title: 'Validasi Gagal', html: html });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: xhr.responseJSON?.message || 'Terjadi kesalahan, silakan coba lagi.'
+                    });
+                }
+            }
+        });
     });
 });
 </script>

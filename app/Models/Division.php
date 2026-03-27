@@ -12,4 +12,9 @@ class Division extends Model
         'division_name',
         'code_div'
     ];
+
+    public function employees()
+    {
+        return $this->hasMany(Employee::class);
+    }
 }

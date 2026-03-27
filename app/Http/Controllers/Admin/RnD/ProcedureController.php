@@ -16,7 +16,6 @@ class ProcedureController extends Controller
         abort_unless(auth()->user()->can('view procedures'), 403);
         
         if ($request->ajax()) {
-            // Get formulas that have procedures, grouped by formula
             $formulas = Formula::with(['procedures' => function($query) {
                 $query->orderBy('step_no');
             }, 'customer', 'sampleRequest'])
@@ -102,7 +101,6 @@ class ProcedureController extends Controller
         try {
             $formula = Formula::findOrFail($request->formula_id);
             
-            // Get current max step number for this formula
             $currentMaxStep = FormulaProcedure::where('formula_id', $request->formula_id)->max('step_no') ?? 0;
             
             foreach ($request->procedures as $index => $procedureData) {

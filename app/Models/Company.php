@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 
 class Company extends Model
 {
+    use \App\Traits\HasBankAccounts;
     protected $table = 'm_company';
     
     protected $fillable = [

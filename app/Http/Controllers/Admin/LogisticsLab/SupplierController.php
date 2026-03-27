@@ -13,13 +13,21 @@ class SupplierController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $suppliers = Supplier::with('type')->get();
+            $suppliers = Supplier::with(['type', 'bankAccounts.bank:id,bank_name,bank_code'])->get();
 
             return DataTables::of($suppliers)
                 ->addIndexColumn()
-                ->addColumn('full_name', function ($row) {
-                return $row->getFullNameAttribute();
-            })
+                ->addColumn('full_name', fn($row) => $row->getFullNameAttribute())
+                ->addColumn('bank_preview', function($row) {
+                    $accounts = $row->bankAccounts;
+                    if ($accounts->isEmpty()) return '<span class="text-muted">-</span>';
+                    $primary = $accounts->firstWhere('is_primary', true) ?? $accounts->first();
+                    $bankName = $primary->bank ? $primary->bank->bank_code . ' - ' . $primary->bank->bank_name : '-';
+                    $html = '<small><strong>' . e($bankName) . '</strong><br>' . e($primary->account_number) . '</small>';
+                    $remaining = $accounts->count() - 1;
+                    if ($remaining > 0) $html .= ' <span class="badge badge-default">+' . $remaining . '</span>';
+                    return $html;
+                })
                 ->addColumn('action', function ($row) {
                 $actions = '<div class="btn-group">';
 
@@ -66,7 +74,7 @@ class SupplierController extends Controller
                 $badge = $row->status == 'Active' ? 'success' : 'danger';
                 return '<span class="badge badge-' . $badge . '">' . $row->status . '</span>';
             })
-                ->rawColumns(['action', 'status'])
+                ->rawColumns(['action', 'status', 'bank_preview'])
                 ->make(true);
         }
 

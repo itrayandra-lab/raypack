@@ -85,9 +85,15 @@
                     </div>
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label>Formulator</label>
-                            <input type="text" class="form-control" value="{{ $formula->formulator->name ?? '-' }}" readonly>
-                            <input type="hidden" name="formulator_id" value="{{ $formula->formulator_id }}">
+                            <label>Formulator <span class="text-danger">*</span></label>
+                            <select name="formulator_id" class="form-control select2 auto-save" data-field="formulator_id" required>
+                                <option value="">Pilih Formulator</option>
+                                @foreach($rndEmployees as $employee)
+                                    <option value="{{ $employee->id }}" {{ $formula->formulator_id == $employee->id ? 'selected' : '' }}>
+                                        {{ $employee->name }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
                 </div>            

@@ -13,7 +13,7 @@
             <div class="panel-body">
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>
-                    <strong>Informasi:</strong> Halaman ini menampilkan Purchase Order kategori Finish Good yang sedang dalam proses. Klik tombol Update Status untuk mengubah status notifikasi.
+                    <strong>Informasi:</strong> Halaman ini menampilkan Purchase Order kategori Finish Good yang sedang dalam proses. Klik tombol Detail untuk melihat dan mengubah status verifikasi.
                 </div>
 
                 <div class="row mb-4">
@@ -74,7 +74,7 @@
                         <thead>
                             <tr>
                                 <th width="3%">No</th>
-                                <th width="20%">Info PO</th>
+                                <th width="20%">Info SO</th>
                                 <th width="30%">Formula & Produk</th>
                                 <th width="12%">Status</th>
                                 <th width="20%">Keterangan</th>
@@ -233,18 +233,18 @@ $(document).ready(function() {
         drawCallback: function(settings) {
             var api = this.api();
             var rows = api.rows({page:'current'}).nodes();
-            var poGroups = {};
+            var soGroups = {};
             
             $(rows).each(function(i) {
-                var poId = $(this).find('.po-id').data('po-id');
-                if (!poGroups[poId]) {
-                    poGroups[poId] = [];
+                var soId = $(this).find('.so-id').data('so-id');
+                if (!soGroups[soId]) {
+                    soGroups[soId] = [];
                 }
-                poGroups[poId].push(i);
+                soGroups[soId].push(i);
             });
             
-            Object.keys(poGroups).forEach(function(poId) {
-                var indices = poGroups[poId];
+            Object.keys(soGroups).forEach(function(soId) {
+                var indices = soGroups[soId];
                 if (indices.length > 1) {
                     var firstRow = $(rows).eq(indices[0]);
                     firstRow.find('td:eq(1)').attr('rowspan', indices.length).css({

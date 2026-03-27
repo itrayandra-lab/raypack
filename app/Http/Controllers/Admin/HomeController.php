@@ -10,7 +10,7 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $page = 'Dashboard';
+        $page = __('dashboard.title');
         $user = Auth::user();
         
         $divisionId = $user->employee ? $user->employee->division_id : null;
@@ -24,5 +24,62 @@ class HomeController extends Controller
         $unreadCount = $notifications->count();
         
         return view('pages.admin.home.index', compact('page', 'notifications', 'unreadCount'));
+    }
+
+    public function clearAllNotifications()
+    {
+        $userId = Auth::id();
+        $count = Notification::markAllAsReadForUser($userId);
+        
+        return response()->json([
+            'success' => true,
+            'message' => "{$count} notifikasi telah ditandai sebagai sudah dibaca",
+            'count' => $count
+        ]);
+    }
+
+    public function deleteAllNotifications()
+    {
+        $user = Auth::user();
+        $divisionId = $user->employee ? $user->employee->division_id : null;
+        
+        $count = Notification::forUser($user->id, $divisionId)->delete();
+        
+        return response()->json([
+            'success' => true,
+            'message' => "{$count} notifikasi telah dihapus secara permanen",
+            'count' => $count
+        ]);
+    }
+
+    public function loadMoreNotifications()
+    {
+        $user = Auth::user();
+        $divisionId = $user->employee ? $user->employee->division_id : null;
+        
+        $offset = request('offset', 0);
+        $limit = 10;
+        
+        $notifications = Notification::with(['fromUser', 'toUser', 'toDivision'])
+            ->forUser($user->id, $divisionId)
+            ->recent()
+            ->skip($offset)
+            ->take($limit)
+            ->get();
+        
+        $totalCount = Notification::forUser($user->id, $divisionId)->count();
+        $hasMore = ($offset + $limit) < $totalCount;
+        
+        $html = '';
+        foreach ($notifications as $notification) {
+            $html .= view('pages.admin.home.partials.notification-item', compact('notification'))->render();
+        }
+        
+        return response()->json([
+            'success' => true,
+            'html' => $html,
+            'hasMore' => $hasMore,
+            'nextOffset' => $offset + $limit
+        ]);
     }
 }
