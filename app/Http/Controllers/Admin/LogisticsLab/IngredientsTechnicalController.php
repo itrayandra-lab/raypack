@@ -134,6 +134,14 @@ class IngredientsTechnicalController extends Controller
 
         IngredientsTechnical::create($data);
 
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Bahan teknis berhasil ditambahkan',
+                'redirect' => route('ingredients-technical.index')
+            ]);
+        }
+
         return redirect()->route('ingredients-technical.index')
             ->with('success', 'Bahan teknis berhasil ditambahkan');
     }
@@ -205,6 +213,14 @@ class IngredientsTechnicalController extends Controller
         }
 
         $ingredientsTechnical->update($data);
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Bahan teknis berhasil diperbarui',
+                'redirect' => route('ingredients-technical.index')
+            ]);
+        }
 
         return redirect()->route('ingredients-technical.index')
             ->with('success', 'Bahan teknis berhasil diperbarui');

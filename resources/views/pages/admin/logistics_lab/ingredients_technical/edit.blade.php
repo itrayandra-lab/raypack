@@ -249,7 +249,7 @@
                         <a href="{{ route('ingredients-technical.index') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" id="submit-btn">
                             <i class="fa fa-save"></i> Update
                         </button>
                     </div>
@@ -324,6 +324,59 @@ $(document).ready(function() {
             $('#cas_number').val('');
             $('#dosage_form').val('');
         }
+    });
+
+    // AJAX submit with loading button
+    $('form').on('submit', function(e) {
+        e.preventDefault();
+
+        const btn = $('#submit-btn');
+        const originalHtml = btn.html();
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        const formData = new FormData(this);
+        formData.append('_method', 'PUT');
+
+        $.ajax({
+            url: this.action,
+            method: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            success: function(res) {
+                if (res.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: res.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.href = res.redirect;
+                    });
+                }
+            },
+            error: function(xhr) {
+                btn.prop('disabled', false).html(originalHtml);
+
+                if (xhr.status === 422 && xhr.responseJSON?.errors) {
+                    const errors = xhr.responseJSON.errors;
+                    let html = '<ul style="text-align:left;">';
+                    Object.values(errors).forEach(function(msgs) {
+                        msgs.forEach(function(msg) { html += '<li>' + msg + '</li>'; });
+                    });
+                    html += '</ul>';
+                    Swal.fire({ icon: 'error', title: 'Validasi Gagal', html: html });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: xhr.responseJSON?.message || 'Terjadi kesalahan, silakan coba lagi.'
+                    });
+                }
+            }
+        });
     });
 });
 </script>
