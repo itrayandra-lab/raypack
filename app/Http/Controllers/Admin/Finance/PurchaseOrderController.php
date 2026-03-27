@@ -139,6 +139,10 @@ class PurchaseOrderController extends Controller
                         $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
                     }
 
+                    if ($this->type == 'in' && $user->can('view purchase orders in') && $isConfirmed) {
+                        $actions .= '<li><a href="#" class="btn-generate-invoice" data-id="' . $row->id . '" data-number="' . ($row->po_number ?? $row->so_number) . '"><i class="fa fa-file-presentation"></i> Generate Invoice</a></li>';
+                    }
+
                     if (!$isConfirmed && $user->can($deletePerm) && !$hasPendingRequest) {
                         $actions .= '<li class="divider"></li>';
                         $actions .= '<li><a href="#" onclick="deleteData(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
@@ -189,11 +193,26 @@ class PurchaseOrderController extends Controller
             'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
         ];
 
+        $bankAccounts = [];
+        $taxes = [];
+        $defaultTaxId = null;
+        if ($this->type == 'in') {
+            $bankAccounts = \App\Models\BankAccount::with('bank')->get();
+            $taxes = \App\Models\MasterData\Attribute::whereHas('group', fn($q) => $q->where('code', 'TAX'))->get();
+            if ($taxes->isEmpty()) {
+                $taxes = \App\Models\MasterData\Attribute::where('name', 'like', '%PPN%')->get();
+            }
+            $defaultTaxId = $taxes->filter(fn($t) => str_contains(strtoupper($t->name), 'PPN'))->first()?->id;
+        }
+
         return view($this->viewPath . '.index', [
             'page' => 'Purchase Order ' . ucfirst($this->type),
             'counts' => $counts,
             'type' => $this->type,
-            'routePrefix' => $this->routePrefix
+            'routePrefix' => $this->routePrefix,
+            'bankAccounts' => $bankAccounts,
+            'taxes' => $taxes,
+            'defaultTaxId' => $defaultTaxId
         ]);
     }
 
@@ -460,6 +479,10 @@ class PurchaseOrderController extends Controller
         $purchaseOrder->load(['category' => function($query) {
             $query->select('id', 'name', 'code');
         }]);
+
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json($purchaseOrder);
+        }
         
         $page = 'Purchase Order';
         $type = $this->type;

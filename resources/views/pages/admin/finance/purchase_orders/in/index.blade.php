@@ -168,6 +168,8 @@
     </div>
 </div>
 
+
+
 @endsection
 
 
@@ -340,6 +342,13 @@ $(document).ready(function() {
                 btn.prop('disabled', false).text('Submit Request');
             }
         });
+    });
+
+    // Generate Invoice: redirect ke halaman create invoice
+    $(document).on('click', '.btn-generate-invoice', function() {
+        var id = $(this).data('id');
+        var createUrl = "{{ route('invoices.create') }}" + '?po_id=' + id;
+        window.location.href = createUrl;
     });
 });
 

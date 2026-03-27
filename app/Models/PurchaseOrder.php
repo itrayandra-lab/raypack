@@ -102,4 +102,9 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(PurchaseOrderItem::class, 'purchase_orders_id');
     }
+
+    public function invoices()
+    {
+        return $this->hasMany(Invoice::class, 'po_id');
+    }
 }

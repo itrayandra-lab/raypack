@@ -1,0 +1,307 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\PurchaseOrder;
+use App\Models\PaymentLog;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+class InvoiceService
+{
+    /**
+     * Generate Invoice Number
+     * Proforma: PI/{No}/{Supplier}/P/{Month}/{Year}
+     * Final:    INV/{No}/{Supplier}/P/{Month}/{Year}
+     */
+    public function generateNumber($type, $supplierCode)
+    {
+        $prefix = $type === 'PROFORMA' ? 'PI' : 'INV';
+        $month = Carbon::now()->format('m');
+        $year = Carbon::now()->format('Y');
+        $romanMonth = $this->getRomanNumeral((int)$month);
+
+        $lastInvoice = Invoice::whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->where('type', $type)
+            ->orderBy('id', 'desc')
+            ->first();
+
+        $nextNo = 1;
+        if ($lastInvoice) {
+            $parts = explode('/', $lastInvoice->invoice_no);
+            if (isset($parts[1])) {
+                $nextNo = (int)$parts[1] + 1;
+            }
+        }
+
+        $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
+        return "{$prefix}/{$formattedNo}/{$supplierCode}/P/{$romanMonth}/{$year}";
+    }
+
+    private function getRomanNumeral($month)
+    {
+        $map = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+                7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+        return $map[$month] ?? 'I';
+    }
+
+    /**
+     * Create Proforma Invoice (DP request) from PO
+     *
+     * Proforma = Faktur sementara untuk tagih DP (uang muka)
+     * User pilih persentase DP (misal 50%) atau nominal tertentu
+     * grand_total = dp_amount + PPN atas dp_amount (jika PPN)
+     */
+    public function createProformaFromPO(PurchaseOrder $po, array $data)
+    {
+        return DB::transaction(function () use ($po, $data) {
+            $invoiceNo = $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP');
+
+            // Calculate item subtotals first (full PO value)
+            $fullSubtotal = 0;
+            foreach ($data['items'] as $itemData) {
+                $qty = (float)($itemData['qty'] ?? 0);
+                $price = (float)($itemData['price'] ?? 0);
+                $fullSubtotal += $qty * $price;
+            }
+
+            // DP calculation
+            $dpPercentage = (float)($data['dp_percentage'] ?? 0);
+            $dpAmount = (float)($data['dp_amount'] ?? 0);
+
+            if ($dpPercentage > 0) {
+                $dpAmount = $fullSubtotal * ($dpPercentage / 100);
+            }
+
+            // If no DP specified, default to full amount
+            if ($dpAmount <= 0) {
+                $dpAmount = $fullSubtotal;
+                $dpPercentage = 100;
+            }
+
+            // Tax on DP amount
+            $taxRateValue = (float)($data['tax_rate_value'] ?? 0);
+            $isPpn = $data['is_ppn'] ?? false;
+            $taxOnDp = $isPpn ? ($dpAmount * $taxRateValue / 100) : 0;
+            $grandTotal = $dpAmount + $taxOnDp;
+
+            $invoice = Invoice::create([
+                'po_id'            => $po->id,
+                'bank_account_id'  => $data['bank_account_id'] ?? null,
+                'company_id'       => $data['company_id'] ?? null,
+                'tax_attribute_id' => $data['tax_attribute_id'] ?? null,
+                'invoice_no'       => $invoiceNo,
+                'type'             => 'PROFORMA',
+                'dp_percentage'    => $dpPercentage,
+                'dp_amount'        => $dpAmount,
+                'due_date'         => $data['due_date'] ?? null,
+                'notes'            => $data['notes'] ?? null,
+                'is_ppn'           => $isPpn,
+                'tax_rate_value'   => $taxRateValue,
+                'grand_total'      => $grandTotal,
+                'total_paid'       => 0,
+                'unpaid_balance'   => $grandTotal,
+            ]);
+
+            // Store items (full PO items for reference)
+            foreach ($data['items'] as $itemData) {
+                $qty = (float)($itemData['qty'] ?? 0);
+                $price = (float)($itemData['price'] ?? 0);
+                $subtotal = $qty * $price;
+
+                InvoiceItem::create([
+                    'invoice_id'  => $invoice->id,
+                    'description' => $itemData['description'] ?? '',
+                    'netto'       => $itemData['netto'] ?? 0,
+                    'qty'         => $qty,
+                    'price'       => $price,
+                    'subtotal'    => $subtotal,
+                ]);
+            }
+
+            return $invoice;
+        });
+    }
+
+    /**
+     * Create Final Invoice from PO
+     *
+     * Final = Faktur resmi/pelunasan
+     * Grand total = subtotal items + PPN - total DP sudah masuk (dari Proforma yang terverifikasi)
+     */
+    public function createFinalFromPO(PurchaseOrder $po, array $data)
+    {
+        return DB::transaction(function () use ($po, $data) {
+            $invoiceNo = $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+
+            // Calculate items subtotal
+            $subtotal = 0;
+            foreach ($data['items'] as $itemData) {
+                $qty = (float)($itemData['qty'] ?? 0);
+                $price = (float)($itemData['price'] ?? 0);
+                $subtotal += $qty * $price;
+            }
+
+            $taxRateValue = (float)($data['tax_rate_value'] ?? 0);
+            $isPpn = $data['is_ppn'] ?? false;
+            $taxAmount = $isPpn ? ($subtotal * $taxRateValue / 100) : 0;
+            $grandTotal = $subtotal + $taxAmount;
+
+            // Sum all verified payments from Proforma invoices for this PO
+            $totalDpPaid = $this->getTotalDpPaidForPO($po->id);
+
+            $unpaidBalance = max(0, $grandTotal - $totalDpPaid);
+
+            $invoice = Invoice::create([
+                'po_id'            => $po->id,
+                'bank_account_id'  => $data['bank_account_id'] ?? null,
+                'company_id'       => $data['company_id'] ?? null,
+                'tax_attribute_id' => $data['tax_attribute_id'] ?? null,
+                'invoice_no'       => $invoiceNo,
+                'type'             => 'FINAL',
+                'dp_percentage'    => 0,
+                'dp_amount'        => 0,
+                'due_date'         => $data['due_date'] ?? null,
+                'notes'            => $data['notes'] ?? null,
+                'is_ppn'           => $isPpn,
+                'tax_rate_value'   => $taxRateValue,
+                'grand_total'      => $grandTotal,
+                'total_paid'       => $totalDpPaid,
+                'unpaid_balance'   => $unpaidBalance,
+            ]);
+
+            foreach ($data['items'] as $itemData) {
+                $qty = (float)($itemData['qty'] ?? 0);
+                $price = (float)($itemData['price'] ?? 0);
+                $subtotal = $qty * $price;
+
+                InvoiceItem::create([
+                    'invoice_id'  => $invoice->id,
+                    'description' => $itemData['description'] ?? '',
+                    'netto'       => $itemData['netto'] ?? 0,
+                    'qty'         => $qty,
+                    'price'       => $price,
+                    'subtotal'    => $subtotal,
+                ]);
+            }
+
+            return $invoice;
+        });
+    }
+
+    /**
+     * Convert existing Proforma to Final Invoice
+     */
+    public function convertProformaToFinal(Invoice $proforma, array $data)
+    {
+        if ($proforma->type !== 'PROFORMA') {
+            throw new \Exception("Hanya Proforma Invoice yang bisa dikonversi.");
+        }
+
+        return DB::transaction(function () use ($proforma, $data) {
+            $po = $proforma->po;
+            $invoiceNo = $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+
+            $grandTotal = 0;
+            $itemsSource = (isset($data['items']) && !empty($data['items']))
+                ? $data['items']
+                : $proforma->items->toArray();
+
+            $finalInvoice = Invoice::create([
+                'po_id'            => $proforma->po_id,
+                'bank_account_id'  => $proforma->bank_account_id,
+                'company_id'       => $proforma->company_id,
+                'tax_attribute_id' => $proforma->tax_attribute_id,
+                'invoice_no'       => $invoiceNo,
+                'type'             => 'FINAL',
+                'dp_percentage'    => 0,
+                'dp_amount'        => 0,
+                'due_date'         => $data['due_date'] ?? null,
+                'notes'            => $data['notes'] ?? null,
+                'is_ppn'           => $proforma->is_ppn,
+                'tax_rate_value'   => $proforma->tax_rate_value,
+            ]);
+
+            foreach ($itemsSource as $item) {
+                $qty = (float)($item['qty'] ?? 0);
+                $price = (float)($item['price'] ?? 0);
+                $subtotal = $qty * $price;
+
+                InvoiceItem::create([
+                    'invoice_id'  => $finalInvoice->id,
+                    'description' => $item['description'],
+                    'netto'       => $item['netto'] ?? 0,
+                    'qty'         => $qty,
+                    'price'       => $price,
+                    'subtotal'    => $subtotal,
+                ]);
+                $grandTotal += $subtotal;
+            }
+
+            if ($finalInvoice->is_ppn) {
+                $taxAmount = ($grandTotal * $finalInvoice->tax_rate_value) / 100;
+                $grandTotal += $taxAmount;
+            }
+
+            // Total DP already paid from all Proforma invoices of this PO
+            $totalDpPaid = $this->getTotalDpPaidForPO($proforma->po_id);
+
+            $finalInvoice->update([
+                'grand_total'    => $grandTotal,
+                'total_paid'     => $totalDpPaid,
+                'unpaid_balance' => max(0, $grandTotal - $totalDpPaid),
+            ]);
+
+            return $finalInvoice;
+        });
+    }
+
+    /**
+     * Get total verified DP payments from all Proforma invoices for a given PO
+     */
+    public function getTotalDpPaidForPO($poId)
+    {
+        $proformaIds = Invoice::where('po_id', $poId)
+            ->where('type', 'PROFORMA')
+            ->pluck('id');
+
+        if ($proformaIds->isEmpty()) {
+            return 0;
+        }
+
+        return PaymentLog::whereIn('invoice_id', $proformaIds)
+            ->whereNotNull('verified_at')
+            ->sum('amount_paid');
+    }
+
+    /**
+     * Recalculate payment totals for an invoice
+     */
+    public function recalculatePayments(Invoice $invoice)
+    {
+        if ($invoice->type === 'FINAL') {
+            // For Final invoices, include DP from Proforma + direct payments
+            $directPaid = PaymentLog::where('invoice_id', $invoice->id)
+                ->whereNotNull('verified_at')
+                ->sum('amount_paid');
+
+            $dpPaid = $this->getTotalDpPaidForPO($invoice->po_id);
+            $totalPaid = $dpPaid + $directPaid;
+        } else {
+            // For Proforma, only count its own payments
+            $totalPaid = PaymentLog::where('invoice_id', $invoice->id)
+                ->whereNotNull('verified_at')
+                ->sum('amount_paid');
+        }
+
+        $invoice->update([
+            'total_paid'     => $totalPaid,
+            'unpaid_balance' => max(0, $invoice->grand_total - $totalPaid),
+        ]);
+
+        return $invoice;
+    }
+}

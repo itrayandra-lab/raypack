@@ -11,18 +11,28 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
-            $table->dropUnique('ingredient_supplier_inci_unique');
-        });
+        // Check if supplier_id still exists before trying to drop it
+        if (Schema::hasColumn('m_ingredient_inci_map', 'supplier_id')) {
+            Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+                // Drop the foreign key first
+                $table->dropForeign(['supplier_id']);
+                $table->dropColumn('supplier_id');
+            });
+        }
+
+        // Check if new index already exists before adding
+        if (!Schema::hasIndex('m_ingredient_inci_map', 'ingredient_inci_unique')) {
+            Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+                $table->unique(['ingredient_master_id', 'inci_name'], 'ingredient_inci_unique');
+            });
+        }
         
-        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
-            $table->dropForeign(['supplier_id']);
-            $table->dropColumn('supplier_id');
-        });
-        
-        Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
-            $table->unique(['ingredient_master_id', 'inci_name'], 'ingredient_inci_unique');
-        });
+        // Remove old index if it still exists
+        if (Schema::hasIndex('m_ingredient_inci_map', 'ingredient_supplier_inci_unique')) {
+            Schema::table('m_ingredient_inci_map', function (Blueprint $table) {
+                $table->dropUnique('ingredient_supplier_inci_unique');
+            });
+        }
     }
 
     /**

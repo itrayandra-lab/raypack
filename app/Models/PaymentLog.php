@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PaymentLog extends Model
+{
+    use HasFactory;
+
+    protected $table = 't_payment_logs';
+
+    protected $fillable = [
+        'invoice_id',
+        'amount_paid',
+        'evidence_file',
+        'verified_at',
+    ];
+
+    protected $casts = [
+        'amount_paid' => 'decimal:2',
+        'verified_at' => 'datetime',
+    ];
+
+    public function invoice()
+    {
+        return $this->belongsTo(Invoice::class, 'invoice_id');
+    }
+}

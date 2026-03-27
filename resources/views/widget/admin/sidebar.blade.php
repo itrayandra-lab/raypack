@@ -394,6 +394,14 @@
                             </li>
                             @endcan
 
+                            @can('view purchase orders in')
+                            <li>
+                                <a class="{{ isActive($page, 'Daftar Invoice') }}" href="{{ route('invoices.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Invoice
+                                </a>
+                            </li>
+                            @endcan
+
                             @can('view converters')
                             <li>
                                 <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
