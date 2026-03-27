@@ -11,8 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Rename table from access_company to t_access_company
-        Schema::rename('access_company', 't_access_company');
+        // Rename table from access_company to t_access_company if source exists and target does not
+        if (Schema::hasTable('access_company') && !Schema::hasTable('t_access_company')) {
+            Schema::rename('access_company', 't_access_company');
+        }
     }
 
     /**
