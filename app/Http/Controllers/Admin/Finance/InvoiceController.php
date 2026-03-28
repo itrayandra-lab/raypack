@@ -108,6 +108,7 @@ class InvoiceController extends Controller
                     }
 
                     $actions .= '<li><a href="' . route('invoices.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                    $actions .= '<li><a href="' . route('invoices.export-pdf', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
                     $actions .= '<li class="divider"></li>';
                     $actions .= '<li><a href="#" class="btn-delete" data-id="' . $row->id . '" data-no="' . $row->invoice_no . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     $actions .= '</ul></div>';
@@ -204,6 +205,314 @@ class InvoiceController extends Controller
         $invoice->delete();
         return response()->json(['success' => true, 'message' => 'Invoice ' . $invoice->invoice_no . ' berhasil dihapus.']);
     }
+
+    public function exportPdf($id)
+        {
+            $invoice = Invoice::with([
+                'items',
+                'po.supplier',
+                'bankAccount.bank',
+                'taxAttribute',
+                'company',
+            ])->findOrFail($id);
+
+            $supplier = $invoice->po->supplier ?? null;
+            $bank     = $invoice->bankAccount  ?? null;
+            $company  = $invoice->company      ?? null;
+
+            // Warna biru tema
+            $blue  = [0,  84, 166];
+            $lblue = [173, 214, 240];
+            $white = [255, 255, 255];
+
+            $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
+
+            \Fpdf::AddPage('P', 'A4');
+            \Fpdf::SetMargins($lm, $lm, $rm);
+            \Fpdf::SetAutoPageBreak(true, 15);
+            \Fpdf::AliasNbPages();
+
+            // ── HEADER BIRU ──────────────────────────────────────────────────────
+            \Fpdf::SetFillColor(...$blue);
+            \Fpdf::Rect($lm, 10, $printW, 38, 'F');
+
+            // Logo kiri
+            $logoPath = public_path('assets/logo.png');
+            if (file_exists($logoPath)) {
+                \Fpdf::Image($logoPath, $lm + 2, 12, 28);
+            }
+
+            // Judul kanan
+            $typeLabel = $invoice->type === 'PROFORMA' ? 'PROFORMA' : 'INVOICE';
+            \Fpdf::SetTextColor(...$white);
+            \Fpdf::SetFont('Arial', 'B', 20);
+            \Fpdf::SetXY($lm + 90, 13);
+            \Fpdf::Cell($printW - 90, 10, $typeLabel, 0, 1, 'R');
+            if ($invoice->type === 'PROFORMA') {
+                \Fpdf::SetFont('Arial', 'B', 20);
+                \Fpdf::SetX($lm + 90);
+                \Fpdf::Cell($printW - 90, 10, 'INVOICE', 0, 1, 'R');
+            }
+
+            // ── CONTACT DETAILS (bawah header biru) ──────────────────────────────
+            \Fpdf::SetFillColor(...$blue);
+            \Fpdf::Rect($lm, 48, $printW / 2 - 5, 22, 'F');
+
+            \Fpdf::SetTextColor(...$white);
+            \Fpdf::SetFont('Arial', 'B', 7);
+            \Fpdf::SetXY($lm + 2, 49);
+            \Fpdf::Cell(60, 4, 'CONTACT DETAILS', 0, 1, 'L');
+
+            $compPhone = $company->phone ?? '0822-8959-4567';
+            $compEmail = $company->email ?? 'finance@lunaray.id';
+            \Fpdf::SetFont('Arial', '', 7);
+            \Fpdf::SetX($lm + 2);
+            \Fpdf::Cell(15, 4, 'Telepon', 0, 0, 'L');
+            \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
+            \Fpdf::Cell(60, 4, $compPhone, 0, 1, 'L');
+            \Fpdf::SetX($lm + 2);
+            \Fpdf::Cell(15, 4, 'Email', 0, 0, 'L');
+            \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
+            \Fpdf::Cell(60, 4, $compEmail, 0, 1, 'L');
+
+            // ── INFO INVOICE (kanan, sejajar contact details) ─────────────────────
+            $rightX  = $lm + $printW / 2 + 5;
+            $infoY   = 49;
+            $lbW     = 28; $valW = $printW / 2 - $lbW - 8;
+
+            \Fpdf::SetTextColor(0, 0, 0);
+            $infoRows = [
+                ['No.',           $invoice->invoice_no],
+                ['Tgl. Invoice',  $invoice->created_at->format('d M Y')],
+                ['Jatuh Tempo',   $invoice->due_date ? $invoice->due_date->format('d M Y') : '-'],
+                ['Tgl. PO',       $invoice->po && $invoice->po->po_date ? \Carbon\Carbon::parse($invoice->po->po_date)->format('d M Y') : '-'],
+                ['No. PO',        $invoice->po->po_number ?? '-'],
+            ];
+            foreach ($infoRows as $r) {
+                \Fpdf::SetFont('Arial', 'B', 7);
+                \Fpdf::SetXY($rightX, $infoY);
+                \Fpdf::Cell($lbW, 4, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,   4, ':', 0, 0, 'C');
+                \Fpdf::SetFont('Arial', 'B', 7);
+                \Fpdf::Cell($valW, 4, $r[1], 0, 0, 'R');
+                $infoY += 4;
+            }
+
+            \Fpdf::SetY(73);
+
+            // ── KEPADA + TOTAL AMOUNT ─────────────────────────────────────────────
+            $halfW = $printW / 2 - 3;
+
+            // Kotak "Kepada" kiri
+            \Fpdf::SetFillColor(...$lblue);
+            \Fpdf::SetDrawColor(...$lblue);
+            \Fpdf::Rect($lm, 73, $halfW, 30, 'F');
+
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetFont('Arial', '', 8);
+            $toY = 74;
+            $toRows = [
+                ['Kepada',  $supplier ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name) : '-'],
+                ['Telepon', $supplier->phone   ?? '-'],
+                ['Alamat',  $supplier->address ?? '-'],
+            ];
+            foreach ($toRows as $r) {
+                \Fpdf::SetXY($lm + 2, $toY);
+                \Fpdf::SetFont('Arial', 'B', 8);
+                \Fpdf::Cell(18, 4, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
+                \Fpdf::SetFont('Arial', '', 8);
+                if ($r[0] === 'Alamat') {
+                    \Fpdf::SetXY($lm + 23, $toY);
+                    \Fpdf::MultiCell($halfW - 25, 4, $r[1], 0, 'L');
+                    $toY = \Fpdf::GetY();
+                } else {
+                    \Fpdf::Cell($halfW - 23, 4, $r[1], 0, 1, 'L');
+                    $toY += 4;
+                }
+            }
+
+            // Kotak "Total Amount Payable" kanan
+            $rightBoxX = $lm + $halfW + 6;
+            $rightBoxW = $printW - $halfW - 6;
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetFont('Arial', 'B', 8);
+            \Fpdf::SetXY($rightBoxX, 74);
+            \Fpdf::Cell($rightBoxW, 5, 'TOTAL YANG HARUS DIBAYAR', 0, 1, 'C');
+            \Fpdf::SetFont('Arial', 'B', 18);
+            \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetXY($rightBoxX, 80);
+            \Fpdf::Cell($rightBoxW, 10, number_format($invoice->grand_total, 0, ',', '.'), 0, 1, 'C');
+
+            \Fpdf::SetY(106);
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetDrawColor(0, 0, 0);
+
+            // ── TABEL ITEMS ───────────────────────────────────────────────────────
+            $cW = [$printW - 85, 18, 18, 25, 24]; // Deskripsi, Netto, Qty, Harga, Subtotal
+            $heads = ['Deskripsi', 'Netto', 'Qty', 'Harga', 'Sub Total'];
+
+            \Fpdf::SetFillColor(...$blue);
+            \Fpdf::SetTextColor(...$white);
+            \Fpdf::SetFont('Arial', 'B', 8);
+            foreach ($heads as $i => $h) {
+                \Fpdf::Cell($cW[$i], 6, $h, 0, 0, $i === 0 ? 'L' : 'C', true);
+            }
+            \Fpdf::Ln();
+
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetFont('Arial', '', 8);
+            $itemsSubtotal = 0;
+            $fill = false;
+            foreach ($invoice->items as $item) {
+                $desc     = $item->description ?? '-';
+                $netto    = $item->netto > 0 ? number_format($item->netto, 2, ',', '.') . ' ' . ($item->uom->symbol ?? '') : '-';
+                $qty      = number_format($item->qty, 0, ',', '.');
+                $price    = number_format($item->price, 0, ',', '.');
+                $subtotal = number_format($item->subtotal, 0, ',', '.');
+                $itemsSubtotal += $item->subtotal;
+
+                \Fpdf::SetFillColor(240, 248, 255);
+                $x = \Fpdf::GetX(); $y = \Fpdf::GetY();
+                \Fpdf::MultiCell($cW[0], 5, $desc, 0, 'L', $fill);
+                $rowH = \Fpdf::GetY() - $y;
+                \Fpdf::SetXY($x + $cW[0], $y);
+                \Fpdf::Cell($cW[1], $rowH, $netto,    0, 0, 'C', $fill);
+                \Fpdf::Cell($cW[2], $rowH, $qty,      0, 0, 'R', $fill);
+                \Fpdf::Cell($cW[3], $rowH, $price,    0, 0, 'R', $fill);
+                \Fpdf::Cell($cW[4], $rowH, $subtotal, 0, 1, 'R', $fill);
+                $fill = !$fill;
+            }
+
+            // Garis bawah tabel
+            \Fpdf::SetLineWidth(0.3);
+            \Fpdf::SetDrawColor(...$blue);
+            \Fpdf::Line($lm, \Fpdf::GetY(), $pw - $rm, \Fpdf::GetY());
+            \Fpdf::Ln(4);
+
+            // ── PAYMENT METHOD (kiri) + SUMMARY (kanan) ───────────────────────────
+            $pmW  = $halfW;
+            $sumX = $lm + $pmW + 6;
+            $sumW = $printW - $pmW - 6;
+            $secY = \Fpdf::GetY();
+
+            // Payment Method
+            \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetFont('Arial', 'B', 9);
+            \Fpdf::SetXY($lm, $secY);
+            \Fpdf::Cell($pmW, 5, 'METODE PEMBAYARAN', 0, 1, 'L');
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetFont('Arial', '', 8);
+            $pmRows = [
+                ['Nama Bank',   $bank->bank->bank_name ?? '-'],
+                ['No. Rekening', $bank->account_number ?? '-'],
+                ['Atas Nama',   $bank->account_name   ?? '-'],
+            ];
+            foreach ($pmRows as $r) {
+                \Fpdf::SetX($lm);
+                \Fpdf::SetFont('Arial', 'B', 8);
+                \Fpdf::Cell(28, 5, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
+                \Fpdf::SetFont('Arial', '', 8);
+                \Fpdf::Cell($pmW - 31, 5, $r[1], 0, 1, 'L');
+            }
+
+            // Summary kanan
+            $base   = $invoice->type === 'PROFORMA' ? ($invoice->dp_amount ?: $itemsSubtotal) : $itemsSubtotal;
+            $taxAmt = $invoice->is_ppn ? ($base * $invoice->tax_rate_value / 100) : 0;
+
+            $sumRows = [
+                ['Total',       number_format($itemsSubtotal, 0, ',', '.'), false],
+                ['Lainnya',     '',                                          false],
+            ];
+            if ($invoice->is_ppn) {
+                $sumRows[] = ['PPN ' . number_format($invoice->tax_rate_value, 0) . '%', number_format($taxAmt, 0, ',', '.'), false];
+            }
+            $sumRows[] = ['GRAND TOTAL', number_format($invoice->grand_total, 0, ',', '.'), true];
+            $sumRows[] = ['Dibayar',     number_format($invoice->total_paid, 0, ',', '.'), false];
+
+            $sy = $secY;
+            foreach ($sumRows as $sr) {
+                \Fpdf::SetXY($sumX, $sy);
+                if ($sr[2]) {
+                    \Fpdf::SetFillColor(...$blue);
+                    \Fpdf::SetTextColor(...$white);
+                    \Fpdf::SetFont('Arial', 'B', 8);
+                    \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L', true);
+                    \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R', true);
+                } else {
+                    \Fpdf::SetFillColor(240, 248, 255);
+                    \Fpdf::SetTextColor(0, 0, 0);
+                    \Fpdf::SetFont('Arial', $sr[0] === 'Lainnya' ? 'I' : '', 8);
+                    \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L');
+                    \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R');
+                }
+                $sy += 5;
+            }
+
+            // Unpaid Balance
+            \Fpdf::SetXY($sumX, $sy);
+            \Fpdf::SetFillColor(...$blue);
+            \Fpdf::SetTextColor(...$white);
+            \Fpdf::SetFont('Arial', 'B', 9);
+            $sisaLabel = $invoice->unpaid_balance <= 0 ? 'LUNAS' : number_format($invoice->unpaid_balance, 0, ',', '.');
+            \Fpdf::Cell($sumW / 2, 6, 'Sisa Tagihan', 0, 0, 'L', true);
+            \Fpdf::Cell($sumW / 2, 6, $sisaLabel, 0, 0, 'R', true);
+            $sy += 6;
+
+            // Pesan kirim bukti
+            \Fpdf::SetXY($sumX, $sy + 2);
+            \Fpdf::SetTextColor(200, 0, 0);
+            \Fpdf::SetFont('Arial', 'I', 7);
+            $compEmail2 = $company->email ?? 'finance@lunaray.id';
+            \Fpdf::MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . $compEmail2, 0, 'L');
+
+            // ── CATATAN ───────────────────────────────────────────────────────────
+            \Fpdf::SetTextColor(0, 0, 0);
+            $noteY = max(\Fpdf::GetY(), $sy + 12);
+            if ($invoice->notes) {
+                \Fpdf::SetXY($sumX, $noteY);
+                \Fpdf::SetFont('Arial', 'B', 8);
+                \Fpdf::Cell($sumW, 4, 'Catatan:', 0, 1, 'L');
+                \Fpdf::SetXY($sumX, \Fpdf::GetY());
+                \Fpdf::SetFont('Arial', '', 8);
+                \Fpdf::SetDrawColor(180, 180, 180);
+                \Fpdf::MultiCell($sumW, 4, $invoice->notes, 1, 'L');
+            }
+
+            // ── FOOTER ────────────────────────────────────────────────────────────
+            $footY = max(\Fpdf::GetY() + 8, $secY + 55);
+            \Fpdf::SetY($footY);
+
+            // Logo + TTD kiri
+            if (file_exists($logoPath)) {
+                \Fpdf::Image($logoPath, $lm, $footY, 20);
+            }
+            \Fpdf::SetXY($lm, $footY + 22);
+            \Fpdf::SetLineWidth(0.5);
+            \Fpdf::SetDrawColor(...$blue);
+            \Fpdf::Line($lm, $footY + 22, $lm + 50, $footY + 22);
+            \Fpdf::SetFont('Arial', 'B', 9);
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetXY($lm, $footY + 24);
+            \Fpdf::Cell(50, 5, strtoupper(auth()->user()->name ?? 'Finance'), 0, 1, 'C');
+            \Fpdf::SetFont('Arial', '', 8);
+            \Fpdf::SetX($lm);
+            \Fpdf::Cell(50, 4, 'Finance', 0, 1, 'C');
+
+            // Thank you kanan
+            \Fpdf::SetFont('Arial', 'B', 10);
+            \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetXY($sumX, $footY + 20);
+            \Fpdf::Cell($sumW, 6, 'TERIMA KASIH', 0, 1, 'C');
+            \Fpdf::SetFont('Arial', '', 9);
+            \Fpdf::SetX($sumX);
+            \Fpdf::Cell($sumW, 5, 'Raycorp Team.', 0, 1, 'C');
+
+            $filename = 'Invoice_' . str_replace(['/', '\\', ' '], '_', $invoice->invoice_no) . '.pdf';
+            \Fpdf::Output('D', $filename);
+            exit;
+        }
 
     public function show($id)
     {
