@@ -454,22 +454,55 @@ class ProductApprovalController extends Controller
     }
 
     // API endpoints for cascade selection
-    public function getCustomersWithApprovedSamples()
-    {
-        $currentFormulaId = request()->query('current_formula_id');
-        
-        $customers = Customer::whereHas('sampleRequests.formulas', function($query) use ($currentFormulaId) {
-            $query->where('status', 'release');
-        })->orderBy('nama_customer')->get();
+    public function getCustomersWithApprovedSamples()    {
+        $customerIds = \App\Models\Formula::where('status', 'release')
+            ->pluck('customer_id')->filter()->unique();
+
+        $customers = Customer::orderBy('nama_customer')->get();
 
         return response()->json([
             'success' => true,
-            'customers' => $customers->map(function($customer) {
-                return [
-                    'id' => $customer->id,
-                    'full_name' => $customer->full_name
-                ];
-            })
+            'customers' => $customers->map(fn($c) => ['id' => $c->id, 'full_name' => $c->full_name])
+        ]);
+    }
+
+    public function getSampleRequestsByCustomer($customerId)
+    {
+        // Ambil sample request IDs dari formula release milik customer ini
+        $sampleRequestIds = Formula::where('customer_id', $customerId)
+            ->where('status', 'release')
+            ->whereNotNull('sample_request_id')
+            ->pluck('sample_request_id')
+            ->unique();
+
+        $sampleRequests = SampleRequest::whereIn('id', $sampleRequestIds)
+            ->orderBy('no_request')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'sampleRequests' => $sampleRequests->map(fn($sr) => [
+                'id' => $sr->id,
+                'no_request' => $sr->no_request,
+                'product_name' => $sr->product_name
+            ])
+        ]);
+    }
+
+    public function getFormulasByCustomer($customerId)
+    {
+        $formulas = Formula::where('customer_id', $customerId)
+            ->where('status', 'release')
+            ->orderBy('formula_no')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'formulas' => $formulas->map(fn($f) => [
+                'id' => $f->id,
+                'formula_no' => $f->formula_no,
+                'product_name' => $f->product_name
+            ])
         ]);
     }
 
@@ -479,6 +512,14 @@ class ProductApprovalController extends Controller
         
         $brands = Brand::where('customer_id', $customerId)->get();
 
+        // Cek apakah customer punya formula release tanpa brand (langsung via customer_id)
+        $hasNoBrandFormulas = \App\Models\Formula::where('customer_id', $customerId)
+            ->where('status', 'release')
+            ->whereDoesntHave('sampleRequest', function($q) {
+                $q->whereNotNull('brand_id');
+            })
+            ->exists();
+
         return response()->json([
             'success' => true,
             'brands' => $brands->map(function($brand) {
@@ -486,25 +527,33 @@ class ProductApprovalController extends Controller
                     'id' => $brand->id,
                     'brand_name' => $brand->brand_name
                 ];
-            })
+            }),
+            'has_no_brand_formulas' => $hasNoBrandFormulas
         ]);
     }
 
     public function getSampleRequestsWithReceivedFormulas($brandId)
     {
         $currentFormulaId = request()->query('current_formula_id');
-        
-        $brand = Brand::find($brandId);
-        
-        if (!$brand) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Brand not found',
-                'sampleRequests' => []
-            ]);
+        $customerId = request()->query('customer_id');
+
+        // Jika brandId = 0 atau 'none', ambil sample request langsung dari customer
+        if (!$brandId || $brandId == 0 || $brandId === 'none') {
+            if (!$customerId) {
+                return response()->json(['success' => false, 'sampleRequests' => []]);
+            }
+            $sampleRequests = SampleRequest::where('customer_id', $customerId)
+                ->whereHas('formulas', fn($q) => $q->where('status', 'release'))
+                ->get();
+        } else {
+            $brand = Brand::find($brandId);
+            if (!$brand) {
+                return response()->json(['success' => false, 'message' => 'Brand not found', 'sampleRequests' => []]);
+            }
+            $sampleRequests = SampleRequest::where('brand_id', $brandId)
+                ->whereHas('formulas', fn($q) => $q->where('status', 'release'))
+                ->get();
         }
-        
-        $sampleRequests = SampleRequest::where('customer_id', $brand->customer_id)->get();
 
         return response()->json([
             'success' => true,
@@ -520,21 +569,17 @@ class ProductApprovalController extends Controller
 
     public function getFormulasReceived($sampleRequestId)
     {
-        $currentFormulaId = request()->query('current_formula_id');
-        
         $formulas = Formula::where('sample_request_id', $sampleRequestId)
             ->where('status', 'release')
             ->get();
 
         return response()->json([
             'success' => true,
-            'formulas' => $formulas->map(function($formula) {
-                return [
-                    'id' => $formula->id,
-                    'formula_no' => $formula->formula_no,
-                    'product_name' => $formula->product_name
-                ];
-            })
+            'formulas' => $formulas->map(fn($f) => [
+                'id' => $f->id,
+                'formula_no' => $f->formula_no,
+                'product_name' => $f->product_name
+            ])
         ]);
     }
 

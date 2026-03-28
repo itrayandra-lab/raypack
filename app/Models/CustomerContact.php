@@ -21,6 +21,12 @@ class CustomerContact extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function brands()
+    {
+        return $this->belongsToMany(Brand::class, 'm_brand_contact', 'contact_id', 'brand_id')
+            ->withTimestamps();
+    }
+
     public function getFullNameAttribute()
     {
         if ($this->salutation) {

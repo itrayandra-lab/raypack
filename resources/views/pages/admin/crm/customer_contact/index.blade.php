@@ -74,6 +74,7 @@
                             <th>{{ __('page.contact_th_pic_name') }}</th>
                             <th>{{ __('page.contact_th_position') }}</th>
                             <th>{{ __('page.contact_th_phone') }}</th>
+                            <th>Brand</th>
                             @canany(['edit customer contacts', 'delete customer contacts'])
                             <th>{{ __('page.th_action') }}</th>
                             @endcanany
@@ -140,6 +141,14 @@
                                 <input type="text" name="phone" class="form-control" placeholder="{{ __('page.contact_placeholder_phone') }}" required>
                             </div>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Brand <small class="text-muted">(opsional)</small></label>
+                        <select name="brand_ids[]" id="create_brand_ids" class="form-control select2-brands" multiple>
+                            @foreach($brands as $brand)
+                                <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -210,6 +219,14 @@
                             </div>
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label>Brand <small class="text-muted">(opsional)</small></label>
+                        <select name="brand_ids[]" id="edit_brand_ids" class="form-control select2-brands-edit" multiple>
+                            @foreach($brands as $brand)
+                                <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">{{ __('page.btn_cancel') }}</button>
@@ -265,9 +282,21 @@
 @endcan
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
+@endpush
+
 @push('scripts')
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+
+    // Init select2 untuk brand multi-select
+    function initBrandSelect2(selector, placeholder) {
+        $(selector).select2({ placeholder: placeholder, allowClear: true, width: '100%' });
+    }
+    initBrandSelect2('#create_brand_ids', 'Pilih Brand...');
+    initBrandSelect2('#edit_brand_ids', 'Pilih Brand...');
     @can('view customer contacts')
     const table = $('#contacts-table').DataTable({
         processing: true,
@@ -288,7 +317,8 @@ $(document).ready(function() {
             { data: 'customer_id', name: 'customer_id' },
             { data: 'full_name', name: 'full_name' },
             { data: 'position', name: 'position' },
-            { data: 'phone', name: 'phone' }
+            { data: 'phone', name: 'phone' },
+            { data: 'brands_list', name: 'brands_list', orderable: false, searchable: false }
             @canany(['edit customer contacts', 'delete customer contacts'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -407,6 +437,15 @@ $(document).ready(function() {
         $('#edit_position').val(position);
         $('#edit_phone').val(phone);
         $('#edit-contact-form').attr('action', "{{ route('customer-contacts.index') }}/" + id);
+
+        // Load selected brands
+        $('#edit_brand_ids').val([]).trigger('change');
+        $.get("{{ url('portal/customer-contacts') }}/" + id + "/brands", function(res) {
+            if (res.success) {
+                $('#edit_brand_ids').val(res.brand_ids.map(String)).trigger('change');
+            }
+        });
+
         $('#editContactModal').modal('show');
     });
     @endcan

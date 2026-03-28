@@ -215,6 +215,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('customer-contacts/template/download', [CustomerContactController::class , 'downloadTemplate'])->name('customer-contacts.template.download');
         Route::post('customer-contacts/import', [CustomerContactController::class , 'import'])->name('customer-contacts.import');
         Route::get('customer-contacts/import/instructions', [CustomerContactController::class , 'getImportInstructions'])->name('customer-contacts.import.instructions');
+        Route::get('customer-contacts/brands/{customerId}', [CustomerContactController::class, 'getBrandsByCustomer'])->name('customer-contacts.brands');
+        Route::get('customer-contacts/{id}/brands', [CustomerContactController::class, 'getContactBrands'])->name('customer-contacts.contact-brands');
 
         Route::resource('brands', BrandController::class)->middleware('permission:view brands');
         Route::get('brands/template/download', [BrandController::class , 'downloadTemplate'])->name('brands.template.download');
@@ -365,12 +367,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         }
         );
 
-        Route::get('api/formula/{formula}/specification', [ProductApprovalController::class , 'getFormulaSpecification']);
-        Route::get('api/sample-request/{sampleRequest}/formulas', [ProductApprovalController::class , 'getFormulasBySampleRequest']);
-        Route::get('api/customers-with-approved-samples', [ProductApprovalController::class , 'getCustomersWithApprovedSamples']);
-        Route::get('api/customer/{customer}/brands-with-approved-samples', [ProductApprovalController::class , 'getBrandsWithApprovedSamples']);
-        Route::get('api/brand/{brand}/sample-requests-with-received-formulas', [ProductApprovalController::class , 'getSampleRequestsWithReceivedFormulas']);
-        Route::get('api/sample-request/{sampleRequest}/formulas-received', [ProductApprovalController::class , 'getFormulasReceived']);
+        Route::get('api/formula/{formula}/specification', [ProductApprovalController::class, 'getFormulaSpecification']);
+        Route::get('api/sample-request/{sampleRequest}/formulas', [ProductApprovalController::class, 'getFormulasBySampleRequest']);
+        Route::get('api/customers-with-approved-samples', [ProductApprovalController::class, 'getCustomersWithApprovedSamples']);
+        Route::get('api/customer/{customer}/brands-with-approved-samples', [ProductApprovalController::class, 'getBrandsWithApprovedSamples']);
+        Route::get('api/sample-request/{sampleRequest}/formulas-received-list', [ProductApprovalController::class, 'getSampleRequestsWithReceivedFormulas']);
+        Route::get('api/customer/{customer}/sample-requests-with-formulas', [ProductApprovalController::class, 'getSampleRequestsByCustomer']);
+        Route::get('api/customer/{customer}/formulas', [ProductApprovalController::class, 'getFormulasByCustomer']);
+        Route::get('api/sample-request/{sampleRequest}/formulas-received', [ProductApprovalController::class, 'getFormulasReceived']);
 
         # Delivery Note System
         Route::prefix('delivery-note')->name('delivery-note.')->group(function () {

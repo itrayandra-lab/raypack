@@ -24,4 +24,10 @@ class Brand extends Model
     {
         return $this->hasMany(SampleRequest::class);
     }
+
+    public function contacts()
+    {
+        return $this->belongsToMany(CustomerContact::class, 'm_brand_contact', 'brand_id', 'contact_id')
+            ->withTimestamps();
+    }
 }

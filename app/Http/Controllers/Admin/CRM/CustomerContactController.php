@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\CRM;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerContact;
 use App\Models\Customer;
+use App\Models\Brand;
 use App\Services\CustomerContactImportService;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
@@ -22,7 +23,8 @@ class CustomerContactController extends Controller
         if ($request->ajax()) {
             $user = auth()->user();
             $query = CustomerContact::with([
-                'customer.salesPic.employee.company'
+                'customer.salesPic.employee.company',
+                'brands:id,brand_name'
             ]);
 
             $activeCompanyId = session('active_company_id');
@@ -93,7 +95,11 @@ class CustomerContactController extends Controller
                 ->editColumn('customer_id', function($row) {
                     return $row->customer ? $row->customer->nama_customer : '-';
                 })
-                ->rawColumns(['action'])
+                ->addColumn('brands_list', function($row) {
+                    if ($row->brands->isEmpty()) return '<span class="text-muted">-</span>';
+                    return $row->brands->map(fn($b) => '<span class="label label-info">' . e($b->brand_name) . '</span>')->implode(' ');
+                })
+                ->rawColumns(['action', 'brands_list'])
                 ->make(true);
         }
 
@@ -126,9 +132,9 @@ class CustomerContactController extends Controller
         }
 
         $customers = $customersQuery->get();
+        $brands = \App\Models\Brand::orderBy('brand_name')->get(['id', 'brand_name']);
 
-        return view('pages.admin.crm.customer_contact.index', compact('page', 'customers'));
-    }
+        return view('pages.admin.crm.customer_contact.index', compact('page', 'customers', 'brands'));    }
 
     public function store(Request $request)
     {
@@ -140,7 +146,11 @@ class CustomerContactController extends Controller
             'phone' => 'required|string|max:20'
         ]);
 
-        CustomerContact::create($request->all());
+        $contact = CustomerContact::create($request->only(['customer_id','salutation','pic_name','position','phone']));
+
+        if ($request->filled('brand_ids')) {
+            $contact->brands()->sync($request->brand_ids);
+        }
 
         return response()->json(['message' => 'Contact berhasil ditambahkan']);
     }
@@ -155,9 +165,22 @@ class CustomerContactController extends Controller
             'phone' => 'required|string|max:20'
         ]);
 
-        $customerContact->update($request->all());
+        $customerContact->update($request->only(['customer_id','salutation','pic_name','position','phone']));
+        $customerContact->brands()->sync($request->brand_ids ?? []);
 
         return response()->json(['message' => 'Contact berhasil diperbarui']);
+    }
+
+    public function getBrandsByCustomer($customerId)
+    {
+        $brands = Brand::where('customer_id', $customerId)->orderBy('brand_name')->get(['id','brand_name']);
+        return response()->json(['success' => true, 'brands' => $brands]);
+    }
+
+    public function getContactBrands($id)
+    {
+        $contact = CustomerContact::findOrFail($id);
+        return response()->json(['success' => true, 'brand_ids' => $contact->brands()->pluck('m_brand.id')]);
     }
 
     public function destroy(CustomerContact $customerContact)

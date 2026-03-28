@@ -67,26 +67,9 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label>Brand <span class="text-danger">*</span></label>
-                                    <select name="brand_id" id="brand_id" class="form-control" required disabled>
-                                        <option value="">Pilih Customer terlebih dahulu</option>
-                                    </select>
-                                </div>
-
-                                <div class="form-group">
-                                    <label>No. Permintaan Sampel <span class="text-danger">*</span></label>
-                                    <select name="sample_request_id" id="sample_request_id" class="form-control" required disabled>
-                                        <option value="">Pilih Brand terlebih dahulu</option>
-                                    </select>
-                                    @error('sample_request_id')
-                                        <span class="text-danger">{{ $message }}</span>
-                                    @enderror
-                                </div>
-
-                                <div class="form-group">
                                     <label>No. Formulasi <span class="text-danger">*</span></label>
                                     <select name="formula_id" id="formula_id" class="form-control" required disabled>
-                                        <option value="">Pilih Sample Request terlebih dahulu</option>
+                                        <option value="">Pilih Customer terlebih dahulu</option>
                                     </select>
                                     @error('formula_id')
                                         <span class="text-danger">{{ $message }}</span>
@@ -206,7 +189,7 @@
 <script>
 $(document).ready(function() {
     // Initialize Select2
-    $('#customer_id, #brand_id, #sample_request_id, #formula_id, #manufacture_id').select2({
+    $('#customer_id, #formula_id, #manufacture_id').select2({
         placeholder: function() {
             return $(this).data('placeholder') || 'Pilih...';
         },
@@ -221,58 +204,24 @@ $(document).ready(function() {
     $('#customer_id').on('change', function() {
         const customerId = $(this).val();
         
-        $('#brand_id').prop('disabled', true).html('<option value="">Loading...</option>');
-        $('#sample_request_id').prop('disabled', true).html('<option value="">Pilih Brand terlebih dahulu</option>');
-        $('#formula_id').prop('disabled', true).html('<option value="">Pilih Sample Request terlebih dahulu</option>');
-        clearFormulaData();
-        
-        if (customerId) {
-            loadBrands(customerId);
-        } else {
-            $('#brand_id').html('<option value="">Pilih Customer terlebih dahulu</option>');
-        }
-    });
-
-    // Brand change event
-    $('#brand_id').on('change', function() {
-        const brandId = $(this).val();
-        
-        $('#sample_request_id').prop('disabled', true).html('<option value="">Loading...</option>');
-        $('#formula_id').prop('disabled', true).html('<option value="">Pilih Sample Request terlebih dahulu</option>');
-        clearFormulaData();
-        
-        if (brandId) {
-            loadSampleRequests(brandId);
-        } else {
-            $('#sample_request_id').html('<option value="">Pilih Brand terlebih dahulu</option>');
-        }
-    });
-
-    // Sample Request change event
-    $('#sample_request_id').on('change', function() {
-        const sampleRequestId = $(this).val();
-        const selectedOption = $(this).find('option:selected');
-        const productName = selectedOption.data('product') || '';
-        
         $('#formula_id').prop('disabled', true).html('<option value="">Loading...</option>');
         clearFormulaData();
         
-        if (productName) {
-            $('#product_name_display').text(productName);
-            $('#product_notif_name_display').text(productName);
-        }
-        
-        if (sampleRequestId) {
-            loadFormulas(sampleRequestId);
+        if (customerId) {
+            loadFormulas(customerId);
         } else {
-            $('#formula_id').html('<option value="">Pilih Sample Request terlebih dahulu</option>');
+            $('#formula_id').html('<option value="">Pilih Customer terlebih dahulu</option>');
         }
     });
 
     // Formula change event
     $('#formula_id').on('change', function() {
         const formulaId = $(this).val();
-        
+        const productName = $(this).find('option:selected').data('product') || '';
+        if (productName) {
+            $('#product_name_display').text(productName);
+            $('#product_notif_name_display').text(productName);
+        }
         if (formulaId) {
             loadFormulaSpecification(formulaId);
         } else {
@@ -301,57 +250,15 @@ $(document).ready(function() {
         });
     }
 
-    function loadBrands(customerId) {
+    function loadFormulas(customerId) {
         $.ajax({
-            url: '/portal/api/customer/' + customerId + '/brands-with-approved-samples',
-            method: 'GET',
-            success: function(response) {
-                if (response.success && response.brands.length > 0) {
-                    let options = '<option value="">Pilih Brand</option>';
-                    response.brands.forEach(function(brand) {
-                        options += '<option value="' + brand.id + '">' + brand.brand_name + '</option>';
-                    });
-                    $('#brand_id').html(options).prop('disabled', false);
-                } else {
-                    $('#brand_id').html('<option value="">Tidak ada brand tersedia</option>').prop('disabled', true);
-                }
-            },
-            error: function() {
-                $('#brand_id').html('<option value="">Error loading brands</option>').prop('disabled', true);
-            }
-        });
-    }
-
-    function loadSampleRequests(brandId) {
-        $.ajax({
-            url: '/portal/api/brand/' + brandId + '/sample-requests-with-received-formulas',
-            method: 'GET',
-            success: function(response) {
-                if (response.success && response.sampleRequests.length > 0) {
-                    let options = '<option value="">Pilih Sample Request</option>';
-                    response.sampleRequests.forEach(function(sr) {
-                        options += '<option value="' + sr.id + '" data-product="' + (sr.product_name || '') + '">' + sr.no_request + ' - ' + (sr.product_name || '') + '</option>';
-                    });
-                    $('#sample_request_id').html(options).prop('disabled', false);
-                } else {
-                    $('#sample_request_id').html('<option value="">Tidak ada sample request tersedia</option>').prop('disabled', true);
-                }
-            },
-            error: function() {
-                $('#sample_request_id').html('<option value="">Error loading sample requests</option>').prop('disabled', true);
-            }
-        });
-    }
-
-    function loadFormulas(sampleRequestId) {
-        $.ajax({
-            url: '/portal/api/sample-request/' + sampleRequestId + '/formulas-received',
+            url: '/portal/api/customer/' + customerId + '/formulas',
             method: 'GET',
             success: function(response) {
                 if (response.success && response.formulas.length > 0) {
                     let options = '<option value="">Pilih Formula</option>';
                     response.formulas.forEach(function(formula) {
-                        options += '<option value="' + formula.id + '" data-product="' + (formula.product_name || '') + '">' + formula.formula_no + '</option>';
+                        options += '<option value="' + formula.id + '" data-product="' + (formula.product_name || '') + '">' + formula.formula_no + ' - ' + (formula.product_name || '') + '</option>';
                     });
                     $('#formula_id').html(options).prop('disabled', false);
                 } else {
