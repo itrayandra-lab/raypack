@@ -64,6 +64,7 @@
                             <th>Fungsi</th>
                             <th>Supplier</th>
                             <th>Status Halal</th>
+                            <th>Tipe Stok</th>
                             @canany(['edit ingredients technical', 'delete ingredients technical'])
                             <th>Action</th>
                             @endcanany
@@ -102,7 +103,8 @@ $(document).ready(function() {
             { data: 'cas_number', name: 'cas_number' },
             { data: 'function_names', name: 'function_names' },
             { data: 'supplier_name', name: 'supplier_name' },
-            { data: 'halal_status', name: 'halal_status', orderable: false }
+            { data: 'halal_status', name: 'halal_status', orderable: false },
+            { data: 'type_stock', name: 'type_stock', orderable: false }
             @canany(['edit ingredients technical', 'delete ingredients technical'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany

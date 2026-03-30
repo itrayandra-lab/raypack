@@ -39,6 +39,11 @@ class IngredientsTechnicalController extends Controller
                 ->addColumn('halal_status', function($row) {
                     return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
                 })
+                ->addColumn('type_stock', function($row) {
+                    if ($row->type_stock == 'gudang') return '<span class="badge badge-primary">Gudang</span>';
+                    if ($row->type_stock == 'sample') return '<span class="badge badge-info">Sample</span>';
+                    return '<span class="badge badge-default">-</span>';
+                })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
@@ -64,7 +69,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['halal_status', 'action'])
+                ->rawColumns(['halal_status', 'type_stock', 'action'])
                 ->make(true);
         }
 
@@ -102,6 +107,7 @@ class IngredientsTechnicalController extends Controller
             'halal_certification_body' => 'nullable|string|max:255',
             'producer_country' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
+            'type_stock' => 'nullable|in:gudang,sample',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
@@ -181,6 +187,7 @@ class IngredientsTechnicalController extends Controller
             'halal_certification_body' => 'nullable|string|max:255',
             'producer_country' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
+            'type_stock' => 'nullable|in:gudang,sample',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'

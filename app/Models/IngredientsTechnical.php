@@ -26,7 +26,8 @@ class IngredientsTechnical extends Model
         'coa_sample_path',
         'specification_file_path',
         'producer_country',
-        'technical_note'
+        'technical_note',
+        'type_stock'
     ];
 
     protected $casts = [

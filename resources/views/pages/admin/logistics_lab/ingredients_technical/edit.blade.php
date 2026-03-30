@@ -119,7 +119,23 @@
                             </div>
                         </div>
                     </div>
-                    
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Tipe Stok</label>
+                                <select name="type_stock" class="form-control">
+                                    <option value="">-- Pilih Tipe Stok --</option>
+                                    <option value="gudang" {{ old('type_stock', $ingredient->type_stock) == 'gudang' ? 'selected' : '' }}>Gudang</option>
+                                    <option value="sample" {{ old('type_stock', $ingredient->type_stock) == 'sample' ? 'selected' : '' }}>Sample</option>
+                                </select>
+                                @error('type_stock')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
