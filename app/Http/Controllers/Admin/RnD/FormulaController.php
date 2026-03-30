@@ -471,7 +471,7 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('edit formulas'), 403);
 
-        $formula = Formula::with(['details.ingredientMaster', 'details.function', 'sales', 'sampleRequest'])->findOrFail($id);
+        $formula = Formula::with(['details.ingredientMaster', 'details.function', 'sales', 'sampleRequest.nettoUom'])->findOrFail($id);
 
         if ($formula->status === 'draft') {
             abort_unless(Auth::user()->can('edit formulas draft'), 403);

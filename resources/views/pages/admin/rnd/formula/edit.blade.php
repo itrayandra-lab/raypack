@@ -210,10 +210,48 @@
                     </div>
                 </div>
                 
-                @if($formula->sampleRequest && ($formula->sampleRequest->active_ingredients || $formula->sampleRequest->note_marketing))
+                @if($formula->sampleRequest && ($formula->sampleRequest->active_ingredients || $formula->sampleRequest->note_marketing || $formula->sampleRequest->skin_type || $formula->sampleRequest->product_application || $formula->sampleRequest->color || $formula->sampleRequest->fragrance || $formula->sampleRequest->netto_value))
                 <div class="row">
                     <div class="col-md-12">
                         <div class="panel-group" id="sampleRequestInfo" role="tablist">
+
+                            @if($formula->sampleRequest->skin_type || $formula->sampleRequest->product_application || $formula->sampleRequest->color || $formula->sampleRequest->fragrance || $formula->sampleRequest->netto_value)
+                            <div class="panel panel-primary">
+                                <div class="panel-heading" role="tab" style="cursor:pointer; background:#6c5ce7; border-color:#6c5ce7;" data-toggle="collapse" data-target="#collapseSpesifikasi" aria-expanded="false">
+                                    <h4 class="panel-title" style="margin:0;">
+                                        <i class="fa fa-list-alt" style="margin-right:6px;"></i>
+                                        <strong>Spesifikasi Produk</strong>
+                                        <i class="fa fa-chevron-down pull-right"></i>
+                                    </h4>
+                                </div>
+                                <div id="collapseSpesifikasi" class="panel-collapse collapse" role="tabpanel">
+                                    <div class="panel-body" style="background:#f3f0ff; border-left:4px solid #6c5ce7; font-size:13px;">
+                                        <table class="table table-condensed" style="margin:0;">
+                                            @if($formula->sampleRequest->skin_type)
+                                            <tr><td width="35%"><strong>Jenis Kulit</strong></td><td>{{ $formula->sampleRequest->skin_type }}</td></tr>
+                                            @endif
+                                            @if($formula->sampleRequest->product_application)
+                                            <tr><td><strong>Area Aplikasi</strong></td><td>{{ $formula->sampleRequest->product_application }}</td></tr>
+                                            @endif
+                                            @if($formula->sampleRequest->color)
+                                            <tr><td><strong>Warna Sediaan</strong></td><td>{{ $formula->sampleRequest->color }}</td></tr>
+                                            @endif
+                                            @if($formula->sampleRequest->fragrance)
+                                            <tr><td><strong>Deskripsi Aroma</strong></td><td>{{ $formula->sampleRequest->fragrance }}</td></tr>
+                                            @endif
+                                            @if($formula->sampleRequest->netto_value)
+                                            <tr><td><strong>Netto</strong></td><td>{{ number_format($formula->sampleRequest->netto_value, 2) }} {{ $formula->sampleRequest->nettoUom?->symbol ?? $formula->sampleRequest->nettoUom?->name ?? '' }}</td></tr>
+                                            @endif
+                                        </table>
+                                        <div style="margin-top:10px;">
+                                            <a href="{{ route('rnd.sample-requests.show', $formula->sampleRequest->id) }}" target="_blank" class="btn btn-xs" style="background:#6c5ce7; color:white; border:none;">
+                                                <i class="fa fa-external-link"></i> Lihat Detail Request
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
 
                             @if($formula->sampleRequest->active_ingredients)
                             <div class="panel panel-warning">
