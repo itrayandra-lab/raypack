@@ -76,7 +76,7 @@ class AttributeController extends Controller
 
         $request->validate([
             'group_id' => 'required|exists:m_attribute_group,id',
-            'code' => 'required|string|max:255|unique:m_attribute,code|regex:/^[A-Z_]+$/',
+            'code' => 'required|string|max:255|unique:m_attribute,code|regex:/^[A-Z0-9_]+$/',
             'name' => 'required|string|max:255',
             'data_type' => 'required|in:boolean,text,number,option',
             'description' => 'nullable|string',
@@ -96,7 +96,7 @@ class AttributeController extends Controller
 
         $request->validate([
             'group_id' => 'required|exists:m_attribute_group,id',
-            'code' => 'required|string|max:255|regex:/^[A-Z_]+$/|unique:m_attribute,code,'.$attribute->id,
+            'code' => 'required|string|max:255|regex:/^[A-Z0-9_]+$/|unique:m_attribute,code,'.$attribute->id,
             'name' => 'required|string|max:255',
             'data_type' => 'required|in:boolean,text,number,option',
             'description' => 'nullable|string',

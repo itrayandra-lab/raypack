@@ -83,13 +83,9 @@
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>PPN</label>
-                                <select name="tax_attribute_id" id="tax_attribute_id" class="form-control">
-                                    <option value="">Non PPN</option>
-                                    @foreach($taxes as $tax)
-                                        <option value="{{ $tax->id }}" {{ $invoice->tax_attribute_id == $tax->id ? 'selected' : '' }}>
-                                            {{ $tax->name }}
-                                        </option>
-                                    @endforeach
+                                <select name="ppn_mode" id="ppn_mode" class="form-control">
+                                    <option value="0" {{ !$invoice->is_ppn ? 'selected' : '' }}>Non PPN (0%)</option>
+                                    <option value="ppn" {{ $invoice->is_ppn ? 'selected' : '' }}>PPN ({{ $ppnRate }}%)</option>
                                 </select>
                             </div>
                         </div>
@@ -119,10 +115,11 @@
                             <thead style="background:#f7f7f7;">
                                 <tr>
                                     <th>Item / Deskripsi</th>
+                                    <th width="100">Netto</th>
                                     <th width="130">Qty</th>
                                     <th width="150">Harga/Satuan</th>
                                     <th width="150">Subtotal</th>
-                                    <th width="50"></th>
+                                    <th width="40"></th>
                                 </tr>
                             </thead>
                             <tbody id="items-body">
@@ -133,10 +130,12 @@
                                         <input type="hidden" name="items[{{ $idx }}][netto]" value="{{ $item->netto }}">
                                         <strong>{{ $item->description }}</strong>
                                         @if($item->netto)
-                                            <br><small class="text-muted">{{ number_format($item->netto, 2) }}</small>
+                                            <br><small class="text-muted">{{ number_format($item->netto, 2, ',', '.') }}</small>
                                         @endif
                                     </td>
-                                    <td class="text-center">{{ $item->netto ? number_format($item->netto, 2) : '-' }}</td>
+                                    <td class="text-center">
+                                        {{ $item->netto ? number_format($item->netto, 2, ',', '.') : '-' }}
+                                    </td>
                                     <td>
                                         <input type="number" name="items[{{ $idx }}][qty]"
                                             class="form-control input-sm item-qty"
@@ -156,29 +155,57 @@
                                 </tr>
                                 @endforeach
                             </tbody>
-                            <tfoot>
-                                <tr>
-                                    <th colspan="3" class="text-right">Subtotal</th>
-                                    <th><span id="subtotal-display">-</span></th>
-                                    <th></th>
-                                </tr>
-                                <tr id="ppn-row">
-                                    <th colspan="3" class="text-right text-muted" id="ppn-label">PPN</th>
-                                    <th class="text-muted"><span id="ppn-display">-</span></th>
-                                    <th></th>
-                                </tr>
-                                <tr class="active">
-                                    <th colspan="3" class="text-right">Grand Total</th>
-                                    <th class="text-primary" style="font-size:15px;"><span id="grand-display">-</span></th>
-                                    <th></th>
-                                </tr>
-                            </tfoot>
+                            <tfoot></tfoot>
                         </table>
                     </div>
 
                     <button type="button" class="btn btn-default btn-sm" id="btn-add-row">
                         <i class="fa fa-plus"></i> Tambah Item
                     </button>
+
+                    {{-- Summary --}}
+                    <div class="row" style="margin-top:15px;">
+                        <div class="col-md-6 col-md-offset-6">
+                            <table class="table table-condensed table-bordered">
+                                <tr><td>Subtotal Item</td><td class="text-right" id="subtotal-display">-</td></tr>
+                                <tr id="row-discount" style="{{ $invoice->discount_amount > 0 ? '' : 'display:none;' }}">
+                                    <td>Diskon <span id="discount-label-pct">{{ $invoice->discount_percentage > 0 ? '('.$invoice->discount_percentage.'%)' : '' }}</span></td>
+                                    <td class="text-right text-danger" id="sum-discount">- Rp {{ number_format($invoice->discount_amount,0,',','.') }}</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <button type="button" class="btn btn-xs btn-warning" id="btn-discount" title="Atur Diskon"><i class="fa fa-tag"></i> Diskon</button>
+                                    </td>
+                                    <td class="text-right" id="sum-after-discount">-</td>
+                                </tr>
+                                <tr id="row-ppn" style="{{ $invoice->is_ppn ? '' : 'display:none;' }}">
+                                    <td>PPN {{ $ppnRate }}%</td>
+                                    <td class="text-right" id="ppn-display">-</td>
+                                </tr>
+                                <tr id="row-pph23" style="{{ $invoice->is_pph23 ? '' : 'display:none;' }}">
+                                    <td>PPh Pasal 23 {{ $pph23Rate }}% <small class="text-muted">(pengurang)</small></td>
+                                    <td class="text-right text-danger" id="pph23-display">-</td>
+                                </tr>
+                                <tr class="active">
+                                    <td><strong>Grand Total</strong></td>
+                                    <td class="text-right text-primary" style="font-size:15px;" id="grand-display"><strong>-</strong></td>
+                                </tr>
+                            </table>
+                            <div class="form-group">
+                                <div class="checkbox">
+                                    <label>
+                                        <input type="checkbox" name="is_pph23" id="is_pph23" value="1" {{ $invoice->is_pph23 ? 'checked' : '' }}>
+                                        Kenakan PPh Pasal 23 ({{ $pph23Rate }}%)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="ppn_mode_val" value="">
+                    <input type="hidden" name="discount_mode" id="discount_mode" value="{{ $invoice->discount_percentage > 0 ? 'percentage' : 'nominal' }}">
+                    <input type="hidden" name="discount_percentage" id="discount_percentage" value="{{ $invoice->discount_percentage }}">
+                    <input type="hidden" name="discount_amount" id="discount_amount" value="{{ $invoice->discount_amount }}">
 
                     <div class="form-group" style="margin-top:20px;">
                         <a href="{{ route('invoices.show', $invoice->id) }}" class="btn btn-default">
@@ -198,79 +225,120 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
+    var ppnRate   = {{ $ppnRate }};
+    var pph23Rate = {{ $pph23Rate }};
+    var discountAmt  = {{ $invoice->discount_amount ?? 0 }};
+    var discountPct  = {{ $invoice->discount_percentage ?? 0 }};
+    var discountMode = '{{ ($invoice->discount_percentage ?? 0) > 0 ? "percentage" : "nominal" }}';
+    var rowIdx = {{ $invoice->items->count() }};
+
     if ($.fn.select2) { $('.select2').select2(); }
 
     calculateAll();
 
     $(document).on('input', '.item-qty, .item-price', calculateAll);
-    $('#tax_attribute_id').on('change', calculateAll);
+    $('#ppn_mode, #is_pph23').on('change', calculateAll);
+
+    // Discount modal
+    $('#btn-discount').on('click', function() {
+        $('#modal-discount-mode').val(discountMode).trigger('change');
+        $('#modal-discount-nominal').val(discountAmt);
+        $('#modal-discount-pct').val(discountPct);
+        $('#modal-discount').modal('show');
+    });
+    $('#modal-discount-mode').on('change', function() {
+        if ($(this).val()==='percentage') { $('#modal-disc-nom-group').hide(); $('#modal-disc-pct-group').show(); }
+        else { $('#modal-disc-nom-group').show(); $('#modal-disc-pct-group').hide(); }
+    });
+    $('#btn-apply-discount').on('click', function() {
+        discountMode = $('#modal-discount-mode').val();
+        discountPct  = parseFloat($('#modal-discount-pct').val())||0;
+        discountAmt  = parseFloat($('#modal-discount-nominal').val())||0;
+        $('#discount_mode').val(discountMode);
+        $('#discount_percentage').val(discountPct);
+        $('#discount_amount').val(discountAmt);
+        $('#modal-discount').modal('hide');
+        calculateAll();
+    });
 
     function calculateAll() {
         var subtotal = 0;
         $('.item-qty').each(function() {
-            var row = $(this).closest('tr');
+            var row   = $(this).closest('tr');
             var qty   = parseFloat($(this).val()) || 0;
             var price = parseFloat(row.find('.item-price').val()) || 0;
             var sub   = qty * price;
-            row.find('.item-subtotal').val(fmt(sub));
+            row.find('.item-subtotal').val('Rp ' + fmt(sub));
             subtotal += sub;
         });
+        var disc      = discountMode === 'percentage' ? subtotal * discountPct / 100 : discountAmt;
+        var afterDisc = subtotal - disc;
+        var isPpn     = $('#ppn_mode').val() === 'ppn';
+        var ppn       = isPpn ? afterDisc * ppnRate / 100 : 0;
+        var isPph23   = $('#is_pph23').is(':checked');
+        var pph23     = isPph23 ? afterDisc * pph23Rate / 100 : 0;
+        var grand     = afterDisc + ppn - pph23;
 
-        var taxRate = 0;
-        var taxText = $('#tax_attribute_id option:selected').text();
-        var match = taxText.match(/(\d+)%/);
-        if (match) taxRate = parseInt(match[1]);
-
-        var taxAmount = taxRate > 0 ? (subtotal * taxRate / 100) : 0;
-        var grand = subtotal + taxAmount;
-
-        $('#subtotal-display').text(fmt(subtotal));
-        if (taxRate > 0) {
-            $('#ppn-row').show();
-            $('#ppn-label').text('PPN (' + taxRate + '%)');
-            $('#ppn-display').text(fmt(taxAmount));
-        } else {
-            $('#ppn-row').hide();
-        }
-        $('#grand-display').text(fmt(grand));
+        $('#subtotal-display').text('Rp ' + fmt(subtotal));
+        if (disc > 0) {
+            $('#row-discount').show();
+            $('#discount-label-pct').text(discountMode==='percentage' ? '('+discountPct+'%)' : '');
+            $('#sum-discount').text('- Rp ' + fmt(disc));
+        } else { $('#row-discount').hide(); }
+        $('#sum-after-discount').text('Rp ' + fmt(afterDisc));
+        if (isPpn) { $('#row-ppn').show(); $('#ppn-display').text('Rp ' + fmt(ppn)); } else { $('#row-ppn').hide(); }
+        if (isPph23) { $('#row-pph23').show(); $('#pph23-display').text('- Rp ' + fmt(pph23)); } else { $('#row-pph23').hide(); }
+        $('#grand-display').html('<strong>Rp ' + fmt(grand) + '</strong>');
     }
 
-    function fmt(val) {
-        return 'Rp ' + val.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 0});
-    }
+    function fmt(val) { return parseFloat(val||0).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
 
-    // Add row
-    var rowIdx = {{ $invoice->items->count() }};
     $('#btn-add-row').on('click', function() {
-        var html = `<tr>
-            <td>
-                <input type="text" name="items[${rowIdx}][description]" class="form-control input-sm" placeholder="Deskripsi item" required>
-                <input type="hidden" name="items[${rowIdx}][netto]" value="0">
-            </td>
-            <td><input type="number" name="items[${rowIdx}][qty]" class="form-control input-sm item-qty" value="1" step="any" min="0" required></td>
-            <td><input type="number" name="items[${rowIdx}][price]" class="form-control input-sm item-price" value="0" step="any" required></td>
-            <td><input type="text" class="form-control input-sm item-subtotal" readonly></td>
-            <td class="text-center"><button type="button" class="btn btn-danger btn-xs btn-remove-row"><i class="fa fa-trash"></i></button></td>
-        </tr>`;
-        $('#items-body').append(html);
-        rowIdx++;
-        calculateAll();
+        $('#items-body').append('<tr><td><input type="text" name="items['+rowIdx+'][description]" class="form-control input-sm" placeholder="Deskripsi item" required><input type="hidden" name="items['+rowIdx+'][netto]" value="0"></td><td class="text-center">-</td><td><input type="number" name="items['+rowIdx+'][qty]" class="form-control input-sm item-qty" value="1" step="any" min="0" required></td><td><input type="number" name="items['+rowIdx+'][price]" class="form-control input-sm item-price" value="0" step="any" required></td><td><input type="text" class="form-control input-sm item-subtotal" readonly></td><td class="text-center"><button type="button" class="btn btn-danger btn-xs btn-remove-row"><i class="fa fa-trash"></i></button></td></tr>');
+        rowIdx++; calculateAll();
     });
 
-    // Remove row
     $(document).on('click', '.btn-remove-row', function() {
-        if ($('#items-body tr').length <= 1) {
-            Swal.fire('Peringatan', 'Minimal harus ada 1 item.', 'warning');
-            return;
-        }
-        $(this).closest('tr').remove();
-        calculateAll();
+        if ($('#items-body tr').length <= 1) { Swal.fire('Peringatan','Minimal harus ada 1 item.','warning'); return; }
+        $(this).closest('tr').remove(); calculateAll();
     });
 
-    // Submit
     $('#form-edit').on('submit', function() {
         $('#btn-save').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
     });
 });
 </script>
 @endpush
+
+{{-- Modal Diskon --}}
+<div class="modal fade" id="modal-discount" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-tag"></i> Atur Diskon</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Mode Diskon</label>
+                    <select id="modal-discount-mode" class="form-control">
+                        <option value="nominal">Nominal (Rp)</option>
+                        <option value="percentage">Persentase (%)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="modal-disc-nom-group">
+                    <label>Nominal Diskon</label>
+                    <div class="input-group"><span class="input-group-addon">Rp</span><input type="number" id="modal-discount-nominal" class="form-control" value="0" min="0" step="any"></div>
+                </div>
+                <div class="form-group" id="modal-disc-pct-group" style="display:none;">
+                    <label>Persentase Diskon</label>
+                    <div class="input-group"><input type="number" id="modal-discount-pct" class="form-control" value="0" min="0" max="100" step="any"><span class="input-group-addon">%</span></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-apply-discount">Terapkan</button>
+            </div>
+        </div>
+    </div>
+</div>

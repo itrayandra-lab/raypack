@@ -15,6 +15,61 @@
                 </div>
             </div>
             <div class="panel-body">
+
+                {{-- Info Purchase Order --}}
+                @if($invoice->po)
+                <div class="panel panel-default" style="border-left: 4px solid #337ab7; margin-bottom: 15px;">
+                    <div class="panel-heading" style="background:#f0f6ff; padding: 8px 15px;">
+                        <strong><i class="fa fa-shopping-cart"></i> Informasi Purchase Order</strong>
+                        <a href="{{ route('purchase-orders-in.show', $invoice->po->id) }}" class="pull-right text-primary" style="font-size:12px;">
+                            <i class="fa fa-external-link"></i> Lihat PO
+                        </a>
+                    </div>
+                    <div class="panel-body" style="padding: 10px 15px;">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <table class="table table-condensed" style="margin:0;">
+                                    <tr>
+                                        <th width="35%" class="text-muted" style="border:none;">No. PO</th>
+                                        <td style="border:none;"><strong>{{ $invoice->po->po_number }}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-muted" style="border:none;">Tanggal PO</th>
+                                        <td style="border:none;">
+                                            {{ $invoice->po->po_date ? \Carbon\Carbon::parse($invoice->po->po_date)->format('d F Y') : '-' }}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-muted" style="border:none;">Supplier</th>
+                                        <td style="border:none;">{{ $invoice->po->supplier->supplier_name ?? '-' }}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                @if($invoice->po->customer)
+                                <table class="table table-condensed" style="margin:0;">
+                                    <tr>
+                                        <th width="35%" class="text-muted" style="border:none;">Customer</th>
+                                        <td style="border:none;"><strong>{{ $invoice->po->customer->full_name ?? $invoice->po->customer->nama_customer }}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-muted" style="border:none;">Telepon</th>
+                                        <td style="border:none;">{{ $invoice->po->customer->phone ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-muted" style="border:none;">Alamat</th>
+                                        <td style="border:none;">{{ $invoice->po->customer->address ?? '-' }}</td>
+                                    </tr>
+                                </table>
+                                @else
+                                <p class="text-muted" style="margin:10px 0;"><i class="fa fa-info-circle"></i> Tidak ada data customer pada PO ini.</p>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <div class="row">
                     <div class="col-md-6">
                         <table class="table table-bordered">
@@ -77,50 +132,87 @@
                         @endforeach
                     </tbody>
                     <tfoot>
+                        @php
+                            $discountAmt   = (float)($invoice->discount_amount ?? 0);
+                            $afterDiscount = $itemsSubtotal - $discountAmt;
+                            $ppnAmt        = $invoice->is_ppn ? ($afterDiscount * (float)$invoice->tax_rate_value / 100) : 0;
+                            $pph23Amt      = $invoice->is_pph23 ? (float)($invoice->pph23_amount ?? 0) : 0;
+                        @endphp
+
+                        {{-- Subtotal Item --}}
                         <tr>
                             <th colspan="3" class="text-right">Subtotal Item</th>
-                            <th class="text-right">{{ number_format($itemsSubtotal, 2) }}</th>
+                            <th class="text-right">Rp {{ number_format($itemsSubtotal, 0, ',', '.') }}</th>
                         </tr>
 
-                        @if($invoice->type == 'PROFORMA' && $invoice->dp_percentage > 0 && $invoice->dp_percentage < 100)
+                        {{-- Diskon --}}
+                        @if($discountAmt > 0)
                         <tr>
-                            <th colspan="3" class="text-right text-info">DP {{ $invoice->dp_percentage }}%</th>
-                            <th class="text-right text-info">{{ number_format($invoice->dp_amount, 2) }}</th>
+                            <th colspan="3" class="text-right text-muted">
+                                Diskon
+                                @if($invoice->discount_percentage > 0)
+                                    ({{ number_format($invoice->discount_percentage, 0) }}%)
+                                @endif
+                            </th>
+                            <th class="text-right text-danger">- Rp {{ number_format($discountAmt, 0, ',', '.') }}</th>
+                        </tr>
+                        <tr>
+                            <th colspan="3" class="text-right text-muted">Setelah Diskon</th>
+                            <th class="text-right">Rp {{ number_format($afterDiscount, 0, ',', '.') }}</th>
                         </tr>
                         @endif
 
+                        {{-- PPN --}}
                         @if($invoice->is_ppn)
                         <tr>
-                            <th colspan="3" class="text-right text-muted">PPN {{ $invoice->tax_rate_value }}%</th>
-                            <th class="text-right text-muted">
-                                @php
-                                    $base = $invoice->type == 'PROFORMA' ? $invoice->dp_amount : $itemsSubtotal;
-                                    $taxAmt = $base * $invoice->tax_rate_value / 100;
-                                @endphp
-                                {{ number_format($taxAmt, 2) }}
-                            </th>
+                            <th colspan="3" class="text-right text-muted">PPN {{ number_format($invoice->tax_rate_value, 0) }}%</th>
+                            <th class="text-right text-muted">Rp {{ number_format($ppnAmt, 0, ',', '.') }}</th>
                         </tr>
                         @endif
 
+                        {{-- PPh23 --}}
+                        @if($invoice->is_pph23 && $pph23Amt > 0)
+                        <tr>
+                            <th colspan="3" class="text-right text-muted">PPh Pasal 23 ({{ number_format($invoice->pph23_rate, 0) }}%)</th>
+                            <th class="text-right text-danger">- Rp {{ number_format($pph23Amt, 0, ',', '.') }}</th>
+                        </tr>
+                        @endif
+
+                        {{-- Grand Total --}}
                         <tr style="border-top: 2px solid #333;">
                             <th colspan="3" class="text-right">Grand Total</th>
-                            <th class="text-right text-primary" style="font-size: 16px;">
-                                {{ number_format($invoice->grand_total, 2) }}
+                            <th class="text-right text-primary" style="font-size:16px;">
+                                Rp {{ number_format($invoice->grand_total, 0, ',', '.') }}
                             </th>
                         </tr>
+
+                        {{-- DP untuk Proforma --}}
+                        @if($invoice->type == 'PROFORMA' && $invoice->dp_amount > 0)
+                        <tr>
+                            <th colspan="3" class="text-right text-info">
+                                Uang Muka (DP)
+                                @if($invoice->dp_percentage > 0 && $invoice->dp_percentage < 100)
+                                    {{ number_format($invoice->dp_percentage, 0) }}%
+                                @endif
+                            </th>
+                            <th class="text-right text-info">Rp {{ number_format($invoice->dp_amount, 0, ',', '.') }}</th>
+                        </tr>
+                        @endif
+
+                        {{-- Total Dibayar --}}
                         <tr>
                             <th colspan="3" class="text-right">Total Dibayar</th>
-                            <th class="text-right text-success">
-                                {{ number_format($invoice->total_paid, 2) }}
-                            </th>
+                            <th class="text-right text-success">Rp {{ number_format($invoice->total_paid, 0, ',', '.') }}</th>
                         </tr>
+
+                        {{-- Sisa Tagihan --}}
                         <tr>
                             <th colspan="3" class="text-right">Sisa Tagihan</th>
-                            <th class="text-right {{ $invoice->unpaid_balance > 0 ? 'text-danger' : 'text-success' }}" style="font-size: 15px;">
+                            <th class="text-right {{ $invoice->unpaid_balance > 0 ? 'text-danger' : 'text-success' }}" style="font-size:15px;">
                                 @if($invoice->unpaid_balance <= 0)
                                     <i class="fa fa-check-circle"></i> LUNAS
                                 @else
-                                    {{ number_format($invoice->unpaid_balance, 2) }}
+                                    Rp {{ number_format($invoice->unpaid_balance, 0, ',', '.') }}
                                 @endif
                             </th>
                         </tr>
@@ -181,6 +273,9 @@
             <div class="panel-heading"><h3 class="panel-title">Aksi</h3></div>
             <div class="panel-body">
                 <a href="{{ route('invoices.index') }}" class="btn btn-default btn-block"><i class="fa fa-list"></i> Kembali ke Daftar</a>
+                <a href="{{ route('invoices.export-pdf', $invoice->id) }}" target="_blank" class="btn btn-danger btn-block" style="margin-top:5px;">
+                    <i class="fa fa-file-pdf-o"></i> Export PDF
+                </a>
                 @if($invoice->type === 'PROFORMA')
                 <a href="{{ route('invoices.create', ['po_id' => $invoice->po_id]) }}" class="btn btn-primary btn-block" style="margin-top:5px;">
                     <i class="fa fa-file-text"></i> Buat Invoice Final
