@@ -241,9 +241,12 @@
                 @if($sampleRequest->active_ingredients)
                 <div class="row">
                     <div class="col-md-12">
-                        <div class="form-group">
-                            <label><strong>{{ __('page.sample_label_active_ingredients') }}:</strong></label>
-                            <p>{{ $sampleRequest->active_ingredients }}</p>
+                        <div style="background: #fff8e1; border-left: 4px solid #f39c12; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+                            <div style="font-weight: 700; color: #e67e22; font-size: 14px; margin-bottom: 6px;">
+                                <i class="fa fa-flask" style="margin-right: 6px;"></i>
+                                {{ __('page.sample_label_active_ingredients') }}
+                            </div>
+                            <div style="color: #333; font-size: 14px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->active_ingredients }}</div>
                         </div>
                     </div>
                 </div>

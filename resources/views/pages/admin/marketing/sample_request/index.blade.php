@@ -82,6 +82,15 @@
                                             </div>
                                         </a>
                                     </li>
+                                    <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="hold">
+                                            <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
+                                            <div class="status-info">
+                                                <span class="status-label">Hold</span>
+                                                <span class="status-count">{{ $statusCounts['hold'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
                                 </ul>
                             </div>
                         </div>

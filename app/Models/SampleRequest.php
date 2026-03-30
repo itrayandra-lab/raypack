@@ -216,7 +216,8 @@ class SampleRequest extends Model
             'pending' => 'badge-warning',
             'release' => 'badge-success',
             'reject' => 'badge-danger',
-            'cancel' => 'badge-secondary'
+            'cancel' => 'badge-secondary',
+            'hold' => 'badge-info'
         ];
         
         return $badges[$this->status] ?? 'badge-secondary';
@@ -229,7 +230,8 @@ class SampleRequest extends Model
             'pending' => 'Menunggu Review',
             'release' => 'Disetujui',
             'reject' => 'Ditolak',
-            'cancel' => 'Dibatalkan'
+            'cancel' => 'Dibatalkan',
+            'hold' => 'Ditahan'
         ];
         
         return $labels[$this->status] ?? $this->status;

@@ -55,14 +55,16 @@ class SampleRequestController extends Controller
                         'pending' => __('page.msr_status_review'),
                         'release' => __('page.msr_status_approved'),
                         'reject' => __('page.msr_status_rejected'),
-                        'cancel' => __('page.msr_status_cancelled')
+                        'cancel' => __('page.msr_status_cancelled'),
+                        'hold' => 'Hold'
                     ];
                     $statusColors = [
                         'new' => 'badge-info',
                         'pending' => 'badge-warning',
                         'release' => 'badge-success',
                         'reject' => 'badge-danger',
-                        'cancel' => 'badge-secondary'
+                        'cancel' => 'badge-secondary',
+                        'hold' => 'badge-primary'
                     ];
                     $label = $statusLabels[$row->status] ?? $row->status;
                     $color = $statusColors[$row->status] ?? 'badge-secondary';

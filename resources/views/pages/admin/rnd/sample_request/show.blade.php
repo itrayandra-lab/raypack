@@ -41,6 +41,16 @@
                 <h4><i class="fa fa-times-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_reject_alt') }}</h4>
                 <p>{{ __('page.sample_msg_rejected') }}</p>
             </div>
+        @elseif($sampleRequest->status === 'hold')
+            <div class="alert alert-warning alert-dismissible" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4><i class="fa fa-pause-circle"></i> Status: Ditahan (Hold)</h4>
+                @if($sampleRequest->note_rnd)
+                    <p><strong>Alasan:</strong> {{ $sampleRequest->note_rnd }}</p>
+                @endif
+            </div>
         @endif
         
         <div class="panel panel-info">
@@ -246,9 +256,12 @@
                 @if($sampleRequest->active_ingredients)
                 <div class="row">
                     <div class="col-md-12">
-                        <div class="form-group">
-                            <label><strong>{{ __('page.sample_label_active_ingredients') }}:</strong></label>
-                            <p>{{ $sampleRequest->active_ingredients }}</p>
+                        <div style="background: #fff8e1; border-left: 4px solid #f39c12; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+                            <div style="font-weight: 700; color: #e67e22; font-size: 14px; margin-bottom: 6px;">
+                                <i class="fa fa-flask" style="margin-right: 6px;"></i>
+                                {{ __('page.sample_label_active_ingredients') }}
+                            </div>
+                            <div style="color: #333; font-size: 14px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->active_ingredients }}</div>
                         </div>
                     </div>
                 </div>
@@ -441,7 +454,7 @@
 
                     <!-- Right Column - Review Section -->
                     <div class="col-md-4">
-                        @if($sampleRequest->status === 'pending' && Auth::user()->can('edit rnd sample requests'))
+                        @if(in_array($sampleRequest->status, ['pending', 'hold']) && Auth::user()->can('edit rnd sample requests'))
                             <div class="panel panel-primary" style="border: 2px solid #3498db; border-radius: 10px; box-shadow: 0 4px 12px rgba(52, 152, 219, 0.15);">
                                 <div class="panel-heading" style="background: linear-gradient(135deg, #3498db, #2980b9); color: white; border-radius: 8px 8px 0 0; position: relative;">
                                     <h4 class="panel-title" style="font-size: 16px; font-weight: 600; margin: 0;">
@@ -465,32 +478,35 @@
                                         <ul style="margin: 0; padding-left: 18px; color: #555; font-size: 14px;">
                                             <li style="margin-bottom: 6px;"><strong style="color: #27ae60;">Approve</strong> - {{ __('page.review_instruction_approve') }}</li>
                                             <li style="margin-bottom: 6px;"><strong style="color: #e74c3c;">Reject</strong> - {{ __('page.review_instruction_reject') }}</li>
+                                            <li style="margin-bottom: 6px;"><strong style="color: #f39c12;">Hold</strong> - Tahan sementara, alasan wajib diisi</li>
                                             <li><strong style="color: #3498db;">{{ __('page.sample_section_notes') }}</strong> - {{ __('page.review_instruction_note') }}</li>
                                         </ul>
                                     </div>
 
-                                    <form action="{{ route('rnd.sample-requests.process-review', $sampleRequest->id) }}" method="POST">
+                                    <form action="{{ route('rnd.sample-requests.process-review', $sampleRequest->id) }}" method="POST" id="reviewForm">
                                         @csrf
                                         
                                         <div class="form-group">
                                             <label style="font-weight: 600; color: #2c3e50; margin-bottom: 8px;">
                                                 <i class="fa fa-gavel" style="margin-right: 6px;"></i> {{ __('page.review_label_decision') }} <span class="text-danger">*</span>
                                             </label>
-                                            <select name="status" class="form-control" required style="border: 2px solid #3498db; border-radius: 6px; height: 42px; font-size: 15px;">
+                                            <select name="status" id="statusSelect" class="form-control" required style="border: 2px solid #3498db; border-radius: 6px; height: 42px; font-size: 15px;">
                                                 <option value="">{{ __('page.review_option_select') }}</option>
                                                 <option value="release">{{ __('page.review_option_approve') }}</option>
                                                 <option value="reject">{{ __('page.review_option_reject') }}</option>
+                                                <option value="hold">Hold - Tahan Sementara</option>
                                             </select>
                                         </div>
                                         
                                         <div class="form-group">
                                             <label style="font-weight: 600; color: #2c3e50; margin-bottom: 8px;">
-                                                <i class="fa fa-comment-o" style="margin-right: 6px;"></i> {{ __('page.review_label_note') }}
+                                                <i class="fa fa-comment-o" style="margin-right: 6px;"></i> {{ __('page.review_label_note') }} <span id="noteRequired" class="text-danger" style="display:none;">*</span>
                                             </label>
-                                            <textarea name="note_rnd" class="form-control" rows="4" 
+                                            <textarea name="note_rnd" id="noteRnd" class="form-control" rows="4" 
                                                 style="border: 2px solid #95a5a6; border-radius: 6px; resize: vertical; font-size: 14px;"
                                                 placeholder="{{ __('page.review_placeholder_note') }}"></textarea>
-                                            <small class="text-muted" style="font-size: 12px;">{{ __('page.review_note_optional') }}</small>
+                                            <small id="noteHint" class="text-muted" style="font-size: 12px;">{{ __('page.review_note_optional') }}</small>
+                                            <small id="noteHintHold" class="text-warning" style="font-size: 12px; display:none;"><i class="fa fa-exclamation-triangle"></i> Alasan hold wajib diisi</small>
                                         </div>
                                         
                                         <div class="form-group" style="margin-top: 20px;">
@@ -500,6 +516,27 @@
                                             </button>
                                         </div>
                                     </form>
+                                    <script>
+                                    document.getElementById('statusSelect').addEventListener('change', function() {
+                                        var noteField = document.getElementById('noteRnd');
+                                        var noteRequired = document.getElementById('noteRequired');
+                                        var noteHint = document.getElementById('noteHint');
+                                        var noteHintHold = document.getElementById('noteHintHold');
+                                        if (this.value === 'hold') {
+                                            noteField.required = true;
+                                            noteField.style.border = '2px solid #f39c12';
+                                            noteRequired.style.display = 'inline';
+                                            noteHint.style.display = 'none';
+                                            noteHintHold.style.display = 'inline';
+                                        } else {
+                                            noteField.required = false;
+                                            noteField.style.border = '2px solid #95a5a6';
+                                            noteRequired.style.display = 'none';
+                                            noteHint.style.display = 'inline';
+                                            noteHintHold.style.display = 'none';
+                                        }
+                                    });
+                                    </script>
                                 </div>
                             </div>
                         @else

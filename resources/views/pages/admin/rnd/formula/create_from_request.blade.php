@@ -181,32 +181,38 @@
                             <hr>
                         </div>
                     </div>
-                    
+
                     <div class="row">
                         @if($sampleRequest->active_ingredients)
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Active Ingredients</label>
-                                <textarea class="form-control" rows="2" readonly>{{ $sampleRequest->active_ingredients }}</textarea>
+                            <div style="background: #fff8e1; border-left: 4px solid #f39c12; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+                                <div style="font-weight: 700; color: #e67e22; font-size: 13px; margin-bottom: 6px;">
+                                    <i class="fa fa-flask" style="margin-right: 6px;"></i> Kandungan Bahan Aktif
+                                </div>
+                                <div style="color: #333; font-size: 13px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->active_ingredients }}</div>
                             </div>
                         </div>
                         @endif
                         @if($sampleRequest->claim)
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Klaim Produk</label>
-                                <textarea class="form-control" rows="2" readonly>{{ $sampleRequest->claim }}</textarea>
+                            <div style="background: #e8f5e9; border-left: 4px solid #27ae60; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+                                <div style="font-weight: 700; color: #27ae60; font-size: 13px; margin-bottom: 6px;">
+                                    <i class="fa fa-tag" style="margin-right: 6px;"></i> Klaim Produk
+                                </div>
+                                <div style="color: #333; font-size: 13px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->claim }}</div>
                             </div>
                         </div>
                         @endif
                     </div>
-                    
+
                     @if($sampleRequest->note_marketing)
                     <div class="row">
                         <div class="col-md-12">
-                            <div class="form-group">
-                                <label>Catatan dari Marketing</label>
-                                <textarea class="form-control" rows="2" readonly>{{ $sampleRequest->note_marketing }}</textarea>
+                            <div style="background: #e3f2fd; border-left: 4px solid #3498db; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+                                <div style="font-weight: 700; color: #2980b9; font-size: 13px; margin-bottom: 6px;">
+                                    <i class="fa fa-comment" style="margin-right: 6px;"></i> Catatan dari Marketing
+                                </div>
+                                <div style="color: #333; font-size: 13px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->note_marketing }}</div>
                             </div>
                         </div>
                     </div>

@@ -210,6 +210,58 @@
                     </div>
                 </div>
                 
+                @if($formula->sampleRequest && ($formula->sampleRequest->active_ingredients || $formula->sampleRequest->note_marketing))
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="panel-group" id="sampleRequestInfo" role="tablist">
+
+                            @if($formula->sampleRequest->active_ingredients)
+                            <div class="panel panel-warning">
+                                <div class="panel-heading" role="tab" id="headingAktif" style="cursor:pointer;" data-toggle="collapse" data-target="#collapseAktif" aria-expanded="false">
+                                    <h4 class="panel-title" style="margin:0;">
+                                        <i class="fa fa-flask" style="margin-right:6px; color:#e67e22;"></i>
+                                        <strong style="color:#e67e22;">Kandungan Bahan Aktif & Rekomendasi Marketing</strong>
+                                        <i class="fa fa-chevron-down pull-right"></i>
+                                    </h4>
+                                </div>
+                                <div id="collapseAktif" class="panel-collapse collapse" role="tabpanel">
+                                    <div class="panel-body" style="background:#fff8e1; border-left:4px solid #f39c12; font-size:13px; line-height:1.7;">
+                                        @if($formula->sampleRequest->active_ingredients)
+                                            <div style="white-space:pre-line; margin-bottom:10px;">{{ $formula->sampleRequest->active_ingredients }}</div>
+                                        @endif
+                                        <a href="{{ route('rnd.sample-requests.show', $formula->sampleRequest->id) }}" target="_blank" class="btn btn-xs btn-warning">
+                                            <i class="fa fa-external-link"></i> Lihat Detail Request
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
+
+                            @if($formula->sampleRequest->note_marketing)
+                            <div class="panel panel-info">
+                                <div class="panel-heading" role="tab" id="headingMarketing" style="cursor:pointer;" data-toggle="collapse" data-target="#collapseMarketing" aria-expanded="false">
+                                    <h4 class="panel-title" style="margin:0;">
+                                        <i class="fa fa-comment" style="margin-right:6px; color:#2980b9;"></i>
+                                        <strong style="color:#2980b9;">Catatan Marketing</strong>
+                                        <i class="fa fa-chevron-down pull-right"></i>
+                                    </h4>
+                                </div>
+                                <div id="collapseMarketing" class="panel-collapse collapse" role="tabpanel">
+                                    <div class="panel-body" style="background:#e3f2fd; border-left:4px solid #3498db; font-size:13px; line-height:1.7;">
+                                        <div style="white-space:pre-line; margin-bottom:10px;">{{ $formula->sampleRequest->note_marketing }}</div>
+                                        <a href="{{ route('rnd.sample-requests.show', $formula->sampleRequest->id) }}" target="_blank" class="btn btn-xs btn-info">
+                                            <i class="fa fa-external-link"></i> Lihat Detail Request
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
+
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <div class="row">
                     <div class="col-md-12">
                         <h4><i class="fa fa-flask"></i> Komposisi Bahan</h4>

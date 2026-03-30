@@ -87,14 +87,16 @@ class SampleRequestController extends Controller
                         'pending' => 'Menunggu Review',
                         'release' => 'Disetujui',
                         'reject' => 'Ditolak',
-                        'cancel' => 'Dibatalkan'
+                        'cancel' => 'Dibatalkan',
+                        'hold' => 'Hold'
                     ];
                     $statusColors = [
                         'new' => 'badge-info',
                         'pending' => 'badge-warning',
                         'release' => 'badge-success',
                         'reject' => 'badge-danger',
-                        'cancel' => 'badge-secondary'
+                        'cancel' => 'badge-secondary',
+                        'hold' => 'badge-primary'
                     ];
                     $label = $statusLabels[$row->status] ?? $row->status;
                     $color = $statusColors[$row->status] ?? 'badge-secondary';
@@ -367,11 +369,18 @@ class SampleRequestController extends Controller
         abort_unless(Auth::user()->can('edit rnd sample requests'), 403);
         
         $user = Auth::user();
-        $sampleRequest = SampleRequest::where('status', 'pending')->findOrFail($id);
+        $sampleRequest = SampleRequest::whereIn('status', ['pending', 'hold'])->findOrFail($id);
         
         $request->validate([
-            'status' => 'required|in:release,reject',
-            'note_rnd' => 'nullable|string|min:10'
+            'status' => 'required|in:release,reject,hold',
+            'note_rnd' => [
+                'nullable', 'string',
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->status === 'hold' && empty($value)) {
+                        $fail('Alasan hold wajib diisi.');
+                    }
+                }
+            ]
         ]);
 
         $sampleRequest->update([
@@ -380,7 +389,12 @@ class SampleRequestController extends Controller
             'updated_by' => $user->id
         ]);
 
-        $statusText = $request->status === 'release' ? 'disetujui' : 'ditolak';
+        $statusText = match($request->status) {
+            'release' => 'disetujui',
+            'reject'  => 'ditolak',
+            'hold'    => 'ditahan (hold)',
+            default   => $request->status
+        };
         
         return redirect()->route('rnd.sample-requests.show', $id)
             ->with('success', "Sample Request berhasil {$statusText}");

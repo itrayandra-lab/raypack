@@ -27,57 +27,6 @@
 @else
 <div class="row">
     <div class="col-md-12">
-        <div class="row">
-            <div class="col-md-2">
-                <div class="panel panel-primary">
-                    <div class="panel-body text-center">
-                        <h3 class="text-primary">{{ $stats['total_count'] }}</h3>
-                        <p class="mb-0">Total Request</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-info">
-                    <div class="panel-body text-center">
-                        <h3 class="text-info">{{ $stats['new_count'] }}</h3>
-                        <p class="mb-0">Baru</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-warning">
-                    <div class="panel-body text-center">
-                        <h3 class="text-warning">{{ $stats['pending_count'] }}</h3>
-                        <p class="mb-0">Pending</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-success">
-                    <div class="panel-body text-center">
-                        <h3 class="text-success">{{ $stats['release_count'] }}</h3>
-                        <p class="mb-0">Disetujui</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-danger">
-                    <div class="panel-body text-center">
-                        <h3 class="text-danger">{{ $stats['reject_count'] }}</h3>
-                        <p class="mb-0">Ditolak</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-default">
-                    <div class="panel-body text-center">
-                        <h3 class="text-muted">{{ $userDivisionName }}</h3>
-                        <p class="mb-0">Divisi Anda</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
         <div class="panel panel-info">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }}</h3>
@@ -135,6 +84,15 @@
                                             <div class="status-info">
                                                 <span class="status-label">Ditolak</span>
                                                 <span class="status-count">{{ $statusCounts['reject'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="hold">
+                                            <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
+                                            <div class="status-info">
+                                                <span class="status-label">Hold</span>
+                                                <span class="status-count">{{ $statusCounts['hold'] ?? 0 }}</span>
                                             </div>
                                         </a>
                                     </li>
@@ -298,6 +256,7 @@ $(document).ready(function() {
                 $('.status-filter[data-status="pending"] .status-count').text(response.counts.pending || 0);
                 $('.status-filter[data-status="release"] .status-count').text(response.counts.release || 0);
                 $('.status-filter[data-status="reject"] .status-count').text(response.counts.reject || 0);
+                $('.status-filter[data-status="hold"] .status-count').text(response.counts.hold || 0);
             }
         });
     }

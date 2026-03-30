@@ -83,14 +83,16 @@ class SampleRequestController extends Controller
                         'pending' => 'Menunggu Review',
                         'release' => 'Disetujui',
                         'reject' => 'Ditolak',
-                        'cancel' => 'Dibatalkan'
+                        'cancel' => 'Dibatalkan',
+                        'hold' => 'Hold'
                     ];
                     $statusColors = [
                         'new' => 'badge-info',
                         'pending' => 'badge-warning',
                         'release' => 'badge-success',
                         'reject' => 'badge-danger',
-                        'cancel' => 'badge-secondary'
+                        'cancel' => 'badge-secondary',
+                        'hold' => 'badge-primary'
                     ];
                     $label = $statusLabels[$row->status] ?? $row->status;
                     $color = $statusColors[$row->status] ?? 'badge-secondary';
