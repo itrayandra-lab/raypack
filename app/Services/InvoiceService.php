@@ -60,65 +60,76 @@ class InvoiceService
         return DB::transaction(function () use ($po, $data) {
             $invoiceNo = $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP');
 
-            // Calculate item subtotals first (full PO value)
+            // Item subtotals
             $fullSubtotal = 0;
             foreach ($data['items'] as $itemData) {
-                $qty = (float)($itemData['qty'] ?? 0);
-                $price = (float)($itemData['price'] ?? 0);
-                $fullSubtotal += $qty * $price;
+                $fullSubtotal += (float)($itemData['qty'] ?? 0) * (float)($itemData['price'] ?? 0);
             }
 
-            // DP calculation
+            // Discount
+            $discountPct = (float)($data['discount_percentage'] ?? 0);
+            $discountAmt = (float)($data['discount_amount'] ?? 0);
+            if (($data['discount_mode'] ?? 'nominal') === 'percentage' && $discountPct > 0) {
+                $discountAmt = $fullSubtotal * $discountPct / 100;
+            }
+            $afterDiscount = $fullSubtotal - $discountAmt;
+
+            // DP
             $dpPercentage = (float)($data['dp_percentage'] ?? 0);
-            $dpAmount = (float)($data['dp_amount'] ?? 0);
-
+            $dpAmount     = (float)($data['dp_amount'] ?? 0);
             if ($dpPercentage > 0) {
-                $dpAmount = $fullSubtotal * ($dpPercentage / 100);
+                $dpAmount = $afterDiscount * ($dpPercentage / 100);
             }
-
-            // If no DP specified, default to full amount
             if ($dpAmount <= 0) {
-                $dpAmount = $fullSubtotal;
+                $dpAmount     = $afterDiscount;
                 $dpPercentage = 100;
             }
 
-            // Tax on DP amount
+            // PPN on DP base
             $taxRateValue = (float)($data['tax_rate_value'] ?? 0);
-            $isPpn = $data['is_ppn'] ?? false;
-            $taxOnDp = $isPpn ? ($dpAmount * $taxRateValue / 100) : 0;
-            $grandTotal = $dpAmount + $taxOnDp;
+            $isPpn        = $data['is_ppn'] ?? false;
+            $taxOnDp      = $isPpn ? ($dpAmount * $taxRateValue / 100) : 0;
+
+            // PPh23 on DP base
+            $isPph23    = $data['is_pph23'] ?? false;
+            $pph23Rate  = (float)($data['pph23_rate'] ?? 0);
+            $pph23Amount = $isPph23 ? ($dpAmount * $pph23Rate / 100) : 0;
+
+            // Grand Total = DP + PPN - PPh23
+            $grandTotal = $dpAmount + $taxOnDp - $pph23Amount;
 
             $invoice = Invoice::create([
-                'po_id'            => $po->id,
-                'bank_account_id'  => $data['bank_account_id'] ?? null,
-                'company_id'       => $data['company_id'] ?? null,
-                'tax_attribute_id' => $data['tax_attribute_id'] ?? null,
-                'invoice_no'       => $invoiceNo,
-                'type'             => 'PROFORMA',
-                'dp_percentage'    => $dpPercentage,
-                'dp_amount'        => $dpAmount,
-                'due_date'         => $data['due_date'] ?? null,
-                'notes'            => $data['notes'] ?? null,
-                'is_ppn'           => $isPpn,
-                'tax_rate_value'   => $taxRateValue,
-                'grand_total'      => $grandTotal,
-                'total_paid'       => 0,
-                'unpaid_balance'   => $grandTotal,
+                'po_id'               => $po->id,
+                'bank_account_id'     => $data['bank_account_id'] ?? null,
+                'company_id'          => $data['company_id'] ?? null,
+                'invoice_no'          => $invoiceNo,
+                'type'                => 'PROFORMA',
+                'dp_percentage'       => $dpPercentage,
+                'dp_amount'           => $dpAmount,
+                'discount_amount'     => $discountAmt,
+                'discount_percentage' => $discountPct,
+                'due_date'            => $data['due_date'] ?? null,
+                'notes'               => $data['notes'] ?? null,
+                'is_ppn'              => $isPpn,
+                'tax_rate_value'      => $taxRateValue,
+                'is_pph23'            => $isPph23,
+                'pph23_rate'          => $pph23Rate,
+                'pph23_amount'        => $pph23Amount,
+                'grand_total'         => $grandTotal,
+                'total_paid'          => 0,
+                'unpaid_balance'      => $grandTotal,
             ]);
 
-            // Store items (full PO items for reference)
             foreach ($data['items'] as $itemData) {
-                $qty = (float)($itemData['qty'] ?? 0);
-                $price = (float)($itemData['price'] ?? 0);
-                $subtotal = $qty * $price;
-
+                $qty      = (float)($itemData['qty'] ?? 0);
+                $price    = (float)($itemData['price'] ?? 0);
                 InvoiceItem::create([
                     'invoice_id'  => $invoice->id,
                     'description' => $itemData['description'] ?? '',
                     'netto'       => $itemData['netto'] ?? 0,
                     'qty'         => $qty,
                     'price'       => $price,
-                    'subtotal'    => $subtotal,
+                    'subtotal'    => $qty * $price,
                 ]);
             }
 
@@ -137,54 +148,66 @@ class InvoiceService
         return DB::transaction(function () use ($po, $data) {
             $invoiceNo = $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
 
-            // Calculate items subtotal
             $subtotal = 0;
             foreach ($data['items'] as $itemData) {
-                $qty = (float)($itemData['qty'] ?? 0);
-                $price = (float)($itemData['price'] ?? 0);
-                $subtotal += $qty * $price;
+                $subtotal += (float)($itemData['qty'] ?? 0) * (float)($itemData['price'] ?? 0);
             }
 
+            // Discount
+            $discountPct = (float)($data['discount_percentage'] ?? 0);
+            $discountAmt = (float)($data['discount_amount'] ?? 0);
+            if (($data['discount_mode'] ?? 'nominal') === 'percentage' && $discountPct > 0) {
+                $discountAmt = $subtotal * $discountPct / 100;
+            }
+            $afterDiscount = $subtotal - $discountAmt;
+
+            // PPN
             $taxRateValue = (float)($data['tax_rate_value'] ?? 0);
-            $isPpn = $data['is_ppn'] ?? false;
-            $taxAmount = $isPpn ? ($subtotal * $taxRateValue / 100) : 0;
-            $grandTotal = $subtotal + $taxAmount;
+            $isPpn        = $data['is_ppn'] ?? false;
+            $taxAmount    = $isPpn ? ($afterDiscount * $taxRateValue / 100) : 0;
 
-            // Sum all verified payments from Proforma invoices for this PO
-            $totalDpPaid = $this->getTotalDpPaidForPO($po->id);
+            // PPh23
+            $isPph23     = $data['is_pph23'] ?? false;
+            $pph23Rate   = (float)($data['pph23_rate'] ?? 0);
+            $pph23Amount = $isPph23 ? ($afterDiscount * $pph23Rate / 100) : 0;
 
+            // Grand Total = afterDiscount + PPN - PPh23
+            $grandTotal    = $afterDiscount + $taxAmount - $pph23Amount;
+            $totalDpPaid   = $this->getTotalDpPaidForPO($po->id);
             $unpaidBalance = max(0, $grandTotal - $totalDpPaid);
 
             $invoice = Invoice::create([
-                'po_id'            => $po->id,
-                'bank_account_id'  => $data['bank_account_id'] ?? null,
-                'company_id'       => $data['company_id'] ?? null,
-                'tax_attribute_id' => $data['tax_attribute_id'] ?? null,
-                'invoice_no'       => $invoiceNo,
-                'type'             => 'FINAL',
-                'dp_percentage'    => 0,
-                'dp_amount'        => 0,
-                'due_date'         => $data['due_date'] ?? null,
-                'notes'            => $data['notes'] ?? null,
-                'is_ppn'           => $isPpn,
-                'tax_rate_value'   => $taxRateValue,
-                'grand_total'      => $grandTotal,
-                'total_paid'       => $totalDpPaid,
-                'unpaid_balance'   => $unpaidBalance,
+                'po_id'               => $po->id,
+                'bank_account_id'     => $data['bank_account_id'] ?? null,
+                'company_id'          => $data['company_id'] ?? null,
+                'invoice_no'          => $invoiceNo,
+                'type'                => 'FINAL',
+                'dp_percentage'       => 0,
+                'dp_amount'           => 0,
+                'discount_amount'     => $discountAmt,
+                'discount_percentage' => $discountPct,
+                'due_date'            => $data['due_date'] ?? null,
+                'notes'               => $data['notes'] ?? null,
+                'is_ppn'              => $isPpn,
+                'tax_rate_value'      => $taxRateValue,
+                'is_pph23'            => $isPph23,
+                'pph23_rate'          => $pph23Rate,
+                'pph23_amount'        => $pph23Amount,
+                'grand_total'         => $grandTotal,
+                'total_paid'          => $totalDpPaid,
+                'unpaid_balance'      => $unpaidBalance,
             ]);
 
             foreach ($data['items'] as $itemData) {
-                $qty = (float)($itemData['qty'] ?? 0);
+                $qty   = (float)($itemData['qty'] ?? 0);
                 $price = (float)($itemData['price'] ?? 0);
-                $subtotal = $qty * $price;
-
                 InvoiceItem::create([
                     'invoice_id'  => $invoice->id,
                     'description' => $itemData['description'] ?? '',
                     'netto'       => $itemData['netto'] ?? 0,
                     'qty'         => $qty,
                     'price'       => $price,
-                    'subtotal'    => $subtotal,
+                    'subtotal'    => $qty * $price,
                 ]);
             }
 

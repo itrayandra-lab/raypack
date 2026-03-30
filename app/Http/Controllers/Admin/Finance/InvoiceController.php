@@ -62,20 +62,41 @@ class InvoiceController extends Controller
                     return '<div><strong>' . $supplier . '</strong></div><small class="text-muted">' . $bank . '</small>';
                 })
                 ->addColumn('col_tagihan', function ($row) {
-                    $subtotal  = number_format($row->subtotal_items ?? 0, 0, ',', '.');
-                    $ppn       = $row->is_ppn ? number_format(($row->grand_total - ($row->subtotal_items ?? 0)), 0, ',', '.') : '-';
+                    $subtotalItems = (float)($row->subtotal_items ?? 0);
+                    $discountAmt   = (float)($row->discount_amount ?? 0);
+                    $afterDiscount = $subtotalItems - $discountAmt;
+
+                    // PPN dihitung dari tax_rate_value × afterDiscount (atau dp_amount untuk PROFORMA)
+                    if ($row->is_ppn && $row->tax_rate_value > 0) {
+                        $base      = $row->type === 'PROFORMA' ? (float)($row->dp_amount ?: $afterDiscount) : $afterDiscount;
+                        $ppnAmount = $base * (float)$row->tax_rate_value / 100;
+                        $ppnFmt    = 'Rp ' . number_format($ppnAmount, 0, ',', '.');
+                    } else {
+                        $ppnFmt = '-';
+                    }
+
+                    $pph23Amt  = (float)($row->pph23_amount ?? 0);
+                    $subtotal  = number_format($subtotalItems, 0, ',', '.');
+                    $discount  = $discountAmt > 0 ? '- Rp ' . number_format($discountAmt, 0, ',', '.') : null;
                     $grand     = number_format($row->grand_total, 0, ',', '.');
                     $paid      = number_format($row->total_paid, 0, ',', '.');
                     $sisa      = number_format($row->unpaid_balance, 0, ',', '.');
                     $sisaClass = $row->unpaid_balance > 0 ? 'text-danger' : 'text-success';
-                    return '
-                        <table class="table table-condensed" style="margin:0;font-size:11px;">
-                            <tr><td>Subtotal</td><td class="text-right">Rp ' . $subtotal . '</td></tr>
-                            <tr><td>PPN</td><td class="text-right">' . ($row->is_ppn ? 'Rp ' . $ppn : '-') . '</td></tr>
-                            <tr><td><strong>Grand Total</strong></td><td class="text-right"><strong>Rp ' . $grand . '</strong></td></tr>
-                            <tr><td>Dibayar</td><td class="text-right text-success">Rp ' . $paid . '</td></tr>
-                            <tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>
-                        </table>';
+
+                    $html = '<table class="table table-condensed" style="margin:0;font-size:11px;">';
+                    $html .= '<tr><td>Subtotal</td><td class="text-right">Rp ' . $subtotal . '</td></tr>';
+                    if ($discount) {
+                        $html .= '<tr><td class="text-muted">Diskon</td><td class="text-right text-danger">' . $discount . '</td></tr>';
+                    }
+                    $html .= '<tr><td>PPN</td><td class="text-right">' . $ppnFmt . '</td></tr>';
+                    if ($pph23Amt > 0) {
+                        $html .= '<tr><td class="text-muted">PPh23</td><td class="text-right text-danger">- Rp ' . number_format($pph23Amt, 0, ',', '.') . '</td></tr>';
+                    }
+                    $html .= '<tr><td><strong>Grand Total</strong></td><td class="text-right"><strong>Rp ' . $grand . '</strong></td></tr>';
+                    $html .= '<tr><td>Dibayar</td><td class="text-right text-success">Rp ' . $paid . '</td></tr>';
+                    $html .= '<tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>';
+                    $html .= '</table>';
+                    return $html;
                 })
                 ->addColumn('col_status', function ($row) {
                     $typeClass = $row->type === 'PROFORMA' ? 'label-info' : 'label-success';
@@ -134,13 +155,16 @@ class InvoiceController extends Controller
     {
         $invoice = Invoice::with(['items', 'po.supplier', 'bankAccount.bank', 'taxAttribute', 'company'])->findOrFail($id);
         $bankAccounts = BankAccount::with('bank')->get();
-        $companies = \App\Models\Company::all();
-        $taxes = Attribute::whereHas('group', fn($q) => $q->where('code', 'TAX'))->get();
-        if ($taxes->isEmpty()) {
-            $taxes = Attribute::where('name', 'like', '%PPN%')->get();
-        }
+        $companies    = \App\Models\Company::all();
+
+        $taxAttr   = Attribute::where('code', 'TAXS')->first();
+        $ppnRate   = $taxAttr ? (float) filter_var($taxAttr->name, FILTER_SANITIZE_NUMBER_INT) : 11;
+
+        $pph23Attr = Attribute::where('code', 'PPH23')->first();
+        $pph23Rate = $pph23Attr ? (float) filter_var($pph23Attr->name, FILTER_SANITIZE_NUMBER_INT) : 2;
+
         $page = 'Edit Invoice';
-        return view('pages.admin.finance.invoices.edit', compact('invoice', 'page', 'bankAccounts', 'companies', 'taxes'));
+        return view('pages.admin.finance.invoices.edit', compact('invoice', 'page', 'bankAccounts', 'companies', 'ppnRate', 'pph23Rate'));
     }
 
     public function update(Request $request, $id)
@@ -148,40 +172,68 @@ class InvoiceController extends Controller
         $invoice = Invoice::with('items')->findOrFail($id);
 
         $request->validate([
-            'bank_account_id'  => 'required|exists:m_bank_account,id',
-            'company_id'       => 'nullable|exists:m_company,id',
-            'tax_attribute_id' => 'nullable|exists:m_attribute,id',
-            'due_date'         => 'nullable|date',
-            'notes'            => 'nullable|string|max:1000',
-            'items'            => 'required|array|min:1',
+            'bank_account_id'     => 'required|exists:m_bank_account,id',
+            'company_id'          => 'nullable|exists:m_company,id',
+            'ppn_mode'            => 'required|in:0,ppn',
+            'due_date'            => 'nullable|date',
+            'notes'               => 'nullable|string|max:1000',
+            'items'               => 'required|array|min:1',
             'items.*.description' => 'required|string',
-            'items.*.qty'      => 'required|numeric|min:0',
-            'items.*.price'    => 'required|numeric|min:0',
+            'items.*.qty'         => 'required|numeric|min:0',
+            'items.*.price'       => 'required|numeric|min:0',
+            'discount_mode'       => 'nullable|in:percentage,nominal',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'discount_amount'     => 'nullable|numeric|min:0',
+            'is_pph23'            => 'nullable',
         ]);
 
-        $taxAttr = Attribute::find($request->tax_attribute_id);
-        $taxRate = 0;
-        if ($taxAttr) {
-            preg_match('/(\d+)%/', $taxAttr->name, $matches);
-            $taxRate = isset($matches[1]) ? (float)$matches[1] : 0;
+        // PPN
+        $isPpn   = $request->ppn_mode === 'ppn';
+        $ppnRate = 0;
+        if ($isPpn) {
+            $taxAttr = Attribute::where('code', 'TAXS')->first();
+            if ($taxAttr) { preg_match('/(\d+(?:\.\d+)?)/', $taxAttr->name, $m); $ppnRate = isset($m[1]) ? (float)$m[1] : 11; }
+            else { $ppnRate = 11; }
         }
 
+        // PPh23
+        $isPph23   = (bool)$request->is_pph23;
+        $pph23Rate = 0;
+        if ($isPph23) {
+            $pph23Attr = Attribute::where('code', 'PPH23')->first();
+            if ($pph23Attr) { preg_match('/(\d+(?:\.\d+)?)/', $pph23Attr->name, $m); $pph23Rate = isset($m[1]) ? (float)$m[1] : 2; }
+            else { $pph23Rate = 2; }
+        }
+
+        // Discount
+        $discountMode = $request->discount_mode ?? 'nominal';
+        $discountPct  = (float)($request->discount_percentage ?? 0);
+        $discountAmt  = (float)($request->discount_amount ?? 0);
+
         $subtotal = collect($request->items)->sum(fn($i) => $i['qty'] * $i['price']);
-        $taxAmount = $taxRate > 0 ? ($subtotal * $taxRate / 100) : 0;
-        $grandTotal = $subtotal + $taxAmount;
+        if ($discountMode === 'percentage' && $discountPct > 0) { $discountAmt = $subtotal * $discountPct / 100; }
+        $afterDiscount = $subtotal - $discountAmt;
+
+        $taxAmount   = $isPpn   ? ($afterDiscount * $ppnRate   / 100) : 0;
+        $pph23Amount = $isPph23 ? ($afterDiscount * $pph23Rate / 100) : 0;
+        $grandTotal  = $afterDiscount + $taxAmount - $pph23Amount;
         $unpaidBalance = max(0, $grandTotal - $invoice->total_paid);
 
-        DB::transaction(function () use ($invoice, $request, $taxRate, $grandTotal, $unpaidBalance) {
+        DB::transaction(function () use ($invoice, $request, $isPpn, $ppnRate, $isPph23, $pph23Rate, $pph23Amount, $discountAmt, $discountPct, $grandTotal, $unpaidBalance) {
             $invoice->update([
-                'bank_account_id'  => $request->bank_account_id,
-                'company_id'       => $request->company_id,
-                'tax_attribute_id' => $request->tax_attribute_id,
-                'is_ppn'           => $request->tax_attribute_id ? true : false,
-                'tax_rate_value'   => $taxRate,
-                'grand_total'      => $grandTotal,
-                'unpaid_balance'   => $unpaidBalance,
-                'due_date'         => $request->due_date,
-                'notes'            => $request->notes,
+                'bank_account_id'     => $request->bank_account_id,
+                'company_id'          => $request->company_id,
+                'is_ppn'              => $isPpn,
+                'tax_rate_value'      => $ppnRate,
+                'is_pph23'            => $isPph23,
+                'pph23_rate'          => $pph23Rate,
+                'pph23_amount'        => $pph23Amount,
+                'discount_amount'     => $discountAmt,
+                'discount_percentage' => $discountPct,
+                'grand_total'         => $grandTotal,
+                'unpaid_balance'      => $unpaidBalance,
+                'due_date'            => $request->due_date,
+                'notes'               => $request->notes,
             ]);
 
             $invoice->items()->delete();
@@ -211,20 +263,29 @@ class InvoiceController extends Controller
             $invoice = Invoice::with([
                 'items',
                 'po.supplier',
+                'po.customer',
                 'bankAccount.bank',
                 'taxAttribute',
                 'company',
             ])->findOrFail($id);
 
             $supplier = $invoice->po->supplier ?? null;
+            $customer = $invoice->po->customer ?? null;
             $bank     = $invoice->bankAccount  ?? null;
             $company  = $invoice->company      ?? null;
 
-            // Warna biru tema
+            // Logo dari company, fallback ke assets/logo.png
+            $logoPath = public_path('assets/logo.png');
+            if ($company && $company->logo_path) {
+                $companyLogo = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
+                if (file_exists($companyLogo)) {
+                    $logoPath = $companyLogo;
+                }
+            }
+
             $blue  = [0,  84, 166];
             $lblue = [173, 214, 240];
             $white = [255, 255, 255];
-
             $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
 
             \Fpdf::AddPage('P', 'A4');
@@ -232,124 +293,127 @@ class InvoiceController extends Controller
             \Fpdf::SetAutoPageBreak(true, 15);
             \Fpdf::AliasNbPages();
 
-            // ── HEADER BIRU ──────────────────────────────────────────────────────
-            \Fpdf::SetFillColor(...$blue);
-            \Fpdf::Rect($lm, 10, $printW, 38, 'F');
+            // ── HEADER PUTIH + GARIS BAWAH HITAM ────────────────────────────────
+            \Fpdf::SetDrawColor(0, 0, 0);
+            \Fpdf::SetLineWidth(0.4);
+            \Fpdf::Line($lm, 40, $pw - $rm, 40);
 
-            // Logo kiri
-            $logoPath = public_path('assets/logo.png');
             if (file_exists($logoPath)) {
-                \Fpdf::Image($logoPath, $lm + 2, 12, 28);
+                \Fpdf::Image($logoPath, $lm + 2, 12, 30);
             }
 
-            // Judul kanan
-            $typeLabel = $invoice->type === 'PROFORMA' ? 'PROFORMA' : 'INVOICE';
-            \Fpdf::SetTextColor(...$white);
-            \Fpdf::SetFont('Arial', 'B', 20);
-            \Fpdf::SetXY($lm + 90, 13);
-            \Fpdf::Cell($printW - 90, 10, $typeLabel, 0, 1, 'R');
-            if ($invoice->type === 'PROFORMA') {
-                \Fpdf::SetFont('Arial', 'B', 20);
-                \Fpdf::SetX($lm + 90);
-                \Fpdf::Cell($printW - 90, 10, 'INVOICE', 0, 1, 'R');
-            }
+            // Judul teks biru
+            $typeTop = $invoice->type === 'PROFORMA' ? 'PROFORMA' : '';
+            \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetFont('Arial', 'B', 22);
+            \Fpdf::SetXY($lm + 55, 13);
+            \Fpdf::Cell($printW - 55, 11, $typeTop, 0, 1, 'R');
+            \Fpdf::SetX($lm + 55);
+            \Fpdf::Cell($printW - 55, 11, 'INVOICE', 0, 1, 'R');
 
-            // ── CONTACT DETAILS (bawah header biru) ──────────────────────────────
-            \Fpdf::SetFillColor(...$blue);
-            \Fpdf::Rect($lm, 48, $printW / 2 - 5, 22, 'F');
+            // margin bottom header = 20px → section berikutnya mulai di 48 + 8 = 56 (garis di 48, padding 8)
+            $sectionY = 44; // Y mulai section info
 
-            \Fpdf::SetTextColor(...$white);
-            \Fpdf::SetFont('Arial', 'B', 7);
-            \Fpdf::SetXY($lm + 2, 49);
-            \Fpdf::Cell(60, 4, 'CONTACT DETAILS', 0, 1, 'L');
+            // ── BLOK INFO INVOICE: outline biru, teks HITAM ──────────────────────
+            $infoBoxX = $lm + $printW / 2;
+            $infoBoxW = $printW / 2;
+            \Fpdf::SetFillColor(...$white);
+            \Fpdf::SetDrawColor(...$white);
+            \Fpdf::SetLineWidth(0);
+            \Fpdf::Rect($infoBoxX, $sectionY, $infoBoxW, 32, 'D');
 
-            $compPhone = $company->phone ?? '0822-8959-4567';
-            $compEmail = $company->email ?? 'finance@lunaray.id';
-            \Fpdf::SetFont('Arial', '', 7);
-            \Fpdf::SetX($lm + 2);
-            \Fpdf::Cell(15, 4, 'Telepon', 0, 0, 'L');
-            \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
-            \Fpdf::Cell(60, 4, $compPhone, 0, 1, 'L');
-            \Fpdf::SetX($lm + 2);
-            \Fpdf::Cell(15, 4, 'Email', 0, 0, 'L');
-            \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
-            \Fpdf::Cell(60, 4, $compEmail, 0, 1, 'L');
-
-            // ── INFO INVOICE (kanan, sejajar contact details) ─────────────────────
-            $rightX  = $lm + $printW / 2 + 5;
-            $infoY   = 49;
-            $lbW     = 28; $valW = $printW / 2 - $lbW - 8;
-
-            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetTextColor(0, 0, 0); // teks hitam
             $infoRows = [
-                ['No.',           $invoice->invoice_no],
-                ['Tgl. Invoice',  $invoice->created_at->format('d M Y')],
-                ['Jatuh Tempo',   $invoice->due_date ? $invoice->due_date->format('d M Y') : '-'],
-                ['Tgl. PO',       $invoice->po && $invoice->po->po_date ? \Carbon\Carbon::parse($invoice->po->po_date)->format('d M Y') : '-'],
-                ['No. PO',        $invoice->po->po_number ?? '-'],
+                ['No.',          $invoice->invoice_no],
+                ['Tgl. Invoice', $invoice->created_at->format('d M Y')],
+                ['Jatuh Tempo',  $invoice->due_date ? $invoice->due_date->format('d M Y') : '-'],
+                ['Tgl. PO',      $invoice->po && $invoice->po->po_date ? \Carbon\Carbon::parse($invoice->po->po_date)->format('d M Y') : '-'],
+                ['No. PO',       $invoice->po->po_number ?? '-'],
             ];
+            $iy = $sectionY + 1.5;
             foreach ($infoRows as $r) {
                 \Fpdf::SetFont('Arial', 'B', 7);
-                \Fpdf::SetXY($rightX, $infoY);
-                \Fpdf::Cell($lbW, 4, $r[0], 0, 0, 'L');
-                \Fpdf::Cell(3,   4, ':', 0, 0, 'C');
-                \Fpdf::SetFont('Arial', 'B', 7);
-                \Fpdf::Cell($valW, 4, $r[1], 0, 0, 'R');
-                $infoY += 4;
+                \Fpdf::SetXY($infoBoxX + 2, $iy);
+                \Fpdf::Cell(28, 5.5, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,  5.5, ':', 0, 0, 'C');
+                \Fpdf::SetFont('Arial', '', 7);
+                \Fpdf::Cell($infoBoxW - 35, 5.5, $r[1], 0, 0, 'R');
+                $iy += 6;
             }
 
-            \Fpdf::SetY(73);
+            // ── CONTACT DETAILS (kiri, sejajar blok info) ────────────────────────
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetDrawColor(0, 0, 0);
+            \Fpdf::SetLineWidth(0.2);
+            \Fpdf::SetFont('Arial', 'B', 7);
+            \Fpdf::SetXY($lm, $sectionY);
+            \Fpdf::Cell(80, 5, 'CONTACT DETAILS', 0, 1, 'L');
+            foreach ([['Telepon', $company->phone ?? '-'], ['Email', $company->email ?? '-']] as $r) {
+                \Fpdf::SetX($lm);
+                \Fpdf::SetFont('Arial', 'B', 7);
+                \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
+                \Fpdf::SetFont('Arial', '', 7);
+                \Fpdf::Cell(60, 5, $r[1], 0, 1, 'L');
+            }
 
-            // ── KEPADA + TOTAL AMOUNT ─────────────────────────────────────────────
-            $halfW = $printW / 2 - 3;
+            // ── KEPADA (customer) + TOTAL AMOUNT ─────────────────────────────────
+            // Hitung tinggi kotak biru muda secara dinamis sesuai konten
+            $halfW  = $printW / 2 - 3;
+            $kepY   = $sectionY + 32 + 4; // tepat di bawah info box + gap 4
 
-            // Kotak "Kepada" kiri
+            $toName    = $customer
+                ? ($customer->greeting ? $customer->greeting . ' ' . $customer->nama_customer : $customer->nama_customer)
+                : ($supplier ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name) : '-');
+            $toPhone   = $customer ? ($customer->phone   ?? '-') : ($supplier->phone   ?? '-');
+            $toAddress = $customer ? ($customer->address ?? '-') : ($supplier->address ?? '-');
+
+            // Hitung tinggi alamat (estimasi MultiCell)
+            $addrLines = ceil(strlen($toAddress) / 38) ?: 1;
+            $boxH = 5 + 5 + ($addrLines * 4) + 4; // Kepada + Telepon + Alamat + padding
+
             \Fpdf::SetFillColor(...$lblue);
             \Fpdf::SetDrawColor(...$lblue);
-            \Fpdf::Rect($lm, 73, $halfW, 30, 'F');
+            \Fpdf::Rect($lm, $kepY, $halfW, $boxH, 'F');
 
             \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetFont('Arial', '', 8);
-            $toY = 74;
-            $toRows = [
-                ['Kepada',  $supplier ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name) : '-'],
-                ['Telepon', $supplier->phone   ?? '-'],
-                ['Alamat',  $supplier->address ?? '-'],
-            ];
-            foreach ($toRows as $r) {
+            $toY = $kepY + 2;
+            foreach ([['Kepada', $toName], ['Telepon', $toPhone]] as $r) {
                 \Fpdf::SetXY($lm + 2, $toY);
                 \Fpdf::SetFont('Arial', 'B', 8);
-                \Fpdf::Cell(18, 4, $r[0], 0, 0, 'L');
-                \Fpdf::Cell(3,  4, ':', 0, 0, 'C');
+                \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
+                \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
                 \Fpdf::SetFont('Arial', '', 8);
-                if ($r[0] === 'Alamat') {
-                    \Fpdf::SetXY($lm + 23, $toY);
-                    \Fpdf::MultiCell($halfW - 25, 4, $r[1], 0, 'L');
-                    $toY = \Fpdf::GetY();
-                } else {
-                    \Fpdf::Cell($halfW - 23, 4, $r[1], 0, 1, 'L');
-                    $toY += 4;
-                }
+                \Fpdf::Cell($halfW - 23, 5, $r[1], 0, 0, 'L');
+                $toY += 5;
             }
+            \Fpdf::SetXY($lm + 2, $toY);
+            \Fpdf::SetFont('Arial', 'B', 8);
+            \Fpdf::Cell(18, 5, 'Alamat', 0, 0, 'L');
+            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
+            \Fpdf::SetFont('Arial', '', 8);
+            \Fpdf::SetXY($lm + 23, $toY);
+            \Fpdf::MultiCell($halfW - 25, 4, $toAddress, 0, 'L');
 
-            // Kotak "Total Amount Payable" kanan
+            // Total Amount kanan — sejajar dengan kotak kepada
             $rightBoxX = $lm + $halfW + 6;
             $rightBoxW = $printW - $halfW - 6;
-            \Fpdf::SetTextColor(0, 0, 0);
             \Fpdf::SetFont('Arial', 'B', 8);
-            \Fpdf::SetXY($rightBoxX, 74);
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetXY($rightBoxX, $kepY + 2);
             \Fpdf::Cell($rightBoxW, 5, 'TOTAL YANG HARUS DIBAYAR', 0, 1, 'C');
             \Fpdf::SetFont('Arial', 'B', 18);
             \Fpdf::SetTextColor(...$blue);
-            \Fpdf::SetXY($rightBoxX, 80);
+            \Fpdf::SetXY($rightBoxX, $kepY + 8);
             \Fpdf::Cell($rightBoxW, 10, number_format($invoice->grand_total, 0, ',', '.'), 0, 1, 'C');
 
-            \Fpdf::SetY(106);
+            // Y setelah kedua kolom selesai + gap 4
+            \Fpdf::SetY($kepY + $boxH + 4);
             \Fpdf::SetTextColor(0, 0, 0);
             \Fpdf::SetDrawColor(0, 0, 0);
 
             // ── TABEL ITEMS ───────────────────────────────────────────────────────
-            $cW = [$printW - 85, 18, 18, 25, 24]; // Deskripsi, Netto, Qty, Harga, Subtotal
+            $cW    = [$printW - 85, 18, 18, 25, 24];
             $heads = ['Deskripsi', 'Netto', 'Qty', 'Harga', 'Sub Total'];
 
             \Fpdf::SetFillColor(...$blue);
@@ -384,11 +448,10 @@ class InvoiceController extends Controller
                 $fill = !$fill;
             }
 
-            // Garis bawah tabel
             \Fpdf::SetLineWidth(0.3);
             \Fpdf::SetDrawColor(...$blue);
             \Fpdf::Line($lm, \Fpdf::GetY(), $pw - $rm, \Fpdf::GetY());
-            \Fpdf::Ln(4);
+            \Fpdf::Ln(3);
 
             // ── PAYMENT METHOD (kiri) + SUMMARY (kanan) ───────────────────────────
             $pmW  = $halfW;
@@ -396,19 +459,16 @@ class InvoiceController extends Controller
             $sumW = $printW - $pmW - 6;
             $secY = \Fpdf::GetY();
 
-            // Payment Method
             \Fpdf::SetTextColor(...$blue);
             \Fpdf::SetFont('Arial', 'B', 9);
             \Fpdf::SetXY($lm, $secY);
             \Fpdf::Cell($pmW, 5, 'METODE PEMBAYARAN', 0, 1, 'L');
             \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetFont('Arial', '', 8);
-            $pmRows = [
-                ['Nama Bank',   $bank->bank->bank_name ?? '-'],
-                ['No. Rekening', $bank->account_number ?? '-'],
-                ['Atas Nama',   $bank->account_name   ?? '-'],
-            ];
-            foreach ($pmRows as $r) {
+            foreach ([
+                ['Nama Bank',    $bank->bank->bank_name ?? '-'],
+                ['No. Rekening', $bank->account_number  ?? '-'],
+                ['Atas Nama',    $bank->account_name    ?? '-'],
+            ] as $r) {
                 \Fpdf::SetX($lm);
                 \Fpdf::SetFont('Arial', 'B', 8);
                 \Fpdf::Cell(28, 5, $r[0], 0, 0, 'L');
@@ -417,19 +477,15 @@ class InvoiceController extends Controller
                 \Fpdf::Cell($pmW - 31, 5, $r[1], 0, 1, 'L');
             }
 
-            // Summary kanan
+            // Summary
             $base   = $invoice->type === 'PROFORMA' ? ($invoice->dp_amount ?: $itemsSubtotal) : $itemsSubtotal;
             $taxAmt = $invoice->is_ppn ? ($base * $invoice->tax_rate_value / 100) : 0;
-
-            $sumRows = [
-                ['Total',       number_format($itemsSubtotal, 0, ',', '.'), false],
-                ['Lainnya',     '',                                          false],
-            ];
+            $sumRows = [['Total', number_format($itemsSubtotal, 0, ',', '.'), false]];
             if ($invoice->is_ppn) {
                 $sumRows[] = ['PPN ' . number_format($invoice->tax_rate_value, 0) . '%', number_format($taxAmt, 0, ',', '.'), false];
             }
             $sumRows[] = ['GRAND TOTAL', number_format($invoice->grand_total, 0, ',', '.'), true];
-            $sumRows[] = ['Dibayar',     number_format($invoice->total_paid, 0, ',', '.'), false];
+            $sumRows[] = ['Dibayar',     number_format($invoice->total_paid,  0, ',', '.'), false];
 
             $sy = $secY;
             foreach ($sumRows as $sr) {
@@ -441,36 +497,34 @@ class InvoiceController extends Controller
                     \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L', true);
                     \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R', true);
                 } else {
-                    \Fpdf::SetFillColor(240, 248, 255);
                     \Fpdf::SetTextColor(0, 0, 0);
-                    \Fpdf::SetFont('Arial', $sr[0] === 'Lainnya' ? 'I' : '', 8);
+                    \Fpdf::SetFont('Arial', '', 8);
                     \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L');
                     \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R');
                 }
                 $sy += 5;
             }
 
-            // Unpaid Balance
+            // Sisa Tagihan
             \Fpdf::SetXY($sumX, $sy);
             \Fpdf::SetFillColor(...$blue);
             \Fpdf::SetTextColor(...$white);
             \Fpdf::SetFont('Arial', 'B', 9);
             $sisaLabel = $invoice->unpaid_balance <= 0 ? 'LUNAS' : number_format($invoice->unpaid_balance, 0, ',', '.');
             \Fpdf::Cell($sumW / 2, 6, 'Sisa Tagihan', 0, 0, 'L', true);
-            \Fpdf::Cell($sumW / 2, 6, $sisaLabel, 0, 0, 'R', true);
+            \Fpdf::Cell($sumW / 2, 6, $sisaLabel,     0, 0, 'R', true);
             $sy += 6;
 
-            // Pesan kirim bukti
-            \Fpdf::SetXY($sumX, $sy + 2);
+            // Pesan email
+            \Fpdf::SetXY($sumX, $sy + 1);
             \Fpdf::SetTextColor(200, 0, 0);
             \Fpdf::SetFont('Arial', 'I', 7);
-            $compEmail2 = $company->email ?? 'finance@lunaray.id';
-            \Fpdf::MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . $compEmail2, 0, 'L');
+            \Fpdf::MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . ($company->email ?? 'finance@lunaray.id'), 0, 'L');
 
-            // ── CATATAN ───────────────────────────────────────────────────────────
+            // Catatan
             \Fpdf::SetTextColor(0, 0, 0);
-            $noteY = max(\Fpdf::GetY(), $sy + 12);
             if ($invoice->notes) {
+                $noteY = max(\Fpdf::GetY() + 1, $sy + 9);
                 \Fpdf::SetXY($sumX, $noteY);
                 \Fpdf::SetFont('Arial', 'B', 8);
                 \Fpdf::Cell($sumW, 4, 'Catatan:', 0, 1, 'L');
@@ -481,20 +535,24 @@ class InvoiceController extends Controller
             }
 
             // ── FOOTER ────────────────────────────────────────────────────────────
-            $footY = max(\Fpdf::GetY() + 8, $secY + 55);
-            \Fpdf::SetY($footY);
+            // Ambil posisi Y terbawah dari kedua kolom
+            $leftColY  = \Fpdf::GetY();
+            $rightColY = $invoice->notes ? \Fpdf::GetY() : $sy + 14;
+            $footY     = max($leftColY, $rightColY) + 6;
 
-            // Logo + TTD kiri
-            if (file_exists($logoPath)) {
-                \Fpdf::Image($logoPath, $lm, $footY, 20);
-            }
-            \Fpdf::SetXY($lm, $footY + 22);
+            // // Garis atas footer
+            // \Fpdf::SetDrawColor(...$blue);
+            // \Fpdf::SetLineWidth(0.4);
+            // \Fpdf::Line($lm, $footY, $pw - $rm, $footY);
+            // $footY += 4;
+
+            // TTD kiri — tanpa logo, langsung garis + nama
             \Fpdf::SetLineWidth(0.5);
             \Fpdf::SetDrawColor(...$blue);
-            \Fpdf::Line($lm, $footY + 22, $lm + 50, $footY + 22);
+            \Fpdf::Line($lm, $footY + 12, $lm + 50, $footY + 12);
             \Fpdf::SetFont('Arial', 'B', 9);
             \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($lm, $footY + 24);
+            \Fpdf::SetXY($lm, $footY + 14);
             \Fpdf::Cell(50, 5, strtoupper(auth()->user()->name ?? 'Finance'), 0, 1, 'C');
             \Fpdf::SetFont('Arial', '', 8);
             \Fpdf::SetX($lm);
@@ -503,9 +561,10 @@ class InvoiceController extends Controller
             // Thank you kanan
             \Fpdf::SetFont('Arial', 'B', 10);
             \Fpdf::SetTextColor(...$blue);
-            \Fpdf::SetXY($sumX, $footY + 20);
+            \Fpdf::SetXY($sumX, $footY + 8);
             \Fpdf::Cell($sumW, 6, 'TERIMA KASIH', 0, 1, 'C');
             \Fpdf::SetFont('Arial', '', 9);
+            \Fpdf::SetTextColor(0, 0, 0);
             \Fpdf::SetX($sumX);
             \Fpdf::Cell($sumW, 5, 'Raycorp Team.', 0, 1, 'C');
 
@@ -516,7 +575,15 @@ class InvoiceController extends Controller
 
     public function show($id)
     {
-        $invoice = Invoice::with(['items', 'po.supplier', 'bankAccount.bank', 'paymentLogs', 'taxAttribute', 'company'])->findOrFail($id);
+        $invoice = Invoice::with([
+            'items',
+            'po.supplier',
+            'po.customer',
+            'bankAccount.bank',
+            'paymentLogs',
+            'taxAttribute',
+            'company',
+        ])->findOrFail($id);
         $page = 'Detail Invoice';
         $bankAccounts = BankAccount::with('bank')->get();
         return view('pages.admin.finance.invoices.show', compact('invoice', 'page', 'bankAccounts'));
@@ -534,18 +601,22 @@ class InvoiceController extends Controller
             $totalDpPaid = $this->invoiceService->getTotalDpPaidForPO($po->id);
         }
 
-        $pos = PurchaseOrder::with('supplier')->orderBy('po_number', 'desc')->get();
+        $pos         = PurchaseOrder::with('supplier')->orderBy('po_number', 'desc')->get();
         $bankAccounts = BankAccount::with('bank')->get();
-        $companies = \App\Models\Company::all();
-        $taxes = Attribute::whereHas('group', fn($q) => $q->where('code', 'TAX'))->get();
-        if ($taxes->isEmpty()) {
-            $taxes = Attribute::where('name', 'like', '%PPN%')->get();
-        }
-        $defaultTaxId = $taxes->filter(fn($t) => str_contains(strtoupper($t->name), 'PPN'))->first()?->id;
+        $companies   = \App\Models\Company::all();
+
+        // PPN: ambil dari attribute dengan code TAXS
+        $taxAttr     = Attribute::where('code', 'TAXS')->first();
+        $ppnRate     = $taxAttr ? (float) filter_var($taxAttr->name, FILTER_SANITIZE_NUMBER_INT) : 11;
+
+        // PPh23: ambil dari attribute dengan code PPH23
+        $pph23Attr   = Attribute::where('code', 'PPH23')->first();
+        $pph23Rate   = $pph23Attr ? (float) filter_var($pph23Attr->name, FILTER_SANITIZE_NUMBER_INT) : 2;
 
         $page = 'Buat Invoice';
         return view('pages.admin.finance.invoices.create', compact(
-            'page', 'po', 'pos', 'bankAccounts', 'taxes', 'defaultTaxId', 'existingProformas', 'totalDpPaid', 'companies'
+            'page', 'po', 'pos', 'bankAccounts', 'companies',
+            'ppnRate', 'pph23Rate', 'existingProformas', 'totalDpPaid'
         ));
     }
 
@@ -554,52 +625,81 @@ class InvoiceController extends Controller
         $po = PurchaseOrder::with(['items', 'supplier'])->findOrFail($poId);
 
         $rules = [
-            'type'             => 'required|in:PROFORMA,FINAL',
-            'tax_attribute_id' => 'nullable|exists:m_attribute,id',
-            'bank_account_id'  => 'required|exists:m_bank_account,id',
-            'company_id'       => 'nullable|exists:m_company,id',
-            'items'            => 'required|array',
-            'due_date'         => 'nullable|date',
-            'notes'            => 'nullable|string|max:1000',
+            'type'               => 'required|in:PROFORMA,FINAL',
+            'ppn_mode'           => 'required|in:0,ppn',
+            'bank_account_id'    => 'required|exists:m_bank_account,id',
+            'company_id'         => 'nullable|exists:m_company,id',
+            'items'              => 'required|array',
+            'due_date'           => 'nullable|date',
+            'notes'              => 'nullable|string|max:1000',
+            'discount_mode'      => 'nullable|in:percentage,nominal',
+            'discount_percentage'=> 'nullable|numeric|min:0|max:100',
+            'discount_amount'    => 'nullable|numeric|min:0',
+            'is_pph23'           => 'nullable|boolean',
         ];
 
-        // Extra validation for Proforma
         if ($request->type === 'PROFORMA') {
-            $rules['dp_mode'] = 'required|in:percentage,nominal';
+            $rules['dp_mode']       = 'required|in:percentage,nominal';
             $rules['dp_percentage'] = 'nullable|numeric|min:0|max:100';
-            $rules['dp_amount'] = 'nullable|numeric|min:0';
+            $rules['dp_amount']     = 'nullable|numeric|min:0';
         }
 
         $request->validate($rules);
 
-        // Extract tax rate
-        $taxAttr = Attribute::find($request->tax_attribute_id);
-        $taxRate = 0;
-        if ($taxAttr) {
-            preg_match('/(\d+)%/', $taxAttr->name, $matches);
-            $taxRate = isset($matches[1]) ? (float)$matches[1] : 0;
+        // PPN rate dari attribute code TAXS
+        $ppnRate = 0;
+        $isPpn   = $request->ppn_mode === 'ppn';
+        if ($isPpn) {
+            $taxAttr = Attribute::where('code', 'TAXS')->first();
+            if ($taxAttr) {
+                preg_match('/(\d+(?:\.\d+)?)/', $taxAttr->name, $m);
+                $ppnRate = isset($m[1]) ? (float)$m[1] : 11;
+            } else {
+                $ppnRate = 11;
+            }
         }
 
+        // PPh23 rate dari attribute code PPH23
+        $isPph23   = (bool)$request->is_pph23;
+        $pph23Rate = 0;
+        if ($isPph23) {
+            $pph23Attr = Attribute::where('code', 'PPH23')->first();
+            if ($pph23Attr) {
+                preg_match('/(\d+(?:\.\d+)?)/', $pph23Attr->name, $m);
+                $pph23Rate = isset($m[1]) ? (float)$m[1] : 2;
+            } else {
+                $pph23Rate = 2;
+            }
+        }
+
+        // Discount
+        $discountMode = $request->discount_mode ?? 'nominal';
+        $discountPct  = (float)($request->discount_percentage ?? 0);
+        $discountAmt  = (float)($request->discount_amount ?? 0);
+
         $data = [
-            'is_ppn'           => $request->tax_attribute_id ? true : false,
-            'tax_attribute_id' => $request->tax_attribute_id,
-            'tax_rate_value'   => $taxRate,
-            'bank_account_id'  => $request->bank_account_id,
-            'company_id'       => $request->company_id,
-            'items'            => $request->items,
-            'due_date'         => $request->due_date,
-            'notes'            => $request->notes,
+            'is_ppn'              => $isPpn,
+            'tax_rate_value'      => $ppnRate,
+            'is_pph23'            => $isPph23,
+            'pph23_rate'          => $pph23Rate,
+            'discount_mode'       => $discountMode,
+            'discount_percentage' => $discountPct,
+            'discount_amount'     => $discountAmt,
+            'bank_account_id'     => $request->bank_account_id,
+            'company_id'          => $request->company_id,
+            'items'               => $request->items,
+            'due_date'            => $request->due_date,
+            'notes'               => $request->notes,
         ];
 
         try {
             if ($request->type === 'PROFORMA') {
-                // DP data
                 if ($request->dp_mode === 'percentage') {
                     $data['dp_percentage'] = (float)$request->dp_percentage;
-                    $data['dp_amount'] = 0; // will be calculated from percentage
+                    $data['dp_amount']     = 0;
                 } else {
                     $data['dp_percentage'] = 0;
-                    $data['dp_amount'] = (float)$request->dp_amount;
+                    $data['dp_amount']     = (float)$request->dp_amount;
                 }
                 $invoice = $this->invoiceService->createProformaFromPO($po, $data);
             } else {
