@@ -39,8 +39,20 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>{{ __('page.sample_label_current_status') }}</label>
-                                <input type="text" class="form-control" value="{{ $sampleRequest->status }}" readonly>
-                                <small class="text-muted">{{ __('page.sample_status_note') }}</small>
+                                <select name="status" class="form-control">
+                                    @if($sampleRequest->status === 'new')
+                                        <option value="new" selected>New</option>
+                                        <option value="cancel">Cancel</option>
+                                    @elseif($sampleRequest->status === 'pending')
+                                        <option value="pending" selected>Sedang Ditinjau</option>
+                                        <option value="cancel">Cancel</option>
+                                    @elseif($sampleRequest->status === 'cancel')
+                                        <option value="cancel" selected>Cancel</option>
+                                        <option value="new">New</option>
+                                    @else
+                                        <option value="{{ $sampleRequest->status }}" selected>{{ $sampleRequest->status }}</option>
+                                    @endif
+                                </select>
                             </div>
                         </div>
                         <div class="col-md-4">

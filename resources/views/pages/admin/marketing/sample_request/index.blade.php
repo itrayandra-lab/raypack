@@ -91,6 +91,15 @@
                                             </div>
                                         </a>
                                     </li>
+                                    <li class="status-item">
+                                        <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">
+                                            <span class="status-icon bg-cancel"><i class="fa fa-ban"></i></span>
+                                            <div class="status-info">
+                                                <span class="status-label">Cancel</span>
+                                                <span class="status-count">{{ $statusCounts['cancel'] ?? 0 }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
                                 </ul>
                             </div>
                         </div>
@@ -193,6 +202,7 @@
 .bg-warning { background-color: #f39c12; }
 .bg-success { background-color: #27ae60; }
 .bg-danger { background-color: #e74c3c; }
+.bg-cancel { background-color: #95a5a6; }
 
 .status-info {
     display: flex;
@@ -384,6 +394,7 @@ $(document).ready(function() {
                 $('.status-filter[data-status="pending"] .status-count').text(response.counts.pending || 0);
                 $('.status-filter[data-status="release"] .status-count').text(response.counts.release || 0);
                 $('.status-filter[data-status="reject"] .status-count').text(response.counts.reject || 0);
+                $('.status-filter[data-status="cancel"] .status-count').text(response.counts.cancel || 0);
             }
         });
     }

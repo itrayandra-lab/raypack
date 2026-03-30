@@ -82,8 +82,14 @@ class SampleRequestController extends Controller
                                     </a> ';
                     }
                     
-                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('edit marketing sample requests')) {
+                    if (in_array($row->status, ['new', 'reject', 'pending']) && auth()->user()->can('edit marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
+                                        <i class="fa fa-edit"></i>
+                                    </a> ';
+                    }
+
+                    if ($row->status === 'cancel' && auth()->user()->can('edit marketing sample requests')) {
+                        $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit / Kembalikan ke New">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
@@ -323,7 +329,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::whereIn('status', ['new', 'reject']);
+        $query = SampleRequest::whereIn('status', ['new', 'reject', 'pending', 'cancel']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -351,7 +357,7 @@ class SampleRequestController extends Controller
         
         $user = Auth::user();
         
-        $query = SampleRequest::whereIn('status', ['new', 'reject']);
+        $query = SampleRequest::whereIn('status', ['new', 'reject', 'pending', 'cancel']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -384,10 +390,11 @@ class SampleRequestController extends Controller
             'secondary_pkg_ids' => 'nullable|array',
             'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string',
-            'color_reference_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
+            'color_reference_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'status' => 'nullable|string|in:new,pending,cancel'
         ]);
 
-        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file']);
+        $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file', 'status']);
         $data['updated_by'] = $user->id;
 
         if ($request->hasFile('color_reference_file')) {
@@ -416,6 +423,24 @@ class SampleRequestController extends Controller
         // If status was reject, reset to pending (Under Review)
         if ($sampleRequest->status === 'reject') {
             $data['status'] = 'pending';
+        }
+        // If status is pending, keep it as pending (still under review)
+
+        // Handle status change from form (new -> cancel, pending -> cancel)
+        if ($request->has('status')) {
+            $currentStatus = $sampleRequest->status;
+            $newStatus = $request->input('status');
+
+            $allowedTransitions = [
+                'new'     => ['new', 'cancel'],
+                'pending' => ['pending', 'cancel'],
+                'reject'  => ['pending'],
+                'cancel'  => ['new', 'cancel'],
+            ];
+
+            if (isset($allowedTransitions[$currentStatus]) && in_array($newStatus, $allowedTransitions[$currentStatus])) {
+                $data['status'] = $newStatus;
+            }
         }
 
         $sampleRequest->update($data);
