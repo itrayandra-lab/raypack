@@ -23,7 +23,7 @@
      
     <!-- Additional Styles -->
     @stack('styles')
-    <link href="{{ asset('dist/css/ai-sidebar.css') }}" rel="stylesheet" type="text/css">
+    <link href="{{ asset('dist/css/ai-sidebar.css') }}?v={{ filemtime(public_path('dist/css/ai-sidebar.css')) }}" rel="stylesheet" type="text/css">
 </head>
 
 
@@ -67,7 +67,7 @@
 
     @include('components.confrm_session_swal')
 
-    <script src="{{ asset('dist/js/ai-sidebar.js') }}"></script>
+    <script src="{{ asset('dist/js/ai-sidebar.js') }}?v={{ filemtime(public_path('dist/js/ai-sidebar.js')) }}"></script>
 
     <script>
         $(document).on('click', '.notification-item', function(e) {
