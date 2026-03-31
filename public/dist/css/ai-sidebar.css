@@ -309,3 +309,50 @@ body.ai-sidebar-open .content-page {
     margin-right: 400px;
     transition: margin-right .25s ease;
 }
+
+/* ── Markdown rendering dalam bubble bot ── */
+.ai-msg.bot .ai-bubble p { margin: 0 0 6px 0; line-height: 1.5; }
+.ai-msg.bot .ai-bubble p:last-child { margin-bottom: 0; }
+.ai-msg.bot .ai-bubble strong { font-weight: 700; }
+.ai-msg.bot .ai-bubble em { font-style: italic; }
+.ai-msg.bot .ai-bubble code {
+    background: #e8ecf0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 11px;
+}
+.ai-msg.bot .ai-bubble .ai-list {
+    margin: 4px 0 6px 0;
+    padding-left: 18px;
+}
+.ai-msg.bot .ai-bubble .ai-list li { margin-bottom: 3px; line-height: 1.5; }
+
+/* Tabel dari Markdown */
+.ai-table-wrap {
+    overflow-x: auto;
+    margin: 6px 0;
+    border-radius: 6px;
+    border: 1px solid #dde2e8;
+}
+.ai-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    min-width: 200px;
+}
+.ai-table th {
+    background: #e8ecf0;
+    padding: 5px 8px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid #cdd3da;
+    white-space: nowrap;
+}
+.ai-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #eef0f3;
+    vertical-align: top;
+}
+.ai-table tr:last-child td { border-bottom: none; }
+.ai-table tr:nth-child(even) td { background: #f9fafb; }

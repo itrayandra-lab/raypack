@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CategoryProductController;
+use App\Http\Controllers\Api\CustomAiController as ApiCustomAiController;
 use App\Http\Controllers\Api\FormulationController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\UserController;
@@ -50,4 +51,8 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     
     // Employee API Routes
     Route::get('/employees', [UserController::class, 'employees']);
+
+    // Custom AI - untuk n8n webhook
+    Route::post('/custom-ai/{modul}/brain', [ApiCustomAiController::class, 'updateBrain']);
+    Route::get('/custom-ai/{modul}', [ApiCustomAiController::class, 'show']);
 });

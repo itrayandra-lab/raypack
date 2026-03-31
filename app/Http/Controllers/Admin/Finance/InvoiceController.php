@@ -25,6 +25,8 @@ class InvoiceController extends Controller
 
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('view invoices'), 403);
+
         if ($request->ajax()) {
             $data = Invoice::query()
                 ->leftJoin('t_purchase_orders', 't_invoices.po_id', '=', 't_purchase_orders.id')
@@ -124,14 +126,21 @@ class InvoiceController extends Controller
                         <ul class="dropdown-menu dropdown-menu-right">
                             <li><a href="' . route('invoices.show', $row->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
 
-                    if ($row->type === 'PROFORMA') {
+                    if ($row->type === 'PROFORMA' && auth()->user()->can('generate final invoice')) {
                         $actions .= '<li><a href="#" class="btn-convert" data-id="' . $row->id . '"><i class="fa fa-refresh"></i> Generate Invoice Final</a></li>';
                     }
 
-                    $actions .= '<li><a href="' . route('invoices.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                    if (auth()->user()->can('edit invoices')) {
+                        $actions .= '<li><a href="' . route('invoices.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                    }
+
                     $actions .= '<li><a href="' . route('invoices.export-pdf', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
-                    $actions .= '<li class="divider"></li>';
-                    $actions .= '<li><a href="#" class="btn-delete" data-id="' . $row->id . '" data-no="' . $row->invoice_no . '"><i class="fa fa-trash"></i> Hapus</a></li>';
+
+                    if (auth()->user()->can('delete invoices')) {
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><a href="#" class="btn-delete" data-id="' . $row->id . '" data-no="' . $row->invoice_no . '"><i class="fa fa-trash"></i> Hapus</a></li>';
+                    }
+
                     $actions .= '</ul></div>';
                     return $actions;
                 })
@@ -153,6 +162,7 @@ class InvoiceController extends Controller
 
     public function edit($id)
     {
+        abort_unless(auth()->user()->can('edit invoices'), 403);
         $invoice = Invoice::with(['items', 'po.supplier', 'bankAccount.bank', 'taxAttribute', 'company'])->findOrFail($id);
         $bankAccounts = BankAccount::with('bank')->get();
         $companies    = \App\Models\Company::all();
@@ -169,6 +179,7 @@ class InvoiceController extends Controller
 
     public function update(Request $request, $id)
     {
+        abort_unless(auth()->user()->can('edit invoices'), 403);
         $invoice = Invoice::with('items')->findOrFail($id);
 
         $request->validate([
@@ -253,6 +264,7 @@ class InvoiceController extends Controller
 
     public function destroy($id)
     {
+        abort_unless(auth()->user()->can('delete invoices'), 403);
         $invoice = Invoice::findOrFail($id);
         $invoice->delete();
         return response()->json(['success' => true, 'message' => 'Invoice ' . $invoice->invoice_no . ' berhasil dihapus.']);
@@ -575,6 +587,7 @@ class InvoiceController extends Controller
 
     public function show($id)
     {
+        abort_unless(auth()->user()->can('view invoices'), 403);
         $invoice = Invoice::with([
             'items',
             'po.supplier',
@@ -591,6 +604,7 @@ class InvoiceController extends Controller
 
     public function create(Request $request)
     {
+        abort_unless(auth()->user()->can('create invoices'), 403);
         $po = null;
         $existingProformas = collect();
         $totalDpPaid = 0;
@@ -719,6 +733,7 @@ class InvoiceController extends Controller
 
     public function convertProforma(Request $request, $id)
     {
+        abort_unless(auth()->user()->can('generate final invoice'), 403);
         $proforma = Invoice::findOrFail($id);
         
         $request->validate([

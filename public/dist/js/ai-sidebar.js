@@ -56,6 +56,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ===== Model dropdown =====
+    let selectedModel = { model: 'default', brain: '', prompt: '' };
+
     aiModelTrigger.addEventListener('click', function (e) {
         e.stopPropagation();
         aiModelDropdown.classList.toggle('open');
@@ -72,6 +74,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('.ai-model-item').forEach(i => i.classList.remove('active'));
             this.classList.add('active');
             aiModelLabel.textContent = this.querySelector('.ai-model-name').textContent;
+            selectedModel = {
+                model:  this.dataset.model  || 'default',
+                brain:  this.dataset.brain  || '',
+                prompt: this.dataset.prompt || '',
+            };
             aiModelDropdown.classList.remove('open');
         });
     });
@@ -111,6 +118,76 @@ document.addEventListener('DOMContentLoaded', function () {
         return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     }
 
+    function markdownToHtml(text) {
+        // Bold **text**
+        text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        // Italic *text*
+        text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        // Inline code `code`
+        text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+        // Table: deteksi baris dengan |
+        var lines = text.split('\n');
+        var result = [];
+        var inTable = false;
+        var tableRows = [];
+
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (line.startsWith('|') && line.endsWith('|')) {
+                // Skip separator row |---|---|
+                if (/^\|[\s\-|:]+\|$/.test(line)) {
+                    continue;
+                }
+                if (!inTable) {
+                    inTable = true;
+                    tableRows = [];
+                }
+                var cells = line.slice(1, -1).split('|').map(function(c) { return c.trim(); });
+                tableRows.push(cells);
+            } else {
+                if (inTable) {
+                    result.push(buildTable(tableRows));
+                    inTable = false;
+                    tableRows = [];
+                }
+                // List item - atau *
+                if (/^[-*]\s/.test(line)) {
+                    result.push('<li>' + line.slice(2) + '</li>');
+                } else if (line === '') {
+                    result.push('<br>');
+                } else {
+                    result.push('<p>' + line + '</p>');
+                }
+            }
+        }
+        if (inTable && tableRows.length) {
+            result.push(buildTable(tableRows));
+        }
+
+        // Wrap consecutive <li> dalam <ul>
+        var html = result.join('');
+        html = html.replace(/(<li>.*?<\/li>)+/g, function(m) { return '<ul class="ai-list">' + m + '</ul>'; });
+        return html;
+    }
+
+    function buildTable(rows) {
+        if (!rows.length) return '';
+        var html = '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>';
+        rows[0].forEach(function(cell) {
+            html += '<th>' + cell + '</th>';
+        });
+        html += '</tr></thead><tbody>';
+        for (var i = 1; i < rows.length; i++) {
+            html += '<tr>';
+            rows[i].forEach(function(cell) {
+                html += '<td>' + cell + '</td>';
+            });
+            html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        return html;
+    }
+
     function appendMsg(text, role) {
         const welcome = aiChatBody.querySelector('.ai-welcome');
         if (welcome) welcome.remove();
@@ -120,7 +197,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const bubble = document.createElement('div');
         bubble.className = 'ai-bubble';
-        bubble.textContent = text;
+
+        if (role === 'bot') {
+            bubble.innerHTML = markdownToHtml(text);
+        } else {
+            bubble.textContent = text;
+        }
 
         const time = document.createElement('div');
         time.className = 'ai-msg-time';
@@ -154,11 +236,37 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const typing = showTyping();
 
-        // TODO: ganti dengan API call ke AI backend
-        setTimeout(function () {
-            typing.remove();
-            appendMsg('Fitur AI sedang dalam pengembangan. Pesan Anda: "' + text + '"', 'bot');
-        }, 1200);
+        // Jika model punya brain (webhook n8n), kirim ke sana
+        if (selectedModel.brain) {
+            fetch(selectedModel.brain, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_query:           text,
+                    custom_instruction:   selectedModel.prompt,
+                })
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (data) {
+                typing.remove();
+                // n8n biasanya return { output: "..." } atau { message: "..." }
+                const reply = data.output || data.message || data.text || data.response || JSON.stringify(data);
+                appendMsg(reply, 'bot');
+            })
+            .catch(function (err) {
+                typing.remove();
+                appendMsg('Gagal menghubungi AI. Error: ' + err.message, 'bot');
+            });
+        } else {
+            // Default: belum ada webhook
+            setTimeout(function () {
+                typing.remove();
+                appendMsg('Pilih model AI terlebih dahulu dari dropdown di atas.', 'bot');
+            }, 600);
+        }
     }
 
     aiSendBtn.addEventListener('click', sendMessage);

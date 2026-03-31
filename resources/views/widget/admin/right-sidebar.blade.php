@@ -8,38 +8,32 @@
         <div class="ai-model-dropdown" id="aiModelDropdown">
             <button class="ai-model-trigger" id="aiModelTrigger">
                 <i class="fa fa-magic"></i>
-                <span id="aiModelLabel">Auto</span>
+                <span id="aiModelLabel">Pilih Model</span>
                 <i class="fa fa-chevron-down ai-chevron"></i>
             </button>
             <div class="ai-model-menu" id="aiModelMenu">
-                <div class="ai-model-item active" data-model="auto">
+                <!-- Default: tanpa custom AI -->
+                <div class="ai-model-item active" data-model="default" data-brain="">
                     <div class="ai-model-info">
-                        <span class="ai-model-name">Auto</span>
-                        <span class="ai-model-desc">Pilih model terbaik otomatis</span>
+                        <span class="ai-model-name">Default</span>
+                        <span class="ai-model-desc">Tanpa custom instruction</span>
                     </div>
                     <i class="fa fa-check ai-model-check"></i>
                 </div>
-                <div class="ai-model-item" data-model="gpt4">
+                @foreach(\App\Models\CustomAi::where('is_active', true)->orderBy('modul')->get() as $ai)
+                <div class="ai-model-item"
+                     data-model="{{ $ai->modul }}"
+                     data-brain="{{ $ai->brain }}"
+                     data-prompt="{{ e($ai->prompt) }}">
                     <div class="ai-model-info">
-                        <span class="ai-model-name">GPT-4o</span>
-                        <span class="ai-model-desc">Cepat & akurat</span>
+                        <span class="ai-model-name">{{ $ai->modul }}</span>
+                        <span class="ai-model-desc">
+                            {{ $ai->brain ? 'Webhook aktif' : 'Tanpa webhook' }}
+                        </span>
                     </div>
                     <i class="fa fa-check ai-model-check"></i>
                 </div>
-                <div class="ai-model-item" data-model="gemini">
-                    <div class="ai-model-info">
-                        <span class="ai-model-name">Gemini Pro</span>
-                        <span class="ai-model-desc">Multimodal & analitik</span>
-                    </div>
-                    <i class="fa fa-check ai-model-check"></i>
-                </div>
-                <div class="ai-model-item" data-model="claude">
-                    <div class="ai-model-info">
-                        <span class="ai-model-name">Claude 3</span>
-                        <span class="ai-model-desc">Konteks panjang</span>
-                    </div>
-                    <i class="fa fa-check ai-model-check"></i>
-                </div>
+                @endforeach
             </div>
         </div>
         <div class="ai-header-actions">

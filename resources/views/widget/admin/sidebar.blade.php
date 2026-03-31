@@ -369,7 +369,7 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view converters'))
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters'))
                     <li class="has_sub">
                         <a href="javascript:void(0);"
                             class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs']) }}">
@@ -394,7 +394,7 @@
                             </li>
                             @endcan
 
-                            @can('view purchase orders in')
+                            @can('view invoices')
                             <li>
                                 <a class="{{ isActive($page, 'Daftar Invoice') }}" href="{{ route('invoices.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Invoice
@@ -497,6 +497,15 @@
                     </ul>
                 </li>
                 @endif
+
+                <!-- AI ERP -->
+                @can('manage ai prompts')
+                <li>
+                    <a href="{{ route('custom-ai.index') }}" class="waves-effect {{ isActive($page, 'AI ERP - Custom Prompt') }}">
+                        <i class="fa fa-magic"></i><span>AI ERP</span>
+                    </a>
+                </li>
+                @endcan
 
             </ul>
         </div>

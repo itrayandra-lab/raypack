@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CRM\BrandController;
 
 # Auth & Base Controllers
+use App\Http\Controllers\Admin\AI\CustomAiController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
@@ -613,4 +614,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('converters/{converter}/edit', [ConverterController::class , 'edit'])->name('converters.edit')->middleware('permission:edit converters');
         Route::put('converters/{converter}', [ConverterController::class , 'update'])->name('converters.update')->middleware('permission:edit converters');
         Route::delete('converters/{converter}', [ConverterController::class , 'destroy'])->name('converters.destroy')->middleware('permission:delete converters');
+
+        # AI ERP - Custom Prompt
+        Route::resource('custom-ai', CustomAiController::class);
     });
