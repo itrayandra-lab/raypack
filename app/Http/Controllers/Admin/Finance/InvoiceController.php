@@ -569,7 +569,7 @@ class InvoiceController extends Controller
             \Fpdf::Cell($sumW, 5, 'Raycorp Team.', 0, 1, 'C');
 
             $filename = 'Invoice_' . str_replace(['/', '\\', ' '], '_', $invoice->invoice_no) . '.pdf';
-            \Fpdf::Output('D', $filename);
+            \Fpdf::Output('I', $filename);
             exit;
         }
 

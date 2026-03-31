@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('t_invoices', function (Blueprint $table) {
             if (!Schema::hasColumn('t_invoices', 'due_date')) {
-                $table->date('due_date')->nullable()->after('dp_amount');
+                $table->date('due_date')->nullable();
             }
             if (!Schema::hasColumn('t_invoices', 'notes')) {
-                $table->text('notes')->nullable()->after('due_date');
+                $table->text('notes')->nullable();
             }
         });
     }

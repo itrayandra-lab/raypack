@@ -171,12 +171,7 @@
                             </li>
                         </ul>
                     </li>
-                    <li>
-                        <a href="#" title="AI Assistant" style="display:flex; align-items:center; justify-content:center; width:42px; height:38px; margin-top:13px; margin-left:4px; text-decoration:none; gap:3px;">
-                            <i class="fa fa-magic" style="color:white; font-size:15px;"></i>
-                            <span style="color:white; font-size:13px; font-weight:600;">AI</span>
-                        </a>
-                    </li>
+
                     <li class="dropdown">
                         <a href="" class="dropdown-toggle profile waves-effect waves-light"
                             data-toggle="dropdown" aria-expanded="true">

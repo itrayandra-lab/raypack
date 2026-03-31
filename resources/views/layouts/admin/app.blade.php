@@ -23,6 +23,7 @@
      
     <!-- Additional Styles -->
     @stack('styles')
+    <link href="{{ asset('dist/css/ai-sidebar.css') }}" rel="stylesheet" type="text/css">
 </head>
 
 
@@ -39,6 +40,8 @@
                 </div>
             </div>
         </div>
+        @include('widget.admin.right-sidebar')
+        
     </div>
 
     <!-- jQuery  -->
@@ -63,7 +66,9 @@
     <script src="{{ asset('dist/js/app.js') }}"></script>
 
     @include('components.confrm_session_swal')
-    
+
+    <script src="{{ asset('dist/js/ai-sidebar.js') }}"></script>
+
     <script>
         $(document).on('click', '.notification-item', function(e) {
             e.preventDefault();

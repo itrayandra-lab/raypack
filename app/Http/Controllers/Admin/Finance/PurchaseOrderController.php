@@ -125,6 +125,10 @@ class PurchaseOrderController extends Controller
                         $actions .= '<li><a href="' . route($this->routePrefix . '.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     }
 
+                    if ($this->type == 'in' && $user->can($viewPerm)) {
+                        $actions .= '<li><a href="' . route('purchase-orders-in.pdf', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
+                    }
+
                     if (!$isConfirmed && $user->can($editPerm)) {
                         if ($isApprovedEdit || !$hasPendingRequest) {
                             $actions .= '<li><a href="' . route($this->routePrefix . '.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';

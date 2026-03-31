@@ -12,17 +12,24 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('t_invoices', function (Blueprint $table) {
-            //
+            if (!Schema::hasColumn('t_invoices', 'dp_percentage')) {
+                $table->decimal('dp_percentage', 5, 2)->nullable();
+            }
+            if (!Schema::hasColumn('t_invoices', 'dp_amount')) {
+                $table->decimal('dp_amount', 15, 2)->nullable();
+            }
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('t_invoices', function (Blueprint $table) {
-            //
+            if (Schema::hasColumn('t_invoices', 'dp_percentage')) {
+                $table->dropColumn('dp_percentage');
+            }
+            if (Schema::hasColumn('t_invoices', 'dp_amount')) {
+                $table->dropColumn('dp_amount');
+            }
         });
     }
 };

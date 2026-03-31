@@ -75,32 +75,33 @@ class SampleRequestController extends Controller
                 })
                 ->addColumn('action', function($row) {
                     $actions = '';
-                    
-                    if (auth()->user()->can('view marketing sample requests')) {
+                    $user = auth()->user();
+
+                    if ($user->can('view marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
                                         <i class="fa fa-eye"></i>
                                     </a> ';
                     }
-                    
-                    if (in_array($row->status, ['new', 'reject', 'pending']) && auth()->user()->can('edit marketing sample requests')) {
+
+                    $canEdit = $user->can('edit marketing sample requests any status')
+                        || (in_array($row->status, ['new', 'pending', 'reject', 'cancel']) && $user->can('edit marketing sample requests'));
+
+                    if ($canEdit) {
                         $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
                                     </a> ';
                     }
 
-                    if ($row->status === 'cancel' && auth()->user()->can('edit marketing sample requests')) {
-                        $actions .= '<a href="'.route('marketing.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit / Kembalikan ke New">
-                                        <i class="fa fa-edit"></i>
-                                    </a> ';
-                    }
-                    
-                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('edit marketing sample requests')) {
+                    if (in_array($row->status, ['new', 'reject']) && $user->can('edit marketing sample requests')) {
                         $actions .= '<button type="button" class="btn btn-primary btn-xs submit-review" data-id="'.$row->id.'" title="Submit untuk Review">
                                         <i class="fa fa-paper-plane"></i>
                                     </button> ';
                     }
-                    
-                    if (in_array($row->status, ['new', 'reject']) && auth()->user()->can('delete marketing sample requests')) {
+
+                    $canDelete = $user->can('delete marketing sample requests any status')
+                        || (in_array($row->status, ['new', 'reject']) && $user->can('delete marketing sample requests'));
+
+                    if ($canDelete) {
                         $actions .= '<form action="'.route('marketing.sample-requests.destroy', $row->id).'" method="POST" style="display: inline;">
                                         '.csrf_field().'
                                         '.method_field('DELETE').'
@@ -109,11 +110,11 @@ class SampleRequestController extends Controller
                                         </button>
                                     </form>';
                     }
-                    
+
                     if (empty($actions)) {
                         $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
                     }
-                    
+
                     return '<div class="btn-group">' . $actions . '</div>';
                 })
                 ->filterColumn('no_request', function($query, $keyword) {
@@ -325,11 +326,14 @@ class SampleRequestController extends Controller
 
     public function edit($id)
     {
-        abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
+        abort_unless(auth()->user()->can('edit marketing sample requests') || auth()->user()->can('edit marketing sample requests any status'), 403);
         
         $user = Auth::user();
         
-        $query = SampleRequest::whereIn('status', ['new', 'reject', 'pending', 'cancel']);
+        $allowedStatuses = ['new', 'reject', 'pending', 'cancel'];
+        $query = $user->can('edit marketing sample requests any status')
+            ? SampleRequest::query()
+            : SampleRequest::whereIn('status', $allowedStatuses);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -353,11 +357,14 @@ class SampleRequestController extends Controller
 
     public function update(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('edit marketing sample requests'), 403);
+        abort_unless(auth()->user()->can('edit marketing sample requests') || auth()->user()->can('edit marketing sample requests any status'), 403);
         
         $user = Auth::user();
         
-        $query = SampleRequest::whereIn('status', ['new', 'reject', 'pending', 'cancel']);
+        $allowedStatuses = ['new', 'reject', 'pending', 'cancel'];
+        $query = $user->can('edit marketing sample requests any status')
+            ? SampleRequest::query()
+            : SampleRequest::whereIn('status', $allowedStatuses);
         
         $query = $this->applyCompanyFilter($query, $user);
         
@@ -451,11 +458,13 @@ class SampleRequestController extends Controller
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->can('delete marketing sample requests'), 403);
+        abort_unless(auth()->user()->can('delete marketing sample requests') || auth()->user()->can('delete marketing sample requests any status'), 403);
         
         $user = Auth::user();
         
-        $query = SampleRequest::whereIn('status', ['new', 'reject']);
+        $query = $user->can('delete marketing sample requests any status')
+            ? SampleRequest::query()
+            : SampleRequest::whereIn('status', ['new', 'reject']);
         
         $query = $this->applyCompanyFilter($query, $user);
         
