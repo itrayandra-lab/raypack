@@ -27,76 +27,7 @@
 @else
 <div class="row">
     <div class="col-md-12">
-        <!-- Dashboard Stats -->
-        <div class="row">
-            <div class="col-md-2">
-                <div class="panel panel-primary">
-                    <div class="panel-body text-center">
-                        <h3 class="text-primary">{{ $stats['total_count'] }}</h3>
-                        <p class="mb-0">Total</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-secondary">
-                    <div class="panel-body text-center">
-                        <h3 class="text-muted">{{ $stats['draft_count'] }}</h3>
-                        <p class="mb-0">Draft</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-warning">
-                    <div class="panel-body text-center">
-                        <h3 class="text-warning">{{ $stats['checking_count'] }}</h3>
-                        <p class="mb-0">Checking</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-success">
-                    <div class="panel-body text-center">
-                        <h3 class="text-success">{{ $stats['release_count'] }}</h3>
-                        <p class="mb-0">Release</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-info">
-                    <div class="panel-body text-center">
-                        <h3 class="text-info">{{ $stats['update_count'] }}</h3>
-                        <p class="mb-0">Update</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-danger">
-                    <div class="panel-body text-center">
-                        @can('view pending requests')
-                        <a href="{{ route('formulas.pending-requests') }}" class="text-decoration-none">
-                            <h3 class="text-danger">
-                                @php
-                                    $pendingRequests = \App\Models\SampleRequest::where('status', 'release')
-                                        ->whereDoesntHave('formulas')->count();
-                                @endphp
-                                {{ $pendingRequests }}
-                            </h3>
-                            <p class="mb-0">Pending</p>
-                        </a>
-                        @else
-                        <h3 class="text-danger">
-                            @php
-                                $pendingRequests = \App\Models\SampleRequest::where('status', 'release')
-                                    ->whereDoesntHave('formulas')->count();
-                            @endphp
-                            {{ $pendingRequests }}
-                        </h3>
-                        <p class="mb-0">Pending</p>
-                        @endcan
-                    </div>
-                </div>
-            </div>
-        </div>
+       
         
         <div class="panel panel-info">
             <div class="panel-heading">
@@ -110,6 +41,10 @@
                     </a>
                     @endcan
                     @can('view pending requests')
+                    @php
+                        $pendingRequests = \App\Models\SampleRequest::where('status', 'release')
+                            ->whereDoesntHave('formulas')->count();
+                    @endphp
                     <a href="{{ route('formulas.pending-requests') }}" class="btn btn-warning btn-sm">
                         <i class="fa fa-clock-o"></i> <span>Request Pending</span>
                         @if($pendingRequests > 0)

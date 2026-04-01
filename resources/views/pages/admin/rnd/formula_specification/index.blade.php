@@ -27,45 +27,7 @@
 @else
 <div class="row">
     <div class="col-md-12">
-        <div class="row">
-            <div class="col-md-3">
-                <div class="panel panel-primary">
-                    <div class="panel-body text-center">
-                        <h3 class="text-primary">{{ $stats['total_count'] }}</h3>
-                        <p class="mb-0">Total</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-2">
-                <div class="panel panel-secondary">
-                    <div class="panel-body text-center">
-                        <h3 class="text-muted">{{ $stats['no_specification_count'] }}</h3>
-                        <p class="mb-0">Belum Dikerjakan</p>
-                    </div>
-                </div>
-            </div>
-            @php
-                $colors = [
-                    'PENDING' => 'info',
-                    'PROCESS' => 'warning',
-                    'REVISION' => 'warning',
-                    'FINISH' => 'success',
-                    'CANCEL' => 'danger',
-                    'CANCELED' => 'danger'
-                ];
-            @endphp
-            @foreach($statusOptions as $code => $label)
-            <div class="col-md-2">
-                <div class="panel panel-{{ $colors[strtoupper($code)] ?? 'secondary' }}">
-                    <div class="panel-body text-center">
-                        <h3 class="text-{{ $colors[strtoupper($code)] ?? 'muted' }}">{{ $stats[strtolower($code) . '_count'] ?? 0 }}</h3>
-                        <p class="mb-0">{{ $label->name ?? $label }}</p>
-                    </div>
-                </div>
-            </div>
-            @endforeach
-        </div>
-
+      
         <div class="panel panel-default">
             <div class="panel-heading">
                 <h3 class="panel-title">

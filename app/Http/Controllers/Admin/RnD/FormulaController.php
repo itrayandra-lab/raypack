@@ -60,7 +60,7 @@ class FormulaController extends Controller
                 'sampleRequest.brand', 'customer', 'formulator', 'operator', 'creator'
             ])->whereIn('status', $allowedStatuses)->orderBy('created_at', 'desc');
 
-            $query = $this->applyCompanyFilterForFormulas($query, $user);
+            // $query = $this->applyCompanyFilterForFormulas($query, $user);
 
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
