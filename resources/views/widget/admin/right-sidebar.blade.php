@@ -1,5 +1,10 @@
 <!-- AI Right Sidebar -->
 <div class="ai-sidebar" id="aiSidebar">
+    <!-- Close button nempel di kiri panel -->
+    <button class="ai-close-btn" id="aiCloseBtn" title="Tutup" style="position:absolute; left:-36px; top:50%; transform:translateY(-50%); width:36px; height:64px; background:#fff; border:1px solid #e0e0e0; border-right:none; border-radius:8px 0 0 8px; cursor:pointer; display:none; align-items:center; justify-content:center; box-shadow:-2px 0 6px rgba(0,0,0,0.08); z-index:1;">
+        <i class="fa fa-chevron-right" style="color:#555; font-size:14px;"></i>
+    </button>
+
     <!-- Resize Handle -->
     <div class="ai-resize-handle" id="aiResizeHandle" title="Drag to resize"></div>
 
@@ -13,16 +18,25 @@
             </button>
             <div class="ai-model-menu" id="aiModelMenu">
                 <!-- Default: tanpa custom AI -->
-                <div class="ai-model-item active" data-model="default" data-brain="">
+                <div class="ai-model-item" data-model="default" data-brain="" data-prompt="">
                     <div class="ai-model-info">
                         <span class="ai-model-name">Default</span>
                         <span class="ai-model-desc">Tanpa custom instruction</span>
                     </div>
                     <i class="fa fa-check ai-model-check"></i>
                 </div>
-                @foreach(\App\Models\CustomAi::where('is_active', true)->orderBy('modul')->get() as $ai)
+                @php
+                    $userRoleIds = auth()->user()->roles->pluck('id')->toArray();
+                    $allowedAiIds = \App\Models\AccessAi::whereIn('role_id', $userRoleIds)->pluck('custom_ai_id')->unique()->toArray();
+                    $aiList = \App\Models\CustomAi::where('is_active', true)
+                        ->whereIn('id', $allowedAiIds)
+                        ->orderBy('modul')
+                        ->get();
+                @endphp
+                @foreach($aiList as $ai)
                 <div class="ai-model-item"
                      data-model="{{ $ai->modul }}"
+                     data-id="{{ $ai->id }}"
                      data-brain="{{ $ai->brain }}"
                      data-prompt="{{ e($ai->prompt) }}">
                     <div class="ai-model-info">
@@ -42,9 +56,6 @@
             </button>
             <button class="ai-header-btn" title="Chat baru" disabled>
                 <i class="fa fa-plus"></i>
-            </button>
-            <button class="ai-close-btn" id="aiCloseBtn" title="Tutup">
-                <i class="fa fa-times"></i>
             </button>
         </div>
     </div>

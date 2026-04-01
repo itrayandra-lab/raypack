@@ -6,6 +6,7 @@ use Spatie\Permission\Models\Role;
 use App\Http\Controllers\Controller;
 use Spatie\Permission\Models\Permission;
 use App\Services\PermissionImportService;
+use App\Models\CustomAi;
 use Yajra\DataTables\Facades\DataTables;
 
 class RolePermissionController extends Controller
@@ -21,6 +22,9 @@ class RolePermissionController extends Controller
                     $editButton = auth()->user()->hasPermissionTo('manage roles')
                         ? '<a href="' . route('roles.edit', $row->id) . '" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i></a>'
                         : '';
+                    $aiButton = auth()->user()->hasPermissionTo('manage roles')
+                        ? '<a href="' . route('roles.ai', $row->id) . '" class="btn btn-xs btn-info" title="Akses AI"><i class="fa fa-magic"></i></a>'
+                        : '';
                     $deleteButton = auth()->user()->hasPermissionTo('manage roles')
                         ? '<form action="' . route('roles.destroy', $row->id) . '" method="POST" class="delete-form d-inline">' .
                             csrf_field() .
@@ -28,7 +32,7 @@ class RolePermissionController extends Controller
                             '<button type="submit" class="btn btn-xs btn-danger delete-user"><i class="fa fa-trash"></i></button>' .
                         '</form>'
                         : '';
-                    return '<div class="action-buttons">' . $editButton . ' ' . $deleteButton . '</div>';
+                    return '<div class="action-buttons">' . $editButton . ' ' . $aiButton . ' ' . $deleteButton . '</div>';
                 })
                 ->editColumn('created_at', fn ($row) => $row->created_at->translatedFormat('d F Y H:i'))
                 ->rawColumns(['action'])
@@ -236,5 +240,28 @@ class RolePermissionController extends Controller
     {
         $exporter = new \App\Exports\PermissionsExport();
         return $exporter->export();
+    }
+
+    public function editAi(Role $role)
+    {
+        $allAi = CustomAi::where('is_active', true)->orderBy('modul')->get();
+        $assignedIds = \App\Models\AccessAi::where('role_id', $role->id)->pluck('custom_ai_id')->toArray();
+        return view('pages.admin.master_data.roles.ai', compact('role', 'allAi', 'assignedIds'))->with('page', 'Roles');
+    }
+
+    public function updateAi(Request $request, Role $role)
+    {
+        $aiIds = $request->input('ai_ids', []);
+
+        \App\Models\AccessAi::where('role_id', $role->id)->delete();
+
+        foreach ($aiIds as $aiId) {
+            \App\Models\AccessAi::create([
+                'role_id'      => $role->id,
+                'custom_ai_id' => $aiId,
+            ]);
+        }
+
+        return redirect()->route('roles.ai', $role->id)->with('success', 'Akses AI berhasil disimpan.');
     }
 }

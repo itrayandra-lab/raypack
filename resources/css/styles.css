@@ -7,6 +7,15 @@ body {
     font-size: 14px;
 }
 
+/* Fix: template default sets #wrapper overflow:hidden which blocks page scroll */
+#wrapper {
+    overflow: visible !important;
+    height: auto !important;
+}
+.content-page {
+    overflow: visible !important;
+}
+
 body .uwy.userway_p1 .userway_buttons_wrapper {
     top: 100px !important;
 }

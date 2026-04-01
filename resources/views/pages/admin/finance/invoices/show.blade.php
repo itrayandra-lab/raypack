@@ -281,6 +281,40 @@
                     <i class="fa fa-file-text"></i> Buat Invoice Final
                 </a>
                 @endif
+
+                <hr style="margin:10px 0;">
+
+                @if($invoice->sign_token)
+                @php
+                    $verifyUrl = url('/verify/' . $invoice->sign_token);
+                    $qrApiUrl  = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($verifyUrl);
+                @endphp
+                <div style="margin-top:8px;padding:10px;border:1px solid #e0e0e0;border-radius:6px;background:#fafafa;">
+                    {{-- QR kiri + teks kanan --}}
+                    <div style="display:flex;align-items:flex-start;gap:10px;">
+                        <div style="position:relative;flex-shrink:0;">
+                            <img src="{{ $qrApiUrl }}" alt="QR" style="width:72px;height:72px;display:block;">
+                            <img src="/assets/logo.png" alt="logo"
+                                style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;background:#fff;padding:1px;border-radius:2px;">
+                        </div>
+                        <div style="font-size:11px;line-height:1.6;padding-top:2px;">
+                            <div style="color:#888;font-style:italic;">Ditandatangani elektronik:</div>
+                            <div style="font-weight:700;color:#222;">{{ $invoice->signed_by }}</div>
+                            <div style="color:#555;">{{ $invoice->signed_at?->format('d-m-Y') }}</div>
+                            <div style="color:#555;">{{ $invoice->signed_at?->format('H:i:s') }} WIB</div>
+                        </div>
+                    </div>
+                    {{-- Garis + nama --}}
+                    <div style="border-top:2px solid #0054a6;margin-top:8px;padding-top:5px;">
+                        <div style="font-weight:700;font-size:12px;color:#222;text-transform:uppercase;">{{ $invoice->signed_by }}</div>
+                        <div style="font-size:11px;color:#666;">Finance</div>
+                    </div>
+                </div>
+                @else
+                <button type="button" class="btn btn-warning btn-block" id="btn-sign-invoice" style="margin-top:0;">
+                    <i class="fa fa-pencil-square-o"></i> Tanda Tangan Invoice
+                </button>
+                @endif
             </div>
         </div>
     </div>
@@ -305,6 +339,19 @@
                         <label>File Bukti (JPG/PNG/PDF) <span class="text-danger">*</span></label>
                         <input type="file" name="evidence_file" class="form-control" required>
                     </div>
+                    <hr style="margin: 12px 0;">
+                    <div style="background:#f5faff;border:1px solid #d0e7ff;border-radius:6px;padding:12px 14px;">
+                        <p style="margin:0 0 8px;font-size:13px;color:#555;"><i class="fa fa-share-alt"></i> <strong>Atau bagikan link upload ke supplier:</strong></p>
+                        <button type="button" class="btn btn-default btn-sm btn-block" id="btn-gen-link">
+                            <i class="fa fa-link"></i> Generate Link Uploader
+                        </button>
+                        <div id="gen-link-result" style="display:none;margin-top:10px;">
+                            <input type="text" id="gen-link-url" class="form-control input-sm" readonly style="background:#fff;">
+                            <button type="button" class="btn btn-xs btn-info" style="margin-top:6px;" id="btn-copy-link">
+                                <i class="fa fa-copy"></i> Salin Link
+                            </button>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -314,7 +361,58 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Tanda Tangan Invoice -->
+<div id="modal-sign" class="modal fade" role="dialog" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"> Konfirmasi Tanda Tangan</h4>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    Dengan menandatangani invoice ini, Anda menyatakan telah memeriksa dan menyetujui seluruh isi dokumen dengan <strong>penuh kesadaran</strong>.
+                </div>
+                <table class="table table-condensed table-bordered" style="margin-bottom:0;">
+                    <tr>
+                        <th width="35%" style="background:#f9f9f9;">Nama Akun</th>
+                        <td><strong>{{ auth()->user()->name }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th style="background:#f9f9f9;">Email</th>
+                        <td>{{ auth()->user()->email }}</td>
+                    </tr>
+                    <tr>
+                        <th style="background:#f9f9f9;">Divisi</th>
+                        <td>{{ auth()->user()->division_name ?? auth()->user()->employee?->division?->division_name ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th style="background:#f9f9f9;">No. Invoice</th>
+                        <td><strong>{{ $invoice->invoice_no }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th style="background:#f9f9f9;">Grand Total</th>
+                        <td><strong class="text-primary">Rp {{ number_format($invoice->grand_total, 0, ',', '.') }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th style="background:#f9f9f9;">Waktu</th>
+                        <td id="sign-time-display">-</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-warning" id="btn-confirm-sign">
+                    <i class="fa fa-check"></i> Setuju & Tanda Tangan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
+
 
 @push('scripts')
 <script>
@@ -358,6 +456,59 @@
                         location.reload();
                     });
                 }
+            });
+        });
+
+        // Tanda tangan invoice
+        $('#btn-sign-invoice').on('click', function() {
+            var now = new Date();
+            var formatted = now.toLocaleDateString('id-ID', {day:'2-digit',month:'long',year:'numeric'})
+                          + ' ' + now.toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit'});
+            $('#sign-time-display').text(formatted);
+            $('#modal-sign').modal('show');
+        });
+
+        $('#btn-confirm-sign').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+            $.post("{{ route('invoices.sign', $invoice->id) }}", {_token: "{{ csrf_token() }}"}, function(res) {
+                if (res.success) {
+                    $('#modal-sign').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil Ditandatangani',
+                        html: '<b>' + res.signed_by + '</b><br><small>' + res.signed_at + '</small>',
+                        confirmButtonText: 'OK'
+                    }).then(function() { location.reload(); });
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                    btn.prop('disabled', false).html('<i class="fa fa-check"></i> Setuju & Tanda Tangan');
+                }
+            }).fail(function(xhr) {
+                Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+                btn.prop('disabled', false).html('<i class="fa fa-check"></i> Setuju & Tanda Tangan');
+            });
+        });
+
+        // Generate upload link
+        $('#btn-gen-link').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Generating...');
+            $.post("{{ route('invoices.generate-upload-link', $invoice->id) }}", {_token: "{{ csrf_token() }}"}, function(res) {
+                if (res.success) {
+                    $('#gen-link-url').val(res.link);
+                    $('#gen-link-result').slideDown();
+                    btn.html('<i class="fa fa-refresh"></i> Regenerate Link');
+                }
+                btn.prop('disabled', false);
+            });
+        });
+
+        $('#btn-copy-link').on('click', function() {
+            var url = $('#gen-link-url').val();
+            navigator.clipboard.writeText(url).then(function() {
+                $('#btn-copy-link').html('<i class="fa fa-check"></i> Tersalin!');
+                setTimeout(function() { $('#btn-copy-link').html('<i class="fa fa-copy"></i> Salin Link'); }, 2000);
             });
         });
     });

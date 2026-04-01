@@ -78,6 +78,10 @@ Route::get('/verify/{code?}', [VerificationController::class , 'verify'])->name(
 Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignPage'])->name('public.product-approval.customer-sign');
 Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
 
+// Public Invoice Upload Bukti Pembayaran
+Route::get('/invoice/{invoiceId}/upload-payment/{token}', [\App\Http\Controllers\Public\InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
+Route::post('/invoice/{invoiceId}/upload-payment/{token}', [\App\Http\Controllers\Public\InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
+
 // Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
 
@@ -139,6 +143,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{role}/edit', 'editRole')->name('roles.edit');
             Route::put('/{role}', 'updateRole')->name('roles.update');
             Route::delete('/{role}', 'destroyRole')->name('roles.destroy');
+            Route::get('/{role}/ai', 'editAi')->name('roles.ai');
+            Route::post('/{role}/ai', 'updateAi')->name('roles.ai.update');
         }
         );
 
@@ -597,6 +603,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('payment-logs/{id}/verify', [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
             Route::get('bank-accounts', [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
             Route::get('{invoice}/export-pdf', [InvoiceController::class, 'exportPdf'])->name('export-pdf');
+            Route::post('{invoice}/generate-upload-link', [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
+            Route::post('{invoice}/sign', [InvoiceController::class, 'signInvoice'])->name('sign');
 
             Route::resource('/', InvoiceController::class)
                 ->parameters(['' => 'invoice'])

@@ -149,7 +149,7 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetFont('Arial', 'B', 18);
         \Fpdf::SetTextColor(...$blue);
         \Fpdf::SetXY($rightBoxX, $kepY + 8);
-        \Fpdf::Cell($rightBoxW, 10, number_format($po->grand_total, 0, ',', '.'), 0, 1, 'C');
+        \Fpdf::Cell($rightBoxW, 10, number_format($po->grand_total, 2, ',', '.'), 0, 1, 'C');
 
         \Fpdf::SetY($kepY + $boxH + 4);
         \Fpdf::SetTextColor(0, 0, 0);
@@ -172,7 +172,7 @@ class PurchaseOrderPdfController extends Controller
         $fill = false;
         foreach ($po->items as $item) {
             $desc     = $item->product?->name ?? $item->description ?? '-';
-            $netto    = $item->netto > 0 ? number_format($item->netto, 2, ',', '.') . ' ' . ($item->uom?->symbol ?? '') : '-';
+            $netto    = $item->netto > 0 ? number_format($item->netto, 0, ',', '.') . ' ' . ($item->uom?->symbol ?? '') : '-';
             $qty      = number_format($item->qty, 0, ',', '.');
             $price    = number_format($item->price_per_qty, 0, ',', '.');
             $subtotal = $item->qty * $item->price_per_qty;
@@ -246,7 +246,7 @@ class PurchaseOrderPdfController extends Controller
         }
 
         $leftColY  = \Fpdf::GetY();
-        $footY     = max($leftColY, $sy) + 6;
+        $footY     = max($leftColY, $sy) + 20;
 
         \Fpdf::SetLineWidth(0.5);
         \Fpdf::SetDrawColor(...$blue);

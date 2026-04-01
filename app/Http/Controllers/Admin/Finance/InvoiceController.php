@@ -558,17 +558,102 @@ class InvoiceController extends Controller
             // \Fpdf::Line($lm, $footY, $pw - $rm, $footY);
             // $footY += 4;
 
-            // TTD kiri — tanpa logo, langsung garis + nama
-            \Fpdf::SetLineWidth(0.5);
+            // TTD kiri — QR jika sudah ditandatangani, fallback garis + nama
+            \Fpdf::SetLineWidth(0.3);
             \Fpdf::SetDrawColor(...$blue);
-            \Fpdf::Line($lm, $footY + 12, $lm + 50, $footY + 12);
-            \Fpdf::SetFont('Arial', 'B', 9);
-            \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($lm, $footY + 14);
-            \Fpdf::Cell(50, 5, strtoupper(auth()->user()->name ?? 'Finance'), 0, 1, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::SetX($lm);
-            \Fpdf::Cell(50, 4, 'Finance', 0, 1, 'C');
+
+            if ($invoice->sign_token) {
+                $verifyUrl = url('/verify/' . $invoice->sign_token);
+                $qrSize    = 20;
+                $ttdW      = 50;
+                $qrX       = $lm;
+                $qrY       = $footY + 2;
+                $qrPath    = public_path('storage/temp_qr_inv_' . $invoice->id . '.png');
+                $logoPath2 = public_path('assets/logo.png');
+
+                // Generate QR dengan logo
+                $qrUrl     = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($verifyUrl);
+                $qrContent = @file_get_contents($qrUrl);
+                if ($qrContent) {
+                    $qrImage = imagecreatefromstring($qrContent);
+                    if ($qrImage && file_exists($logoPath2)) {
+                        $logo  = imagecreatefrompng($logoPath2);
+                        $qrW   = imagesx($qrImage); $qrH = imagesy($qrImage);
+                        $logoW = imagesx($logo);    $logoH = imagesy($logo);
+                        $lqW   = $qrW / 5; $scale = $lqW / $logoW; $lqH = $logoH * $scale;
+                        $fromW = ($qrW - $lqW) / 2; $fromH = ($qrH - $lqH) / 2;
+                        $white = imagecolorallocate($qrImage, 255, 255, 255);
+                        imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $lqW + 5, $fromH + $lqH + 5, $white);
+                        imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $lqW, $lqH, $logoW, $logoH);
+                        imagedestroy($logo);
+                    }
+                    if ($qrImage) { imagepng($qrImage, $qrPath); imagedestroy($qrImage); }
+                    else { file_put_contents($qrPath, $qrContent); }
+                }
+                if (file_exists($qrPath)) {
+                    \Fpdf::Image($qrPath, $qrX, $qrY, $qrSize, $qrSize);
+                    @unlink($qrPath);
+                }
+
+                // Teks di sebelah kanan QR — "Ditandatangani elektronik:"
+                $txtX = $lm + $qrSize + 3;
+                $txtW = $ttdW - $qrSize - 3;
+                \Fpdf::SetFont('Arial', 'I', 6.5);
+                \Fpdf::SetTextColor(80, 80, 80);
+                \Fpdf::SetXY($txtX, $qrY + 2);
+                \Fpdf::Cell($txtW + 20, 3.5, 'Ditandatangani elektronik:', 0, 1, 'L');
+
+                \Fpdf::SetFont('Arial', 'B', 7);
+                \Fpdf::SetTextColor(0, 0, 0);
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell($txtW + 20, 3.5, $invoice->signed_by ?? '', 0, 1, 'L');
+
+                \Fpdf::SetFont('Arial', '', 6.5);
+                \Fpdf::SetTextColor(80, 80, 80);
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell($txtW + 20, 3.5, $invoice->signed_at ? $invoice->signed_at->format('d-m-Y') : '', 0, 1, 'L');
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell($txtW + 20, 3.5, $invoice->signed_at ? $invoice->signed_at->format('H:i:s') . ' WIB' : '', 0, 1, 'L');
+
+                // Garis bawah nama
+                $nameY = $qrY + $qrSize + 3;
+                \Fpdf::SetLineWidth(0.4);
+                \Fpdf::SetDrawColor(...$blue);
+                \Fpdf::Line($lm, $nameY, $lm + $ttdW + 20, $nameY);
+
+                // Nama bold di bawah garis
+                \Fpdf::SetFont('Arial', 'B', 8);
+                \Fpdf::SetTextColor(0, 0, 0);
+                \Fpdf::SetXY($lm, $nameY + 1.5);
+                \Fpdf::Cell($ttdW + 20, 4, strtoupper($invoice->signed_by ?? ''), 0, 1, 'L');
+
+                // Jabatan
+                \Fpdf::SetFont('Arial', '', 7);
+                \Fpdf::SetTextColor(80, 80, 80);
+                \Fpdf::SetX($lm);
+                \Fpdf::Cell($ttdW + 20, 3.5, 'Finance', 0, 1, 'L');
+
+            } else {
+                // Belum ditandatangani
+                \Fpdf::SetFont('Arial', '', 7);
+                \Fpdf::SetTextColor(80, 80, 80);
+                \Fpdf::SetXY($lm, $footY);
+                \Fpdf::Cell(70, 3.5, 'Hormat kami,', 0, 1, 'L');
+
+                \Fpdf::SetLineWidth(0.4);
+                \Fpdf::SetDrawColor(...$blue);
+                \Fpdf::Line($lm, $footY + 18, $lm + 60, $footY + 18);
+
+                \Fpdf::SetFont('Arial', 'B', 8);
+                \Fpdf::SetTextColor(0, 0, 0);
+                \Fpdf::SetXY($lm, $footY + 20);
+                \Fpdf::Cell(70, 4, strtoupper(auth()->user()->name ?? 'Finance'), 0, 1, 'L');
+
+                \Fpdf::SetFont('Arial', '', 7);
+                \Fpdf::SetTextColor(80, 80, 80);
+                \Fpdf::SetX($lm);
+                \Fpdf::Cell(70, 3.5, 'Finance', 0, 1, 'L');
+            }
 
             // Thank you kanan
             \Fpdf::SetFont('Arial', 'B', 10);
@@ -801,5 +886,50 @@ class InvoiceController extends Controller
         }
 
         return response()->json($attributes);
+    }
+
+    public function generateUploadLink($id)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        if (!$invoice->upload_token) {
+            $invoice->upload_token = \Illuminate\Support\Str::random(40);
+            $invoice->save();
+        }
+
+        $link = route('public.invoice.upload', [
+            'invoiceId' => $invoice->id,
+            'token'     => $invoice->upload_token,
+        ]);
+
+        return response()->json(['success' => true, 'link' => $link]);
+    }
+
+    public function signInvoice(Request $request, $id)
+    {
+        $invoice = Invoice::findOrFail($id);
+        $user    = auth()->user();
+
+        if ($invoice->sign_token) {
+            return response()->json([
+                'success'   => false,
+                'message'   => 'Invoice sudah ditandatangani sebelumnya.',
+                'signed_by' => $invoice->signed_by,
+                'signed_at' => $invoice->signed_at?->format('d F Y H:i'),
+            ], 400);
+        }
+
+        $invoice->sign_token = \Illuminate\Support\Str::random(48);
+        $invoice->signed_by  = $user->name;
+        $invoice->signed_at  = now();
+        $invoice->save();
+
+        return response()->json([
+            'success'   => true,
+            'message'   => 'Invoice berhasil ditandatangani.',
+            'sign_token' => $invoice->sign_token,
+            'signed_by'  => $invoice->signed_by,
+            'signed_at'  => $invoice->signed_at->format('d F Y H:i'),
+        ]);
     }
 }

@@ -559,11 +559,12 @@ class DeliveryNoteController extends Controller
         Fpdf::SetY(max($endYKiri, $endYKanan));
         Fpdf::Ln(4);
         
-        $wFormulasi = 38;
-        $wTanggal = 24;
-        $wProduk = 80;
-        $wNetto = 28;
-        $wQty = 20;
+        $wFormulasi = 35;
+        $wTanggal = 22;
+        $wProduk = 73;
+        $wNetto = 16;
+        $wQty = 12;
+        $wKet = 32;
         
         Fpdf::SetLineWidth(0.3);
         Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
@@ -574,8 +575,9 @@ class DeliveryNoteController extends Controller
         Fpdf::Cell($wFormulasi, 7, 'Formulasi', 0, 0, 'L', true);
         Fpdf::Cell($wTanggal, 7, 'Tanggal', 0, 0, 'L', true);
         Fpdf::Cell($wProduk, 7, 'Produk', 0, 0, 'L', true);
-        Fpdf::Cell($wNetto, 7, 'Netto / Satuan', 0, 0, 'L', true);
-        Fpdf::Cell($wQty, 7, 'QTY', 0, 1, 'L', true);
+        Fpdf::Cell($wNetto, 7, 'Netto', 0, 0, 'L', true);
+        Fpdf::Cell($wQty, 7, 'QTY', 0, 0, 'L', true);
+        Fpdf::Cell($wKet, 7, 'Keterangan', 0, 1, 'L', true);
         
         Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
         Fpdf::Ln(1);
@@ -615,7 +617,8 @@ class DeliveryNoteController extends Controller
             
             Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk, $startY);
             Fpdf::Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
-            Fpdf::Cell($wQty, $cellHeight, $qty, 0, 1, 'L');
+            Fpdf::Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
+            Fpdf::Cell($wKet, $cellHeight, '', 0, 1, 'L');
             
             Fpdf::SetY($endY);
         }

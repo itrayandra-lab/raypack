@@ -220,6 +220,39 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Diskon --}}
+<div class="modal fade" id="modal-discount" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-tag"></i> Atur Diskon</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Mode Diskon</label>
+                    <select id="modal-discount-mode" class="form-control">
+                        <option value="nominal">Nominal (Rp)</option>
+                        <option value="percentage">Persentase (%)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="modal-disc-nom-group">
+                    <label>Nominal Diskon</label>
+                    <div class="input-group"><span class="input-group-addon">Rp</span><input type="number" id="modal-discount-nominal" class="form-control" value="0" min="0" step="any"></div>
+                </div>
+                <div class="form-group" id="modal-disc-pct-group" style="display:none;">
+                    <label>Persentase Diskon</label>
+                    <div class="input-group"><input type="number" id="modal-discount-pct" class="form-control" value="0" min="0" max="100" step="any"><span class="input-group-addon">%</span></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-apply-discount">Terapkan</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -310,35 +343,3 @@ $(document).ready(function() {
 </script>
 @endpush
 
-{{-- Modal Diskon --}}
-<div class="modal fade" id="modal-discount" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-tag"></i> Atur Diskon</h4>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>Mode Diskon</label>
-                    <select id="modal-discount-mode" class="form-control">
-                        <option value="nominal">Nominal (Rp)</option>
-                        <option value="percentage">Persentase (%)</option>
-                    </select>
-                </div>
-                <div class="form-group" id="modal-disc-nom-group">
-                    <label>Nominal Diskon</label>
-                    <div class="input-group"><span class="input-group-addon">Rp</span><input type="number" id="modal-discount-nominal" class="form-control" value="0" min="0" step="any"></div>
-                </div>
-                <div class="form-group" id="modal-disc-pct-group" style="display:none;">
-                    <label>Persentase Diskon</label>
-                    <div class="input-group"><input type="number" id="modal-discount-pct" class="form-control" value="0" min="0" max="100" step="any"><span class="input-group-addon">%</span></div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-primary" id="btn-apply-discount">Terapkan</button>
-            </div>
-        </div>
-    </div>
-</div>

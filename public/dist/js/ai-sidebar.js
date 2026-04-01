@@ -12,9 +12,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!aiSidebar) return;
 
-    // Restore saved width
+    // Restore saved width tapi pastikan sidebar tertutup dulu
     const savedWidth = localStorage.getItem('aiSidebarWidth');
-    if (savedWidth) aiSidebar.style.width = savedWidth + 'px';
+    if (savedWidth) {
+        aiSidebar.style.width = savedWidth + 'px';
+    }
+    // Selalu mulai dalam keadaan tertutup saat page load
+    aiSidebar.style.right = '-' + (parseInt(aiSidebar.offsetWidth) || 400) + 'px';
+    aiSidebar.classList.remove('open');
+    document.body.classList.remove('ai-sidebar-open');
+    if (aiCloseBtn) aiCloseBtn.style.display = 'none';
+    const cp = document.querySelector('.content-page');
+    if (cp) cp.style.marginRight = '';
 
     // ===== Open / Close =====
     function openAiSidebar() {
@@ -23,6 +32,7 @@ document.addEventListener('DOMContentLoaded', function () {
         aiToggleBtn.classList.add('hidden-toggle');
         document.body.classList.add('ai-sidebar-open');
         updateContentMargin(parseInt(aiSidebar.offsetWidth));
+        if (aiCloseBtn) { aiCloseBtn.style.display = 'flex'; }
     }
 
     function closeAiSidebar() {
@@ -33,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.body.classList.remove('ai-sidebar-open');
         const cp = document.querySelector('.content-page');
         if (cp) cp.style.marginRight = '';
+        if (aiCloseBtn) { aiCloseBtn.style.display = 'none'; }
     }
 
     function updateContentMargin(w) {
@@ -58,6 +69,34 @@ document.addEventListener('DOMContentLoaded', function () {
     // ===== Model dropdown =====
     let selectedModel = { model: 'default', brain: '', prompt: '' };
 
+    function applyModelSelection(item) {
+        document.querySelectorAll('.ai-model-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+        aiModelLabel.textContent = item.querySelector('.ai-model-name').textContent;
+        selectedModel = {
+            model:  item.dataset.model  || 'default',
+            brain:  item.dataset.brain  || '',
+            prompt: item.dataset.prompt || '',
+        };
+    }
+
+    // Restore dari localStorage
+    var savedModelId = localStorage.getItem('aiSelectedModelId');
+    var savedModelName = localStorage.getItem('aiSelectedModelName');
+    var restored = false;
+    if (savedModelId) {
+        var savedItem = document.querySelector('.ai-model-item[data-id="' + savedModelId + '"]');
+        if (savedItem) { applyModelSelection(savedItem); restored = true; }
+    }
+    if (!restored && savedModelName === 'default') {
+        var defaultItem = document.querySelector('.ai-model-item[data-model="default"]');
+        if (defaultItem) { applyModelSelection(defaultItem); restored = true; }
+    }
+    if (!restored) {
+        var defaultItem = document.querySelector('.ai-model-item[data-model="default"]');
+        if (defaultItem) { applyModelSelection(defaultItem); }
+    }
+
     aiModelTrigger.addEventListener('click', function (e) {
         e.stopPropagation();
         aiModelDropdown.classList.toggle('open');
@@ -71,14 +110,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('.ai-model-item').forEach(function (item) {
         item.addEventListener('click', function () {
-            document.querySelectorAll('.ai-model-item').forEach(i => i.classList.remove('active'));
-            this.classList.add('active');
-            aiModelLabel.textContent = this.querySelector('.ai-model-name').textContent;
-            selectedModel = {
-                model:  this.dataset.model  || 'default',
-                brain:  this.dataset.brain  || '',
-                prompt: this.dataset.prompt || '',
-            };
+            applyModelSelection(this);
+            // Simpan ke localStorage
+            var modelId = this.dataset.id || '';
+            var modelName = this.dataset.model || 'default';
+            localStorage.setItem('aiSelectedModelId', modelId);
+            localStorage.setItem('aiSelectedModelName', modelName);
             aiModelDropdown.classList.remove('open');
         });
     });
@@ -118,56 +155,103 @@ document.addEventListener('DOMContentLoaded', function () {
         return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     }
 
-    function markdownToHtml(text) {
+    function inlineFormat(text) {
         // Bold **text**
         text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        // Italic *text*
-        text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        // Italic *text* (tidak menabrak bold)
+        text = text.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
         // Inline code `code`
         text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
-        // Table: deteksi baris dengan |
+        return text;
+    }
+
+    function markdownToHtml(text) {
         var lines = text.split('\n');
         var result = [];
         var inTable = false;
         var tableRows = [];
+        var listBuffer = [];
 
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (line.startsWith('|') && line.endsWith('|')) {
-                // Skip separator row |---|---|
-                if (/^\|[\s\-|:]+\|$/.test(line)) {
-                    continue;
-                }
-                if (!inTable) {
-                    inTable = true;
-                    tableRows = [];
-                }
-                var cells = line.slice(1, -1).split('|').map(function(c) { return c.trim(); });
-                tableRows.push(cells);
-            } else {
-                if (inTable) {
-                    result.push(buildTable(tableRows));
-                    inTable = false;
-                    tableRows = [];
-                }
-                // List item - atau *
-                if (/^[-*]\s/.test(line)) {
-                    result.push('<li>' + line.slice(2) + '</li>');
-                } else if (line === '') {
-                    result.push('<br>');
-                } else {
-                    result.push('<p>' + line + '</p>');
-                }
+        function flushList() {
+            if (listBuffer.length) {
+                result.push('<ul class="ai-list">' + listBuffer.join('') + '</ul>');
+                listBuffer = [];
             }
         }
-        if (inTable && tableRows.length) {
-            result.push(buildTable(tableRows));
+
+        function flushTable() {
+            if (inTable && tableRows.length) {
+                result.push(buildTable(tableRows));
+                inTable = false;
+                tableRows = [];
+            }
         }
 
-        // Wrap consecutive <li> dalam <ul>
-        var html = result.join('');
-        html = html.replace(/(<li>.*?<\/li>)+/g, function(m) { return '<ul class="ai-list">' + m + '</ul>'; });
-        return html;
+        for (var i = 0; i < lines.length; i++) {
+            var raw  = lines[i];
+            var line = raw.trim();
+
+            // Tabel
+            if (line.startsWith('|') && line.endsWith('|')) {
+                flushList();
+                if (/^\|[\s\-|:]+\|$/.test(line)) continue; // separator row
+                if (!inTable) { inTable = true; tableRows = []; }
+                var cells = line.slice(1, -1).split('|').map(function(c) { return inlineFormat(c.trim()); });
+                tableRows.push(cells);
+                continue;
+            }
+
+            flushTable();
+
+            // Heading ### (h3)
+            if (/^###\s/.test(line)) {
+                flushList();
+                result.push('<div class="ai-h3">' + inlineFormat(line.replace(/^###\s+/, '')) + '</div>');
+                continue;
+            }
+            // Heading ## (h2)
+            if (/^##\s/.test(line)) {
+                flushList();
+                result.push('<div class="ai-h2">' + inlineFormat(line.replace(/^##\s+/, '')) + '</div>');
+                continue;
+            }
+            // Heading # (h1)
+            if (/^#\s/.test(line)) {
+                flushList();
+                result.push('<div class="ai-h1">' + inlineFormat(line.replace(/^#\s+/, '')) + '</div>');
+                continue;
+            }
+            // Horizontal rule ---
+            if (/^---+$/.test(line)) {
+                flushList();
+                result.push('<hr class="ai-hr">');
+                continue;
+            }
+            // List item
+            if (/^[-*]\s/.test(line)) {
+                listBuffer.push('<li>' + inlineFormat(line.slice(2)) + '</li>');
+                continue;
+            }
+            // Numbered list
+            if (/^\d+\.\s/.test(line)) {
+                listBuffer.push('<li>' + inlineFormat(line.replace(/^\d+\.\s/, '')) + '</li>');
+                continue;
+            }
+            // Empty line
+            if (line === '') {
+                flushList();
+                result.push('<br>');
+                continue;
+            }
+            // Paragraph
+            flushList();
+            result.push('<p>' + inlineFormat(line) + '</p>');
+        }
+
+        flushTable();
+        flushList();
+
+        return result.join('');
     }
 
     function buildTable(rows) {

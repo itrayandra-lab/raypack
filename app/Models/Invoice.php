@@ -32,6 +32,10 @@ class Invoice extends Model
         'grand_total',
         'total_paid',
         'unpaid_balance',
+        'upload_token',
+        'sign_token',
+        'signed_by',
+        'signed_at',
     ];
 
     protected $casts = [
@@ -48,6 +52,7 @@ class Invoice extends Model
         'total_paid' => 'decimal:2',
         'unpaid_balance' => 'decimal:2',
         'due_date' => 'date',
+        'signed_at' => 'datetime',
     ];
 
     public function po()

@@ -286,108 +286,70 @@
 
                     @if($verificationCode)
                         <div class="result-section">
-                            @if($isValid && $signoff)
+                            @if($isValid && $type === 'product_approval' && $signoff)
                                 <div class="result-card result-valid">
                                     <div class="result-header">
-                                        <div class="result-icon">
-                                            <i class="fa fa-check-circle"></i>
-                                        </div>
+                                        <div class="result-icon"><i class="fa fa-check-circle"></i></div>
                                         <h2 class="result-title">Tanda Tangan Valid & Terverifikasi</h2>
                                         <p class="result-subtitle">Kode verifikasi ini sah dan terdaftar dalam sistem kami</p>
                                     </div>
-
                                     <table class="table info-table">
+                                        <tr><th><i class="fa fa-key"></i> Kode Verifikasi</th><td><code style="font-size:15px;font-weight:600;">{{ $signoff->verification_code }}</code></td></tr>
+                                        <tr><th><i class="fa fa-file-text"></i> No. Dokumen</th><td><strong>{{ $signoff->productApproval->approval_no ?? '-' }}</strong></td></tr>
+                                        <tr><th><i class="fa fa-folder"></i> Jenis Dokumen</th><td>Product Approval</td></tr>
+                                        <tr><th><i class="fa fa-flask"></i> No. Formulasi</th><td>{{ $signoff->productApproval->formula->formula_no ?? '-' }}</td></tr>
+                                        <tr><th><i class="fa fa-cube"></i> Nama Produk</th><td><strong>{{ $signoff->productApproval->formula->product_name ?? '-' }}</strong></td></tr>
                                         <tr>
-                                            <th><i class="fa fa-key"></i> Kode Verifikasi</th>
-                                            <td><code style="font-size: 15px; font-weight: 600;">{{ $signoff->verification_code }}</code></td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-file-text"></i> No. Dokumen</th>
-                                            <td><strong>{{ $signoff->productApproval->approval_no ?? '-' }}</strong></td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-folder"></i> Jenis Dokumen</th>
-                                            <td>Product Approval</td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-flask"></i> No. Formulasi</th>
-                                            <td>{{ $signoff->productApproval->formula->formula_no ?? '-' }}</td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-cube"></i> Nama Produk</th>
-                                            <td><strong>{{ $signoff->productApproval->formula->product_name ?? '-' }}</strong></td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-user-circle"></i> Role Penandatangan</th>
-                                            <td>
-                                                @php
-                                                    $roleLabels = [
-                                                        'rnd' => 'RnD Lunaray',
-                                                        'marketing' => 'Marketing',
-                                                        'customer' => 'Customer'
-                                                    ];
-                                                @endphp
-                                                <span class="label label-info badge-custom">
-                                                    {{ $roleLabels[$signoff->role] ?? $signoff->role }}
-                                                </span>
-                                            </td>
+                                            <th><i class="fa fa-user-circle"></i> Role</th>
+                                            <td><span class="label label-info badge-custom">{{ ['rnd'=>'RnD','marketing'=>'Marketing','customer'=>'Customer'][$signoff->role] ?? $signoff->role }}</span></td>
                                         </tr>
                                         <tr>
                                             <th><i class="fa fa-user"></i> Ditandatangani Oleh</th>
-                                            <td>
-                                                <strong style="font-size: 16px;">
-                                                    @if($signoff->role === 'customer')
-                                                        {{ $signoff->signed_name ?? '-' }}
-                                                    @else
-                                                        {{ $signoff->signedBy->name ?? '-' }}
-                                                    @endif
-                                                </strong>
-                                            </td>
+                                            <td><strong style="font-size:16px;">{{ $signoff->role === 'customer' ? ($signoff->signed_name ?? '-') : ($signoff->signedBy->name ?? '-') }}</strong></td>
                                         </tr>
-                                        <tr>
-                                            <th><i class="fa fa-clock-o"></i> Tanggal & Waktu</th>
-                                            <td>{{ $signoff->signed_at ? $signoff->signed_at->format('d F Y, H:i:s') : '-' }} WIB</td>
-                                        </tr>
-                                        <tr>
-                                            <th><i class="fa fa-check-square"></i> Status</th>
-                                            <td>
-                                                <span class="label label-success badge-custom">
-                                                    <i class="fa fa-check"></i> Approved
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        @if($signoff->note)
-                                        <tr>
-                                            <th><i class="fa fa-comment"></i> Catatan</th>
-                                            <td>{{ $signoff->note }}</td>
-                                        </tr>
-                                        @endif
+                                        <tr><th><i class="fa fa-clock-o"></i> Tanggal & Waktu</th><td>{{ $signoff->signed_at ? $signoff->signed_at->format('d F Y, H:i:s') : '-' }} WIB</td></tr>
+                                        <tr><th><i class="fa fa-check-square"></i> Status</th><td><span class="label label-success badge-custom"><i class="fa fa-check"></i> Approved</span></td></tr>
+                                        @if($signoff->note)<tr><th><i class="fa fa-comment"></i> Catatan</th><td>{{ $signoff->note }}</td></tr>@endif
                                     </table>
-
                                     <div class="alert-box alert-valid">
-                                        <i class="fa fa-info-circle"></i> 
-                                        <strong>Informasi:</strong> Tanda tangan digital ini telah diverifikasi dan tercatat dalam sistem pada 
-                                        <strong>{{ $signoff->created_at->format('d F Y, H:i:s') }} WIB</strong>
+                                        <i class="fa fa-info-circle"></i> Tanda tangan digital ini tercatat dalam sistem pada <strong>{{ $signoff->created_at->format('d F Y, H:i:s') }} WIB</strong>
                                     </div>
                                 </div>
+
+                            @elseif($isValid && $type === 'invoice' && $invoice)
+                                <div class="result-card result-valid">
+                                    <div class="result-header">
+                                        <div class="result-icon"><i class="fa fa-check-circle"></i></div>
+                                        <h2 class="result-title">Tanda Tangan Invoice Valid</h2>
+                                        <p class="result-subtitle">Invoice ini telah ditandatangani secara digital dan tercatat dalam sistem</p>
+                                    </div>
+                                    <table class="table info-table">
+                                        <tr><th><i class="fa fa-key"></i> Kode Verifikasi</th><td><code style="font-size:15px;font-weight:600;">{{ $invoice->sign_token }}</code></td></tr>
+                                        <tr><th><i class="fa fa-file-text"></i> No. Invoice</th><td><strong>{{ $invoice->invoice_no }}</strong></td></tr>
+                                        <tr><th><i class="fa fa-folder"></i> Jenis Dokumen</th><td>Invoice {{ $invoice->type }}</td></tr>
+                                        <tr><th><i class="fa fa-truck"></i> Supplier</th><td>{{ $invoice->po->supplier->supplier_name ?? '-' }}</td></tr>
+                                        <tr><th><i class="fa fa-money"></i> Grand Total</th><td><strong class="text-primary">Rp {{ number_format($invoice->grand_total, 0, ',', '.') }}</strong></td></tr>
+                                        <tr><th><i class="fa fa-user"></i> Ditandatangani Oleh</th><td><strong style="font-size:16px;">{{ $invoice->signed_by }}</strong></td></tr>
+                                        <tr><th><i class="fa fa-clock-o"></i> Tanggal & Waktu</th><td>{{ $invoice->signed_at->format('d F Y, H:i:s') }} WIB</td></tr>
+                                        <tr><th><i class="fa fa-check-square"></i> Status</th><td><span class="label label-success badge-custom"><i class="fa fa-check"></i> Ditandatangani</span></td></tr>
+                                    </table>
+                                    <div class="alert-box alert-valid">
+                                        <i class="fa fa-info-circle"></i> Tanda tangan digital invoice ini tercatat dalam sistem pada <strong>{{ $invoice->signed_at->format('d F Y, H:i:s') }} WIB</strong>
+                                    </div>
+                                </div>
+
                             @else
                                 <div class="result-card result-invalid">
                                     <div class="result-header">
-                                        <div class="result-icon">
-                                            <i class="fa fa-times-circle"></i>
-                                        </div>
+                                        <div class="result-icon"><i class="fa fa-times-circle"></i></div>
                                         <h2 class="result-title">Tanda Tangan Tidak Valid</h2>
                                         <p class="result-subtitle">Kode verifikasi tidak ditemukan dalam sistem kami</p>
                                     </div>
-
                                     <div class="alert-box alert-invalid">
-                                        <p style="margin-bottom: 15px;">
-                                            <i class="fa fa-exclamation-triangle"></i> 
-                                            <strong>Kode verifikasi:</strong> <code style="font-size: 14px;">{{ $verificationCode }}</code> tidak terdaftar dalam sistem.
-                                        </p>
-                                        <hr style="border-color: #f5c6cb; margin: 15px 0;">
-                                        <p style="margin-bottom: 10px;"><strong>Kemungkinan penyebab:</strong></p>
-                                        <ul style="margin-left: 20px; margin-bottom: 0;">
+                                        <p style="margin-bottom:15px;"><i class="fa fa-exclamation-triangle"></i> <strong>Kode:</strong> <code>{{ $verificationCode }}</code> tidak terdaftar.</p>
+                                        <hr style="border-color:#f5c6cb;margin:15px 0;">
+                                        <p><strong>Kemungkinan penyebab:</strong></p>
+                                        <ul style="margin-left:20px;margin-bottom:0;">
                                             <li>Kode verifikasi salah atau tidak lengkap</li>
                                             <li>Tanda tangan telah dibatalkan atau dihapus</li>
                                             <li>Dokumen tidak valid atau belum terdaftar</li>
