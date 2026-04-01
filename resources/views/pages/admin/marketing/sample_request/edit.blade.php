@@ -572,8 +572,6 @@ $(document).ready(function() {
         placeholder: '{{ __('page.sample_placeholder_packaging') }}',
         allowClear: true
     });
-        allowClear: true
-    });
     
     $('[data-target="#createPackagingModal"]').on('click', function() {
         const type = $(this).data('type');

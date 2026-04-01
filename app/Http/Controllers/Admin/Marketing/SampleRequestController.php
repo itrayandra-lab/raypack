@@ -369,6 +369,12 @@ class SampleRequestController extends Controller
         $query = $this->applyCompanyFilter($query, $user);
         
         $sampleRequest = $query->findOrFail($id);
+
+        // Block edit jika sudah release (kecuali punya permission any status)
+        if ($sampleRequest->status === 'release' && !$user->can('edit marketing sample requests any status')) {
+            return redirect()->route('marketing.sample-requests.show', $id)
+                ->with('error', 'Sample request yang sudah release tidak dapat diubah.');
+        }
         
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
@@ -398,7 +404,7 @@ class SampleRequestController extends Controller
             'secondary_pkg_ids.*' => 'exists:m_packaging_type,id',
             'note_marketing' => 'nullable|string',
             'color_reference_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'status' => 'nullable|string|in:new,pending,cancel'
+            'status' => 'nullable|string|in:new,pending,cancel,release'
         ]);
 
         $data = $request->except(['primary_pkg_ids', 'secondary_pkg_ids', 'color_reference_file', 'status']);
