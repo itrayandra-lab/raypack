@@ -273,8 +273,8 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'delivery_info', name: 'delivery.sj_no' },
-            { data: 'formula_info', name: 'formula.formula_no' },
+            { data: 'delivery_info', name: 'delivery_info', orderable: false },
+            { data: 'formula_info', name: 'formula_info', orderable: false },
             { data: 'qty_info', name: 'qty_info', orderable: false, searchable: false },
             { data: 'status_info', name: 'status_item' },
             { data: 'action', name: 'action', orderable: false, searchable: false }

@@ -32,9 +32,11 @@ class FeedbackController extends Controller
 
             $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula.sales', 'unit', 'feedbackBy'])
                 ->select('t_sample_delivery_item.*')
-                ->whereHas('delivery', function($q) {
-                    $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
-                })
+                ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
+                ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
+                ->leftJoin('m_employee', 'm_employee.id', '=', 't_sample_delivery.sender_id')
+                ->whereIn('t_sample_delivery.status_delivery', ['sent', 'received', 'revision', 'cancelled'])
                 ->orderBy('t_sample_delivery_item.created_at', 'desc');
             
             $query = $this->applyCompanyFilter($query);
@@ -181,6 +183,16 @@ class FeedbackController extends Controller
                     }
                     
                     return $html;
+                })
+                ->filterColumn('formula_info', function($query, $keyword) {
+                    $query->where('t_formula.product_name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('delivery_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('t_sample_delivery.sj_no', 'like', "%{$keyword}%")
+                          ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
+                          ->orWhere('m_employee.name', 'like', "%{$keyword}%");
+                    });
                 })
                 ->rawColumns(['delivery_info', 'formula_info', 'qty_info', 'status_info', 'action'])
                 ->make(true);
