@@ -178,6 +178,13 @@
                                                                     <td colspan="6" class="text-center text-muted">Tidak ada data</td>
                                                                 </tr>
                                                             </tbody>
+                                                            <tfoot>
+                                                                <tr style="background:#f5f5f5;font-weight:700;">
+                                                                    <td colspan="3" class="text-right">Total</td>
+                                                                    <td id="ingredients-total-pct" class="text-left">-</td>
+                                                                    <td colspan="2"></td>
+                                                                </tr>
+                                                            </tfoot>
                                                         </table>
                                                     </div>
                                                 </div>
@@ -330,20 +337,24 @@ $(document).ready(function() {
                     const tbody = $('#ingredients-tbody');
                     tbody.empty();
                     if (data.ingredients && data.ingredients.length > 0) {
+                        let totalPct = 0;
                         data.ingredients.forEach(function(ing) {
                             tbody.append(`
                                 <tr>
                                     <td class="text-center">${ing.no}</td>
                                     <td class="text-center"><span class="badge badge-info">${ing.phase}</span></td>
                                     <td><small>${ing.name}</small></td>
-                                    <td class="text-right">${ing.percentage}%</td>
+                                    <td class="text-left">${ing.percentage}%</td>
                                     <td><small>${ing.function}</small></td>
                                     <td><small>${ing.supplier}</small></td>
                                 </tr>
                             `);
+                            totalPct += parseFloat(ing.percentage) || 0;
                         });
+                        $('#ingredients-total-pct').text(totalPct % 1 === 0 ? totalPct.toFixed(0) + '%' : totalPct.toFixed(2) + '%');
                     } else {
                         tbody.append('<tr><td colspan="6" class="text-center text-muted">Tidak ada data</td></tr>');
+                        $('#ingredients-total-pct').text('-');
                     }
                     
                     $('#formula-info').show();
