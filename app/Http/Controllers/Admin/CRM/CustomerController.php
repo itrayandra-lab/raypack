@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Services\CustomerImportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class CustomerController extends Controller
@@ -220,9 +221,37 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer)
     {
-        $customer->delete();
+        // Cek semua relasi yang mencegah delete
+        $checks = [
+            'Sample Request'  => $customer->sampleRequests()->count(),
+            'Formula'         => \App\Models\Formula::where('customer_id', $customer->id)->count(),
+            'Purchase Order'  => \App\Models\PurchaseOrder::where('customer_id', $customer->id)->count(),
+            'Delivery Note'   => \DB::table('t_sample_delivery')->where('customer_id', $customer->id)->count(),
+            'Brand'           => $customer->brands()->count(),
+            'Kontak'          => $customer->contacts()->count(),
+        ];
 
-        return response()->json(['message' => 'Customer berhasil dihapus']);
+        $blocked = array_filter($checks);
+        if (!empty($blocked)) {
+            $detail = implode(', ', array_map(
+                fn($label, $count) => "$label ($count data)",
+                array_keys($blocked), $blocked
+            ));
+            return response()->json([
+                'success' => false,
+                'message' => "Customer tidak dapat dihapus karena masih memiliki data terkait: $detail."
+            ], 422);
+        }
+
+        try {
+            $customer->delete();
+            return response()->json(['success' => true, 'message' => 'Customer berhasil dihapus']);
+        } catch (\Illuminate\Database\QueryException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer tidak dapat dihapus karena masih memiliki data terkait di sistem.'
+            ], 422);
+        }
     }
 
     public function downloadTemplate()

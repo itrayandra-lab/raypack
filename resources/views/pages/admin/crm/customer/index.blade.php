@@ -733,10 +733,11 @@ $(document).ready(function() {
                         });
                     },
                     error: function(xhr) {
+                        var msg = xhr.responseJSON?.message || 'Gagal menghapus data';
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: 'Gagal menghapus data'
+                            title: 'Tidak Dapat Dihapus',
+                            text: msg
                         });
                     }
                 });

@@ -285,47 +285,34 @@ class FeedbackController extends Controller
             $user = Auth::user();
         }
 
-        $activeCompanyId = session('active_company_id');
-        
-        if (!$activeCompanyId) {
-            $activeCompanyId = $user->getActiveCompanyId();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        if ($isExcludedRole) {
+            return $query;
         }
 
-        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
-        $isMarketing = $user->hasRole('MARKETING');
+        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+
+        $companyCodes = [];
 
         if ($activeCompanyId === 'all') {
-            if (!$isExcludedRole) {
-                $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
-                
-                if (!empty($userCompanyIds)) {
-                    $query->where(function($q) use ($userCompanyIds, $isMarketing) {
-                        $q->whereHas('formula', function($fQuery) use ($userCompanyIds) {
-                            $fQuery->whereIn('sales_id', $userCompanyIds);
-                        });
-                        
-                        if (!$isMarketing) {
-                            $q->orWhereHas('formula.sampleRequest', function($srQuery) {
-                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                            });
-                        }
-                    });
-                }
-            }
+            $companyCodes = $user->companies()->pluck('code')->filter()->values()->toArray();
         } elseif ($activeCompanyId) {
-            $query->where(function($q) use ($activeCompanyId, $isMarketing) {
-                $q->whereHas('formula', function($fQuery) use ($activeCompanyId) {
-                    $fQuery->where('sales_id', $activeCompanyId);
+            $company = Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $companyCodes = [$company->code];
+            }
+        }
+
+        if (!empty($companyCodes)) {
+            $query->whereHas('formula.sampleRequest', function($q) use ($companyCodes) {
+                $q->where(function($inner) use ($companyCodes) {
+                    foreach ($companyCodes as $code) {
+                        $inner->orWhere('no_request', 'like', $code . '%');
+                    }
                 });
-                
-                if (!$isMarketing) {
-                    $q->orWhereHas('formula.sampleRequest', function($srQuery) {
-                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                    });
-                }
             });
         }
-        
+
         return $query;
     }
 }
