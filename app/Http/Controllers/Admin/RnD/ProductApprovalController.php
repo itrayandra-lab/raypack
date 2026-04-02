@@ -33,7 +33,7 @@ class ProductApprovalController extends Controller
         if ($request->ajax()) {
             $approvals = ProductApproval::with(['formula.sampleRequest', 'manufacture', 'creator'])
                 ->select('t_product_approval.*')
-                ->orderBy('created_at', 'desc');
+                ->orderBy('t_product_approval.created_at', 'desc');
             
             $approvals = $this->applyCompanyFilter($approvals, $user);
             
@@ -716,58 +716,85 @@ class ProductApprovalController extends Controller
     private function applyCompanyFilter($query, $user = null)
     {
         if (!$user) {
-            $user = auth()->user();
+            $user = \Illuminate\Support\Facades\Auth::user();
         }
-        
-        $activeCompanyId = session('active_company_id');
-        
-        if (!$activeCompanyId) {
-            $activeCompanyId = $user->getActiveCompanyId();
-        }
-        
+
+        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+
         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
-        $isMarketing = $user->hasRole('MARKETING');
-        
+
+        // ❌ Super admin & IT tidak difilter
+        if ($isExcludedRole) {
+            return $query;
+        }
+
+        // 🔥 MODE ALL COMPANY
         if ($activeCompanyId === 'all') {
-            if (!$isExcludedRole) {
-                $userCompanies = $user->companies()->get();
-                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
-                
-                if (!empty($companyCodes)) {
-                    $query->where(function($q) use ($companyCodes, $isMarketing) {
-                        $q->whereHas('formula.sampleRequest', function($srQuery) use ($companyCodes) {
-                            $srQuery->where(function($codeQuery) use ($companyCodes) {
-                                foreach ($companyCodes as $code) {
-                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                                }
-                            });
-                        });
-                        
-                        if (!$isMarketing) {
-                            $q->orWhereHas('formula.sampleRequest', function($srQuery) {
-                                $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                            });
-                        }
+
+            $userCompanies = $user->companies()->get(['m_company.id', 'm_company.code']);
+
+            if ($userCompanies->isEmpty()) {
+                // Tetap tampilkan data yang dibuat oleh user ini
+                return $query->where('t_product_approval.created_by', $user->id);
+            }
+
+            $userCompanyIds   = $userCompanies->pluck('id')->toArray();
+            $userCompanyCodes = $userCompanies->pluck('code')->map(fn($c) => strtoupper($c))->toArray();
+            $nonRndCodes      = array_values(array_filter($userCompanyCodes, fn($c) => $c !== 'RND'));
+
+            $query->where(function ($q) use ($userCompanyIds, $nonRndCodes, $user) {
+
+                // ✅ Data yang dibuat oleh user ini
+                $q->orWhere('t_product_approval.created_by', $user->id);
+
+                // ✅ Cocokkan formula.sales_id dengan company id user
+                $q->orWhereHas('formula', function ($fq) use ($userCompanyIds) {
+                    $fq->whereIn('sales_id', $userCompanyIds);
+                });
+
+                // ✅ NON RND → prefix no_request
+                foreach ($nonRndCodes as $code) {
+                    $q->orWhereHas('formula.sampleRequest', function ($srq) use ($code) {
+                        $srq->where('no_request', 'like', $code . '%');
                     });
                 }
-            }
-        } elseif ($activeCompanyId) {
-            $company = Company::find($activeCompanyId);
-            if ($company && $company->code) {
-                $query->where(function($q) use ($company, $isMarketing) {
-                    $q->whereHas('formula.sampleRequest', function($srQuery) use ($company) {
-                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
-                    });
-                    
-                    if (!$isMarketing) {
-                        $q->orWhereHas('formula.sampleRequest', function($srQuery) {
-                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                        });
-                    }
-                });
-            }
+            });
+
         }
-        
+
+        // 🔥 MODE SINGLE COMPANY
+        elseif ($activeCompanyId) {
+
+            $company = \App\Models\Company::find($activeCompanyId);
+
+            if (!$company) {
+                return $query->where('t_product_approval.created_by', $user->id);
+            }
+
+            $query->where(function ($q) use ($company, $user) {
+
+                // ✅ Data yang dibuat oleh user ini
+                $q->orWhere('t_product_approval.created_by', $user->id);
+
+                if (strtoupper($company->code) === 'RND') {
+
+                    $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+
+                    $q->orWhereHas('formula', function ($fq) use ($userCompanyIds) {
+                        $fq->whereIn('sales_id', $userCompanyIds);
+                    });
+
+                } else {
+
+                    $q->orWhereHas('formula', function ($fq) use ($company) {
+                        $fq->where('sales_id', $company->id);
+                    })->orWhereHas('formula.sampleRequest', function ($srq) use ($company) {
+                        $srq->where('no_request', 'like', $company->code . '%');
+                    });
+                }
+            });
+        }
+
         return $query;
     }
 
