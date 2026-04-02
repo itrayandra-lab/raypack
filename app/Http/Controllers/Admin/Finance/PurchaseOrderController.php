@@ -53,9 +53,12 @@ class PurchaseOrderController extends Controller
         $user = Auth::user();
         
         if ($request->ajax()) {
-            $data = PurchaseOrder::where('type', $this->type)
+            $data = PurchaseOrder::where('t_purchase_orders.type', $this->type)
                 ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute'])
-                ->orderBy('id', 'desc');
+                ->select('t_purchase_orders.*')
+                ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
+                ->orderBy('t_purchase_orders.id', 'desc');
 
             $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
             $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
@@ -170,6 +173,12 @@ class PurchaseOrderController extends Controller
                         $label .= ' <br><span class="label label-warning">Request: ' . $reqStatus . '</span>';
                     }
                     return $label;
+                })
+                ->filterColumn('status_label', function($query, $keyword) {
+                    $query->where('status_attr.name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('customer_name', function($query, $keyword) {
+                    $query->where('m_customer.nama_customer', 'like', "%{$keyword}%");
                 })
                 ->rawColumns(['action', 'status_label', 'po_number_link'])
                 ->make(true);
@@ -466,6 +475,8 @@ class PurchaseOrderController extends Controller
     {
         $purchaseOrder = PurchaseOrder::with([
             'items.product.brand', 
+            'items.product.formulation',
+            'items.formula',
             'items.uom', 
             'customer', 
             'supplier', 

@@ -154,12 +154,20 @@
                             @if($isBulkOrFG)
                                 <td>
                                     @if($item->product)
-                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $item->product->name }}</strong><br>
-                                        <small class="text-muted">{{ $item->product->no_bpom ?? '-' }}</small>
-                                    @elseif($item->description)
-                                        <strong>{{ $item->description }}</strong>
+                                        @php
+                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
+                                                : $item->product->name;
+                                        @endphp
+                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
+                                        @if($item->product->no_bpom)
+                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
+                                        @endif
                                     @else
-                                        -
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                    @if($item->formula)
+                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
                                 </td>
                                 <td>{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
@@ -169,7 +177,23 @@
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                                 @endcan
                             @elseif($isService)
-                                <td>{{ $item->description }}</td>
+                                <td>
+                                    @if($item->product)
+                                        @php
+                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
+                                                : $item->product->name;
+                                        @endphp
+                                        {{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}
+                                    @elseif($item->description)
+                                        {{ $item->description }}
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                    @if($item->formula)
+                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
+                                    @endif
+                                </td>
                                 <td>{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
@@ -178,12 +202,22 @@
                             @else
                                 <td>
                                     @if($item->product)
-                                        <strong>{{ $item->product->name }}</strong><br>
-                                        <small class="text-muted">{{ $item->description }}</small>
+                                        @php
+                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
+                                                : $item->product->name;
+                                        @endphp
+                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
+                                        @if($item->product->no_bpom)
+                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
+                                        @endif
                                     @elseif($item->description)
                                         <strong>{{ $item->description }}</strong>
                                     @else
-                                        -
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                    @if($item->formula)
+                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
                                 </td>
                                 <td>{{ formatIndo($item->qty) }}</td>

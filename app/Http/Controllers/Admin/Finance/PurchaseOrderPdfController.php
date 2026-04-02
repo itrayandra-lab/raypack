@@ -12,7 +12,9 @@ class PurchaseOrderPdfController extends Controller
     public function preview($id)
     {
         $po = PurchaseOrder::with([
-            'items.product',
+            'items.product.brand',
+            'items.product.formulation',
+            'items.formula',
             'items.uom',
             'customer',
             'supplier',
@@ -171,7 +173,19 @@ class PurchaseOrderPdfController extends Controller
         $itemsSubtotal = 0;
         $fill = false;
         foreach ($po->items as $item) {
-            $desc     = $item->product?->name ?? $item->description ?? '-';
+            $prodName = null;
+            if ($item->product) {
+                $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                    ? ($item->product->formulation->product_name ?? $item->product->name)
+                    : $item->product->name;
+                if ($item->product->brand) {
+                    $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
+                }
+            }
+            $desc  = $prodName ?? $item->description ?? '-';
+            if ($item->formula) {
+                $desc .= "\n" . $item->formula->formula_no;
+            }
             $netto    = $item->netto > 0 ? number_format($item->netto, 0, ',', '.') . ' ' . ($item->uom?->symbol ?? '') : '-';
             $qty      = number_format($item->qty, 0, ',', '.');
             $price    = number_format($item->price_per_qty, 0, ',', '.');

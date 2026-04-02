@@ -234,7 +234,7 @@ $(document).ready(function() {
             { data: 'date', name: 'po_date' },
             { data: 'po_number', name: 'po_number' },
             { data: 'customer_name', name: 'customer.nama_customer' },
-            { data: 'status_label', name: 'statusAttribute.name' },
+            { data: 'status_label', name: 'status_label' },
             { data: 'grand_total', name: 'grand_total', render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]

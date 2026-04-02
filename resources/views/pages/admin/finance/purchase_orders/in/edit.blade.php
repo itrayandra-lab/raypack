@@ -106,7 +106,7 @@
                                                 data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
                                                 data-formula-id="{{ $prod->formulation->id ?? '' }}"
                                                 {{ $item->product_id == $prod->id ? 'selected' : '' }}>
-                                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
+                                                {{ $prod->brand->brand_name ?? 'No Brand' }} - {{ $prod->display_name ?? $prod->name }} {{ $prod->no_bpom ? '('.$prod->no_bpom.')' : '' }}
                                             </option>
                                         @endforeach
                                         @if(!$item->product_id && $item->description)
