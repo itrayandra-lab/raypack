@@ -285,31 +285,70 @@ class FeedbackController extends Controller
             $user = Auth::user();
         }
 
+        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+
         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        // ❌ Super admin & IT tidak difilter
         if ($isExcludedRole) {
             return $query;
         }
 
-        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
-
-        $companyCodes = [];
-
+        // 🔥 MODE ALL COMPANY
         if ($activeCompanyId === 'all') {
-            $companyCodes = $user->companies()->pluck('code')->filter()->values()->toArray();
-        } elseif ($activeCompanyId) {
-            $company = Company::find($activeCompanyId);
-            if ($company && $company->code) {
-                $companyCodes = [$company->code];
+
+            $userCompanies = $user->companies()->get(['m_company.id', 'm_company.code']);
+
+            if ($userCompanies->isEmpty()) {
+                return $query;
             }
+
+            $userCompanyIds   = $userCompanies->pluck('id')->toArray();
+            $userCompanyCodes = $userCompanies->pluck('code')->map(fn($c) => strtoupper($c))->toArray();
+            $nonRndCodes      = array_values(array_filter($userCompanyCodes, fn($c) => $c !== 'RND'));
+
+            $query->where(function ($q) use ($userCompanyIds, $nonRndCodes) {
+
+                $q->orWhereHas('formula', function ($fq) use ($userCompanyIds) {
+                    $fq->whereIn('sales_id', $userCompanyIds);
+                });
+
+                foreach ($nonRndCodes as $code) {
+                    $q->orWhereHas('formula.sampleRequest', function ($srq) use ($code) {
+                        $srq->where('no_request', 'like', $code . '%');
+                    });
+                }
+            });
+
         }
 
-        if (!empty($companyCodes)) {
-            $query->whereHas('formula.sampleRequest', function($q) use ($companyCodes) {
-                $q->where(function($inner) use ($companyCodes) {
-                    foreach ($companyCodes as $code) {
-                        $inner->orWhere('no_request', 'like', $code . '%');
-                    }
-                });
+        // 🔥 MODE SINGLE COMPANY
+        elseif ($activeCompanyId) {
+
+            $company = \App\Models\Company::find($activeCompanyId);
+
+            if (!$company) {
+                return $query;
+            }
+
+            $query->where(function ($q) use ($company, $user) {
+
+                if (strtoupper($company->code) === 'RND') {
+
+                    $userCompanyIds = $user->companies()->pluck('m_company.id')->toArray();
+
+                    $q->whereHas('formula', function ($fq) use ($userCompanyIds) {
+                        $fq->whereIn('sales_id', $userCompanyIds);
+                    });
+
+
+                } else {
+                    $q->whereHas('formula', function ($fq) use ($company) {
+                        $fq->where('sales_id', $company->id);
+                    })->orWhereHas('formula.sampleRequest', function ($srq) use ($company) {
+                        $srq->where('no_request', 'like', $company->code . '%');
+                    });
+                }
             });
         }
 
