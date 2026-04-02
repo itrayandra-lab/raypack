@@ -317,6 +317,13 @@ $(document).ready(function() {
     $('#formula_id').on('change', function() {
         const val = $(this).val();
         if (val) {
+            // Tampilkan loading
+            $('#formula-info').show();
+            $('#procedure-section').hide();
+            $('#ingredients-tbody').html('<tr><td colspan="6" class="text-center"><i class="fa fa-spinner fa-spin"></i> Memuat data...</td></tr>');
+            $('#info-formula-no, #info-product-name, #info-customer, #info-trial-no, #info-netto, #info-total-percentage').text('...');
+            $('#ingredients-total-pct').text('...');
+
             $.get("{{ route('procedures.formula-info', ':id') }}".replace(':id', val))
                 .done(function(data) {
                     $('#info-formula-no').text(data.formula_no);
