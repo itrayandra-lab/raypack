@@ -119,12 +119,16 @@ class IngredientInciImport
     {
         $saved = 0;
         foreach ($rows as $row) {
-            IngredientInciMap::create([
-                'ingredient_master_id' => $row['ingredient_master_id'],
-                'inci_name'            => $row['inci_name'],
-                'percentage_breakdown' => $row['percentage_breakdown'],
-                'function_id'          => $row['function_id'],
-            ]);
+            IngredientInciMap::firstOrCreate(
+                [
+                    'ingredient_master_id' => $row['ingredient_master_id'],
+                    'inci_name'            => $row['inci_name'],
+                ],
+                [
+                    'percentage_breakdown' => $row['percentage_breakdown'],
+                    'function_id'          => $row['function_id'],
+                ]
+            );
             $saved++;
         }
         return $saved;
