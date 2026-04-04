@@ -289,6 +289,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         }
         );
 
+        # Contextual Messaging (web session auth)
+        Route::prefix('messaging/context')->name('messaging.context.')->group(function () {
+            Route::get ('messages',              [\App\Http\Controllers\Admin\Messaging\ContextualMessageController::class, 'messages'])->name('messages');
+            Route::post('send',                  [\App\Http\Controllers\Admin\Messaging\ContextualMessageController::class, 'send'])->name('send');
+            Route::put ('messages/{id}',         [\App\Http\Controllers\Admin\Messaging\ContextualMessageController::class, 'update'])->name('update');
+            Route::delete('messages/{id}',       [\App\Http\Controllers\Admin\Messaging\ContextualMessageController::class, 'delete'])->name('delete');
+            Route::get ('messages/{id}/reads',   [\App\Http\Controllers\Admin\Messaging\ContextualMessageController::class, 'reads'])->name('reads');
+        });
+
         # Formulation management (RnD)
         Route::group(['middleware' => 'permission:view formulas'], function () {
             Route::get('formulas', [FormulaController::class , 'index'])->name('formulas.index');
@@ -462,6 +471,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('ingredient-master/download-template', [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template');
         Route::post('ingredient-master/import', [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
         Route::post('ingredient-master/{id}/create-inci', [IngredientMasterController::class , 'createInci'])->name('ingredient-master.create-inci');
+        Route::post('ingredient-master/import-inci', [IngredientMasterController::class , 'importInci'])->name('ingredient-master.import-inci');
+        Route::post('ingredient-master/confirm-inci', [IngredientMasterController::class , 'confirmInci'])->name('ingredient-master.confirm-inci');
+        Route::get('ingredient-master/download-inci-template', [IngredientMasterController::class , 'downloadInciTemplate'])->name('ingredient-master.download-inci-template');
 
         // Keep only destroy route for deleting INCI from ingredient master detail page
         Route::delete('ingredient-inci-map/{ingredient_inci_map}', [IngredientInciMapController::class , 'destroy'])->name('ingredient-inci-map.destroy');

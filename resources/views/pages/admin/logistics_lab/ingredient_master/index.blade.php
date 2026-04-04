@@ -57,8 +57,10 @@
                             <i class="fa fa-download"></i> Import Data <span class="caret"></span>
                         </button>
                         <ul class="dropdown-menu">
-                            <li><a href="{{ route('ingredient-master.download-template') }}"><i class="fa fa-file-excel-o text-success"></i> Download Template</a></li>
-                            <li><a href="#" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload text-primary"></i> Import Data</a></li>
+                            <li><a href="{{ route('ingredient-master.download-template') }}"><i class="fa fa-file-excel-o text-success"></i> Download Template Bahan</a></li>
+                            <li><a href="#" data-toggle="modal" data-target="#importModal"><i class="fa fa-upload text-primary"></i> Import Data Bahan</a></li>
+                            <li role="separator" class="divider"></li>
+                            <li><a href="#" data-toggle="modal" data-target="#importInciModal"><i class="fa fa-upload text-warning"></i> Import Data INCI</a></li>
                         </ul>
                     </div>
                     @endcan
@@ -132,6 +134,39 @@
 </div>
 @endcan
 @endcannot
+
+@can('create ingredient master')
+<div class="modal fade" id="importInciModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-upload"></i> Import INCI Name</h4>
+            </div>
+            <form id="importInciForm" action="{{ route('ingredient-master.import-inci') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fa fa-info-circle"></i>
+                        Kolom yang dibutuhkan: <strong>ingredient_master_id, inci_name, percentage_breakdown, function_id</strong>
+                    </div>
+                    <div class="form-group">
+                        <label>File Excel (.xlsx / .xls) <span class="text-danger">*</span></label>
+                        <input type="file" name="inci_import_file" class="form-control" accept=".xlsx,.xls" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fa fa-search"></i> Preview
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
+
 @endsection
 
 @push('scripts')

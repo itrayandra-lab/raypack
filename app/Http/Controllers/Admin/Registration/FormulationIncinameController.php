@@ -452,67 +452,125 @@ class FormulationIncinameController extends Controller
         
         \Fpdf::Ln(3);
         
-        // Ingredients Table
-        \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetFillColor(64, 64, 64);
-        \Fpdf::SetTextColor(255, 255, 255);
-        \Fpdf::Cell(8, 6, 'No', 1, 0, 'C', true);
-        \Fpdf::Cell(50, 6, 'Bahan Baku', 1, 0, 'C', true);
-        \Fpdf::Cell(45, 6, 'Inciname', 1, 0, 'C', true);
-        \Fpdf::Cell(22, 6, 'Presentase', 1, 0, 'C', true);
-        \Fpdf::Cell(40, 6, 'Supplier', 1, 0, 'C', true);
-        \Fpdf::Cell(15, 6, 'Fungsi', 1, 1, 'C', true);
-        
-        // Table Body
-        \Fpdf::SetFont('Arial', '', 7);
-        \Fpdf::SetTextColor(0, 0, 0);
-        
-        $no = 1;
-        
+        // ── Flatten & sort berdasarkan konversi terbesar ─────────────────────
+        $flatRows = [];
         foreach ($ingredients as $ingredient) {
-            if ($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0) {
-                foreach ($ingredient['inciname_list'] as $index => $inci) {
-                    $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
-                    $conversionFormatted = rtrim(rtrim(number_format($conversion, 3, ',', '.'), '0'), ',');
-                    
-                    // Check if we need a new page
-                    if (\Fpdf::GetY() > 270) {
-                        \Fpdf::AddPage();
-                        // Reprint header
-                        \Fpdf::SetFont('Arial', 'B', 7);
-                        \Fpdf::SetFillColor(64, 64, 64);
-                        \Fpdf::SetTextColor(255, 255, 255);
-                        \Fpdf::Cell(8, 6, 'No', 1, 0, 'C', true);
-                        \Fpdf::Cell(50, 6, 'Bahan Baku', 1, 0, 'C', true);
-                        \Fpdf::Cell(45, 6, 'Inciname', 1, 0, 'C', true);
-                        \Fpdf::Cell(22, 6, 'Presentase', 1, 0, 'C', true);
-                        \Fpdf::Cell(40, 6, 'Supplier', 1, 0, 'C', true);
-                        \Fpdf::Cell(15, 6, 'Fungsi', 1, 1, 'C', true);
-                        \Fpdf::SetFont('Arial', '', 7);
-                        \Fpdf::SetTextColor(0, 0, 0);
-                    }
-                    
-                    \Fpdf::Cell(8, 5, $no++, 1, 0, 'C');
-                    
-                    if ($index == 0) {
-                        \Fpdf::Cell(50, 5, substr($ingredient['ingredient_name'], 0, 35), 1, 0, 'L');
-                    } else {
-                        \Fpdf::Cell(50, 5, '', 1, 0, 'L');
-                    }
-                    
-                    \Fpdf::Cell(45, 5, substr($inci['inci_name'], 0, 30), 1, 0, 'L');
-                    \Fpdf::Cell(22, 5, $conversionFormatted, 1, 0, 'R');
-                    
-                    if ($index == 0) {
-                        \Fpdf::Cell(40, 5, substr($ingredient['supplier'], 0, 25), 1, 0, 'L');
-                    } else {
-                        \Fpdf::Cell(40, 5, '', 1, 0, 'L');
-                    }
-                    
-                    \Fpdf::Cell(15, 5, substr($inci['function_name'], 0, 10), 1, 1, 'L');
-                }
+            if (!$ingredient['has_inciname'] || count($ingredient['inciname_list']) === 0) continue;
+            foreach ($ingredient['inciname_list'] as $inci) {
+                $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                $flatRows[] = [
+                    'ingredient_name' => $ingredient['ingredient_name'],
+                    'inci_name'       => $inci['inci_name'],
+                    'function_name'   => $inci['function_name'],
+                    'supplier'        => $ingredient['supplier'],
+                    'conversion'      => $conversion,
+                ];
             }
         }
+        usort($flatRows, fn($a, $b) => $b['conversion'] <=> $a['conversion']);
+
+        // Kolom: No(8) BahanBaku(48) Inciname(45) %(14) Fungsi(35) Supplier(30) = 180
+        $cW  = [8, 48, 45, 14, 35, 30];
+        $rH  = 6; // tinggi baris tetap
+        $lH  = 4; // line height untuk MultiCell
+
+        $drawHeader = function() use ($cW, $rH) {
+            \Fpdf::SetFont('Arial', 'B', 7);
+            \Fpdf::SetFillColor(64, 64, 64);
+            \Fpdf::SetTextColor(255, 255, 255);
+            \Fpdf::Cell($cW[0], $rH, 'No',         1, 0, 'C', true);
+            \Fpdf::Cell($cW[1], $rH, 'Bahan Baku', 1, 0, 'C', true);
+            \Fpdf::Cell($cW[2], $rH, 'Inciname',   1, 0, 'C', true);
+            \Fpdf::Cell($cW[3], $rH, '%',           1, 0, 'C', true);
+            \Fpdf::Cell($cW[4], $rH, 'Fungsi',      1, 0, 'C', true);
+            \Fpdf::Cell($cW[5], $rH, 'Supplier',    1, 1, 'C', true);
+            \Fpdf::SetFont('Arial', '', 7);
+            \Fpdf::SetTextColor(0, 0, 0);
+        };
+
+        // Helper: hitung berapa baris teks dalam lebar kolom
+        $countLines = function(string $text, float $colW) use ($lH): int {
+            // Estimasi: ~1.7 karakter per mm pada font Arial 7
+            $charsPerLine = max(1, (int)floor($colW / 1.85));
+            $lines = 0;
+            foreach (explode("\n", wordwrap($text, $charsPerLine, "\n", true)) as $line) {
+                $lines++;
+            }
+            return max(1, $lines);
+        };
+
+        $drawHeader();
+
+        $no = 1;
+        foreach ($flatRows as $row) {
+            $convFormatted = rtrim(rtrim(number_format($row['conversion'], 4, '.', ''), '0'), '.') . '%';
+
+            // Hitung tinggi baris berdasarkan kolom yang paling banyak baris
+            $lines = max(
+                $countLines($row['ingredient_name'], $cW[1]),
+                $countLines($row['inci_name'],        $cW[2]),
+                $countLines($row['function_name'],    $cW[4]),
+                $countLines($row['supplier'],         $cW[5])
+            );
+            $rowH = max($rH, $lines * $lH + 1);
+
+            // Page break
+            if (\Fpdf::GetY() + $rowH > 275) {
+                \Fpdf::AddPage();
+                $logoPath = public_path('assets/watermak.png');
+                if (file_exists($logoPath)) {
+                    \Fpdf::Image($logoPath, (210-60)/2, (297-50)/2, 60, 50);
+                }
+                $drawHeader();
+            }
+
+            $x = \Fpdf::GetX();
+            $y = \Fpdf::GetY();
+
+            // No — Cell biasa, tinggi penuh
+            \Fpdf::SetXY($x, $y);
+            \Fpdf::Cell($cW[0], $rowH, $no++, 1, 0, 'C');
+
+            // Bahan Baku — MultiCell, lalu kembali ke posisi
+            \Fpdf::SetXY($x + $cW[0], $y);
+            \Fpdf::MultiCell($cW[1], $lH, $row['ingredient_name'], 0, 'L');
+            // Gambar border kotak manual
+            \Fpdf::Rect($x + $cW[0], $y, $cW[1], $rowH);
+
+            // Inciname
+            \Fpdf::SetXY($x + $cW[0] + $cW[1], $y);
+            \Fpdf::MultiCell($cW[2], $lH, $row['inci_name'], 0, 'L');
+            \Fpdf::Rect($x + $cW[0] + $cW[1], $y, $cW[2], $rowH);
+
+            // %
+            \Fpdf::SetXY($x + $cW[0] + $cW[1] + $cW[2], $y);
+            \Fpdf::Cell($cW[3], $rowH, $convFormatted, 1, 0, 'R');
+
+            // Fungsi
+            \Fpdf::SetXY($x + $cW[0] + $cW[1] + $cW[2] + $cW[3], $y);
+            \Fpdf::MultiCell($cW[4], $lH, $row['function_name'], 0, 'L');
+            \Fpdf::Rect($x + $cW[0] + $cW[1] + $cW[2] + $cW[3], $y, $cW[4], $rowH);
+
+            // Supplier
+            \Fpdf::SetXY($x + $cW[0] + $cW[1] + $cW[2] + $cW[3] + $cW[4], $y);
+            \Fpdf::MultiCell($cW[5], $lH, $row['supplier'], 0, 'L');
+            \Fpdf::Rect($x + $cW[0] + $cW[1] + $cW[2] + $cW[3] + $cW[4], $y, $cW[5], $rowH);
+
+            // Pindah ke baris berikutnya
+            \Fpdf::SetXY($x, $y + $rowH);
+        }
+
+        // ── Baris Total ───────────────────────────────────────────────────────
+        $totalConversion = array_sum(array_column($flatRows, 'conversion'));
+        $totalFormatted  = rtrim(rtrim(number_format($totalConversion, 4, '.', ''), '0'), '.') . '%';
+
+        \Fpdf::SetFont('Arial', 'B', 7);
+        \Fpdf::SetFillColor(230, 230, 230);
+        \Fpdf::Cell($cW[0] + $cW[1] + $cW[2], $rH, 'TOTAL KONVERSI', 1, 0, 'R', true);
+        \Fpdf::Cell($cW[3], $rH, $totalFormatted, 1, 0, 'R', true);
+        \Fpdf::Cell($cW[4] + $cW[5], $rH, '', 1, 1, 'L', true);
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetFillColor(255, 255, 255);
         
         \Fpdf::Output('I', 'Breakdown_INCINAME_' . $formula->formula_no . '.pdf');
         exit;

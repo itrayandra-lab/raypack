@@ -119,12 +119,9 @@
                         <tr>
                             <th>No</th>
                             <th>No. Request</th>
-                            <th>Customer</th>
-                            <th>Brand</th>
-                            <th>Nama Produk</th>
-                            <th>Kategori</th>
-                            <th>Sales</th>
-                            <th>Divisi</th>
+                            <th>Customer / Brand</th>
+                            <th>Produk / Kategori</th>
+                            <th>Sales / Divisi</th>
                             <th>Tanggal Dibuat</th>
                             <th>Target Price</th>
                             <th>Status</th>
@@ -246,12 +243,12 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'no_request_link', name: 'no_request', orderable: true, searchable: true },
-            { data: 'customer_name', name: 'customer_name' },
-            { data: 'brand_name', name: 'brand_name' },
-            { data: 'product_name', name: 'product_name' },
-            { data: 'category_name', name: 'category_name' },
-            { data: 'sales_name', name: 'sales_name' },
-            { data: 'creator_division', name: 'creator_division' },
+            { data: 'customer_brand', name: 'customer_brand', orderable: false,
+              render: function(data) { return data; } },
+            { data: 'product_category', name: 'product_category', orderable: false,
+              render: function(data) { return data; } },
+            { data: 'sales_division', name: 'sales_division', orderable: false,
+              render: function(data) { return data; } },
             { data: 'created_date', name: 'created_at' },
             { data: 'target_price_display', name: 'target_price' },
             { data: 'status_badge', name: 'status' }

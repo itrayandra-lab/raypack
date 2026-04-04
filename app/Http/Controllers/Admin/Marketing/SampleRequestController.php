@@ -77,6 +77,24 @@ class SampleRequestController extends Controller
                     $actions = '';
                     $user = auth()->user();
 
+                    // Unread message count (dalam 1 minggu terakhir)
+                    $conv = \App\Models\Conversation::where('context_type', \App\Models\SampleRequest::class)
+                        ->where('context_id', $row->id)
+                        ->first();
+                    $unread = 0;
+                    if ($conv) {
+                        $unread = \App\Models\Message::where('conversation_id', $conv->id)
+                            ->where('created_at', '>=', now()->subWeek())
+                            ->whereDoesntHave('reads', fn($q) => $q->where('user_id', auth()->id()))
+                            ->count();
+                    }
+                    if ($unread > 0) {
+                        $actions .= '<a href="'.route('marketing.sample-requests.show', $row->id).'#diskusi" class="btn btn-default btn-xs" title="' . $unread . ' pesan belum dibaca" style="position:relative;">
+                                        <i class="fa fa-comments"></i>
+                                        <span style="position:absolute;top:-6px;right:-6px;background:#e74c3c;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center;font-weight:700;">' . ($unread > 9 ? '9+' : $unread) . '</span>
+                                    </a> ';
+                    }
+
                     if ($user->can('view marketing sample requests')) {
                         $actions .= '<a href="'.route('marketing.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Detail">
                                         <i class="fa fa-eye"></i>
@@ -115,7 +133,7 @@ class SampleRequestController extends Controller
                         $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
                     }
 
-                    return '<div class="btn-group">' . $actions . '</div>';
+                    return '<div style="display:flex;gap:4px;flex-wrap:wrap;">' . $actions . '</div>';
                 })
                 ->filterColumn('no_request', function($query, $keyword) {
                     $query->where('no_request', 'like', "%{$keyword}%");

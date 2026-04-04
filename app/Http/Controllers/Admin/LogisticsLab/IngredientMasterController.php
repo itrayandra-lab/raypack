@@ -295,6 +295,61 @@ class IngredientMasterController extends Controller
         return $service->downloadTemplate();
     }
 
+    public function importInci(Request $request)
+    {
+        if (!auth()->user()->can('create ingredient master')) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki izin.'], 403);
+        }
+
+        $request->validate([
+            'inci_import_file' => 'required|file|mimes:xlsx,xls|max:10240'
+        ]);
+
+        try {
+            $import  = new \App\Imports\IngredientInciImport();
+            $preview = $import->preview($request->file('inci_import_file'));
+
+            // Simpan valid rows ke session untuk konfirmasi
+            session(['inci_import_preview' => $preview['valid']]);
+
+            return view('pages.admin.logistics_lab.ingredient_master.import_inci_preview', [
+                'page'       => 'Preview Import INCI Name',
+                'validRows'  => $preview['valid'],
+                'dupRows'    => $preview['duplicate'],
+                'errorRows'  => $preview['errors'],
+            ]);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal memproses file: ' . $e->getMessage());
+        }
+    }
+
+    public function confirmInci(Request $request)
+    {
+        if (!auth()->user()->can('create ingredient master')) {
+            abort(403);
+        }
+
+        $rows = session('inci_import_preview', []);
+
+        if (empty($rows)) {
+            return redirect()->route('ingredient-master.index')->with('error', 'Tidak ada data untuk disimpan. Silakan upload ulang.');
+        }
+
+        $import = new \App\Imports\IngredientInciImport();
+        $saved  = $import->confirmSave($rows);
+
+        session()->forget('inci_import_preview');
+
+        return redirect()->route('ingredient-master.index')
+            ->with('success', "{$saved} INCI name berhasil disimpan.");
+    }
+
+    public function downloadInciTemplate()
+    {
+        $service = new \App\Services\IngredientInciImportService();
+        return $service->downloadTemplate();
+    }
+
     public function import(Request $request)
     {
         if (!auth()->user()->can('create ingredient master')) {

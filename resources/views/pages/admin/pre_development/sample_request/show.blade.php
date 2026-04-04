@@ -1,43 +1,63 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-
-@cannot('monitoring all sample requests')
 <div class="row">
     <div class="col-md-12">
-        <div class="panel panel-warning">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
+        <!-- Status Alert -->
+        @if($sampleRequest->status === 'new')
+            <div class="alert alert-info alert-dismissible" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4><i class="fa fa-info-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_new_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_new') }}</p>
             </div>
-            <div class="panel-body">
-                <div class="alert alert-warning">
-                    <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk mengakses halaman ini</h4>
-                    <p>Silakan hubungi administrator untuk mendapatkan akses ke modul <strong>{{ $page }}</strong>.</p>
-                    <hr>
-                    <p class="mb-0">
-                        <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
-                            <i class="fa fa-home"></i> Kembali ke Dashboard
-                        </a>
-                    </p>
-                </div>
+        @elseif($sampleRequest->status === 'pending')
+            <div class="alert alert-warning alert-dismissible" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4><i class="fa fa-clock-o"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_pending') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_pending') }}</p>
             </div>
-        </div>
-    </div>
-</div>
-@else
-<div class="row">
-    <div class="col-md-12">
+        @elseif($sampleRequest->status === 'release')
+            <div class="alert alert-success alert-dismissible" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4><i class="fa fa-check-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_release_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_release') }}</p>
+            </div>
+        @elseif($sampleRequest->status === 'reject')
+            <div class="alert alert-danger alert-dismissible" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4><i class="fa fa-times-circle"></i> {{ __('page.sample_label_current_status') }}: {{ __('page.sample_status_reject_alt') }}</h4>
+                <p>{{ __('page.sample_alert_marketing_reject') }}</p>
+            </div>
+        @endif
+        
         <div class="panel panel-info">
             <div class="panel-heading">
-                <h3 class="panel-title">{{ $page }} - {{ $sampleRequest->no_request }}</h3>
+                <h3 class="panel-title">{{ __('page.sample_title_show') }} - {{ $sampleRequest->no_request }}</h3>
             </div>
             <div class="panel-body">
                 <!-- Action Buttons -->
                 <div class="row">
                     <div class="col-md-12">
                         <div class="pull-right">
-                            <a href="{{ route('sample-requests.index') }}" class="btn btn-default btn-sm">
-                                <i class="fa fa-arrow-left"></i> Kembali ke Monitoring
+                            @if(in_array($sampleRequest->status, ['new', 'reject']))
+                                <a href="{{ route('marketing.sample-requests.edit', $sampleRequest->id) }}" class="btn btn-warning btn-sm">
+                                    <i class="fa fa-edit"></i> {{ __('page.sample_btn_edit') }}
+                                </a>
+                                <button type="button" class="btn btn-primary btn-sm" id="submit-review-btn" data-id="{{ $sampleRequest->id }}">
+                                    <i class="fa fa-paper-plane"></i> {{ __('page.sample_btn_submit_review') }}
+                                </button>
+                            @endif
+
+                            <a href="{{ route('marketing.sample-requests.index') }}" class="btn btn-default btn-sm">
+                                <i class="fa fa-arrow-left"></i> {{ __('page.sample_btn_back') }}
                             </a>
                         </div>
                         <div class="clearfix"></div>
@@ -48,7 +68,7 @@
                 <!-- Request Information -->
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-info-circle"></i> Informasi Request</h4>
+                        <h4 class="text-primary"><i class="fa fa-info-circle"></i> {{ __('page.sample_section_basic') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -57,15 +77,15 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>No. Request</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_request_no') }}</strong></td>
                                 <td>{{ $sampleRequest->no_request }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Customer</strong></td>
+                                <td><strong>{{ __('page.sample_label_customer') }}</strong></td>
                                 <td>{{ $sampleRequest->customer->full_name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Brand</strong></td>
+                                <td><strong>{{ __('page.sample_label_brand') }}</strong></td>
                                 <td>{{ $sampleRequest->brand->brand_name ?? '-' }}</td>
                             </tr>
                             <tr>
@@ -73,47 +93,48 @@
                                 <td>{{ $sampleRequest->customer->salesPic->name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Nama Produk</strong></td>
+                                <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>
                                 <td>{{ $sampleRequest->product_name }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Type Request</strong></td>
+                                <td><strong>{{ __('page.sample_label_product_line') }}</strong></td>
                                 <td>{{ $sampleRequest->type_request }}</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Mekanisme Aplikasi</strong></td>
-                                <td>{{ $sampleRequest->appMech->name ?? '-' }}</td>
                             </tr>
                         </table>
                     </div>
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr>
-                                <td width="40%"><strong>Kategori</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_category') }}</strong></td>
                                 <td>{{ $sampleRequest->category->category_name ?? '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Target Price</strong></td>
+                                <td><strong>{{ __('page.sample_label_target_price') }}</strong></td>
                                 <td>{{ $sampleRequest->target_price ? 'Rp ' . number_format($sampleRequest->target_price, 0, ',', '.') : '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Distribution Channel</strong></td>
+                                <td><strong>{{ __('page.sample_label_distribution') }}</strong></td>
                                 <td>{{ $sampleRequest->distribution_channel }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Launching Schedule</strong></td>
+                                <td><strong>{{ __('page.sample_label_launch') }}</strong></td>
                                 <td>{{ $sampleRequest->launching_schedule ? $sampleRequest->launching_schedule->format('d/m/Y') : '-' }}</td>
                             </tr>
                             <tr>
-                                <td><strong>Status</strong></td>
+                                <td><strong>{{ __('page.sample_label_mechanism') }}</strong></td>
+                                <td>{{ $sampleRequest->appMech->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                            <tr>
+                                <td><strong>{{ __('page.msr_th_status') }}</strong></td>
                                 <td>
                                     @php
                                         $statusLabels = [
-                                            'new' => 'Baru',
-                                            'pending' => 'Menunggu Review',
-                                            'release' => 'Disetujui',
-                                            'reject' => 'Ditolak',
-                                            'cancel' => 'Dibatalkan'
+                                            'new' => __('page.sample_status_new_alt'),
+                                            'pending' => __('page.sample_status_pending'),
+                                            'release' => __('page.sample_status_release_alt'),
+                                            'reject' => __('page.sample_status_reject_alt'),
+                                            'cancel' => __('page.sample_status_cancel_alt')
                                         ];
                                         $statusColors = [
                                             'new' => 'badge-info',
@@ -132,64 +153,10 @@
                     </div>
                 </div>
 
-                <!-- Creator Information -->
-                <div class="row">
-                    <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-user"></i> Informasi Pembuat</h4>
-                        <hr>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <table class="table table-bordered">
-                            <tr>
-                                <td width="40%"><strong>Dibuat Oleh</strong></td>
-                                <td>{{ $sampleRequest->creator->name ?? '-' }}</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Divisi</strong></td>
-                                <td>
-                                    @if($sampleRequest->creator && $sampleRequest->creator->employee && $sampleRequest->creator->employee->division)
-                                        {{ $sampleRequest->creator->employee->division->division_name }}
-                                        @php $divCode = $sampleRequest->creator->employee->division->code_div; @endphp
-                                        @if($divCode === 'MKT')
-                                            <span class="badge badge-warning">{{ $divCode }}</span>
-                                        @elseif($divCode === 'RND')
-                                            <span class="badge badge-success">{{ $divCode }}</span>
-                                        @else
-                                            <span class="badge badge-info">{{ $divCode }}</span>
-                                        @endif
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                    <div class="col-md-6">
-                        <table class="table table-bordered">
-                            <tr>
-                                <td width="40%"><strong>Tanggal Dibuat</strong></td>
-                                <td>{{ $sampleRequest->created_at->format('d/m/Y H:i') }}</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Terakhir Update</strong></td>
-                                <td>
-                                    {{ $sampleRequest->updated_at ? $sampleRequest->updated_at->format('d/m/Y H:i') : '-' }}
-                                    @if($sampleRequest->updater)
-                                        <br><small class="text-muted">oleh {{ $sampleRequest->updater->name }}</small>
-                                    @endif
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-
                 <!-- Product Details -->
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-cube"></i> Detail Produk</h4>
+                        <h4 class="text-primary"><i class="fa fa-cube"></i> {{ __('page.sample_section_details') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -197,7 +164,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label><strong>Tujuan Produk:</strong></label>
+                            <label><strong>{{ __('page.sample_label_purpose') }}:</strong></label>
                             <p>{{ $sampleRequest->product_purpose }}</p>
                         </div>
                     </div>
@@ -207,7 +174,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="form-group">
-                            <label><strong>Benchmark:</strong></label>
+                            <label><strong>{{ __('page.sample_label_benchmark') }}:</strong></label>
                             <p>{{ $sampleRequest->benchmark }}</p>
                         </div>
                     </div>
@@ -218,7 +185,7 @@
                 @if($sampleRequest->skin_type || $sampleRequest->product_application || $sampleRequest->color || $sampleRequest->fragrance || $sampleRequest->formulation)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-flask"></i> Spesifikasi Produk</h4>
+                        <h4 class="text-primary"><i class="fa fa-flask"></i> {{ __('page.sample_section_specs') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -228,19 +195,19 @@
                         <table class="table table-bordered">
                             @if($sampleRequest->skin_type)
                             <tr>
-                                <td width="40%"><strong>Skin Type</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_skin_type') }}</strong></td>
                                 <td>{{ $sampleRequest->skin_type }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->product_application)
                             <tr>
-                                <td><strong>Product Application</strong></td>
+                                <td><strong>{{ __('page.sample_label_app_area') }}</strong></td>
                                 <td>{{ $sampleRequest->product_application }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->color)
                             <tr>
-                                <td><strong>Color</strong></td>
+                                <td><strong>{{ __('page.sample_label_color') }}</strong></td>
                                 <td>{{ $sampleRequest->color }}</td>
                             </tr>
                             @endif
@@ -250,19 +217,19 @@
                         <table class="table table-bordered">
                             @if($sampleRequest->fragrance)
                             <tr>
-                                <td width="40%"><strong>Fragrance</strong></td>
+                                <td width="40%"><strong>{{ __('page.sample_label_scent') }}</strong></td>
                                 <td>{{ $sampleRequest->fragrance }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->formulation)
                             <tr>
-                                <td><strong>Formulasi</strong></td>
+                                <td><strong>{{ __('page.sample_label_texture') }}</strong></td>
                                 <td>{{ $sampleRequest->formulation }}</td>
                             </tr>
                             @endif
                             @if($sampleRequest->netto_value)
                             <tr>
-                                <td><strong>Netto</strong></td>
+                                <td><strong>{{ __('page.sample_label_netto') }}</strong></td>
                                 <td>{{ $sampleRequest->netto_value }} {{ $sampleRequest->nettoUom->symbol ?? '' }}</td>
                             </tr>
                             @endif
@@ -277,7 +244,7 @@
                         <div style="background: #fff8e1; border-left: 4px solid #f39c12; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
                             <div style="font-weight: 700; color: #e67e22; font-size: 14px; margin-bottom: 6px;">
                                 <i class="fa fa-flask" style="margin-right: 6px;"></i>
-                                Kandungan Bahan Aktif
+                                {{ __('page.sample_label_active_ingredients') }}
                             </div>
                             <div style="color: #333; font-size: 14px; line-height: 1.6; white-space: pre-line;">{{ $sampleRequest->active_ingredients }}</div>
                         </div>
@@ -286,38 +253,46 @@
                 @endif
 
                 <!-- Packaging -->
-                @if($sampleRequest->primary_packaging_names || !empty($sampleRequest->secondary_packaging_names))
+                @if($sampleRequest->primary_packaging_names || $sampleRequest->secondary_packaging_names)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-archive"></i> Kemasan</h4>
+                        <h4 class="text-primary"><i class="fa fa-archive"></i> {{ __('page.sample_section_packaging') }}</h4>
                         <hr>
                     </div>
                 </div>
 
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         @if($sampleRequest->primary_packaging_names)
                         <div class="form-group">
-                            <label><strong>Primary Packaging:</strong></label>
+                            <label><strong>{{ __('page.sample_label_packaging') }}:</strong></label>
                             <ul class="list-unstyled">
-                                @foreach($sampleRequest->primary_packaging_names as $packageName)
-                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @foreach($sampleRequest->primary_packaging_names as $name)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $name }}</li>
                                 @endforeach
                             </ul>
                         </div>
                         @endif
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         @if(!empty($sampleRequest->secondary_packaging_names))
                         <div class="form-group">
-                            <label><strong>Finishing & Aksesori:</strong></label>
+                            <label><strong>{{ __('page.sample_label_finishing') }}:</strong></label>
                             <ul class="list-unstyled">
-                                @foreach($sampleRequest->secondary_packaging_names as $packageName)
-                                    <li><i class="fa fa-check-circle text-success"></i> {{ $packageName }}</li>
+                                @foreach($sampleRequest->secondary_packaging_names as $name)
+                                    <li><i class="fa fa-check-circle text-success"></i> {{ $name }}</li>
                                 @endforeach
                             </ul>
                         </div>
                         @endif
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label><strong>{{ __('page.sample_label_mechanism') }}:</strong></label>
+                            <div style="background: #f9f9f9; border: 1px solid #ddd; padding: 10px; border-radius: 4px;">
+                                <i class="fa fa-hand-pointer-o text-primary"></i> {{ $sampleRequest->appMech->name ?? '-' }}
+                            </div>
+                        </div>
                     </div>
                 </div>
                 @endif
@@ -326,7 +301,7 @@
                 @if($sampleRequest->claim || $sampleRequest->how_to_use || $sampleRequest->color_reference_file)
                 <div class="row">
                     <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-file-text"></i> Informasi Tambahan</h4>
+                        <h4 class="text-primary"><i class="fa fa-file-text"></i> {{ __('page.sample_section_additional') }}</h4>
                         <hr>
                     </div>
                 </div>
@@ -335,7 +310,7 @@
                     @if($sampleRequest->claim)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Klaim Produk:</strong></label>
+                            <label><strong>{{ __('page.sample_label_claims') }}:</strong></label>
                             <p>{{ $sampleRequest->claim }}</p>
                         </div>
                     </div>
@@ -343,7 +318,7 @@
                     @if($sampleRequest->how_to_use)
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label><strong>Cara Pemakaian:</strong></label>
+                            <label><strong>{{ __('page.sample_label_usage') }}:</strong></label>
                             <p>{{ $sampleRequest->how_to_use }}</p>
                         </div>
                     </div>
@@ -381,41 +356,395 @@
                 @endif
                 @endif
 
-                <!-- Notes -->
-                @if($sampleRequest->note_marketing || $sampleRequest->note_rnd)
-                <div class="row">
-                    <div class="col-md-12">
-                        <h4 class="text-primary"><i class="fa fa-comments"></i> Catatan</h4>
-                        <hr>
-                    </div>
-                </div>
-
-                <div class="row">
-                    @if($sampleRequest->note_marketing)
-                    <div class="col-md-6">
+                <!-- Notes + Riwayat + Diskusi side by side -->
+                <div class="row" style="margin-top:10px;display:flex;align-items:stretch;flex-wrap:wrap;">
+                    {{-- Kiri: Catatan + Riwayat --}}
+                    <div class="col-md-6 col-xs-12" style="display:flex;flex-direction:column;margin-bottom:16px;">
+                        @if($sampleRequest->note_marketing || $sampleRequest->note_rnd)
+                        <h4 class="text-primary"><i class="fa fa-comments"></i> {{ __('page.sample_section_notes') }}</h4>
+                        <hr style="margin-top:5px;">
+                        @if($sampleRequest->note_marketing)
                         <div class="form-group">
-                            <label><strong>Catatan Marketing:</strong></label>
-                            <div class="alert alert-info">
-                                {{ $sampleRequest->note_marketing }}
-                            </div>
+                            <label><strong>{{ __('page.sample_label_note_marketing') }}:</strong></label>
+                            <div class="alert alert-info">{{ $sampleRequest->note_marketing }}</div>
                         </div>
-                    </div>
-                    @endif
-                    @if($sampleRequest->note_rnd)
-                    <div class="col-md-6">
+                        @endif
+                        @if($sampleRequest->note_rnd)
                         <div class="form-group">
-                            <label><strong>Catatan R&D:</strong></label>
-                            <div class="alert {{ $sampleRequest->status === 'release' ? 'alert-success' : ($sampleRequest->status === 'reject' ? 'alert-danger' : 'alert-warning') }}">
+                            <label><strong>{{ __('page.review_label_note') }}:</strong></label>
+                            <div class="alert {{ $sampleRequest->status === 'release' ? 'alert-success' : 'alert-warning' }}">
                                 {{ $sampleRequest->note_rnd }}
                             </div>
                         </div>
+                        @endif
+                        @endif
+
+                        <h4 class="text-primary" style="margin-top:10px;"><i class="fa fa-history"></i> {{ __('page.sample_section_history') }}</h4>
+                        <hr style="margin-top:5px;">
+                        <table class="table table-bordered table-condensed">
+                            <tr>
+                                <td width="40%"><strong>{{ __('page.sample_label_created_by') }}</strong></td>
+                                <td>{{ $sampleRequest->creator->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>{{ __('page.sample_label_created_at') }}</strong></td>
+                                <td>{{ $sampleRequest->created_at->format('d/m/Y H:i') }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>{{ __('page.sample_label_updated_by') }}</strong></td>
+                                <td>{{ $sampleRequest->updater->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>{{ __('page.sample_label_updated_at') }}</strong></td>
+                                <td>{{ $sampleRequest->updated_at ? $sampleRequest->updated_at->format('d/m/Y H:i') : '-' }}</td>
+                            </tr>
+                        </table>
                     </div>
-                    @endif
+
+                    {{-- Kanan: Diskusi (flex, mengisi tinggi penuh) --}}
+                    <div class="col-md-6 col-xs-12" style="display:flex;flex-direction:column;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <h4 class="text-primary" style="margin:0;"><i class="fa fa-comments"></i> Diskusi</h4>
+                            <button id="btn-expand-chat" title="Perbesar" style="background:none;border:none;cursor:pointer;color:#3498db;font-size:15px;padding:0;">
+                                <i class="fa fa-expand"></i>
+                            </button>
+                        </div>
+                        <hr style="margin-top:5px;">
+                        <div id="chat-box" style="height:400px;overflow-y:auto;background:#eef2f7;border:1px solid #dee2e6;border-radius:8px;padding:12px;margin-bottom:8px;">
+                            <div id="chat-loading" class="text-center text-muted" style="padding:20px;">
+                                <i class="fa fa-spinner fa-spin"></i> Memuat pesan...
+                            </div>
+                            <div id="chat-messages"></div>
+                        </div>
+                        <div id="reply-preview" style="display:none;background:#e3f2fd;border-left:3px solid #3498db;padding:6px 10px;border-radius:4px;margin-bottom:6px;font-size:12px;">
+                            <span class="text-muted">Membalas <strong id="reply-sender"></strong>:</span>
+                            <span id="reply-body" style="font-style:italic;"></span>
+                            <button type="button" id="cancel-reply" class="close" style="float:right;font-size:14px;">&times;</button>
+                            <input type="hidden" id="reply-to-id" value="">
+                        </div>
+                        <div style="display:flex;gap:6px;align-items:flex-end;">
+                            <textarea id="chat-input" class="form-control" rows="2" placeholder="Tulis pesan diskusi..." style="resize:none;border-radius:8px;flex:1;font-size:13px;"></textarea>
+                            <button id="chat-send" class="btn btn-primary btn-sm" style="border-radius:8px;padding:10px 14px;">
+                                <i class="fa fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted" style="font-size:11px;">Enter kirim Â· Shift+Enter baris baru</small>
+                    </div>
                 </div>
-                @endif
+
+                {{-- Fullscreen overlay --}}
+                <div id="diskusi-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9998;"></div>
+                <div id="diskusi-fullscreen" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:92%;max-width:960px;height:88vh;background:#fff;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,0.35);z-index:9999;flex-direction:column;">
+                    <div style="padding:14px 18px;border-bottom:1px solid #dee2e6;display:flex;align-items:center;justify-content:space-between;background:#f8f9fa;border-radius:12px 12px 0 0;">
+                        <h4 style="margin:0;font-size:16px;font-weight:600;"><i class="fa fa-comments text-primary"></i> Diskusi</h4>
+                        <button id="btn-collapse-chat" style="background:none;border:none;cursor:pointer;color:#e74c3c;font-size:18px;padding:0;" title="Tutup">
+                            <i class="fa fa-compress"></i>
+                        </button>
+                    </div>
+                    <div id="chat-box-fs" style="flex:1;overflow-y:auto;padding:14px;background:#f8f9fa;">
+                        <div id="chat-messages-fs"></div>
+                    </div>
+                    <div style="padding:12px 16px;border-top:1px solid #dee2e6;background:#fff;border-radius:0 0 12px 12px;">
+                        <div id="reply-preview-fs" style="display:none;background:#e3f2fd;border-left:3px solid #3498db;padding:5px 8px;border-radius:4px;margin-bottom:6px;font-size:12px;">
+                            <span class="text-muted">Membalas <strong id="reply-sender-fs"></strong>:</span>
+                            <span id="reply-body-fs" style="font-style:italic;"></span>
+                            <button type="button" id="cancel-reply-fs" style="float:right;background:none;border:none;font-size:14px;cursor:pointer;line-height:1;">&times;</button>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:flex-end;">
+                            <textarea id="chat-input-fs" class="form-control" rows="2" placeholder="Tulis pesan..." style="resize:none;border-radius:8px;flex:1;font-size:13px;"></textarea>
+                            <button id="chat-send-fs" class="btn btn-primary" style="border-radius:8px;padding:10px 16px;">
+                                <i class="fa fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted" style="font-size:11px;">Enter kirim Â· Shift+Enter baris baru</small>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
-@endcannot
+
 @endsection
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    // Submit for review
+    $('#submit-review-btn').on('click', function(e) {
+        e.preventDefault();
+        const id = $(this).data('id');
+        
+        Swal.fire({
+            title: "{{ __('page.swal_submit_title') }}",
+            text: "{{ __('page.swal_submit_text') }}",
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: "{{ __('page.swal_submit_confirm') }}",
+            cancelButtonText: "{{ __('page.swal_submit_cancel') }}"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ route('marketing.sample-requests.submit-review', ':id') }}".replace(':id', id),
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: "{{ __('page.swal_success_title') }}",
+                            text: response.message,
+                            timer: 2000
+                        }).then(() => {
+                            location.reload();
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: "{{ __('page.swal_error_title') }}",
+                            text: xhr.responseJSON?.message || 'Gagal submit request'
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+@endpush
+
+@push('scripts')
+<script>
+(function() {
+    var CONTEXT_TYPE = 'App\\Models\\SampleRequest';
+    var CONTEXT_ID   = {{ $sampleRequest->id }};
+    var CSRF         = '{{ csrf_token() }}';
+    var GET_URL      = '{{ route("messaging.context.messages") }}';
+    var SEND_URL     = '{{ route("messaging.context.send") }}';
+    var DEL_URL      = '{{ url("portal/messaging/context/messages") }}';
+    var replyToId    = null;
+
+    function escHtml(str) { return $('<div>').text(str || '').html(); }
+
+    function renderMessages(messages) {
+        var $box = $('#chat-messages');
+        $box.empty();
+        if (!messages.length) {
+            $box.html('<div style="text-align:center;padding:40px 20px;color:#aaa;"><i class="fa fa-comments" style="font-size:36px;display:block;margin-bottom:10px;opacity:0.3;"></i><span style="font-size:13px;">Belum ada pesan. Mulai diskusi!</span></div>');
+            return;
+        }
+        var prevDate = '';
+        messages.forEach(function(m) {
+            var mine = m.is_mine;
+            var parts = m.created_at.split(' ');
+            var msgDate = parts[0], msgTime = parts[1];
+            if (msgDate !== prevDate) {
+                $box.append('<div style="text-align:center;margin:14px 0 10px;"><span style="background:rgba(0,0,0,0.12);color:#555;font-size:11px;padding:3px 14px;border-radius:20px;">' + msgDate + '</span></div>');
+                prevDate = msgDate;
+            }
+            var replyHtml = '';
+            if (m.reply_to) {
+                replyHtml = '<div style="background:' + (mine ? 'rgba(0,0,0,0.1)' : 'rgba(0,0,0,0.06)') + ';border-left:3px solid #128c7e;padding:5px 8px;border-radius:4px;margin-bottom:6px;font-size:11px;cursor:pointer;" onclick="var el=document.querySelector(\'.chat-msg[data-id=\\\'' + m.reply_to.id + '\\\']\');if(el)el.scrollIntoView({behavior:\'smooth\'})"><div style="font-weight:700;color:#128c7e;margin-bottom:2px;">' + escHtml(m.reply_to.sender) + '</div><div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.reply_to.body.substring(0,60)) + (m.reply_to.body.length>60?'...':'') + '</div></div>';
+            }
+            var reads = m.reads || [];
+            var readIcon = '';
+            if (mine) {
+                var dbl = reads.length > 1;
+                readIcon = '<span class="msg-reads-info" data-id="' + m.id + '" style="cursor:pointer;margin-left:3px;vertical-align:middle;" title="' + reads.length + ' orang membaca">'
+                    + '<svg width="15" height="10" viewBox="0 0 18 12"><polyline points="17,1 7,11 1,5" fill="none" stroke="' + (dbl?'#53bdeb':'rgba(0,0,0,0.35)') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' + (dbl?'<polyline points="13,1 7,7" fill="none" stroke="#53bdeb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>':'') + '</svg>'
+                    + '</span>';
+            }
+            var replyBtn = '<a href="#" class="msg-reply" data-id="' + m.id + '" data-body="' + escHtml(m.body) + '" data-sender="' + escHtml(mine?'Saya':m.sender.name) + '"><i class="fa fa-reply"></i> Balas</a>';
+            var deleteBtn = mine ? '<a href="#" class="msg-delete" data-id="' + m.id + '" style="color:#e74c3c;"><i class="fa fa-trash"></i> Hapus</a>' : '';
+            var dropdownSide = mine ? 'right:0' : 'right:0';
+            var actionBar = '<button class="bubble-chevron" title="Opsi"><i class="fa fa-ellipsis-v"></i></button>'
+                + '<div class="bubble-dropdown" style="display:none;right:0;">'
+                + replyBtn + deleteBtn
+                + '</div>';
+            var nameHtml = !mine ? '<div style="font-size:12px;font-weight:700;color:#128c7e;margin-bottom:3px;">' + escHtml(m.sender.name) + '</div>' : '';
+            var footer = '<div style="display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-top:2px;float:right;clear:both;padding-left:8px;">'
+                + '<span style="font-size:11px;color:' + (mine?'rgba(0,0,0,0.45)':'#999') + ';">' + msgTime + '</span>'
+                + readIcon + '</div>';
+            var bubbleBg = mine ? '#dcf8c6' : '#fff';
+            var $row = $('<div class="chat-msg" data-id="' + m.id + '" style="display:flex;justify-content:' + (mine?'flex-end':'flex-start') + ';margin-bottom:2px;padding:1px ' + (mine?'8px 1px 50px':'50px 1px 1px 8px') + ';"></div>');
+            var $wrap = $('<div class="bubble-wrap" style="position:relative;max-width:75%;"></div>');
+            $wrap.append(actionBar);
+            $wrap.append('<div style="background:' + bubbleBg + ';border-radius:' + (mine?'8px 0 8px 8px':'0 8px 8px 8px') + ';padding:6px 9px 4px;box-shadow:0 1px 2px rgba(0,0,0,0.12);word-break:break-word;">'
+                + nameHtml + replyHtml
+                + '<div style="font-size:13.5px;line-height:1.45;white-space:pre-wrap;">' + escHtml(m.body) + '</div>'
+                + footer + '</div>');
+            $row.append($wrap);
+            $box.append($row);
+            if (reads.length) $row.find('.msg-reads-info').data('reads-data', reads);
+        });
+        var $chatBox = $('#chat-box');
+        $chatBox.scrollTop($chatBox[0].scrollHeight);
+    }
+
+    function loadMessages() {
+        $.get(GET_URL, { context_type: CONTEXT_TYPE, context_id: CONTEXT_ID })
+            .done(function(res) {
+                $('#chat-loading').hide();
+                renderMessages(res.messages);
+                
+            })
+            .fail(function() { $('#chat-loading').html('<span class="text-danger">Gagal memuat pesan.</span>'); });
+    }
+
+    function sendMessage() {
+        var body = $('#chat-input').val().trim();
+        if (!body) return;
+        var payload = { _token: CSRF, context_type: CONTEXT_TYPE, context_id: CONTEXT_ID, body: body };
+        if (replyToId) payload.reply_to_id = replyToId;
+        $('#chat-send').prop('disabled', true);
+        $.post(SEND_URL, payload)
+            .done(function() { $('#chat-input').val(''); cancelReply(); loadMessages(); })
+            .fail(function(xhr) { alert(xhr.responseJSON?.message || 'Gagal mengirim'); })
+            .always(function() { $('#chat-send').prop('disabled', false); });
+    }
+
+    function cancelReply() {
+        replyToId = null;
+        $('#reply-preview').hide();
+    }
+
+$('#chat-send').on('click', sendMessage);
+    $('#chat-input').on('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+    $('#cancel-reply').on('click', cancelReply);
+    $(document).on('click', '.bubble-chevron', function(e) {
+        e.stopPropagation();
+        var $dd = $(this).closest('.bubble-wrap').find('.bubble-dropdown');
+        $('.bubble-dropdown').not($dd).hide();
+        $dd.toggle();
+    });
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('.bubble-wrap, .popover').length) {
+            $('.bubble-dropdown').hide();
+            $('.msg-reads-info').popover('hide');
+        }
+    });
+    $(document).on('click', '.msg-reply', function(e) {
+        e.preventDefault();
+        $('.bubble-dropdown').hide();
+        replyToId = $(this).data('id');
+        $('#reply-sender').text($(this).data('sender'));
+        $('#reply-body').text($(this).data('body').substring(0, 80));
+        $('#reply-preview').show();
+        $('#chat-input').focus();
+    });
+    $(document).on('click', '.msg-delete', function(e) {
+        e.preventDefault();
+        $('.bubble-dropdown').hide();
+        var id = $(this).data('id');
+        if (!confirm('Hapus pesan ini?')) return;
+        $.ajax({ url: DEL_URL + '/' + id, type: 'DELETE', data: { _token: CSRF } })
+            .done(function() { loadMessages(); });
+    });
+    $(document).on('click', '.msg-reads-info', function(e) {
+        e.preventDefault();
+        var reads = $(this).data('reads-data') || [];
+        if (!reads.length) return;
+        var html = reads.map(function(r) {
+            return '<div style="padding:4px 0;border-bottom:1px solid #f0f0f0;font-size:12px;"><i class="fa fa-eye text-info"></i> <strong>' + escHtml(r.name) + '</strong><span style="float:right;color:#aaa;font-size:11px;">' + r.read_at + '</span></div>';
+        }).join('');
+        var $btn = $(this);
+        if ($btn.data('bs.popover')) { $btn.popover('toggle'); return; }
+        $btn.popover({ html: true, content: html, placement: 'top', trigger: 'manual', container: 'body', title: 'Dilihat oleh' });
+        $btn.popover('show');
+    });
+    loadMessages();
+    setInterval(loadMessages, 15000);
+
+    var READS_URL = '{{ url("portal/messaging/context/messages") }}';
+    var fsReplyToId = null;
+
+    function openFullscreen() {
+        $('#chat-messages-fs').html($('#chat-messages').html());
+        $('#diskusi-overlay').show();
+        $('#diskusi-fullscreen').css('display', 'flex');
+        var $fs = $('#chat-box-fs');
+        $fs.scrollTop($fs[0].scrollHeight);
+        $('body').css('overflow', 'hidden');
+    }
+
+    function closeFullscreen() {
+        $('#diskusi-overlay').hide();
+        $('#diskusi-fullscreen').hide();
+        $('body').css('overflow', '');
+        fsReplyToId = null;
+        $('#reply-preview-fs').hide();
+    }
+
+    $('#btn-expand-chat').on('click', openFullscreen);
+    $('#btn-collapse-chat').on('click', closeFullscreen);
+    $('#diskusi-overlay').on('click', closeFullscreen);
+
+    function sendMessageFs() {
+        var body = $('#chat-input-fs').val().trim();
+        if (!body) return;
+        var payload = { _token: CSRF, context_type: CONTEXT_TYPE, context_id: CONTEXT_ID, body: body };
+        if (fsReplyToId) payload.reply_to_id = fsReplyToId;
+        $('#chat-send-fs').prop('disabled', true);
+        $.post(SEND_URL, payload)
+            .done(function() {
+                $('#chat-input-fs').val('');
+                fsReplyToId = null;
+                $('#reply-preview-fs').hide();
+                loadMessages();
+                setTimeout(function() {
+                    $('#chat-messages-fs').html($('#chat-messages').html());
+                    var $fs = $('#chat-box-fs');
+                    $fs.scrollTop($fs[0].scrollHeight);
+                }, 400);
+            })
+            .fail(function(xhr) { alert(xhr.responseJSON?.message || 'Gagal mengirim'); })
+            .always(function() { $('#chat-send-fs').prop('disabled', false); });
+    }
+
+    $('#chat-send-fs').on('click', sendMessageFs);
+    $('#chat-input-fs').on('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessageFs(); }
+    });
+    $('#cancel-reply-fs').on('click', function() {
+        fsReplyToId = null;
+        $('#reply-preview-fs').hide();
+    });
+    $(document).on('click', '#chat-messages-fs .msg-reply', function(e) {
+        e.preventDefault();
+        fsReplyToId = $(this).data('id');
+        $('#reply-sender-fs').text($(this).data('sender'));
+        $('#reply-body-fs').text($(this).data('body').substring(0, 80));
+        $('#reply-preview-fs').show();
+        $('#chat-input-fs').focus();
+    });
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape') closeFullscreen();
+    });
+})();
+</script>
+@endpush
+
+
+@push('styles')
+<style>
+.bubble-wrap:hover .bubble-chevron { display: flex !important; }
+#chat-box { background: #e5ddd5 !important; }
+@media (max-width: 991px) {
+    #chat-box { height: 350px !important; }
+    .col-md-6 { width: 100% !important; }
+}
+.bubble-chevron { display:none;position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.25);align-items:center;justify-content:center;cursor:pointer;z-index:10;font-size:12px;color:#555;border:none;padding:0;line-height:1; }
+.bubble-dropdown { position:absolute;top:26px;background:#fff;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.18);min-width:130px;z-index:100;overflow:hidden; }
+.bubble-dropdown a { display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:13px;color:#333;text-decoration:none; }
+.bubble-dropdown a:hover { background:#f5f5f5; }
+#chat-box { background: #e5ddd5 !important; }
+</style>
+@endpush
+
+
+

@@ -195,7 +195,11 @@
                     </div>
 
                     <div class="col-md-6">
-                        <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME</h4>
+                        <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME
+                            <button id="btn-sort-conversion" class="btn btn-xs btn-default pull-right" style="margin-top:3px;" title="Urutkan berdasarkan konversi">
+                                <i class="fa fa-sort-amount-desc"></i> Sort Konversi
+                            </button>
+                        </h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
                                 <thead class="bg-primary" style="background-color: #337ab7; color: white;">
@@ -212,7 +216,11 @@
                                     @foreach($ingredients as $ingredient)
                                         @if($ingredient['has_inciname'] && count($ingredient['inciname_list']) > 0)
                                             @foreach($ingredient['inciname_list'] as $index => $inci)
-                                            <tr data-ingredient-percentage="{{ $ingredient['percentage'] }}">
+                                            @php $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown']; @endphp
+                                            <tr data-ingredient-percentage="{{ $ingredient['percentage'] }}"
+                                                data-inci-name="{{ strtolower(trim($inci['inci_name'])) }}"
+                                                data-ingredient-name="{{ strtolower(trim($ingredient['ingredient_name'])) }}"
+                                                data-conversion="{{ $conversion }}">
                                                 <td class="text-center">{{ $no++ }}</td>
                                                 @if($index == 0)
                                                 <td rowspan="{{ count($ingredient['inciname_list']) }}" style="vertical-align: middle;">
@@ -367,6 +375,15 @@
 .inci-info-btn:hover {
     transform: scale(1.2);
 }
+#btn-sort-conversion {
+    vertical-align: middle;
+    font-size: 11px;
+}
+#btn-sort-conversion:hover {
+    background-color: #337ab7;
+    color: #fff;
+    border-color: #337ab7;
+}
 @media (max-width: 768px) {
     .col-md-7, .col-md-5 {
         margin-bottom: 20px;
@@ -383,6 +400,140 @@ $(document).ready(function() {
         container: 'body',
         trigger: 'hover',
         template: '<div class="popover" role="tooltip"><div class="arrow"></div><div class="popover-content"></div></div>'
+    });
+
+    // ── Highlight duplikat INCI name ─────────────────────────────────────────
+    var inciColors = [
+        '#fff3cd','#d4edda','#d1ecf1','#f8d7da','#e2d9f3',
+        '#fde8d8','#d6eaf8','#d5f5e3','#fef9e7','#f9ebea'
+    ];
+    var tbody = $('table').last().find('tbody');
+
+    function highlightDuplicates($tbody) {
+        var inciCount = {};
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('inci-name');
+            if (name) inciCount[name] = (inciCount[name] || 0) + 1;
+        });
+
+        var colorMap = {};
+        var colorIdx = 0;
+        $.each(inciCount, function(name, count) {
+            if (count > 1) {
+                colorMap[name] = inciColors[colorIdx % inciColors.length];
+                colorIdx++;
+            }
+        });
+
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('inci-name');
+            // Reset dulu
+            $(this).find('td').css('background-color', '');
+            if (name && colorMap[name]) {
+                $(this).find('td').each(function() {
+                    if (!$(this).hasClass('conversion-cell')) {
+                        $(this).css('background-color', colorMap[name]);
+                    }
+                });
+                $(this).find('td').eq(2).css({ 'background-color': colorMap[name], 'font-weight': 'bold' });
+            }
+        });
+    }
+
+    // ── Flatten rowspan saat load agar sort bisa bekerja ─────────────────────
+    (function flattenTable() {
+        var $tbody = tbody;
+        var currentBahanHtml = '';
+
+        $tbody.find('tr').each(function() {
+            var $tr = $(this);
+            var $bahanTd = $tr.find('td[rowspan]');
+            if ($bahanTd.length) {
+                currentBahanHtml = $bahanTd.removeAttr('rowspan')[0].outerHTML;
+            } else {
+                var $noTd = $tr.find('td:first');
+                $noTd.after($(currentBahanHtml));
+            }
+        });
+    })();
+
+    // ── Highlight ingredient yang sama (1 bahan > 1 inci) ────────────────────
+    var ingredientBorderColors = [
+        '#3498db','#e74c3c','#2ecc71','#9b59b6','#f39c12',
+        '#1abc9c','#e67e22','#34495e','#c0392b','#16a085'
+    ];
+
+    function highlightSameIngredient($tbody) {
+        // Reset border kiri
+        $tbody.find('tr td:nth-child(2)').css('border-left', '');
+
+        var ingCount = {};
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('ingredient-name');
+            if (name) ingCount[name] = (ingCount[name] || 0) + 1;
+        });
+
+        var ingColorMap = {};
+        var idx = 0;
+        $.each(ingCount, function(name, count) {
+            if (count > 1) {
+                ingColorMap[name] = ingredientBorderColors[idx % ingredientBorderColors.length];
+                idx++;
+            }
+        });
+
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('ingredient-name');
+            // Reset
+            $(this).find('td').css('border-left', '');
+            $(this).find('td:nth-child(2)').css('border-left', '');
+
+            if (name && ingColorMap[name]) {
+                var color = ingColorMap[name];
+                // Border kiri tebal di seluruh baris sebagai penanda grup
+                $(this).find('td').first().css('border-left', '4px solid ' + color);
+                $(this).find('td:nth-child(2)').css({
+                    'border-left': '4px solid ' + color,
+                    'background-color': 'rgba(' + hexToRgb(color) + ',0.07)'
+                });
+            }
+        });
+    }
+
+    function hexToRgb(hex) {
+        var r = parseInt(hex.slice(1,3),16);
+        var g = parseInt(hex.slice(3,5),16);
+        var b = parseInt(hex.slice(5,7),16);
+        return r+','+g+','+b;
+    }
+
+    highlightDuplicates(tbody);
+    highlightSameIngredient(tbody);
+
+    // ── Sort konversi terbesar ke terkecil ───────────────────────────────────
+    var sortAsc = false;
+    $('#btn-sort-conversion').on('click', function() {
+        sortAsc = !sortAsc;
+        $(this).find('i').toggleClass('fa-sort-amount-desc', !sortAsc)
+                         .toggleClass('fa-sort-amount-asc', sortAsc);
+
+        var rows = tbody.find('tr').get();
+
+        rows.sort(function(a, b) {
+            var valA = parseFloat($(a).data('conversion')) || 0;
+            var valB = parseFloat($(b).data('conversion')) || 0;
+            return sortAsc ? valA - valB : valB - valA;
+        });
+
+        tbody.empty();
+        var no = 1;
+        $.each(rows, function(i, row) {
+            $(row).find('td:first').text(no++);
+            tbody.append(row);
+        });
+
+        highlightDuplicates(tbody);
+        highlightSameIngredient(tbody);
     });
 });
 </script>

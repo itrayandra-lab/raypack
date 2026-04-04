@@ -54,29 +54,29 @@ class SampleRequestController extends Controller
             
             $requests = $query->get();
             
-            return DataTables::of($requests)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('no_request_link', function($row) {
                     return '<a href="'.route('rnd.sample-requests.show', $row->id).'" class="text-primary" title="Lihat Detail">
                                 <strong>'.$row->no_request.'</strong>
                             </a>';
                 })
-                ->addColumn('customer_name', function($row) {
-                    return $row->customer ? $row->customer->full_name : '-';
+                ->addColumn('customer_brand', function($row) {
+                    $customer = $row->customer ? '<strong>' . $row->customer->full_name . '</strong>' : '-';
+                    $brand    = $row->brand ? '<small class="text-muted"><i class="fa fa-tag"></i> ' . $row->brand->brand_name . '</small>' : '';
+                    return $customer . ($brand ? '<br>' . $brand : '');
                 })
-                ->addColumn('brand_name', function($row) {
-                    return $row->brand ? $row->brand->brand_name : '-';
+                ->addColumn('product_category', function($row) {
+                    $product  = $row->product_name ? '<strong>' . $row->product_name . '</strong>' : '-';
+                    $category = $row->category ? '<small class="text-muted"><i class="fa fa-folder-o"></i> ' . $row->category->category_name . '</small>' : '';
+                    return $product . ($category ? '<br>' . $category : '');
                 })
-                ->addColumn('category_name', function($row) {
-                    return $row->category ? $row->category->category_name : '-';
-                })
-                ->addColumn('sales_name', function($row) {
-                    return $row->customer && $row->customer->salesPic ? $row->customer->salesPic->name : '-';
-                })
-                ->addColumn('creator_division', function($row) {
-                    return $row->creator && $row->creator->employee && $row->creator->employee->division 
-                        ? $row->creator->employee->division->division_name 
-                        : '-';
+                ->addColumn('sales_division', function($row) {
+                    $sales    = $row->customer && $row->customer->salesPic ? '<strong>' . $row->customer->salesPic->name . '</strong>' : '-';
+                    $division = $row->creator && $row->creator->employee && $row->creator->employee->division
+                        ? '<small class="text-muted"><i class="fa fa-building-o"></i> ' . $row->creator->employee->division->division_name . '</small>'
+                        : '';
+                    return $sales . ($division ? '<br>' . $division : '');
                 })
                 ->addColumn('created_date', function($row) {
                     return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
@@ -114,17 +114,33 @@ class SampleRequestController extends Controller
                 ->addColumn('action', function($row) {
                     $user = Auth::user();
                     $actions = '';
-                    
+
+                    // Unread message badge (1 minggu terakhir)
+                    $conv = \App\Models\Conversation::where('context_type', \App\Models\SampleRequest::class)
+                        ->where('context_id', $row->id)->first();
+                    if ($conv) {
+                        $unread = \App\Models\Message::where('conversation_id', $conv->id)
+                            ->where('created_at', '>=', now()->subWeek())
+                            ->whereDoesntHave('reads', fn($q) => $q->where('user_id', auth()->id()))
+                            ->count();
+                        if ($unread > 0) {
+                            $actions .= '<a href="'.route('rnd.sample-requests.show', $row->id).'#diskusi" class="btn btn-default btn-xs" title="'.$unread.' pesan belum dibaca" style="position:relative;">
+                                            <i class="fa fa-comments"></i>
+                                            <span style="position:absolute;top:-6px;right:-6px;background:#e74c3c;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center;font-weight:700;">'.($unread > 9 ? '9+' : $unread).'</span>
+                                        </a>';
+                        }
+                    }
+
                     if (Auth::user()->can('view rnd sample requests')) {
                         $actions .= '<a href="'.route('rnd.sample-requests.show', $row->id).'" class="btn btn-info btn-xs" title="Lihat Detail">
                                         <i class="fa fa-eye"></i>
-                                    </a> ';
+                                    </a>';
                     }
                     
                     if (Auth::user()->can('edit rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id)) {
                         $actions .= '<a href="'.route('rnd.sample-requests.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                         <i class="fa fa-edit"></i>
-                                    </a> ';
+                                    </a>';
                     }
                     
                     if (Auth::user()->can('delete rnd sample requests') && ($user->hasRole(['Super Admin', 'IT Raycorp']) || $row->created_by == $user->id) && in_array($row->status, ['new', 'pending'])) {
@@ -138,12 +154,30 @@ class SampleRequestController extends Controller
                     }
                     
                     if (empty($actions)) {
-                        $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
+                        $actions = '<span class="text-muted">-</span>';
                     }
                     
-                    return '<div class="btn-group">' . $actions . '</div>';
+                    return '<div style="display:flex;gap:4px;flex-wrap:wrap;">' . $actions . '</div>';
                 })
-                ->rawColumns(['no_request_link', 'status_badge', 'action'])
+                ->rawColumns(['no_request_link', 'customer_brand', 'product_category', 'sales_division', 'status_badge', 'action'])
+                ->filterColumn('customer_brand', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->whereHas('customer', fn($c) => $c->where('nama_customer', 'like', "%{$keyword}%"))
+                          ->orWhereHas('brand', fn($b) => $b->where('brand_name', 'like', "%{$keyword}%"));
+                    });
+                })
+                ->filterColumn('product_category', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('product_name', 'like', "%{$keyword}%")
+                          ->orWhereHas('category', fn($c) => $c->where('category_name', 'like', "%{$keyword}%"));
+                    });
+                })
+                ->filterColumn('sales_division', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->whereHas('customer.salesPic', fn($s) => $s->where('name', 'like', "%{$keyword}%"))
+                          ->orWhereHas('creator.employee.division', fn($d) => $d->where('division_name', 'like', "%{$keyword}%"));
+                    });
+                })
                 ->make(true);
         }
 
