@@ -229,10 +229,10 @@
                 @endif
 
                 <!-- Surat Jalan -->
-                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view bpom') || auth()->user()->can('view product approvals') || auth()->user()->can('view delivery monitoring'))
+                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view bpom') || auth()->user()->can('view product approvals') || auth()->user()->can('view delivery monitoring') || auth()->user()->can('view prototype requests'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel', 'ACC Sampel & BPOM']) }}">
+                        class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel', 'ACC Sampel & BPOM', 'Permintaan Prototype']) }}">
                         <i class="fa fa-truck"></i> <span>Surat Jalan</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -271,6 +271,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Monitor Surat Jalan Sampel') }}" href="{{ route('delivery-note.monitor.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Monitoring
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view prototype requests')
+                        <li>
+                            <a class="{{ isActive($page, 'Permintaan Prototype') }}" href="{{ route('prototype-requests.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Request Prototype
                             </a>
                         </li>
                         @endcan
