@@ -276,7 +276,7 @@ $(document).ready(function() {
             { data: 'delivery_info', name: 'delivery_info', orderable: false },
             { data: 'formula_info', name: 'formula_info', orderable: false },
             { data: 'qty_info', name: 'qty_info', orderable: false, searchable: false },
-            { data: 'status_info', name: 'status_item' },
+            { data: 'status_info', name: 'status_info' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],

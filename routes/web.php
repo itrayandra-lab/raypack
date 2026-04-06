@@ -359,6 +359,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Procedures management
         Route::get('procedures', [ProcedureController::class , 'index'])->name('procedures.index')->middleware('permission:view procedures');
         Route::get('procedures/create', [ProcedureController::class , 'create'])->name('procedures.create');
+        Route::get('procedures/{procedure}/print', [ProcedureController::class , 'print'])->name('procedures.print')->middleware('permission:view procedures');
         Route::get('procedures/{procedure}', [ProcedureController::class , 'show'])->name('procedures.show')->middleware('permission:view procedures');
         Route::get('procedures-formula-info/{id}', [ProcedureController::class , 'getFormulaInfo'])->name('procedures.formula-info');
         Route::post('procedures', [ProcedureController::class , 'store'])->name('procedures.store');

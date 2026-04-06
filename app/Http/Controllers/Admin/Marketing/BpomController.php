@@ -28,8 +28,10 @@ class BpomController extends Controller
         if ($request->ajax()) {
             $requests = Bpom::with(['brand.customer', 'creator', 'products'])
                 ->select('t_bpom.*')
-                ->orderBy('request_date', 'desc') 
-                ->orderBy('created_at', 'desc'); 
+                ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id')
+                ->orderBy('t_bpom.request_date', 'desc')
+                ->orderBy('t_bpom.created_at', 'desc');
             
             return DataTables::of($requests)
                 ->addIndexColumn()
@@ -46,6 +48,12 @@ class BpomController extends Controller
                             <span class="text-muted">' . ($row->brand->customer->nama_customer ?? '-') . '</span>
                         </div>
                     ';
+                })
+                ->filterColumn('brand_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('m_brand.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%");
+                    });
                 })
                 ->addColumn('product_count', function($row) {
                     return $row->products->count() . ' produk';

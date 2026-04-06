@@ -79,7 +79,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'code_info', name: 'code' },
             { data: 'formatted_request_date', name: 'request_date' },
-            { data: 'brand_info', name: 'brand_id', orderable: false },
+            { data: 'brand_info', name: 'brand_info', orderable: false },
             { data: 'product_count', name: 'product_count', orderable: false, searchable: false }
             @canany(['edit bpom', 'delete bpom'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }

@@ -76,8 +76,8 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'approval_info', name: 'approval_no' },
-            { data: 'formula_info', name: 'formula_id', orderable: false },
-            { data: 'manufacture_info', name: 'manufacture_id', orderable: false },
+            { data: 'formula_info', name: 'formula_info', orderable: false },
+            { data: 'manufacture_info', name: 'manufacture_info', orderable: false },
             { data: 'status_badge', name: 'status' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],

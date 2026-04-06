@@ -273,7 +273,7 @@
                                            required>
                                     <span class="input-group-btn">
                                         <button class="btn btn-primary" type="submit">
-                                            <i class="fa fa-search"></i> Verifikasi Sekarang
+                                            <i class="fa fa-search"></i> Cek Verifikasi
                                         </button>
                                     </span>
                                 </div>

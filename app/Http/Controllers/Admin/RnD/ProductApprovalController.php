@@ -33,6 +33,8 @@ class ProductApprovalController extends Controller
         if ($request->ajax()) {
             $approvals = ProductApproval::with(['formula.sampleRequest', 'manufacture', 'creator'])
                 ->select('t_product_approval.*')
+                ->leftJoin('t_formula', 't_formula.id', '=', 't_product_approval.formula_id')
+                ->leftJoin('m_company as mfr', 'mfr.id', '=', 't_product_approval.manufacture_id')
                 ->orderBy('t_product_approval.created_at', 'desc');
             
             $approvals = $this->applyCompanyFilter($approvals, $user);
@@ -49,6 +51,15 @@ class ProductApprovalController extends Controller
                 })
                 ->addColumn('manufacture_info', function($row) {
                     return $row->manufacture->nama ?? '-';
+                })
+                ->filterColumn('formula_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('t_formula.product_name', 'like', "%{$keyword}%")
+                          ->orWhere('t_formula.formula_no', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('manufacture_info', function($query, $keyword) {
+                    $query->where('mfr.nama', 'like', "%{$keyword}%");
                 })
                 ->addColumn('status_badge', function($row) {
                     $colors = [
@@ -597,7 +608,7 @@ class ProductApprovalController extends Controller
         // Verify token
         $signoff = $approval->signoffs->first();
         if (!$signoff || $signoff->verification_code !== $token) {
-            abort(403, 'Invalid or expired link');
+            return view('pages.public.product_approval_expired', compact('approval'));
         }
 
         // Check if already signed

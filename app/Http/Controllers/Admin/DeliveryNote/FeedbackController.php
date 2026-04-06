@@ -185,7 +185,10 @@ class FeedbackController extends Controller
                     return $html;
                 })
                 ->filterColumn('formula_info', function($query, $keyword) {
-                    $query->where('t_formula.product_name', 'like', "%{$keyword}%");
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('t_formula.product_name', 'like', "%{$keyword}%")
+                          ->orWhere('t_formula.formula_no', 'like', "%{$keyword}%");
+                    });
                 })
                 ->filterColumn('delivery_info', function($query, $keyword) {
                     $query->where(function($q) use ($keyword) {
@@ -193,6 +196,20 @@ class FeedbackController extends Controller
                           ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
                           ->orWhere('m_employee.name', 'like', "%{$keyword}%");
                     });
+                })
+                ->filterColumn('status_info', function($query, $keyword) {
+                    $statusMap = [
+                        'menunggu'   => 'pending',
+                        'diterima'   => 'received',
+                        'revisi'     => 'revision',
+                        'ditolak'    => 'cancelled',
+                        'pending'    => 'pending',
+                        'received'   => 'received',
+                        'revision'   => 'revision',
+                        'cancelled'  => 'cancelled',
+                    ];
+                    $mapped = $statusMap[strtolower($keyword)] ?? $keyword;
+                    $query->where('t_sample_delivery_item.status_item', 'like', "%{$mapped}%");
                 })
                 ->rawColumns(['delivery_info', 'formula_info', 'qty_info', 'status_info', 'action'])
                 ->make(true);
