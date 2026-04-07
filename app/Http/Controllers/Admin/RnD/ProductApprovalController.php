@@ -148,7 +148,7 @@ class ProductApprovalController extends Controller
                 'manufacture_id' => $request->manufacture_id,
                 'application' => $request->application,
                 'other_notes' => $request->other_notes,
-                'status' => 'draft',
+                'status' => 'waiting_signoff',
                 'created_by' => auth()->id(),
             ]);
 

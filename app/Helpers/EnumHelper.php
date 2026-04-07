@@ -31,6 +31,7 @@ if (!function_exists('type_request_samples')) {
             'Treatment',
             'Fragrance',
             'PKRT',
+            'Bahan Baku',
         ];
     }
 }

@@ -450,6 +450,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                     Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
                     Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
                     Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
+                    Route::get('bpom-product-nettos', [BpomController::class , 'searchBpomProducts'])->name('bpom.product-nettos');
                 }
                 );
                 Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
@@ -560,6 +561,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         }
         );
 
+        # PO Change Requests (edit dengan approval)
+        Route::prefix('po-change-requests')->name('po-change-requests.')->group(function () {
+            Route::get  ('/',          [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'index'])  ->name('index');
+            Route::post ('/',          [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'store'])  ->name('store');
+            Route::post ('/approve-all', [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'approveAll'])->name('approve-all');
+            Route::get  ('/{id}',      [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'show'])   ->name('show');
+            Route::post ('/{id}/approve', [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'approve'])->name('approve');
+            Route::post ('/{id}/reject',  [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'reject']) ->name('reject');
+        });
+
         #PO
         Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
             Route::get('get-products', [PurchaseOrderController::class , 'getProducts'])->name('get-products');
@@ -573,6 +584,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
             Route::post('{id}/send', [PurchaseOrderController::class , 'send'])->name('send');
             Route::post('{id}/reject', [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel', [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
 
             Route::post('requests/store', [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
             Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
@@ -595,6 +607,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
             Route::post('{id}/send', [PurchaseOrderController::class , 'send'])->name('send');
             Route::post('{id}/reject', [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel', [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
 
             Route::post('requests/store', [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
             Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');

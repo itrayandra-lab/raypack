@@ -5,8 +5,16 @@
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading">
+            <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;">
                 <h3 class="panel-title">Purchase Order Internal Details</h3>
+                <div id="cr-picker-wrap" style="display:none;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="font-size:12px;opacity:0.85;"><i class="fa fa-code-fork"></i> Lihat Perubahan:</span>
+                        <select id="cr-picker" style="background:#fff;color:#333;border:1px solid rgba(255,255,255,0.5);border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;min-width:280px;">
+                            <option value="">— Data Saat Ini —</option>
+                        </select>
+                    </div>
+                </div>
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -14,11 +22,11 @@
                         <table class="table table-borderless">
                             <tr>
                                 <th width="30%">PO Number</th>
-                                <td>{{ $purchaseOrder->po_number }}</td>
+                                <td data-field="po_number">{{ $purchaseOrder->po_number }}</td>
                             </tr>
                             <tr>
                                 <th>Date</th>
-                                <td>{{ $purchaseOrder->po_date->format('d F Y') }}</td>
+                                <td data-field="po_date">{{ $purchaseOrder->po_date->format('d F Y') }}</td>
                             </tr>
                             <tr>
                                 <th>From</th>
@@ -89,11 +97,11 @@
                         <table class="table table-borderless">
                             <tr>
                                 <th width="30%">Customer</th>
-                                <td>{{ $purchaseOrder->customer ? $purchaseOrder->customer->full_name : '-' }}</td>
+                                <td data-field="customer_id">{{ $purchaseOrder->customer ? $purchaseOrder->customer->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Supplier</th>
-                                <td>{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
+                                <td data-field="supplier_id">{{ $purchaseOrder->supplier ? $purchaseOrder->supplier->full_name : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Address</th>
@@ -122,6 +130,7 @@
                 <table class="table table-bordered">
                     <thead>
                         <tr>
+                            <th width="4%">No</th>
                             @if($isBulkOrFG)
                                 <th>Product</th>
                                 <th>Netto</th>
@@ -149,10 +158,11 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($purchaseOrder->items as $item)
-                        <tr>
+                        @foreach($purchaseOrder->items as $index => $item)
+                        <tr data-item-id="{{ $item->id }}">
+                            <td class="text-center">{{ $index + 1 }}</td>
                             @if($isBulkOrFG)
-                                <td>
+                                <td data-field="formula_id">
                                     @if($item->product)
                                         @php
                                             $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
@@ -170,14 +180,14 @@
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
                                 </td>
-                                <td>{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
-                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td data-field="netto">{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
+                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                                 @endcan
                             @elseif($isService)
-                                <td>
+                                <td data-field="formula_id">
                                     @if($item->product)
                                         @php
                                             $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
@@ -194,9 +204,9 @@
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
                                 </td>
-                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                                 @endcan
                             @else
@@ -233,21 +243,21 @@
                     @can('view purchase order prices')
                     <tfoot>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Subtotal</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Subtotal</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
                         </tr>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->tax, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
                         </tr>
                         <tr class="bg-primary" style="background-color: #f0f8ff;">
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 4 : 3) : 3 }}" class="text-right">Grand Total</th>
+                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Grand Total</th>
                             <th style="font-size: 16px;">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
@@ -257,40 +267,16 @@
                     @endcan
                 </table>
 
-                @if($purchaseOrder->requests->count() > 0)
-                    <hr>
-                    <h4>Request History</h4>
-                    <table class="table table-bordered">
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>Reason</th>
-                                <th>Status</th>
-                                <th>Requested By</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($purchaseOrder->requests as $req)
-                                <tr>
-                                    <td>{{ $req->typeAttribute->name ?? '-' }}</td>
-                                    <td>{{ $req->reason }}</td>
-                                    <td>
-                                        @php
-                                            $badgeClass = 'badge-warning';
-                                            if ($req->statusAttribute && $req->statusAttribute->code == 'REQ_APPROVED') $badgeClass = 'badge-success';
-                                            elseif ($req->statusAttribute && $req->statusAttribute->code == 'REQ_REJECTED') $badgeClass = 'badge-danger';
-                                            elseif ($req->statusAttribute && $req->statusAttribute->code == 'REQ_COMPLETED') $badgeClass = 'badge-info';
-                                        @endphp
-                                        <span class="badge {{ $badgeClass }}">{{ $req->statusAttribute->name ?? '-' }}</span>
-                                    </td>
-                                    <td>{{ $req->requester->name ?? '-' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
-
-                <div class="mt-4" style="margin-top: 20px;">
+                {{-- ── Change Request Panel ──────────────────────────────────── --}}
+                <hr>
+                <div class="row">
+                    <div class="col-md-12">
+                        <h4><i class="fa fa-edit text-primary"></i> Riwayat Perubahan Data</h4>
+                        <div id="cr-list">
+                            <p class="text-muted text-center" style="padding:16px;"><i class="fa fa-spinner fa-spin"></i> Memuat...</p>
+                        </div>
+                    </div>
+                </div>
                     <a href="{{ route($routePrefix . '.index') }}" class="btn btn-default">Back</a>
                     
                     @php
@@ -405,18 +391,6 @@
                         @endcan
                     @endif
 
-                    {{-- 3. Request Edit/Cancel (Marketing) - Hide when status is DRAFT_SO --}}
-                    @if($status !== 'DONE_PO' && $status !== 'CANCELED_PO' && $status !== 'DRAFT_PO' && $status !== 'SENT_PO')
-                        {{-- Ajukan Edit: Only if NO active request --}}
-                        @if($canRequestEdit && !$hasActiveRequest)
-                            <button class="btn btn-warning btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="edit">Ajukan Edit</button>
-                        @endif
-
-                        {{-- Ajukan Cancel: If no pending request and (no active request OR approved edit) --}}
-                        @if($canRequestCancel && !$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))
-                            <button class="btn btn-danger btn-ajukan" data-id="{{ $purchaseOrder->id }}" data-type="cancel">Ajukan Cancel</button>
-                        @endif
-                    @endif
                 </div>
             </div>
         </div>
@@ -452,9 +426,212 @@
 
 @endsection
 
+@push('styles')
+<style>
+.cr-detail-row { border-bottom: 1px solid #f0f0f0; padding: 6px 0; font-size: 13px; }
+.cr-old { color: #e74c3c; text-decoration: line-through; }
+.cr-new { color: #27ae60; font-weight: 600; }
+</style>
+@endpush
+
 @push('scripts')
 <script>
     $(document).ready(function() {
+        // ── Load change requests untuk PO ini ─────────────────────────────────
+        var PO_ID = {{ $purchaseOrder->id }};
+        var CSRF  = '{{ csrf_token() }}';
+
+        function loadChangeRequests() {
+            $.get('{{ url("portal/po-change-requests") }}', { purchase_order_id: PO_ID })
+                .done(function(data) {
+                    var $list = $('#cr-list');
+                    $list.empty();
+
+                    // Populate dropdown picker
+                    var $picker = $('#cr-picker');
+                    $picker.find('option:not(:first)').remove();
+
+                    if (!data.length) {
+                        $list.html('<p class="text-muted text-center" style="padding:12px;">Belum ada riwayat perubahan.</p>');
+                        return;
+                    }
+
+                    // Tabel riwayat
+                    var tableHtml = '<table class="table table-bordered table-condensed" style="font-size:13px;">'
+                        + '<thead><tr>'
+                        + '<th>Status</th><th>Diajukan Oleh</th><th>Tanggal Pengajuan</th>'
+                        + '<th>Disetujui/Ditolak Oleh</th><th>Tanggal Review</th>'
+                        + '<th>Aksi</th>'
+                        + '</tr></thead><tbody>';
+
+                    var pendingCount = data.filter(function(cr) { return cr.status === 'pending'; }).length;
+
+                    data.forEach(function(cr) {
+                        var statusBadge = {
+                            pending:  '<span class="badge badge-warning">Menunggu</span>',
+                            approved: '<span class="badge badge-success">Disetujui</span>',
+                            rejected: '<span class="badge badge-danger">Ditolak</span>',
+                        }[cr.status] || cr.status;
+
+                        var actionCell = '<button class="btn btn-info btn-xs btn-cr-view" data-id="' + cr.id + '" style="margin-right:4px;"><i class="fa fa-eye"></i> Lihat</button>';
+
+                        @if(Auth::user()->can('approve po header changes') || Auth::user()->can('approve po item changes'))
+                        if (cr.status === 'pending') {
+                            var canApprove = (cr.scope === 'header' && {{ Auth::user()->can('approve po header changes') ? 'true' : 'false' }})
+                                          || (cr.scope === 'item'   && {{ Auth::user()->can('approve po item changes') ? 'true' : 'false' }})
+                                          || (cr.scope === 'mixed'  && {{ (Auth::user()->can('approve po header changes') && Auth::user()->can('approve po item changes')) ? 'true' : 'false' }});
+                            if (canApprove) {
+                                actionCell += '<button class="btn btn-success btn-xs btn-cr-approve" data-id="' + cr.id + '" style="margin-right:4px;"><i class="fa fa-check"></i> Setujui</button>'
+                                    + '<button class="btn btn-danger btn-xs btn-cr-reject" data-id="' + cr.id + '"><i class="fa fa-times"></i> Tolak</button>';
+                            }
+                        }
+                        @endif
+
+                        tableHtml += '<tr>'
+                            + '<td>' + statusBadge + '</td>'
+                            + '<td>' + (cr.requested_by || '-') + '</td>'
+                            + '<td>' + (cr.created_at || '-') + '</td>'
+                            + '<td>' + (cr.reviewed_by || '-') + '</td>'
+                            + '<td>' + (cr.reviewed_at || '-') + '</td>'
+                            + '<td>' + actionCell + '</td>'
+                            + '</tr>';
+
+                        // Tambah ke dropdown picker
+                        var statusIcon = { pending: '⏳', approved: '✅', rejected: '❌' }[cr.status] || '';
+                        $picker.append('<option value="' + cr.id + '" data-cr=\'' + JSON.stringify(cr) + '\'>'
+                            + statusIcon + ' ' + cr.scope.toUpperCase() + ' · ' + cr.requested_by + ' · ' + cr.created_at
+                            + '</option>');
+                    });
+
+                    tableHtml += '</tbody></table>';
+
+                    @if(Auth::user()->can('approve po header changes') || Auth::user()->can('approve po item changes'))
+                    if (pendingCount > 1) {
+                        tableHtml += '<button class="btn btn-success btn-sm" id="btn-approve-all" style="margin-bottom:8px;">'
+                            + '<i class="fa fa-check-double"></i> Setujui Semua (' + pendingCount + ')</button>';
+                    }
+                    @endif
+
+                    $list.html(tableHtml);
+
+                    // Tampilkan picker
+                    $('#cr-picker-wrap').show();
+                });
+        }
+
+        // ── Inline diff via picker ────────────────────────────────────────────
+        $('#cr-picker').on('change', function() {
+            // Reset semua highlight dulu
+            $('[data-field]').each(function() {
+                var $td = $(this);
+                var orig = $td.data('original-html');
+                if (orig !== undefined) $td.html(orig);
+            });
+            $('[data-item-id] [data-field]').each(function() {
+                var $td = $(this);
+                var orig = $td.data('original-html');
+                if (orig !== undefined) $td.html(orig);
+            });
+
+            var selected = $(this).find('option:selected');
+            if (!selected.val()) return;
+
+            var cr;
+            try { cr = JSON.parse(selected.attr('data-cr')); } catch(e) { return; }
+
+            cr.details.forEach(function(d) {
+                var newVal = (d.new_value !== null && d.new_value !== '') ? d.new_value : '—';
+                var oldVal = (d.old_value !== null && d.old_value !== '') ? d.old_value : '—';
+
+                if (d.scope === 'header') {
+                    var $td = $('[data-field="' + d.field_name + '"]').not('[data-item-id] *');
+                    if (!$td.length) return;
+                    if ($td.data('original-html') === undefined) $td.data('original-html', $td.html());
+                    $td.html('<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>');
+                } else if (d.scope === 'item' && d.item_id) {
+                    var $row = $('tr[data-item-id="' + d.item_id + '"]');
+                    var $td = $row.find('[data-field="' + d.field_name + '"]');
+                    if (!$td.length) return;
+                    if ($td.data('original-html') === undefined) $td.data('original-html', $td.html());
+
+                    var displayVal;
+                    if (d.field_name === 'formula_id') {
+                        // Tampilkan seperti di blade: nama produk + formula_no
+                        // new_value sudah berisi "formula_no — product_name" dari controller
+                        var parts = newVal.split(' — ');
+                        var formulaNo   = parts[0] || newVal;
+                        var productName = parts[1] || '';
+                        displayVal = (productName ? '<strong style="color:#27ae60;">' + productName + '</strong><br>' : '')
+                            + '<small class="text-info" style="color:#27ae60 !important;font-weight:700;"><i class="fa fa-flask"></i> ' + formulaNo + '</small>';
+                    } else {
+                        displayVal = '<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>';
+                    }
+                    $td.html(displayVal);
+                }
+            });
+        });
+
+        loadChangeRequests();
+
+        // ── Lihat Perubahan dari tabel ────────────────────────────────────────
+        $(document).on('click', '.btn-cr-view', function() {
+            var id = $(this).data('id');
+            var $picker = $('#cr-picker');
+            $picker.val(id).trigger('change');
+            $('html, body').animate({ scrollTop: 0 }, 400);
+        });
+
+        // ── Approve All ───────────────────────────────────────────────────────
+        $(document).on('click', '#btn-approve-all', function() {
+            Swal.fire({ title: 'Setujui semua perubahan pending?', icon: 'question', showCancelButton: true,
+                confirmButtonText: 'Ya, Setujui Semua', cancelButtonText: 'Batal' })
+            .then(function(r) {
+                if (!r.isConfirmed) return;
+                $.post('{{ url("portal/po-change-requests/approve-all") }}',
+                    { _token: CSRF, purchase_order_id: PO_ID })
+                    .done(function(res) {
+                        Swal.fire('Berhasil', res.message, 'success').then(function() { location.reload(); });
+                    })
+                    .fail(function(xhr) { Swal.fire('Error', xhr.responseJSON?.message || 'Gagal', 'error'); });
+            });
+        });
+
+        // ── Approve ───────────────────────────────────────────────────────────
+        $(document).on('click', '.btn-cr-approve', function() {
+            var id = $(this).data('id');
+            Swal.fire({ title: 'Setujui perubahan ini?', icon: 'question', showCancelButton: true,
+                confirmButtonText: 'Ya, Setujui', cancelButtonText: 'Batal' })
+            .then(function(r) {
+                if (!r.isConfirmed) return;
+                $.post('{{ url("portal/po-change-requests") }}/' + id + '/approve', { _token: CSRF })
+                    .done(function(res) {
+                        Swal.fire('Berhasil', res.message, 'success').then(function() { location.reload(); });
+                    })
+                    .fail(function(xhr) { Swal.fire('Error', xhr.responseJSON?.message || 'Gagal', 'error'); });
+            });
+        });
+
+        // ── Reject ────────────────────────────────────────────────────────────
+        $(document).on('click', '.btn-cr-reject', function() {
+            var id = $(this).data('id');
+            Swal.fire({ title: 'Tolak perubahan', input: 'textarea', inputLabel: 'Alasan penolakan',
+                inputPlaceholder: 'Tulis alasan...', inputAttributes: { required: true },
+                showCancelButton: true, confirmButtonText: 'Tolak', confirmButtonColor: '#e74c3c',
+                cancelButtonText: 'Batal', preConfirm: function(val) {
+                    if (!val) Swal.showValidationMessage('Alasan wajib diisi');
+                    return val;
+                }
+            }).then(function(r) {
+                if (!r.isConfirmed) return;
+                $.post('{{ url("portal/po-change-requests") }}/' + id + '/reject',
+                    { _token: CSRF, notes: r.value })
+                    .done(function(res) {
+                        Swal.fire('Ditolak', res.message, 'info').then(function() { location.reload(); });
+                    })
+                    .fail(function(xhr) { Swal.fire('Error', xhr.responseJSON?.message || 'Gagal', 'error'); });
+            });
+        });
+
         $('.btn-ajukan').on('click', function() {
             const id = $(this).data('id');
             const type = $(this).data('type');

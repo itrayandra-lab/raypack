@@ -94,16 +94,6 @@ class TrackingNotificationController extends Controller
                         });
                     }
                 })
-                ->addColumn('po_info', function($row) {
-                    $html = '<div style="line-height: 1.6;">';
-                    $html .= '<strong class="text-primary">' . ($row->purchaseOrder->po_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->po_date ? \Carbon\Carbon::parse($row->purchaseOrder->po_date)->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->customer ? $row->purchaseOrder->customer->full_name : '-') . '</small>';
-                    $html .= '</div>';
-                    $html .= '<span class="so-id" data-so-id="' . $row->sales_order_id . '" style="display:none;"></span>';
-                    
-                    return $html;
-                })
                 ->addColumn('formula_info', function($row) {
                     $formulaNo = '-';
                     $productName = '-';
@@ -127,7 +117,6 @@ class TrackingNotificationController extends Controller
                         }
                     }
                     
-                    // Fallback to SO brand if available
                     if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
                         $brandName = $row->purchaseOrder->brand->brand_name;
                     }
@@ -140,20 +129,26 @@ class TrackingNotificationController extends Controller
                         $productName = $row->description;
                     }
                     
-                    $html = '<div style="line-height: 1.8;">';
+                    // PO info (digabung ke sini)
+                    $poNumber  = $row->purchaseOrder->po_number ?? '-';
+                    $poDate    = $row->purchaseOrder && $row->purchaseOrder->po_date
+                        ? \Carbon\Carbon::parse($row->purchaseOrder->po_date)->format('d/m/Y') : '-';
+                    $customer  = $row->purchaseOrder && $row->purchaseOrder->customer
+                        ? $row->purchaseOrder->customer->full_name : '-';
+
+                    $html  = '<div style="line-height:1.7;">';
                     $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
                     $html .= '<small>' . $productName . '</small>';
-                    
                     if ($brandName) {
-                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
+                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> ' . $brandName . '</small>';
                     }
-                    
                     if ($fullBpomName) {
-                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan: ' . $fullBpomName . '</small>';
-                    } else {
-                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan: Belum ada data penamaan</small>';
+                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> ' . $fullBpomName . '</small>';
                     }
-                    
+                    $html .= '<hr style="margin:4px 0;">';
+                    $html .= '<small class="text-primary"><i class="fa fa-file-o"></i> <strong>' . $poNumber . '</strong></small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . $poDate . '</small><br>';
+                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . $customer . '</small>';
                     $html .= '</div>';
                     return $html;
                 })
@@ -205,7 +200,28 @@ class TrackingNotificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['po_info', 'formula_info', 'status_info', 'action'])
+                ->filterColumn('formula_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->whereHas('formula', function($f) use ($keyword) {
+                            $f->where('formula_no', 'like', "%{$keyword}%")
+                              ->orWhere('product_name', 'like', "%{$keyword}%");
+                        })
+                        ->orWhereHas('purchaseOrder', function($po) use ($keyword) {
+                            $po->where('po_number', 'like', "%{$keyword}%");
+                        })
+                        ->orWhereHas('purchaseOrder.customer', function($c) use ($keyword) {
+                            $c->where('nama_customer', 'like', "%{$keyword}%")
+                              ->orWhere('greeting', 'like', "%{$keyword}%");
+                        })
+                        ->orWhere('description', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('status_info', function($query, $keyword) {
+                    $query->whereHas('statusNotifAttribute', function($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->rawColumns(['formula_info', 'status_info', 'action'])
                 ->make(true);
         }
 

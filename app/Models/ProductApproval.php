@@ -80,4 +80,10 @@ class ProductApproval extends Model
         
         return $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
     }
+
+    /** Siapapun yang tanda tangan → langsung approved */
+    public function checkAndApprove(): void
+    {
+        $this->update(['status' => 'approved']);
+    }
 }

@@ -118,9 +118,8 @@
                         <thead>
                             <tr>
                                 <th width="3%">No</th>
-                                <th width="22%">Info SO</th>
-                                <th width="35%">Formula & Produk</th>
-                                <th width="20%">Status</th>
+                                <th width="55%">Formula & Produk</th>
+                                <th width="22%">Status</th>
                                 <th width="20%">Aksi</th>
                             </tr>
                         </thead>
@@ -229,9 +228,8 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'po_info', name: 'purchaseOrder.po_number', searchable: true },
-            { data: 'formula_info', name: 'formula.formula_no', searchable: true },
-            { data: 'status_info', name: 'status_notif', searchable: false },
+            { data: 'formula_info', name: 'formula_info', searchable: true },
+            { data: 'status_info', name: 'status_info', searchable: true },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],

@@ -691,4 +691,36 @@ class BpomController extends Controller
             ], 500);
         }
     }
+
+    /** GET /portal/marketing/bpom-product-nettos?search=xxx&formula_id=yyy */
+    public function searchBpomProducts(Request $request)
+    {
+        $search    = $request->get('search', '');
+        $formulaId = $request->get('formula_id');
+
+        $products = \App\Models\BpomProduct::with(['nettos.uom', 'bpom.brand'])
+            ->whereHas('nettos')
+            ->when($formulaId, fn($q) => $q->where('formula_id', $formulaId))
+            ->when(!$formulaId && $search, function($q) use ($search) {
+                $q->where('product_name', 'like', "%{$search}%")
+                  ->orWhereHas('bpom.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$search}%"));
+            })
+            ->limit(30)
+            ->get()
+            ->map(function($p) {
+                return [
+                    'id'           => $p->id,
+                    'label'        => ($p->bpom->brand->brand_name ?? '') . ' ' . $p->product_name,
+                    'product_name' => $p->product_name,
+                    'nettos'       => $p->nettos->map(fn($n) => [
+                        'netto_value' => rtrim(rtrim(number_format($n->netto_value, 2, '.', ''), '0'), '.'),
+                        'uom_id'      => $n->uom_id,
+                        'uom_name'    => $n->uom->name ?? '',
+                        'uom_symbol'  => $n->uom->symbol ?? '',
+                    ]),
+                ];
+            });
+
+        return response()->json(['success' => true, 'data' => $products]);
+    }
 }

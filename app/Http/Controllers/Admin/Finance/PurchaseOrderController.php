@@ -80,7 +80,7 @@ class PurchaseOrderController extends Controller
                         $data->whereHas('statusOrder', fn($q) => $q->where('code', 'DRAFT_PO'))->whereNull('active_request_id');
                         break;
                     case 'request':
-                        $data->whereNotNull('active_request_id');
+                        $data->whereHas('poChangeRequests', fn($q) => $q->where('status', 'pending'));
                         break;
                     case 'pending':
                         $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id');
@@ -112,11 +112,21 @@ class PurchaseOrderController extends Controller
                     $deletePerm = "delete purchase orders {$this->type}";
                     $requestPerm = "request purchase orders {$this->type}";
 
-                    $isApprovedEdit = $row->activeRequest && $row->activeRequest->typeAttribute?->code == 'REQ_TYPE_EDIT' && $row->activeRequest->statusAttribute?->code == 'REQ_APPROVED';
                     $hasActiveRequest = $row->activeRequest !== null;
-                    $hasPendingRequest = $row->activeRequest && $row->activeRequest->statusAttribute?->code == 'REQ_PENDING';
+                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                        ->where('status', 'pending')->exists();
                     $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
+                    $isPending = $row->statusOrder?->code == 'PENDING_PO';
                     $isConfirmed = $row->statusOrder?->code == 'CONFIRM_PO';
+                    $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
+                    $isDone = $row->statusOrder?->code == 'DONE_PO';
+                    $isCanceled = in_array($row->statusOrder?->code, ['CANCELED_PO', 'CANCEL_PO']);
+
+                    // Edit/Cancel/Hapus hanya boleh di: Draft, Pending, Confirmed, Canceled
+                    // dan tidak ada pending change request
+                    $canModify = ($isDraft || $isPending || $isConfirmed || $isCanceled) && !$hasPendingCR;
+                    // Edit boleh di semua status
+                    $canEdit = $user->can($editPerm);
 
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
@@ -132,27 +142,23 @@ class PurchaseOrderController extends Controller
                         $actions .= '<li><a href="' . route('purchase-orders-in.pdf', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
                     }
 
-                    if (!$isConfirmed && $user->can($editPerm)) {
-                        if ($isApprovedEdit || !$hasPendingRequest) {
-                            $actions .= '<li><a href="' . route($this->routePrefix . '.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    if ($canEdit) {
+                        $actions .= '<li><a href="' . route($this->routePrefix . '.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    }
+
+                    if (!$hasPendingCR) {
+                        if ($canModify && !$isCanceled && $user->can($requestPerm)) {
+                            $actions .= '<li><a href="#" onclick="cancelPO(' . $row->id . ')"><i class="fa fa-ban"></i> Cancel</a></li>';
                         }
-                    }
 
-                    if (!$isDraft && $user->can($requestPerm) && !$hasActiveRequest) {
-                        $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="edit"><i class="fa fa-pencil-square-o"></i> Ajukan Edit</a></li>';
-                    }
+                        if ($this->type == 'in' && $user->can('view purchase orders in') && $isConfirmed) {
+                            $actions .= '<li><a href="#" class="btn-generate-invoice" data-id="' . $row->id . '" data-number="' . ($row->po_number ?? $row->so_number) . '"><i class="fa fa-file-presentation"></i> Generate Invoice</a></li>';
+                        }
 
-                    if (!$isDraft && $user->can($requestPerm) && (!$hasPendingRequest && (!$hasActiveRequest || $isApprovedEdit))) {
-                        $actions .= '<li><a href="#" class="btn-ajukan" data-id="' . $row->id . '" data-type="cancel"><i class="fa fa-ban"></i> Ajukan Cancel</a></li>';
-                    }
-
-                    if ($this->type == 'in' && $user->can('view purchase orders in') && $isConfirmed) {
-                        $actions .= '<li><a href="#" class="btn-generate-invoice" data-id="' . $row->id . '" data-number="' . ($row->po_number ?? $row->so_number) . '"><i class="fa fa-file-presentation"></i> Generate Invoice</a></li>';
-                    }
-
-                    if (!$isConfirmed && $user->can($deletePerm) && !$hasPendingRequest) {
-                        $actions .= '<li class="divider"></li>';
-                        $actions .= '<li><a href="#" onclick="deleteData(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
+                        if ($canModify && $user->can($deletePerm)) {
+                            $actions .= '<li class="divider"></li>';
+                            $actions .= '<li><a href="#" onclick="deleteData(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
+                        }
                     }
 
                     $actions .= '</ul></div>';
@@ -168,9 +174,10 @@ class PurchaseOrderController extends Controller
                 ->addColumn('customer_name', fn($row) => $row->customer ? $row->customer->full_name : '-')
                 ->addColumn('status_label', function ($row) {
                     $label = $row->statusOrder ? $row->statusOrder->name : '-';
-                    if ($row->activeRequest) {
-                        $reqStatus = $row->activeRequest->statusAttribute ? $row->activeRequest->statusAttribute->name : 'Pending';
-                        $label .= ' <br><span class="label label-warning">Request: ' . $reqStatus . '</span>';
+                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                        ->where('status', 'pending')->exists();
+                    if ($hasPendingCR) {
+                        $label .= ' <br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
                     }
                     return $label;
                 })
@@ -179,6 +186,11 @@ class PurchaseOrderController extends Controller
                 })
                 ->filterColumn('customer_name', function($query, $keyword) {
                     $query->where('m_customer.nama_customer', 'like', "%{$keyword}%");
+                })
+                ->setRowClass(function ($row) {
+                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                        ->where('status', 'pending')->exists();
+                    return $hasPendingCR ? 'warning' : '';
                 })
                 ->rawColumns(['action', 'status_label', 'po_number_link'])
                 ->make(true);
@@ -197,7 +209,7 @@ class PurchaseOrderController extends Controller
         $counts = [
             'all' => (clone $baseQuery)->count(),
             'draft' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DRAFT_PO'))->whereNull('active_request_id')->count(),
-            'request' => (clone $baseQuery)->whereNotNull('active_request_id')->count(),
+            'request' => (clone $baseQuery)->whereHas('poChangeRequests', fn($q) => $q->where('status', 'pending'))->count(),
             'pending' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id')->count(),
             'confirmed' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id')->count(),
             'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
@@ -548,12 +560,12 @@ class PurchaseOrderController extends Controller
 
     public function update(Request $request, $id)
     {
-        $purchaseOrder = PurchaseOrder::findOrFail($id);
+        $purchaseOrder = PurchaseOrder::with('items')->findOrFail($id);
 
         $request->validate([
-            'po_date' => 'required|date',
+            'po_date'     => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
-            'items' => 'required|array|min:1',
+            'items'       => 'required|array|min:1',
         ]);
 
         DB::beginTransaction();
@@ -563,98 +575,185 @@ class PurchaseOrderController extends Controller
                 return floatval(str_replace(['.', ','], ['', '.'], $val));
             };
 
+            // ── Hitung subtotal/tax baru untuk diff ──────────────────────────
             $subtotal = 0;
             foreach ($request->items as $item) {
-                $price = $parseCurrency($item['price_per_qty']);
-                $subtotal += $item['qty'] * $price;
+                $subtotal += (float)$item['qty'] * $parseCurrency($item['price_per_qty']);
+            }
+            $taxAmount   = $request->tax_status == 'yes' ? $subtotal * 0.11 : 0;
+            $grandTotal  = $subtotal + $taxAmount;
+
+            // ── Diff header ──────────────────────────────────────────────────
+            $headerFields = [
+                'po_number'   => $request->po_number,
+                'po_date'     => $request->po_date,
+                'customer_id' => (int)$request->customer_id,
+                'brand_id'    => $request->brand_id ? (int)$request->brand_id : null,
+                'supplier_id' => $request->supplier_id ? (int)$request->supplier_id : null,
+                'po_category' => (int)$request->po_category,
+                'currency_id' => $request->currency_id ? (int)$request->currency_id : null,
+                'subtotal'    => round((float)$subtotal, 2),
+                'tax_status'  => $request->tax_status == 'yes' ? 1 : 0,
+                'tax'         => round((float)$taxAmount, 2),
+                'grand_total' => round((float)$grandTotal, 2),
+            ];
+
+            $headerDiff = [];
+            foreach ($headerFields as $field => $newVal) {
+                $oldVal = $purchaseOrder->$field;
+                // Normalize untuk perbandingan
+                if ($field === 'po_date') {
+                    $oldNorm = $oldVal instanceof \Carbon\Carbon ? $oldVal->format('Y-m-d') : substr((string)$oldVal, 0, 10);
+                    $newNorm = substr((string)$newVal, 0, 10);
+                } elseif (in_array($field, ['subtotal', 'tax', 'grand_total'])) {
+                    $oldNorm = round((float)$oldVal, 2);
+                    $newNorm = round((float)$newVal, 2);
+                } else {
+                    $oldNorm = (string)$oldVal;
+                    $newNorm = (string)$newVal;
+                }
+                if ($oldNorm !== $newNorm) {
+                    $headerDiff[$field] = ['old' => $oldVal, 'new' => $newVal];
+                }
             }
 
-            $taxAmount = 0;
-            if ($request->tax_status == 'yes') {
-                $taxRate = 11;
-                $taxAmount = $subtotal * ($taxRate / 100);
-            }
-
-            $grandTotal = $subtotal + $taxAmount;
-
-            $purchaseOrder->update([
-                'po_number' => $request->po_number,
-                'po_date' => $request->po_date,
-                'customer_id' => $request->customer_id,
-                'brand_id' => $request->brand_id,
-                'supplier_id' => $request->supplier_id,
-                'po_category' => $request->po_category,
-                'currency_id' => $request->currency_id,
-                'subtotal' => $subtotal,
-                'tax_status' => $request->tax_status == 'yes',
-                'tax' => $taxAmount,
-                'grand_total' => $grandTotal,
-            ]);
-
-            $purchaseOrder->items()->delete();
-
+            // ── Diff items ───────────────────────────────────────────────────
             $category = Attribute::find($request->po_category);
-            $catCode = $category && $category->code ? $category->code : 'XXX';
+            $catCode  = $category?->code ?? 'XXX';
 
-            foreach ($request->items as $item) {
-                $productOrDesc = $item['product_or_description'] ?? null;
-                $productId = null;
-                $description = null;
+            $existingItems = $purchaseOrder->items->keyBy('id');
+            $itemDiffs = [];
 
+            foreach ($request->items as $itemInput) {
+                $productOrDesc = $itemInput['product_or_description'] ?? null;
+                $productId = null; $description = null;
                 if ($productOrDesc) {
                     if (is_numeric($productOrDesc)) {
-                        $product = Product::find($productOrDesc);
-                        if ($product) {
-                            $productId = $product->id;
-                            $description = $product->name;
-                        } else {
-                            $description = $productOrDesc;
-                        }
+                        $prod = Product::find($productOrDesc);
+                        $productId   = $prod?->id;
+                        $description = in_array($catCode, ['FG', 'BULK']) ? null : ($prod?->name);
                     } else {
                         $description = $productOrDesc;
                     }
                 }
 
-                if (in_array($catCode, ['FG', 'BULK'])) {
-                    $description = null;
-                }
+                $newItemData = [
+                    'product_id'    => $productId,
+                    'netto'         => ($itemInput['netto'] && (float)$itemInput['netto'] > 0) ? round((float)$itemInput['netto'], 3) : null,
+                    'uom_id'        => $itemInput['uom_id'] ? (int)$itemInput['uom_id'] : null,
+                    'formula_id'    => $itemInput['formula_id'] ? (int)$itemInput['formula_id'] : null,
+                    'description'   => $description ?: null,
+                    'qty'           => (int)$itemInput['qty'],
+                    'price_per_qty' => round($parseCurrency($itemInput['price_per_qty']), 2),
+                    'notes'         => $itemInput['notes'] ?? null,
+                ];
 
-                PurchaseOrderItem::create([
-                    'purchase_orders_id' => $purchaseOrder->id,
-                    'product_id' => $productId,
-                    'netto' => $item['netto'] ?? null,
-                    'uom_id' => $item['uom_id'] ?? null,
-                    'formula_id' => $item['formula_id'] ?? null,
-                    'description' => $description,
-                    'qty' => $item['qty'],
-                    'price_per_qty' => $parseCurrency($item['price_per_qty']),
-                    'currency_rate' => $request->currency_rate ?? 1,
-                    'notes' => $item['notes'] ?? null,
+                // Cari item existing berdasarkan urutan (index)
+                $existingItem = isset($itemInput['_id']) ? $existingItems->get($itemInput['_id']) : null;
+
+                if ($existingItem) {
+                    $diff = [];
+                    foreach ($newItemData as $field => $newVal) {
+                        $oldVal = $existingItem->$field;
+                        // Normalize
+                        if ($field === 'netto') {
+                            $oldNorm = ($oldVal && (float)$oldVal > 0) ? round((float)$oldVal, 3) : null;
+                            $newNorm = $newVal;
+                        } elseif ($field === 'price_per_qty') {
+                            $oldNorm = round((float)$oldVal, 2);
+                            $newNorm = round((float)$newVal, 2);
+                        } elseif (in_array($field, ['product_id', 'uom_id', 'formula_id', 'qty'])) {
+                            $oldNorm = $oldVal ? (int)$oldVal : null;
+                            $newNorm = $newVal ? (int)$newVal : null;
+                        } else {
+                            $oldNorm = $oldVal ?: null;
+                            $newNorm = $newVal ?: null;
+                        }
+                        if ($oldNorm !== $newNorm) {
+                            $diff[$field] = ['old' => $oldVal, 'new' => $newVal];
+                        }
+                    }
+                    if (!empty($diff)) {
+                        $itemDiffs[$existingItem->id] = $diff;
+                    }
+                } else {
+                    // Item baru — tandai sebagai penambahan
+                    $itemDiffs['new_' . uniqid()] = array_map(fn($v) => ['old' => null, 'new' => $v], $newItemData);
+                }
+            }
+
+            // Jika tidak ada perubahan sama sekali, langsung update biasa
+            if (empty($headerDiff) && empty($itemDiffs)) {
+                DB::rollBack();
+                $msg = 'Tidak ada perubahan yang terdeteksi.';
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return back()->with('info', $msg);
+            }
+
+            // ── Buat change request ──────────────────────────────────────────
+            $scope = 'header';
+            if (!empty($headerDiff) && !empty($itemDiffs)) $scope = 'mixed';
+            elseif (!empty($itemDiffs)) $scope = 'item';
+
+            $cr = \App\Models\PoChangeRequest::create([
+                'purchase_order_id'  => $purchaseOrder->id,
+                'scope'              => $scope,
+                'status'             => 'pending',
+                'status_before_lock' => $purchaseOrder->status_order_id,
+                'requested_by'       => Auth::id(),
+            ]);
+
+            // Simpan detail header
+            foreach ($headerDiff as $field => $vals) {
+                \App\Models\PoChangeRequestDetail::create([
+                    'change_request_id' => $cr->id,
+                    'scope'             => 'header',
+                    'field_name'        => $field,
+                    'model_class'       => PurchaseOrder::class,
+                    'old_value'         => $vals['old'],
+                    'new_value'         => $vals['new'],
                 ]);
             }
 
+            // Simpan detail item
+            foreach ($itemDiffs as $itemId => $fields) {
+                $realItemId = is_numeric($itemId) ? $itemId : null;
+                foreach ($fields as $field => $vals) {
+                    \App\Models\PoChangeRequestDetail::create([
+                        'change_request_id' => $cr->id,
+                        'scope'             => 'item',
+                        'item_id'           => $realItemId,
+                        'field_name'        => $field,
+                        'model_class'       => PurchaseOrderItem::class,
+                        'old_value'         => $vals['old'],
+                        'new_value'         => $vals['new'],
+                    ]);
+                }
+            }
+
+            // ── Tidak lock PO, edit bebas masuk antrian CR ──────────────────
+
             DB::commit();
-            
+
+            $msg = 'Perubahan berhasil diajukan dan menunggu persetujuan.';
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Purchase Order updated successfully.',
-                    'redirect' => route($this->routePrefix . '.index')
+                    'message' => $msg,
+                    'redirect' => route($this->routePrefix . '.show', $purchaseOrder->id),
                 ]);
             }
-            
-            return redirect()->route($this->routePrefix . '.index')->with('success', 'Purchase Order updated successfully.');
+            return redirect()->route($this->routePrefix . '.show', $purchaseOrder->id)
+                ->with('success', $msg);
+
         } catch (\Exception $e) {
             DB::rollBack();
-            
             if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error: ' . $e->getMessage()
-                ], 422);
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
             }
-            
-            return back()->with('error', 'Error: ' . $e->getMessage())->withInput();
+            return back()->with('error', 'Gagal: ' . $e->getMessage())->withInput();
         }
     }
 
@@ -921,5 +1020,22 @@ class PurchaseOrderController extends Controller
         }
 
         return redirect()->back()->with('error', 'Status CANCELED_SO not found.');
+    }
+
+    public function cancelPO(Request $request, $id)
+    {
+        $po = PurchaseOrder::findOrFail($id);
+
+        $statusCanceled = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'STS_ORDER');
+        })->where('code', 'CANCELED_PO')->first();
+
+        if (!$statusCanceled) {
+            return response()->json(['success' => false, 'message' => 'Status CANCELED_PO tidak ditemukan.'], 422);
+        }
+
+        $po->update(['status_order_id' => $statusCanceled->id]);
+
+        return response()->json(['success' => true, 'message' => 'Purchase Order berhasil di-cancel.']);
     }
 }

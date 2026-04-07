@@ -98,6 +98,7 @@
                             @foreach($purchaseOrder->items as $index => $item)
                             <tr class="item-row">
                                 <td>
+                                    <input type="hidden" name="items[{{ $index }}][_id]" value="{{ $item->id }}">
                                     <select name="items[{{ $index }}][product_or_description]" class="form-control select2 product-select">
                                         <option value="">Select Product or Type Description</option>
                                         @foreach($products as $prod)

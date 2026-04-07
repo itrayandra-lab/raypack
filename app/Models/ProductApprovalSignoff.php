@@ -85,6 +85,9 @@ class ProductApprovalSignoff extends Model
             'note' => $note,
         ]);
 
+        $this->load('productApproval');
+        $this->productApproval->checkAndApprove();
+
         return true;
     }
 
@@ -102,6 +105,9 @@ class ProductApprovalSignoff extends Model
             'verification_code' => self::generateVerificationCode(),
             'note' => $note,
         ]);
+
+        $this->load('productApproval');
+        $this->productApproval->checkAndApprove();
 
         return true;
     }

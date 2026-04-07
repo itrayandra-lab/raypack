@@ -107,4 +107,9 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(Invoice::class, 'po_id');
     }
+
+    public function poChangeRequests()
+    {
+        return $this->hasMany(PoChangeRequest::class, 'purchase_order_id');
+    }
 }

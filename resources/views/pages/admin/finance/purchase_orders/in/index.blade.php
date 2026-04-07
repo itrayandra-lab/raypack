@@ -48,7 +48,7 @@
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="request">
                                 <span class="status-icon bg-danger"><i class="fa fa-clock-o"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">Request (E/C)</span>
+                                    <span class="status-label">Pending CR</span>
                                     <span class="status-count">{{ $counts['request'] ?? 0 }}</span>
                                 </div>
                             </a>
@@ -343,14 +343,40 @@ $(document).ready(function() {
             }
         });
     });
-
-    // Generate Invoice: redirect ke halaman create invoice
     $(document).on('click', '.btn-generate-invoice', function() {
         var id = $(this).data('id');
         var createUrl = "{{ route('invoices.create') }}" + '?po_id=' + id;
         window.location.href = createUrl;
     });
 });
+
+function cancelPO(id) {
+    Swal.fire({
+        title: 'Cancel Purchase Order?',
+        text: 'Status PO akan diubah menjadi Canceled.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Ya, Cancel',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: "{{ url('/portal/purchase-orders-in') }}/" + id + "/cancel",
+                type: 'POST',
+                data: { _token: "{{ csrf_token() }}" },
+                success: function(response) {
+                    $('#po-table').DataTable().ajax.reload();
+                    Swal.fire('Berhasil', response.message, 'success');
+                },
+                error: function(xhr) {
+                    Swal.fire('Error', xhr.responseJSON?.message || 'Something went wrong', 'error');
+                }
+            });
+        }
+    });
+}
 
 function deleteData(id) {
     Swal.fire({

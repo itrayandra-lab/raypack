@@ -128,8 +128,11 @@
 
                     <!-- Product Variants -->
                     <div class="panel panel-default">
-                        <div class="panel-heading">
+                        <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;">
                             <h4 class="panel-title">Varian Ukuran Produk</h4>
+                            <button type="button" class="btn btn-info btn-sm" id="btn-pakai-bpom">
+                                <i class="fa fa-database"></i> Pakai Data BPOM
+                            </button>
                         </div>
                         <div class="panel-body">
                             <div class="alert alert-info">
@@ -281,6 +284,27 @@
         </div>
     </div>
 </div>
+
+{{-- Modal BPOM --}}
+<div class="modal fade" id="bpomModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-database"></i> Pilih Produk BPOM</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <input type="text" id="bpom-search" class="form-control" placeholder="Cari nama produk atau brand...">
+                </div>
+                <div id="bpom-results" style="max-height:350px;overflow-y:auto;">
+                    <p class="text-muted text-center">Ketik untuk mencari...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('styles')
@@ -750,6 +774,100 @@ $(document).ready(function() {
 
     $('#brand_code').on('input', function() {
         $(this).val($(this).val().toUpperCase());
+    });
+});
+</script>
+
+<script>
+// ── BPOM Modal ────────────────────────────────────────────────────────────────
+$(document).ready(function() {
+    var bpomSearchTimer;
+    var BPOM_URL = '{{ route("marketing.bpom.product-nettos") }}';
+
+    $('#btn-pakai-bpom').on('click', function() {
+        var formulaId = $('#formulation_id').val();
+
+        $('#bpom-search').val('').closest('.form-group').show();
+        $('#bpom-results').html('<p class="text-muted text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</p>');
+        $('#bpomModal').modal('show');
+
+        if (formulaId) {
+            // Ada formulasi → langsung cari otomatis
+            $('#bpom-search').closest('.form-group').hide();
+            $.get(BPOM_URL, { formula_id: formulaId })
+                .done(function(res) { renderBpomResults(res.data); });
+        } else {
+            // Tidak ada formulasi → tampilkan search manual
+            $('#bpom-results').html('<p class="text-muted text-center">Ketik nama produk atau brand untuk mencari...</p>');
+        }
+    });
+
+    $('#bpom-search').on('input', function() {
+        clearTimeout(bpomSearchTimer);
+        var q = $(this).val().trim();
+        if (!q) {
+            $('#bpom-results').html('<p class="text-muted text-center">Ketik nama produk atau brand untuk mencari...</p>');
+            return;
+        }
+        bpomSearchTimer = setTimeout(function() {
+            $.get(BPOM_URL, { search: q })
+                .done(function(res) { renderBpomResults(res.data); });
+        }, 300);
+    });
+
+    function renderBpomResults(data) {
+        if (!data || !data.length) {
+            $('#bpom-results').html('<p class="text-muted text-center">Tidak ada data BPOM yang cocok.</p>');
+            return;
+        }
+        var html = '<table class="table table-condensed table-hover" style="font-size:13px;"><tbody>';
+        data.forEach(function(p) {
+            var nettoStr = p.nettos.map(function(n) { return n.netto_value + ' ' + n.uom_symbol; }).join(', ');
+            html += '<tr style="cursor:pointer;" class="bpom-pick-row" data-nettos=\'' + JSON.stringify(p.nettos) + '\'>'
+                + '<td><strong>' + p.label + '</strong><br><small class="text-muted">' + nettoStr + '</small></td>'
+                + '<td class="text-right"><button type="button" class="btn btn-primary btn-xs">Pilih</button></td>'
+                + '</tr>';
+        });
+        html += '</tbody></table>';
+        $('#bpom-results').html(html);
+    }
+
+    $(document).on('click', '.bpom-pick-row', function() {
+        var nettos = $(this).data('nettos');
+        if (!nettos || !nettos.length) return;
+
+        $('#variants-container').empty();
+
+        nettos.forEach(function(n, i) {
+            var row = '<tr class="variant-entry" data-index="' + i + '">'
+                + '<td><input type="number" step="0.001" class="form-control" name="variants[' + i + '][netto]" value="' + n.netto_value + '" required></td>'
+                + '<td>'
+                + '<select class="form-control select2-uom" name="variants[' + i + '][uom_id]" required>'
+                + '<option value="' + n.uom_id + '" selected>' + n.uom_name + ' (' + n.uom_symbol + ')</option>'
+                + '</select>'
+                + '</td>'
+                + '<td class="text-center">'
+                + (i === 0
+                    ? '<button type="button" class="btn btn-success btn-sm add-variant-btn"><i class="fa fa-plus"></i></button>'
+                    : '<button type="button" class="btn btn-danger btn-sm remove-variant-btn"><i class="fa fa-minus"></i></button>')
+                + '</td>'
+                + '</tr>';
+            $('#variants-container').append(row);
+
+            $('[data-index="' + i + '"] .select2-uom').select2({
+                placeholder: '-- Pilih Satuan --',
+                allowClear: true,
+                ajax: {
+                    url: '{{ route("products.search-uoms") }}',
+                    dataType: 'json',
+                    data: function(params) { return { q: params.term }; },
+                    processResults: function(data) { return { results: data.results || [] }; }
+                }
+            });
+        });
+
+        window.variantIndex = nettos.length;
+        $('#bpomModal').modal('hide');
     });
 });
 </script>
