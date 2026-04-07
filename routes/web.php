@@ -259,7 +259,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('sample-requests/{sampleRequest}', [AdminSampleRequestController::class , 'update'])->name('sample-requests.update');
         Route::delete('sample-requests/{sampleRequest}', [AdminSampleRequestController::class , 'destroy'])->name('sample-requests.destroy');
 
-        # Prototype Request
+        # \t
         Route::get('prototype-requests/status-counts', [PrototypeRequestController::class, 'getStatusCounts'])->name('prototype-requests.status-counts');
         Route::resource('prototype-requests', PrototypeRequestController::class);
         Route::post('prototype-requests/{prototype_request}/update-status', [PrototypeRequestController::class, 'updateStatus'])->name('prototype-requests.update-status');

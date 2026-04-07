@@ -424,12 +424,12 @@ class ProductController extends Controller
                 $query->where('formula_no', 'like', "%{$search}%")
                     ->orWhere('product_name', 'like', "%{$search}%");
             })
-            ->whereIn('id', $receivedFormulaIds)
-            ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
-                return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                    $q->where('company_id', $companyId);
-                });
-            })
+            // ->whereIn('id', $receivedFormulaIds)
+            // ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
+            //     return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+            //         $q->where('company_id', $companyId);
+            //     });
+            // })
             ->limit(20)
             ->get();
 

@@ -326,6 +326,7 @@ $(document).ready(function() {
 
             $.get("{{ route('procedures.formula-info', ':id') }}".replace(':id', val))
                 .done(function(data) {
+                    
                     $('#info-formula-no').text(data.formula_no);
                     $('#info-product-name').text(data.product_name);
                     $('#info-customer').text(data.customer_name);

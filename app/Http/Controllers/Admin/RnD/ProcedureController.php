@@ -409,7 +409,7 @@ class ProcedureController extends Controller
             'netto' => rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit,
             'total_percentage' => rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.'),
             'specification' => [
-                'form' => $spec->form ?? '-',
+                'form' => $spec->form_types ?? '-',
                 'color' => $spec->color ?? '-',
                 'odor' => $spec->odor ?? '-',
                 'viscosity' => $viscosity,
