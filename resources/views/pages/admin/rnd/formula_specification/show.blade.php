@@ -76,6 +76,10 @@
                                             <td>{{ $specification->color ?: '-' }}</td>
                                         </tr>
                                         <tr>
+                                            <td class="bg-light"><strong>Bentuk</strong></td>
+                                            <td>{{ $specification->form_types ?: '-' }}</td>
+                                        </tr>
+                                        <tr>
                                             <td class="bg-light"><strong>Bau</strong></td>
                                             <td>{{ $specification->odor ?: '-' }}</td>
                                         </tr>

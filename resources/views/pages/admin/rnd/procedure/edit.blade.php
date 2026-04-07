@@ -101,24 +101,26 @@
                         <div id="collapseIngredients" class="panel-collapse collapse">
                             <div class="panel-body">
                                 <table class="table table-bordered table-sm" id="ingredients-table">
-                                    <thead>
+                                    <thead class="bg-primary" style="background-color: #337ab7; color: white;">
                                         <tr>
-                                            <th width="50">No</th>
-                                            <th>Bahan</th>
-                                            <th width="100">%</th>
-                                            <th width="150">Fungsi</th>
+                                            <th width="5%">No</th>
+                                            <th width="8%">Fase</th>
+                                            <th width="35%">Bahan Baku</th>
+                                            <th width="10%">%</th>
+                                            <th width="22%">Fungsi</th>
+                                            <th width="20%">Supplier</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted">Loading...</td>
+                                            <td colspan="6" class="text-center text-muted">Loading...</td>
                                         </tr>
                                     </tbody>
                                     <tfoot>
-                                        <tr>
-                                            <th colspan="2" class="text-right">Total:</th>
-                                            <th id="ingredients-total">-</th>
-                                            <th></th>
+                                        <tr style="background:#f5f5f5;font-weight:700;">
+                                            <td colspan="3" class="text-right">Total</td>
+                                            <td id="ingredients-total" class="text-left">-</td>
+                                            <td colspan="2"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -282,22 +284,25 @@ $(document).ready(function() {
                 ingredientsTbody.empty();
                 
                 if (data.ingredients && data.ingredients.length > 0) {
+                    let totalPct = 0;
                     data.ingredients.forEach(function(ing) {
                         ingredientsTbody.append(`
                             <tr>
                                 <td class="text-center">${ing.no}</td>
+                                <td class="text-center"><span class="badge badge-info">${ing.phase}</span></td>
                                 <td><small>${ing.name}</small></td>
-                                <td class="text-right">${ing.percentage}%</td>
+                                <td class="text-left">${ing.percentage}%</td>
                                 <td><small>${ing.function}</small></td>
+                                <td><small>${ing.supplier}</small></td>
                             </tr>
                         `);
+                        totalPct += parseFloat(ing.percentage) || 0;
                     });
+                    $('#ingredients-total').text(totalPct % 1 === 0 ? totalPct.toFixed(0) + '%' : totalPct.toFixed(2) + '%');
                 } else {
-                    ingredientsTbody.append('<tr><td colspan="4" class="text-center text-muted">Tidak ada data</td></tr>');
+                    ingredientsTbody.append('<tr><td colspan="6" class="text-center text-muted">Tidak ada data</td></tr>');
+                    $('#ingredients-total').text('-');
                 }
-                
-                // Update total percentage
-                $('#ingredients-total').text(data.total_percentage + '%');
             })
             .fail(function() {
                 console.error('Gagal mengambil data formulasi');
