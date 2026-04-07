@@ -46,6 +46,7 @@ use App\Http\Controllers\Admin\MasterData\ProductController;
 
 # Logistics & Lab Controllers
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
+use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
@@ -257,6 +258,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('sample-requests/{sampleRequest}/edit', [AdminSampleRequestController::class , 'edit'])->name('sample-requests.edit');
         Route::put('sample-requests/{sampleRequest}', [AdminSampleRequestController::class , 'update'])->name('sample-requests.update');
         Route::delete('sample-requests/{sampleRequest}', [AdminSampleRequestController::class , 'destroy'])->name('sample-requests.destroy');
+
+        # Prototype Request
+        Route::get('prototype-requests/status-counts', [PrototypeRequestController::class, 'getStatusCounts'])->name('prototype-requests.status-counts');
+        Route::resource('prototype-requests', PrototypeRequestController::class);
+        Route::post('prototype-requests/{prototype_request}/update-status', [PrototypeRequestController::class, 'updateStatus'])->name('prototype-requests.update-status');
 
         # Marketing Sample Request (Khusus Marketing)
         Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
