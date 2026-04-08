@@ -43,6 +43,11 @@ class PurchaseOrder extends Model
     ];
 
     // Relationships
+    public function signoffs()
+    {
+        return $this->hasMany(PoSignoff::class, 'purchase_order_id');
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');

@@ -316,6 +316,37 @@
                                     </div>
                                 </div>
 
+                            @elseif($isValid && $type === 'purchase_order' && $poSignoff)
+                                <div class="result-card result-valid">
+                                    <div class="result-header">
+                                        <div class="result-icon"><i class="fa fa-check-circle"></i></div>
+                                        <h2 class="result-title">Tanda Tangan Valid & Terverifikasi</h2>
+                                        <p class="result-subtitle">Kode verifikasi ini sah dan terdaftar dalam sistem kami</p>
+                                    </div>
+                                    <table class="table info-table">
+                                        <tr><th><i class="fa fa-key"></i> Kode Verifikasi</th><td><code style="font-size:15px;font-weight:600;">{{ $poSignoff->verification_code }}</code></td></tr>
+                                        <tr><th><i class="fa fa-file-text"></i> No. PO</th><td><strong>{{ $poSignoff->purchaseOrder->po_number ?? '-' }}</strong></td></tr>
+                                        <tr><th><i class="fa fa-folder"></i> Jenis Dokumen</th><td>Purchase Order</td></tr>
+                                        <tr><th><i class="fa fa-calendar"></i> Tanggal PO</th><td>{{ $poSignoff->purchaseOrder->po_date?->format('d F Y') ?? '-' }}</td></tr>
+                                        <tr><th><i class="fa fa-building"></i> Customer</th><td>{{ trim(($poSignoff->purchaseOrder->customer?->greeting ? $poSignoff->purchaseOrder->customer->greeting . ' ' : '') . ($poSignoff->purchaseOrder->customer?->nama_customer ?? '-')) }}</td></tr>
+                                        <tr><th><i class="fa fa-money"></i> Grand Total</th><td><strong>Rp. {{ number_format($poSignoff->purchaseOrder->grand_total, 0, ',', '.') }}</strong></td></tr>
+                                        <tr>
+                                            <th><i class="fa fa-user-circle"></i> Role</th>
+                                            <td><span class="label label-info badge-custom">{{ ucfirst($poSignoff->role) }}</span></td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fa fa-user"></i> Ditandatangani Oleh</th>
+                                            <td><strong style="font-size:16px;">{{ $poSignoff->role === 'customer' ? ($poSignoff->signed_name ?? '-') : ($poSignoff->signedBy->name ?? '-') }}</strong></td>
+                                        </tr>
+                                        <tr><th><i class="fa fa-clock-o"></i> Tanggal & Waktu</th><td>{{ $poSignoff->signed_at?->format('d F Y, H:i:s') }} WIB</td></tr>
+                                        <tr><th><i class="fa fa-check-square"></i> Status</th><td><span class="label label-success badge-custom"><i class="fa fa-check"></i> Approved</span></td></tr>
+                                        @if($poSignoff->note)<tr><th><i class="fa fa-comment"></i> Catatan</th><td>{{ $poSignoff->note }}</td></tr>@endif
+                                    </table>
+                                    <div class="alert-box alert-valid">
+                                        <i class="fa fa-info-circle"></i> Tanda tangan digital ini tercatat dalam sistem pada <strong>{{ $poSignoff->created_at->format('d F Y, H:i:s') }} WIB</strong>
+                                    </div>
+                                </div>
+
                             @elseif($isValid && $type === 'invoice' && $invoice)
                                 <div class="result-card result-valid">
                                     <div class="result-header">

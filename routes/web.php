@@ -79,6 +79,10 @@ Route::get('/verify/{code?}', [VerificationController::class , 'verify'])->name(
 Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignPage'])->name('public.product-approval.customer-sign');
 Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
 
+// Public Customer Sign for Purchase Order
+Route::get('/po/{po}/customer-sign/{token}', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
+Route::post('/po/{po}/customer-sign/{token}', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+
 // Public Invoice Upload Bukti Pembayaran
 Route::get('/invoice/{invoiceId}/upload-payment/{token}', [\App\Http\Controllers\Public\InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
 Route::post('/invoice/{invoiceId}/upload-payment/{token}', [\App\Http\Controllers\Public\InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
@@ -591,6 +595,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('{id}/send', [PurchaseOrderController::class , 'send'])->name('send');
             Route::post('{id}/reject', [PurchaseOrderController::class , 'reject'])->name('reject');
             Route::post('{id}/cancel', [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+            // Signoffs
+            Route::post('{poId}/signoffs/{signoffId}/sign', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'sign'])->name('signoffs.sign');
+            Route::get('{poId}/generate-customer-link', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
 
             Route::post('requests/store', [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
             Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');

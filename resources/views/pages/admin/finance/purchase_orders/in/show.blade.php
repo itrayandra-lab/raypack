@@ -397,6 +397,150 @@
     </div>
 </div>
 
+{{-- Section Tanda Tangan --}}
+<div class="row" style="margin-top: 20px;">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h4 class="panel-title"><i class="fa fa-pencil-square-o"></i> Tanda Tangan</h4>
+            </div>
+            <div class="panel-body">
+                <table class="table table-bordered text-center">
+                    <thead>
+                        <tr style="background:#f5f5f5;">
+                            <th class="text-center" style="padding:15px;">Dibuat Oleh</th>
+                            <th class="text-center" style="padding:15px;">{{ auth()->user()->division_name ?? 'Finance' }}</th>
+                            <th class="text-center" style="padding:15px;">Customer</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            {{-- Dibuat Oleh --}}
+                            <td style="width:33%; padding:20px; vertical-align:top;">
+                                <div style="min-height:120px;">
+                                    <strong>{{ $purchaseOrder->creator->name ?? '-' }}</strong><br>
+                                    <small class="text-muted">{{ $purchaseOrder->created_at->format('d/m/Y H:i') }}</small>
+                                </div>
+                            </td>
+
+                            {{-- Divisi User --}}
+                            @php
+                                $userDivision    = auth()->user()->division_name ?? 'Finance';
+                                $financeSignoff  = $purchaseOrder->signoffs->where('role', $userDivision)->first();
+                            @endphp
+                            <td style="width:33%; padding:20px; vertical-align:top;">
+                                @if($financeSignoff && $financeSignoff->sign_status === 'approved')
+                                    <div style="min-height:120px; text-align:center;">
+                                        <div class="qr-signoff-box"
+                                             data-code="{{ $financeSignoff->verification_code }}"
+                                             style="display:inline-block; padding:6px; border:2px solid #ddd; border-radius:4px; background:white; cursor:pointer;"
+                                             title="Klik untuk lihat detail"></div>
+                                        <div style="margin-top:8px;">
+                                            <strong>{{ $financeSignoff->signedBy->name ?? '-' }}</strong><br>
+                                            <small class="text-muted">{{ $financeSignoff->signedBy->division_name ?? '' }}</small><br>
+                                            <small class="text-muted">{{ $financeSignoff->signed_at->format('d/m/Y H:i') }}</small>
+                                        </div>
+                                    </div>
+                                @elseif($financeSignoff && $financeSignoff->sign_status === 'rejected')
+                                    <span class="badge badge-danger">Ditolak</span>
+                                    @if($financeSignoff->note)<br><small>{{ $financeSignoff->note }}</small>@endif
+                                @else
+                                    <div style="padding:20px 0;">
+                                        <button class="btn btn-success btn-sm btn-sign"
+                                                data-signoff-id="{{ $financeSignoff->id ?? '' }}"
+                                                data-role="finance"
+                                                data-po-id="{{ $purchaseOrder->id }}">
+                                            <i class="fa fa-pencil"></i> Tanda Tangan
+                                        </button>
+                                    </div>
+                                @endif
+                            </td>
+
+                            {{-- Customer --}}
+                            @php
+                                $customerSignoff = $purchaseOrder->signoffs->where('role', 'customer')->first();
+                            @endphp
+                            <td style="width:33%; padding:20px; vertical-align:top;">
+                                @if($customerSignoff && $customerSignoff->sign_status === 'approved')
+                                    <div style="min-height:120px; text-align:center;">
+                                        <div class="qr-signoff-box"
+                                             data-code="{{ $customerSignoff->verification_code }}"
+                                             style="display:inline-block; padding:6px; border:2px solid #ddd; border-radius:4px; background:white; cursor:pointer;"
+                                             title="Klik untuk lihat detail"></div>
+                                        <div style="margin-top:8px;">
+                                            <strong>{{ $customerSignoff->signed_name ?? '-' }}</strong><br>
+                                            <small class="text-muted">{{ $customerSignoff->signed_at->format('d/m/Y H:i') }}</small>
+                                        </div>
+                                    </div>
+                                @elseif($customerSignoff && $customerSignoff->sign_status === 'rejected')
+                                    <span class="badge badge-danger">Ditolak</span>
+                                    @if($customerSignoff->note)<br><small>{{ $customerSignoff->note }}</small>@endif
+                                @else
+                                    <div style="padding:20px 0;">
+                                        <button class="btn btn-primary btn-sm" id="btnGenerateCustomerLink"
+                                                data-po-id="{{ $purchaseOrder->id }}">
+                                            <i class="fa fa-link"></i> Generate Link Customer
+                                        </button>
+                                        <div id="customerLinkContainer" style="display:none; margin-top:10px;">
+                                            <div class="input-group input-group-sm">
+                                                <input type="text" id="customerLinkInput" class="form-control" readonly style="font-size:11px;">
+                                                <span class="input-group-btn">
+                                                    <button class="btn btn-default" id="btnCopyLink" type="button">
+                                                        <i class="fa fa-copy"></i>
+                                                    </button>
+                                                </span>
+                                            </div>
+                                            <small class="text-muted">Share link ini ke customer</small>
+                                        </div>
+                                        <hr style="margin:10px 0;">
+                                        <button class="btn btn-success btn-sm btn-sign"
+                                                data-signoff-id="{{ $customerSignoff->id ?? '' }}"
+                                                data-role="customer"
+                                                data-po-id="{{ $purchaseOrder->id }}"
+                                                data-customer-name="{{ trim(($purchaseOrder->customer?->greeting ? $purchaseOrder->customer->greeting . ' ' : '') . ($purchaseOrder->customer?->nama_customer ?? '')) }}">
+                                            <i class="fa fa-pencil"></i> Tanda Tangan Langsung
+                                        </button>
+                                    </div>
+                                @endif
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Tanda Tangan --}}
+<div class="modal fade" id="signModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Tanda Tangan</h4>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="sign_signoff_id">
+                <input type="hidden" id="sign_po_id">
+                <input type="hidden" id="sign_role">
+                <div class="form-group" id="customer_name_group" style="display:none;">
+                    <label>Nama Customer <span class="text-danger">*</span></label>
+                    <input type="text" id="sign_customer_name" class="form-control" placeholder="Nama lengkap customer">
+                </div>
+                <div class="form-group">
+                    <label>Catatan (opsional)</label>
+                    <textarea id="sign_note" class="form-control" rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger" id="btnSignReject"><i class="fa fa-times"></i> Tolak</button>
+                <button type="button" class="btn btn-success" id="btnSignApprove"><i class="fa fa-check"></i> Setuju & Tanda Tangan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Request Modal --}}
 <div class="modal fade" id="requestModal" tabindex="-1" role="dialog" aria-labelledby="requestModalLabel">
     <div class="modal-dialog" role="document">
@@ -695,5 +839,128 @@
             }
         })
     }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+// Generate QR untuk setiap signoff yang sudah approved
+$(document).ready(function() {
+    $('.qr-signoff-box').each(function() {
+        const el   = this;
+        const code = $(this).data('code');
+        const url  = window.location.origin + '/verify/' + code;
+
+        new QRCode(el, { text: url, width: 100, height: 100, correctLevel: QRCode.CorrectLevel.M });
+
+        setTimeout(function() {
+            const img = document.createElement('img');
+            img.src = '/assets/logo.png';
+            img.style.cssText = 'position: absolute; width: 32px; height: 20px; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 3px; border-radius: 2px;';
+            el.style.position = 'relative';
+            el.appendChild(img);
+        }, 100);
+    });
+
+    $(document).on('click', '.qr-signoff-box', function() {
+        const code = $(this).data('code');
+        window.open('/verify/' + code, '_blank');
+    });
+});
+
+// PO Signoff
+$(document).on('click', '.btn-sign', function() {
+    const signoffId = $(this).data('signoff-id');
+    const poId      = $(this).data('po-id');
+    const role      = $(this).data('role');
+
+    $('#sign_signoff_id').val(signoffId);
+    $('#sign_po_id').val(poId);
+    $('#sign_role').val(role);
+    $('#sign_note').val('');
+    $('#sign_customer_name').val('');
+
+    if (role === 'customer') {
+        $('#customer_name_group').show();
+        $('#sign_customer_name').prop('required', true);
+        $('#sign_customer_name').val($(this).data('customer-name') || '');
+    } else {
+        $('#customer_name_group').hide();
+        $('#sign_customer_name').prop('required', false);
+    }
+
+    if (!signoffId) {
+        $.post('/portal/purchase-orders-in/' + poId + '/signoffs/0/sign', {
+            _token: '{{ csrf_token() }}',
+            action: 'approve'
+        }).done(function(res) {
+            if (res.success) location.reload();
+            else alert(res.message);
+        });
+        return;
+    }
+
+    $('#signModal').modal('show');
+});
+
+$('#btnSignApprove').on('click', function() {
+    const signoffId    = $('#sign_signoff_id').val();
+    const poId         = $('#sign_po_id').val();
+    const role         = $('#sign_role').val();
+    const customerName = $('#sign_customer_name').val().trim();
+
+    if (role === 'customer' && !customerName) {
+        alert('Nama customer harus diisi');
+        return;
+    }
+
+    $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+    $.post('/portal/purchase-orders-in/' + poId + '/signoffs/' + signoffId + '/sign', {
+        _token: '{{ csrf_token() }}',
+        action: 'approve',
+        note: $('#sign_note').val(),
+        customer_name: customerName
+    }).done(function(res) {
+        if (res.success) { $('#signModal').modal('hide'); location.reload(); }
+        else { alert(res.message); $('#btnSignApprove').prop('disabled', false).html('<i class="fa fa-check"></i> Setuju & Tanda Tangan'); }
+    });
+});
+
+$('#btnSignReject').on('click', function() {
+    const note = $('#sign_note').val().trim();
+    if (!note) { alert('Catatan penolakan harus diisi'); return; }
+    if (!confirm('Yakin ingin menolak?')) return;
+
+    const signoffId = $('#sign_signoff_id').val();
+    const poId      = $('#sign_po_id').val();
+
+    $.post('/portal/purchase-orders-in/' + poId + '/signoffs/' + signoffId + '/sign', {
+        _token: '{{ csrf_token() }}',
+        action: 'reject',
+        note: note
+    }).done(function(res) {
+        if (res.success) { $('#signModal').modal('hide'); location.reload(); }
+        else alert(res.message);
+    });
+});
+
+$('#btnGenerateCustomerLink').on('click', function() {
+    const poId = $(this).data('po-id');
+    $.get('/portal/purchase-orders-in/' + poId + '/generate-customer-link')
+        .done(function(res) {
+            if (res.success) {
+                $('#customerLinkInput').val(res.link);
+                $('#customerLinkContainer').show();
+            }
+        });
+});
+
+$('#btnCopyLink').on('click', function() {
+    const input = document.getElementById('customerLinkInput');
+    input.select();
+    document.execCommand('copy');
+    $(this).html('<i class="fa fa-check"></i>');
+    setTimeout(() => $(this).html('<i class="fa fa-copy"></i>'), 2000);
+});
 </script>
 @endpush

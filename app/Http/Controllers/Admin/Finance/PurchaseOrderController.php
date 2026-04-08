@@ -296,22 +296,22 @@ class PurchaseOrderController extends Controller
             $q->where('code', 'CURRENCY');
         })->where('code', 'IDR')->first();
 
-        $brandsQuery = Brand::with('customer');
-        if ($activeCompanyId === 'all') {
-            if (!$isExcludedRole) {
-                $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
-                if (!empty($userCompanies)) {
-                    $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($userCompanies) {
-                        $q->whereIn('company_id', $userCompanies);
-                    });
-                }
-            }
-        } elseif ($activeCompanyId) {
-            $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($activeCompanyId) {
-                $q->where('company_id', $activeCompanyId);
-            });
-        }
-        $brands = $brandsQuery->get();
+        // $brandsQuery = Brand::with('customer');
+        // if ($activeCompanyId === 'all') {
+        //     if (!$isExcludedRole) {
+        //         $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+        //         if (!empty($userCompanies)) {
+        //             $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($userCompanies) {
+        //                 $q->whereIn('company_id', $userCompanies);
+        //             });
+        //         }
+        //     }
+        // } elseif ($activeCompanyId) {
+        //     $brandsQuery->whereHas('customer.salesPic.employee', function ($q) use ($activeCompanyId) {
+        //         $q->where('company_id', $activeCompanyId);
+        //     });
+        // }
+        $brands =  Brand::with('customer')->get();
         
         $suppliers = Supplier::all();
 
@@ -496,6 +496,7 @@ class PurchaseOrderController extends Controller
             'statusOrder', 
             'currency',
             'creator',
+            'signoffs.signedBy',
             'requests.requester',
             'requests.typeAttribute',
             'requests.statusAttribute',
@@ -506,6 +507,20 @@ class PurchaseOrderController extends Controller
         $purchaseOrder->load(['category' => function($query) {
             $query->select('id', 'name', 'code');
         }]);
+
+        // Auto-create signoff records jika belum ada
+        $userDivision = auth()->user()->division_name ?? 'Finance';
+        \App\Models\PoSignoff::firstOrCreate(
+            ['purchase_order_id' => $id, 'role' => $userDivision],
+            ['sign_status' => 'pending', 'order' => 1]
+        );
+        \App\Models\PoSignoff::firstOrCreate(
+            ['purchase_order_id' => $id, 'role' => 'customer'],
+            ['sign_status' => 'pending', 'order' => 2]
+        );
+
+        // Reload signoffs setelah create
+        $purchaseOrder->load('signoffs.signedBy');
 
         if (request()->ajax() || request()->wantsJson()) {
             return response()->json($purchaseOrder);
