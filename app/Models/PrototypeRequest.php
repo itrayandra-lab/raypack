@@ -14,6 +14,7 @@ class PrototypeRequest extends Model
     protected $fillable = [
         'no_request',
         'no_formulasi',
+        'nama_produk',
         'netto',
         'satuan_id',
         'quantity',

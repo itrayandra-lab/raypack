@@ -93,7 +93,7 @@ class PrototypeRequestController extends Controller
             'keterangan'   => 'nullable|string',
         ]);
 
-        $data                = $request->only(['no_formulasi', 'netto', 'satuan_id', 'quantity', 'kemasan', 'keterangan']);
+        $data                = $request->only(['no_formulasi', 'nama_produk', 'netto', 'satuan_id', 'quantity', 'kemasan', 'keterangan']);
         $data['no_request']  = PrototypeRequest::generateRequestNumber();
         $data['status']      = 'new';
         $data['created_by']  = Auth::id();
@@ -137,7 +137,7 @@ class PrototypeRequestController extends Controller
             'keterangan'   => 'nullable|string',
         ]);
 
-        $data               = $request->only(['no_formulasi', 'netto', 'satuan_id', 'quantity', 'kemasan', 'keterangan']);
+        $data               = $request->only(['no_formulasi', 'nama_produk', 'netto', 'satuan_id', 'quantity', 'kemasan', 'keterangan']);
         $data['updated_by'] = Auth::id();
 
         $prototypeRequest->update($data);
