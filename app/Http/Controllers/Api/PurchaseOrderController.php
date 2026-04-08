@@ -75,8 +75,7 @@ class PurchaseOrderController extends Controller
             // $perPage = $request->get('per_page', 15);
             $purchaseOrders = $query->orderBy('created_at', 'desc')->get();
 
-            // Format po_date sebagai string tanpa konversi timezone
-            $purchaseOrders->getCollection()->transform(function ($po) {
+            $purchaseOrders->transform(function ($po) {
                 $po->po_date = $po->getRawOriginal('po_date');
                 return $po;
             });
