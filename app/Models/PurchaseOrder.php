@@ -34,7 +34,7 @@ class PurchaseOrder extends Model
     ];
 
     protected $casts = [
-        'po_date' => 'date',
+        'po_date' => 'date:Y-m-d',
         'subtotal' => 'decimal:2',
         'tax' => 'decimal:2',
         'grand_total' => 'decimal:2',

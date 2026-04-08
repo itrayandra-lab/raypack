@@ -76,7 +76,9 @@ class PurchaseOrderController extends Controller
             $purchaseOrders = $query->orderBy('created_at', 'desc')->get();
 
             $purchaseOrders->transform(function ($po) {
-                $po->po_date = $po->getRawOriginal('po_date');
+                $po->po_date = $po->getRawOriginal('po_date') 
+                    ? \Carbon\Carbon::parse($po->getRawOriginal('po_date'))->format('Y-m-d')
+                    : null;
                 return $po;
             });
 
@@ -163,7 +165,9 @@ class PurchaseOrderController extends Controller
             // ---------------------------------
 
             // Format po_date sebagai string tanpa konversi timezone
-            $purchaseOrder->po_date = $purchaseOrder->getRawOriginal('po_date');
+            $purchaseOrder->po_date = $purchaseOrder->getRawOriginal('po_date')
+                ? \Carbon\Carbon::parse($purchaseOrder->getRawOriginal('po_date'))->format('Y-m-d')
+                : null;
 
             return response()->json([
                 'success' => true,
