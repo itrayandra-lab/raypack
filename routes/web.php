@@ -587,6 +587,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
             Route::get('generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
             Route::get('{id}/pdf', [\App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController::class, 'preview'])->name('pdf');
+            Route::get('{id}/pdf2', [\App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
 
             Route::post('{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('confirm');
             Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');

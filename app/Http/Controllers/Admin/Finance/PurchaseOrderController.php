@@ -140,6 +140,7 @@ class PurchaseOrderController extends Controller
 
                     if ($this->type == 'in' && $user->can($viewPerm)) {
                         $actions .= '<li><a href="' . route('purchase-orders-in.pdf', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
+                        $actions .= '<li><a href="' . route('purchase-orders-in.pdf2', $row->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export Supplier</a></li>';
                     }
 
                     if ($canEdit) {
