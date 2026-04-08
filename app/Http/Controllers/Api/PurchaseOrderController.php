@@ -72,8 +72,14 @@ class PurchaseOrderController extends Controller
             }
 
             // Pagination
-            $perPage = $request->get('per_page', 15);
-            $purchaseOrders = $query->orderBy('created_at', 'desc')->paginate($perPage);
+            // $perPage = $request->get('per_page', 15);
+            $purchaseOrders = $query->orderBy('created_at', 'desc')->get();
+
+            // Format po_date sebagai string tanpa konversi timezone
+            $purchaseOrders->getCollection()->transform(function ($po) {
+                $po->po_date = $po->getRawOriginal('po_date');
+                return $po;
+            });
 
             return response()->json([
                 'success' => true,
@@ -156,6 +162,9 @@ class PurchaseOrderController extends Controller
                 return $item;
             });
             // ---------------------------------
+
+            // Format po_date sebagai string tanpa konversi timezone
+            $purchaseOrder->po_date = $purchaseOrder->getRawOriginal('po_date');
 
             return response()->json([
                 'success' => true,

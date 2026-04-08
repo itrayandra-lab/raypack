@@ -522,6 +522,12 @@ $(document).ready(function() {
         rows.sort(function(a, b) {
             var valA = parseFloat($(a).data('conversion')) || 0;
             var valB = parseFloat($(b).data('conversion')) || 0;
+            if (valA === valB) {
+                // Jika konversi sama, selalu alfabetis A→Z (tidak ikut arah sort)
+                var nameA = ($(a).data('inci-name') || '').toString();
+                var nameB = ($(b).data('inci-name') || '').toString();
+                return nameA.localeCompare(nameB);
+            }
             return sortAsc ? valA - valB : valB - valA;
         });
 
