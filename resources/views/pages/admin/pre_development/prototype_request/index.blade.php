@@ -103,6 +103,7 @@
                             <th>#</th>
                             <th>No Request</th>
                             <th>No Formulasi</th>
+                            <th>Nama Produk</th>
                             <th>Netto</th>
                             <th>Satuan</th>
                             <th>Quantity</th>
@@ -192,6 +193,7 @@ $(document).ready(function () {
             { data: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'no_request' },
             { data: 'no_formulasi' },
+            { data: 'nama_produk', defaultContent: '-' },
             { data: 'netto_fmt', searchable: false },
             { data: 'satuan_name' },
             { data: 'quantity_fmt', searchable: false },

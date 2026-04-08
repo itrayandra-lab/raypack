@@ -36,6 +36,10 @@
                         <td>{{ $prototypeRequest->no_formulasi }}</td>
                     </tr>
                     <tr>
+                        <th>Nama Produk</th>
+                        <td>{{ $prototypeRequest->nama_produk ?? '-' }}</td>
+                    </tr>
+                    <tr>
                         <th>Netto</th>
                         <td>{{ number_format($prototypeRequest->netto, 0, ',', '.') }}</td>
                     </tr>
