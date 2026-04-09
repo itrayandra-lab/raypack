@@ -21,7 +21,12 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>PO Number</label>
+                                <label>PO Number
+                                    <small id="po-number-custom-badge" class="text-warning" style="display:none">
+                                        <i class="fa fa-pencil"></i> Custom
+                                        &mdash; <a href="#" id="reset-po-number" style="font-size:11px">Reset ke auto</a>
+                                    </small>
+                                </label>
                                 <input type="text" name="po_number" class="form-control" value="{{ $generatedPoNumber ?? '' }}" placeholder="Auto-generated">
                             </div>
                         </div>
@@ -389,6 +394,22 @@ $(document).ready(function() {
     let currentSequence = "{{ $nextSequence }}";
     let lastDate = $('input[name="po_date"]').val();
     let lastCategory = $('select[name="po_category"]').val();
+    let userCustomizedPoNumber = false; // Track if user manually edited PO number
+
+    // Track manual input on PO number field
+    $('input[name="po_number"]').on('input', function() {
+        userCustomizedPoNumber = true;
+        $('#po-number-custom-badge').show();
+    });
+
+    // Reset to auto-generate
+    $('#reset-po-number').on('click', function(e) {
+        e.preventDefault();
+        userCustomizedPoNumber = false;
+        $('#po-number-custom-badge').hide();
+        $('input[name="po_number"]').val('');
+        composePoNumber();
+    });
 
     $('input[name="po_date"], select[name="po_category"]').on('change', function() {
         checkSequenceUpdate();
@@ -404,6 +425,8 @@ $(document).ready(function() {
     }
 
     function composePoNumber() {
+        if (userCustomizedPoNumber) return; // Don't overwrite user's custom value
+
         let poDate = $('input[name="po_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
         let categoryOption = $('select[name="po_category"] option:selected');
