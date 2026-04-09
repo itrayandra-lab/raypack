@@ -326,7 +326,7 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetXY($lm, $footY);
         \Fpdf::Cell($ttdW, 5, 'Purchasing', 0, 1, 'L');
 
-        if ($financeSignoff && $financeSignoff->verification_code) {
+        if ($financeSignoff && $financeSignoff->sign_status === 'approved' && $financeSignoff->verification_code) {
             $verifyUrl = url('/verify/' . $financeSignoff->verification_code);
             $qrFile    = $this->generateQrTempFile($verifyUrl);
             if ($qrFile) { \Fpdf::Image($qrFile, $lm, $qrY, $qrSize, $qrSize); unlink($qrFile); }
@@ -352,7 +352,7 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetXY($rightTtdX, $footY);
         \Fpdf::Cell($ttdW, 5, 'Mengetahui', 0, 1, 'L');
 
-        if ($customerSignoff && $customerSignoff->verification_code) {
+        if ($customerSignoff && $customerSignoff->sign_status === 'approved' && $customerSignoff->verification_code) {
             $verifyUrl = url('/verify/' . $customerSignoff->verification_code);
             $qrFile    = $this->generateQrTempFile($verifyUrl);
             if ($qrFile) { \Fpdf::Image($qrFile, $rightTtdX, $qrY, $qrSize, $qrSize); unlink($qrFile); }

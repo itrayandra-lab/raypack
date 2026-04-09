@@ -324,7 +324,7 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
         $penamaan = $bpomProduct ? $bpomProduct->brand_name . ' ' . $bpomProduct->product_name : '-';
-        \Fpdf::Cell($colWidth - 48, 5, $penamaan, 0, 1, 'L');
+        \Fpdf::MultiCell($colWidth - 48, 5, $penamaan, 0, 'L');
         
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(45, 5, 'Nama Produk', 0, 0, 'L');
