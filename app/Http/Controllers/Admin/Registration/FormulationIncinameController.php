@@ -467,7 +467,12 @@ class FormulationIncinameController extends Controller
                 ];
             }
         }
-        usort($flatRows, fn($a, $b) => $b['conversion'] <=> $a['conversion']);
+        usort($flatRows, function($a, $b) {
+            if ($b['conversion'] != $a['conversion']) {
+                return $b['conversion'] <=> $a['conversion']; // desc konversi
+            }
+            return strcmp($a['inci_name'], $b['inci_name']); // asc inci_name jika sama
+        });
 
         // Kolom: No(8) BahanBaku(48) Inciname(45) %(14) Fungsi(35) Supplier(30) = 180
         $cW  = [8, 48, 45, 14, 35, 30];

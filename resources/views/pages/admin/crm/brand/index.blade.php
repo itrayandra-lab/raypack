@@ -98,7 +98,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label>{{ __('page.brand_label_customer') }} <span class="text-danger">*</span></label>
-                        <select name="customer_id" class="form-control" required>
+                        <select name="customer_id" class="form-control select2-cust-create" required>
                             <option value="">{{ __('page.brand_placeholder_customer') }}</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
@@ -150,7 +150,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label>Customer <span class="text-danger">*</span></label>
-                        <select name="customer_id" id="edit_customer_id" class="form-control" required>
+                        <select name="customer_id" id="edit_customer_id" class="form-control select2-cust-edit" required>
                             <option value="">Pilih Customer</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
@@ -231,6 +231,7 @@
 @endsection
 
 @push('styles')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
 <style>
     .form-control, .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple {
         border-radius: 8px !important;
@@ -247,8 +248,27 @@
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+
+    $('#createBrandModal').on('shown.bs.modal', function() {
+        $('.select2-cust-create').select2({
+            placeholder: 'Cari Customer...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#createBrandModal')
+        });
+    });
+
+    $('#editBrandModal').on('shown.bs.modal', function() {
+        $('.select2-cust-edit').select2({
+            placeholder: 'Cari Customer...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#editBrandModal')
+        });
+    });
     @can('view brands')
     const table = $('#brands-table').DataTable({
         processing: true,

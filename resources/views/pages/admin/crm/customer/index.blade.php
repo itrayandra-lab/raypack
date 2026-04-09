@@ -137,7 +137,7 @@
                     
                     <div class="form-group">
                         <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
-                        <select class="form-control" id="sales_pic_id" name="sales_pic_id" required>
+                        <select class="form-control select2-sales" id="sales_pic_id" name="sales_pic_id" required>
                             <option value="">{{ __('page.choose_sales') }}</option>
                             @foreach($users as $user)
                                 <option value="{{ $user->id }}">
@@ -227,7 +227,7 @@
                             </div>
                             <div class="form-group">
                                 <label>{{ __('page.sales_pic') }} <span class="text-danger">*</span></label>
-                                <select class="form-control" id="edit_sales_pic_id" name="sales_pic_id" required>
+                                <select class="form-control select2-sales" id="edit_sales_pic_id" name="sales_pic_id" required>
                                     <option value="">{{ __('page.choose_sales') }}</option>
                                     @foreach($users as $user)
                                         <option value="{{ $user->id }}">
@@ -383,6 +383,24 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+
+    $('#editCustomerModal').on('shown.bs.modal', function() {
+        $('#edit_sales_pic_id').select2({
+            placeholder: 'Cari PIC Sales...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#editCustomerModal')
+        });
+    });
+
+    $('#customerModal').on('shown.bs.modal', function() {
+        $('#sales_pic_id').select2({
+            placeholder: 'Cari PIC Sales...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#customerModal')
+        });
+    });
     // Auto format for Customer Code (Uppercase)
     $('#code_cust').on('input', function() {
         this.value = this.value.toUpperCase();

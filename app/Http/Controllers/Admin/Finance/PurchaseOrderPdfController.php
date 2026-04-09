@@ -16,7 +16,7 @@ class PurchaseOrderPdfController extends Controller
             'items.product.formulation',
             'items.formula',
             'items.uom',
-            'customer',
+            'customer.salesPic',
             'supplier',
             'brand',
             'statusOrder',
@@ -31,137 +31,168 @@ class PurchaseOrderPdfController extends Controller
         $customer = $po->customer ?? null;
         $company  = $po->poSource ?? null;
 
-        $fmt = fn($n) => 'Rp. ' . number_format($n, 0, ',', '.');
-
-        $blue  = [0,  84, 166];
-        $lblue = [173, 214, 240];
+        $fmt   = fn($n) => 'Rp. ' . number_format($n, 0, ',', '.');
+        $blue  = [0, 84, 166];
         $white = [255, 255, 255];
         $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
 
         \Fpdf::AddPage('P', 'A4');
         \Fpdf::SetMargins($lm, $lm, $rm);
-        \Fpdf::SetAutoPageBreak(true, 15);
+        \Fpdf::SetAutoPageBreak(true, 20);
         \Fpdf::AliasNbPages();
 
-        \Fpdf::SetDrawColor(0, 0, 0);
-        \Fpdf::SetLineWidth(0.4);
-        \Fpdf::Line($lm, 40, $pw - $rm, 40);
+        // ── HEADER ──────────────────────────────────────────────
+        $halfW  = $printW / 2 - 5;
+        $rightX = $lm + $printW / 2 + 5;
+        $rightW = $printW / 2 - 5;
 
-        // Nama customer/supplier sebagai header utama
-        
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetFont('Arial', 'B', 18);
-        \Fpdf::SetXY($lm, 13);
-        \Fpdf::Cell($printW, 11, 'PURCHASE ORDER', 0, 1, 'C');
-
-        $sectionY = 44;
-
-        $infoBoxX = $lm + $printW / 2;
-        $infoBoxW = $printW / 2;
-        \Fpdf::SetFillColor(...$white);
-        \Fpdf::SetDrawColor(...$white);
-        \Fpdf::SetLineWidth(0);
-        \Fpdf::Rect($infoBoxX, $sectionY, $infoBoxW, 32, 'D');
-
-        \Fpdf::SetTextColor(0, 0, 0);
-        $infoRows = [
-            ['No. PO',     $po->po_number ?? '-'],
-            ['Tgl. PO',    $po->po_date ? Carbon::parse($po->po_date)->format('d M Y') : '-'],
-            ['Kategori',   $po->category?->name ?? '-'],
-            ['Mata Uang',  $po->currency?->name ?? 'IDR'],
-        ];
-        $iy = $sectionY + 1.5;
-        foreach ($infoRows as $r) {
-            \Fpdf::SetFont('Arial', 'B', 7);
-            \Fpdf::SetXY($infoBoxX + 2, $iy);
-            \Fpdf::Cell(28, 5.5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5.5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 7);
-            \Fpdf::Cell($infoBoxW - 35, 5.5, $r[1], 0, 0, 'R');
-            $iy += 6;
+        // Logo (poSource logo) kiri
+        $logoPath = public_path('assets/logo.png');
+        if ($company && $company->logo_path) {
+            $companyLogo = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
+            if (file_exists($companyLogo)) $logoPath = $companyLogo;
         }
+        $logoH = 0;
+        // Logo dihapus
 
+        // Company info below logo — alamat dibatasi $halfW dengan MultiCell
+        $infoY = $lm + $logoH + 2;
+        \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetDrawColor(0, 0, 0);
-        \Fpdf::SetLineWidth(0.2);
-        \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetXY($lm, $sectionY);
-        \Fpdf::Cell(80, 5, 'KONTAK DETAIL', 0, 1, 'L');
-        foreach ([['Telepon', $company->phone ?? '-'], ['Email', $company->email ?? '-']] as $r) {
+        \Fpdf::SetXY($lm, $infoY);
+        \Fpdf::Cell($halfW, 4, $company->nama ?? '', 0, 1, 'L');
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        foreach ([$company->phone ?? '', $company->email ?? ''] as $line) {
+            if ($line === '') continue;
             \Fpdf::SetX($lm);
-            \Fpdf::SetFont('Arial', 'B', 7);
-            \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 7);
-            \Fpdf::Cell(60, 5, $r[1], 0, 1, 'L');
+            \Fpdf::Cell($halfW, 3.5, $line, 0, 1, 'L');
         }
+        $afterCompanyY = \Fpdf::GetY();
 
-        $halfW = $printW / 2 - 3;
-        $kepY  = $sectionY + 32 + 4;
-
-        $toName    = $customer
-            ? ($customer->greeting ? $customer->greeting . ' ' . $customer->nama_customer : $customer->nama_customer)
-            : ($supplier ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name) : '-');
-        $toPhone   = $customer ? ($customer->phone   ?? '-') : ($supplier->phone   ?? '-');
-        $toAddress = $customer ? ($customer->address ?? '-') : ($supplier->address ?? '-');
-
-        $addrLines = ceil(strlen($toAddress) / 38) ?: 1;
-        $boxH = 5 + 5 + ($addrLines * 4) + 4;
-
-        \Fpdf::SetFillColor(...$lblue);
-        \Fpdf::SetDrawColor(...$lblue);
-        \Fpdf::Rect($lm, $kepY, $halfW, $boxH, 'F');
-
-        \Fpdf::SetTextColor(0, 0, 0);
-        $toY = $kepY + 2;
-        foreach ([['Kepada', $toName], ['Telepon', $toPhone]] as $r) {
-            \Fpdf::SetXY($lm + 2, $toY);
-            \Fpdf::SetFont('Arial', 'B', 8);
-            \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::Cell($halfW - 23, 5, $r[1], 0, 0, 'L');
-            $toY += 5;
-        }
-        \Fpdf::SetXY($lm + 2, $toY);
-        \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(18, 5, 'Alamat', 0, 0, 'L');
-        \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-        \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::SetXY($lm + 23, $toY);
-        \Fpdf::MultiCell($halfW - 25, 4, $toAddress, 0, 'L');
-
-        $rightBoxX = $lm + $halfW + 6;
-        $rightBoxW = $printW - $halfW - 6;
-        \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetXY($rightBoxX, $kepY + 2);
-        \Fpdf::Cell($rightBoxW, 5, 'TOTAL NILAI PO', 0, 1, 'C');
-        \Fpdf::SetFont('Arial', 'B', 18);
+        // "PURCHASE ORDER" title right
+        \Fpdf::SetFont('Arial', 'B', 16);
         \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetXY($rightBoxX, $kepY + 8);
-        \Fpdf::Cell($rightBoxW, 10, $fmt($po->grand_total), 0, 1, 'C');
+        \Fpdf::SetXY($rightX, $lm);
+        \Fpdf::Cell($rightW, 9, 'PURCHASE ORDER', 0, 1, 'R');
 
-        \Fpdf::SetY($kepY + $boxH + 4);
+        // Divider line under title
+        \Fpdf::SetDrawColor(...$blue);
+        \Fpdf::SetLineWidth(0.5);
+        \Fpdf::Line($rightX, $lm + 9, $rightX + $rightW, $lm + 9);
+
+        // PO info rows right
+        $poInfoRows = [
+            ['No PO',    $po->po_number ?? '-'],
+            ['Tanggal',  $po->po_date ? Carbon::parse($po->po_date)->format('d/m/Y') : '-'],
+            ['Status',   $po->statusOrder?->name ?? '-'],
+        ];
+        $iy  = $lm + 11;
+        $lbW = 22;
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetDrawColor(0, 0, 0);
+        foreach ($poInfoRows as $r) {
+            \Fpdf::SetFont('Arial', '', 7);
+            \Fpdf::SetXY($rightX, $iy);
+            \Fpdf::Cell($lbW, 4.5, $r[0], 0, 0, 'L');
+            \Fpdf::Cell(4,   4.5, ':', 0, 0, 'C');
+            \Fpdf::SetFont('Arial', 'B', 7);
+            \Fpdf::Cell($rightW - $lbW - 4, 4.5, $r[1], 0, 1, 'L');
+            $iy += 4.5;
+        }
 
-        $cW    = [$printW - 85, 18, 18, 25, 24];
-        $heads = ['Produk / Deskripsi', 'Netto', 'Qty', 'Harga', 'Sub Total'];
+        // ── SECTION 2: Customer (left) + Supplier (right) ───────
+        $secY = max($afterCompanyY, $iy) + 4;
+        \Fpdf::SetDrawColor(200, 200, 200);
+        \Fpdf::SetLineWidth(0.2);
 
+        // Left: Customer info
+        $colW = $printW / 2 - 3;
+        \Fpdf::SetXY($lm, $secY);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::SetTextColor(0, 0, 0);
+        $custDisplayName = $customer
+            ? ($customer->greeting ? $customer->greeting . ' ' . $customer->nama_customer : $customer->nama_customer)
+            : '-';
+        \Fpdf::Cell($colW, 5, $custDisplayName, 0, 1, 'L');
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        foreach ([
+            $customer->phone   ?? '',
+            $customer->email   ?? '',
+        ] as $line) {
+            if ($line === '') continue;
+            \Fpdf::SetX($lm);
+            \Fpdf::Cell($colW, 3.5, $line, 0, 1, 'L');
+        }
+        if (!empty($customer->address ?? '')) {
+            \Fpdf::SetX($lm);
+            \Fpdf::MultiCell($colW, 3.5, $customer->address, 0, 'L');
+        }
+        $leftColEndY = \Fpdf::GetY();
+
+        // Right: Supplier info
+        $supX = $lm + $colW + 6;
+        $supW = $printW - $colW - 6;
+        \Fpdf::SetXY($supX, $secY);
+        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::SetTextColor(0, 0, 0);
+        $supName = $supplier
+            ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name)
+            : '-';
+        \Fpdf::Cell($supW, 5, $supName, 0, 1, 'L');
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        $picName = $customer?->salesPic?->name ?? null;
+        if ($picName) {
+            \Fpdf::SetX($supX);
+            \Fpdf::Cell($supW, 3.5, 'Attn: ' . $picName, 0, 1, 'L');
+        }
+        if (!empty($supplier->address ?? '')) {
+            \Fpdf::SetX($supX);
+            \Fpdf::MultiCell($supW, 3.5, $supplier->address, 0, 'L');
+        }
+        if (!empty($supplier->phone ?? '')) {
+            \Fpdf::SetX($supX);
+            \Fpdf::Cell($supW, 3.5, $supplier->phone, 0, 1, 'L');
+        }
+        $rightColEndY = \Fpdf::GetY();
+
+        // ── TABLE ────────────────────────────────────────────────
+        $tableY = max($leftColEndY, $rightColEndY) + 5;
+        \Fpdf::SetY($tableY);
+
+        $cNo    = 8;
+        $cNetto = 22;
+        $cHarga = 28;
+        $cSub   = 30;
+        $cNoNA  = 28;
+        $cDesc  = $printW - $cNo - $cNetto - $cHarga - $cSub - $cNoNA;
+
+        // Table header
         \Fpdf::SetFillColor(...$blue);
         \Fpdf::SetTextColor(...$white);
-        \Fpdf::SetFont('Arial', 'B', 8);
-        foreach ($heads as $i => $h) {
-            \Fpdf::Cell($cW[$i], 6, $h, 0, 0, $i === 0 ? 'L' : 'C', true);
+        \Fpdf::SetFont('Arial', 'B', 7);
+        \Fpdf::SetDrawColor(0, 0, 0);
+        \Fpdf::SetLineWidth(0.2);
+        $headers = [
+            [$cNo,   'No',          'C'],
+            [$cDesc, 'Nama Produk', 'L'],
+            [$cNoNA, 'No NA',       'C'],
+            [$cNetto,'Netto',       'C'],
+            [$cHarga,'Harga',       'R'],
+            [$cSub,  'Sub Total',   'R'],
+        ];
+        foreach ($headers as $h) {
+            \Fpdf::Cell($h[0], 6, $h[1], 1, 0, $h[2], true);
         }
         \Fpdf::Ln();
 
+        // Table rows
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetFont('Arial', '', 8);
-        $itemsSubtotal = 0;
-        $fill = false;
+        \Fpdf::SetFont('Arial', '', 7);
+        $rowNum = 1;
         foreach ($po->items as $item) {
+            // Product name
             $prodName = null;
             if ($item->product) {
                 $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
@@ -171,164 +202,208 @@ class PurchaseOrderPdfController extends Controller
                     $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }
             }
-            $desc  = $prodName ?? $item->description ?? '-';
-            $netto    = $item->netto > 0 ? number_format($item->netto, 0, ',', '.') . ' ' . ($item->uom?->symbol ?? '') : '-';
-            $qty      = number_format($item->qty, 0, ',', '.');
-            $price    = $fmt($item->price_per_qty);
+            $desc = $prodName ?? $item->description ?? '-';
+
+            // No NA from Product via formulation_id
+            $noNA = '';
+            if ($item->formula_id) {
+                $noNA = \App\Models\Product::where('formulation_id', $item->formula_id)->value('no_bpom') ?? '';
+            }
+
+            // Netto: no trailing zeros + uom symbol
+            $nettoVal = floatval($item->netto);
+            $netto    = ($nettoVal > 0)
+                ? rtrim(rtrim(number_format($nettoVal, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '')
+                : '-';
+
+            $satuan   = $item->uom?->symbol ?? '-';
+            $harga    = $fmt($item->price_per_qty);
             $subtotal = $item->qty * $item->price_per_qty;
-            $itemsSubtotal += $subtotal;
+            $subFmt   = $fmt($subtotal);
 
-            \Fpdf::SetFillColor(240, 248, 255);
-            $x = \Fpdf::GetX(); $y = \Fpdf::GetY();
-            \Fpdf::MultiCell($cW[0], 5, $desc, 0, 'L', $fill);
-            $rowH = \Fpdf::GetY() - $y;
-            \Fpdf::SetXY($x + $cW[0], $y);
-            \Fpdf::Cell($cW[1], $rowH, $netto,          0, 0, 'C', $fill);
-            \Fpdf::Cell($cW[2], $rowH, $qty,             0, 0, 'R', $fill);
-            \Fpdf::Cell($cW[3], $rowH, $price,           0, 0, 'R', $fill);
-            \Fpdf::Cell($cW[4], $rowH, $fmt($subtotal),  0, 1, 'R', $fill);
-            $fill = !$fill;
+            // Alternating row background
+            $fill = ($rowNum % 2 === 0);
+            if ($fill) {
+                \Fpdf::SetFillColor(235, 243, 255);
+            } else {
+                \Fpdf::SetFillColor(255, 255, 255);
+            }
+
+            $x = \Fpdf::GetX();
+            $y = \Fpdf::GetY();
+
+            // Measure MultiCell height for desc
+            \Fpdf::SetXY($x + $cNo, $y);
+            ob_start();
+            \Fpdf::MultiCell($cDesc, 4, $desc, 0, 'L', $fill);
+            ob_end_clean();
+            $rowH = max(6, \Fpdf::GetY() - $y);
+
+            // Draw background rect for whole row
+            \Fpdf::SetXY($x, $y);
+            \Fpdf::Rect($x, $y, $printW, $rowH, 'F');
+
+            // No
+            \Fpdf::SetXY($x, $y);
+            \Fpdf::Cell($cNo, $rowH, $rowNum, 1, 0, 'C');
+
+            // Desc (MultiCell with border)
+            \Fpdf::SetXY($x + $cNo, $y);
+            \Fpdf::MultiCell($cDesc, 4, $desc, 0, 'L');
+            \Fpdf::Rect($x + $cNo, $y, $cDesc, $rowH);
+
+            // Remaining cells
+            \Fpdf::SetXY($x + $cNo + $cDesc, $y);
+            \Fpdf::Cell($cNoNA, $rowH, $noNA,   1, 0, 'C');
+            \Fpdf::Cell($cNetto,$rowH, $netto,  1, 0, 'C');
+            \Fpdf::Cell($cHarga,$rowH, $harga,  1, 0, 'R');
+            \Fpdf::Cell($cSub,  $rowH, $subFmt, 1, 1, 'R');
+
+            \Fpdf::SetXY($x, $y + $rowH);
+            $rowNum++;
         }
 
-        \Fpdf::SetLineWidth(0.3);
-        \Fpdf::SetDrawColor(...$blue);
-        \Fpdf::Line($lm, \Fpdf::GetY(), $pw - $rm, \Fpdf::GetY());
+        // ── SUMMARY (bottom right) ───────────────────────────────
         \Fpdf::Ln(3);
+        $sumY  = \Fpdf::GetY();
+        $sumW  = 80;
+        $sumX  = $lm + $printW - $sumW;
+        $lbSW  = 35;
+        $valSW = $sumW - $lbSW;
 
-        $pmW  = $halfW;
-        $sumX = $lm + $pmW + 6;
-        $sumW = $printW - $pmW - 6;
-        $secY = \Fpdf::GetY();
+        $taxAmt = $po->tax_status ? ($po->tax ?? ($po->subtotal * 0.11)) : 0;
 
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetFont('Arial', 'B', 9);
-        \Fpdf::SetXY($lm, $secY);
-        \Fpdf::Cell($pmW, 5, 'INFORMASI SUPPLIER', 0, 1, 'L');
-        \Fpdf::SetTextColor(0, 0, 0);
-        foreach ([
-            ['Nama',    $supplier?->supplier_name ?? '-'],
-            ['Telepon', $supplier?->phone         ?? '-'],
-        ] as $r) {
-            \Fpdf::SetX($lm);
-            \Fpdf::SetFont('Arial', 'B', 8);
-            \Fpdf::Cell(28, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::Cell($pmW - 31, 5, $r[1], 0, 1, 'L');
-        }
-        \Fpdf::SetX($lm);
-        \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(28, 5, 'Alamat', 0, 0, 'L');
-        \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-        \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::SetX($lm + 31);
-        \Fpdf::MultiCell($pmW - 31, 5, $supplier?->address ?? '-', 0, 'L');
-
-        $taxAmt  = $po->tax_status ? $po->tax : 0;
-        $sumRows = [
-            ['Subtotal', $fmt($po->subtotal), false],
+        $summaryRows = [
+            ['Total',      $fmt($po->subtotal),    false],
+            ['Disc',       '-',                    false],
         ];
         if ($po->tax_status) {
-            $sumRows[] = ['PPN (11%)', $fmt($taxAmt), false];
+            $summaryRows[] = ['PPN (11%)', $fmt($taxAmt), false];
         }
-        $sumRows[] = ['GRAND TOTAL', $fmt($po->grand_total), true];
+        $summaryRows[] = ['Grand Total', $fmt($po->grand_total), true];
 
-        $sy = $secY;
-        foreach ($sumRows as $sr) {
-            \Fpdf::SetXY($sumX, $sy);
+        \Fpdf::SetDrawColor(0, 0, 0);
+        \Fpdf::SetLineWidth(0.2);
+        foreach ($summaryRows as $sr) {
+            \Fpdf::SetXY($sumX, $sumY);
             if ($sr[2]) {
                 \Fpdf::SetFillColor(...$blue);
                 \Fpdf::SetTextColor(...$white);
                 \Fpdf::SetFont('Arial', 'B', 8);
-                \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L', true);
-                \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R', true);
+                \Fpdf::Cell($lbSW,  6, $sr[0], 1, 0, 'L', true);
+                \Fpdf::Cell($valSW, 6, $sr[1], 1, 1, 'R', true);
             } else {
+                \Fpdf::SetFillColor(245, 245, 245);
                 \Fpdf::SetTextColor(0, 0, 0);
                 \Fpdf::SetFont('Arial', '', 8);
-                \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L');
-                \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R');
+                \Fpdf::Cell($lbSW,  5, $sr[0], 1, 0, 'L', true);
+                \Fpdf::Cell($valSW, 5, $sr[1], 1, 1, 'R', true);
             }
-            $sy += 5;
+            $sumY = \Fpdf::GetY();
         }
 
-        $leftColY  = \Fpdf::GetY();
-        $footY     = max($leftColY, $sy) + 35;
+        // Terbilang
+        \Fpdf::SetXY($lm, $sumY + 2);
+        \Fpdf::SetFont('Arial', 'I', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        \Fpdf::Cell($printW, 5, 'Terbilang: ' . ucfirst($this->terbilang((int) round($po->grand_total))) . ' Rupiah', 0, 1, 'L');
 
-        $custName     = $customer
-            ? strtoupper($customer->nama_customer ?? 'Customer')
-            : strtoupper($supplier->supplier_name ?? 'Supplier');
+        // ── FOOTER: Two signature columns ───────────────────────
+        $footY  = \Fpdf::GetY() + 10;
+        $qrSize = 20;
+        $ttdW   = 80;
 
-        $user         = auth()->user();
-        $userDivision = $user?->division_name ?? 'Finance';
-
-        // Ambil signoff data
         $financeSignoff  = $po->signoffs->where('sign_status', 'approved')->whereNotIn('role', ['customer'])->first();
         $customerSignoff = $po->signoffs->where('role', 'customer')->where('sign_status', 'approved')->first();
 
-        $qrSize = 28; // mm
+        $creatorName = $this->shortenName($po->creator->name ?? auth()->user()->name ?? '');
+        $custSigName = $this->shortenName($customer->nama_customer ?? 'Customer');
+        $rightTtdX   = $pw - $rm - $ttdW;
+        $qrY         = $footY + 6;
 
-        // ── Tanda tangan kiri (Finance/Divisi) ──
-        \Fpdf::SetLineWidth(0.5);
-        \Fpdf::SetDrawColor(...$blue);
+        // ── Kiri: Purchasing ──
+        \Fpdf::SetFont('Arial', '', 8); \Fpdf::SetTextColor(80, 80, 80);
+        \Fpdf::SetXY($lm, $footY);
+        \Fpdf::Cell($ttdW, 5, 'Purchasing', 0, 1, 'L');
 
         if ($financeSignoff && $financeSignoff->verification_code) {
             $verifyUrl = url('/verify/' . $financeSignoff->verification_code);
             $qrFile    = $this->generateQrTempFile($verifyUrl);
-            if ($qrFile) {
-                \Fpdf::Image($qrFile, $lm + ($qrSize / 2) - 2, $footY - 2, $qrSize, $qrSize);
-                unlink($qrFile);
-            }
-            \Fpdf::Line($lm, $footY + $qrSize + 2, $lm + 50, $footY + $qrSize + 2);
-            \Fpdf::SetFont('Arial', 'B', 9);
-            \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($lm, $footY + $qrSize + 4);
-            \Fpdf::Cell(50, 5, strtoupper($financeSignoff->signedBy->name ?? $user?->name ?? ''), 0, 1, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::SetX($lm);
-            \Fpdf::Cell(50, 4, $financeSignoff->role, 0, 1, 'C');
-        } else {
-            \Fpdf::Line($lm, $footY + 15, $lm + 50, $footY + 15);
-            \Fpdf::SetFont('Arial', 'B', 9);
-            \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($lm, $footY + 17);
-            \Fpdf::Cell(50, 5, strtoupper($user?->name ?? 'Finance'), 0, 1, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::SetX($lm);
-            \Fpdf::Cell(50, 4, $userDivision, 0, 1, 'C');
+            if ($qrFile) { \Fpdf::Image($qrFile, $lm, $qrY, $qrSize, $qrSize); unlink($qrFile); }
+            $txtX = $lm + $qrSize + 3;
+            \Fpdf::SetFont('Arial', 'I', 6.5); \Fpdf::SetTextColor(80, 80, 80);
+            \Fpdf::SetXY($txtX, $qrY + 3);
+            \Fpdf::Cell(45, 3.5, 'Ditandatangani elektronik:', 0, 1, 'L');
+            \Fpdf::SetFont('Arial', 'B', 7); \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, strtoupper($creatorName), 0, 1, 'L');
+            \Fpdf::SetFont('Arial', '', 6.5); \Fpdf::SetTextColor(80, 80, 80);
+            \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, $financeSignoff->signed_at->format('d-m-Y'), 0, 1, 'L');
+            \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, $financeSignoff->signed_at->setTimezone('Asia/Jakarta')->format('H:i:s') . ' WIB', 0, 1, 'L');
         }
+        $lineYL = $qrY + $qrSize + 3;
+        \Fpdf::SetDrawColor(0, 0, 0); \Fpdf::SetLineWidth(0.4);
+        \Fpdf::Line($lm, $lineYL, $lm + $ttdW, $lineYL);
+        \Fpdf::SetFont('Arial', 'B', 8); \Fpdf::SetTextColor(0, 0, 0);
+        \Fpdf::SetXY($lm, $lineYL + 2);
+        \Fpdf::Cell($ttdW, 5, strtoupper($creatorName), 0, 1, 'C');
 
-        // ── Tanda tangan kanan (Customer) ──
-        $signRightX = $pw - $rm - 50;
+        // ── Kanan: Mengetahui ──
+        \Fpdf::SetFont('Arial', '', 8); \Fpdf::SetTextColor(80, 80, 80);
+        \Fpdf::SetXY($rightTtdX, $footY);
+        \Fpdf::Cell($ttdW, 5, 'Mengetahui', 0, 1, 'L');
 
         if ($customerSignoff && $customerSignoff->verification_code) {
             $verifyUrl = url('/verify/' . $customerSignoff->verification_code);
             $qrFile    = $this->generateQrTempFile($verifyUrl);
-            if ($qrFile) {
-                \Fpdf::Image($qrFile, $signRightX + ($qrSize / 2) - 2, $footY - 2, $qrSize, $qrSize);
-                unlink($qrFile);
-            }
-            \Fpdf::Line($signRightX, $footY + $qrSize + 2, $signRightX + 50, $footY + $qrSize + 2);
-            \Fpdf::SetFont('Arial', 'B', 9);
-            \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($signRightX, $footY + $qrSize + 4);
-            \Fpdf::Cell(50, 5, strtoupper($customerSignoff->signed_name ?? $custName), 0, 1, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::SetX($signRightX);
-            \Fpdf::Cell(50, 4, 'Customer', 0, 1, 'C');
-        } else {
-            \Fpdf::Line($signRightX, $footY + 15, $signRightX + 50, $footY + 15);
-            \Fpdf::SetFont('Arial', 'B', 9);
-            \Fpdf::SetTextColor(0, 0, 0);
-            \Fpdf::SetXY($signRightX, $footY + 17);
-            \Fpdf::Cell(50, 5, $custName, 0, 1, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::SetX($signRightX);
-            \Fpdf::Cell(50, 4, 'Customer', 0, 1, 'C');
+            if ($qrFile) { \Fpdf::Image($qrFile, $rightTtdX, $qrY, $qrSize, $qrSize); unlink($qrFile); }
+            $txtX2 = $rightTtdX + $qrSize + 3;
+            \Fpdf::SetFont('Arial', 'I', 6.5); \Fpdf::SetTextColor(80, 80, 80);
+            \Fpdf::SetXY($txtX2, $qrY + 3);
+            \Fpdf::Cell(45, 3.5, 'Ditandatangani elektronik:', 0, 1, 'L');
+            \Fpdf::SetFont('Arial', 'B', 7); \Fpdf::SetTextColor(...$blue);
+            \Fpdf::SetX($txtX2); \Fpdf::Cell(45, 3.5, strtoupper($custSigName), 0, 1, 'L');
+            \Fpdf::SetFont('Arial', '', 6.5); \Fpdf::SetTextColor(80, 80, 80);
+            \Fpdf::SetX($txtX2); \Fpdf::Cell(45, 3.5, $customerSignoff->signed_at->format('d-m-Y'), 0, 1, 'L');
+            \Fpdf::SetX($txtX2); \Fpdf::Cell(45, 3.5, $customerSignoff->signed_at->setTimezone('Asia/Jakarta')->format('H:i:s') . ' WIB', 0, 1, 'L');
         }
+        $lineYR = $qrY + $qrSize + 3;
+        \Fpdf::SetDrawColor(0, 0, 0); \Fpdf::SetLineWidth(0.4);
+        \Fpdf::Line($rightTtdX, $lineYR, $rightTtdX + $ttdW, $lineYR);
+        \Fpdf::SetFont('Arial', 'B', 8); \Fpdf::SetTextColor(0, 0, 0);
+        \Fpdf::SetXY($rightTtdX, $lineYR + 2);
+        \Fpdf::Cell($ttdW, 5, strtoupper($custSigName), 0, 1, 'C');
 
         $filename = 'PO_' . str_replace(['/', '\\', ' '], '_', $po->po_number ?? $id) . '.pdf';
         \Fpdf::Output('I', $filename);
         exit;
+    }
+
+    private function terbilang(int $n): string
+    {
+        if ($n < 0) return 'minus ' . $this->terbilang(-$n);
+        $words = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan',
+                  'sepuluh', 'sebelas', 'dua belas', 'tiga belas', 'empat belas', 'lima belas',
+                  'enam belas', 'tujuh belas', 'delapan belas', 'sembilan belas'];
+        if ($n === 0)  return 'nol';
+        if ($n < 20)   return $words[$n];
+        if ($n < 100)  return $words[(int)($n / 10)] . ' puluh' . ($n % 10 ? ' ' . $words[$n % 10] : '');
+        if ($n < 200)  return 'seratus' . ($n % 100 ? ' ' . $this->terbilang($n % 100) : '');
+        if ($n < 1000) return $words[(int)($n / 100)] . ' ratus' . ($n % 100 ? ' ' . $this->terbilang($n % 100) : '');
+        if ($n < 2000) return 'seribu' . ($n % 1000 ? ' ' . $this->terbilang($n % 1000) : '');
+        if ($n < 1000000)    return $this->terbilang((int)($n / 1000)) . ' ribu' . ($n % 1000 ? ' ' . $this->terbilang($n % 1000) : '');
+        if ($n < 1000000000) return $this->terbilang((int)($n / 1000000)) . ' juta' . ($n % 1000000 ? ' ' . $this->terbilang($n % 1000000) : '');
+        return $this->terbilang((int)($n / 1000000000)) . ' miliar' . ($n % 1000000000 ? ' ' . $this->terbilang($n % 1000000000) : '');
+    }
+
+    private function shortenName(string $name): string
+    {
+        $parts = explode(' ', trim($name));
+        if (count($parts) <= 2) return $name;
+        $short = $parts[0] . ' ' . $parts[1];
+        for ($i = 2; $i < count($parts); $i++) {
+            $short .= ' ' . strtoupper(substr($parts[$i], 0, 1)) . '.';
+        }
+        return $short;
     }
 
     private function generateQrTempFile(string $url): ?string
@@ -368,7 +443,6 @@ class PurchaseOrderPdfController extends Controller
         }
     }
 
-
     public function preview_2($id)
     {
         $po = PurchaseOrder::with([
@@ -384,6 +458,7 @@ class PurchaseOrderPdfController extends Controller
             'category',
             'creator',
             'poSource',
+            'signoffs.signedBy',
         ])->findOrFail($id);
 
         $supplier = $po->supplier ?? null;
@@ -393,253 +468,279 @@ class PurchaseOrderPdfController extends Controller
         $logoPath = public_path('assets/logo.png');
         if ($company && $company->logo_path) {
             $companyLogo = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
-            if (file_exists($companyLogo)) {
-                $logoPath = $companyLogo;
-            }
+            if (file_exists($companyLogo)) $logoPath = $companyLogo;
         }
 
-        $blue  = [0,  84, 166];
-        $lblue = [173, 214, 240];
-        $white = [255, 255, 255];
+        $blue   = [0, 84, 166];
+        $dgray  = [80, 80, 80];
+        $lgray  = [220, 220, 220];
+        $white  = [255, 255, 255];
         $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
 
         \Fpdf::AddPage('P', 'A4');
         \Fpdf::SetMargins($lm, $lm, $rm);
-        \Fpdf::SetAutoPageBreak(true, 15);
+        \Fpdf::SetAutoPageBreak(true, 20);
         \Fpdf::AliasNbPages();
 
-        \Fpdf::SetDrawColor(0, 0, 0);
-        \Fpdf::SetLineWidth(0.4);
-        \Fpdf::Line($lm, 40, $pw - $rm, 40);
+        $halfW  = $printW / 2 - 5;
+        $rightX = $lm + $printW / 2 + 5;
+        $rightW = $printW / 2 - 5;
 
-        if (file_exists($logoPath)) {
-            \Fpdf::Image($logoPath, $lm + 2, 12, 30);
-        }
+        $logoW = 55; $logoH = 16;
+        if (file_exists($logoPath)) \Fpdf::Image($logoPath, $lm, $lm, $logoW, $logoH);
 
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetFont('Arial', 'B', 22);
-        \Fpdf::SetXY($lm + 55, 13);
-        \Fpdf::Cell($printW - 55, 11, 'PURCHASE ORDER', 0, 1, 'R');
-        \Fpdf::SetFont('Arial', 'B', 11);
-        \Fpdf::SetXY($lm + 55, 24);
-
-        $sectionY = 44;
-
-        $infoBoxX = $lm + $printW / 2;
-        $infoBoxW = $printW / 2;
-        \Fpdf::SetFillColor(...$white);
-        \Fpdf::SetDrawColor(...$white);
-        \Fpdf::SetLineWidth(0);
-        \Fpdf::Rect($infoBoxX, $sectionY, $infoBoxW, 32, 'D');
-
+        \Fpdf::SetFont('Arial', 'B', 14);
         \Fpdf::SetTextColor(0, 0, 0);
+        \Fpdf::SetXY($rightX, $lm);
+        \Fpdf::Cell($rightW, 8, 'PURCHASE ORDER', 0, 1, 'C');
+
+        \Fpdf::SetDrawColor(0, 0, 0);
+        \Fpdf::SetLineWidth(0.5);
+        \Fpdf::Line($rightX, $lm + 8, $rightX + $rightW, $lm + 8);
+
         $infoRows = [
-            ['No. PO',     $po->po_number ?? '-'],
-            ['Tgl. PO',    $po->po_date ? Carbon::parse($po->po_date)->format('d M Y') : '-'],
-            ['Status',     $po->statusOrder?->name ?? '-'],
-            ['Kategori',   $po->category?->name ?? '-'],
-            ['Mata Uang',  $po->currency?->name ?? 'IDR'],
+            ['No PO',      $po->po_number ?? '-'],
+            ['Tanggal PO', $po->po_date ? Carbon::parse($po->po_date)->format('d/m/Y') : '-'],
+            ['Dari',       $company ? $company->nama . ($company->code ? ' (' . $company->code . ')' : '') : '-'],
         ];
-        $iy = $sectionY + 1.5;
+        $iy = $lm + 10;
+        $lbW = 28;
         foreach ($infoRows as $r) {
-            \Fpdf::SetFont('Arial', 'B', 7);
-            \Fpdf::SetXY($infoBoxX + 2, $iy);
-            \Fpdf::Cell(28, 5.5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5.5, ':', 0, 0, 'C');
             \Fpdf::SetFont('Arial', '', 7);
-            \Fpdf::Cell($infoBoxW - 35, 5.5, $r[1], 0, 0, 'R');
-            $iy += 6;
+            \Fpdf::SetTextColor(60, 60, 60);
+            \Fpdf::SetXY($rightX, $iy);
+            \Fpdf::Cell($lbW, 5, $r[0], 0, 0, 'L');
+            \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+            \Fpdf::SetFont('Arial', 'B', 7);
+            \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::Cell($rightW - $lbW - 3, 5, $r[1], 0, 1, 'L');
+            $iy += 5;
         }
 
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetDrawColor(0, 0, 0);
-        \Fpdf::SetLineWidth(0.2);
+        $supY = $lm + $logoH + 5;
+        $supplierName = $supplier ? ($supplier->full_name ?? $supplier->supplier_name) : '-';
+        $supplierAddr = $supplier ? ($supplier->address ?? '-') : '-';
+
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        \Fpdf::SetXY($lm, $supY);
+        \Fpdf::Cell(20, 5, 'Nama Supplier', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetXY($lm, $sectionY);
-        \Fpdf::Cell(80, 5, 'CONTACT DETAILS', 0, 1, 'L');
-        foreach ([['Telepon', $company->phone ?? '-'], ['Email', $company->email ?? '-']] as $r) {
-            \Fpdf::SetX($lm);
-            \Fpdf::SetFont('Arial', 'B', 7);
-            \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 7);
-            \Fpdf::Cell(60, 5, $r[1], 0, 1, 'L');
-        }
-
-        $halfW = $printW / 2 - 3;
-        $kepY  = $sectionY + 32 + 4;
-
-        $toName    = $customer
-            ? ($customer->greeting ? $customer->greeting . ' ' . $customer->nama_customer : $customer->nama_customer)
-            : ($supplier ? ($supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name) : '-');
-        $toPhone   = $customer ? ($customer->phone   ?? '-') : ($supplier->phone   ?? '-');
-        $toAddress = $customer ? ($customer->address ?? '-') : ($supplier->address ?? '-');
-
-        $addrLines = ceil(strlen($toAddress) / 38) ?: 1;
-        $boxH = 5 + 5 + ($addrLines * 4) + 4;
-
-        \Fpdf::SetFillColor(...$lblue);
-        \Fpdf::SetDrawColor(...$lblue);
-        \Fpdf::Rect($lm, $kepY, $halfW, $boxH, 'F');
-
         \Fpdf::SetTextColor(0, 0, 0);
-        $toY = $kepY + 2;
-        foreach ([['Kepada', $toName], ['Telepon', $toPhone]] as $r) {
-            \Fpdf::SetXY($lm + 2, $toY);
-            \Fpdf::SetFont('Arial', 'B', 8);
-            \Fpdf::Cell(18, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::Cell($halfW - 23, 5, $r[1], 0, 0, 'L');
-            $toY += 5;
-        }
-        \Fpdf::SetXY($lm + 2, $toY);
-        \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(18, 5, 'Alamat', 0, 0, 'L');
-        \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-        \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::SetXY($lm + 23, $toY);
-        \Fpdf::MultiCell($halfW - 25, 4, $toAddress, 0, 'L');
+        \Fpdf::Cell($halfW - 23, 5, $supplierName, 0, 1, 'L');
 
-        $rightBoxX = $lm + $halfW + 6;
-        $rightBoxW = $printW - $halfW - 6;
-        \Fpdf::SetFont('Arial', 'B', 8);
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(60, 60, 60);
+        \Fpdf::SetXY($lm, $supY + 5);
+        \Fpdf::Cell(20, 5, 'Kirim Ke', 0, 0, 'L');
+        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetFont('Arial', '', 7);
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetXY($rightBoxX, $kepY + 2);
-        \Fpdf::Cell($rightBoxW, 5, 'TOTAL NILAI PO', 0, 1, 'C');
-        \Fpdf::SetFont('Arial', 'B', 18);
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetXY($rightBoxX, $kepY + 8);
-        \Fpdf::Cell($rightBoxW, 10, number_format($po->grand_total, 2, ',', '.'), 0, 1, 'C');
+        \Fpdf::SetXY($lm + 23, $supY + 5);
+        \Fpdf::MultiCell($halfW - 23, 4, $supplierAddr, 0, 'L');
 
-        \Fpdf::SetY($kepY + $boxH + 4);
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetDrawColor(0, 0, 0);
+        $afterHeaderY = \Fpdf::GetY() + 4;
+        \Fpdf::SetDrawColor(180, 180, 180);
+        \Fpdf::SetLineWidth(0.3);
+        \Fpdf::Line($lm, $afterHeaderY - 2, $pw - $rm, $afterHeaderY - 2);
+        \Fpdf::SetY($afterHeaderY);
 
-        $cW    = [$printW - 85, 18, 18, 25, 24];
-        $heads = ['Produk / Deskripsi', 'Netto', 'Qty', 'Harga', 'Sub Total'];
+        $cNo   = 10;
+        $cDesc = $printW - 10 - 20 - 35 - 20 - 25 - 30;
+        $cNetto= 20;
+        $cForm = 35;
+        $cQty  = 20;
+        $cHarga= 25;
+        $cSub  = 30;
 
-        \Fpdf::SetFillColor(...$blue);
+        \Fpdf::SetFillColor(50, 50, 50);
         \Fpdf::SetTextColor(...$white);
-        \Fpdf::SetFont('Arial', 'B', 8);
-        foreach ($heads as $i => $h) {
-            \Fpdf::Cell($cW[$i], 6, $h, 0, 0, $i === 0 ? 'L' : 'C', true);
+        \Fpdf::SetFont('Arial', 'B', 7);
+        \Fpdf::SetDrawColor(180, 180, 180);
+        \Fpdf::SetLineWidth(0.2);
+        foreach ([
+            [$cNo, 'No', 'C'], [$cDesc, 'Deskripsi', 'L'], [$cNetto, 'Netto', 'C'],
+            [$cForm, 'No Formulasi', 'C'], [$cQty, 'Qty', 'C'], [$cHarga, 'Harga', 'C'], [$cSub, 'Sub Total', 'C']
+        ] as $h) {
+            \Fpdf::Cell($h[0], 6, $h[1], 1, 0, $h[2], true);
         }
         \Fpdf::Ln();
 
+        $totalRows = 15;
+        $items = $po->items;
+        \Fpdf::SetFont('Arial', '', 7);
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetFont('Arial', '', 8);
-        $itemsSubtotal = 0;
-        $fill = false;
-        foreach ($po->items as $item) {
-            $prodName = null;
-            if ($item->product) {
-                $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                    ? ($item->product->formulation->product_name ?? $item->product->name)
-                    : $item->product->name;
-                if ($item->product->brand) {
-                    $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
+
+        for ($i = 0; $i < $totalRows; $i++) {
+            $item = $items[$i] ?? null;
+            $fill = ($i % 2 === 0);
+            \Fpdf::SetFillColor(248, 248, 248);
+
+            if ($item) {
+                $prodName = null;
+                if ($item->product) {
+                    $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                        ? ($item->product->formulation->product_name ?? $item->product->name)
+                        : $item->product->name;
+                    if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }
-            }
-            $desc  = $prodName ?? $item->description ?? '-';
-            if ($item->formula) {
-                $desc .= "\n" . $item->formula->formula_no;
-            }
-            $netto    = $item->netto > 0 ? number_format($item->netto, 0, ',', '.') . ' ' . ($item->uom?->symbol ?? '') : '-';
-            $qty      = number_format($item->qty, 0, ',', '.');
-            $price    = number_format($item->price_per_qty, 0, ',', '.');
-            $subtotal = $item->qty * $item->price_per_qty;
-            $itemsSubtotal += $subtotal;
+                $desc = $prodName ?? $item->description ?? '';
 
-            \Fpdf::SetFillColor(240, 248, 255);
-            $x = \Fpdf::GetX(); $y = \Fpdf::GetY();
-            \Fpdf::MultiCell($cW[0], 5, $desc, 0, 'L', $fill);
-            $rowH = \Fpdf::GetY() - $y;
-            \Fpdf::SetXY($x + $cW[0], $y);
-            \Fpdf::Cell($cW[1], $rowH, $netto,                              0, 0, 'C', $fill);
-            \Fpdf::Cell($cW[2], $rowH, $qty,                                0, 0, 'R', $fill);
-            \Fpdf::Cell($cW[3], $rowH, $price,                              0, 0, 'R', $fill);
-            \Fpdf::Cell($cW[4], $rowH, number_format($subtotal, 0, ',', '.'), 0, 1, 'R', $fill);
-            $fill = !$fill;
+                $noBpom = '';
+                if ($item->formula_id) {
+                    $noBpom = \App\Models\Product::where('formulation_id', $item->formula_id)->value('no_bpom') ?? '';
+                }
+                if ($noBpom) $desc .= "\n" . $noBpom;
+
+                $nettoVal = floatval($item->netto);
+                $netto    = ($nettoVal > 0)
+                    ? rtrim(rtrim(number_format($nettoVal, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '')
+                    : '-';
+                $formulaNo = $item->formula ? $item->formula->formula_no : '';
+                $qty       = number_format($item->qty, 0, ',', '.');
+                $harga     = 'Rp. ' . number_format($item->price_per_qty, 0, '.', '.');
+                $sub       = 'Rp. ' . number_format($item->qty * $item->price_per_qty, 0, '.', '.');
+
+                $charsPerLine = max(1, (int)floor($cDesc / 1.8));
+                $lines = max(1, ceil(strlen($desc) / $charsPerLine));
+                $rowH  = max(5, $lines * 4 + 1);
+
+                $x = \Fpdf::GetX();
+                $y = \Fpdf::GetY();
+
+                if ($fill) {
+                    \Fpdf::SetFillColor(248, 248, 248);
+                    \Fpdf::Rect($x, $y, $cNo + $cDesc + $cNetto + $cForm + $cQty + $cHarga + $cSub, $rowH, 'F');
+                }
+
+                \Fpdf::SetXY($x, $y);
+                \Fpdf::Cell($cNo, $rowH, $i + 1, 1, 0, 'C');
+
+                \Fpdf::SetXY($x + $cNo, $y);
+                \Fpdf::MultiCell($cDesc, 4, $desc, 0, 'L');
+                \Fpdf::Rect($x + $cNo, $y, $cDesc, $rowH);
+
+                \Fpdf::SetXY($x + $cNo + $cDesc, $y);
+                \Fpdf::Cell($cNetto, $rowH, $netto,     1, 0, 'C');
+                \Fpdf::Cell($cForm,  $rowH, $formulaNo, 1, 0, 'C');
+                \Fpdf::Cell($cQty,   $rowH, $qty,       1, 0, 'C');
+                \Fpdf::Cell($cHarga, $rowH, $harga,     1, 0, 'R');
+                \Fpdf::Cell($cSub,   $rowH, $sub,       1, 1, 'R');
+
+                \Fpdf::SetXY($x, $y + $rowH);
+            } else {
+                \Fpdf::Cell($cNo,   5, '', 1, 0, 'C', $fill);
+                \Fpdf::Cell($cDesc, 5, '', 1, 0, 'L', $fill);
+                \Fpdf::Cell($cNetto,5, '', 1, 0, 'C', $fill);
+                \Fpdf::Cell($cForm, 5, '', 1, 0, 'C', $fill);
+                \Fpdf::Cell($cQty,  5, '', 1, 0, 'C', $fill);
+                \Fpdf::Cell($cHarga,5, '', 1, 0, 'R', $fill);
+                \Fpdf::Cell($cSub,  5, '', 1, 1, 'R', $fill);
+            }
         }
 
-        \Fpdf::SetLineWidth(0.3);
-        \Fpdf::SetDrawColor(...$blue);
-        \Fpdf::Line($lm, \Fpdf::GetY(), $pw - $rm, \Fpdf::GetY());
-        \Fpdf::Ln(3);
+        $noteY  = \Fpdf::GetY() + 2;
+        $noteW  = $printW * 0.45;
+        $totalX = $lm + $noteW + 5;
+        $totalW = $printW - $noteW - 5;
+        $noteH  = 25;
 
-        $pmW  = $halfW;
-        $sumX = $lm + $pmW + 6;
-        $sumW = $printW - $pmW - 6;
-        $secY = \Fpdf::GetY();
-
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetFont('Arial', 'B', 9);
-        \Fpdf::SetXY($lm, $secY);
-        \Fpdf::Cell($pmW, 5, 'INFORMASI SUPPLIER', 0, 1, 'L');
+        \Fpdf::SetFillColor(200, 210, 200);
+        \Fpdf::SetDrawColor(150, 150, 150);
+        \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::SetTextColor(0, 0, 0);
-        foreach ([
-            ['Nama',    $supplier?->supplier_name ?? '-'],
-            ['Telepon', $supplier?->phone         ?? '-'],
-            ['Alamat',  $supplier?->address       ?? '-'],
-        ] as $r) {
-            \Fpdf::SetX($lm);
-            \Fpdf::SetFont('Arial', 'B', 8);
-            \Fpdf::Cell(28, 5, $r[0], 0, 0, 'L');
-            \Fpdf::Cell(3,  5, ':', 0, 0, 'C');
-            \Fpdf::SetFont('Arial', '', 8);
-            \Fpdf::Cell($pmW - 31, 5, $r[1], 0, 1, 'L');
-        }
+        \Fpdf::SetXY($lm, $noteY);
+        \Fpdf::Cell($noteW, 5, 'Note', 1, 1, 'L', true);
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetXY($lm, $noteY + 5);
+        \Fpdf::SetFillColor(220, 230, 220);
+        \Fpdf::Cell($noteW, $noteH, '', 1, 0, 'L', true);
 
-        $taxAmt  = $po->tax_status ? $po->tax : 0;
+        $taxAmt = $po->tax_status ? $po->tax : 0;
         $sumRows = [
-            ['Subtotal', number_format($po->subtotal, 0, ',', '.'), false],
+            ['Total',        'Rp. ' . number_format($po->subtotal, 0, '.', '.'),    false],
+            ['PPN / VAT 11%','Rp.  ' . number_format($taxAmt, 0, '.', '.'),         false],
+            ['Ongkir',       '',                                                    false],
+            ['GRAND TOTAL',  'Rp. ' . number_format($po->grand_total, 0, '.', '.'), true],
         ];
-        if ($po->tax_status) {
-            $sumRows[] = ['PPN (11%)', number_format($taxAmt, 0, ',', '.'), false];
-        }
-        $sumRows[] = ['GRAND TOTAL', number_format($po->grand_total, 0, ',', '.'), true];
 
-        $sy = $secY;
+        $sy = $noteY;
         foreach ($sumRows as $sr) {
-            \Fpdf::SetXY($sumX, $sy);
+            \Fpdf::SetXY($totalX, $sy);
             if ($sr[2]) {
-                \Fpdf::SetFillColor(...$blue);
+                \Fpdf::SetFillColor(50, 50, 50);
                 \Fpdf::SetTextColor(...$white);
                 \Fpdf::SetFont('Arial', 'B', 8);
-                \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L', true);
-                \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R', true);
+                \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
+                \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
             } else {
+                \Fpdf::SetFillColor(240, 240, 240);
                 \Fpdf::SetTextColor(0, 0, 0);
                 \Fpdf::SetFont('Arial', '', 8);
-                \Fpdf::Cell($sumW / 2, 5, $sr[0], 0, 0, 'L');
-                \Fpdf::Cell($sumW / 2, 5, $sr[1], 0, 0, 'R');
+                \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
+                \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
             }
-            $sy += 5;
+            $sy += 6;
         }
 
-        $leftColY  = \Fpdf::GetY();
-        $footY     = max($leftColY, $sy) + 20;
+        $footY  = max(\Fpdf::GetY(), $noteY + $noteH + 5) + 18;
+        $colTtd = $printW / 3;
+        $qrSize = 18;
 
-        \Fpdf::SetLineWidth(0.5);
-        \Fpdf::SetDrawColor(...$blue);
-        \Fpdf::Line($lm, $footY + 12, $lm + 50, $footY + 12);
-        \Fpdf::SetFont('Arial', 'B', 9);
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetXY($lm, $footY + 14);
-        \Fpdf::Cell(50, 5, strtoupper(auth()->user()->name ?? 'Finance'), 0, 1, 'C');
-        \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::SetX($lm);
-        \Fpdf::Cell(50, 4, 'Finance', 0, 1, 'C');
+        $financeSignoff = $po->signoffs->where('sign_status', 'approved')->whereNotIn('role', ['customer'])->first();
+        $creatorName    = $this->shortenName($po->creator->name ?? auth()->user()->name ?? '');
 
-        \Fpdf::SetFont('Arial', 'B', 10);
-        \Fpdf::SetTextColor(...$blue);
-        \Fpdf::SetXY($sumX, $footY + 8);
-        \Fpdf::Cell($sumW, 6, 'TERIMA KASIH', 0, 1, 'C');
-        \Fpdf::SetFont('Arial', '', 9);
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetX($sumX);
-        \Fpdf::Cell($sumW, 5, 'Raycorp Team.', 0, 1, 'C');
+        $dateStr = 'Bandung, ' . Carbon::now()->locale('id')->isoFormat('DD MMM YYYY');
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(80, 80, 80);
+        \Fpdf::SetXY($lm + $colTtd * 2, $footY - 8);
+        \Fpdf::Cell($colTtd, 4, $dateStr, 0, 1, 'C');
+
+        $ttdStartY = $footY + 6;
+
+        $cols = [
+            ['label' => 'Menyetujui',  'name' => 'Hamdan Busyari',      'qr' => false],
+            ['label' => 'Mengetahui',  'name' => 'Siti Maulina Rahayu', 'qr' => false],
+            ['label' => 'Dibuat Oleh', 'name' => $creatorName,          'qr' => true, 'signoff' => $financeSignoff],
+        ];
+
+        foreach ($cols as $idx => $col) {
+            $colX = $lm + $idx * $colTtd;
+
+            \Fpdf::SetFont('Arial', '', 8);
+            \Fpdf::SetTextColor(80, 80, 80);
+            \Fpdf::SetXY($colX, $ttdStartY - 8);
+            \Fpdf::Cell($colTtd, 5, $col['label'], 0, 1, 'C');
+
+            if ($col['qr'] && isset($col['signoff']) && $col['signoff'] && $col['signoff']->verification_code) {
+                $signoff   = $col['signoff'];
+                $verifyUrl = url('/verify/' . $signoff->verification_code);
+                $qrFile    = $this->generateQrTempFile($verifyUrl);
+                $qrX       = $colX + 8;
+                if ($qrFile) { \Fpdf::Image($qrFile, $qrX, $ttdStartY - 2, $qrSize, $qrSize); unlink($qrFile); }
+
+                $txtX = $qrX + $qrSize + 1;
+                \Fpdf::SetFont('Arial', 'I', 5.5); \Fpdf::SetTextColor(120, 120, 120);
+                \Fpdf::SetXY($txtX, $ttdStartY);
+                \Fpdf::Cell(25, 3, 'Ditandatangani elektronik:', 0, 1, 'L');
+                \Fpdf::SetFont('Arial', 'B', 6); \Fpdf::SetTextColor(0, 0, 0);
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell(25, 3, strtoupper($col['name']), 0, 1, 'L');
+                \Fpdf::SetFont('Arial', '', 5.5); \Fpdf::SetTextColor(120, 120, 120);
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell(25, 3, $signoff->signed_at->format('d-m-Y'), 0, 1, 'L');
+                \Fpdf::SetX($txtX);
+                \Fpdf::Cell(25, 3, $signoff->signed_at->setTimezone('Asia/Jakarta')->format('H:i:s') . ' WIB', 0, 1, 'L');
+            }
+
+            $lineY = $ttdStartY + $qrSize + 4;
+            \Fpdf::SetLineWidth(0.3); \Fpdf::SetDrawColor(0, 0, 0);
+            \Fpdf::Line($colX + 2, $lineY, $colX + $colTtd - 2, $lineY);
+            \Fpdf::SetFont('Arial', 'B', 7); \Fpdf::SetTextColor(0, 0, 0);
+            \Fpdf::SetXY($colX, $lineY + 2);
+            \Fpdf::Cell($colTtd, 4, strtoupper($col['name']), 0, 1, 'C');
+        }
 
         $filename = 'PO_' . str_replace(['/', '\\', ' '], '_', $po->po_number ?? $id) . '.pdf';
         \Fpdf::Output('I', $filename);

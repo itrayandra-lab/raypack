@@ -100,7 +100,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label>{{ __('page.contact_label_customer') }} <span class="text-danger">*</span></label>
-                        <select name="customer_id" class="form-control" required>
+                        <select name="customer_id" class="form-control select2-customer-create" required>
                             <option value="">{{ __('page.contact_placeholder_customer') }}</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
@@ -177,7 +177,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label>{{ __('page.contact_label_customer') }} <span class="text-danger">*</span></label>
-                        <select name="customer_id" id="edit_customer_id" class="form-control" required>
+                        <select name="customer_id" id="edit_customer_id" class="form-control select2-customer-edit" required>
                             <option value="">{{ __('page.contact_placeholder_customer') }}</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $customer->nama_customer }}</option>
@@ -297,6 +297,27 @@ $(document).ready(function() {
     }
     initBrandSelect2('#create_brand_ids', 'Pilih Brand...');
     initBrandSelect2('#edit_brand_ids', 'Pilih Brand...');
+
+    // Init select2 customer saat modal dibuka
+    $('#createContactModal').on('shown.bs.modal', function() {
+        $('.select2-customer-create').select2({
+            placeholder: 'Cari Customer...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#createContactModal')
+        });
+        initBrandSelect2('#create_brand_ids', 'Pilih Brand...');
+    });
+
+    $('#editContactModal').on('shown.bs.modal', function() {
+        $('.select2-customer-edit').select2({
+            placeholder: 'Cari Customer...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#editContactModal')
+        });
+        initBrandSelect2('#edit_brand_ids', 'Pilih Brand...');
+    });
     @can('view customer contacts')
     const table = $('#contacts-table').DataTable({
         processing: true,
