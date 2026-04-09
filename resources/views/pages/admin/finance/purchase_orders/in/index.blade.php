@@ -17,6 +17,94 @@
         </div>
         @endif
         
+        <!-- Advanced Filters -->
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h4 class="panel-title">
+                    <a data-toggle="collapse" href="#advancedFilters" aria-expanded="false" class="collapsed">
+                        <i class="fa fa-filter"></i> Advanced Search
+                        <span class="pull-right"><i class="fa fa-chevron-down"></i></span>
+                    </a>
+                </h4>
+            </div>
+            <div id="advancedFilters" class="panel-collapse collapse">
+                <div class="panel-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label>No PO:</label>
+                            <input type="text" id="filter-po-number" class="form-control" placeholder="Cari No PO...">
+                        </div>
+                        <div class="col-md-3">
+                            <label>Customer:</label>
+                            <select id="filter-customer" class="form-control adv-select2" style="width:100%">
+                                <option value="all">Semua Customer</option>
+                                @foreach($filterCustomers as $c)
+                                    <option value="{{ $c->id }}">{{ trim(($c->greeting ? $c->greeting . ' ' : '') . $c->nama_customer) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label>Brand:</label>
+                            <select id="filter-brand" class="form-control adv-select2" style="width:100%">
+                                <option value="all">Semua Brand</option>
+                                @foreach($filterBrands as $b)
+                                    <option value="{{ $b->id }}">{{ $b->brand_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label>Supplier:</label>
+                            <select id="filter-supplier" class="form-control adv-select2" style="width:100%">
+                                <option value="all">Semua Supplier</option>
+                                @foreach($filterSuppliers as $s)
+                                    <option value="{{ $s->id }}">{{ trim(($s->prefix ? $s->prefix . ' ' : '') . $s->supplier_name) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row" style="margin-top:10px">
+                        <div class="col-md-3">
+                            <label>PO Source (Perusahaan):</label>
+                            <select id="filter-po-source" class="form-control adv-select2" style="width:100%">
+                                <option value="all">Semua Perusahaan</option>
+                                @foreach($filterCompanies as $co)
+                                    <option value="{{ $co->id }}">{{ $co->nama }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label>PO Date Dari:</label>
+                            <input type="date" id="filter-po-date-from" class="form-control">
+                        </div>
+                        <div class="col-md-2">
+                            <label>PO Date Sampai:</label>
+                            <input type="date" id="filter-po-date-to" class="form-control">
+                        </div>
+                        <div class="col-md-2">
+                            <label>Created At Dari:</label>
+                            <input type="date" id="filter-created-from" class="form-control">
+                        </div>
+                        <div class="col-md-2">
+                            <label>Created At Sampai:</label>
+                            <input type="date" id="filter-created-to" class="form-control">
+                        </div>
+                    </div>
+                    <div class="row" style="margin-top:10px">
+                        <div class="col-md-2">
+                            <button type="button" id="apply-adv-filters" class="btn btn-primary btn-block">
+                                <i class="fa fa-search"></i> Terapkan
+                            </button>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="button" id="reset-adv-filters" class="btn btn-default btn-block">
+                                <i class="fa fa-refresh"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Data Purchase Order Internal</h3>
@@ -261,6 +349,12 @@
 .status-link.active .status-label {
     color: #337ab7;
 }
+.collapsed .fa-chevron-down {
+    transform: rotate(-90deg);
+}
+.fa-chevron-down {
+    transition: transform 0.3s ease;
+}
 </style>
 @endpush
 
@@ -273,6 +367,21 @@ $(document).ready(function() {
     let currentFilter = 'all';
     @endif
 
+    // Initialize Select2 for advanced filters
+    $('.adv-select2').select2({ placeholder: 'Pilih...', allowClear: true });
+
+    let advFilters = {
+        po_number_filter: '',
+        customer_filter: 'all',
+        brand_filter: 'all',
+        supplier_filter: 'all',
+        po_source_filter: 'all',
+        po_date_from: '',
+        po_date_to: '',
+        created_at_from: '',
+        created_at_to: '',
+    };
+
     const table = $('#po-table').DataTable({
         processing: true,
         serverSide: true,
@@ -282,6 +391,7 @@ $(document).ready(function() {
                 if(currentFilter !== 'all') {
                     d.filter = currentFilter;
                 }
+                $.extend(d, advFilters);
             }
         },
         columns: [
@@ -295,6 +405,46 @@ $(document).ready(function() {
             @endcan
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
+    });
+
+    // Apply advanced filters
+    $('#apply-adv-filters').on('click', function() {
+        advFilters = {
+            po_number_filter: $('#filter-po-number').val(),
+            customer_filter: $('#filter-customer').val() || 'all',
+            brand_filter: $('#filter-brand').val() || 'all',
+            supplier_filter: $('#filter-supplier').val() || 'all',
+            po_source_filter: $('#filter-po-source').val() || 'all',
+            po_date_from: $('#filter-po-date-from').val(),
+            po_date_to: $('#filter-po-date-to').val(),
+            created_at_from: $('#filter-created-from').val(),
+            created_at_to: $('#filter-created-to').val(),
+        };
+        table.ajax.reload();
+    });
+
+    // Reset advanced filters
+    $('#reset-adv-filters').on('click', function() {
+        $('#filter-po-number').val('');
+        $('.adv-select2').val('all').trigger('change');
+        $('#filter-po-date-from, #filter-po-date-to, #filter-created-from, #filter-created-to').val('');
+        advFilters = {
+            po_number_filter: '',
+            customer_filter: 'all',
+            brand_filter: 'all',
+            supplier_filter: 'all',
+            po_source_filter: 'all',
+            po_date_from: '',
+            po_date_to: '',
+            created_at_from: '',
+            created_at_to: '',
+        };
+        table.ajax.reload();
+    });
+
+    // Toggle chevron icon
+    $('[data-toggle="collapse"]').on('click', function() {
+        $(this).find('.fa-chevron-down').toggleClass('fa-rotate-90');
     });
 
     // Handle card clicks

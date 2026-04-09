@@ -105,9 +105,20 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetDrawColor(200, 200, 200);
         \Fpdf::SetLineWidth(0.2);
 
+        // "Kepada :" di atas secY untuk supplier
+        $supX = $lm + $printW / 2 + 3;
+        $supW = $printW / 2 - 3;
+        \Fpdf::SetFont('Arial', '', 7);
+        \Fpdf::SetTextColor(80, 80, 80);
+        \Fpdf::SetXY($supX, $secY);
+        \Fpdf::Cell($supW, 4, 'Kepada :', 0, 1, 'L');
+
+        // Nama customer dan supplier mulai di $secY + 4 (sejajar)
+        $nameY = $secY + 4;
+
         // Left: Customer info
         $colW = $printW / 2 - 3;
-        \Fpdf::SetXY($lm, $secY);
+        \Fpdf::SetXY($lm, $nameY);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::SetTextColor(0, 0, 0);
         $custDisplayName = $customer
@@ -130,10 +141,8 @@ class PurchaseOrderPdfController extends Controller
         }
         $leftColEndY = \Fpdf::GetY();
 
-        // Right: Supplier info
-        $supX = $lm + $colW + 6;
-        $supW = $printW - $colW - 6;
-        \Fpdf::SetXY($supX, $secY);
+        // Right: Supplier info — supX/supW sudah didefinisikan di atas
+        \Fpdf::SetXY($supX, $nameY);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::SetTextColor(0, 0, 0);
         $supName = $supplier
@@ -327,15 +336,16 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::Cell($ttdW, 5, 'Purchasing', 0, 1, 'L');
 
         if ($financeSignoff && $financeSignoff->sign_status === 'approved' && $financeSignoff->verification_code) {
-            $verifyUrl = url('/verify/' . $financeSignoff->verification_code);
-            $qrFile    = $this->generateQrTempFile($verifyUrl);
+            $verifyUrl    = url('/verify/' . $financeSignoff->verification_code);
+            $signerName   = $this->shortenName($financeSignoff->signedBy->name ?? $creatorName);
+            $qrFile       = $this->generateQrTempFile($verifyUrl);
             if ($qrFile) { \Fpdf::Image($qrFile, $lm, $qrY, $qrSize, $qrSize); unlink($qrFile); }
             $txtX = $lm + $qrSize + 3;
             \Fpdf::SetFont('Arial', 'I', 6.5); \Fpdf::SetTextColor(80, 80, 80);
             \Fpdf::SetXY($txtX, $qrY + 3);
             \Fpdf::Cell(45, 3.5, 'Ditandatangani elektronik:', 0, 1, 'L');
             \Fpdf::SetFont('Arial', 'B', 7); \Fpdf::SetTextColor(...$blue);
-            \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, strtoupper($creatorName), 0, 1, 'L');
+            \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, strtoupper($signerName), 0, 1, 'L');
             \Fpdf::SetFont('Arial', '', 6.5); \Fpdf::SetTextColor(80, 80, 80);
             \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, $financeSignoff->signed_at->format('d-m-Y'), 0, 1, 'L');
             \Fpdf::SetX($txtX); \Fpdf::Cell(45, 3.5, $financeSignoff->signed_at->setTimezone('Asia/Jakarta')->format('H:i:s') . ' WIB', 0, 1, 'L');

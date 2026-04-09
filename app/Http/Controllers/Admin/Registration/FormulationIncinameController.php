@@ -86,7 +86,7 @@ class FormulationIncinameController extends Controller
                         $statusCode = $item->statusNotifAttribute->code;
                         
                         $badgeClass = 'badge-secondary';
-                        switch($statusCode) {
+                        switch($statusCode) {   
                             case 'SUBMITTED_REG':
                                 $badgeClass = 'badge-info';
                                 break;

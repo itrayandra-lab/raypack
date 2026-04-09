@@ -74,6 +74,35 @@ class PurchaseOrderController extends Controller
                 $data->where('po_source', $activeCompanyId);
             }
 
+            // Advanced search filters
+            if ($request->filled('po_number_filter')) {
+                $data->where('t_purchase_orders.po_number', 'like', '%' . $request->po_number_filter . '%');
+            }
+            if ($request->filled('po_date_from')) {
+                $data->whereDate('t_purchase_orders.po_date', '>=', $request->po_date_from);
+            }
+            if ($request->filled('po_date_to')) {
+                $data->whereDate('t_purchase_orders.po_date', '<=', $request->po_date_to);
+            }
+            if ($request->filled('customer_filter') && $request->customer_filter !== 'all') {
+                $data->where('t_purchase_orders.customer_id', $request->customer_filter);
+            }
+            if ($request->filled('po_source_filter') && $request->po_source_filter !== 'all') {
+                $data->where('t_purchase_orders.po_source', $request->po_source_filter);
+            }
+            if ($request->filled('brand_filter') && $request->brand_filter !== 'all') {
+                $data->where('t_purchase_orders.brand_id', $request->brand_filter);
+            }
+            if ($request->filled('supplier_filter') && $request->supplier_filter !== 'all') {
+                $data->where('t_purchase_orders.supplier_id', $request->supplier_filter);
+            }
+            if ($request->filled('created_at_from')) {
+                $data->whereDate('t_purchase_orders.created_at', '>=', $request->created_at_from);
+            }
+            if ($request->filled('created_at_to')) {
+                $data->whereDate('t_purchase_orders.created_at', '<=', $request->created_at_to);
+            }
+
             if ($filter = $request->get('filter')) {
                 switch ($filter) {
                     case 'draft':
@@ -231,6 +260,11 @@ class PurchaseOrderController extends Controller
             $defaultTaxId = $taxes->filter(fn($t) => str_contains(strtoupper($t->name), 'PPN'))->first()?->id;
         }
 
+        $filterCustomers = Customer::orderBy('nama_customer')->get();
+        $filterBrands = Brand::orderBy('brand_name')->get();
+        $filterSuppliers = Supplier::orderBy('supplier_name')->get();
+        $filterCompanies = \App\Models\Company::orderBy('nama')->get();
+
         return view($this->viewPath . '.index', [
             'page' => 'Purchase Order ' . ucfirst($this->type),
             'counts' => $counts,
@@ -238,7 +272,11 @@ class PurchaseOrderController extends Controller
             'routePrefix' => $this->routePrefix,
             'bankAccounts' => $bankAccounts,
             'taxes' => $taxes,
-            'defaultTaxId' => $defaultTaxId
+            'defaultTaxId' => $defaultTaxId,
+            'filterCustomers' => $filterCustomers,
+            'filterBrands' => $filterBrands,
+            'filterSuppliers' => $filterSuppliers,
+            'filterCompanies' => $filterCompanies,
         ]);
     }
 
