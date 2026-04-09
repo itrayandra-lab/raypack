@@ -467,9 +467,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                     Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
                     Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
                     Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
-                    Route::get('bpom-product-nettos', [BpomController::class , 'searchBpomProducts'])->name('bpom.product-nettos');
                 }
-                );
+            );
+                Route::get('bpom-product-nettos', [BpomController::class , 'searchBpomProducts'])->name('bpom.product-nettos');
                 Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
                 Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
                 Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
