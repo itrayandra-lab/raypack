@@ -134,13 +134,15 @@ class ProductController extends Controller
                     ->orderBy('brand_name')
                     ->get();
         } else {
-            $brands = Brand::with('customer')
-                ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
-                    return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
-                        $q->where('company_id', $companyId);
-                    });
-                })
-                ->orderBy('brand_name')
+            // $brands = Brand::with('customer')
+            //     ->when(!$isSuperAdmin && $companyId, function ($query) use ($companyId) {
+            //         return $query->whereHas('customer.salesPic.employee', function ($q) use ($companyId) {
+            //             $q->where('company_id', $companyId);
+            //         });
+            //     })
+            //     ->orderBy('brand_name')
+            //     ->get();
+            $brands = Brand::with('customer')->orderBy('brand_name')
                 ->get();
         }
 
