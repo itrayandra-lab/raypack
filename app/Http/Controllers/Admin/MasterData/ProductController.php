@@ -477,11 +477,11 @@ class ProductController extends Controller
             $query->where('customer_id', $customerId);
         }
 
-        $query->when(!$isSuperAdmin && $companyId, function ($q) use ($companyId) {
-            return $q->whereHas('customer.salesPic.employee', function ($sub) use ($companyId) {
-                $sub->where('company_id', $companyId);
-            });
-        });
+        // $query->when(!$isSuperAdmin && $companyId, function ($q) use ($companyId) {
+        //     return $q->whereHas('customer.salesPic.employee', function ($sub) use ($companyId) {
+        //         $sub->where('company_id', $companyId);
+        //     });
+        // });
 
         if ($search) {
             $query->where('brand_name', 'like', "%{$search}%");
