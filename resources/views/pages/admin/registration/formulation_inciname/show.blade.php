@@ -196,9 +196,15 @@
 
                     <div class="col-md-6">
                         <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME
-                            <button id="btn-sort-conversion" class="btn btn-xs btn-default pull-right" style="margin-top:3px;" title="Urutkan berdasarkan konversi">
-                                <i class="fa fa-sort-amount-desc"></i> Sort Konversi
-                            </button>
+                            <div class="pull-right" style="display:flex;gap:6px;align-items:center;margin-top:3px;">
+                                <select id="select-view-mode" class="form-control input-xs" style="width:160px;font-size:11px;">
+                                    <option value="rnd">Research &amp; Development</option>
+                                    <option value="registrasi">Registrasi</option>
+                                </select>
+                                <button id="btn-sort-conversion" class="btn btn-xs btn-default" title="Urutkan berdasarkan konversi">
+                                    <i class="fa fa-sort-amount-desc"></i> Sort Konversi
+                                </button>
+                            </div>
                         </h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
@@ -510,6 +516,51 @@ $(document).ready(function() {
     highlightDuplicates(tbody);
     highlightSameIngredient(tbody);
 
+    // ── Simpan urutan asli (RnD) setelah flatten ─────────────────────────────
+    var originalOrder = tbody.find('tr').get().map(function(row, i) {
+        return { row: row, index: i };
+    });
+
+    function applyOrder(rows) {
+        tbody.empty();
+        var no = 1;
+        $.each(rows, function(i, row) {
+            $(row).find('td:first').text(no++);
+            tbody.append(row);
+        });
+        highlightDuplicates(tbody);
+        highlightSameIngredient(tbody);
+    }
+
+    // ── Dropdown view mode ────────────────────────────────────────────────────
+    $('#select-view-mode').on('change', function() {
+        var mode = $(this).val();
+        if (mode === 'rnd') {
+            // Kembalikan ke urutan asli (urutan Daftar Bahan Baku & Inciname)
+            applyOrder(originalOrder.map(function(o) { return o.row; }));
+            sortAsc = false;
+            $('#btn-sort-conversion').find('i')
+                .removeClass('fa-sort-amount-asc')
+                .addClass('fa-sort-amount-desc');
+        } else {
+            // Registrasi: sort konversi DESC, jika sama inci_name ASC
+            var rows = tbody.find('tr').get();
+            rows.sort(function(a, b) {
+                var valA = parseFloat($(a).data('conversion')) || 0;
+                var valB = parseFloat($(b).data('conversion')) || 0;
+                if (valB !== valA) return valB - valA;
+                var nameA = ($(a).data('inci-name') || '').toString();
+                var nameB = ($(b).data('inci-name') || '').toString();
+                return nameA.localeCompare(nameB);
+            });
+            applyOrder(rows);
+            sortAsc = false;
+            $('#btn-sort-conversion').find('i')
+                .removeClass('fa-sort-amount-asc')
+                .addClass('fa-sort-amount-desc');
+        }
+    });
+
     // ── Sort konversi terbesar ke terkecil ───────────────────────────────────
     var sortAsc = false;
     $('#btn-sort-conversion').on('click', function() {
@@ -523,7 +574,6 @@ $(document).ready(function() {
             var valA = parseFloat($(a).data('conversion')) || 0;
             var valB = parseFloat($(b).data('conversion')) || 0;
             if (valA === valB) {
-                // Jika konversi sama, selalu alfabetis A→Z (tidak ikut arah sort)
                 var nameA = ($(a).data('inci-name') || '').toString();
                 var nameB = ($(b).data('inci-name') || '').toString();
                 return nameA.localeCompare(nameB);
@@ -531,15 +581,7 @@ $(document).ready(function() {
             return sortAsc ? valA - valB : valB - valA;
         });
 
-        tbody.empty();
-        var no = 1;
-        $.each(rows, function(i, row) {
-            $(row).find('td:first').text(no++);
-            tbody.append(row);
-        });
-
-        highlightDuplicates(tbody);
-        highlightSameIngredient(tbody);
+        applyOrder(rows);
     });
 });
 </script>
