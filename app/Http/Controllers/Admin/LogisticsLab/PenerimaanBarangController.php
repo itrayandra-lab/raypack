@@ -24,6 +24,11 @@ class PenerimaanBarangController extends Controller
             $query = GoodsReceipt::with(['supplier', 'customer', 'creator'])
                 ->orderBy('created_at', 'desc');
 
+            // Filter by destination jika ada
+            if ($request->filled('destination')) {
+                $query->where('destination', $request->destination);
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('supplier_name', fn($r) => $r->supplier ? $r->supplier->full_name : '-')
@@ -47,8 +52,14 @@ class PenerimaanBarangController extends Controller
                 ->make(true);
         }
 
-        $page = 'Penerimaan Barang';
-        return view('pages.admin.logistics_lab.penerimaan_barang.index', compact('page'));
+        $destination = $request->get('destination');
+        $pageMap = [
+            'Gudang Bahan Baku'  => 'Gudang Bahan Baku',
+            'Gudang Kemasan'     => 'Gudang Kemasan',
+            'Gudang Produk Jadi' => 'Gudang Produk Jadi',
+        ];
+        $page = $pageMap[$destination] ?? 'Penerimaan Barang';
+        return view('pages.admin.logistics_lab.penerimaan_barang.index', compact('page', 'destination'));
     }
 
     public function create()

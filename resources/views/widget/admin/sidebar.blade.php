@@ -489,6 +489,38 @@
                 </li>
                 @endif
 
+                <!-- Gudang -->
+                @if(auth()->user()->can('view penerimaan barang'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku', 'Gudang Kemasan', 'Gudang Produk Jadi', 'Penerimaan Barang', 'Detail Penerimaan Barang', 'Buat Penerimaan Barang', 'Edit Penerimaan Barang']) }}">
+                        <i class="fa fa-archive"></i> <span>Gudang</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku') }}" href="{{ route('penerimaan-barang.index') }}?destination=Gudang+Bahan+Baku">
+                                <i class="mdi mdi-circle-small"></i> Gudang Bahan Baku
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Kemasan') }}" href="{{ route('penerimaan-barang.index') }}?destination=Gudang+Kemasan">
+                                <i class="mdi mdi-circle-small"></i> Gudang Kemasan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi') }}" href="{{ route('penerimaan-barang.index') }}?destination=Gudang+Produk+Jadi">
+                                <i class="mdi mdi-circle-small"></i> Gudang Produk Jadi
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Penerimaan Barang') }}" href="{{ route('penerimaan-barang.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan Barang
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
                 <li class="has_sub">

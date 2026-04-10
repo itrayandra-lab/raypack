@@ -51,7 +51,14 @@ $(document).ready(function () {
     $('#table-pb').DataTable({
         processing: true,
         serverSide: true,
-        ajax: '{{ route('penerimaan-barang.index') }}',
+        ajax: {
+            url: '{{ route('penerimaan-barang.index') }}',
+            data: function(d) {
+                @if(isset($destination) && $destination)
+                d.destination = '{{ $destination }}';
+                @endif
+            }
+        },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'receipt_number' },
