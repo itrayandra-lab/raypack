@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class GoodsReceiptItem extends Model
+{
+    use HasFactory;
+
+    protected $table = 't_goods_receipt_items';
+
+    protected $fillable = [
+        'goods_receipt_id',
+        'description',
+        'qty',
+        'unit_id',
+        'attachment',
+    ];
+
+    protected $casts = [
+        'qty' => 'decimal:3',
+    ];
+
+    public function goodsReceipt()
+    {
+        return $this->belongsTo(GoodsReceipt::class, 'goods_receipt_id');
+    }
+
+    public function unit()
+    {
+        return $this->belongsTo(Uom::class, 'unit_id');
+    }
+}
