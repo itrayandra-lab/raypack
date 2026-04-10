@@ -195,17 +195,18 @@
                     </div>
 
                     <div class="col-md-6">
-                        <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME
-                            <div class="pull-right" style="display:flex;gap:6px;align-items:center;margin-top:3px;">
-                                <select id="select-view-mode" class="form-control input-xs" style="width:160px;font-size:11px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px;">
+                            <h4 class="text-primary" style="margin:0;">Breakdown INCINAME</h4>
+                            <div style="display:flex;gap:6px;align-items:center;">
+                                <select id="select-view-mode" class="form-control input-sm" style="width:170px;font-size:12px;">
                                     <option value="rnd">Research &amp; Development</option>
                                     <option value="registrasi">Registrasi</option>
                                 </select>
-                                <button id="btn-sort-conversion" class="btn btn-xs btn-default" title="Urutkan berdasarkan konversi">
+                                <button id="btn-sort-conversion" class="btn btn-sm btn-default" title="Urutkan berdasarkan konversi">
                                     <i class="fa fa-sort-amount-desc"></i> Sort Konversi
                                 </button>
                             </div>
-                        </h4>
+                        </div>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
                                 <thead class="bg-primary" style="background-color: #337ab7; color: white;">
