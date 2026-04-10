@@ -51,33 +51,22 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
-                                    <option value="">Select Brand</option>
-                                    @foreach($brands as $brand)
-                                        @php
-                                            $allCustomerIds = $brand->customers->pluck('id')->toArray();
-                                            if ($brand->customer_id && !in_array($brand->customer_id, $allCustomerIds)) {
-                                                $allCustomerIds[] = $brand->customer_id;
-                                            }
-                                        @endphp
-                                        <option value="{{ $brand->id }}"
-                                            data-code="{{ $brand->brand_code }}"
-                                            data-customer-id="{{ $brand->customer_id }}"
-                                            data-customer-ids="{{ implode(',', $allCustomerIds) }}">
-                                            {{ $brand->brand_name }}
-                                        </option>
+                                <label>Customer <span class="text-danger">*</span></label>
+                                <select name="customer_id" class="form-control select2" required>
+                                    <option value="">Select Customer</option>
+                                    @foreach($customers as $customer)
+                                        <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Customer <span class="text-danger">*</span></label>
-                                <select name="customer_id" class="form-control select2" required>
-                                    <option value="">Select Customer</option>
-                                    @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}">{{ $customer->full_name }}</option>
+                                <label>Brand <span class="text-danger">*</span></label>
+                                <select name="brand_id" class="form-control select2" required>
+                                    <option value="">Select Brand</option>
+                                    @foreach($brands as $brand)
+                                        <option value="{{ $brand->id }}" data-code="{{ $brand->brand_code }}" data-customer-id="{{ $brand->customer_id }}">{{ $brand->brand_name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -103,7 +92,8 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="25%">Product / Description</th>
+                                <th width="20%">Product / Description</th>
+                                <th width="15%">Brand Item</th>
                                 <th width="8%" class="col-netto">Netto</th>
                                 <th width="8%" class="col-satuan">Satuan</th>
                                 <th width="20%" class="col-formulasi">Formulasi</th>
@@ -127,6 +117,11 @@
                                                 {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
                                             </option>
                                         @endforeach
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="items[0][item_brand_id]" class="form-control item-brand-select">
+                                        <option value="">- Brand -</option>
                                     </select>
                                 </td>
                                 <td class="col-netto">
@@ -287,6 +282,11 @@ $(document).ready(function() {
                                 ${productOptions}
                             </select>
                         </td>
+                        <td>
+                            <select name="items[${rowIdx}][item_brand_id]" class="form-control item-brand-select">
+                                <option value="">- Brand -</option>
+                            </select>
+                        </td>
                         <td class="col-netto">
                             <select name="items[${rowIdx}][netto]" class="form-control netto-select">
                                 <option value="">-</option>
@@ -329,6 +329,9 @@ $(document).ready(function() {
                     placeholder: 'Select',
                     allowClear: true
                 });
+
+                // Populate item brand dropdown for new row
+                populateItemBrandSelects(newRow.find('.item-brand-select'));
                 
                 // Bind price input events
                 let newPriceInput = newRow.find('.price-input');
@@ -614,11 +617,13 @@ $(document).ready(function() {
                 // Show option if:
                 // 1. It's empty option, OR
                 // 2. No brand selected yet, OR
-                // 3. Product brand matches selected brand, OR
-                // 4. This is the currently selected value (keep it visible)
+                // 3. Product has no brand, OR
+                // 4. Product brand matches selected brand, OR
+                // 5. This is the currently selected value (keep it visible)
                 let shouldShow = (
                     optionValue === "" || 
                     !brandId || 
+                    !productBrandId || 
                     productBrandId == brandId || 
                     optionValue == currentValue
                 );
@@ -642,58 +647,89 @@ $(document).ready(function() {
     }
 
     function filterBrands() {
-        // No longer filter brands by customer — brand selection drives customer filter
-    }
-
-    function filterCustomersByBrand() {
-        let brandOption = $('select[name="brand_id"] option:selected');
-        let customerSelect = $('select[name="customer_id"]');
-        let currentCustomerId = customerSelect.val();
-
-        if (!window.allCustomerOptions) {
-            window.allCustomerOptions = customerSelect.find('option').clone();
+        let customerId = $('select[name="customer_id"]').val();
+        let brandSelect = $('select[name="brand_id"]');
+        let currentBrandId = brandSelect.val();
+        
+        if (!window.allBrandOptions) {
+            window.allBrandOptions = brandSelect.find('option').clone();
         }
 
-        let brandId = brandOption.val();
-        let customerIds = brandOption.data('customer-ids');
-        let allowedIds = customerIds ? customerIds.toString().split(',').map(s => s.trim()) : [];
-
-        // Destroy Select2 before manipulating options
-        if (customerSelect.hasClass('select2-hidden-accessible')) {
-            customerSelect.select2('destroy');
-        }
-
-        customerSelect.empty();
-        window.allCustomerOptions.each(function () {
+        brandSelect.empty();
+        window.allBrandOptions.each(function() {
             let option = $(this).clone();
-            if (option.val() === '') {
-                customerSelect.append(option);
+            let brandCustomerId = option.data('customer-id');
+            
+            if (option.val() === "") {
+                brandSelect.append(option);
                 return;
             }
-            if (!brandId || allowedIds.length === 0) {
-                customerSelect.append(option);
+
+            if (!customerId) {
+                brandSelect.append(option);
                 return;
             }
-            if (allowedIds.includes(option.val().toString())) {
-                customerSelect.append(option);
+
+            if (brandCustomerId == customerId) {
+                if (option.val() == currentBrandId) {
+                    option.attr('selected', 'selected');
+                }
+                brandSelect.append(option);
             }
         });
-
-        // Reinitialize Select2
-        customerSelect.select2({ placeholder: 'Select Customer', allowClear: true });
-
-        // Restore previous value if still valid, else clear
-        if (currentCustomerId && customerSelect.find('option[value="' + currentCustomerId + '"]').length) {
-            customerSelect.val(currentCustomerId).trigger('change');
-        } else {
-            customerSelect.val('').trigger('change');
+        
+        if (currentBrandId && !brandSelect.find('option[value="' + currentBrandId + '"]').length) {
+            brandSelect.val('').trigger('change');
         }
+        
+        brandSelect.trigger('change.select2');
     }
 
     $('input[name="po_date"]').on('change input', checkSequenceUpdate);
-    $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); filterCustomersByBrand(); });
+    $('select[name="customer_id"]').on('change', function() { filterBrands(); loadItemBrands(); });
+    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); });
     $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
+
+    // Load brands for item rows based on selected customer
+    let cachedItemBrands = [];
+
+    function loadItemBrands() {
+        let customerId = $('select[name="customer_id"]').val();
+        if (!customerId) {
+            cachedItemBrands = [];
+            $('.item-brand-select').each(function() {
+                let current = $(this).val();
+                $(this).empty().append('<option value="">- Brand -</option>');
+                if (current) $(this).val(current);
+            });
+            return;
+        }
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-brands-by-customer") }}',
+            method: 'GET',
+            data: { customer_id: customerId },
+            success: function(brands) {
+                cachedItemBrands = brands;
+                populateItemBrandSelects();
+            }
+        });
+    }
+
+    function populateItemBrandSelects(targetSelect) {
+        let selects = targetSelect ? $(targetSelect) : $('.item-brand-select');
+        selects.each(function() {
+            let current = $(this).val();
+            let $sel = $(this);
+            $sel.empty().append('<option value="">- Brand -</option>');
+            cachedItemBrands.forEach(function(b) {
+                $sel.append($('<option>').val(b.id).text(b.brand_name + ' (' + b.brand_code + ')'));
+            });
+            if (current) $sel.val(current);
+        });
+    }
+
+    loadItemBrands();
 
     composePoNumber();
     filterSuppliers();

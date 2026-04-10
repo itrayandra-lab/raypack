@@ -593,6 +593,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         #PO
         Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
             Route::get('get-products', [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('get-brands-by-customer', [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
             Route::get('search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
             Route::get('generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
             Route::get('{id}/pdf', [\App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController::class, 'preview'])->name('pdf');
