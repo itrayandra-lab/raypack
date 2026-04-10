@@ -50,23 +50,46 @@ class PoChangeRequest extends Model
 
         $headerChanges = [];
         $itemChanges   = [];
+        $newItemGroups = []; // [ 'group_key' => [ field => value ] ]
+
+        // Fields yang boleh di-update di header PO
+        $allowedHeaderFields = [
+            'po_number', 'po_date', 'customer_id', 'brand_id', 'supplier_id',
+            'po_category', 'currency_id', 'subtotal', 'tax_status', 'tax', 'grand_total',
+        ];
 
         foreach ($this->details as $detail) {
             if ($detail->scope === 'header') {
-                $headerChanges[$detail->field_name] = $detail->new_value;
-            } elseif ($detail->item_id) {
+                if (in_array($detail->field_name, $allowedHeaderFields)) {
+                    $headerChanges[$detail->field_name] = $detail->new_value;
+                }
+            } elseif ($detail->scope === 'item' && $detail->item_id) {
                 $itemChanges[$detail->item_id][$detail->field_name] = $detail->new_value;
+            } elseif ($detail->scope === 'item' && is_null($detail->item_id)) {
+                // Item baru — group by created_at timestamp (semua field 1 item baru punya timestamp sama)
+                $key = $detail->created_at->format('Y-m-d H:i:s');
+                $newItemGroups[$key][$detail->field_name] = $detail->new_value;
             }
-            // item_id null = item baru, skip untuk sekarang (belum support tambah item via CR)
         }
 
+        // Apply header changes
         if (!empty($headerChanges)) {
             $po->update($headerChanges);
         }
 
+        // Apply existing item changes
         foreach ($itemChanges as $itemId => $fields) {
-            if (!$itemId) continue;
-            PurchaseOrderItem::where('id', $itemId)->update($fields);
+            PurchaseOrderItem::where('id', $itemId)
+                ->where('purchase_orders_id', $po->id)
+                ->update($fields);
+        }
+
+        // Create new items
+        foreach ($newItemGroups as $fields) {
+            PurchaseOrderItem::create(array_merge([
+                'purchase_orders_id' => $po->id,
+                'currency_rate'      => 1,
+            ], $fields));
         }
     }
 
