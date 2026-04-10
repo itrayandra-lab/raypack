@@ -22,7 +22,8 @@ class BrandController extends Controller
         if ($request->ajax()) {
             $user = auth()->user();
             $query = Brand::with([
-                'customer.salesPic.employee.company'
+                'customer.salesPic.employee.company',
+                'customers'
             ]);
 
             $activeCompanyId = session('active_company_id');
@@ -64,6 +65,10 @@ class BrandController extends Controller
                                     data-haki_number="' . $row->haki_number . '">
                                     <i class="fa fa-edit"></i>
                                 </button> ';
+                    $actions .= '<button type="button" class="btn btn-info btn-xs manage-customers" 
+                                    data-id="' . $row->id . '" title="Kelola Customer">
+                                    <i class="fa fa-users"></i>
+                                </button> ';
                 }
 
                 if (auth()->user()->can('delete brands')) {
@@ -85,7 +90,12 @@ class BrandController extends Controller
                 ->editColumn('customer_id', function ($row) {
                 return $row->customer ? $row->customer->full_name : '-';
             })
-                ->rawColumns(['action'])
+                ->addColumn('assigned_customers', function ($row) {
+                $others = $row->customers->filter(fn($c) => $c->id !== $row->customer_id);
+                if ($others->isEmpty()) return '-';
+                return $others->map(fn($c) => '<span class="label label-info" style="margin:1px;display:inline-block">' . e($c->full_name) . '</span>')->implode(' ');
+            })
+                ->rawColumns(['action', 'assigned_customers'])
                 ->make(true);
         }
 
@@ -120,6 +130,31 @@ class BrandController extends Controller
         $customers = $customersQuery->get();
 
         return view('pages.admin.crm.brand.index', compact('page', 'customers'));
+    }
+
+    public function getCustomers(Brand $brand)
+    {
+        $brand->load(['customer', 'customers']);
+        $allCustomers = Customer::orderBy('nama_customer')->get();
+
+        return response()->json([
+            'brand'        => $brand->only('id', 'brand_name'),
+            'owner_id'     => $brand->customer_id,
+            'assigned_ids' => $brand->customers->pluck('id'),
+            'all_customers'=> $allCustomers->map(fn($c) => ['id' => $c->id, 'name' => $c->full_name]),
+        ]);
+    }
+
+    public function syncCustomers(Request $request, Brand $brand)
+    {
+        $request->validate([
+            'customer_ids'   => 'nullable|array',
+            'customer_ids.*' => 'exists:m_customer,id',
+        ]);
+
+        $brand->customers()->sync($request->customer_ids ?? []);
+
+        return response()->json(['message' => 'Customer berhasil diperbarui.']);
     }
 
     public function store(Request $request)

@@ -69,9 +69,10 @@
                     <thead>
                         <tr>
                             <th>{{ __('page.th_no') }}</th>
-                            <th>{{ __('page.brand_th_customer') }}</th>
                             <th>{{ __('page.brand_th_brand_name') }}</th>
                             <th>{{ __('page.brand_th_brand_code') }}</th>
+                            <th>Customer</th>
+                            <th>Customer Lain</th>
                             <th>{{ __('page.brand_th_haki') }}</th>
                             @canany(['edit brands', 'delete brands'])
                             <th>{{ __('page.th_action') }}</th>
@@ -228,6 +229,33 @@
     </div>
 </div>
 @endcan
+@can('edit brands')
+<div class="modal fade" id="manageCustomersModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title"><i class="fa fa-users"></i> Kelola Customer — <span id="mc-brand-name"></span></h4>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" style="font-size:12px">
+                    <i class="fa fa-info-circle"></i> Pilih customer yang bisa menggunakan brand ini. Customer pemilik utama ditandai <span class="label label-primary">Owner</span>.
+                </p>
+                <div class="input-group" style="margin-bottom:10px">
+                    <span class="input-group-addon"><i class="fa fa-search"></i></span>
+                    <input type="text" id="mc-search" class="form-control" placeholder="Cari customer...">
+                </div>
+                <div id="mc-customer-list" style="max-height:320px;overflow-y:auto"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="mc-save-btn"><i class="fa fa-save"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endcan
+
 @endsection
 
 @push('styles')
@@ -286,9 +314,10 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'customer_id', name: 'customer_id' },
             { data: 'brand_name', name: 'brand_name' },
             { data: 'brand_code', name: 'brand_code' },
+            { data: 'customer_id', name: 'customer_id' },
+            { data: 'assigned_customers', name: 'assigned_customers', orderable: false, searchable: false },
             { data: 'haki_number', name: 'haki_number' }
             @canany(['edit brands', 'delete brands'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
@@ -533,6 +562,64 @@ $(document).ready(function() {
     $('input[name="brand_code"], #edit_brand_code').on('input', function() {
         $(this).val($(this).val().toUpperCase());
     });
+    @can('edit brands')
+    let mcBrandId = null;
+    let mcOwnerId = null;
+
+    $(document).on('click', '.manage-customers', function () {
+        mcBrandId = $(this).data('id');
+        $.get("{{ url('portal/brands') }}/" + mcBrandId + "/customers", function (res) {
+            mcOwnerId = res.owner_id;
+            $('#mc-brand-name').text(res.brand.brand_name);
+
+            let html = '<div class="list-group">';
+            res.all_customers.forEach(function (c) {
+                const isOwner    = c.id == res.owner_id;
+                const isChecked  = res.assigned_ids.includes(c.id) || isOwner;
+                const disabled   = isOwner ? 'disabled' : '';
+                const ownerBadge = isOwner ? ' <span class="label label-primary">Owner</span>' : '';
+                html += `<label class="list-group-item" style="font-weight:normal;cursor:pointer">
+                    <input type="checkbox" class="mc-customer-check" value="${c.id}" ${isChecked ? 'checked' : ''} ${disabled}>
+                    ${c.name}${ownerBadge}
+                </label>`;
+            });
+            html += '</div>';
+            $('#mc-customer-list').html(html);
+            $('#manageCustomersModal').modal('show');
+        });
+    });
+
+    $('#mc-save-btn').on('click', function () {
+        const ids = $('.mc-customer-check:checked').map(function () { return $(this).val(); }).get();
+        $.ajax({
+            url: "{{ url('portal/brands') }}/" + mcBrandId + "/customers",
+            type: 'POST',
+            data: { _token: "{{ csrf_token() }}", customer_ids: ids },
+            success: function (res) {
+                $('#manageCustomersModal').modal('hide');
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+            },
+            error: function (xhr) {
+                Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Terjadi kesalahan' });
+            }
+        });
+    });
+
+    // Search filter
+    $(document).on('input', '#mc-search', function () {
+        const keyword = $(this).val().toLowerCase();
+        $('#mc-customer-list .list-group-item').each(function () {
+            const name = $(this).text().toLowerCase();
+            $(this).toggle(name.includes(keyword));
+        });
+    });
+
+    // Reset search on modal close
+    $('#manageCustomersModal').on('hidden.bs.modal', function () {
+        $('#mc-search').val('');
+        $('#mc-customer-list .list-group-item').show();
+    });
+    @endcan
 });
 </script>
 @endpush

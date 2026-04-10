@@ -33,6 +33,12 @@ class Customer extends Model
         return $this->hasMany(Brand::class);
     }
 
+    // Brand yang dipegang customer ini via pivot (many-to-many)
+    public function brandAccess()
+    {
+        return $this->belongsToMany(Brand::class, 'm_brand_customer')->withTimestamps();
+    }
+
     public function sampleRequests()
     {
         return $this->hasMany(SampleRequest::class);

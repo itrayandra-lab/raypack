@@ -235,6 +235,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('brands/template/download', [BrandController::class , 'downloadTemplate'])->name('brands.template.download');
         Route::post('brands/import', [BrandController::class , 'import'])->name('brands.import');
         Route::get('brands/import/instructions', [BrandController::class , 'getImportInstructions'])->name('brands.import.instructions');
+        Route::get('brands/{brand}/customers', [BrandController::class, 'getCustomers'])->name('brands.customers.get');
+        Route::post('brands/{brand}/customers', [BrandController::class, 'syncCustomers'])->name('brands.customers.sync');
 
         # R&D management
         Route::get('product-categories/create', [ProductCategoryController::class , 'create'])->name('product-categories.create')->middleware('permission:create product categories');
