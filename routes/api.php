@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\FormulationController;
 use App\Http\Controllers\Api\Messaging\ConversationController as MsgConversationController;
 use App\Http\Controllers\Api\Messaging\MessageController as MsgMessageController;
 use App\Http\Controllers\Api\Messaging\ParticipantController as MsgParticipantController;
+use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\GoogleSheetController;
@@ -38,6 +39,11 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index']);
     Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
     Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
+
+    // Procedure API Routes
+    Route::get('/procedures', [ProcedureController::class, 'index']);
+    Route::get('/procedures/by-formula/{formulaId}', [ProcedureController::class, 'byFormula']);
+    Route::get('/procedures/{id}', [ProcedureController::class, 'show']);
     
     // User Management API Routes
     Route::get('/users/statistics', [UserController::class, 'statistics']);
