@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\LogisticsLab\MaterialController;
 
 # RnD & Pre-Development Controllers (Aliased for uniqueness)
 use App\Http\Controllers\Admin\LogisticsLab\PackagingTypeController;
+use App\Http\Controllers\Admin\LogisticsLab\PenerimaanBarangController;
 use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
 use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
@@ -507,6 +508,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('suppliers', SupplierController::class)->middleware('permission:view suppliers');
 
         Route::resource('warehouses', WarehouseController::class)->middleware('permission:view warehouses');
+
+        # Penerimaan Barang / Goods Receipt
+        Route::resource('penerimaan-barang', PenerimaanBarangController::class);
+        Route::post('penerimaan-barang/{penerimaan_barang}/confirm', [PenerimaanBarangController::class, 'confirm'])->name('penerimaan-barang.confirm');
 
         Route::resource('resource-machines', ResourceMachineController::class)->middleware('permission:view resource machines');
         Route::get('resource-machines/template/download', [ResourceMachineController::class , 'downloadTemplate'])->name('resource-machines.download-template');
