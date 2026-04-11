@@ -16,6 +16,7 @@ class GoodsReceiptItem extends Model
         'description',
         'qty',
         'unit_id',
+        'notes',
         'attachment',
     ];
 

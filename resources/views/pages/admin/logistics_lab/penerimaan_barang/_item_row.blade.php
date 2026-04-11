@@ -16,6 +16,10 @@
         </select>
     </td>
     <td>
+        <input type="text" name="items[__IDX__][notes]" class="form-control"
+            placeholder="Keterangan..." maxlength="500">
+    </td>
+    <td>
         <input type="file" name="items[__IDX__][attachment]" class="form-control"
             accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
     </td>

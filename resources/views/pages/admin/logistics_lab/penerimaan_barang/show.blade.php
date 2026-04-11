@@ -52,7 +52,7 @@
                     </tr>
                     @if($penerimaanBarang->attachment_file)
                     <tr>
-                        <th>Lampiran</th>
+                        <th>Surat Jalan (File)</th>
                         <td colspan="3">
                             <a href="{{ Storage::url($penerimaanBarang->attachment_file) }}" target="_blank" class="btn btn-xs btn-info">
                                 <i class="fa fa-paperclip"></i> Lihat File
@@ -71,6 +71,7 @@
                                 <th>Deskripsi Barang</th>
                                 <th>Qty</th>
                                 <th>Satuan</th>
+                                <th>Keterangan</th>
                                 <th>Lampiran</th>
                             </tr>
                         </thead>
@@ -81,6 +82,7 @@
                                 <td>{{ $item->description }}</td>
                                 <td>{{ number_format($item->qty, 3) }}</td>
                                 <td>{{ $item->unit ? $item->unit->symbol : '-' }}</td>
+                                <td>{{ $item->notes ?? '-' }}</td>
                                 <td>
                                     @if($item->attachment)
                                         <a href="{{ Storage::url($item->attachment) }}" target="_blank" class="btn btn-xs btn-info">
@@ -92,7 +94,7 @@
                                 </td>
                             </tr>
                             @empty
-                            <tr><td colspan="5" class="text-center text-muted">Tidak ada item</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted">Tidak ada item</td></tr>
                             @endforelse
                         </tbody>
                     </table>

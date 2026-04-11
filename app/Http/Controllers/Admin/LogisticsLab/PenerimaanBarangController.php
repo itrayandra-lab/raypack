@@ -24,7 +24,6 @@ class PenerimaanBarangController extends Controller
             $query = GoodsReceipt::with(['supplier', 'customer', 'creator'])
                 ->orderBy('created_at', 'desc');
 
-            // Filter by destination jika ada
             if ($request->filled('destination')) {
                 $query->where('destination', $request->destination);
             }
@@ -66,11 +65,11 @@ class PenerimaanBarangController extends Controller
     {
         abort_unless(auth()->user()->can('create penerimaan barang'), 403);
 
-        $page        = 'Buat Penerimaan Barang';
+        $page         = 'Buat Penerimaan Barang';
         $destinations = GoodsReceipt::DESTINATIONS;
-        $suppliers   = Supplier::orderBy('supplier_name')->get();
-        $customers   = Customer::orderBy('nama_customer')->get();
-        $uoms        = Uom::orderBy('name')->get();
+        $suppliers    = Supplier::orderBy('supplier_name')->get();
+        $customers    = Customer::orderBy('nama_customer')->get();
+        $uoms         = Uom::orderBy('name')->get();
 
         return view('pages.admin.logistics_lab.penerimaan_barang.create',
             compact('page', 'destinations', 'suppliers', 'customers', 'uoms'));
@@ -81,27 +80,37 @@ class PenerimaanBarangController extends Controller
         abort_unless(auth()->user()->can('create penerimaan barang'), 403);
 
         $request->validate([
-            'destination'     => 'required|string',
-            'received_date'   => 'required|date',
-            'delivery_note'   => 'nullable|string|max:100',
-            'supplier_id'     => 'nullable|exists:m_supplier,id',
-            'customer_id'     => 'nullable|exists:m_customer,id',
-            'sender_name'     => 'nullable|string|max:255',
-            'notes'           => 'nullable|string',
-            'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
-            'items'           => 'required|array|min:1',
+            'destination'         => 'required|string',
+            'received_date'       => 'required|date',
+            'delivery_note'       => 'nullable|string|max:100',
+            'customer_id'         => 'nullable|exists:m_customer,id',
+            'sender_name'         => 'nullable|string|max:255',
+            'notes'               => 'nullable|string',
+            'attachment_file'     => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
+            'items'               => 'required|array|min:1',
             'items.*.description' => 'required|string|max:500',
-            'items.*.qty'     => 'required|numeric|min:0.001',
-            'items.*.unit_id' => 'required|exists:m_uom,id',
-            'items.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
+            'items.*.qty'         => 'required|numeric|min:0.001',
+            'items.*.unit_id'     => 'required|exists:m_uom,id',
+            'items.*.notes'       => 'nullable|string|max:500',
+            'items.*.attachment'  => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
         ]);
 
         DB::beginTransaction();
         try {
-            $data = $request->only(['destination', 'received_date', 'delivery_note', 'supplier_id', 'customer_id', 'sender_name', 'notes']);
+            $data = $request->only(['destination', 'received_date', 'delivery_note', 'sender_name', 'notes']);
             $data['receipt_number'] = GoodsReceipt::generateReceiptNumber();
             $data['status']         = 'draft';
             $data['created_by_id']  = Auth::id();
+
+            // Hanya simpan supplier_id jika berupa ID valid (bukan freetext)
+            $supplierId = $request->input('supplier_id');
+            if ($supplierId && ctype_digit((string) $supplierId)) {
+                $data['supplier_id'] = $supplierId;
+            }
+
+            if ($request->filled('customer_id')) {
+                $data['customer_id'] = $request->customer_id;
+            }
 
             if ($request->hasFile('attachment_file')) {
                 $data['attachment_file'] = FileHelper::saveFile(
@@ -119,6 +128,7 @@ class PenerimaanBarangController extends Controller
                     'description'      => $item['description'],
                     'qty'              => $item['qty'],
                     'unit_id'          => $item['unit_id'],
+                    'notes'            => $item['notes'] ?? null,
                 ];
 
                 if (isset($item['attachment']) && $item['attachment'] instanceof \Illuminate\Http\UploadedFile) {
@@ -133,7 +143,6 @@ class PenerimaanBarangController extends Controller
             }
 
             DB::commit();
-
             return redirect()->route('penerimaan-barang.show', $receipt->id)
                 ->with('success', 'Penerimaan Barang berhasil dibuat.');
         } catch (\Exception $e) {
@@ -157,11 +166,11 @@ class PenerimaanBarangController extends Controller
         abort_if($penerimaanBarang->status === 'confirmed', 403, 'Data sudah dikonfirmasi, tidak bisa diedit.');
 
         $penerimaanBarang->load(['items.unit']);
-        $page        = 'Edit Penerimaan Barang';
+        $page         = 'Edit Penerimaan Barang';
         $destinations = GoodsReceipt::DESTINATIONS;
-        $suppliers   = Supplier::orderBy('supplier_name')->get();
-        $customers   = Customer::orderBy('nama_customer')->get();
-        $uoms        = Uom::orderBy('name')->get();
+        $suppliers    = Supplier::orderBy('supplier_name')->get();
+        $customers    = Customer::orderBy('nama_customer')->get();
+        $uoms         = Uom::orderBy('name')->get();
 
         return view('pages.admin.logistics_lab.penerimaan_barang.edit',
             compact('page', 'penerimaanBarang', 'destinations', 'suppliers', 'customers', 'uoms'));
@@ -173,24 +182,32 @@ class PenerimaanBarangController extends Controller
         abort_if($penerimaanBarang->status === 'confirmed', 403);
 
         $request->validate([
-            'destination'     => 'required|string',
-            'received_date'   => 'required|date',
-            'delivery_note'   => 'nullable|string|max:100',
-            'supplier_id'     => 'nullable|exists:m_supplier,id',
-            'customer_id'     => 'nullable|exists:m_customer,id',
-            'sender_name'     => 'nullable|string|max:255',
-            'notes'           => 'nullable|string',
-            'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
-            'items'           => 'required|array|min:1',
+            'destination'         => 'required|string',
+            'received_date'       => 'required|date',
+            'delivery_note'       => 'nullable|string|max:100',
+            'customer_id'         => 'nullable|exists:m_customer,id',
+            'sender_name'         => 'nullable|string|max:255',
+            'notes'               => 'nullable|string',
+            'attachment_file'     => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
+            'items'               => 'required|array|min:1',
             'items.*.description' => 'required|string|max:500',
-            'items.*.qty'     => 'required|numeric|min:0.001',
-            'items.*.unit_id' => 'required|exists:m_uom,id',
+            'items.*.qty'         => 'required|numeric|min:0.001',
+            'items.*.unit_id'     => 'required|exists:m_uom,id',
+            'items.*.notes'       => 'nullable|string|max:500',
         ]);
 
         DB::beginTransaction();
         try {
-            $data = $request->only(['destination', 'received_date', 'delivery_note', 'supplier_id', 'customer_id', 'sender_name', 'notes']);
+            $data = $request->only(['destination', 'received_date', 'delivery_note', 'sender_name', 'notes']);
             $data['updated_by_id'] = Auth::id();
+
+            // Hanya simpan supplier_id jika berupa ID valid (bukan freetext)
+            $supplierId = $request->input('supplier_id');
+            $data['supplier_id'] = ($supplierId && ctype_digit((string) $supplierId)) ? $supplierId : null;
+
+            if ($request->filled('customer_id')) {
+                $data['customer_id'] = $request->customer_id;
+            }
 
             if ($request->hasFile('attachment_file')) {
                 if ($penerimaanBarang->attachment_file) FileHelper::deleteFile($penerimaanBarang->attachment_file);
@@ -212,6 +229,7 @@ class PenerimaanBarangController extends Controller
                     'description'      => $item['description'],
                     'qty'              => $item['qty'],
                     'unit_id'          => $item['unit_id'],
+                    'notes'            => $item['notes'] ?? null,
                 ];
                 if (isset($item['attachment']) && $item['attachment'] instanceof \Illuminate\Http\UploadedFile) {
                     $itemData['attachment'] = FileHelper::saveFile(
@@ -235,8 +253,8 @@ class PenerimaanBarangController extends Controller
         abort_unless(auth()->user()->can('confirm penerimaan barang'), 403);
 
         $penerimaanBarang->update([
-            'status'         => 'confirmed',
-            'updated_by_id'  => Auth::id(),
+            'status'        => 'confirmed',
+            'updated_by_id' => Auth::id(),
         ]);
 
         return redirect()->route('penerimaan-barang.show', $penerimaanBarang->id)

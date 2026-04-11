@@ -55,14 +55,15 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Supplier</label>
-                                <select name="supplier_id" class="form-control select2">
-                                    <option value="">Pilih Supplier</option>
+                                <select name="supplier_id" class="form-control select2-supplier">
+                                    <option value="">Pilih atau ketik nama supplier...</option>
                                     @foreach($suppliers as $sup)
                                         <option value="{{ $sup->id }}" {{ old('supplier_id') == $sup->id ? 'selected' : '' }}>
                                             {{ $sup->full_name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted">Jika tidak ada, ketik nama supplier secara manual</small>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -90,7 +91,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Lampiran (Header)</label>
+                                <label>Surat Jalan (File)</label>
                                 <input type="file" name="attachment_file" class="form-control"
                                     accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
                                 <small class="text-muted">jpg, jpeg, png, pdf, doc, docx — maks 10MB</small>
@@ -118,11 +119,12 @@
                         <table class="table table-bordered" id="items-table">
                             <thead>
                                 <tr>
-                                    <th width="45%">Deskripsi Barang</th>
-                                    <th width="15%">Qty</th>
-                                    <th width="15%">Satuan</th>
-                                    <th width="15%">Lampiran</th>
-                                    <th width="10%"></th>
+                                    <th width="35%">Deskripsi Barang</th>
+                                    <th width="12%">Qty</th>
+                                    <th width="13%">Satuan</th>
+                                    <th width="25%">Keterangan</th>
+                                    <th width="10%">Lampiran</th>
+                                    <th width="5%"></th>
                                 </tr>
                             </thead>
                             <tbody id="items-body"></tbody>
@@ -179,6 +181,16 @@ function addRow() {
 
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Supplier: bisa pilih dari list atau freetext
+    $('.select2-supplier').select2({
+        placeholder: 'Pilih atau ketik nama supplier...',
+        allowClear: true,
+        tags: true,
+        createTag: function(params) {
+            return { id: params.term, text: params.term + ' (manual)', newTag: true };
+        }
+    });
     addRow();
 
     $('#add-row').on('click', function () { addRow(); });
