@@ -89,6 +89,7 @@ class PenerimaanBarangController extends Controller
             'attachment_file'     => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
             'items'               => 'required|array|min:1',
             'items.*.description' => 'required|string|max:500',
+            'items.*.netto'       => 'nullable|numeric|min:0',
             'items.*.qty'         => 'required|numeric|min:0.001',
             'items.*.unit_id'     => 'required|exists:m_uom,id',
             'items.*.notes'       => 'nullable|string|max:500',
@@ -126,6 +127,7 @@ class PenerimaanBarangController extends Controller
                 $itemData = [
                     'goods_receipt_id' => $receipt->id,
                     'description'      => $item['description'],
+                    'netto'            => $item['netto'] ?? null,
                     'qty'              => $item['qty'],
                     'unit_id'          => $item['unit_id'],
                     'notes'            => $item['notes'] ?? null,
@@ -191,6 +193,7 @@ class PenerimaanBarangController extends Controller
             'attachment_file'     => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
             'items'               => 'required|array|min:1',
             'items.*.description' => 'required|string|max:500',
+            'items.*.netto'       => 'nullable|numeric|min:0',
             'items.*.qty'         => 'required|numeric|min:0.001',
             'items.*.unit_id'     => 'required|exists:m_uom,id',
             'items.*.notes'       => 'nullable|string|max:500',
@@ -227,6 +230,7 @@ class PenerimaanBarangController extends Controller
                 $itemData = [
                     'goods_receipt_id' => $penerimaanBarang->id,
                     'description'      => $item['description'],
+                    'netto'            => $item['netto'] ?? null,
                     'qty'              => $item['qty'],
                     'unit_id'          => $item['unit_id'],
                     'notes'            => $item['notes'] ?? null,

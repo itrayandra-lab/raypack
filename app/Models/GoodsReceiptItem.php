@@ -14,6 +14,7 @@ class GoodsReceiptItem extends Model
     protected $fillable = [
         'goods_receipt_id',
         'description',
+        'netto',
         'qty',
         'unit_id',
         'notes',
@@ -21,7 +22,8 @@ class GoodsReceiptItem extends Model
     ];
 
     protected $casts = [
-        'qty' => 'decimal:3',
+        'qty'   => 'decimal:3',
+        'netto' => 'decimal:3',
     ];
 
     public function goodsReceipt()

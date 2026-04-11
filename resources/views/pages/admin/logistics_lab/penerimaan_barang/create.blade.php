@@ -119,12 +119,13 @@
                         <table class="table table-bordered" id="items-table">
                             <thead>
                                 <tr>
-                                    <th width="35%">Deskripsi Barang</th>
-                                    <th width="12%">Qty</th>
-                                    <th width="13%">Satuan</th>
-                                    <th width="25%">Keterangan</th>
-                                    <th width="10%">Lampiran</th>
-                                    <th width="5%"></th>
+                                    <th width="30%">Deskripsi Barang</th>
+                                    <th width="10%">Netto</th>
+                                    <th width="10%">Satuan</th>
+                                    <th width="10%">Qty</th>
+                                    <th width="20%">Keterangan</th>
+                                    <th width="12%">Lampiran</th>
+                                    <th width="8%"></th>
                                 </tr>
                             </thead>
                             <tbody id="items-body"></tbody>

@@ -69,8 +69,9 @@
                             <tr>
                                 <th>#</th>
                                 <th>Deskripsi Barang</th>
-                                <th>Qty</th>
+                                <th>Netto</th>
                                 <th>Satuan</th>
+                                <th>Qty</th>
                                 <th>Keterangan</th>
                                 <th>Lampiran</th>
                             </tr>
@@ -80,8 +81,9 @@
                             <tr>
                                 <td>{{ $i + 1 }}</td>
                                 <td>{{ $item->description }}</td>
-                                <td>{{ number_format($item->qty, 3) }}</td>
+                                <td>{{ $item->netto ? number_format($item->netto, 3) : '-' }}</td>
                                 <td>{{ $item->unit ? $item->unit->symbol : '-' }}</td>
+                                <td>{{ number_format($item->qty, 3) }}</td>
                                 <td>{{ $item->notes ?? '-' }}</td>
                                 <td>
                                     @if($item->attachment)
@@ -94,7 +96,7 @@
                                 </td>
                             </tr>
                             @empty
-                            <tr><td colspan="6" class="text-center text-muted">Tidak ada item</td></tr>
+                            <tr><td colspan="7" class="text-center text-muted">Tidak ada item</td></tr>
                             @endforelse
                         </tbody>
                     </table>

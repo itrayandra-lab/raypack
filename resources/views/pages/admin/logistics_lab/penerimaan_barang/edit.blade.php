@@ -126,12 +126,13 @@
                         <table class="table table-bordered" id="items-table">
                             <thead>
                                 <tr>
-                                    <th width="35%">Deskripsi Barang</th>
-                                    <th width="12%">Qty</th>
-                                    <th width="13%">Satuan</th>
-                                    <th width="25%">Keterangan</th>
-                                    <th width="10%">Lampiran</th>
-                                    <th width="5%"></th>
+                                    <th width="30%">Deskripsi Barang</th>
+                                    <th width="10%">Netto</th>
+                                    <th width="10%">Satuan</th>
+                                    <th width="10%">Qty</th>
+                                    <th width="20%">Keterangan</th>
+                                    <th width="12%">Lampiran</th>
+                                    <th width="8%"></th>
                                 </tr>
                             </thead>
                             <tbody id="items-body">
@@ -143,8 +144,9 @@
                                             placeholder="Deskripsi barang..." required maxlength="500">
                                     </td>
                                     <td>
-                                        <input type="number" name="items[{{ $idx }}][qty]" class="form-control"
-                                            step="0.001" min="0.001" value="{{ $item->qty }}" required>
+                                        <input type="number" name="items[{{ $idx }}][netto]" class="form-control"
+                                            step="0.001" min="0" value="{{ old('items.'.$idx.'.netto', $item->netto) }}"
+                                            placeholder="0">
                                     </td>
                                     <td>
                                         <select name="items[{{ $idx }}][unit_id]" class="form-control select2-unit" required style="width:100%;">
@@ -155,6 +157,10 @@
                                                 </option>
                                             @endforeach
                                         </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="items[{{ $idx }}][qty]" class="form-control"
+                                            step="0.001" min="0.001" value="{{ $item->qty }}" required>
                                     </td>
                                     <td>
                                         <input type="text" name="items[{{ $idx }}][notes]" class="form-control"
