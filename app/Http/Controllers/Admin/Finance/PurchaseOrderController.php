@@ -468,15 +468,16 @@ class PurchaseOrderController extends Controller
 
                 PurchaseOrderItem::create([
                     'purchase_orders_id' => $po->id, 
-                    'product_id' => $productId,
-                    'netto' => $parseNumber($item['netto'] ?? 0),
-                    'uom_id' => $item['uom_id'] ?? null,
-                    'formula_id' => $item['formula_id'] ?? null,
-                    'description' => $description,
-                    'qty' => (float)$item['qty'],
+                    'brand_id'      => $item['item_brand_id'] ?? $item['brand_id'] ?? null,
+                    'product_id'    => $productId,
+                    'netto'         => $parseNumber($item['netto'] ?? 0),
+                    'uom_id'        => $item['uom_id'] ?? null,
+                    'formula_id'    => $item['formula_id'] ?? null,
+                    'description'   => $description,
+                    'qty'           => (float)$item['qty'],
                     'price_per_qty' => $parseNumber($item['price_per_qty']),
                     'currency_rate' => $request->currency_rate ?? 1,
-                    'notes' => $item['notes'] ?? null,
+                    'notes'         => $item['notes'] ?? null,
                 ]);
             }
 
@@ -887,6 +888,25 @@ class PurchaseOrderController extends Controller
         });
 
         return response()->json($productsData);
+    }
+
+    public function getBrandsByCustomer(Request $request)
+    {
+        $customerId = $request->get('customer_id');
+
+        if (!$customerId) {
+            return response()->json([]);
+        }
+
+        // Ambil brand dari m_brand_customer (many-to-many) + brand milik customer langsung
+        $brands = Brand::where(function($q) use ($customerId) {
+            $q->where('customer_id', $customerId)
+              ->orWhereHas('customers', function($q2) use ($customerId) {
+                  $q2->where('m_customer.id', $customerId);
+              });
+        })->get(['id', 'brand_name', 'brand_code']);
+
+        return response()->json($brands);
     }
 
     public function searchFormulas(Request $request)

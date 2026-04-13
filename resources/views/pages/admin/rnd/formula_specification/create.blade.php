@@ -176,6 +176,11 @@
                                                 <td><input type="text" class="form-control form-control-sm rounded-lg" name="revs_standard" value="{{ old('revs_standard', $existingSpecification ? $existingSpecification->revs_standard : '') }}"></td>
                                                 <td class="pr-4"><input type="text" class="form-control form-control-sm rounded-lg" name="revs_result" value="{{ old('revs_result', $existingSpecification ? $existingSpecification->revs_result : '') }}"></td>
                                             </tr>
+                                            <tr class="border-bottom">
+                                                <td class="font-weight-bold py-3 pl-4">Viskositas (Time)</td>
+                                                <td><input type="text" class="form-control form-control-sm rounded-lg" name="viscosity_time_standard" placeholder="e.g. 60 sec" value="{{ old('viscosity_time_standard', $existingSpecification ? $existingSpecification->viscosity_time_standard : '') }}"></td>
+                                                <td class="pr-4"><input type="text" class="form-control form-control-sm rounded-lg" name="viscosity_time_result" placeholder="e.g. 58 sec" value="{{ old('viscosity_time_result', $existingSpecification ? $existingSpecification->viscosity_time_result : '') }}"></td>
+                                            </tr>
                                              <tr class="border-bottom">
                                                 <td class="font-weight-bold py-3 pl-4">Angle / Range</td>
                                                 <td>
@@ -330,6 +335,8 @@ $(document).ready(function() {
                     $('[name="viscosity_result_rotor"]').val(spec.viscosity_result_rotor || '');
                     $('[name="revs_standard"]').val(spec.revs_standard || '');
                     $('[name="revs_result"]').val(spec.revs_result || '');
+                    $('[name="viscosity_time_standard"]').val(spec.viscosity_time_standard || '');
+                    $('[name="viscosity_time_result"]').val(spec.viscosity_time_result || '');
                     $('[name="angle_standard"]').val(spec.angle_standard || '');
                     $('[name="angle_result"]').val(spec.angle_result || '');
                     $('[name="range_standard"]').val(spec.range_standard || '');

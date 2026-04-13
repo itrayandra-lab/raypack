@@ -27,6 +27,8 @@ class FormulaSpecification extends Model
         'viscosity_result_rotor',
         'revs_standard',
         'revs_result',
+        'viscosity_time_standard',
+        'viscosity_time_result',
         'angle_standard',
         'angle_result',
         'range_standard',

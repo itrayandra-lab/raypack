@@ -51,28 +51,6 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
-                                    <option value="">Select Brand</option>
-                                    @foreach($brands as $brand)
-                                        @php
-                                            $allCustomerIds = $brand->customers->pluck('id')->toArray();
-                                            if ($brand->customer_id && !in_array($brand->customer_id, $allCustomerIds)) {
-                                                $allCustomerIds[] = $brand->customer_id;
-                                            }
-                                        @endphp
-                                        <option value="{{ $brand->id }}"
-                                            data-code="{{ $brand->brand_code }}"
-                                            data-customer-id="{{ $brand->customer_id }}"
-                                            data-customer-ids="{{ implode(',', $allCustomerIds) }}">
-                                            {{ $brand->brand_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
                                 <label>Customer <span class="text-danger">*</span></label>
                                 <select name="customer_id" class="form-control select2" required>
                                     <option value="">Select Customer</option>
@@ -103,7 +81,8 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="25%">Product / Description</th>
+                                <th width="15%">Brand</th>
+                                <th width="20%">Product / Description</th>
                                 <th width="8%" class="col-netto">Netto</th>
                                 <th width="8%" class="col-satuan">Satuan</th>
                                 <th width="20%" class="col-formulasi">Formulasi</th>
@@ -115,6 +94,11 @@
                         </thead>
                         <tbody>
                             <tr class="item-row">
+                                <td>
+                                    <select name="items[0][item_brand_id]" class="form-control item-brand-select">
+                                        <option value="">- Brand -</option>
+                                    </select>
+                                </td>
                                 <td>
                                     <select name="items[0][product_or_description]" class="form-control select2 product-select">
                                         <option value="">Select Product or Type Description</option>
@@ -257,34 +241,16 @@ $(document).ready(function() {
     let rowIdx = 1;
 
     $('.add-row').click(function() {
-        let brandId = $('select[name="brand_id"]').val();
-        
-        if (!brandId) {
-            alert('Please select a brand first');
-            return;
-        }
-        
-        // Fetch products from server
-        $.ajax({
-            url: '{{ route("purchase-orders-in.get-products") }}',
-            method: 'GET',
-            data: { brand_id: brandId },
-            success: function(products) {
-                let productOptions = '<option value="">Select Product or Type Description</option>';
-                products.forEach(function(prod) {
-                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
-                    productOptions += `<option value="${prod.id}" 
-                        data-brand-id="${prod.brand_id}"
-                        data-variants='${variantsJson}'
-                        data-formula-id="${prod.formula_id || ''}"
-                    >${prod.text}</option>`;
-                });
-                
-                let tr = `
+        let tr = `
                     <tr class="item-row">
                         <td>
+                            <select name="items[${rowIdx}][item_brand_id]" class="form-control item-brand-select">
+                                <option value="">- Brand -</option>
+                            </select>
+                        </td>
+                        <td>
                             <select name="items[${rowIdx}][product_or_description]" class="form-control product-select">
-                                ${productOptions}
+                                <option value="">Select Product or Type Description</option>
                             </select>
                         </td>
                         <td class="col-netto">
@@ -311,40 +277,23 @@ $(document).ready(function() {
                         <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
                     </tr>
                 `;
-                
+
                 $('#items-table tbody').append(tr);
-                
-                // Get the new row
+
                 let newRow = $('.item-row:last');
-                
-                // Initialize Select2 for product select
-                let productSelect = newRow.find('.product-select');
-                initProductSelect(productSelect);
-                
-                // Initialize Select2 for formula select
+                initProductSelect(newRow.find('.product-select'));
                 initFormulaSelect(newRow.find('.select2-formula'));
-                
-                // Initialize Select2 for other selects
-                newRow.find('.satuan-select').select2({
-                    placeholder: 'Select',
-                    allowClear: true
-                });
-                
-                // Bind price input events
-                let newPriceInput = newRow.find('.price-input');
-                newPriceInput.on('blur', function() {
+                newRow.find('.satuan-select').select2({ placeholder: 'Select', allowClear: true });
+                populateItemBrandSelects(newRow.find('.item-brand-select'));
+
+                newRow.find('.price-input').on('blur', function() {
                     let val = parseCurrency($(this).val());
                     $(this).val(formatCurrency(val));
                     calculateTotals();
                 });
-                
+
                 toggleExtraColumns();
                 rowIdx++;
-            },
-            error: function() {
-                alert('Failed to load products');
-            }
-        });
     });
 
     // Remove filterProductsForRow function as it's no longer needed
@@ -436,22 +385,18 @@ $(document).ready(function() {
     }
 
     function composePoNumber() {
-        if (userCustomizedPoNumber) return; // Don't overwrite user's custom value
+        if (userCustomizedPoNumber) return;
 
         let poDate = $('input[name="po_date"]').val();
-        let brandOption = $('select[name="brand_id"] option:selected');
         let categoryOption = $('select[name="po_category"] option:selected');
-        
-        let brandCode = brandOption.data('code') || 'XXX';
         let categoryCode = categoryOption.data('code') || 'XXX';
-        
+
         if (poDate) {
             let dateObj = new Date(poDate);
             let month = dateObj.getMonth() + 1;
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
-            
-            let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
+            let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}/${monthRoman}/${year}`;
             $('input[name="po_number"]').val(poNumber);
         }
     }
@@ -486,6 +431,44 @@ $(document).ready(function() {
             composePoNumber();
         }
     }
+
+    $(document).on('change', '.item-brand-select', function() {
+        let brandId = $(this).val();
+        let row = $(this).closest('tr');
+        let productSelect = row.find('.product-select');
+        let currentValue = productSelect.val();
+
+        // Reset product select
+        productSelect.empty().append('<option value="">Select Product or Type Description</option>');
+        row.find('.netto-select').empty().append('<option value="">-</option>');
+        row.find('.satuan-select').val('').trigger('change');
+        row.find('.formulasi-select').val('').trigger('change');
+
+        if (!brandId) return;
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-products") }}',
+            method: 'GET',
+            data: { brand_id: brandId },
+            success: function(products) {
+                products.forEach(function(prod) {
+                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
+                    productSelect.append(
+                        $('<option>')
+                            .val(prod.id)
+                            .text(prod.text)
+                            .attr('data-brand-id', prod.brand_id)
+                            .attr('data-variants', variantsJson)
+                            .attr('data-formula-id', prod.formula_id || '')
+                    );
+                });
+                if (currentValue) productSelect.val(currentValue);
+                if (productSelect.hasClass('select2-hidden-accessible')) {
+                    productSelect.trigger('change.select2');
+                }
+            }
+        });
+    });
 
     $(document).on('change', '.product-select', function() {
         let option = $(this).find('option:selected');
@@ -614,11 +597,13 @@ $(document).ready(function() {
                 // Show option if:
                 // 1. It's empty option, OR
                 // 2. No brand selected yet, OR
-                // 3. Product brand matches selected brand, OR
-                // 4. This is the currently selected value (keep it visible)
+                // 3. Product has no brand, OR
+                // 4. Product brand matches selected brand, OR
+                // 5. This is the currently selected value (keep it visible)
                 let shouldShow = (
                     optionValue === "" || 
                     !brandId || 
+                    !productBrandId || 
                     productBrandId == brandId || 
                     optionValue == currentValue
                 );
@@ -642,64 +627,93 @@ $(document).ready(function() {
     }
 
     function filterBrands() {
-        // No longer filter brands by customer — brand selection drives customer filter
-    }
-
-    function filterCustomersByBrand() {
-        let brandOption = $('select[name="brand_id"] option:selected');
-        let customerSelect = $('select[name="customer_id"]');
-        let currentCustomerId = customerSelect.val();
-
-        if (!window.allCustomerOptions) {
-            window.allCustomerOptions = customerSelect.find('option').clone();
+        let customerId = $('select[name="customer_id"]').val();
+        let brandSelect = $('select[name="brand_id"]');
+        let currentBrandId = brandSelect.val();
+        
+        if (!window.allBrandOptions) {
+            window.allBrandOptions = brandSelect.find('option').clone();
         }
 
-        let brandId = brandOption.val();
-        let customerIds = brandOption.data('customer-ids');
-        let allowedIds = customerIds ? customerIds.toString().split(',').map(s => s.trim()) : [];
-
-        // Destroy Select2 before manipulating options
-        if (customerSelect.hasClass('select2-hidden-accessible')) {
-            customerSelect.select2('destroy');
-        }
-
-        customerSelect.empty();
-        window.allCustomerOptions.each(function () {
+        brandSelect.empty();
+        window.allBrandOptions.each(function() {
             let option = $(this).clone();
-            if (option.val() === '') {
-                customerSelect.append(option);
+            let brandCustomerId = option.data('customer-id');
+            
+            if (option.val() === "") {
+                brandSelect.append(option);
                 return;
             }
-            if (!brandId || allowedIds.length === 0) {
-                customerSelect.append(option);
+
+            if (!customerId) {
+                brandSelect.append(option);
                 return;
             }
-            if (allowedIds.includes(option.val().toString())) {
-                customerSelect.append(option);
+
+            if (brandCustomerId == customerId) {
+                if (option.val() == currentBrandId) {
+                    option.attr('selected', 'selected');
+                }
+                brandSelect.append(option);
             }
         });
-
-        // Reinitialize Select2
-        customerSelect.select2({ placeholder: 'Select Customer', allowClear: true });
-
-        // Restore previous value if still valid, else clear
-        if (currentCustomerId && customerSelect.find('option[value="' + currentCustomerId + '"]').length) {
-            customerSelect.val(currentCustomerId).trigger('change');
-        } else {
-            customerSelect.val('').trigger('change');
+        
+        if (currentBrandId && !brandSelect.find('option[value="' + currentBrandId + '"]').length) {
+            brandSelect.val('').trigger('change');
         }
+        
+        brandSelect.trigger('change.select2');
     }
 
     $('input[name="po_date"]').on('change input', checkSequenceUpdate);
-    $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); filterCustomersByBrand(); });
+    $('select[name="customer_id"]').on('change', function() { loadItemBrands(); });
     $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
+
+    // Load brands for item rows based on selected customer
+    let cachedItemBrands = [];
+
+    function loadItemBrands() {
+        let customerId = $('select[name="customer_id"]').val();
+        if (!customerId) {
+            cachedItemBrands = [];
+            $('.item-brand-select').each(function() {
+                let current = $(this).val();
+                $(this).empty().append('<option value="">- Brand -</option>');
+                if (current) $(this).val(current);
+            });
+            return;
+        }
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-brands-by-customer") }}',
+            method: 'GET',
+            data: { customer_id: customerId },
+            success: function(brands) {
+                cachedItemBrands = brands;
+                populateItemBrandSelects();
+            }
+        });
+    }
+
+    function populateItemBrandSelects(targetSelect) {
+        let selects = targetSelect ? $(targetSelect) : $('.item-brand-select');
+        selects.each(function() {
+            let current = $(this).val();
+            let $sel = $(this);
+            $sel.empty().append('<option value="">- Brand -</option>');
+            cachedItemBrands.forEach(function(b) {
+                $sel.append($('<option>').val(b.id).text(b.brand_name + ' (' + b.brand_code + ')'));
+            });
+            if (current) $sel.val(current);
+        });
+    }
+
+    loadItemBrands();
 
     composePoNumber();
     filterSuppliers();
     toggleExtraColumns();
-    filterProducts();
-    filterBrands();
+    loadItemBrands();
 
     // AJAX Form Submit
     $('#po-form').on('submit', function(e) {

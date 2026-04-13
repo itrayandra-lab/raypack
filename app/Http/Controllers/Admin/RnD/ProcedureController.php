@@ -388,6 +388,7 @@ class ProcedureController extends Controller
         $spec = $formula->specification;
         $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
         $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
+        $viscosityTime = ($spec->viscosity_time_standard ?? '-') . ' | ' . ($spec->viscosity_time_result ?? '-');
         
         $ingredients = $formula->details->map(function($detail, $index) {
             return [
@@ -413,6 +414,7 @@ class ProcedureController extends Controller
                 'color' => $spec->color ?? '-',
                 'odor' => $spec->odor ?? '-',
                 'viscosity' => $viscosity,
+                'viscosity_time' => $viscosityTime,
                 'ph' => $ph,
                 'homogeneity' => $spec->homogeneity ?? '-',
                 'packaging' => $spec && $spec->packagingType ? $spec->packagingType->package_name : '-'
