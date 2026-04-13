@@ -12,8 +12,7 @@ class PurchaseOrderItem extends Model
     protected $table = 't_purchase_orders_items';
 
     protected $fillable = [
-        'purchase_orders_id',
-        'brand_id',
+        'purchase_orders_id', 
         'product_id',
         'netto',
         'uom_id',
@@ -41,11 +40,6 @@ class PurchaseOrderItem extends Model
     public function purchaseOrder()
     {
         return $this->belongsTo(PurchaseOrder::class, 'purchase_orders_id');
-    }
-
-    public function brand()
-    {
-        return $this->belongsTo(Brand::class, 'brand_id');
     }
 
     /**
