@@ -184,7 +184,7 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td rowspan="4" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
+                                            <td rowspan="5" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
                                             <td class="bg-light"><strong>Rotor</strong></td>
                                             <td>
                                                 <input type="text" class="form-control" name="viscosity_standard_rotor" id="viscosity_standard_rotor" placeholder="Contoh: R3" value="{{ old('viscosity_standard_rotor', $specification->viscosity_standard_rotor) }}">
@@ -200,6 +200,15 @@
                                             </td>
                                             <td>
                                                 <input type="text" class="form-control" name="revs_result" id="revs_result" placeholder="Contoh: 6" value="{{ old('revs_result', $specification->revs_result) }}">
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="bg-light"><strong>Time</strong></td>
+                                            <td>
+                                                <input type="text" class="form-control" name="viscosity_time_standard" id="viscosity_time_standard" placeholder="e.g. 60 sec" value="{{ old('viscosity_time_standard', $specification->viscosity_time_standard) }}">
+                                            </td>
+                                            <td>
+                                                <input type="text" class="form-control" name="viscosity_time_result" id="viscosity_time_result" placeholder="e.g. 58 sec" value="{{ old('viscosity_time_result', $specification->viscosity_time_result) }}">
                                             </td>
                                         </tr>
                                         <tr>

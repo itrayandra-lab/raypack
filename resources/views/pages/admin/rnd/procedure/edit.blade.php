@@ -265,6 +265,7 @@ $(document).ready(function() {
                     { label: 'Warna', value: data.specification.color },
                     { label: 'Aroma', value: data.specification.odor },
                     { label: 'Viskositas', value: data.specification.viscosity },
+                    { label: 'Viskositas (Time)', value: data.specification.viscosity_time },
                     { label: 'pH', value: data.specification.ph },
                     { label: 'Homogenitas', value: data.specification.homogeneity },
                     { label: 'Kemasan', value: data.specification.packaging }

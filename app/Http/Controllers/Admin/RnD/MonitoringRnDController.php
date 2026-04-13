@@ -285,6 +285,10 @@ class MonitoringRnDController extends Controller
         
         $query = Formula::with([
             'sampleRequest.brand', 
+            'sampleRequest.formulas.specification',
+            'sampleRequest.formulas.procedures',
+            'sampleRequest.formulas.formulator',
+            'sampleRequest.formulas.operator',
             'customer.salesPic', 
             'formulator', 
             'operator', 
@@ -294,7 +298,8 @@ class MonitoringRnDController extends Controller
             'details.ingredientMaster',
             'details.function',
             'details.supplier',
-            'procedures'
+            'procedures',
+            'specification'
         ]);
         
         $this->applyCompanyFilterToFormula($query, $user);

@@ -127,8 +127,7 @@
 <div class="modal fade" id="feedbackModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            <div class="modal-header">                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
                 <h4 class="modal-title"><i class="fa fa-comments"></i> Feedback Formula: <span id="modal-formula"></span></h4>
             </div>
             <form id="feedback-form">

@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
 <div class="row">
@@ -56,8 +56,8 @@
                                 </li>
                                 <li role="presentation">
                                     <a href="#verifikasi" aria-controls="verifikasi" role="tab" data-toggle="tab">
-                                        <i class="fa fa-check-circle"></i>
-                                        <span class="tab-title">Verifikasi</span>
+                                        <i class="fa fa-tasks"></i>
+                                        <span class="tab-title">Progress</span>
                                         <span class="tab-subtitle">{{ $formula->status_label }}</span>
                                     </a>
                                 </li>
@@ -645,57 +645,211 @@
                                 <!-- Verifikasi Tab -->
                                 <div role="tabpanel" class="tab-pane" id="verifikasi">
                                     <div class="timeline-panel">
-                                        <h4><i class="fa fa-check-circle text-primary"></i> Status Verifikasi</h4>
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <div class="alert alert-{{ $formula->status === 'release' ? 'success' : ($formula->status === 'checking' ? 'warning' : 'info') }}">
-                                                    <h4>
-                                                        <i class="fa fa-{{ $formula->status === 'release' ? 'check-circle' : ($formula->status === 'checking' ? 'clock-o' : 'edit') }}"></i>
-                                                        Status: {{ $formula->status_label }}
-                                                    </h4>
-                                                    <p>
-                                                        @if($formula->status === 'draft')
-                                                            Formulasi masih dalam tahap draft dan dapat diedit.
-                                                        @elseif($formula->status === 'checking')
-                                                            Formulasi sedang dalam proses pengecekan dan verifikasi.
-                                                        @elseif($formula->status === 'release')
-                                                            Formulasi telah diverifikasi dan siap untuk produksi.
-                                                        @elseif($formula->status === 'update')
-                                                            Formulasi dalam status update dan memerlukan perubahan.
-                                                        @endif
-                                                    </p>
+                                        <h4><i class="fa fa-road text-primary"></i> Progress R&D</h4>
+
+                                        @php
+                                            $sr = $formula->sampleRequest;
+                                            $allFormulas = $sr ? $sr->formulas->sortBy('created_at') : collect([$formula]);
+                                            $srBadgeMap = [
+                                                'new'     => 'sr-new',
+                                                'pending' => 'sr-pending',
+                                                'release' => 'sr-release',
+                                                'reject'  => 'sr-reject',
+                                                'cancel'  => 'sr-cancel',
+                                                'hold'    => 'sr-hold',
+                                            ];
+                                            $fBadgeMap = [
+                                                'draft'    => 'f-draft',
+                                                'checking' => 'f-checking',
+                                                'release'  => 'f-release',
+                                                'update'   => 'f-update',
+                                            ];
+                                            $specBadgeMap = [
+                                                'PENDING'  => 'sp-pending',
+                                                'PROCESS'  => 'sp-process',
+                                                'REVISION' => 'sp-revision',
+                                                'FINISH'   => 'sp-finish',
+                                                'CANCEL'   => 'sp-cancel',
+                                                'CANCELED' => 'sp-cancel',
+                                            ];
+                                        @endphp
+
+                                        <!-- Step 1: Sample Request -->
+                                        <div class="progress-step">
+                                            <div class="progress-step-header">
+                                                <div class="progress-step-icon {{ $sr ? ($sr->status === 'release' ? 'done' : ($sr->status === 'pending' ? 'active' : 'pending')) : 'pending' }}">
+                                                    <i class="fa fa-file-text-o"></i>
+                                                </div>
+                                                <div class="progress-step-title">
+                                                    <strong>Sample Request</strong>
+                                                    @if($sr)
+                                                        <span class="pstatus {{ $srBadgeMap[$sr->status] ?? 'sr-cancel' }} ml-2">{{ $sr->status_label }}</span>
+                                                    @else
+                                                        <span class="pstatus sr-cancel ml-2">Tidak Ada</span>
+                                                    @endif
+                                                </div>
+                                                <div class="progress-step-date">
+                                                    {{ $sr ? $sr->created_at->format('d/m/Y H:i') : '-' }}
+                                                </div>
+                                            </div>
+                                            @if($sr)
+                                            <div class="progress-step-body">
+                                                <div class="row">
+                                                    <div class="col-md-4">
+                                                        <small class="text-muted">No. Request</small>
+                                                        <div><strong>{{ $sr->no_request }}</strong></div>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <small class="text-muted">Nama Produk</small>
+                                                        <div><strong>{{ $sr->product_name }}</strong></div>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <small class="text-muted">Brand</small>
+                                                        <div>{{ $sr->brand->brand_name ?? '-' }}</div>
+                                                    </div>
+                                                </div>
+                                                @if($sr->note_rnd)
+                                                <div class="progress-note mt-2">
+                                                    <i class="fa fa-comment-o text-info"></i>
+                                                    <strong>Catatan R&D:</strong> {{ $sr->note_rnd }}
+                                                </div>
+                                                @endif
+                                                @if($sr->note_marketing)
+                                                <div class="progress-note mt-1">
+                                                    <i class="fa fa-comment-o text-warning"></i>
+                                                    <strong>Catatan Marketing:</strong> {{ $sr->note_marketing }}
+                                                </div>
+                                                @endif
+                                            </div>
+                                            @endif
+                                        </div>
+
+                                        <div class="progress-connector"></div>
+
+                                        <!-- Step 2: Formula(s) -->
+                                        @foreach($allFormulas as $f)
+                                        @php
+                                            $isCurrent    = $f->id === $formula->id;
+                                            $spec         = $f->specification;
+                                            $pctDone      = $f->total_percentage >= 100;
+                                            $hasSpec      = $spec !== null;
+                                            $hasProcedure = $f->procedures->count() > 0;
+                                            $specStatusKey = $hasSpec ? strtoupper($spec->status) : null;
+                                            $phases = $f->details->groupBy('phase')->map(fn($g) => $g->count());
+                                        @endphp
+
+                                        <div class="progress-step {{ $isCurrent ? 'current' : '' }}">
+                                            <div class="progress-step-header">
+                                                <div class="progress-step-icon {{ $f->status === 'release' ? 'done' : ($f->status === 'checking' ? 'active' : 'pending') }}">
+                                                    <i class="fa fa-flask"></i>
+                                                </div>
+                                                <div class="progress-step-title">
+                                                    <strong>Formulasi &mdash; {{ $f->formula_no }}</strong>
+                                                    <span class="pstatus {{ $fBadgeMap[$f->status] ?? 'f-draft' }} ml-1">{{ $f->status_label }}</span>
+                                                </div>
+                                                <div class="progress-step-date">
+                                                    {{ $f->trial_date ? $f->trial_date->format('d/m/Y') : $f->created_at->format('d/m/Y') }}
+                                                </div>
+                                            </div>
+
+                                            <div class="progress-step-body">
+                                                <div class="rnd-subcards">
+
+                                                    {{-- Sub-card 1: Formulasi --}}
+                                                    <div class="rnd-subcard">
+                                                        <div class="rnd-subcard-title">
+                                                            <i class="fa fa-flask"></i> Formulasi
+                                                        </div>
+                                                        <div class="rnd-subcard-body">
+                                                            <div class="rnd-info-row">
+                                                                <span class="rnd-label">Total %</span>
+                                                                <span class="{{ $pctDone ? 'text-success' : 'text-warning' }}" style="font-weight:700;">
+                                                                    {{ rtrim(rtrim(number_format($f->total_percentage, 2), '0'), '.') }}%
+                                                                </span>
+                                                            </div>
+                                                            <div class="rnd-info-row">
+                                                                <span class="rnd-label">Fase</span>
+                                                                <span>
+                                                                    @forelse($phases as $phase => $count)
+                                                                        <span class="pstatus f-checking" style="font-size:10px;margin-right:3px;">{{ $phase }}: {{ $count }} bahan</span>
+                                                                    @empty
+                                                                        <span class="text-muted">-</span>
+                                                                    @endforelse
+                                                                </span>
+                                                            </div>
+                                                            @if($f->notes)
+                                                            <div class="rnd-note">
+                                                                <i class="fa fa-comment-o"></i> {{ $f->notes }}
+                                                            </div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+
+                                                    {{-- Sub-card 2: Spesifikasi Formulasi --}}
+                                                    <div class="rnd-subcard">
+                                                        <div class="rnd-subcard-title">
+                                                            <i class="fa fa-list-alt"></i> Spesifikasi Formulasi
+                                                            @if($hasSpec)
+                                                                <span class="pstatus {{ $specBadgeMap[$specStatusKey] ?? 'sp-pending' }}" style="float:right;font-size:10px;">{{ $spec->status_label }}</span>
+                                                            @else
+                                                                <span class="pstatus sr-cancel" style="float:right;font-size:10px;">Belum Dibuat</span>
+                                                            @endif
+                                                        </div>
+                                                        <div class="rnd-subcard-body">
+                                                            @if($hasSpec)
+                                                                <div class="rnd-info-row">
+                                                                    <span class="rnd-label">Tgl Dev</span>
+                                                                    <span>{{ $spec->dev_rnd_date ? $spec->dev_rnd_date->format('d/m/Y') : '-' }}</span>
+                                                                </div>
+                                                                @if($spec->note)
+                                                                <div class="rnd-note">
+                                                                    <i class="fa fa-comment-o"></i> {{ $spec->note }}
+                                                                </div>
+                                                                @elseif($specStatusKey === 'PENDING')
+                                                                <div class="rnd-note" style="border-left-color:#f39c12;color:#856404;background:#fff8e1;">
+                                                                    <i class="fa fa-exclamation-circle" style="color:#f39c12;"></i>
+                                                                    Spesifikasi masih pending, R&D belum memberikan keterangan alasan pending.
+                                                                </div>
+                                                                @endif
+                                                            @else
+                                                                <div class="text-muted" style="font-size:12px;">Belum dibuat.</div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+
+                                                    {{-- Sub-card 3: Prosedur Pembuatan --}}
+                                                    <div class="rnd-subcard">
+                                                        <div class="rnd-subcard-title">
+                                                            <i class="fa fa-cogs"></i> Prosedur Pembuatan
+                                                            @if($hasProcedure)
+                                                                <span class="pstatus sp-finish" style="float:right;font-size:10px;">{{ $f->procedures->count() }} Step</span>
+                                                            @else
+                                                                <span class="pstatus sr-cancel" style="float:right;font-size:10px;">Belum Ada</span>
+                                                            @endif
+                                                        </div>
+                                                        <div class="rnd-subcard-body">
+                                                            @if($hasProcedure)
+                                                                @foreach($f->procedures->take(3) as $proc)
+                                                                <div class="rnd-proc-row">
+                                                                    <span class="rnd-proc-step">{{ $proc->phase }}</span>
+                                                                    <span class="rnd-proc-desc">{{ Str::limit($proc->description, 80) }}</span>
+                                                                </div>
+                                                                @endforeach
+                                                                @if($f->procedures->count() > 3)
+                                                                <div style="font-size:11px;color:#888;margin-top:4px;">+ {{ $f->procedures->count() - 3 }} step lainnya...</div>
+                                                                @endif
+                                                            @else
+                                                                <div class="text-muted" style="font-size:12px;">Belum dibuat.</div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+
                                                 </div>
                                             </div>
                                         </div>
-                                        
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <h5>Riwayat Pembuatan</h5>
-                                                <table class="table table-bordered">
-                                                    <tr>
-                                                        <td width="40%"><strong>Dibuat Oleh</strong></td>
-                                                        <td>{{ $formula->creator->name ?? '-' }}</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td><strong>Tanggal Dibuat</strong></td>
-                                                        <td>{{ $formula->created_at->format('d/m/Y H:i') }}</td>
-                                                    </tr>
-                                                </table>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <h5>Riwayat Update</h5>
-                                                <table class="table table-bordered">
-                                                    <tr>
-                                                        <td width="40%"><strong>Diupdate Oleh</strong></td>
-                                                        <td>{{ $formula->updater->name ?? '-' }}</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td><strong>Tanggal Update</strong></td>
-                                                        <td>{{ $formula->updated_at ? $formula->updated_at->format('d/m/Y H:i') : '-' }}</td>
-                                                    </tr>
-                                                </table>
-                                            </div>
-                                        </div>
+                                        @if(!$loop->last)<div class="progress-connector"></div>@endif
+                                        @endforeach
+
                                     </div>
                                 </div>
                             </div>
@@ -960,6 +1114,191 @@
 .badge-danger { background-color: #dc3545; }
 .badge-warning { background-color: #ffc107; color: #212529; }
 .badge-info { background-color: #17a2b8; }
+
+/* Progress Timeline */
+.progress-step {
+    position: relative;
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 0;
+    overflow: hidden;
+    margin-bottom: 0;
+}
+.progress-step.current {
+    border-color: #007bff;
+    box-shadow: 0 0 0 2px rgba(0,123,255,0.15);
+}
+.progress-step-header {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    gap: 12px;
+}
+.progress-step.current .progress-step-header {
+    background: #e8f0fe;
+}
+.progress-step-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+    color: #fff;
+}
+.progress-step-icon.done { background: #28a745; }
+.progress-step-icon.active { background: #ffc107; color: #333; }
+.progress-step-icon.pending { background: #adb5bd; }
+.progress-step-title {
+    flex: 1;
+    font-size: 14px;
+}
+.progress-step-date {
+    font-size: 11px;
+    color: #888;
+    white-space: nowrap;
+}
+.progress-step-body {
+    padding: 14px 16px;
+    font-size: 13px;
+}
+.progress-connector {
+    width: 2px;
+    height: 24px;
+    background: #dee2e6;
+    margin: 0 auto;
+    position: relative;
+}
+.progress-connector::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 7px solid #dee2e6;
+    margin-left: -1px;
+}
+.progress-note {
+    background: #f8f9fa;
+    border-left: 3px solid #dee2e6;
+    padding: 6px 10px;
+    border-radius: 0 4px 4px 0;
+    font-size: 12px;
+    color: #555;
+}
+.ml-1 { margin-left: 4px; }
+.ml-2 { margin-left: 8px; }
+.mt-1 { margin-top: 6px; }
+.mt-2 { margin-top: 10px; }
+.font-weight-bold { font-weight: 700; }
+
+/* Spec substep smaller */
+.spec-substep { margin-left: 32px; border-style: dashed; }
+.progress-connector.short { height: 14px; }
+
+/* RnD Sub-cards inside formula step */
+.rnd-subcards {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.rnd-subcard {
+    flex: 1;
+    min-width: 180px;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+.rnd-subcard-title {
+    background: #f4f6f8;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #444;
+    border-bottom: 1px solid #e0e0e0;
+}
+.rnd-subcard-body {
+    padding: 8px 10px;
+    font-size: 12px;
+}
+.rnd-info-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+    align-items: flex-start;
+}
+.rnd-label {
+    color: #888;
+    min-width: 55px;
+    flex-shrink: 0;
+}
+.rnd-note {
+    margin-top: 6px;
+    background: #f8f9fa;
+    border-left: 3px solid #adb5bd;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #555;
+    border-radius: 0 3px 3px 0;
+}
+.rnd-proc-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 3px;
+    font-size: 11px;
+    align-items: flex-start;
+}
+.rnd-proc-step {
+    background: #e8f0fe;
+    color: #1a56db;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.rnd-proc-desc {
+    color: #444;
+    line-height: 1.4;
+}
+
+/* Custom status pills */
+.pstatus {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: #fff;
+}
+/* Sample Request statuses */
+.sr-new      { background: #3498db; }
+.sr-pending  { background: #f39c12; }
+.sr-release  { background: #27ae60; }
+.sr-reject   { background: #e74c3c; }
+.sr-cancel   { background: #95a5a6; }
+.sr-hold     { background: #8e44ad; }
+/* Formula statuses */
+.f-draft     { background: #7f8c8d; }
+.f-checking  { background: #e67e22; }
+.f-release   { background: #27ae60; }
+.f-update    { background: #2980b9; }
+/* Spec statuses */
+.sp-pending  { background: #17a2b8; }
+.sp-process  { background: #fd7e14; color:#fff; }
+.sp-revision { background: #e67e22; }
+.sp-finish   { background: #27ae60; }
+.sp-cancel   { background: #95a5a6; }
 </style>
 @endpush
 
