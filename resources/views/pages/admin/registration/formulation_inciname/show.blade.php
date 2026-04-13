@@ -258,7 +258,7 @@
                                                                @foreach($ingredient['inciname_list'] as $inciItem)
                                                                @php
                                                                    $conv = ($ingredient['percentage'] / 100) * $inciItem['percentage_breakdown'];
-                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 4, '.', ''), '0'), '.');
+                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 6, '.', ''), '0'), '.');
                                                                    $percentBahan = rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.');
                                                                    $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 2, '.', ''), '0'), '.');
                                                                @endphp
@@ -286,7 +286,7 @@
                                                     <small><strong class="text-success conversion-value">
                                                         @php
                                                             $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
-                                                            echo rtrim(rtrim(number_format($conversion, 4, '.', ''), '0'), '.');
+                                                            echo rtrim(rtrim(number_format($conversion, 6, '.', ''), '0'), '.');
                                                         @endphp%
                                                     </strong></small>
                                                 </td>
