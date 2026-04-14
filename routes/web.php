@@ -287,6 +287,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Purchasing - Procurement Order
         Route::get('procurement-orders/search-pr-items', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'searchPrItems'])->name('procurement-orders.search-pr-items')->middleware('permission:view procurement orders');
         Route::get('procurement-orders/get-rate', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getRate'])->name('procurement-orders.get-rate');
+        Route::get('procurement-orders/converters', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
         Route::resource('procurement-orders', \App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
         # Marketing Sample Request (Khusus Marketing)

@@ -199,12 +199,9 @@
                             <h4 class="text-primary" style="margin:0;">Breakdown INCINAME</h4>
                             <div style="display:flex;gap:6px;align-items:center;">
                                 <select id="select-view-mode" class="form-control input-sm" style="width:170px;font-size:12px;">
-                                    <option value="rnd">Research &amp; Development</option>
-                                    <option value="registrasi">Registrasi</option>
+                                    <option value="rnd" {{ $type === 'rnd' ? 'selected' : '' }}>Research &amp; Development</option>
+                                    <option value="registrasi" {{ $type === 'regist' ? 'selected' : '' }}>Registrasi</option>
                                 </select>
-                                <button id="btn-sort-conversion" class="btn btn-sm btn-default" title="Urutkan berdasarkan konversi">
-                                    <i class="fa fa-sort-amount-desc"></i> Sort Konversi
-                                </button>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -322,7 +319,9 @@
                 </div>
 
                 <div class="form-group" style="margin-top: 20px;">
-                    <a href="{{ route('registration.formulation-inciname.print', $formula->id) }}" class="btn btn-success" target="_blank">
+                    <a id="btn-print-report"
+                       href="{{ route('registration.formulation-inciname.print', $formula->id) }}?type={{ $type }}"
+                       class="btn btn-success" target="_blank">
                         <i class="fa fa-print"></i> Print Report
                     </a>
                     <a href="{{ route('registration.formulation-inciname.index') }}" class="btn btn-default">
@@ -381,15 +380,6 @@
 }
 .inci-info-btn:hover {
     transform: scale(1.2);
-}
-#btn-sort-conversion {
-    vertical-align: middle;
-    font-size: 11px;
-}
-#btn-sort-conversion:hover {
-    background-color: #337ab7;
-    color: #fff;
-    border-color: #337ab7;
 }
 @media (max-width: 768px) {
     .col-md-7, .col-md-5 {
@@ -534,15 +524,19 @@ $(document).ready(function() {
     }
 
     // ── Dropdown view mode ────────────────────────────────────────────────────
+    var basePrintUrl = '{{ route('registration.formulation-inciname.print', $formula->id) }}';
+
+    function syncPrintButton(mode) {
+        var typeParam = (mode === 'registrasi') ? 'regist' : 'rnd';
+        $('#btn-print-report').attr('href', basePrintUrl + '?type=' + typeParam);
+    }
+
     $('#select-view-mode').on('change', function() {
         var mode = $(this).val();
+        syncPrintButton(mode);
         if (mode === 'rnd') {
             // Kembalikan ke urutan asli (urutan Daftar Bahan Baku & Inciname)
             applyOrder(originalOrder.map(function(o) { return o.row; }));
-            sortAsc = false;
-            $('#btn-sort-conversion').find('i')
-                .removeClass('fa-sort-amount-asc')
-                .addClass('fa-sort-amount-desc');
         } else {
             // Registrasi: sort konversi DESC, jika sama inci_name ASC
             var rows = tbody.find('tr').get();
@@ -555,35 +549,9 @@ $(document).ready(function() {
                 return nameA.localeCompare(nameB);
             });
             applyOrder(rows);
-            sortAsc = false;
-            $('#btn-sort-conversion').find('i')
-                .removeClass('fa-sort-amount-asc')
-                .addClass('fa-sort-amount-desc');
         }
     });
 
-    // ── Sort konversi terbesar ke terkecil ───────────────────────────────────
-    var sortAsc = false;
-    $('#btn-sort-conversion').on('click', function() {
-        sortAsc = !sortAsc;
-        $(this).find('i').toggleClass('fa-sort-amount-desc', !sortAsc)
-                         .toggleClass('fa-sort-amount-asc', sortAsc);
-
-        var rows = tbody.find('tr').get();
-
-        rows.sort(function(a, b) {
-            var valA = parseFloat($(a).data('conversion')) || 0;
-            var valB = parseFloat($(b).data('conversion')) || 0;
-            if (valA === valB) {
-                var nameA = ($(a).data('inci-name') || '').toString();
-                var nameB = ($(b).data('inci-name') || '').toString();
-                return nameA.localeCompare(nameB);
-            }
-            return sortAsc ? valA - valB : valB - valA;
-        });
-
-        applyOrder(rows);
-    });
 });
 </script>
 @endpush

@@ -1,11 +1,27 @@
 @extends('layouts.admin.app')
 @section('title', $page)
-@section('content')
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+#items-table td, #items-table th { vertical-align: middle !important; }
+#items-table input, #items-table select { font-size: 13px; }
+.select2-container { width: 100% !important; }
+#items-table td.col-foreign { background: #fffde7; }
+#items-table td.col-idr    { background: #e8f5e9; }
+</style>
+@endpush
+
+@section('content')
 <div class="row">
     <div class="col-md-12">
-        <form id="po-form" action="{{ route('procurement-orders.store') }}" method="POST">
+        <form action="{{ route('procurement-orders.store') }}" method="POST" id="po-form">
             @csrf
+            <input type="hidden" name="payment_terms" value="">
+            <input type="hidden" name="delivery_address" value="">
+            <input type="hidden" name="discount_mode" id="discount_mode" value="nominal">
+            <input type="hidden" name="discount_value" id="discount_value" value="0">
+
             <div class="panel panel-primary">
                 <div class="panel-heading">
                     <h3 class="panel-title">{{ $page }}</h3>
@@ -14,16 +30,16 @@
 
                     {{-- Header --}}
                     <div class="row">
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="form-group">
                                 <label>Tanggal PO <span class="text-danger">*</span></label>
                                 <input type="date" name="po_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_id" id="supplier-select" class="form-control" required>
+                                <select name="supplier_id" class="form-control select2" required>
                                     <option value="">-- Pilih Supplier --</option>
                                     @foreach($suppliers as $s)
                                     <option value="{{ $s->id }}">{{ $s->full_name }}</option>
@@ -33,35 +49,27 @@
                         </div>
                         <div class="col-md-2">
                             <div class="form-group">
-                                <label>Mata Uang</label>
-                                <select name="currency" id="currency-select" class="form-control">
-                                    @foreach($currencies as $c)
-                                    <option value="{{ $c->code ?: $c->name }}" data-id="{{ $c->id }}">{{ $c->name }}</option>
-                                    @endforeach
+                                <label>PPN <span class="text-danger">*</span></label>
+                                <select name="ppn_mode" id="ppn_mode" class="form-control" required>
+                                    <option value="0">Non PPN (0%)</option>
+                                    <option value="ppn">PPN ({{ $ppnRate }}%)</option>
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-2">
                             <div class="form-group">
-                                <label>Kurs <small class="text-muted" id="kurs-date"></small></label>
-                                <div class="input-group">
-                                    <span class="input-group-addon">Rp</span>
-                                    <input type="number" name="exchange_rate" id="exchange-rate" class="form-control" value="1" min="0" step="any" required>
+                                <label>No. PO <small class="text-muted">(preview)</small></label>
+                                <div class="form-control" style="background:#f0f7ff;color:#1a73e8;font-weight:bold;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ $previewPoNumber }}">
+                                    {{ $previewPoNumber }}
                                 </div>
-                                <small id="kurs-warning" class="text-danger" style="display:none">
-                                    <i class="fa fa-exclamation-triangle"></i> Kurs belum tersedia, isi manual
-                                </small>
                             </div>
                         </div>
-                        {{-- Syarat Pembayaran & Alamat Pengiriman disembunyikan --}}
-                        <input type="hidden" name="payment_terms" value="">
                     </div>
                     <div class="row">
-                        <input type="hidden" name="delivery_address" value="">
                         <div class="col-md-12">
                             <div class="form-group">
                                 <label>Catatan</label>
-                                <textarea name="note" class="form-control" rows="2"></textarea>
+                                <textarea name="note" class="form-control" rows="2" placeholder="Catatan tambahan untuk supplier..."></textarea>
                             </div>
                         </div>
                     </div>
@@ -69,75 +77,118 @@
                     <hr>
 
                     {{-- Tabel Item --}}
-                    <h4>Item Pembelian
-                        <button type="button" class="btn btn-success btn-xs pull-right" id="add-row">
-                            <i class="fa fa-plus"></i> Tambah Baris
-                        </button>
-                    </h4>
-                    <div class="table-responsive">
-                        <table class="table table-bordered" id="items-table">
-                            <thead>
+                    <h4>Item Pembelian</h4>
+
+                    <table class="table table-bordered" id="items-table">
+                        <thead>
+                            <tr>
+                                <th width="22%">Nama Barang</th>
+                                <th width="6%">Qty</th>
+                                <th width="7%">Satuan</th>
+                                <th width="14%">Mata Uang / Kurs</th>
+                                <th width="10%" style="background:#fffde7">Harga Asing</th>
+                                <th width="10%" style="background:#e8f5e9">Harga IDR</th>
+                                <th width="10%">IDR Result</th>
+                                <th width="6%">Disc %</th>
+                                <th width="10%">Total</th>
+                                <th width="5%">
+                                    <button type="button" class="btn btn-success btn-sm" id="add-row">
+                                        <i class="fa fa-plus"></i>
+                                    </button>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="items-body">
+                            {{-- rows via JS --}}
+                        </tbody>
+                    </table>
+
+                    {{-- Summary --}}
+                    <div class="row">
+                        <div class="col-md-5 col-md-offset-7">
+                            <table class="table table-condensed table-bordered">
                                 <tr>
-                                    <th width="3%">#</th>
-                                    <th width="25%">Nama Barang <small class="text-muted">(dari PR yang di-acc)</small></th>
-                                    <th width="9%">Qty</th>
-                                    <th width="8%">Satuan</th>
-                                    <th width="11%">Harga Satuan</th>
-                                    <th width="7%">Disc %</th>
-                                    <th width="7%">PPN %</th>
-                                    <th width="11%">Total</th>
-                                    <th width="13%">Catatan</th>
-                                    <th width="4%"></th>
+                                    <td>
+                                        Subtotal
+                                        <button type="button" class="btn btn-xs btn-warning pull-right" id="btn-discount">
+                                            <i class="fa fa-tag"></i> Diskon
+                                        </button>
+                                    </td>
+                                    <td class="text-right" id="summary-subtotal">Rp0</td>
                                 </tr>
-                            </thead>
-                            <tbody id="items-body"></tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="7" class="text-right"><strong>Subtotal</strong></td>
-                                    <td class="text-right" id="subtotal-display">0</td>
-                                    <td colspan="2"></td>
+                                <tr id="row-discount" style="display:none">
+                                    <td class="text-muted">Diskon <span id="discount-label"></span></td>
+                                    <td class="text-right text-danger" id="summary-discount">- Rp0</td>
                                 </tr>
-                                <tr>
-                                    <td colspan="7" class="text-right">Diskon (Rp)</td>
-                                    <td><input type="number" name="discount_amount" id="discount-amount" class="form-control input-sm text-right" value="0" min="0" step="any"></td>
-                                    <td colspan="2"></td>
+                                <tr id="row-after-disc" style="display:none">
+                                    <td class="text-muted">Setelah Diskon</td>
+                                    <td class="text-right" id="summary-after-disc">Rp0</td>
                                 </tr>
-                                <tr>
-                                    <td colspan="7" class="text-right">Pajak (Rp)</td>
-                                    <td><input type="number" name="tax_amount" id="tax-amount" class="form-control input-sm text-right" value="0" min="0" step="any"></td>
-                                    <td colspan="2"></td>
+                                <tr id="ppn-row" style="display:none">
+                                    <td>PPN <span id="ppn-rate-label"></span></td>
+                                    <td class="text-right text-warning" id="summary-ppn">Rp0</td>
                                 </tr>
                                 <tr class="active">
-                                    <td colspan="7" class="text-right"><strong>Grand Total</strong></td>
-                                    <td class="text-right"><strong id="grand-total-display">0</strong></td>
-                                    <td colspan="2"></td>
+                                    <td><strong>Grand Total</strong></td>
+                                    <td class="text-right text-primary">
+                                        <strong id="grand-total" style="font-size:15px">Rp0</strong>
+                                    </td>
                                 </tr>
-                            </tfoot>
-                        </table>
+                            </table>
+                        </div>
                     </div>
 
                 </div>
                 <div class="panel-footer text-right">
                     <a href="{{ route('procurement-orders.index') }}" class="btn btn-default">Batal</a>
-                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-save"></i> Simpan Procurement Order
+                    </button>
                 </div>
             </div>
         </form>
     </div>
 </div>
 
+{{-- Modal Diskon --}}
+<div class="modal fade" id="modal-discount" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-tag"></i> Atur Diskon</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Mode Diskon</label>
+                    <select id="modal-discount-mode" class="form-control">
+                        <option value="nominal">Nominal (Rp)</option>
+                        <option value="percentage">Persentase (%)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="modal-disc-nom-group">
+                    <label>Nominal Diskon</label>
+                    <div class="input-group">
+                        <span class="input-group-addon">Rp</span>
+                        <input type="number" id="modal-discount-nominal" class="form-control" value="0" min="0" step="any">
+                    </div>
+                </div>
+                <div class="form-group" id="modal-disc-pct-group" style="display:none">
+                    <label>Persentase Diskon</label>
+                    <div class="input-group">
+                        <input type="number" id="modal-discount-pct" class="form-control" value="0" min="0" max="100" step="any">
+                        <span class="input-group-addon">%</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-apply-discount">Terapkan</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
-
-@push('styles')
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<style>
-.select2-container { width: 100% !important; }
-.select2-results__option small,
-.select2-results__option div small { color: #ccc !important; }
-.select2-results__option--highlighted small,
-.select2-results__option--highlighted div small { color: #ddd !important; }
-</style>
-@endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -146,198 +197,242 @@ $(document).ready(function () {
     let rowIdx = 0;
     const searchUrl = "{{ route('procurement-orders.search-pr-items') }}";
 
-    $('#supplier-select').select2({ placeholder: 'Pilih supplier...', allowClear: true });
+    const converters = @json($convertersJs);
+    const uomOpts    = @json($uomsJs);
+    const ppnRate    = {{ $ppnRate }};
 
-    // Auto-fetch kurs saat currency berubah
-    const rateUrl = "{{ route('procurement-orders.get-rate') }}";
+    $('.select2').select2({ placeholder: 'Pilih...', allowClear: true });
 
-    function fetchRate(currencyId) {
-        if (!currencyId) return;
-        $.get(rateUrl, { currency_id: currencyId }, function (res) {
-            if (res.rate) {
-                $('#exchange-rate').val(res.rate);
-                $('#kurs-date').text(res.start_date ? '(per ' + res.start_date + ')' : '');
-                $('#kurs-warning').hide();
-            } else {
-                $('#exchange-rate').val('');
-                $('#kurs-date').text('');
-                $('#kurs-warning').show();
-            }
-        });
+    function fmtRp(n) {
+        return 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
     }
 
-    $('#currency-select').on('change', function () {
-        const selectedId = $(this).find(':selected').data('id');
-        const val = $(this).val();
-        if (val === 'IDR') {
-            $('#exchange-rate').val(1);
-            $('#kurs-date').text('');
-        } else {
-            fetchRate(selectedId);
-        }
-    });
-
-    // Trigger saat load jika default bukan IDR
-    (function () {
-        const sel = $('#currency-select');
-        if (sel.val() !== 'IDR') fetchRate(sel.find(':selected').data('id'));
-    })();
-
-    const uomOptions = '<option value="">--</option>' +
-        @foreach($uoms as $uom)
-        '<option value="{{ $uom->id }}">{{ $uom->symbol }}</option>' +
-        @endforeach '';
-
-    function fmt(n) {
-        return parseFloat(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
-    }
-
-    function calcRowTotal(row) {
-        const qty   = parseFloat(row.find('.qty-input').val()) || 0;
-        const price = parseFloat(row.find('.price-input').val()) || 0;
-        const disc  = parseFloat(row.find('.disc-input').val()) || 0;
-        const tax   = parseFloat(row.find('.tax-input').val()) || 0;
-        const base  = qty * price;
-        const d     = base * (disc / 100);
-        const t     = (base - d) * (tax / 100);
-        const total = base - d + t;
-        row.find('.total-display').text(fmt(total));
-        row.find('.total-hidden').val(total.toFixed(2));
+    function calcRow(tr) {
+        const kurs    = parseFloat(tr.find('.kurs-h').val()) || 1;
+        const foreign = parseFloat(tr.find('.price-foreign').val()) || 0;
+        const idr     = parseFloat(tr.find('.price-idr').val()) || 0;
+        const qty     = parseFloat(tr.find('.qty-input').val()) || 1;
+        const disc    = parseFloat(tr.find('.disc-input').val()) || 0;
+        const idrRes  = (kurs * foreign) + idr;
+        const total   = idrRes * qty * (1 - disc / 100);
+        tr.find('.idr-result').val(fmtRp(idrRes));
+        tr.find('.total-disp').val(fmtRp(total));
+        tr.find('.total-h').val(total.toFixed(2));
         recalcGrand();
     }
 
     function recalcGrand() {
         let sub = 0;
-        $('#items-body tr').each(function () { sub += parseFloat($(this).find('.total-hidden').val()) || 0; });
-        const disc  = parseFloat($('#discount-amount').val()) || 0;
-        const tax   = parseFloat($('#tax-amount').val()) || 0;
-        $('#subtotal-display').text(fmt(sub));
-        $('#grand-total-display').text(fmt(sub - disc + tax));
+        $('#items-body tr').each(function () { sub += parseFloat($(this).find('.total-h').val()) || 0; });
+
+        // Diskon
+        const dMode  = $('#discount_mode').val();
+        const dVal   = parseFloat($('#discount_value').val()) || 0;
+        const discAmt = dMode === 'percentage' ? sub * dVal / 100 : dVal;
+        const afterDisc = sub - discAmt;
+
+        // PPN
+        const isPpn = $('#ppn_mode').val() === 'ppn';
+        const ppn   = isPpn ? afterDisc * ppnRate / 100 : 0;
+        const grand = afterDisc + ppn;
+
+        $('#summary-subtotal').text(fmtRp(sub));
+
+        if (discAmt > 0) {
+            const label = dMode === 'percentage' ? '(' + dVal + '%)' : '';
+            $('#discount-label').text(label);
+            $('#summary-discount').text('- ' + fmtRp(discAmt));
+            $('#summary-after-disc').text(fmtRp(afterDisc));
+            $('#row-discount').show();
+            $('#row-after-disc').show();
+        } else {
+            $('#row-discount, #row-after-disc').hide();
+        }
+
+        if (isPpn) {
+            $('#ppn-rate-label').text('(' + ppnRate + '%)');
+            $('#summary-ppn').text(fmtRp(ppn));
+            $('#ppn-row').show();
+        } else {
+            $('#ppn-row').hide();
+        }
+
+        $('#grand-total').text(fmtRp(grand));
     }
 
-    function buildRow(idx) {
-        return '<tr data-idx="' + idx + '">' +
-            '<td class="text-center">' + (idx + 1) + '</td>' +
-            '<td>' +
-                '<input type="hidden" name="items[' + idx + '][purchase_request_item_id]" class="pr-item-id">' +
-                '<input type="hidden" name="items[' + idx + '][item_type]" class="item-type-hidden" value="OTHER">' +
-                '<input type="hidden" name="items[' + idx + '][item_id]" class="item-id-hidden">' +
-                '<input type="hidden" name="items[' + idx + '][item_name]" class="item-name-hidden">' +
-                '<select class="form-control input-sm item-search-select" style="width:100%"></select>' +
-            '</td>' +
-            '<td><input type="number" name="items[' + idx + '][quantity]" class="form-control input-sm text-right qty-input" value="1" min="0.0001" step="any" required></td>' +
-            '<td><select name="items[' + idx + '][uom_id]" class="form-control input-sm uom-sel" required>' + uomOptions + '</select></td>' +
-            '<td><input type="number" name="items[' + idx + '][unit_price]" class="form-control input-sm text-right price-input" value="0" min="0" step="any" required></td>' +
-            '<td><input type="number" name="items[' + idx + '][discount_percent]" class="form-control input-sm text-right disc-input" value="0" min="0" max="100" step="any"></td>' +
-            '<td><input type="number" name="items[' + idx + '][tax_percent]" class="form-control input-sm text-right tax-input" value="0" min="0" max="100" step="any"></td>' +
-            '<td class="text-right total-display">0</td>' +
-            '<input type="hidden" name="items[' + idx + '][total_price]" class="total-hidden" value="0">' +
-            '<td><input type="text" name="items[' + idx + '][note]" class="form-control input-sm" placeholder="Catatan..."></td>' +
-            '<td class="text-center"><button type="button" class="btn btn-danger btn-xs remove-row"><i class="fa fa-trash"></i></button></td>' +
-        '</tr>';
+    $('#ppn_mode').on('change', recalcGrand);
+
+    // Modal diskon
+    $('#btn-discount').on('click', function () { $('#modal-discount').modal('show'); });
+
+    $('#modal-discount-mode').on('change', function () {
+        if ($(this).val() === 'nominal') {
+            $('#modal-disc-nom-group').show();
+            $('#modal-disc-pct-group').hide();
+        } else {
+            $('#modal-disc-nom-group').hide();
+            $('#modal-disc-pct-group').show();
+        }
+    });
+
+    $('#btn-apply-discount').on('click', function () {
+        const mode = $('#modal-discount-mode').val();
+        const val  = mode === 'nominal'
+            ? parseFloat($('#modal-discount-nominal').val()) || 0
+            : parseFloat($('#modal-discount-pct').val()) || 0;
+        $('#discount_mode').val(mode);
+        $('#discount_value').val(val);
+        $('#modal-discount').modal('hide');
+        recalcGrand();
+    });
+
+    function convOpts() {
+        let o = '<option value="">IDR langsung</option>';
+        converters.forEach(c => {
+            o += '<option value="' + c.id + '" data-kurs="' + c.kurs + '" data-code="' + c.code + '">' + c.label + '</option>';
+        });
+        return o;
     }
 
-    function initItemSelect(row) {
-        const sel = row.find('.item-search-select');
-
-        sel.select2({
-            placeholder: 'Cari barang dari PR yang di-acc...',
-            allowClear: true,
-            minimumInputLength: 0,
-            ajax: {
-                url: searchUrl,
-                dataType: 'json',
-                delay: 250,
-                data: function (p) { return { q: p.term || '' }; },
-                processResults: function (data) {
-                    return {
-                        results: data.results.map(function (i) {
-                            return {
-                                id:   i.id,
-                                text: i.item_name,
-                                data: i
-                            };
-                        })
-                    };
-                }
-            },
-            templateResult: function (item) {
-                if (!item.id) return item.text;
-                const d = item.data || {};
-                return $('<div><div>' + item.text + '</div><small style="color:#888">No PR: ' + (d.pr_number || '-') + ' | Qty acc: ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</small></div>');
-            }
-        });
-
-        sel.on('select2:select', function (e) {
-            const d = e.params.data.data;
-            row.find('.pr-item-id').val(d.id);
-            row.find('.item-type-hidden').val(d.item_type);
-            row.find('.item-id-hidden').val(d.item_id || '');
-            row.find('.item-name-hidden').val(d.item_name);
-            row.find('.qty-input').val(d.qty);
-            // Set satuan
-            const uomSel = row.find('.uom-sel');
-            uomSel.val(d.uom_id).trigger('change');
-            calcRowTotal(row);
-        });
-
-        sel.on('select2:clear', function () {
-            row.find('.pr-item-id, .item-type-hidden, .item-id-hidden, .item-name-hidden').val('');
-            row.find('.item-type-hidden').val('OTHER');
-        });
+    function uomOptsHtml() {
+        return uomOpts.map(u => '<option value="' + u.id + '">' + u.text + '</option>').join('');
     }
 
     function addRow() {
-        const idx    = rowIdx++;
-        const newRow = $(buildRow(idx));
-        $('#items-body').append(newRow);
+        const i  = rowIdx++;
+        const tr = $('<tr data-idx="' + i + '">' +
+            '<td>' +
+                '<input type="hidden" name="items[' + i + '][purchase_request_item_id]" class="pr-id-h">' +
+                '<input type="hidden" name="items[' + i + '][item_type]" class="type-h" value="OTHER">' +
+                '<input type="hidden" name="items[' + i + '][item_id]" class="id-h">' +
+                '<input type="hidden" name="items[' + i + '][item_name]" class="name-h">' +
+                '<select class="form-control item-sel" style="width:100%"></select>' +
+            '</td>' +
+            '<td><input type="number" name="items[' + i + '][quantity]" class="form-control qty-input" value="1" min="0.0001" step="any" required></td>' +
+            '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml() + '</select></td>' +
+            '<td>' +
+                '<input type="hidden" name="items[' + i + '][converter_id]" class="conv-id-h">' +
+                '<input type="hidden" name="items[' + i + '][currency_code]" class="code-h" value="IDR">' +
+                '<input type="hidden" name="items[' + i + '][kurs]" class="kurs-h" value="1">' +
+                '<select class="form-control conv-sel">' + convOpts() + '</select>' +
+            '</td>' +
+            '<td class="col-foreign"><input type="number" name="items[' + i + '][price_foreign]" class="form-control price-foreign" min="0" step="any" placeholder="-"></td>' +
+            '<td class="col-idr"><input type="number" name="items[' + i + '][price_idr]" class="form-control price-idr" min="0" step="any" placeholder="-"></td>' +
+            '<td><input type="text" class="form-control idr-result" value="Rp0" readonly style="background:#f9f9f9;font-weight:bold;color:#27ae60"></td>' +
+            '<td><input type="number" name="items[' + i + '][discount_percent]" class="form-control disc-input" value="0" min="0" max="100" step="any"></td>' +
+            '<td><input type="text" class="form-control total-disp" value="Rp0" readonly style="background:#f9f9f9;font-weight:bold;color:#2980b9"></td>' +
+            '<input type="hidden" name="items[' + i + '][total_price]" class="total-h" value="0">' +
+            '<td class="text-center"><button type="button" class="btn btn-danger btn-sm rm-row"><i class="fa fa-trash"></i></button></td>' +
+        '</tr>');
 
-        newRow.find('.uom-sel').select2({ placeholder: 'Satuan...', allowClear: true });
-        initItemSelect(newRow);
+        $('#items-body').append(tr);
 
-        newRow.find('.qty-input, .price-input, .disc-input, .tax-input').on('input', function () {
-            calcRowTotal($(this).closest('tr'));
+        // Select2 nama barang
+        tr.find('.item-sel').select2({
+            placeholder: 'Cari dari PR / ketik manual...',
+            allowClear: true, tags: true, minimumInputLength: 0,
+            ajax: {
+                url: searchUrl, dataType: 'json', delay: 250,
+                data: p => ({ q: p.term || '' }),
+                processResults: data => ({
+                    results: data.results.map(i => ({ id: i.item_name, text: i.item_name, data: i }))
+                })
+            },
+            templateResult: item => {
+                if (!item.id) return item.text;
+                const d = item.data || {};
+
+                // Badge tipe barang
+                const typeMap = {
+                    'INGREDIENT': { label: 'BB',      color: '#1a73e8', bg: '#e8f0fe' },
+                    'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
+                    'OTHER':      { label: 'Lainnya', color: '#e65100', bg: '#fff3e0' },
+                };
+                const t = typeMap[d.item_type] || { label: d.item_type || '?', color: '#555', bg: '#f5f5f5' };
+                const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
+
+                // Item baru diketik manual (bukan dari PR)
+                if (!d.pr_number) {
+                    return $(
+                        '<div>' +
+                            badge + '<strong>' + item.text + '</strong>' +
+                            '<br><span style="color:inherit;opacity:.75;font-size:11px"><i class="fa fa-pencil"></i> Item baru — tidak terkait PR</span>' +
+                        '</div>'
+                    );
+                }
+                return $(
+                    '<div>' +
+                        badge + '<strong>' + item.text + '</strong>' +
+                        '<br><span style="color:inherit;opacity:.85;font-size:11px">' + d.pr_number + ' &nbsp;|&nbsp; ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</span>' +
+                        '<br><span style="color:inherit;opacity:.7;font-size:11px"><i class="fa fa-clock-o"></i> ' + (d.time_ago || '') + '</span>' +
+                    '</div>'
+                );
+            }
+        }).on('select2:select', function (e) {
+            const d = e.params.data.data;
+            if (d) {
+                tr.find('.pr-id-h').val(d.id);
+                tr.find('.type-h').val(d.item_type);
+                tr.find('.id-h').val(d.item_id || '');
+                tr.find('.name-h').val(d.item_name);
+                tr.find('.qty-input').val(d.qty);
+                tr.find('.uom-sel').val(d.uom_id).trigger('change');
+            } else {
+                tr.find('.name-h').val(e.params.data.text);
+            }
+        }).on('select2:clear', function () {
+            tr.find('.pr-id-h,.type-h,.id-h,.name-h').val('');
+            tr.find('.type-h').val('OTHER');
         });
+
+        tr.find('.uom-sel').select2({ placeholder: '-', allowClear: true });
+
+        tr.find('.conv-sel').select2({ placeholder: '-- Pilih Mata Uang --', allowClear: true });
+
+        tr.find('.conv-sel').on('change', function () {
+            const opt  = $(this).find(':selected');
+            const kurs = parseFloat(opt.data('kurs')) || 1;
+            const code = opt.data('code') || 'IDR';
+            const id   = $(this).val() || '';
+            tr.find('.kurs-h').val(kurs);
+            tr.find('.code-h').val(code);
+            tr.find('.conv-id-h').val(id);
+            calcRow(tr);
+        });
+
+        tr.find('.qty-input, .price-foreign, .price-idr, .disc-input').on('input', function () { calcRow(tr); });
+        tr.find('.rm-row').on('click', function () { tr.remove(); recalcGrand(); });
     }
 
-    addRow();
-
     $('#add-row').on('click', addRow);
+    addRow(); // 1 baris default
 
-    $(document).on('click', '.remove-row', function () {
-        if ($('#items-body tr').length > 1) { $(this).closest('tr').remove(); recalcGrand(); }
-    });
-
-    $('#discount-amount, #tax-amount').on('input', recalcGrand);
-
-    // Sync item_name sebelum submit (karena select2 tidak submit value text)
+    // Submit
     $('#po-form').on('submit', function (e) {
         e.preventDefault();
 
-        // Validasi minimal 1 item
+        $('#items-body tr').each(function () {
+            const h = $(this).find('.name-h');
+            if (!h.val()) h.val($(this).find('.item-sel').val() || '');
+        });
+
         let valid = true;
         $('#items-body tr').each(function () {
-            const name = $(this).find('.item-name-hidden').val();
-            if (!name) {
-                Swal.fire('Perhatian', 'Pilih nama barang untuk semua baris item.', 'warning');
-                valid = false;
-                return false;
+            if (!$(this).find('.name-h').val()) {
+                Swal.fire('Perhatian', 'Isi nama barang untuk semua baris.', 'warning');
+                valid = false; return false;
             }
         });
         if (!valid) return;
 
-        const btn = $(this).find('button[type="submit"]');
+        const btn = $(this).find('[type="submit"]');
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
         $.ajax({
-            url: $(this).attr('action'),
-            type: 'POST',
-            data: $(this).serialize(),
-            success: function (res) {
-                window.location.href = res.redirect || "{{ route('procurement-orders.index') }}";
-            },
-            error: function (xhr) {
-                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            url: $(this).attr('action'), type: 'POST', data: $(this).serialize(),
+            success: res => { window.location.href = res.redirect || "{{ route('procurement-orders.index') }}"; },
+            error: xhr => {
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Procurement Order');
                 let msg = 'Terjadi kesalahan.';
                 if (xhr.responseJSON?.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
                 else if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
