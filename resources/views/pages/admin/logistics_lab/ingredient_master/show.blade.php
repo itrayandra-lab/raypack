@@ -106,7 +106,7 @@
                                         <div class="col-md-6">
                                             <div class="form-group">
                                                 <label>Percentage Breakdown <span class="text-danger">*</span></label>
-                                                <input type="number" name="percentage_breakdown" class="form-control" placeholder="0-100" min="0" max="100" step="0.01" required>
+                                                <input type="number" name="percentage_breakdown" class="form-control" placeholder="0-100" min="0" max="100" step="0.001" required>
                                             </div>
                                         </div>
                                     </div>
