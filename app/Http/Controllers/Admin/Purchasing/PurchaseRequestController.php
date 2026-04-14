@@ -19,69 +19,260 @@ class PurchaseRequestController extends Controller
         abort_unless(auth()->user()->can('view purchase requests'), 403);
 
         if ($request->ajax()) {
-            $query = PurchaseRequest::with(['requester'])
-                ->orderBy('created_at', 'desc');
 
-            if ($request->filled('status_filter') && $request->status_filter !== 'all') {
-                $query->where('status', $request->status_filter);
+            if ($request->has('get_counts')) {
+                return response()->json($this->getItemStatusCounts());
+            }
+
+            // Query per ITEM, bukan per header PR
+            $query = \App\Models\PurchaseRequestItem::with([
+                    'purchaseRequest.requester',
+                    'uom',
+                    'approvedBy',
+                ])
+                ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
+                ->select('t_purchase_request_item.*')
+                ->orderBy('t_purchase_request_item.created_at', 'desc');
+
+            // Filter milik sendiri kalau tidak punya view all
+            if (!auth()->user()->can('view all purchase requests')) {
+                $query->where('t_purchase_request.requester_id', auth()->id());
+            }
+
+            // Filter status item
+            if ($request->filled('status') && $request->status !== 'all') {
+                $query->where('t_purchase_request_item.item_status', $request->status);
             }
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('requester_name', fn($row) => $row->requester ? $row->requester->name : '-')
-                ->addColumn('request_date_fmt', fn($row) => Carbon::parse($row->request_date)->format('d/m/Y'))
+                ->filter(function ($q) use ($request) {
+                    if ($request->filled('search') && $request->search['value'] !== '') {
+                        $s = $request->search['value'];
+                        $sl = strtolower($s);
+
+                        // Map label jenis ke nilai DB
+                        $typeMap = [
+                            'bahan baku'  => 'INGREDIENT',
+                            'ingredient'  => 'INGREDIENT',
+                            'kemasan'     => 'PACKAGING',
+                            'packaging'   => 'PACKAGING',
+                            'lainnya'     => 'OTHER',
+                            'other'       => 'OTHER',
+                        ];
+                        $mappedType = $typeMap[$sl] ?? null;
+
+                        // Map label status item ke nilai DB
+                        $statusMap = [
+                            'pending'    => 'Pending',
+                            'disetujui'  => 'Approved',
+                            'approved'   => 'Approved',
+                            'sebagian'   => 'Partial',
+                            'partial'    => 'Partial',
+                            'ditolak'    => 'Rejected',
+                            'rejected'   => 'Rejected',
+                            'hold'       => 'Hold',
+                            'tunda'      => 'Hold',
+                        ];
+                        $mappedStatus = $statusMap[$sl] ?? null;
+
+                        // Map label status ke nilai DB
+                        $statusMap = [
+                            'pending'    => 'Pending',
+                            'disetujui'  => 'Approved',
+                            'approved'   => 'Approved',
+                            'sebagian'   => 'Partial',
+                            'partial'    => 'Partial',
+                            'ditolak'    => 'Rejected',
+                            'rejected'   => 'Rejected',
+                            'hold'       => 'Hold',
+                            'ditunda'    => 'Hold',
+                        ];
+                        $mappedStatus = $statusMap[$sl] ?? null;
+
+                        // Coba parse tanggal dari input (format d/m/Y atau Y-m-d)
+                        $dateSearch = null;
+                        try {
+                            if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $s)) {
+                                $dateSearch = \Carbon\Carbon::createFromFormat('d/m/Y', $s)->format('Y-m-d');
+                            } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) {
+                                $dateSearch = $s;
+                            }
+                        } catch (\Exception $e) {}
+
+                        // Cek apakah search mengandung kata "hari" → cari berdasarkan range required_date
+                        $daysSearch = null;
+                        if (preg_match('/(\d+)\s*hari/', $sl, $m)) {
+                            $daysSearch = (int) $m[1];
+                        }
+
+                        $q->where(function ($sub) use ($s, $mappedType, $mappedStatus, $dateSearch, $daysSearch) {
+                            $sub->where('t_purchase_request_item.item_name', 'like', "%{$s}%")
+                                ->orWhere('t_purchase_request_item.note', 'like', "%{$s}%")
+                                ->orWhereHas('purchaseRequest', fn($r) =>
+                                    $r->where('request_number', 'like', "%{$s}%")
+                                      ->orWhereHas('requester', fn($u) => $u->where('name', 'like', "%{$s}%"))
+                                );
+
+                            // Filter jenis barang
+                            if ($mappedType) {
+                                $sub->orWhere('t_purchase_request_item.item_type', $mappedType);
+                            }
+
+                            // Filter status item
+                            if ($mappedStatus) {
+                                $sub->orWhere('t_purchase_request_item.item_status', $mappedStatus);
+                            }
+
+                            // Filter tanggal dibutuhkan
+                            if ($dateSearch) {
+                                $sub->orWhereDate('t_purchase_request_item.required_date', $dateSearch);
+                            }
+
+                            // Filter "X hari lagi" → cari required_date dalam X hari ke depan
+                            if ($daysSearch !== null) {
+                                $from = now()->startOfDay();
+                                $to   = now()->startOfDay()->addDays($daysSearch);
+                                $sub->orWhereBetween('t_purchase_request_item.required_date', [$from, $to]);
+                            }
+
+                            // Filter "terlambat" → required_date sudah lewat
+                            if (str_contains(strtolower($s), 'terlambat')) {
+                                $sub->orWhere('t_purchase_request_item.required_date', '<', now()->startOfDay());
+                            }
+
+                            // Filter "hari ini"
+                            if (str_contains(strtolower($s), 'hari ini')) {
+                                $sub->orWhereDate('t_purchase_request_item.required_date', today());
+                            }
+                        });
+                    }
+                }, true)
+                ->addColumn('pr_info', function ($row) {
+                    $pr  = $row->purchaseRequest;
+                    $req = $pr?->requester?->name ?? '-';
+                    $html  = '<strong>' . ($pr?->request_number ?? '-') . '</strong>';
+                    $html .= '<br><small class="text-muted"><i class="fa fa-user"></i> ' . e($req) . '</small>';
+                    $html .= '<br><small class="text-muted"><i class="fa fa-calendar"></i> ' . ($pr?->request_date?->format('d/m/Y') ?? '-') . '</small>';
+                    return $html;
+                })
+                ->addColumn('item_info', function ($row) {
+                    $typeMap = ['INGREDIENT' => ['label' => 'Bahan Baku', 'color' => 'info'], 'PACKAGING' => ['label' => 'Kemasan', 'color' => 'primary'], 'OTHER' => ['label' => 'Lainnya', 'color' => 'default']];
+                    $t    = $typeMap[$row->item_type] ?? ['label' => $row->item_type, 'color' => 'default'];
+                    $html = '<span class="label label-' . $t['color'] . '">' . $t['label'] . '</span> ';
+                    $html .= '<strong>' . e($row->item_name ?? '-') . '</strong>';
+                    if ($row->required_date) {
+                        $diff = now()->startOfDay()->diffInDays($row->required_date, false);
+                        if ($diff <= 3) {
+                            $urgentLabel = $diff < 0 ? 'Terlambat ' . abs($diff) . ' hari' : ($diff === 0 ? 'Hari ini' : $diff . ' hari lagi');
+                            $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> ' . $urgentLabel . '</small>';
+                        } else {
+                            $html .= '<br><small class="text-muted"><i class="fa fa-calendar"></i> Dibutuhkan: ' . $row->required_date->format('d/m/Y') . '</small>';
+                        }
+                    }
+                    return $html;
+                })
+                ->addColumn('qty_info', function ($row) {
+                    $qty = rtrim(rtrim(number_format($row->quantity, 4, ',', '.'), '0'), ',');
+                    $html = $qty . ' ' . ($row->uom?->symbol ?? '');
+                    if ($row->qty_approved !== null) {
+                        $qtyAcc = rtrim(rtrim(number_format($row->qty_approved, 4, ',', '.'), '0'), ',');
+                        $html .= '<br><small class="text-success"><i class="fa fa-check"></i> Acc: ' . $qtyAcc . '</small>';
+                    }
+                    return $html;
+                })
                 ->addColumn('status_badge', function ($row) {
                     $map = [
-                        'Draft'     => 'default',
-                        'Submitted' => 'warning',
-                        'Approved'  => 'success',
-                        'Rejected'  => 'danger',
+                        'Pending'  => ['label' => 'Pending',   'color' => 'default'],
+                        'Approved' => ['label' => 'Disetujui', 'color' => 'success'],
+                        'Partial'  => ['label' => 'Sebagian',  'color' => 'warning'],
+                        'Rejected' => ['label' => 'Ditolak',   'color' => 'danger'],
+                        'Hold'     => ['label' => 'Hold',       'color' => 'info'],
                     ];
-                    $color = $map[$row->status] ?? 'default';
-                    return '<span class="badge badge-' . $color . '">' . $row->status . '</span>';
+                    $s    = $map[$row->item_status ?? 'Pending'] ?? ['label' => 'Pending', 'color' => 'default'];
+                    $html = '<span class="badge badge-' . $s['color'] . '">' . $s['label'] . '</span>';
+                    if ($row->approval_note) {
+                        $html .= '<br><small class="text-muted">' . e($row->approval_note) . '</small>';
+                    }
+                    return $html;
                 })
-                ->addColumn('items_count', fn($row) => $row->items()->count())
                 ->addColumn('action', function ($row) {
                     $user = auth()->user();
-                    $btn  = '<div class="btn-group">';
-                    $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
-                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    if ($user->can('view purchase requests')) {
-                        $btn .= '<li><a href="' . route('purchase-requests.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    $btn  = '';
+
+                    // Tombol Edit item (untuk pemohon)
+                    if ($user->can('edit purchase requests')) {
+                        $btn .= '<button type="button" class="btn btn-info btn-xs btn-edit-item"
+                            data-id="' . $row->id . '"
+                            data-name="' . e($row->item_name) . '"
+                            data-type="' . $row->item_type . '"
+                            data-qty="' . rtrim(rtrim(number_format($row->quantity, 4, '.', ''), '0'), '.') . '"
+                            data-uom-id="' . $row->uom_id . '"
+                            data-required-date="' . ($row->required_date?->format('Y-m-d') ?? '') . '"
+                            data-note="' . e($row->note ?? '') . '"
+                            style="margin-right:2px">
+                            <i class="fa fa-edit"></i>
+                        </button>';
                     }
-                    if ($user->can('edit purchase requests') && $row->status === 'Draft') {
-                        $btn .= '<li><a href="' . route('purchase-requests.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+
+                    // Tombol Hapus item
+                    if ($user->can('delete purchase requests')) {
+                        $btn .= '<button type="button" class="btn btn-danger btn-xs btn-delete-item"
+                            data-id="' . $row->id . '"
+                            data-name="' . e($row->item_name) . '"
+                            style="margin-right:2px">
+                            <i class="fa fa-trash"></i>
+                        </button>';
                     }
-                    if ($user->can('edit purchase requests') && $row->status === 'Draft') {
-                        $btn .= '<li><a href="#" onclick="submitRequest(' . $row->id . ')"><i class="fa fa-paper-plane"></i> Submit</a></li>';
+
+                    // Tombol Review (untuk purchasing)
+                    if ($user->can('approve purchase requests')) {
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs btn-review"
+                            data-id="' . $row->id . '"
+                            data-name="' . e($row->item_name) . '"
+                            data-status="' . ($row->item_status ?? 'Pending') . '"
+                            data-qty="' . rtrim(rtrim(number_format($row->quantity, 4, '.', ''), '0'), '.') . '"
+                            data-qty-approved="' . ($row->qty_approved !== null ? rtrim(rtrim(number_format($row->qty_approved, 4, '.', ''), '0'), '.') : '') . '"
+                            data-note="' . e($row->approval_note ?? '') . '">
+                            <i class="fa fa-check-square-o"></i>
+                        </button>';
                     }
-                    if ($user->can('approve purchase requests') && $row->status === 'Submitted') {
-                        $btn .= '<li><a href="#" onclick="approveRequest(' . $row->id . ')"><i class="fa fa-check"></i> Approve</a></li>';
-                        $btn .= '<li><a href="#" onclick="rejectRequest(' . $row->id . ')"><i class="fa fa-times"></i> Reject</a></li>';
-                    }
-                    if ($user->can('delete purchase requests') && $row->status === 'Draft') {
-                        $btn .= '<li class="divider"></li>';
-                        $btn .= '<li><a href="#" onclick="deleteRequest(' . $row->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
-                    }
-                    $btn .= '</ul></div>';
-                    return $btn;
+
+                    return $btn ?: '<span class="text-muted">-</span>';
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['pr_info', 'item_info', 'qty_info', 'status_badge', 'action'])
                 ->make(true);
         }
 
-        $counts = [
-            'all'       => PurchaseRequest::count(),
-            'Draft'     => PurchaseRequest::where('status', 'Draft')->count(),
-            'Submitted' => PurchaseRequest::where('status', 'Submitted')->count(),
-            'Approved'  => PurchaseRequest::where('status', 'Approved')->count(),
-            'Rejected'  => PurchaseRequest::where('status', 'Rejected')->count(),
-        ];
-
         return view('pages.admin.purchasing.purchase_request.index', [
-            'page'   => 'Purchase Request',
-            'counts' => $counts,
+            'page'         => 'Purchase Request',
+            'statusCounts' => $this->getItemStatusCounts(),
+            'totalCount'   => $this->baseItemQuery()->count(),
+            'uoms'         => \App\Models\Uom::orderBy('name')->get(),
         ]);
+    }
+
+    private function getItemStatusCounts(): array
+    {
+        $base = $this->baseItemQuery();
+        return [
+            'Pending'  => (clone $base)->where('item_status', 'Pending')->count(),
+            'Approved' => (clone $base)->where('item_status', 'Approved')->count(),
+            'Partial'  => (clone $base)->where('item_status', 'Partial')->count(),
+            'Rejected' => (clone $base)->where('item_status', 'Rejected')->count(),
+            'Hold'     => (clone $base)->where('item_status', 'Hold')->count(),
+        ];
+    }
+
+    private function baseItemQuery()
+    {
+        $q = \App\Models\PurchaseRequestItem::query()
+            ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
+            ->select('t_purchase_request_item.*');
+        if (!auth()->user()->can('view all purchase requests')) {
+            $q->where('t_purchase_request.requester_id', auth()->id());
+        }
+        return $q;
     }
 
     public function create()
@@ -116,13 +307,18 @@ class PurchaseRequestController extends Controller
                 'request_number' => $this->generateRequestNumber(),
                 'request_date'   => $request->request_date,
                 'requester_id'   => Auth::id(),
-                'status'         => 'Draft',
                 'note'           => $request->note,
             ]);
 
             foreach ($request->items as $item) {
+                $itemModel = match($item['item_type'] ?? '') {
+                    'INGREDIENT' => 'IngredientsTechnical',
+                    'PACKAGING'  => 'PackagingType',
+                    default      => null,
+                };
                 $pr->items()->create([
                     'item_type'     => $item['item_type'],
+                    'item_model'    => $itemModel,
                     'item_id'       => $item['item_id'] ?? null,
                     'item_name'     => $item['item_name'] ?? null,
                     'quantity'      => $item['quantity'],
@@ -150,22 +346,33 @@ class PurchaseRequestController extends Controller
     public function edit(PurchaseRequest $purchaseRequest)
     {
         abort_unless(auth()->user()->can('edit purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Draft', 403);
 
         $uoms = Uom::orderBy('name')->get();
         $purchaseRequest->load('items.uom');
+
+        $itemsData = $purchaseRequest->items->map(function ($i) {
+            return [
+                'item_type'     => $i->item_type,
+                'item_id'       => $i->item_id,
+                'item_name'     => $i->item_name,
+                'quantity'      => rtrim(rtrim(number_format($i->quantity, 4, '.', ''), '0'), '.'),
+                'uom_id'        => $i->uom_id,
+                'required_date' => $i->required_date ? $i->required_date->format('Y-m-d') : null,
+                'note'          => $i->note,
+            ];
+        })->values()->toArray();
 
         return view('pages.admin.purchasing.purchase_request.edit', [
             'page'            => 'Edit Purchase Request',
             'purchaseRequest' => $purchaseRequest,
             'uoms'            => $uoms,
+            'itemsData'       => $itemsData,
         ]);
     }
 
     public function update(Request $request, PurchaseRequest $purchaseRequest)
     {
         abort_unless(auth()->user()->can('edit purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Draft', 403);
 
         $request->validate([
             'request_date'         => 'required|date',
@@ -188,8 +395,14 @@ class PurchaseRequestController extends Controller
             $purchaseRequest->items()->delete();
 
             foreach ($request->items as $item) {
+                $itemModel = match($item['item_type'] ?? '') {
+                    'INGREDIENT' => 'IngredientsTechnical',
+                    'PACKAGING'  => 'PackagingType',
+                    default      => null,
+                };
                 $purchaseRequest->items()->create([
                     'item_type'     => $item['item_type'],
+                    'item_model'    => $itemModel,
                     'item_id'       => $item['item_id'] ?? null,
                     'item_name'     => $item['item_name'] ?? null,
                     'quantity'      => $item['quantity'],
@@ -206,41 +419,147 @@ class PurchaseRequestController extends Controller
     public function destroy(PurchaseRequest $purchaseRequest)
     {
         abort_unless(auth()->user()->can('delete purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Draft', 403);
-
         $purchaseRequest->delete();
-
         return response()->json(['success' => true, 'message' => 'Purchase Request berhasil dihapus.']);
     }
 
     public function submit(PurchaseRequest $purchaseRequest)
     {
-        abort_unless(auth()->user()->can('edit purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Draft', 403);
-
-        $purchaseRequest->update(['status' => 'Submitted']);
-
-        return response()->json(['success' => true, 'message' => 'Purchase Request berhasil disubmit.']);
+        return response()->json(['message' => 'Submit tidak diperlukan lagi.'], 410);
     }
 
     public function approve(PurchaseRequest $purchaseRequest)
     {
-        abort_unless(auth()->user()->can('approve purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Submitted', 403);
-
-        $purchaseRequest->update(['status' => 'Approved']);
-
-        return response()->json(['success' => true, 'message' => 'Purchase Request berhasil diapprove.']);
+        return response()->json(['message' => 'Approve per header tidak diperlukan lagi.'], 410);
     }
 
     public function reject(Request $request, PurchaseRequest $purchaseRequest)
     {
+        return response()->json(['message' => 'Reject per header tidak diperlukan lagi.'], 410);
+    }
+
+    public function destroyItem(\App\Models\PurchaseRequestItem $item)
+    {
+        abort_unless(auth()->user()->can('delete purchase requests'), 403);
+        $item->delete();
+        return response()->json(['success' => true, 'message' => 'Item berhasil dihapus.']);
+    }
+
+    public function updateItem(Request $request, \App\Models\PurchaseRequestItem $item)
+    {
+        abort_unless(auth()->user()->can('edit purchase requests'), 403);
+
+        $request->validate([
+            'item_name'     => 'required|string|max:255',
+            'item_type'     => 'required|in:INGREDIENT,PACKAGING,OTHER',
+            'quantity'      => 'required|numeric|min:0.0001',
+            'uom_id'        => 'required|exists:m_uom,id',
+            'required_date' => 'nullable|date',
+            'note'          => 'nullable|string|max:500',
+        ]);
+
+        $item->update([
+            'item_name'     => $request->item_name,
+            'item_type'     => $request->item_type,
+            'quantity'      => $request->quantity,
+            'uom_id'        => $request->uom_id,
+            'required_date' => $request->required_date,
+            'note'          => $request->note,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Item berhasil diupdate.']);
+    }
+
+    public function reviewSingleItem(Request $request, \App\Models\PurchaseRequestItem $item)
+    {
         abort_unless(auth()->user()->can('approve purchase requests'), 403);
-        abort_unless($purchaseRequest->status === 'Submitted', 403);
 
-        $purchaseRequest->update(['status' => 'Rejected']);
+        $request->validate([
+            'item_status'   => 'required|in:Approved,Partial,Rejected,Hold,Pending',
+            'qty_approved'  => 'nullable|numeric|min:0',
+            'approval_note' => 'nullable|string|max:500',
+        ]);
 
-        return response()->json(['success' => true, 'message' => 'Purchase Request berhasil direject.']);
+        $item->update([
+            'item_status'   => $request->item_status,
+            'qty_approved'  => in_array($request->item_status, ['Approved', 'Partial'])
+                                ? ($request->qty_approved ?? $item->quantity)
+                                : null,
+            'approval_note' => $request->approval_note,
+            'approved_by'   => auth()->id(),
+            'approved_at'   => now(),
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Review item berhasil disimpan.']);
+    }
+
+    public function reviewItems(Request $request, PurchaseRequest $purchaseRequest)
+    {
+        abort_unless(auth()->user()->can('approve purchase requests'), 403);
+
+        $request->validate([
+            'items'                => 'required|array',
+            'items.*.id'           => 'required|exists:t_purchase_request_item,id',
+            'items.*.item_status'  => 'required|in:Approved,Partial,Rejected,Hold,Pending',
+            'items.*.qty_approved' => 'nullable|numeric|min:0',
+            'items.*.approval_note'=> 'nullable|string|max:500',
+        ]);
+
+        foreach ($request->items as $itemData) {
+            $item = $purchaseRequest->items()->findOrFail($itemData['id']);
+            $item->update([
+                'item_status'   => $itemData['item_status'],
+                'qty_approved'  => in_array($itemData['item_status'], ['Approved', 'Partial'])
+                                    ? ($itemData['qty_approved'] ?? $item->quantity)
+                                    : null,
+                'approval_note' => $itemData['approval_note'] ?? null,
+                'approved_by'   => auth()->id(),
+                'approved_at'   => now(),
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Review item berhasil disimpan.']);
+    }
+
+    public function itemsDetail(PurchaseRequest $purchaseRequest)
+    {
+        abort_unless(auth()->user()->can('view purchase requests'), 403);
+        $purchaseRequest->load('items.uom');
+
+        $statusMap = [
+            'Pending'  => ['label' => 'Pending',  'color' => 'default'],
+            'Approved' => ['label' => 'Disetujui','color' => 'success'],
+            'Partial'  => ['label' => 'Partial',  'color' => 'warning'],
+            'Rejected' => ['label' => 'Ditolak',  'color' => 'danger'],
+            'Hold'     => ['label' => 'Hold',      'color' => 'purple'],
+        ];
+
+        return view('pages.admin.purchasing.purchase_request._items_detail', compact('purchaseRequest', 'statusMap'));
+    }
+
+    public function searchItems(Request $request)
+    {
+        $type = $request->input('type');
+        $q    = $request->input('q', '');
+
+        if ($type === 'INGREDIENT') {
+            $items = \App\Models\IngredientsTechnical::where('ingredient_name', 'like', "%{$q}%")
+                ->limit(30)->get(['id', 'ingredient_name as text']);
+            return response()->json(['results' => $items]);
+        }
+
+        if ($type === 'PACKAGING') {
+            $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
+                ->limit(30)->get(['id', 'package_name as text']);
+            return response()->json(['results' => $items]);
+        }
+
+        return response()->json(['results' => []]);
+    }
+
+    public function getStatusCounts()
+    {
+        return response()->json($this->getItemStatusCounts());
     }
 
     private function generateRequestNumber(): string

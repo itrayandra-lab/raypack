@@ -445,22 +445,31 @@
                 @endcan --}}
 
                 <!-- Purchasing -->
-                @can('view purchase requests')
+                @if(auth()->user()->can('view purchase requests') || auth()->user()->can('view procurement orders'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Request']) }}">
+                        class="waves-effect {{ isActive($page, ['Purchase Request', 'Procurement Order']) }}">
                         <i class="fa fa-shopping-cart"></i> <span>Purchasing</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view purchase requests')
                         <li>
                             <a class="{{ isActive($page, 'Purchase Request') }}" href="{{ route('purchase-requests.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Purchase Request
                             </a>
                         </li>
+                        @endcan
+                        @can('view procurement orders')
+                        <li>
+                            <a class="{{ isActive($page, 'Procurement Order') }}" href="{{ route('procurement-orders.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Procurement Order
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
-                @endcan
+                @endif
 
                 <!-- Registration -->
                 @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))

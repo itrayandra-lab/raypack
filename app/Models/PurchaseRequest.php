@@ -15,7 +15,6 @@ class PurchaseRequest extends Model
         'request_number',
         'request_date',
         'requester_id',
-        'status',
         'note',
     ];
 
