@@ -14,12 +14,12 @@
                     <ul class="status-nav">
                         @php
                             $navItems = [
-                                ['status' => 'all',       'label' => 'Semua',      'icon' => 'fa-list',         'bg' => 'bg-gray'],
-                                ['status' => 'Draft',     'label' => 'Draft',      'icon' => 'fa-file-o',       'bg' => 'bg-gray-dark'],
-                                ['status' => 'Sent',      'label' => 'Terkirim',   'icon' => 'fa-paper-plane',  'bg' => 'bg-info'],
-                                ['status' => 'Open',      'label' => 'Open',       'icon' => 'fa-folder-open',  'bg' => 'bg-primary'],
-                                ['status' => 'Closed',    'label' => 'Selesai',    'icon' => 'fa-check-circle', 'bg' => 'bg-success'],
-                                ['status' => 'Cancelled', 'label' => 'Dibatalkan', 'icon' => 'fa-ban',          'bg' => 'bg-danger'],
+                                ['status' => 'all',       'label' => 'Semua',                    'icon' => 'fa-list',         'bg' => 'bg-gray'],
+                                ['status' => 'Draft',     'label' => 'Draft',                    'icon' => 'fa-file-o',       'bg' => 'bg-gray-dark'],
+                                ['status' => 'Sent',      'label' => 'Terkirim ke Supplier',     'icon' => 'fa-paper-plane',  'bg' => 'bg-info'],
+                                ['status' => 'Open',      'label' => 'Sedang Diterima',          'icon' => 'fa-folder-open',  'bg' => 'bg-primary'],
+                                ['status' => 'Closed',    'label' => 'Selesai',                  'icon' => 'fa-check-circle', 'bg' => 'bg-success'],
+                                ['status' => 'Cancelled', 'label' => 'Dibatalkan',               'icon' => 'fa-ban',          'bg' => 'bg-danger'],
                             ];
                         @endphp
                         @foreach($navItems as $nav)
@@ -102,9 +102,9 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'po_number' },
+            { data: 'po_number_link', name: 'po_number' },
             { data: 'po_date_fmt', name: 'po_date' },
-            { data: 'supplier_name', name: 'supplier.full_name' },
+            { data: 'supplier_name', name: 'supplier.supplier_name' },
             { data: 'grand_total_fmt', orderable: false, searchable: false, className: 'text-right' },
             { data: 'status_badge', orderable: false },
             { data: 'created_by_name', name: 'createdBy.name' },

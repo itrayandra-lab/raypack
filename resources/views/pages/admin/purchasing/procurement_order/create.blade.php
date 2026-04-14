@@ -32,6 +32,14 @@
                     <div class="row">
                         <div class="col-md-2">
                             <div class="form-group">
+                                <label>No. PO <span class="text-danger">*</span></label>
+                                <input type="text" name="po_number" class="form-control" value="{{ $previewPoNumber }}"
+                                    style="background:#f0f7ff;color:#1a73e8;font-weight:bold;font-size:12px"
+                                    required placeholder="No. PO">
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group">
                                 <label>Tanggal PO <span class="text-danger">*</span></label>
                                 <input type="date" name="po_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
@@ -56,14 +64,6 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>No. PO <small class="text-muted">(preview)</small></label>
-                                <div class="form-control" style="background:#f0f7ff;color:#1a73e8;font-weight:bold;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ $previewPoNumber }}">
-                                    {{ $previewPoNumber }}
-                                </div>
-                            </div>
-                        </div>
                     </div>
                     <div class="row">
                         <div class="col-md-12">
@@ -76,7 +76,7 @@
 
                     <hr>
 
-                    {{-- Tabel Item --}}
+                    {{-- Tabel Item --}}   
                     <h4>Item Pembelian</h4>
 
                     <table class="table table-bordered" id="items-table">

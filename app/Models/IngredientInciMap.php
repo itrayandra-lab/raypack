@@ -19,7 +19,7 @@ class IngredientInciMap extends Model
     ];
 
     protected $casts = [
-        'percentage_breakdown' => 'decimal:2'
+        'percentage_breakdown' => 'decimal:4'
     ];
 
     public function ingredientMaster()
