@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\CustomAiController as ApiCustomAiController;
 use App\Http\Controllers\Api\FormulationController;
+use App\Http\Controllers\Api\FormulaSpecificationController;
 use App\Http\Controllers\Api\Messaging\ConversationController as MsgConversationController;
 use App\Http\Controllers\Api\Messaging\MessageController as MsgMessageController;
 use App\Http\Controllers\Api\Messaging\ParticipantController as MsgParticipantController;
@@ -44,6 +45,10 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     Route::get('/procedures', [ProcedureController::class, 'index']);
     Route::get('/procedures/by-formula/{formulaId}', [ProcedureController::class, 'byFormula']);
     Route::get('/procedures/{id}', [ProcedureController::class, 'show']);
+
+    // Formula Specification API Routes
+    Route::get('/specifications', [FormulaSpecificationController::class, 'index']);
+    Route::get('/specifications/{id}', [FormulaSpecificationController::class, 'show']);
     
     // User Management API Routes
     Route::get('/users/statistics', [UserController::class, 'statistics']);
