@@ -31,11 +31,11 @@ class ProcurementOrder extends Model
     ];
 
     public static $statusMap = [
-        'Draft'     => ['label' => 'Draft',     'color' => 'default'],
-        'Sent'      => ['label' => 'Terkirim',  'color' => 'info'],
-        'Open'      => ['label' => 'Open',      'color' => 'primary'],
-        'Closed'    => ['label' => 'Selesai',   'color' => 'success'],
-        'Cancelled' => ['label' => 'Dibatalkan','color' => 'danger'],
+        'Draft'     => ['label' => 'Draft (Belum Dikirim)',        'color' => 'default'],
+        'Sent'      => ['label' => 'Terkirim ke Supplier',         'color' => 'info'],
+        'Open'      => ['label' => 'Sedang Diterima (Sebagian)',   'color' => 'primary'],
+        'Closed'    => ['label' => 'Selesai (Semua Diterima)',     'color' => 'success'],
+        'Cancelled' => ['label' => 'Dibatalkan',                   'color' => 'danger'],
     ];
 
     public function supplier()
