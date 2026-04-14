@@ -271,11 +271,24 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('prototype-requests', PrototypeRequestController::class);
         Route::post('prototype-requests/{prototype_request}/update-status', [PrototypeRequestController::class, 'updateStatus'])->name('prototype-requests.update-status');
 
-        # Purchasing
+        # Purchasing - Purchase Request
+        Route::get('purchase-requests/status-counts', [PurchaseRequestController::class, 'getStatusCounts'])->name('purchase-requests.status-counts')->middleware('permission:view purchase requests');
+        Route::get('purchase-requests/search-items', [PurchaseRequestController::class, 'searchItems'])->name('purchase-requests.search-items')->middleware('permission:view purchase requests');
+        Route::get('purchase-requests/{purchase_request}/items-detail', [PurchaseRequestController::class, 'itemsDetail'])->name('purchase-requests.items-detail')->middleware('permission:view purchase requests');
+        Route::post('purchase-requests/{purchase_request}/review-items', [PurchaseRequestController::class, 'reviewItems'])->name('purchase-requests.review-items')->middleware('permission:approve purchase requests');
+        Route::post('purchase-requests/review-item/{item}', [PurchaseRequestController::class, 'reviewSingleItem'])->name('purchase-requests.review-single-item')->middleware('permission:approve purchase requests');
+        Route::put('purchase-requests/item/{item}', [PurchaseRequestController::class, 'updateItem'])->name('purchase-requests.update-item')->middleware('permission:edit purchase requests');
+        Route::delete('purchase-requests/item/{item}', [PurchaseRequestController::class, 'destroyItem'])->name('purchase-requests.destroy-item')->middleware('permission:delete purchase requests');
         Route::resource('purchase-requests', PurchaseRequestController::class)->middleware('permission:view purchase requests');
-        Route::post('purchase-requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('purchase-requests.submit');
-        Route::post('purchase-requests/{purchase_request}/approve', [PurchaseRequestController::class, 'approve'])->name('purchase-requests.approve');
-        Route::post('purchase-requests/{purchase_request}/reject', [PurchaseRequestController::class, 'reject'])->name('purchase-requests.reject');
+        Route::post('purchase-requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('purchase-requests.submit')->middleware('permission:view purchase requests');
+        Route::post('purchase-requests/{purchase_request}/approve', [PurchaseRequestController::class, 'approve'])->name('purchase-requests.approve')->middleware('permission:approve purchase requests');
+        Route::post('purchase-requests/{purchase_request}/reject', [PurchaseRequestController::class, 'reject'])->name('purchase-requests.reject')->middleware('permission:approve purchase requests');
+
+        # Purchasing - Procurement Order
+        Route::get('procurement-orders/search-pr-items', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'searchPrItems'])->name('procurement-orders.search-pr-items')->middleware('permission:view procurement orders');
+        Route::get('procurement-orders/get-rate', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getRate'])->name('procurement-orders.get-rate');
+        Route::get('procurement-orders/converters', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
+        Route::resource('procurement-orders', \App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
         # Marketing Sample Request (Khusus Marketing)
         Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {

@@ -1,0 +1,270 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Purchasing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Converter;
+use App\Models\ProcurementOrder;
+use App\Models\ProcurementOrderItem;
+use App\Models\Supplier;
+use App\Models\Uom;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
+
+class ProcurementOrderController extends Controller
+{
+    public function searchPrItems(Request $request)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+        $q = $request->input('q', '');
+        $items = \App\Models\PurchaseRequestItem::with(['purchaseRequest', 'uom'])
+            ->whereIn('item_status', ['Approved', 'Partial'])
+            ->whereDoesntHave('procurementOrderItems')
+            ->where(function ($query) use ($q) {
+                $query->where('item_name', 'like', "%{$q}%")
+                      ->orWhereHas('purchaseRequest', fn($r) =>
+                          $r->where('request_number', 'like', "%{$q}%")
+                      );
+            })
+            ->orderByDesc('created_at')
+            ->limit(30)->get()
+            ->map(function ($i) {
+                $diffForHumans = $i->created_at?->diffForHumans(null, false, false, 1, \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW) ?? '-';
+                return [
+                    'id'          => $i->id,
+                    'item_name'   => $i->item_name,
+                    'item_type'   => $i->item_type,
+                    'item_id'     => $i->item_id,
+                    'qty'         => rtrim(rtrim(number_format($i->qty_approved ?? $i->quantity, 4, '.', ''), '0'), '.'),
+                    'uom_id'      => $i->uom_id,
+                    'uom_symbol'  => $i->uom?->symbol,
+                    'pr_number'   => $i->purchaseRequest?->request_number,
+                    'time_ago'    => $diffForHumans,
+                ];
+            });
+        return response()->json(['results' => $items]);
+    }
+
+    public function index(Request $request)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+
+        if ($request->ajax()) {
+            $query = ProcurementOrder::with(['supplier', 'createdBy'])->orderByDesc('created_at');
+            if ($request->filled('status_filter') && $request->status_filter !== 'all') {
+                $query->where('status', $request->status_filter);
+            }
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('supplier_name', fn($r) => $r->supplier?->full_name ?? '-')
+                ->addColumn('created_by_name', fn($r) => $r->createdBy?->name ?? '-')
+                ->addColumn('po_date_fmt', fn($r) => Carbon::parse($r->po_date)->format('d/m/Y'))
+                ->addColumn('grand_total_fmt', fn($r) => 'Rp' . number_format($r->grand_total, 0, ',', '.'))
+                ->addColumn('status_badge', function ($r) {
+                    $e = ProcurementOrder::$statusMap[$r->status] ?? ['label' => $r->status, 'color' => 'default'];
+                    return '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                })
+                ->addColumn('action', function ($r) {
+                    $user = auth()->user();
+                    $btn  = '<div class="btn-group">';
+                    $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
+                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $btn .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    if ($user->can('delete procurement orders') && $r->status === 'Draft') {
+                        $btn .= '<li class="divider"></li>';
+                        $btn .= '<li><a href="#" onclick="deletePO(' . $r->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
+                    }
+                    $btn .= '</ul></div>';
+                    return $btn;
+                })
+                ->rawColumns(['status_badge', 'action'])
+                ->make(true);
+        }
+
+        $counts = [
+            'all'       => ProcurementOrder::count(),
+            'Draft'     => ProcurementOrder::where('status', 'Draft')->count(),
+            'Sent'      => ProcurementOrder::where('status', 'Sent')->count(),
+            'Open'      => ProcurementOrder::where('status', 'Open')->count(),
+            'Closed'    => ProcurementOrder::where('status', 'Closed')->count(),
+            'Cancelled' => ProcurementOrder::where('status', 'Cancelled')->count(),
+        ];
+
+        return view('pages.admin.purchasing.procurement_order.index', [
+            'page'   => 'Procurement Order',
+            'counts' => $counts,
+        ]);
+    }
+
+    public function create()
+    {
+        abort_unless(auth()->user()->can('create procurement orders'), 403);
+
+        $suppliers  = Supplier::orderBy('supplier_name')->get();
+        $uoms       = Uom::orderBy('name')->get();
+        $converters = Converter::with(['fromCurrency', 'toCurrency'])
+            ->orderByDesc('start_date')->get()
+            ->unique(fn($c) => $c->from_currency_id . '-' . $c->to_currency_id)
+            ->values();
+
+        // Preview nomor PO (belum disimpan)
+        $previewPoNumber = $this->generatePoNumber();
+
+        // PPN rate dari attribute TAXS (sama seperti invoice)
+        $taxAttr = \App\Models\MasterData\Attribute::where('code', 'TAXS')->first();
+        $ppnRate = $taxAttr ? (float) filter_var($taxAttr->name, FILTER_SANITIZE_NUMBER_INT) : 11;
+
+        // Siapkan data uom untuk JS
+        $uomsJs = $uoms->map(function ($u) {
+            return ['id' => $u->id, 'text' => $u->symbol];
+        })->values();
+        $convertersJs = $converters->map(function ($c) {
+            return [
+                'id'   => $c->id,
+                'label'=> ($c->fromCurrency?->name ?? '?') . ' (Rp' . number_format($c->rate, 0, '.', '.') . ')',
+                'code' => $c->fromCurrency?->code ?: $c->fromCurrency?->name,
+                'kurs' => (float) $c->rate,
+            ];
+        })->values();
+
+        return view('pages.admin.purchasing.procurement_order.create', compact('suppliers', 'uoms', 'converters', 'convertersJs', 'uomsJs', 'ppnRate', 'previewPoNumber') + ['page' => 'Buat Procurement Order']);
+    }
+
+    public function store(Request $request)
+    {
+        abort_unless(auth()->user()->can('create procurement orders'), 403);
+
+        $request->validate([
+            'po_date'                      => 'required|date',
+            'supplier_id'                  => 'required|exists:m_supplier,id',
+            'ppn_mode'                     => 'required|in:0,ppn',
+            'discount_mode'                => 'required|in:nominal,percentage',
+            'discount_value'               => 'nullable|numeric|min:0',
+            'items'                        => 'required|array|min:1',
+            'items.*.item_name'            => 'required|string',
+            'items.*.quantity'             => 'required|numeric|min:0.0001',
+            'items.*.uom_id'               => 'required|exists:m_uom,id',
+            'items.*.kurs'                 => 'required|numeric|min:0',
+            'items.*.price_foreign'        => 'nullable|numeric|min:0',
+            'items.*.price_idr'            => 'nullable|numeric|min:0',
+            'items.*.discount_percent'     => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        DB::transaction(function () use ($request) {
+            $isPpn   = $request->ppn_mode === 'ppn';
+            $ppnRate = 0;
+            if ($isPpn) {
+                $taxAttr = \App\Models\MasterData\Attribute::where('code', 'TAXS')->first();
+                $ppnRate = $taxAttr ? (float) filter_var($taxAttr->name, FILTER_SANITIZE_NUMBER_INT) : 11;
+            }
+
+            $po = ProcurementOrder::create([
+                'po_number'            => $this->generatePoNumber(),
+                'po_date'              => $request->po_date,
+                'supplier_id'          => $request->supplier_id,
+                'status'               => 'Draft',
+                'note'                 => $request->note,
+                'is_ppn'               => $isPpn,
+                'tax_rate'             => $ppnRate,
+                'discount_mode'        => $request->discount_mode ?? 'nominal',
+                'discount_percentage'  => $request->discount_mode === 'percentage' ? ($request->discount_value ?? 0) : 0,
+                'discount_amount'      => $request->discount_mode === 'nominal' ? ($request->discount_value ?? 0) : 0,
+                'created_by'           => Auth::id(),
+                'subtotal'             => 0,
+                'tax_amount'           => 0,
+                'grand_total'          => 0,
+            ]);
+
+            foreach ($request->items as $d) {
+                $calc = ProcurementOrderItem::calcTotals($d);
+                $po->items()->create([
+                    'purchase_request_item_id' => $d['purchase_request_item_id'] ?? null,
+                    'item_type'                => $d['item_type'] ?? 'OTHER',
+                    'item_id'                  => $d['item_id'] ?? null,
+                    'item_name'                => $d['item_name'],
+                    'quantity'                 => $d['quantity'],
+                    'qty_received'             => 0,
+                    'uom_id'                   => $d['uom_id'],
+                    'converter_id'             => $d['converter_id'] ?: null,
+                    'currency_code'            => $d['currency_code'] ?? null,
+                    'kurs'                     => $d['kurs'] ?? 1,
+                    'price_foreign'            => $d['price_foreign'] ?: null,
+                    'price_idr'                => $d['price_idr'] ?: null,
+                    'idr_result'               => $calc['idr_result'],
+                    'discount_percent'         => $d['discount_percent'] ?? 0,
+                    'total_price'              => $calc['total_price'],
+                    'note'                     => $d['note'] ?? null,
+                ]);
+            }
+
+            $po->recalculateTotals();
+        });
+
+        return response()->json(['redirect' => route('procurement-orders.index')]);
+    }
+
+    public function show(ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest']);
+        return view('pages.admin.purchasing.procurement_order.show', [
+            'page' => 'Detail Procurement Order',
+            'po'   => $procurementOrder,
+        ]);
+    }
+
+    public function destroy(ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('delete procurement orders'), 403);
+        abort_unless($procurementOrder->status === 'Draft', 403);
+        $procurementOrder->delete();
+        return response()->json(['success' => true, 'message' => 'Procurement Order berhasil dihapus.']);
+    }
+
+    public function edit(ProcurementOrder $procurementOrder) { abort(404); }
+    public function update(Request $request, ProcurementOrder $procurementOrder) { abort(404); }
+
+    private function generatePoNumber(): string
+    {
+        // Ambil code company dari session active_company_id
+        $companyCode = 'PCO';
+        $companyId   = session('active_company_id');
+
+        if ($companyId && $companyId !== 'all') {
+            // Session spesifik company
+            $company = \App\Models\Company::find($companyId);
+            if ($company?->code) {
+                $companyCode = strtoupper($company->code);
+            }
+        } else {
+            // Session 'all' atau kosong: ambil company pertama dari user yang login
+            $user = Auth::user();
+            if ($user) {
+                $company = $user->companies()->orderByDesc('t_access_company.is_primary')->first();
+                if ($company?->code) {
+                    $companyCode = strtoupper($company->code);
+                }
+            }
+        }
+
+        // Format: 001/PO/{COMPANY_CODE}/{BULAN}/{TAHUN}
+        $month = date('n');  // tanpa leading zero
+        $year  = date('Y');
+
+        // Cari nomor urut bulan ini (reset tiap bulan)
+        $prefix = '%/PO/' . $companyCode . '/' . $month . '/' . $year;
+        $last   = ProcurementOrder::where('po_number', 'like', $prefix)
+            ->orderByDesc('id')->first();
+
+        if ($last) {
+            $seq = (int) explode('/', $last->po_number)[0] + 1;
+        } else {
+            $seq = 1;
+        }
+
+        return str_pad($seq, 3, '0', STR_PAD_LEFT) . '/PO/' . $companyCode . '/' . $month . '/' . $year;
+    }
+}

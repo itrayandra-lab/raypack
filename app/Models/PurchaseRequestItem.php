@@ -14,9 +14,15 @@ class PurchaseRequestItem extends Model
     protected $fillable = [
         'purchase_request_id',
         'item_type',
+        'item_model',
+        'item_status',
         'item_id',
         'item_name',
         'quantity',
+        'qty_approved',
+        'approval_note',
+        'approved_by',
+        'approved_at',
         'uom_id',
         'required_date',
         'note',
@@ -24,7 +30,9 @@ class PurchaseRequestItem extends Model
 
     protected $casts = [
         'quantity'      => 'decimal:4',
+        'qty_approved'  => 'decimal:4',
         'required_date' => 'date',
+        'approved_at'   => 'datetime',
     ];
 
     public function purchaseRequest()
@@ -35,5 +43,37 @@ class PurchaseRequestItem extends Model
     public function uom()
     {
         return $this->belongsTo(Uom::class, 'uom_id');
+    }
+
+    public function ingredientTechnical()
+    {
+        return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    public function packagingType()
+    {
+        return $this->belongsTo(PackagingType::class, 'item_id');
+    }
+
+    // Resolve linked item based on item_model
+    public function getLinkedItemAttribute()
+    {
+        if ($this->item_model === 'IngredientsTechnical') {
+            return $this->ingredientTechnical;
+        }
+        if ($this->item_model === 'PackagingType') {
+            return $this->packagingType;
+        }
+        return null;
+    }
+
+    public function approvedBy()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'approved_by');
+    }
+
+    public function procurementOrderItems()
+    {
+        return $this->hasMany(ProcurementOrderItem::class, 'purchase_request_item_id');
     }
 }
