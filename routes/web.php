@@ -76,13 +76,6 @@ use Illuminate\Support\Facades\Route;
 
 
 
-
-
-
-
-
-
-
 Route::get('/', [LoginController::class , 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class , 'pending']);
 
