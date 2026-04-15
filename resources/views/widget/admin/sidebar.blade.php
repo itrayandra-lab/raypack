@@ -521,6 +521,104 @@
                 </li>
                 @endif
 
+                <!-- Gudang Bahan Baku -->
+                @if(auth()->user()->can('gudang-bb.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Penerimaan', 'Gudang Bahan Baku - Stok']) }}">
+                        <i class="fa fa-inbox"></i> <span>Gudang Bahan Baku</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Pembelian') }}" href="{{ route('warehouse.gudang-bb.pembelian') }}">
+                                <i class="mdi mdi-circle-small"></i> Pembelian
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Penerimaan') }}" href="{{ route('warehouse.gudang-bb.create') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan / Stok Masuk
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Stok') }}" href="{{ route('warehouse.gudang-bb.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Gudang Bahan Pengemas -->
+                @if(auth()->user()->can('gudang-bk.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Penerimaan', 'Gudang Bahan Pengemas - Stok']) }}">
+                        <i class="fa fa-cube"></i> <span>Gudang Bahan Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Pembelian') }}" href="{{ route('warehouse.gudang-bk.pembelian') }}">
+                                <i class="mdi mdi-circle-small"></i> Pembelian
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Penerimaan') }}" href="{{ route('warehouse.gudang-bk.create') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan / Stok Masuk
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Stok') }}" href="{{ route('warehouse.gudang-bk.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Gudang Produk Jadi -->
+                @if(auth()->user()->can('gudang-pj.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Gudang Produk Jadi - Penerimaan', 'Gudang Produk Jadi - Stok']) }}">
+                        <i class="fa fa-archive"></i> <span>Gudang Produk Jadi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.create') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Quality Control -->
+                @if(auth()->user()->can('qc.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['QC - Antrian', 'QC - Riwayat']) }}">
+                        <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Antrian') }}" href="{{ route('warehouse.qc.antrian') }}">
+                                <i class="mdi mdi-circle-small"></i> Antrian QC
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Riwayat') }}" href="{{ route('warehouse.qc.riwayat') }}">
+                                <i class="mdi mdi-circle-small"></i> Riwayat QC
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
                 <li class="has_sub">

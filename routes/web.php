@@ -678,4 +678,90 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # AI ERP - Custom Prompt
         Route::resource('custom-ai', CustomAiController::class);
+
+        # Warehouse Management — Gudang Bahan Baku
+        Route::group([
+            'prefix' => 'warehouse/gudang-bb',
+            'as'     => 'warehouse.gudang-bb.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBBController::class,
+        ], function () {
+            Route::get('/pembelian',        'pembelian')->name('pembelian');
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Gudang Bahan Pengemas
+        Route::group([
+            'prefix' => 'warehouse/gudang-bk',
+            'as'     => 'warehouse.gudang-bk.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBKController::class,
+        ], function () {
+            Route::get('/pembelian',        'pembelian')->name('pembelian');
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Gudang Produk Jadi
+        Route::group([
+            'prefix' => 'warehouse/gudang-pj',
+            'as'     => 'warehouse.gudang-pj.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangPJController::class,
+        ], function () {
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Quality Control
+        Route::group([
+            'prefix' => 'warehouse/qc',
+            'as'     => 'warehouse.qc.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\QcController::class,
+        ], function () {
+            Route::get('/antrian',          'antrian')->name('antrian');
+            Route::get('/proses/{stock}',   'prosesQc')->name('proses');
+            Route::post('/update/{stock}',  'updateQc')->name('update');
+            Route::get('/riwayat',          'riwayat')->name('riwayat');
+        });
+
+        # Warehouse Management — PPIC Booking
+        Route::group([
+            'prefix' => 'warehouse/ppic',
+            'as'     => 'warehouse.ppic.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\PpicBookingController::class,
+        ], function () {
+            Route::get('/booking',                      'index')->name('booking');
+            Route::post('/booking',                     'store')->name('booking.store');
+            Route::post('/booking/{reserve}/cancel',    'cancel')->name('booking.cancel');
+        });
+
+        # Warehouse Management — Riwayat Pergerakan Stok
+        Route::get('warehouse/stock-movement', [\App\Http\Controllers\Admin\Warehouse\StockMovementController::class, 'index'])
+            ->name('warehouse.stock-movement.index');
+
+        # Warehouse Management — Stok Awal
+        Route::get('warehouse/stok-awal/create', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'create'])
+            ->name('warehouse.stok-awal.create');
+        Route::post('warehouse/stok-awal', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'store'])
+            ->name('warehouse.stok-awal.store');
     });

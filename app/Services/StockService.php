@@ -1,0 +1,327 @@
+<?php
+
+namespace App\Services;
+
+use App\Helpers\BatchCodeGenerator;
+use App\Helpers\UnitConverter;
+use App\Models\Stock;
+use App\Models\StockMovement;
+use App\Models\StockReserve;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Support\Facades\DB;
+
+class StockService
+{
+    public function __construct(
+        private BatchCodeGenerator $batchCodeGenerator,
+        private UnitConverter $unitConverter,
+    ) {}
+
+    /**
+     * Receive new stock, generate batch codes for all kemasan at once, convert units,
+     * create Stock + StockMovement 'Masuk' per kemasan — all in one DB transaction.
+     *
+     * Expected $data keys:
+     *   prefix, item_type, item_id, supplier_id, warehouse_id, warehouses_category,
+     *   item_category, uom_id, uom_name (string, e.g. 'kg'), date_in, expiry_date,
+     *   qty_input (float, in user-facing unit), jumlah_kemasan (int, default 1),
+     *   po_reference (optional), note (optional)
+     *
+     * @return Stock[]  array of created Stock records
+     */
+    public function receiveStock(array $data, int $userId): array
+    {
+        return DB::transaction(function () use ($data, $userId) {
+            $prefix        = $data['prefix'];
+            $dateIn        = Carbon::parse($data['date_in']);
+            $uomName       = $data['uom_name'] ?? 'gr';
+            $qtyInput      = (float) ($data['qty_input'] ?? 0);
+            $jumlahKemasan = (int) ($data['jumlah_kemasan'] ?? 1);
+
+            // Convert to lowest unit
+            $qtyTotal = $this->unitConverter->toLowest($qtyInput, $uomName);
+
+            // Generate ALL batch codes at once — same seq number, different letters (001A, 001B, 001C)
+            $batchCodes = $this->batchCodeGenerator->generate($prefix, $jumlahKemasan, $dateIn);
+
+            $stocks = [];
+            foreach ($batchCodes as $batchNumber) {
+                $stock = Stock::create([
+                    'batch_number'        => $batchNumber,
+                    'item_type'           => $data['item_type'] ?? null,
+                    'item_id'             => $data['item_id'] ?? null,
+                    'supplier_id'         => $data['supplier_id'] ?? null,
+                    'warehouse_id'        => $data['warehouse_id'] ?? null,
+                    'warehouses_category' => $data['warehouses_category'] ?? null,
+                    'item_category'       => $data['item_category'] ?? null,
+                    'uom_id'              => $data['uom_id'] ?? null,
+                    'date_in'             => $dateIn->toDateString(),
+                    'expiry_date'         => isset($data['expiry_date']) && $data['expiry_date']
+                                                ? Carbon::parse($data['expiry_date'])->toDateString()
+                                                : null,
+                    'qty_total'           => $qtyTotal,
+                    'qty_available'       => 0,
+                    'qty_reserved'        => 0,
+                    'status_qc'           => 'Check QC',
+                    'po_reference'        => $data['po_reference'] ?? null,
+                    'note'                => $data['note'] ?? null,
+                    'last_updated'        => now(),
+                    'created_by'          => $userId,
+                ]);
+
+                StockMovement::create([
+                    'stock_id'         => $stock->id,
+                    'transaction_date' => $dateIn->toDateString(),
+                    'batch_number'     => $batchNumber,
+                    'movement_type'    => 'Masuk',
+                    'qty_change'       => $qtyTotal,
+                    'reference_no'     => $data['po_reference'] ?? null,
+                    'notes'            => $data['note'] ?? null,
+                    'created_by'       => $userId,
+                ]);
+
+                $stocks[] = $stock;
+            }
+
+            return $stocks;
+        });
+    }
+
+    /**
+     * Process QC sampling: reduce qty_total, create StockMovement 'Sampling'.
+     *
+     * @throws Exception
+     */
+    public function processSampling(Stock $stock, float $qty, int $userId): void
+    {
+        DB::transaction(function () use ($stock, $qty, $userId) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah sampling harus lebih dari 0.');
+            }
+
+            if ($qty > $locked->qty_total) {
+                throw new Exception("Jumlah sampling ({$qty}) melebihi qty_total ({$locked->qty_total}).");
+            }
+
+            if (!in_array($locked->status_qc, ['Check QC', 'Karantina'])) {
+                throw new Exception("Sampling hanya dapat dilakukan pada stok berstatus 'Check QC' atau 'Karantina'. Status saat ini: {$locked->status_qc}.");
+            }
+
+            $locked->qty_total -= $qty;
+            $locked->last_updated = now();
+            $locked->save();
+
+            StockMovement::create([
+                'stock_id'         => $locked->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $locked->batch_number,
+                'movement_type'    => 'Sampling',
+                'qty_change'       => -$qty,
+                'reference_no'     => null,
+                'notes'            => null,
+                'created_by'       => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * Update QC status and recalculate qty_available accordingly.
+     *
+     * @throws Exception
+     */
+    public function updateQcStatus(Stock $stock, string $status, int $userId): void
+    {
+        $allowed = ['Release', 'Tolak', 'Karantina'];
+
+        if (!in_array($status, $allowed)) {
+            throw new Exception("Status QC tidak valid: '{$status}'. Harus salah satu dari: " . implode(', ', $allowed) . '.');
+        }
+
+        DB::transaction(function () use ($stock, $status, $userId) {
+            $stock->status_qc = $status;
+
+            if ($status === 'Release') {
+                $stock->qty_available = max(0, $stock->qty_total - $stock->qty_reserved);
+            } elseif ($status === 'Tolak') {
+                $qtyTotal = $stock->qty_total;
+                $stock->qty_available = 0;
+
+                StockMovement::create([
+                    'stock_id'         => $stock->id,
+                    'transaction_date' => now()->toDateString(),
+                    'batch_number'     => $stock->batch_number,
+                    'movement_type'    => 'Reject',
+                    'qty_change'       => -$qtyTotal,
+                    'reference_no'     => null,
+                    'notes'            => null,
+                    'created_by'       => $userId,
+                ]);
+            } elseif ($status === 'Karantina') {
+                $stock->qty_available = 0;
+            }
+
+            $stock->last_updated = now();
+            $stock->save();
+        });
+    }
+
+    /**
+     * Book (reserve) stock for PPIC. Returns the created StockReserve.
+     *
+     * @throws Exception
+     */
+    public function bookStock(Stock $stock, float $qty, string $referenceNo, string $keterangan, int $userId): StockReserve
+    {
+        return DB::transaction(function () use ($stock, $qty, $referenceNo, $keterangan, $userId) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+            if ($locked->status_qc !== 'Release') {
+                throw new Exception("Stok tidak dapat dibooking karena status QC: {$locked->status_qc}.");
+            }
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah booking harus lebih dari 0.');
+            }
+
+            if ($qty > $locked->qty_available) {
+                throw new Exception("Stok tidak mencukupi untuk dibooking. Tersedia: {$locked->qty_available}.");
+            }
+
+            if ($locked->expiry_date !== null && Carbon::parse($locked->expiry_date)->isPast()) {
+                throw new Exception('Stok tidak dapat dibooking karena sudah kadaluwarsa.');
+            }
+
+            $locked->qty_reserved  += $qty;
+            $locked->qty_available -= $qty;
+            $locked->last_updated   = now();
+            $locked->save();
+
+            return StockReserve::create([
+                'stock_id'     => $locked->id,
+                'qty_number'   => $qty,
+                'requester_id' => $userId,
+                'status'       => 'Pending',
+                'reference_no' => $referenceNo,
+                'keterangan'   => $keterangan,
+            ]);
+        });
+    }
+
+    /**
+     * Cancel a pending booking: restore qty_available, reduce qty_reserved.
+     *
+     * @throws Exception
+     */
+    public function cancelBooking(StockReserve $reserve, int $userId): void
+    {
+        DB::transaction(function () use ($reserve) {
+            if ($reserve->status !== 'Pending') {
+                throw new Exception("Booking tidak dapat dibatalkan karena statusnya bukan 'Pending'. Status saat ini: {$reserve->status}.");
+            }
+
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
+
+            $locked->qty_reserved  -= $reserve->qty_number;
+            $locked->qty_available += $reserve->qty_number;
+            $locked->last_updated   = now();
+            $locked->save();
+
+            $reserve->status = 'Cancelled';
+            $reserve->save();
+        });
+    }
+
+    /**
+     * Release stock from an existing booking (PPIC → Gudang).
+     *
+     * @throws Exception
+     */
+    public function releaseStock(StockReserve $reserve, float $qty, string $referenceNo, int $userId): void
+    {
+        DB::transaction(function () use ($reserve, $qty, $referenceNo, $userId) {
+            if ($reserve->status !== 'Pending') {
+                throw new Exception("Pengeluaran tidak dapat diproses karena status booking bukan 'Pending'. Status saat ini: {$reserve->status}.");
+            }
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah pengeluaran harus lebih dari 0.');
+            }
+
+            if ($qty > $reserve->qty_number) {
+                throw new Exception("Jumlah pengeluaran ({$qty}) melebihi jumlah booking ({$reserve->qty_number}).");
+            }
+
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
+
+            $locked->qty_available -= $qty;
+            $locked->qty_reserved  -= $qty;
+            $locked->last_updated   = now();
+            $locked->save();
+
+            StockMovement::create([
+                'stock_id'         => $locked->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $locked->batch_number,
+                'movement_type'    => 'Keluar',
+                'qty_change'       => -$qty,
+                'reference_no'     => $referenceNo,
+                'notes'            => null,
+                'created_by'       => $userId,
+            ]);
+
+            $reserve->status = 'Consumed';
+            $reserve->save();
+        });
+    }
+
+    /**
+     * Direct release (e.g. RND request): only reduces qty_available, no reservation involved.
+     *
+     * @throws Exception
+     */
+    public function directRelease(Stock $stock, float $qty, string $referenceNo, int $userId): void
+    {
+        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+            if ($locked->status_qc !== 'Release') {
+                throw new Exception("Stok tidak dapat dikeluarkan karena status QC: {$locked->status_qc}.");
+            }
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah pengeluaran harus lebih dari 0.');
+            }
+
+            if ($qty > $locked->qty_available) {
+                throw new Exception("Stok tidak mencukupi. Tersedia: {$locked->qty_available}.");
+            }
+
+            if ($locked->expiry_date !== null && Carbon::parse($locked->expiry_date)->isPast()) {
+                throw new Exception('Stok tidak dapat dikeluarkan karena sudah kadaluwarsa.');
+            }
+
+            $locked->qty_available -= $qty;
+            $locked->last_updated   = now();
+            $locked->save();
+
+            StockMovement::create([
+                'stock_id'         => $locked->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $locked->batch_number,
+                'movement_type'    => 'Keluar',
+                'qty_change'       => -$qty,
+                'reference_no'     => $referenceNo,
+                'notes'            => null,
+                'created_by'       => $userId,
+            ]);
+        });
+    }
+}
