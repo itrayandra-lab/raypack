@@ -875,6 +875,19 @@ class InvoiceController extends Controller
         return response()->json(BankAccount::with('bank')->get());
     }
 
+    public function getBankAccountsByCompany($companyId)
+    {
+        $accounts = BankAccount::with('bank')
+            ->where('accountable_type', \App\Models\Company::class)
+            ->where('accountable_id', $companyId)
+            ->get()
+            ->map(fn($a) => [
+                'id'    => $a->id,
+                'label' => ($a->bank->bank_name ?? 'Bank') . ' - ' . $a->account_number . ' (' . $a->account_name . ')',
+            ]);
+        return response()->json($accounts);
+    }
+
     public function getTaxAttributes()
     {
         $attributes = Attribute::whereHas('group', function($q) {

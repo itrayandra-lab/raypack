@@ -1,6 +1,11 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-theme@0.1.0-beta.10/dist/select2-bootstrap.min.css" rel="stylesheet" />
+@endpush
+
 @section('content')
 <div class="row">
     <div class="col-md-12">
@@ -21,11 +26,16 @@
                 {{-- Pilih PO --}}
                 <div class="form-group">
                     <label><strong>Pilih Purchase Order <span class="text-danger">*</span></strong></label>
-                    <select id="select-po" class="form-control select2" style="width:100%;">
+                    <select id="select-po" class="form-control" style="width:100%;">
                         <option value="">-- Pilih PO --</option>
                         @foreach($pos as $p)
+                            @php
+                                $supplierLabel = $p->supplier
+                                    ? (($p->supplier->prefix ? $p->supplier->prefix . ' ' : '') . $p->supplier->supplier_name)
+                                    : '-';
+                            @endphp
                             <option value="{{ $p->id }}" {{ ($po && $po->id == $p->id) ? 'selected' : '' }}>
-                                {{ $p->po_number }} — {{ $p->supplier->supplier_name ?? '-' }}
+                                {{ $p->po_number }} — {{ $supplierLabel }}
                             </option>
                         @endforeach
                     </select>
@@ -34,9 +44,10 @@
                 <div id="po-info-bar" style="display:none;" class="well well-sm">
                     <div class="row">
                         <div class="col-md-3"><small class="text-muted">Supplier</small><div id="po-supplier"><strong>-</strong></div></div>
-                        <div class="col-md-3"><small class="text-muted">Tanggal PO</small><div id="po-date">-</div></div>
-                        <div class="col-md-3"><small class="text-muted">Grand Total PO</small><div id="po-grand-total">-</div></div>
-                        <div class="col-md-3"><small class="text-muted">PPN</small><div id="po-ppn">-</div></div>
+                        <div class="col-md-3"><small class="text-muted">Customer</small><div id="po-customer"><strong>-</strong></div></div>
+                        <div class="col-md-2"><small class="text-muted">Tanggal PO</small><div id="po-date">-</div></div>
+                        <div class="col-md-2"><small class="text-muted">Grand Total PO</small><div id="po-grand-total">-</div></div>
+                        <div class="col-md-2"><small class="text-muted">PPN</small><div id="po-ppn">-</div></div>
                     </div>
                 </div>
 
@@ -60,13 +71,13 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" style="display:none;">
                             <div class="form-group">
                                 <label>Company</label>
-                                <select name="company_id" class="form-control select2-form">
+                                <select name="company_id" id="company_id" class="form-control select2-form">
                                     <option value="">-- Pilih Company --</option>
                                     @foreach($companies as $c)
-                                        <option value="{{ $c->id }}">{{ $c->nama }}</option>
+                                        <option value="{{ $c->id }}" data-nama="{{ strtolower($c->nama) }}">{{ $c->nama }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -74,7 +85,7 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Rekening Bank <span class="text-danger">*</span></label>
-                                <select name="bank_account_id" class="form-control" required>
+                                <select name="bank_account_id" id="bank_account_id" class="form-control" required>
                                     <option value="">-- Pilih Rekening --</option>
                                     @foreach($bankAccounts as $acc)
                                         <option value="{{ $acc->id }}">{{ $acc->bank->bank_name ?? 'Bank' }} - {{ $acc->account_number }} ({{ $acc->account_name }})</option>
@@ -82,10 +93,6 @@
                                 </select>
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Baris 2 --}}
-                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>PPN <span class="text-danger">*</span></label>
@@ -95,6 +102,11 @@
                                 </select>
                             </div>
                         </div>
+                    </div>
+
+                    {{-- Baris 2 --}}
+                    <div class="row">
+                        
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Invoice Date <span class="text-danger">*</span></label>
@@ -322,6 +334,7 @@
 @endsection
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
     var ppnRate   = {{ $ppnRate }};
@@ -329,14 +342,49 @@ $(document).ready(function() {
     var rowIdx    = {{ $po ? $po->items->count() : 0 }};
     var discountAmt = 0, discountPct = 0, discountMode = 'nominal';
 
-    if ($.fn.select2) { $('#select-po').select2({ placeholder: '-- Pilih PO --' }); $('.select2-form').select2(); }
+    if ($.fn.select2) { $('#select-po').select2({ placeholder: '-- Pilih PO --', width: '100%', theme: 'bootstrap' }); $('.select2-form').select2(); }
+
+    // Cocokkan supplier name dengan company, lalu fetch bank accounts
+    function matchCompanyBySupplier(supplierName) {
+        if (!supplierName) return;
+        var s = supplierName.toLowerCase();
+        var matched = null;
+        $('#company_id option[data-nama]').each(function() {
+            var c = ($(this).data('nama') || '').toLowerCase();
+            if (c && (s.indexOf(c) !== -1 || c.indexOf(s) !== -1)) {
+                matched = $(this).val();
+                return false;
+            }
+        });
+        if (matched) {
+            $('#company_id').val(matched);
+            if ($.fn.select2) { $('#company_id').trigger('change.select2'); }
+            fetchBankAccounts(matched);
+        }
+    }
+
+    function fetchBankAccounts(companyId) {
+        if (!companyId) { $('#bank_account_id').html('<option value="">-- Pilih Rekening --</option>'); return; }
+        $('#bank_account_id').html('<option value="">Memuat rekening...</option>').prop('disabled', true);
+        $.get("{{ url('portal/invoices/bank-accounts-by-company') }}/" + companyId).done(function(res) {
+            $('#bank_account_id').html('<option value="">-- Pilih Rekening --</option>');
+            $.each(res, function(i, acc) { $('#bank_account_id').append('<option value="'+acc.id+'">'+acc.label+'</option>'); });
+            if (res.length === 1) { $('#bank_account_id').val(res[0].id); }
+        }).fail(function() {
+            $('#bank_account_id').html('<option value="">-- Gagal memuat --</option>');
+        }).always(function() { $('#bank_account_id').prop('disabled', false); });
+    }
+
+    // Manual company change → fetch bank accounts
+    $('#company_id').on('change', function() { fetchBankAccounts($(this).val()); });
 
     @if($po)
         $('#form-generate').attr('action', "{{ route('invoices.generate-from-po', $po->id) }}");
         $('#po-title-label').html('dari PO: <strong>{{ $po->po_number }}</strong>');
-        showPoInfo({ supplier_name: "{{ $po->supplier->supplier_name ?? '-' }}", po_date_fmt: "{{ $po->po_date ? $po->po_date->format('d/m/Y') : '-' }}", grand_total: {{ $po->grand_total ?? 0 }}, tax_status: {{ $po->tax_status ?? 0 }} });
+        showPoInfo({ supplier_name: "{{ ($po->supplier->prefix ? $po->supplier->prefix . ' ' : '') . ($po->supplier->supplier_name ?? '-') }}", customer_name: "{{ $po->customer ? ($po->customer->greeting ? $po->customer->greeting . ' ' . $po->customer->nama_customer : $po->customer->nama_customer) : '-' }}", po_date_fmt: "{{ $po->po_date ? $po->po_date->format('d/m/Y') : '-' }}", grand_total: {{ $po->grand_total ?? 0 }}, tax_status: {{ $po->tax_status ?? 0 }} });
         $('#total-dp-paid').val({{ $totalDpPaid }});
         if ({{ $po->tax_status ?? 0 }} == 1) { $('#ppn_mode').val('ppn'); }
+        matchCompanyBySupplier("{{ strtolower($po->supplier->supplier_name ?? '') }}");
     @endif
 
     calculateAll(); toggleSections();
@@ -348,9 +396,13 @@ $(document).ready(function() {
         $.get("{{ url('portal/purchase-orders-in') }}/" + poId).done(function(res) {
             $('#form-generate').attr('action', "{{ url('portal/invoices/generate-from-po') }}/" + poId);
             $('#po-title-label').html('dari PO: <strong>' + res.po_number + '</strong>');
-            showPoInfo({ supplier_name: res.supplier ? res.supplier.supplier_name : '-', po_date_fmt: res.po_date ? formatDate(res.po_date) : '-', grand_total: parseFloat(res.grand_total)||0, tax_status: res.tax_status });
+            var supplierName = res.supplier ? res.supplier.supplier_name : '-';
+            var supplierLabel = res.supplier ? ((res.supplier.prefix ? res.supplier.prefix + ' ' : '') + res.supplier.supplier_name) : '-';
+            var customerName = res.customer ? ((res.customer.greeting ? res.customer.greeting + ' ' : '') + res.customer.nama_customer) : '-';
+            showPoInfo({ supplier_name: supplierLabel, customer_name: customerName, po_date_fmt: res.po_date ? formatDate(res.po_date) : '-', grand_total: parseFloat(res.grand_total)||0, tax_status: res.tax_status });
             if (res.tax_status == 1) { $('#ppn_mode').val('ppn'); } else { $('#ppn_mode').val('0'); }
             $('#total-dp-paid').val(parseFloat(res.total_dp_paid)||0);
+            if (res.supplier && res.supplier.supplier_name) { matchCompanyBySupplier(supplierName); }
             $('#items-body').empty(); rowIdx = 0;
             if (res.items && res.items.length) {
                 res.items.forEach(function(item) {
@@ -372,6 +424,7 @@ $(document).ready(function() {
 
     function showPoInfo(d) {
         $('#po-supplier').html('<strong>'+d.supplier_name+'</strong>');
+        $('#po-customer').html('<strong>'+(d.customer_name||'-')+'</strong>');
         $('#po-date').text(d.po_date_fmt);
         $('#po-grand-total').text('Rp '+fmtRp(d.grand_total));
         $('#po-ppn').html(d.tax_status==1 ? '<span class="label label-success">PPN</span>' : '<span class="label label-default">Non PPN</span>');

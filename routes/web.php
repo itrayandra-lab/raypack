@@ -651,6 +651,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
             Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
             Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
             Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
             Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
             Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
