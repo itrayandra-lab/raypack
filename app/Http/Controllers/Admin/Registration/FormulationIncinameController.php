@@ -454,7 +454,7 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(45, 5, 'Bentuk', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $spec->form ?? '-', 0, 0, 'L');
+        \Fpdf::Cell($colWidth - 48, 5, $spec->form_types ?? '-', 0, 0, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
