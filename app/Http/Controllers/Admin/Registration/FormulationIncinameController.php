@@ -416,13 +416,13 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
         \Fpdf::Cell($colWidth - 38, 5, $formula->trial_no ?? '-', 0, 1, 'L');
-        
+        $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Kemasan', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 38, 5, '-', 0, 1, 'L');
+        \Fpdf::Cell($colWidth - 38, 5, $packagingName, 0, 1, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
