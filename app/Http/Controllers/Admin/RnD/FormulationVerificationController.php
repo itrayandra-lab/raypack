@@ -22,10 +22,13 @@ class FormulationVerificationController extends Controller
             ->select('t_purchase_orders_items.*')
             ->with([
                 'purchaseOrder' => function($q) {
-                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id');
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
                 },
                 'purchaseOrder.customer' => function($q) {
                     $q->select('id', 'nama_customer', 'greeting');
+                },
+                'purchaseOrder.brand' => function($q) {
+                    $q->select('id', 'brand_name');
                 },
                 'purchaseOrder.category' => function($q) {
                     $q->select('id', 'code', 'name');
@@ -87,54 +90,57 @@ class FormulationVerificationController extends Controller
                         });
                     }
                 })
-                ->addColumn('po_info', function($row) {
-                    $html = '<div style="line-height: 1.6;">';
-                    $html .= '<strong class="text-primary">' . ($row->purchaseOrder->po_number ?? '-') . '</strong><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->po_date ? \Carbon\Carbon::parse($row->purchaseOrder->po_date)->format('d/m/Y') : '-') . '</small><br>';
-                    $html .= '<small class="text-muted"><i class="fa fa-building"></i> ' . ($row->purchaseOrder && $row->purchaseOrder->customer ? $row->purchaseOrder->customer->full_name : '-') . '</small>';
-                    $html .= '</div>';
-                    $html .= '<span class="so-id" data-so-id="' . $row->purchase_order_id . '" style="display:none;"></span>';
-                    
-                    return $html;
-                })
-                ->addColumn('formula_info', function($row) {
-                    $formulaNo = '-';
+                ->addColumn('item_info', function($row) {
+                    $formulaNo   = '-';
                     $productName = '-';
-                    $brandName = '';
-                    
+                    $brandName   = '';
+                    $customerName = '';
+
                     if ($row->formula_id && $row->formula) {
-                        $formulaNo = $row->formula->formula_no;
+                        $formulaNo   = $row->formula->formula_no;
                         $productName = $row->formula->product_name ?? '-';
-                        
+
                         $bpomProduct = DB::table('t_bpom_product')
                             ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
                             ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
                             ->where('t_bpom_product.formula_id', $row->formula_id)
-                            ->select('m_brand.brand_name')
+                            ->select('t_bpom_product.product_name as bpom_product_name', 'm_brand.brand_name')
                             ->first();
-                        
+
                         if ($bpomProduct) {
                             $brandName = $bpomProduct->brand_name;
                         }
                     }
-                    
+
+                    // PO brand — berlaku untuk semua item (dengan atau tanpa formula)
+                    if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
+                        $brandName = $row->purchaseOrder->brand->brand_name;
+                    }
+
                     if ($row->product_id && $row->product && $productName === '-') {
                         $productName = $row->product->name ?? '-';
                     }
-                    
                     if ($row->description && $productName === '-') {
                         $productName = $row->description;
                     }
-                    
-                    $html = '<div style="line-height: 1.6;">';
+
+                    if ($row->purchaseOrder && $row->purchaseOrder->customer) {
+                        $customerName = $row->purchaseOrder->customer->full_name;
+                    }
+
+                    $html = '<div style="line-height:1.8;">';
                     $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
                     $html .= '<small>' . $productName . '</small>';
-                    
-                    if ($brandName) {
-                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> ' . $brandName . '</small>';
+                    if ($customerName) {
+                        $html .= '<br><small class="text-muted"><i class="fa fa-building"></i> Customer: ' . $customerName . '</small>';
                     }
-                    
+                    if ($brandName) {
+                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
+                    } else {
+                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada brand</small>';
+                    }
                     $html .= '</div>';
+
                     return $html;
                 })
                 ->addColumn('status_info', function($row) {
@@ -197,7 +203,7 @@ class FormulationVerificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['po_info', 'formula_info', 'status_info', 'notes_info', 'action'])
+                ->rawColumns(['item_info', 'status_info', 'notes_info', 'action'])
                 ->make(true);
         }
 

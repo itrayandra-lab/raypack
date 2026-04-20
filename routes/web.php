@@ -672,4 +672,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # AI ERP - Custom Prompt
         Route::resource('custom-ai', CustomAiController::class);
+
+        # Report
+        Route::prefix('report')->name('report.')->group(function () {
+            Route::get('sample-request', [\App\Http\Controllers\Admin\Report\SampleRequestReportController::class, 'index'])->name('sample-request.index');
+        });
     });

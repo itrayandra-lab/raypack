@@ -38,7 +38,6 @@ return new class extends Migration
                 continue;
             }
 
-            // Plain text lama → konversi ke JSON array dengan nama
             $byId   = $item->feedback_by;
             $byName = $byId ? ($userMap[$byId] ?? ('User #' . $byId)) : '-';
 

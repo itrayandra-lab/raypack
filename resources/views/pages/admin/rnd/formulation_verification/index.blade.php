@@ -70,15 +70,14 @@
                 </div>
 
                 <div style="margin-bottom: 100px;">
-                    <table id="tracking-table" class="table table-striped table-bordered dt-responsive" style="width:100%">
+                    <table id="tracking-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                         <thead>
                             <tr>
                                 <th width="3%">No</th>
-                                <th width="20%">Info SO</th>
-                                <th width="30%">Formula & Produk</th>
+                                <th width="40%">Formula & Produk</th>
                                 <th width="12%">Status</th>
-                                <th width="20%">Keterangan</th>
-                                <th width="15%">Aksi</th>
+                                <th width="25%">Keterangan</th>
+                                <th width="20%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -215,54 +214,17 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'po_info', name: 'purchaseOrder.po_number', searchable: true },
-            { data: 'formula_info', name: 'formula.formula_no', searchable: true },
+            { data: 'item_info',   name: 'purchaseOrder.po_number', searchable: true },
             { data: 'status_info', name: 'status_verif', searchable: false },
-            { data: 'notes_info', name: 'notes', searchable: true },
-            { data: 'action', name: 'action', orderable: false, searchable: false }
+            { data: 'notes_info',  name: 'notes', searchable: true },
+            { data: 'action',      name: 'action', orderable: false, searchable: false }
         ],
         columnDefs: [
-            { 
-                targets: [1, 2, 4], // po_info, formula_info, notes_info columns
-                className: 'text-wrap'
-            }
+            { targets: [1, 3], className: 'text-wrap' }
         ],
         order: [[1, 'desc']],
         pageLength: 5,
         lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "Semua"]],
-        drawCallback: function(settings) {
-            var api = this.api();
-            var rows = api.rows({page:'current'}).nodes();
-            var soGroups = {};
-            
-            $(rows).each(function(i) {
-                var soId = $(this).find('.so-id').data('so-id');
-                if (!soGroups[soId]) {
-                    soGroups[soId] = [];
-                }
-                soGroups[soId].push(i);
-            });
-            
-            Object.keys(soGroups).forEach(function(soId) {
-                var indices = soGroups[soId];
-                if (indices.length > 1) {
-                    var firstRow = $(rows).eq(indices[0]);
-                    firstRow.find('td:eq(1)').attr('rowspan', indices.length).css({
-                        'vertical-align': 'middle',
-                        'border-bottom': '2px solid #ddd'
-                    });
-                    
-                    for (var j = 1; j < indices.length; j++) {
-                        var row = $(rows).eq(indices[j]);
-                        row.find('td:eq(1)').remove();
-                        
-                        if (j === indices.length - 1) {
-                            row.find('td').css('border-bottom', '2px solid #ddd');
-                        }
-                    }
-                }
-            });
-        }
     });
 
     $('.status-filter').on('click', function(e) {

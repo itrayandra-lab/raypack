@@ -106,7 +106,12 @@
                             </tr>
                             <tr>
                                 <td><strong>Sales</strong></td>
-                                <td>{{ $sampleRequest->customer->salesPic->name ?? '-' }}</td>
+                                <td>
+                                    {{ $sampleRequest->customer->salesPic->name ?? '-' }}
+                                    @if(str_starts_with($sampleRequest->no_request, 'RND'))
+                                        <br><small class="text-muted"><em>Produk Inovasi</em></small>
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td><strong>{{ __('page.sample_label_product_name') }}</strong></td>

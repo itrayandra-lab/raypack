@@ -499,14 +499,14 @@
                 @endif
 
                 {{-- Report --}}
-                {{-- <li class="has_sub">
+                <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Spesifikasi Formulasi']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Report Sample Request') }}" href="#">
+                            <a class="{{ isActive($page, 'Report Sample Request') }}" href="{{ route('report.sample-request.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Sample Request
                             </a>
                         </li>
@@ -521,7 +521,7 @@
                             </a>
                         </li>
                     </ul>
-                </li> --}}
+                </li>
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

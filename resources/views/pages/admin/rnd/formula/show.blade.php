@@ -103,7 +103,12 @@
                             </tr>
                             <tr>
                                 <td><strong>Sales</strong></td>
-                                <td>{{ $formula->customer->salesPic->name ?? '-' }}</td>
+                                <td>
+                                    {{ $formula->customer->salesPic->name ?? '-' }}
+                                    @if(str_starts_with($formula->sampleRequest->no_request ?? '', 'RND'))
+                                        <br><small class="text-muted"><em>Produk Inovasi</em></small>
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td><strong>Nama Produk</strong></td>

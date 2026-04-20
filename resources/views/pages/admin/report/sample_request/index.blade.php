@@ -1,0 +1,368 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-bar-chart"></i> {{ $page }}</h3>
+            </div>
+            <div class="panel-body">
+
+                {{-- Filter --}}
+                <div class="panel panel-default" style="margin-bottom:15px;">
+                    <div class="panel-body" style="padding:12px 15px;">
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Company</label>
+                                <select id="filter-company" class="form-control input-sm">
+                                    @if($hasMultipleCompanies)
+                                        <option value="all" {{ $activeCompanyId === 'all' ? 'selected' : '' }}>All Company</option>
+                                    @endif
+                                    @foreach($companies as $company)
+                                        <option value="{{ $company->id }}" {{ $activeCompanyId == $company->id ? 'selected' : '' }}>
+                                            {{ $company->nama }}@if(!$isExcludedRole && isset($company->pivot) && $company->pivot->is_primary) (Primary)@endif
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Sumber</label>
+                                <select id="filter-type" class="form-control input-sm">
+                                    <option value="all">Semua</option>
+                                    <option value="sumber">Sumber</option>
+                                    <option value="rnd">RND (Produk Inovasi)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Status</label>
+                                <select id="filter-status" class="form-control input-sm">
+                                    <option value="all">Semua Status</option>
+                                    <option value="new">Baru</option>
+                                    <option value="pending">Menunggu Review</option>
+                                    <option value="release">Disetujui</option>
+                                    <option value="reject">Ditolak</option>
+                                    <option value="cancel">Dibatalkan</option>
+                                    <option value="hold">Hold</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Dari Tanggal</label>
+                                <input type="date" id="filter-start" class="form-control input-sm">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Sampai Tanggal</label>
+                                <input type="date" id="filter-end" class="form-control input-sm">
+                            </div>
+                            <div class="col-md-2" style="padding-top:18px;">
+                                <button id="btn-filter" class="btn btn-primary btn-sm btn-block" style="margin-bottom:4px;">
+                                    <i class="fa fa-search"></i> Filter
+                                </button>
+                                <button id="btn-reset" class="btn btn-default btn-sm btn-block">
+                                    <i class="fa fa-refresh"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row" style="margin-top:10px; border-top:1px solid #eee; padding-top:10px;">
+                            <div class="col-md-12 text-right">
+                                <div class="btn-group">
+                                    <button id="btn-view-list" class="btn btn-sm btn-primary active">
+                                        <i class="fa fa-list"></i> List
+                                    </button>
+                                    <button id="btn-view-chart" class="btn btn-sm btn-default">
+                                        <i class="fa fa-bar-chart"></i> Grafik
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- VIEW: LIST --}}
+                <div id="view-list">
+                    <table id="report-sr-table" class="table table-striped table-bordered" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th width="4%">No</th>
+                                <th>No. Request</th>
+                                <th>Nama Produk</th>
+                                <th>Customer</th>
+                                <th>Brand</th>
+                                <th>Kategori</th>
+                                <th>Status</th>
+                                <th>Tanggal</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+
+                {{-- VIEW: GRAFIK --}}
+                <div id="view-chart" style="display:none;">
+
+                    {{-- Summary Cards --}}
+                    <div class="row" id="summary-cards" style="margin-bottom:20px;"></div>
+
+                    {{-- 2 Grafik --}}
+                    <div class="row">
+                        {{-- Grafik 1: Tren per Bulan --}}
+                        <div class="col-md-7">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
+                                        <i class="fa fa-line-chart text-primary"></i>
+                                        Tren Request per Bulan
+                                        <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
+                                    </h4>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-bar" height="120"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> Menampilkan total permintaan sampel per bulan dalam periode yang dipilih
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Grafik 2: Distribusi Status --}}
+                        <div class="col-md-5">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
+                                        <i class="fa fa-pie-chart text-success"></i>
+                                        Distribusi Berdasarkan Status
+                                    </h4>
+                                </div>
+                                <div class="panel-body">
+                                    <div style="max-width:220px; margin:0 auto;">
+                                        <canvas id="chart-doughnut"></canvas>
+                                    </div>
+                                    <div id="status-legend" style="margin-top:12px;"></div>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> Proporsi status dari total permintaan sampel
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@endsection
+
+@push('styles')
+<style>
+.summary-card {
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: #fff;
+    margin-bottom: 10px;
+}
+.summary-card .card-value { font-size: 28px; font-weight: 700; line-height: 1; }
+.summary-card .card-label { font-size: 12px; opacity: .85; margin-top: 4px; }
+.summary-card .card-icon  { font-size: 32px; opacity: .3; float: right; margin-top: -10px; }
+</style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+$(document).ready(function() {
+
+    const year = new Date().getFullYear();
+    $('#filter-start').val(year + '-01-01');
+    $('#filter-end').val(year + '-12-31');
+
+    // ── DataTable ────────────────────────────────────────────────────────────
+    const table = $('#report-sr-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('report.sample-request.index') }}",
+            data: d => {
+                d.company_id  = $('#filter-company').val();
+                d.request_type = $('#filter-type').val();
+                d.status      = $('#filter-status').val();
+                d.start_date  = $('#filter-start').val();
+                d.end_date    = $('#filter-end').val();
+            }
+        },
+        columns: [
+            { data: 'DT_RowIndex',   name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'no_request',    name: 'no_request' },
+            { data: 'product_name',  name: 'product_name' },
+            { data: 'customer_name', name: 'customer_name', orderable: false },
+            { data: 'brand_name',    name: 'brand_name', orderable: false },
+            { data: 'category_name', name: 'category_name', orderable: false },
+            { data: 'status_badge',  name: 'status', orderable: false },
+            { data: 'created_date',  name: 'created_at' },
+        ],
+        order: [[7, 'desc']],
+        pageLength: 25,
+        language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
+    });
+
+    // ── Chart instances ──────────────────────────────────────────────────────
+    let barChart      = null;
+    let doughnutChart = null;
+
+    const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    const statusConfig = {
+        new:     { label: 'Baru',         color: '#3498db' },
+        pending: { label: 'Menunggu',     color: '#f39c12' },
+        release: { label: 'Disetujui',    color: '#27ae60' },
+        reject:  { label: 'Ditolak',      color: '#e74c3c' },
+        cancel:  { label: 'Dibatalkan',   color: '#95a5a6' },
+        hold:    { label: 'Hold',         color: '#9b59b6' },
+    };
+
+    function loadCharts() {
+        const params = {
+            monthly:      1,
+            company_id:   $('#filter-company').val(),
+            request_type: $('#filter-type').val(),
+            status:       $('#filter-status').val(),
+            start_date:   $('#filter-start').val(),
+            end_date:     $('#filter-end').val(),
+        };
+
+        $.get("{{ route('report.sample-request.index') }}", params, function(res) {
+            const totals   = res.data.map(r => r.total);
+            const grandTotal = totals.reduce((a,b) => a+b, 0);
+
+            // Period label
+            const s = $('#filter-start').val(), e = $('#filter-end').val();
+            $('#chart-period-label').text(s && e ? ' — ' + s + ' s/d ' + e : '');
+
+            // ── Summary Cards ────────────────────────────────────────────────
+            const cardDefs = [
+                { key: 'total',   label: 'Total Request',  color: '#2c3e50', icon: 'fa-inbox' },
+                { key: 'release', label: 'Disetujui',      color: '#27ae60', icon: 'fa-check-circle' },
+                { key: 'pending', label: 'Menunggu Review',color: '#f39c12', icon: 'fa-clock-o' },
+                { key: 'reject',  label: 'Ditolak',        color: '#e74c3c', icon: 'fa-times-circle' },
+            ];
+            let cardHtml = '';
+            cardDefs.forEach(c => {
+                const val = c.key === 'total'
+                    ? grandTotal
+                    : res.data.reduce((a,r) => a + (r[c.key]||0), 0);
+                cardHtml += `
+                    <div class="col-md-3 col-sm-6">
+                        <div class="summary-card" style="background:${c.color};">
+                            <i class="fa ${c.icon} card-icon"></i>
+                            <div class="card-value">${val}</div>
+                            <div class="card-label">${c.label}</div>
+                        </div>
+                    </div>`;
+            });
+            $('#summary-cards').html(cardHtml);
+
+            // ── Bar Chart: per bulan ─────────────────────────────────────────
+            if (barChart) barChart.destroy();
+            barChart = new Chart(document.getElementById('chart-bar'), {
+                type: 'bar',
+                data: {
+                    labels: monthLabels,
+                    datasets: [{
+                        label: 'Total Request',
+                        data: totals,
+                        backgroundColor: totals.map(v => v > 0 ? 'rgba(52,152,219,0.75)' : 'rgba(52,152,219,0.2)'),
+                        borderColor: 'rgba(52,152,219,1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' request' } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // ── Doughnut Chart: by status ────────────────────────────────────
+            const statusKeys   = Object.keys(statusConfig);
+            const statusTotals = statusKeys.map(s => res.data.reduce((a,r) => a+(r[s]||0), 0));
+            const statusColors = statusKeys.map(s => statusConfig[s].color);
+            const statusLabels = statusKeys.map(s => statusConfig[s].label);
+
+            if (doughnutChart) doughnutChart.destroy();
+            doughnutChart = new Chart(document.getElementById('chart-doughnut'), {
+                type: 'doughnut',
+                data: {
+                    labels: statusLabels,
+                    datasets: [{ data: statusTotals, backgroundColor: statusColors, borderWidth: 2 }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '60%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + ' (' +
+                                    (grandTotal > 0 ? Math.round(ctx.parsed/grandTotal*100) : 0) + '%)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Custom legend
+            let legendHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
+            statusKeys.forEach((s,i) => {
+                const pct = grandTotal > 0 ? Math.round(statusTotals[i]/grandTotal*100) : 0;
+                legendHtml += `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f5f5f5;padding:3px 8px;border-radius:12px;">
+                    <span style="width:10px;height:10px;border-radius:50%;background:${statusColors[i]};display:inline-block;"></span>
+                    ${statusLabels[i]}: <strong>${statusTotals[i]}</strong> <span class="text-muted">(${pct}%)</span>
+                </span>`;
+            });
+            legendHtml += '</div>';
+            $('#status-legend').html(legendHtml);
+        });
+    }
+
+    // ── Toggle view ──────────────────────────────────────────────────────────
+    $('#btn-view-list').on('click', function() {
+        $(this).addClass('btn-primary active').removeClass('btn-default');
+        $('#btn-view-chart').addClass('btn-default').removeClass('btn-primary active');
+        $('#view-list').show();
+        $('#view-chart').hide();
+    });
+
+    $('#btn-view-chart').on('click', function() {
+        $(this).addClass('btn-primary active').removeClass('btn-default');
+        $('#btn-view-list').addClass('btn-default').removeClass('btn-primary active');
+        $('#view-list').hide();
+        $('#view-chart').show();
+        loadCharts();
+    });
+
+    // ── Filter ───────────────────────────────────────────────────────────────
+    $('#btn-filter').on('click', function() {
+        if ($('#view-chart').is(':visible')) loadCharts();
+        else table.ajax.reload();
+    });
+
+    $('#btn-reset').on('click', function() {
+        const y = new Date().getFullYear();
+        $('#filter-status').val('all');
+        $('#filter-start').val(y + '-01-01');
+        $('#filter-end').val(y + '-12-31');
+        if ($('#view-chart').is(':visible')) loadCharts();
+        else table.ajax.reload();
+    });
+
+});
+</script>
+@endpush
