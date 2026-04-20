@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\Api\SampleRequestController;
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\CustomAiController as ApiCustomAiController;
 use App\Http\Controllers\Api\FormulationController;
+use App\Http\Controllers\Api\FormulaSpecificationController;
 use App\Http\Controllers\Api\Messaging\ConversationController as MsgConversationController;
 use App\Http\Controllers\Api\Messaging\MessageController as MsgMessageController;
 use App\Http\Controllers\Api\Messaging\ParticipantController as MsgParticipantController;
+use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\GoogleSheetController;
@@ -24,6 +27,9 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     });
     
     Route::get('/category-products', [CategoryProductController::class, 'index']);
+
+    // Sample Request API Routes
+    Route::get('/sample-requests', [SampleRequestController::class, 'index']);
     
     // Formulation API Routes
     Route::get('/formulations', [FormulationController::class, 'index']);
@@ -38,6 +44,15 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index']);
     Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
     Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
+
+    // Procedure API Routes
+    Route::get('/procedures', [ProcedureController::class, 'index']);
+    Route::get('/procedures/by-formula/{formulaId}', [ProcedureController::class, 'byFormula']);
+    Route::get('/procedures/{id}', [ProcedureController::class, 'show']);
+
+    // Formula Specification API Routes
+    Route::get('/specifications', [FormulaSpecificationController::class, 'index']);
+    Route::get('/specifications/{id}', [FormulaSpecificationController::class, 'show']);
     
     // User Management API Routes
     Route::get('/users/statistics', [UserController::class, 'statistics']);

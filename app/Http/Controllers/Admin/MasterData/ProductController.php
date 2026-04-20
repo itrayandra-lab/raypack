@@ -440,22 +440,23 @@ class ProductController extends Controller
             $customerId = null;
             $customerName = '-';
 
-            if ($formula->sampleRequest && $formula->sampleRequest->customer) {
-                $customerId = $formula->sampleRequest->customer->id;
-                $customerName = $formula->sampleRequest->customer->nama_customer;
-            }
-            elseif ($formula->customer) {
+            // Prioritas: customer langsung di formula
+            if ($formula->customer) {
                 $customerId = $formula->customer->id;
                 $customerName = $formula->customer->nama_customer;
             }
+            elseif ($formula->sampleRequest && $formula->sampleRequest->customer) {
+                $customerId = $formula->sampleRequest->customer->id;
+                $customerName = $formula->sampleRequest->customer->nama_customer;
+            }
 
             $results[] = [
-                'id' => $formula->id,
-                'text' => $formula->formula_no . ' - ' . ($formula->product_name ?? 'No Name'),
-                'formula_no' => $formula->formula_no,
+                'id'           => $formula->id,
+                'text'         => $formula->formula_no . ' - ' . ($formula->product_name ?? 'No Name'),
+                'formula_no'   => $formula->formula_no,
                 'product_name' => $formula->product_name ?? '',
-                'customer_name' => $customerName,
-                'customer_id' => $customerId
+                'customer_name'=> $customerName,
+                'customer_id'  => $customerId
             ];
         }
         return response()->json(['results' => $results]);
@@ -467,35 +468,32 @@ class ProductController extends Controller
         $search = $request->get('q', '');
 
         $user = auth()->user();
-        $companyId = $user->employee->company_id ?? null;
-        
-        $isSuperAdmin = $user->hasRole('Super Admin');
 
         $query = Brand::query()->with('customer');
 
         if ($customerId && $customerId !== 'null') {
-            $query->where('customer_id', $customerId);
+            // Cek pemilik utama (customer_id) ATAU via pivot m_brand_customer
+            $query->where(function ($q) use ($customerId) {
+                $q->where('customer_id', $customerId)
+                  ->orWhereHas('customers', function ($sub) use ($customerId) {
+                      $sub->where('m_customer.id', $customerId);
+                  });
+            });
         }
-
-        // $query->when(!$isSuperAdmin && $companyId, function ($q) use ($companyId) {
-        //     return $q->whereHas('customer.salesPic.employee', function ($sub) use ($companyId) {
-        //         $sub->where('company_id', $companyId);
-        //     });
-        // });
 
         if ($search) {
             $query->where('brand_name', 'like', "%{$search}%");
         }
 
-        $brands = $query->limit(20)->get();
+        $brands = $query->limit(30)->get();
 
         $results = [];
         foreach ($brands as $brand) {
             $results[] = [
-                'id' => $brand->id,
-                'text' => $brand->brand_name,
-                'brand_name' => $brand->brand_name,
-                'brand_code' => $brand->brand_code,
+                'id'          => $brand->id,
+                'text'        => $brand->brand_name,
+                'brand_name'  => $brand->brand_name,
+                'brand_code'  => $brand->brand_code,
                 'customer_id' => $brand->customer_id
             ];
         }

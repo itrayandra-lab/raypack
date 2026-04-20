@@ -120,7 +120,7 @@
                                             <td>{{ $specification->ph_result ?: '-' }}</td>
                                         </tr>
                                         <tr>
-                                            <td rowspan="4" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
+                                            <td rowspan="5" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
                                             <td class="bg-light"><strong>Rotor</strong></td>
                                             <td>{{ $specification->viscosity_standard_rotor ?: '-' }}</td>
                                             <td>{{ $specification->viscosity_result_rotor ?: '-' }}</td>
@@ -129,6 +129,11 @@
                                             <td class="bg-light"><strong>Revs</strong></td>
                                             <td>{{ $specification->revs_standard ?: '-' }}</td>
                                             <td>{{ $specification->revs_result ?: '-' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="bg-light"><strong>Time</strong></td>
+                                            <td>{{ $specification->viscosity_time_standard ?: '-' }}</td>
+                                            <td>{{ $specification->viscosity_time_result ?: '-' }}</td>
                                         </tr>
                                         <tr>
                                             <td class="bg-light"><strong>Angel</strong></td>

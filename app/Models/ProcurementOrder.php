@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class ProcurementOrder extends Model
+{
+    use HasFactory;
+
+    protected $table = 't_procurement_order';
+
+    protected $fillable = [
+        'po_number', 'po_date', 'supplier_id',
+        'subtotal', 'discount_mode', 'discount_percentage', 'discount_amount',
+        'tax_amount', 'grand_total',
+        'is_ppn', 'tax_rate',
+        'status', 'payment_terms', 'delivery_address', 'note', 'created_by',
+    ];
+
+    protected $casts = [
+        'po_date'              => 'date',
+        'is_ppn'               => 'boolean',
+        'tax_rate'             => 'decimal:2',
+        'subtotal'             => 'decimal:2',
+        'discount_percentage'  => 'decimal:2',
+        'discount_amount'      => 'decimal:2',
+        'tax_amount'           => 'decimal:2',
+        'grand_total'          => 'decimal:2',
+    ];
+
+    public static $statusMap = [
+        'Draft'     => ['label' => 'Draft (Belum Dikirim)',        'color' => 'default'],
+        'Sent'      => ['label' => 'Terkirim ke Supplier',         'color' => 'info'],
+        'Open'      => ['label' => 'Sedang Diterima (Sebagian)',   'color' => 'primary'],
+        'Closed'    => ['label' => 'Selesai (Semua Diterima)',     'color' => 'success'],
+        'Cancelled' => ['label' => 'Dibatalkan',                   'color' => 'danger'],
+    ];
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function createdBy()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(ProcurementOrderItem::class, 'procurement_order_id');
+    }
+
+    public function recalculateTotals(): void
+    {
+        $subtotal   = $this->items->sum('total_price');
+        $discAmount = $this->discount_mode === 'percentage'
+            ? round($subtotal * $this->discount_percentage / 100, 2)
+            : (float) $this->discount_amount;
+        $afterDisc  = $subtotal - $discAmount;
+        $taxAmount  = $this->is_ppn ? round($afterDisc * $this->tax_rate / 100, 2) : 0;
+        $this->update([
+            'subtotal'         => $subtotal,
+            'discount_amount'  => $discAmount,
+            'tax_amount'       => $taxAmount,
+            'grand_total'      => $afterDisc + $taxAmount,
+        ]);
+    }
+}

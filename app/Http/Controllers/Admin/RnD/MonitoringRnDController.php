@@ -158,14 +158,12 @@ class MonitoringRnDController extends Controller
                     
                     $brand = ($formula->sampleRequest && $formula->sampleRequest->brand) ? $formula->sampleRequest->brand->brand_name : '';
                     $requestNo = $formula->sampleRequest ? $formula->sampleRequest->no_request : '-';
-                    $statusBadge = '<span class="badge ' . $formula->status_color . '">' . $formula->status_label . '</span>';
                     
                     return '
                         <div>
                             <strong class="text-primary">' . $formula->product_name . '</strong><br>
                             <small>Request: ' . $requestNo . '</small><br>
-                            <small>Brand: ' . $brand . '</small><br>
-                            ' . $statusBadge . '
+                            <small>Brand: ' . $brand . '</small>
                         </div>
                     ';
                 })
@@ -287,6 +285,10 @@ class MonitoringRnDController extends Controller
         
         $query = Formula::with([
             'sampleRequest.brand', 
+            'sampleRequest.formulas.specification',
+            'sampleRequest.formulas.procedures',
+            'sampleRequest.formulas.formulator',
+            'sampleRequest.formulas.operator',
             'customer.salesPic', 
             'formulator', 
             'operator', 
@@ -296,7 +298,8 @@ class MonitoringRnDController extends Controller
             'details.ingredientMaster',
             'details.function',
             'details.supplier',
-            'procedures'
+            'procedures',
+            'specification'
         ]);
         
         $this->applyCompanyFilterToFormula($query, $user);

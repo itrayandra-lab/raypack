@@ -1,9 +1,9 @@
 <?php
 
-use App\Http\Controllers\Admin\CRM\BrandController;
+use App\Http\Controllers\Admin\AI\CustomAiController;
 
 # Auth & Base Controllers
-use App\Http\Controllers\Admin\AI\CustomAiController;
+use App\Http\Controllers\Admin\CRM\BrandController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
@@ -11,48 +11,56 @@ use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
+use App\Http\Controllers\Admin\Finance\PoChangeRequestController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 
 # Master Data Controllers
+use App\Http\Controllers\Admin\Finance\PoSignoffController;
+use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
+use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
+
+# CRM Controllers
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientInciMapController;
 
-# CRM Controllers
+# RnD & Pre-Development Controllers (Aliased for uniqueness)
 use App\Http\Controllers\Admin\LogisticsLab\IngredientMasterController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientsTechnicalController;
 use App\Http\Controllers\Admin\LogisticsLab\MaterialController;
-
-# RnD & Pre-Development Controllers (Aliased for uniqueness)
 use App\Http\Controllers\Admin\LogisticsLab\PackagingTypeController;
 use App\Http\Controllers\Admin\LogisticsLab\PenerimaanBarangController;
 use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
 use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
+
+# Delivery Note Controllers
 use App\Http\Controllers\Admin\Marketing\BpomController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
-
-# Delivery Note Controllers
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
-use App\Http\Controllers\Admin\MasterData\CompanyController;
-use App\Http\Controllers\Admin\MasterData\DivisionController;
-use App\Http\Controllers\Admin\MasterData\EmployeeController;
 
 # Marketing Controllers
-use App\Http\Controllers\Admin\MasterData\ProductController;
+use App\Http\Controllers\Admin\MasterData\CompanyController;
 
 # Logistics & Lab Controllers
-use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
+use App\Http\Controllers\Admin\MasterData\DivisionController;
+use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
+use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
+use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
+use App\Http\Controllers\Admin\Registration\FormulationIncinameController;
+use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
+use App\Http\Controllers\Admin\RnD\FormulationVerificationController;
 use App\Http\Controllers\Admin\RnD\MonitoringRnDController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
@@ -60,7 +68,6 @@ use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RolePermissionController;
-use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
@@ -68,7 +75,6 @@ use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
-
 
 
 
@@ -237,6 +243,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('brands/template/download', [BrandController::class , 'downloadTemplate'])->name('brands.template.download');
         Route::post('brands/import', [BrandController::class , 'import'])->name('brands.import');
         Route::get('brands/import/instructions', [BrandController::class , 'getImportInstructions'])->name('brands.import.instructions');
+        Route::get('brands/{brand}/customers', [BrandController::class, 'getCustomers'])->name('brands.customers.get');
+        Route::post('brands/{brand}/customers', [BrandController::class, 'syncCustomers'])->name('brands.customers.sync');
 
         # R&D management
         Route::get('product-categories/create', [ProductCategoryController::class , 'create'])->name('product-categories.create')->middleware('permission:create product categories');
@@ -271,11 +279,25 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('prototype-requests', PrototypeRequestController::class);
         Route::post('prototype-requests/{prototype_request}/update-status', [PrototypeRequestController::class, 'updateStatus'])->name('prototype-requests.update-status');
 
-        # Purchasing
+        # Purchasing - Purchase Request
+        Route::get('purchase-requests/status-counts', [PurchaseRequestController::class, 'getStatusCounts'])->name('purchase-requests.status-counts')->middleware('permission:view purchase requests');
+        Route::get('purchase-requests/search-items', [PurchaseRequestController::class, 'searchItems'])->name('purchase-requests.search-items')->middleware('permission:view purchase requests');
+        Route::get('purchase-requests/{purchase_request}/items-detail', [PurchaseRequestController::class, 'itemsDetail'])->name('purchase-requests.items-detail')->middleware('permission:view purchase requests');
+        Route::post('purchase-requests/{purchase_request}/review-items', [PurchaseRequestController::class, 'reviewItems'])->name('purchase-requests.review-items')->middleware('permission:approve purchase requests');
+        Route::post('purchase-requests/review-item/{item}', [PurchaseRequestController::class, 'reviewSingleItem'])->name('purchase-requests.review-single-item')->middleware('permission:approve purchase requests');
+        Route::put('purchase-requests/item/{item}', [PurchaseRequestController::class, 'updateItem'])->name('purchase-requests.update-item')->middleware('permission:edit purchase requests');
+        Route::delete('purchase-requests/item/{item}', [PurchaseRequestController::class, 'destroyItem'])->name('purchase-requests.destroy-item')->middleware('permission:delete purchase requests');
         Route::resource('purchase-requests', PurchaseRequestController::class)->middleware('permission:view purchase requests');
-        Route::post('purchase-requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('purchase-requests.submit');
-        Route::post('purchase-requests/{purchase_request}/approve', [PurchaseRequestController::class, 'approve'])->name('purchase-requests.approve');
-        Route::post('purchase-requests/{purchase_request}/reject', [PurchaseRequestController::class, 'reject'])->name('purchase-requests.reject');
+        Route::post('purchase-requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('purchase-requests.submit')->middleware('permission:view purchase requests');
+        Route::post('purchase-requests/{purchase_request}/approve', [PurchaseRequestController::class, 'approve'])->name('purchase-requests.approve')->middleware('permission:approve purchase requests');
+        Route::post('purchase-requests/{purchase_request}/reject', [PurchaseRequestController::class, 'reject'])->name('purchase-requests.reject')->middleware('permission:approve purchase requests');
+
+        # Purchasing - Procurement Order
+        Route::get('procurement-orders/search-pr-items', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'searchPrItems'])->name('procurement-orders.search-pr-items')->middleware('permission:view procurement orders');
+        Route::get('procurement-orders/get-rate', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getRate'])->name('procurement-orders.get-rate');
+        Route::get('procurement-orders/converters', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
+        Route::patch('procurement-orders/{procurementOrder}/status', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
+        Route::resource('procurement-orders', \App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
         # Marketing Sample Request (Khusus Marketing)
         Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
@@ -416,96 +438,88 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::prefix('delivery-note')->name('delivery-note.')->group(function () {
             Route::get('/create', [DeliveryNoteController::class , 'create'])->name('create');
             Route::group(['middleware' => 'permission:view delivery notes'], function () {
-                    Route::get('/', [DeliveryNoteController::class , 'index'])->name('index');
-                    Route::get('/search-formula', [DeliveryNoteController::class , 'searchFormula'])->name('search-formula');
-                    Route::get('/search-uom', [DeliveryNoteController::class , 'searchUom'])->name('search-uom');
-                    Route::get('/get-customer-data', [DeliveryNoteController::class , 'getCustomerData'])->name('get-customer-data');
-                    Route::get('/status-counts', [DeliveryNoteController::class , 'getStatusCounts'])->name('status-counts');
-                    Route::get('/{id}', [DeliveryNoteController::class , 'show'])->name('show');
-                    Route::get('/print/{id}', [DeliveryNoteController::class , 'print'])->name('print')->middleware('permission:print delivery notes');
-                }
-                );
-                Route::post('/', [DeliveryNoteController::class , 'store'])->name('store');
-                Route::get('/{id}/edit', [DeliveryNoteController::class , 'edit'])->name('edit');
-                Route::put('/{id}', [DeliveryNoteController::class , 'update'])->name('update');
-                Route::delete('/{id}', [DeliveryNoteController::class , 'destroy'])->name('destroy');
-                Route::post('/store-uom', [DeliveryNoteController::class , 'storeUom'])->name('store-uom');
-                Route::post('/update-status/{id}', [DeliveryNoteController::class , 'updateStatus'])->name('update-status');
-                Route::post('/{id}/approve', [DeliveryNoteController::class , 'approve'])->name('approve')->middleware('permission:create trial');
+                Route::get('/', [DeliveryNoteController::class , 'index'])->name('index');
+                Route::get('/search-formula', [DeliveryNoteController::class , 'searchFormula'])->name('search-formula');
+                Route::get('/search-uom', [DeliveryNoteController::class , 'searchUom'])->name('search-uom');
+                Route::get('/get-customer-data', [DeliveryNoteController::class , 'getCustomerData'])->name('get-customer-data');
+                Route::get('/status-counts', [DeliveryNoteController::class , 'getStatusCounts'])->name('status-counts');
+                Route::get('/{id}', [DeliveryNoteController::class , 'show'])->name('show');
+                Route::get('/print/{id}', [DeliveryNoteController::class , 'print'])->name('print')->middleware('permission:print delivery notes');
+            });
+            Route::post('/',                    [DeliveryNoteController::class , 'store'])->name('store');
+            Route::get('/{id}/edit',            [DeliveryNoteController::class , 'edit'])->name('edit');
+            Route::put('/{id}',                 [DeliveryNoteController::class , 'update'])->name('update');
+            Route::delete('/{id}',              [DeliveryNoteController::class , 'destroy'])->name('destroy');
+            Route::post('/store-uom',           [DeliveryNoteController::class , 'storeUom'])->name('store-uom');
+            Route::post('/update-status/{id}',  [DeliveryNoteController::class , 'updateStatus'])->name('update-status');
+            Route::post('/{id}/approve',        [DeliveryNoteController::class , 'approve'])->name('approve')->middleware('permission:create trial');
 
-                # Feedback Sample
-                Route::prefix('feedback')->name('feedback.')->group(function () {
-                    Route::group(['middleware' => 'permission:view sample feedback'], function () {
-                            Route::get('/list', [FeedbackController::class , 'index'])->name('index');
-                            Route::get('/status-counts', [FeedbackController::class , 'getStatusCounts'])->name('status-counts');
-                            Route::get('/{id}', [FeedbackController::class , 'show'])->name('show');
-                        }
-                        );
-                        Route::post('/update-item-status/{id}', [FeedbackController::class , 'updateStatus'])->name('update-item-status');
-                    }
-                    );
+            # Feedback Sample
+            Route::prefix('feedback')->name('feedback.')->group(function () {
+                Route::group(['middleware' => 'permission:view sample feedback'], function () {
+                    Route::get('/list',                 [FeedbackController::class , 'index'])->name('index');
+                    Route::get('/status-counts',        [FeedbackController::class , 'getStatusCounts'])->name('status-counts');
+                    Route::get('/{id}',                 [FeedbackController::class , 'show'])->name('show');
+                });
+                Route::post('/update-item-status/{id}', [FeedbackController::class , 'updateStatus'])->name('update-item-status');
+            });
 
-                    # Monitoring
-                    Route::prefix('monitor')->name('monitor.')->group(function () {
-                    Route::group(['middleware' => 'permission:view delivery monitoring'], function () {
-                            Route::get('/list', [MonitorController::class , 'index'])->name('index');
-                            Route::get('/status-counts', [MonitorController::class , 'getStatusCounts'])->name('status-counts');
-                            Route::get('/{id}', [MonitorController::class , 'show'])->name('show');
-                        }
-                        );
-                    }
-                    );
-                }
-                );
+            # Monitoring
+            Route::prefix('monitor')->name('monitor.')->group(function () {
+                Route::group(['middleware' => 'permission:view delivery monitoring'], function () {
+                    Route::get('/list',          [MonitorController::class , 'index'])->name('index');
+                    Route::get('/status-counts', [MonitorController::class , 'getStatusCounts'])->name('status-counts');
+                    Route::get('/{id}',          [MonitorController::class , 'show'])->name('show');
+                });
+            });
+        });
 
-                # Marketing Routes
-                Route::prefix('marketing')->name('marketing.')->group(function () {
-            Route::get('bpom/create', [BpomController::class , 'create'])->name('bpom.create');
+        # Marketing Routes
+        Route::prefix('marketing')->name('marketing.')->group(function () {
+            Route::get('bpom/create',                       [BpomController::class , 'create'])->name('bpom.create');
             Route::group(['middleware' => 'permission:view bpom'], function () {
-                    Route::get('bpom', [BpomController::class , 'index'])->name('bpom.index');
-                    Route::get('bpom/{bpom}', [BpomController::class , 'show'])->name('bpom.show');
-                    Route::get('bpom-search-formula', [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
-                    Route::get('bpom-brands-by-customer', [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
-                    Route::get('bpom-generate-code', [BpomController::class , 'generateCode'])->name('bpom.generate-code');
-                    Route::get('bpom-formula-details', [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
-                    Route::get('bpom/{id}/products', [BpomController::class , 'getProducts'])->name('bpom.get-products');
-                }
-            );
-                Route::get('bpom-product-nettos', [BpomController::class , 'searchBpomProducts'])->name('bpom.product-nettos');
-                Route::post('bpom', [BpomController::class , 'store'])->name('bpom.store');
-                Route::post('bpom-store-product', [BpomController::class , 'storeProduct'])->name('bpom.store-product');
-                Route::put('bpom-update-product/{id}', [BpomController::class , 'updateProduct'])->name('bpom.update-product');
-                Route::delete('bpom-delete-product/{id}', [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
-                Route::get('bpom/{bpom}/edit', [BpomController::class , 'edit'])->name('bpom.edit');
-                Route::put('bpom/{bpom}', [BpomController::class , 'update'])->name('bpom.update');
-                Route::delete('bpom/{bpom}', [BpomController::class , 'destroy'])->name('bpom.destroy');
-            }
-            );
+                    Route::get('bpom',                      [BpomController::class , 'index'])->name('bpom.index');
+                    Route::get('bpom/{bpom}',               [BpomController::class , 'show'])->name('bpom.show');
+                    Route::get('bpom-search-formula',       [BpomController::class , 'searchFormula'])->name('bpom.search-formula');
+                    Route::get('bpom-brands-by-customer',   [BpomController::class , 'getBrandsByCustomer'])->name('bpom.brands-by-customer');
+                    Route::get('bpom-generate-code',        [BpomController::class , 'generateCode'])->name('bpom.generate-code');
+                    Route::get('bpom-formula-details',      [BpomController::class , 'getFormulaDetails'])->name('bpom.formula-details');
+                    Route::get('bpom/{id}/products',        [BpomController::class , 'getProducts'])->name('bpom.get-products');
+            });
+            Route::get('bpom-product-nettos',               [BpomController::class , 'searchBpomProducts'])->name('bpom.product-nettos');
+            Route::post('bpom',                             [BpomController::class , 'store'])->name('bpom.store');
+            Route::post('bpom-store-product',               [BpomController::class , 'storeProduct'])->name('bpom.store-product');
+            Route::put('bpom-update-product/{id}',          [BpomController::class , 'updateProduct'])->name('bpom.update-product');
+            Route::delete('bpom-delete-product/{id}',       [BpomController::class , 'deleteProduct'])->name('bpom.delete-product');
+            Route::get('bpom/{bpom}/edit',                  [BpomController::class , 'edit'])->name('bpom.edit');
+            Route::put('bpom/{bpom}',                       [BpomController::class , 'update'])->name('bpom.update');
+            Route::delete('bpom/{bpom}',                    [BpomController::class , 'destroy'])->name('bpom.destroy');
+        });
 
-            # Logistics & Lab management
-            Route::group(['middleware' => 'permission:view ingredient master'], function () {
-            Route::get('ingredient-master', [IngredientMasterController::class , 'index'])->name('ingredient-master.index');
-            Route::get('ingredient-master/download-template', [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template')->middleware('permission:export ingredient master');
-        }
-        );
+        # Logistics & Lab management
+        Route::group(['middleware' => 'permission:view ingredient master'], function () {
+            Route::get('ingredient-master',                         [IngredientMasterController::class , 'index'])->name('ingredient-master.index');
+            Route::get('ingredient-master/download-template',       [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template')->middleware('permission:export ingredient master');
+        });
+
         Route::resource('ingredient-master', IngredientMasterController::class)->middleware('permission:view ingredient master');
-        Route::get('ingredient-master/download-template', [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template');
-        Route::post('ingredient-master/import', [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
-        Route::post('ingredient-master/{id}/create-inci', [IngredientMasterController::class , 'createInci'])->name('ingredient-master.create-inci');
-        Route::post('ingredient-master/import-inci', [IngredientMasterController::class , 'importInci'])->name('ingredient-master.import-inci');
-        Route::post('ingredient-master/confirm-inci', [IngredientMasterController::class , 'confirmInci'])->name('ingredient-master.confirm-inci');
-        Route::get('ingredient-master/download-inci-template', [IngredientMasterController::class , 'downloadInciTemplate'])->name('ingredient-master.download-inci-template');
+        Route::get('ingredient-master/download-template',           [IngredientMasterController::class , 'downloadTemplate'])->name('ingredient-master.download-template');
+        Route::post('ingredient-master/import',                     [IngredientMasterController::class , 'import'])->name('ingredient-master.import');
+        Route::post('ingredient-master/{id}/create-inci',           [IngredientMasterController::class , 'createInci'])->name('ingredient-master.create-inci');
+        Route::post('ingredient-master/import-inci',                [IngredientMasterController::class , 'importInci'])->name('ingredient-master.import-inci');
+        Route::post('ingredient-master/confirm-inci',               [IngredientMasterController::class , 'confirmInci'])->name('ingredient-master.confirm-inci');
+        Route::get('ingredient-master/download-inci-template',      [IngredientMasterController::class , 'downloadInciTemplate'])->name('ingredient-master.download-inci-template');
 
         // Keep only destroy route for deleting INCI from ingredient master detail page
-        Route::delete('ingredient-inci-map/{ingredient_inci_map}', [IngredientInciMapController::class , 'destroy'])->name('ingredient-inci-map.destroy');
+        Route::delete('ingredient-inci-map/{ingredient_inci_map}',  [IngredientInciMapController::class , 'destroy'])->name('ingredient-inci-map.destroy');
 
         Route::resource('ingredient-functions', IngredientFunctionController::class)->middleware('permission:view ingredient functions');
-        Route::get('ingredient-functions/template/download', [IngredientFunctionController::class , 'downloadTemplate'])->name('ingredient-functions.template.download');
-        Route::post('ingredient-functions/import', [IngredientFunctionController::class , 'import'])->name('ingredient-functions.import');
-        Route::get('ingredient-functions/import/instructions', [IngredientFunctionController::class , 'getImportInstructions'])->name('ingredient-functions.import.instructions');
+        Route::get('ingredient-functions/template/download',        [IngredientFunctionController::class , 'downloadTemplate'])->name('ingredient-functions.template.download');
+        Route::post('ingredient-functions/import',                  [IngredientFunctionController::class , 'import'])->name('ingredient-functions.import');
+        Route::get('ingredient-functions/import/instructions',      [IngredientFunctionController::class , 'getImportInstructions'])->name('ingredient-functions.import.instructions');
 
-        Route::get('suppliers/download-template', [SupplierController::class , 'downloadTemplate'])->name('suppliers.download-template');
-        Route::post('suppliers/import', [SupplierController::class , 'import'])->name('suppliers.import');
+        Route::get('suppliers/download-template',                   [SupplierController::class , 'downloadTemplate'])->name('suppliers.download-template');
+        Route::post('suppliers/import',                             [SupplierController::class , 'import'])->name('suppliers.import');
         Route::resource('suppliers', SupplierController::class)->middleware('permission:view suppliers');
 
         Route::resource('warehouses', WarehouseController::class)->middleware('permission:view warehouses');
@@ -515,167 +529,153 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('penerimaan-barang/{penerimaan_barang}/confirm', [PenerimaanBarangController::class, 'confirm'])->name('penerimaan-barang.confirm');
 
         Route::resource('resource-machines', ResourceMachineController::class)->middleware('permission:view resource machines');
-        Route::get('resource-machines/template/download', [ResourceMachineController::class , 'downloadTemplate'])->name('resource-machines.download-template');
-        Route::post('resource-machines/import', [ResourceMachineController::class , 'import'])->name('resource-machines.import');
+        Route::get('resource-machines/template/download',   [ResourceMachineController::class , 'downloadTemplate'])->name('resource-machines.download-template');
+        Route::post('resource-machines/import',             [ResourceMachineController::class , 'import'])->name('resource-machines.import');
         Route::get('resource-machines/import/instructions', [ResourceMachineController::class , 'getImportInstructions'])->name('resource-machines.import.instructions');
 
         Route::resource('ingredients-technical', IngredientsTechnicalController::class)->middleware('permission:view ingredients technical');
-
         Route::resource('packaging-types', PackagingTypeController::class)->middleware('permission:view packaging types');
-        Route::get('packaging-types/template/download', [PackagingTypeController::class , 'downloadTemplate'])->name('packaging-types.download-template');
-        Route::post('packaging-types/import', [PackagingTypeController::class , 'import'])->name('packaging-types.import');
-        Route::get('packaging-types/import/instructions', [PackagingTypeController::class , 'getImportInstructions'])->name('packaging-types.import.instructions');
+        Route::get('packaging-types/template/download',     [PackagingTypeController::class , 'downloadTemplate'])->name('packaging-types.download-template');
+        Route::post('packaging-types/import',               [PackagingTypeController::class , 'import'])->name('packaging-types.import');
+        Route::get('packaging-types/import/instructions',   [PackagingTypeController::class , 'getImportInstructions'])->name('packaging-types.import.instructions');
 
         # Material management
-        Route::get('materials-dt', [MaterialController::class , 'index'])->name('materials.dt')->middleware('permission:view materials|create packaging types|edit packaging types');
-        Route::get('materials', [MaterialController::class , 'index'])->name('materials.index')->middleware('permission:view materials');
-        Route::get('materials/{material}', [MaterialController::class , 'show'])->name('materials.show')->middleware('permission:view materials');
-        Route::get('materials-list', [MaterialController::class , 'list'])->name('materials.list');
+        Route::get('materials-dt',              [MaterialController::class , 'index'])->name('materials.dt')->middleware('permission:view materials|create packaging types|edit packaging types');
+        Route::get('materials',                 [MaterialController::class , 'index'])->name('materials.index')->middleware('permission:view materials');
+        Route::get('materials/{material}',      [MaterialController::class , 'show'])->name('materials.show')->middleware('permission:view materials');
+        Route::get('materials-list',            [MaterialController::class , 'list'])->name('materials.list');
         Route::resource('materials', MaterialController::class)->except(['index', 'show']);
 
         # UOM management  
-        Route::get('uoms', [UomController::class , 'index'])->name('uoms.index')->middleware('permission:view uoms');
-        Route::get('uoms/{uom}', [UomController::class , 'show'])->name('uoms.show')->middleware('permission:view uoms');
-        Route::get('uoms-list', [UomController::class , 'list'])->name('uoms.list');
+        Route::get('uoms',          [UomController::class , 'index'])->name('uoms.index')->middleware('permission:view uoms');
+        Route::get('uoms/{uom}',    [UomController::class , 'show'])->name('uoms.show')->middleware('permission:view uoms');
+        Route::get('uoms-list',     [UomController::class , 'list'])->name('uoms.list');
         Route::resource('uoms', UomController::class)->except(['index', 'show']);
 
 
         # Registration Module (Tracking/Notif)
         Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
             Route::middleware('can:view tracking notifications')->group(function () {
-                    Route::get('tracking-notification', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class , 'index'])->name('tracking-notification.index');
-                    Route::get('tracking-notification/{id}', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class , 'show'])->name('tracking-notification.show');
-                    Route::get('tracking-notification/{id}/items', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class , 'getItems'])->name('tracking-notification.items');
-                }
-                );
+                Route::get('tracking-notification',                     [TrackingNotificationController::class , 'index'])->name('tracking-notification.index');
+                Route::get('tracking-notification/{id}',                [TrackingNotificationController::class , 'show'])->name('tracking-notification.show');
+                Route::get('tracking-notification/{id}/items',          [TrackingNotificationController::class , 'getItems'])->name('tracking-notification.items');
+            });
 
-                Route::middleware('can:edit tracking notifications')->group(function () {
-                    Route::post('tracking-notification/update-status', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class , 'updateStatus'])->name('tracking-notification.update-status');
-                    Route::post('tracking-notification/{id}/update-detail', [\App\Http\Controllers\Admin\Registration\TrackingNotificationController::class , 'updateDetail'])->name('tracking-notification.update-detail');
-                }
-                );
+            Route::middleware('can:edit tracking notifications')->group(function () {
+                Route::post('tracking-notification/update-status',      [TrackingNotificationController::class , 'updateStatus'])->name('tracking-notification.update-status');
+                Route::post('tracking-notification/{id}/update-detail', [TrackingNotificationController::class , 'updateDetail'])->name('tracking-notification.update-detail');
+            });
 
-                Route::middleware('can:view formulation inciname')->group(function () {
-                    Route::get('formulation-inciname', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class , 'index'])->name('formulation-inciname.index');
-                    Route::get('formulation-inciname/{id}', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
-                    Route::get('formulation-inciname/{id}/print', [\App\Http\Controllers\Admin\Registration\FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
-                }
-                );
-            }
-            );
+            Route::middleware('can:view formulation inciname')->group(function () {
+                Route::get('formulation-inciname',                      [FormulationIncinameController::class , 'index'])->name('formulation-inciname.index');
+                Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
+                Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
+            });
+        });
 
-            # Formulation Verification (RnD)
-            Route::middleware('permission:view formulation verification')->group(function () {
-            Route::get('formulation-verification', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class , 'index'])->name('formulation-verification.index');
-            Route::get('formulation-verification/{id}', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class , 'show'])->name('formulation-verification.show');
-        }
-        );
+        # Formulation Verification (RnD)
+        Route::middleware('permission:view formulation verification')->group(function () {
+            Route::get('formulation-verification',                      [FormulationVerificationController::class , 'index'])->name('formulation-verification.index');
+            Route::get('formulation-verification/{id}',                 [FormulationVerificationController::class , 'show'])->name('formulation-verification.show');
+        });
+
         Route::middleware('permission:update formulation verification')->group(function () {
-            Route::post('formulation-verification/update-status', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class , 'updateStatus'])->name('formulation-verification.update-status');
-            Route::post('formulation-verification/{id}/update-detail', [\App\Http\Controllers\Admin\RnD\FormulationVerificationController::class , 'updateDetail'])->name('formulation-verification.update-detail');
-        }
-        );
+            Route::post('formulation-verification/update-status',       [FormulationVerificationController::class , 'updateStatus'])->name('formulation-verification.update-status');
+            Route::post('formulation-verification/{id}/update-detail',  [FormulationVerificationController::class , 'updateDetail'])->name('formulation-verification.update-detail');
+        });
 
         # Monitoring
         Route::middleware('permission:monitoring formulas')->group(function () {
-            Route::get('monitoring-rnd', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class , 'index'])->name('monitoring-rnd.index');
-            Route::get('monitoring-rnd/{id}', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class , 'show'])->name('monitoring-rnd.show');
-            Route::get('monitoring-rnd/ingredient-detail/{id}', [\App\Http\Controllers\Admin\RnD\MonitoringRnDController::class , 'ingredientDetail'])->name('monitoring-rnd.ingredient-detail');
-        }
-        );
+            Route::get('monitoring-rnd',                        [MonitoringRnDController::class , 'index'])->name('monitoring-rnd.index');
+            Route::get('monitoring-rnd/{id}',                   [MonitoringRnDController::class , 'show'])->name('monitoring-rnd.show');
+            Route::get('monitoring-rnd/ingredient-detail/{id}', [MonitoringRnDController::class , 'ingredientDetail'])->name('monitoring-rnd.ingredient-detail');
+        });
 
         # PO Change Requests (edit dengan approval)
         Route::prefix('po-change-requests')->name('po-change-requests.')->group(function () {
-            Route::get  ('/',          [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'index'])  ->name('index');
-            Route::post ('/',          [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'store'])  ->name('store');
-            Route::post ('/approve-all', [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'approveAll'])->name('approve-all');
-            Route::get  ('/{id}',      [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'show'])   ->name('show');
-            Route::post ('/{id}/approve', [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'approve'])->name('approve');
-            Route::post ('/{id}/reject',  [\App\Http\Controllers\Admin\Finance\PoChangeRequestController::class, 'reject']) ->name('reject');
+            Route::get  ('/',               [PoChangeRequestController::class, 'index'])  ->name('index');
+            Route::post ('/',               [PoChangeRequestController::class, 'store'])  ->name('store');
+            Route::post ('/approve-all',    [PoChangeRequestController::class, 'approveAll'])->name('approve-all');
+            Route::get  ('/{id}',           [PoChangeRequestController::class, 'show'])   ->name('show');
+            Route::post ('/{id}/approve',   [PoChangeRequestController::class, 'approve'])->name('approve');
+            Route::post ('/{id}/reject',    [PoChangeRequestController::class, 'reject']) ->name('reject');
         });
 
         #PO
         Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
-            Route::get('get-products', [PurchaseOrderController::class , 'getProducts'])->name('get-products');
-            Route::get('search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
-            Route::get('generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
-            Route::get('{id}/pdf', [\App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController::class, 'preview'])->name('pdf');
-            Route::get('{id}/pdf2', [\App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
+            Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+            Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+            Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+            Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
+            Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
 
-            Route::post('{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('confirm');
+            Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
             Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
-            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-            Route::post('{id}/send', [PurchaseOrderController::class , 'send'])->name('send');
-            Route::post('{id}/reject', [PurchaseOrderController::class , 'reject'])->name('reject');
-            Route::post('{id}/cancel', [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+            Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+            Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
+            Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
 
             // Signoffs
-            Route::post('{poId}/signoffs/{signoffId}/sign', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'sign'])->name('signoffs.sign');
-            Route::get('{poId}/generate-customer-link', [\App\Http\Controllers\Admin\Finance\PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
+            Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
+            Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
 
-            Route::post('requests/store', [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
             Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
-            Route::post('{id}/reject-finance', [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
 
-            Route::resource('/', PurchaseOrderController::class)
-                ->parameters(['' => 'purchase_order'])
-                ->middleware('permission:view purchase orders in');
-        }
-        );
+            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
+        });
 
         Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
-            Route::get('get-products', [PurchaseOrderController::class , 'getProducts'])->name('get-products');
-            Route::get('search-formulas', [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
-            Route::get('generate-number', [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+            Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+            Route::get('generate-number',       [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
 
-            Route::post('{id}/confirm', [PurchaseOrderController::class , 'confirm'])->name('confirm');
-            Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
-            Route::post('{id}/process', [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete', [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-            Route::post('{id}/send', [PurchaseOrderController::class , 'send'])->name('send');
-            Route::post('{id}/reject', [PurchaseOrderController::class , 'reject'])->name('reject');
-            Route::post('{id}/cancel', [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+            Route::post('{id}/confirm',         [PurchaseOrderController::class , 'confirm'])->name('confirm');
+            Route::post('{id}/set-pending',     [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+            Route::post('{id}/process',         [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete',        [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+            Route::post('{id}/send',            [PurchaseOrderController::class , 'send'])->name('send');
+            Route::post('{id}/reject',          [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel',          [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
 
-            Route::post('requests/store', [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
             Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
-            Route::post('{id}/reject-finance', [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
 
-            Route::resource('/', PurchaseOrderController::class)
-                ->parameters(['' => 'purchase_order'])
-                ->middleware('permission:view purchase orders out');
-        }
-        );
+            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders out');
+        });
 
 
         # Invoices
         Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
-            Route::get('create', [InvoiceController::class, 'create'])->name('create');
-            Route::post('generate-from-po/{po}', [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
-            Route::post('{invoice}/convert', [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
-            Route::post('{invoice}/upload-payment', [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
-            Route::post('payment-logs/{id}/verify', [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
-            Route::get('bank-accounts', [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
-            Route::get('{invoice}/export-pdf', [InvoiceController::class, 'exportPdf'])->name('export-pdf');
-            Route::post('{invoice}/generate-upload-link', [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
-            Route::post('{invoice}/sign', [InvoiceController::class, 'signInvoice'])->name('sign');
+            Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
+            Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
+            Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
+            Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
+            Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
+            Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+            Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
+            Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
+            Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
 
-            Route::resource('/', InvoiceController::class)
-                ->parameters(['' => 'invoice'])
-                ->except(['create'])
-                ->middleware('permission:view purchase orders in'); // Using PO view permission temporarily
-        }
-        );
+            Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
+        });
 
         # Currency Converter
-        Route::get('converters/get-rate', [ConverterController::class , 'getRate'])->name('converters.get-rate');
-        Route::get('converters', [ConverterController::class , 'index'])->name('converters.index')->middleware('permission:view converters');
-        Route::get('converters/create', [ConverterController::class , 'create'])->name('converters.create')->middleware('permission:create converters');
-        Route::post('converters', [ConverterController::class , 'store'])->name('converters.store')->middleware('permission:create converters');
-        Route::get('converters/{converter}', [ConverterController::class , 'show'])->name('converters.show')->middleware('permission:view converters');
-        Route::get('converters/{converter}/edit', [ConverterController::class , 'edit'])->name('converters.edit')->middleware('permission:edit converters');
-        Route::put('converters/{converter}', [ConverterController::class , 'update'])->name('converters.update')->middleware('permission:edit converters');
-        Route::delete('converters/{converter}', [ConverterController::class , 'destroy'])->name('converters.destroy')->middleware('permission:delete converters');
+        Route::get('converters/get-rate',           [ConverterController::class , 'getRate'])->name('converters.get-rate');
+        Route::get('converters',                    [ConverterController::class , 'index'])->name('converters.index')->middleware('permission:view converters');
+        Route::get('converters/create',             [ConverterController::class , 'create'])->name('converters.create')->middleware('permission:create converters');
+        Route::post('converters',                   [ConverterController::class , 'store'])->name('converters.store')->middleware('permission:create converters');
+        Route::get('converters/{converter}',        [ConverterController::class , 'show'])->name('converters.show')->middleware('permission:view converters');
+        Route::get('converters/{converter}/edit',   [ConverterController::class , 'edit'])->name('converters.edit')->middleware('permission:edit converters');
+        Route::put('converters/{converter}',        [ConverterController::class , 'update'])->name('converters.update')->middleware('permission:edit converters');
+        Route::delete('converters/{converter}',     [ConverterController::class , 'destroy'])->name('converters.destroy')->middleware('permission:delete converters');
 
         # AI ERP - Custom Prompt
         Route::resource('custom-ai', CustomAiController::class);

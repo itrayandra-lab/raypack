@@ -350,7 +350,7 @@ class PurchaseOrderController extends Controller
         //         $q->where('company_id', $activeCompanyId);
         //     });
         // }
-        $brands =  Brand::with('customer')->get();
+        $brands = Brand::with(['customer', 'customers'])->get();
         
         $suppliers = Supplier::all();
 
@@ -599,7 +599,7 @@ class PurchaseOrderController extends Controller
         $currencies = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
         })->get();
-        $brands = Brand::all();
+        $brands = Brand::with(['customer', 'customers'])->get();
         $suppliers = Supplier::all();
         
         $type = $this->type;

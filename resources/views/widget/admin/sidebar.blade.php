@@ -445,22 +445,31 @@
                 @endcan --}}
 
                 <!-- Purchasing -->
-                @can('view purchase requests')
+                @if(auth()->user()->can('view purchase requests') || auth()->user()->can('view procurement orders'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Purchase Request']) }}">
+                        class="waves-effect {{ isActive($page, ['Purchase Request', 'Procurement Order']) }}">
                         <i class="fa fa-shopping-cart"></i> <span>Purchasing</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view purchase requests')
                         <li>
                             <a class="{{ isActive($page, 'Purchase Request') }}" href="{{ route('purchase-requests.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Purchase Request
                             </a>
                         </li>
+                        @endcan
+                        @can('view procurement orders')
+                        <li>
+                            <a class="{{ isActive($page, 'Procurement Order') }}" href="{{ route('procurement-orders.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Procurement Order
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
-                @endcan
+                @endif
 
                 <!-- Registration -->
                 @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))
@@ -489,6 +498,7 @@
                 </li>
                 @endif
 
+<<<<<<< HEAD
                 <!-- Gudang -->
                 @if(auth()->user()->can('view penerimaan barang'))
                 <li class="has_sub">
@@ -640,6 +650,31 @@
                     </ul>
                 </li>
                 @endif
+
+                {{-- Report --}}
+                {{-- <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Spesifikasi Formulasi']) }}">
+                        <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Report Sample Request') }}" href="#">
+                                <i class="mdi mdi-circle-small"></i> Sample Request
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Report Formulasi') }}" href="#">
+                                <i class="mdi mdi-circle-small"></i> Formulasi
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Report Spesifikasi Formulasi') }}" href="#">
+                                <i class="mdi mdi-circle-small"></i> Spesifikasi Formulasi
+                            </a>
+                        </li>
+                    </ul>
+                </li> --}}
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

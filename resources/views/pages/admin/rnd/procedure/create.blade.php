@@ -136,6 +136,10 @@
                                                                     <td id="spec-viscosity">-</td>
                                                                 </tr>
                                                                 <tr>
+                                                                    <th>Viskositas (Time):</th>
+                                                                    <td id="spec-viscosity-time">-</td>
+                                                                </tr>
+                                                                <tr>
                                                                     <th>pH:</th>
                                                                     <td id="spec-ph">-</td>
                                                                 </tr>
@@ -338,6 +342,7 @@ $(document).ready(function() {
                     $('#spec-color').text(data.specification.color);
                     $('#spec-odor').text(data.specification.odor);
                     $('#spec-viscosity').text(data.specification.viscosity);
+                    $('#spec-viscosity-time').text(data.specification.viscosity_time);
                     $('#spec-ph').text(data.specification.ph);
                     $('#spec-homogeneity').text(data.specification.homogeneity);
                     $('#spec-packaging').text(data.specification.packaging);

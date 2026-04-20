@@ -127,7 +127,7 @@
                         }
                     }
                 @endphp
-                <table class="table table-bordered">
+                <table class="table table-bordered" id="items-table">
                     <thead>
                         <tr>
                             <th width="4%">No</th>
@@ -244,7 +244,7 @@
                     <tfoot>
                         <tr>
                             <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Subtotal</th>
-                            <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
+                            <th data-field="subtotal">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
@@ -258,7 +258,7 @@
                         </tr>
                         <tr class="bg-primary" style="background-color: #f0f8ff;">
                             <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Grand Total</th>
-                            <th style="font-size: 16px;">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
+                            <th data-field="grand_total" style="font-size: 16px;">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
                             @if(!$isBulkOrFG && !$isService)
                                 <td></td>
                             @endif
@@ -678,7 +678,10 @@
             });
 
             var selected = $(this).find('option:selected');
-            if (!selected.val()) return;
+            if (!selected.val()) {
+                $('tr.cr-new-item-row').remove();
+                return;
+            }
 
             var cr;
             try { cr = JSON.parse(selected.attr('data-cr')); } catch(e) { return; }
@@ -691,7 +694,16 @@
                     var $td = $('[data-field="' + d.field_name + '"]').not('[data-item-id] *');
                     if (!$td.length) return;
                     if ($td.data('original-html') === undefined) $td.data('original-html', $td.html());
-                    $td.html('<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>');
+
+                    var displayVal;
+                    if (d.field_name === 'subtotal' || d.field_name === 'grand_total') {
+                        var formatted = parseFloat(newVal).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        var color = d.field_name === 'grand_total' ? '#e74c3c' : '#27ae60';
+                        displayVal = '<span style="color:' + color + ';font-weight:700;">IDR ' + formatted + '</span>';
+                    } else {
+                        displayVal = '<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>';
+                    }
+                    $td.html(displayVal);
                 } else if (d.scope === 'item' && d.item_id) {
                     var $row = $('tr[data-item-id="' + d.item_id + '"]');
                     var $td = $row.find('[data-field="' + d.field_name + '"]');
@@ -700,8 +712,6 @@
 
                     var displayVal;
                     if (d.field_name === 'formula_id') {
-                        // Tampilkan seperti di blade: nama produk + formula_no
-                        // new_value sudah berisi "formula_no — product_name" dari controller
                         var parts = newVal.split(' — ');
                         var formulaNo   = parts[0] || newVal;
                         var productName = parts[1] || '';
@@ -713,6 +723,41 @@
                     $td.html(displayVal);
                 }
             });
+
+            // Tampilkan item baru (item_id = null) sebagai baris tambahan di tabel items
+            var newItemDetails = cr.details.filter(function(d) { return d.scope === 'item' && d.item_id === null; });
+            $('tr.cr-new-item-row').remove();
+            if (newItemDetails.length) {
+                var newItemFields = {};
+                newItemDetails.forEach(function(d) { newItemFields[d.field_name] = d.new_value; });
+
+                var qty       = newItemFields['qty'] || '-';
+                var price     = newItemFields['price_per_qty'] ? 'IDR ' + parseInt(newItemFields['price_per_qty']).toLocaleString('id-ID') : '-';
+                var formulaId = newItemFields['formula_id'] || '';
+                var productId = newItemFields['product_id'] || '';
+                var netto     = newItemFields['netto'] || '-';
+                var uomId     = newItemFields['uom_id'] || '-';
+
+                var total = (newItemFields['qty'] && newItemFields['price_per_qty'])
+                    ? 'IDR ' + (parseInt(newItemFields['qty']) * parseFloat(newItemFields['price_per_qty'])).toLocaleString('id-ID')
+                    : '—';
+
+                var productCell = formulaId
+                    ? '<small class="text-info"><i class="fa fa-flask"></i> Formula #' + formulaId + '</small>'
+                    : (productId ? 'Produk #' + productId : '-');
+
+                var $tbody = $('#items-table tbody');
+                $tbody.append(
+                    '<tr class="cr-new-item-row" style="background:#eafaf1;border:2px dashed #27ae60;">'
+                    + '<td class="text-center"><span class="label label-success"><i class="fa fa-plus"></i></span></td>'
+                    + '<td>' + productCell + '<br><small class="text-success"><i class="fa fa-plus-circle"></i> Item Baru (menunggu persetujuan)</small></td>'
+                    + '<td>' + netto + ' (UOM #' + uomId + ')</td>'
+                    + '<td>' + qty + '</td>'
+                    + '<td>' + price + '</td>'
+                    + '<td>' + total + '</td>'
+                    + '</tr>'
+                );
+            }
         });
 
         loadChangeRequests();

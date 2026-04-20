@@ -104,15 +104,15 @@
                 </div>
 
                 <div style="margin-bottom: 100px;">
-                    <table id="feedback-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    <table id="feedback-table" class="table table-striped table-bordered" style="width:100%; table-layout:fixed;">
                         <thead>
                             <tr>
-                                <th width="3%">No</th>
-                                <th width="22%">Info Pengiriman</th>
-                                <th width="25%">Formula & Produk</th>
-                                <th width="12%">Qty</th>
-                                <th width="20%">Status</th>
-                                <th width="18%">Action</th>
+                                <th style="width:40px;">No</th>
+                                <th style="width:18%;">Info Pengiriman</th>
+                                <th style="width:20%;">Formula & Produk</th>
+                                <th style="width:80px;">Qty</th>
+                                <th style="width:120px;">Status</th>
+                                <th style="width:22%;">Action</th>
                             </tr>
                         </thead>
                     </table>
@@ -127,8 +127,7 @@
 <div class="modal fade" id="feedbackModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            <div class="modal-header">                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
                 <h4 class="modal-title"><i class="fa fa-comments"></i> Feedback Formula: <span id="modal-formula"></span></h4>
             </div>
             <form id="feedback-form">
@@ -139,14 +138,22 @@
                         <label>Status <span class="text-danger">*</span></label>
                         <select name="status" id="status" class="form-control" required>
                             <option value="">-- Pilih Status --</option>
-                            <option value="received">✅ Diterima Customer</option>
+                            <option value="received">✅ Diterima</option>
                             <option value="revision">🔄 Perlu Revisi</option>
-                            <option value="cancelled">❌ Ditolak Customer</option>
+                            <option value="cancelled">❌ Ditolak</option>
                         </select>
                     </div>
+
+                    {{-- Riwayat catatan sebelumnya (read-only) --}}
+                    <div id="notes-history" style="display:none; margin-bottom:12px;">
+                        <label><i class="fa fa-history"></i> Riwayat Catatan</label>
+                        <div id="notes-history-list" style="max-height:160px; overflow-y:auto; border:1px solid #ddd; border-radius:4px; padding:8px; background:#f9f9f9;"></div>
+                    </div>
+
                     <div class="form-group">
-                        <label>Catatan Feedback</label>
-                        <textarea name="feedback_notes" id="feedback_notes" class="form-control" rows="3" placeholder="Catatan dari customer..."></textarea>
+                        <label>Tambah Catatan Baru</label>
+                        <textarea name="feedback_notes" id="feedback_notes" class="form-control" rows="3" placeholder="Tulis catatan baru..."></textarea>
+                        <small class="text-muted">Catatan sebelumnya tetap tersimpan dan tidak dapat dihapus.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -159,7 +166,24 @@
         </div>
     </div>
 </div>
+<!-- Modal Riwayat Catatan -->
+<div class="modal fade" id="notesHistoryModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-comments"></i> Riwayat Catatan</h4>
+            </div>
+            <div class="modal-body" id="notes-history-modal-body" style="max-height:400px; overflow-y:auto;">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
+
 
 @push('styles')
 <style>
@@ -253,6 +277,39 @@
 .toggle-notes:hover {
     color: #23527c;
 }
+
+/* Fix kolom tabel agar tidak berantakan */
+#feedback-table td {
+    font-size: 18px;
+    vertical-align: top;
+    white-space: normal !important;
+    word-break: break-word;
+}
+#feedback-table th {
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+/* Kolom No - sempit */
+#feedback-table td:nth-child(1),
+#feedback-table th:nth-child(1) { width: 35px !important; min-width: 35px; max-width: 35px; }
+/* Info Pengiriman */
+#feedback-table td:nth-child(2),
+#feedback-table th:nth-child(2) { min-width: 160px; max-width: 200px; }
+/* Formula */
+#feedback-table td:nth-child(3),
+#feedback-table th:nth-child(3) { min-width: 160px; max-width: 200px; }
+/* Qty */
+#feedback-table td:nth-child(4),
+#feedback-table th:nth-child(4) { width: 70px !important; min-width: 70px; max-width: 80px; white-space: nowrap !important; }
+/* Status - hanya badge + tanggal */
+#feedback-table td:nth-child(5),
+#feedback-table th:nth-child(5) { min-width: 100px; max-width: 130px; }
+/* Action */
+#feedback-table td:nth-child(6),
+#feedback-table th:nth-child(6) { min-width: 150px; max-width: 200px; }
 </style>
 @endpush
 
@@ -280,41 +337,9 @@ $(document).ready(function() {
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
+        responsive: false,
         pageLength: 5,
         lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "Semua"]],
-        drawCallback: function(settings) {
-            var api = this.api();
-            var rows = api.rows({page:'current'}).nodes();
-            var deliveryGroups = {};
-            
-            $(rows).each(function(i) {
-                var deliveryId = $(this).find('.delivery-id').data('delivery-id');
-                if (!deliveryGroups[deliveryId]) {
-                    deliveryGroups[deliveryId] = [];
-                }
-                deliveryGroups[deliveryId].push(i);
-            });
-            
-            Object.keys(deliveryGroups).forEach(function(deliveryId) {
-                var indices = deliveryGroups[deliveryId];
-                if (indices.length > 1) {
-                    var firstRow = $(rows).eq(indices[0]);
-                    firstRow.find('td:eq(1)').attr('rowspan', indices.length).css({
-                        'vertical-align': 'middle',
-                        'border-bottom': '2px solid #ddd'
-                    });
-                    
-                    for (var j = 1; j < indices.length; j++) {
-                        var row = $(rows).eq(indices[j]);
-                        row.find('td:eq(1)').remove();
-                        
-                        if (j === indices.length - 1) {
-                            row.find('td').css('border-bottom', '2px solid #ddd');
-                        }
-                    }
-                }
-            });
-        }
     });
 
     $(document).on('click', '.toggle-notes', function(e) {
@@ -354,14 +379,53 @@ $(document).ready(function() {
             });
     }
     
+    // Permission per status (dari server)
+    const allowedStatuses = {
+        received:  {{ auth()->user()->can('feedback received sample')  ? 'true' : 'false' }},
+        revision:  {{ auth()->user()->can('feedback revision sample')  ? 'true' : 'false' }},
+        cancelled: {{ auth()->user()->can('feedback cancelled sample') ? 'true' : 'false' }},
+    };
+
     $(document).on('click', '.btn-feedback', function() {
-        const itemId = $(this).data('item-id');
-        const formula = $(this).data('formula');
-        
+        const itemId   = $(this).data('item-id');
+        const formula  = $(this).data('formula');
+        const status   = $(this).data('status');
+        const notesRaw = $(this).data('notes');
+
         $('#item-id').val(itemId);
         $('#modal-formula').text(formula);
-        $('#status').val('');
+        $('#status').val(status || '');
         $('#feedback_notes').val('');
+
+        // Render riwayat catatan
+        const historyList = $('#notes-history-list');
+        historyList.empty();
+
+        let notes = [];
+        try { notes = JSON.parse(notesRaw || '[]'); } catch(e) {}
+
+        if (notes.length > 0) {
+            notes.forEach(function(entry, i) {
+                const isLast = (i === notes.length - 1);
+                const borderColor = isLast ? '#5bc0de' : '#ddd';
+                const opacity = isLast ? '1' : '0.7';
+                historyList.append(
+                    `<div style="border-left:3px solid ${borderColor}; padding:4px 8px; margin-bottom:6px; opacity:${opacity};">
+                        <small class="text-muted">${entry.name || '-'} &middot; ${entry.at || '-'}</small><br>
+                        <span style="font-style:italic;">"${$('<div>').text(entry.note || '').html()}"</span>
+                    </div>`
+                );
+            });
+            $('#notes-history').show();
+        } else {
+            $('#notes-history').hide();
+        }
+
+        // Filter dropdown sesuai permission
+        $('#status option[value="received"]').toggle(allowedStatuses.received);
+        $('#status option[value="revision"]').toggle(allowedStatuses.revision);
+        $('#status option[value="cancelled"]').toggle(allowedStatuses.cancelled);
+
         $('#feedbackModal').modal('show');
     });
 
@@ -423,6 +487,46 @@ $(document).ready(function() {
         });
     });
     @endcan
+
+    // Init tooltip untuk badge catatan
+    $(document).on('mouseenter', '.btn-show-notes', function() {
+        $(this).tooltip('show');
+    });
+
+    // Klik badge → buka modal riwayat
+    $(document).on('click', '.btn-show-notes', function() {
+        let notes = [];
+        try {
+            const b64 = $(this).data('notes-b64');
+            notes = JSON.parse(atob(b64));
+        } catch(e) {}
+
+        const body = $('#notes-history-modal-body');
+        body.empty();
+
+        if (notes.length === 0) {
+            body.html('<p class="text-muted text-center">Tidak ada catatan.</p>');
+        } else {
+            // Tampilkan dari terbaru ke terlama
+            [...notes].reverse().forEach(function(entry, i) {
+                const isFirst = (i === 0); // terbaru
+                const border  = isFirst ? '#5bc0de' : '#ddd';
+                const opacity = isFirst ? '1' : '0.7';
+                const label   = isFirst ? '<span class="badge badge-info" style="font-size:9px;margin-left:4px;">Terbaru</span>' : '';
+                const text    = $('<div>').text(entry.note || '').html();
+                const name    = $('<div>').text(entry.name || '-').html();
+                const at      = entry.at ? entry.at.substring(0, 16).replace('T', ' ') : '-';
+                body.append(
+                    `<div style="border-left:3px solid ${border}; padding:6px 10px; margin-bottom:8px; opacity:${opacity}; background:#fafafa; border-radius:0 4px 4px 0;">
+                        <small class="text-muted"><i class="fa fa-user"></i> ${name} ${label} &nbsp;·&nbsp; <i class="fa fa-clock-o"></i> ${at}</small>
+                        <div style="margin-top:4px; font-style:italic;">"${text}"</div>
+                    </div>`
+                );
+            });
+        }
+
+        $('#notesHistoryModal').modal('show');
+    });
 });
 </script>
 @endpush

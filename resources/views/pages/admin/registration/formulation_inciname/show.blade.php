@@ -195,11 +195,15 @@
                     </div>
 
                     <div class="col-md-6">
-                        <h4 class="text-primary" style="margin-top: 20px;">Breakdown INCINAME
-                            <button id="btn-sort-conversion" class="btn btn-xs btn-default pull-right" style="margin-top:3px;" title="Urutkan berdasarkan konversi">
-                                <i class="fa fa-sort-amount-desc"></i> Sort Konversi
-                            </button>
-                        </h4>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px;">
+                            <h4 class="text-primary" style="margin:0;">Breakdown INCINAME</h4>
+                            <div style="display:flex;gap:6px;align-items:center;">
+                                <select id="select-view-mode" class="form-control input-sm" style="width:170px;font-size:12px;">
+                                    <option value="rnd" {{ $type === 'rnd' ? 'selected' : '' }}>Research &amp; Development</option>
+                                    <option value="registrasi" {{ $type === 'regist' ? 'selected' : '' }}>Registrasi</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm table-hover">
                                 <thead class="bg-primary" style="background-color: #337ab7; color: white;">
@@ -251,7 +255,7 @@
                                                                @foreach($ingredient['inciname_list'] as $inciItem)
                                                                @php
                                                                    $conv = ($ingredient['percentage'] / 100) * $inciItem['percentage_breakdown'];
-                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 4, '.', ''), '0'), '.');
+                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 6, '.', ''), '0'), '.');
                                                                    $percentBahan = rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.');
                                                                    $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 2, '.', ''), '0'), '.');
                                                                @endphp
@@ -279,7 +283,7 @@
                                                     <small><strong class="text-success conversion-value">
                                                         @php
                                                             $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
-                                                            echo rtrim(rtrim(number_format($conversion, 4, '.', ''), '0'), '.');
+                                                            echo rtrim(rtrim(number_format($conversion, 6, '.', ''), '0'), '.');
                                                         @endphp%
                                                     </strong></small>
                                                 </td>
@@ -315,7 +319,9 @@
                 </div>
 
                 <div class="form-group" style="margin-top: 20px;">
-                    <a href="{{ route('registration.formulation-inciname.print', $formula->id) }}" class="btn btn-success" target="_blank">
+                    <a id="btn-print-report"
+                       href="{{ route('registration.formulation-inciname.print', $formula->id) }}?type={{ $type }}"
+                       class="btn btn-success" target="_blank">
                         <i class="fa fa-print"></i> Print Report
                     </a>
                     <a href="{{ route('registration.formulation-inciname.index') }}" class="btn btn-default">
@@ -374,15 +380,6 @@
 }
 .inci-info-btn:hover {
     transform: scale(1.2);
-}
-#btn-sort-conversion {
-    vertical-align: middle;
-    font-size: 11px;
-}
-#btn-sort-conversion:hover {
-    background-color: #337ab7;
-    color: #fff;
-    border-color: #337ab7;
 }
 @media (max-width: 768px) {
     .col-md-7, .col-md-5 {
@@ -510,37 +507,51 @@ $(document).ready(function() {
     highlightDuplicates(tbody);
     highlightSameIngredient(tbody);
 
-    // ── Sort konversi terbesar ke terkecil ───────────────────────────────────
-    var sortAsc = false;
-    $('#btn-sort-conversion').on('click', function() {
-        sortAsc = !sortAsc;
-        $(this).find('i').toggleClass('fa-sort-amount-desc', !sortAsc)
-                         .toggleClass('fa-sort-amount-asc', sortAsc);
+    // ── Simpan urutan asli (RnD) setelah flatten ─────────────────────────────
+    var originalOrder = tbody.find('tr').get().map(function(row, i) {
+        return { row: row, index: i };
+    });
 
-        var rows = tbody.find('tr').get();
-
-        rows.sort(function(a, b) {
-            var valA = parseFloat($(a).data('conversion')) || 0;
-            var valB = parseFloat($(b).data('conversion')) || 0;
-            if (valA === valB) {
-                // Jika konversi sama, selalu alfabetis A→Z (tidak ikut arah sort)
-                var nameA = ($(a).data('inci-name') || '').toString();
-                var nameB = ($(b).data('inci-name') || '').toString();
-                return nameA.localeCompare(nameB);
-            }
-            return sortAsc ? valA - valB : valB - valA;
-        });
-
+    function applyOrder(rows) {
         tbody.empty();
         var no = 1;
         $.each(rows, function(i, row) {
             $(row).find('td:first').text(no++);
             tbody.append(row);
         });
-
         highlightDuplicates(tbody);
         highlightSameIngredient(tbody);
+    }
+
+    // ── Dropdown view mode ────────────────────────────────────────────────────
+    var basePrintUrl = '{{ route('registration.formulation-inciname.print', $formula->id) }}';
+
+    function syncPrintButton(mode) {
+        var typeParam = (mode === 'registrasi') ? 'regist' : 'rnd';
+        $('#btn-print-report').attr('href', basePrintUrl + '?type=' + typeParam);
+    }
+
+    $('#select-view-mode').on('change', function() {
+        var mode = $(this).val();
+        syncPrintButton(mode);
+        if (mode === 'rnd') {
+            // Kembalikan ke urutan asli (urutan Daftar Bahan Baku & Inciname)
+            applyOrder(originalOrder.map(function(o) { return o.row; }));
+        } else {
+            // Registrasi: sort konversi DESC, jika sama inci_name ASC
+            var rows = tbody.find('tr').get();
+            rows.sort(function(a, b) {
+                var valA = parseFloat($(a).data('conversion')) || 0;
+                var valB = parseFloat($(b).data('conversion')) || 0;
+                if (valB !== valA) return valB - valA;
+                var nameA = ($(a).data('inci-name') || '').toString();
+                var nameB = ($(b).data('inci-name') || '').toString();
+                return nameA.localeCompare(nameB);
+            });
+            applyOrder(rows);
+        }
     });
+
 });
 </script>
 @endpush

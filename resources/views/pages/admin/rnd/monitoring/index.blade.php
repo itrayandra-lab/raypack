@@ -313,8 +313,8 @@ $(document).ready(function() {
             { data: 'supplier_info', name: 'supplier.supplier_name' }
         ],
         order: [[1, 'desc']],
-        pageLength: 5,
-        lengthMenu: [[5, 10, 25, 50], [5, 10, 25, 50]],
+        pageLength: 50,
+        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
         drawCallback: function(settings) {
             var api = this.api();
             var rows = api.rows({page: 'current'}).nodes();

@@ -31,9 +31,10 @@ class ProductApprovalController extends Controller
         $user = auth()->user();
 
         if ($request->ajax()) {
-            $approvals = ProductApproval::with(['formula.sampleRequest', 'manufacture', 'creator'])
+            $approvals = ProductApproval::with(['formula.sampleRequest', 'formula.customer', 'manufacture', 'creator'])
                 ->select('t_product_approval.*')
                 ->leftJoin('t_formula', 't_formula.id', '=', 't_product_approval.formula_id')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 't_formula.customer_id')
                 ->leftJoin('m_company as mfr', 'mfr.id', '=', 't_product_approval.manufacture_id')
                 ->orderBy('t_product_approval.created_at', 'desc');
             
@@ -49,6 +50,9 @@ class ProductApprovalController extends Controller
                     return '<strong>' . ($row->formula->formula_no ?? '-') . '</strong><br>' .
                            '<small>' . ($row->formula->product_name ?? '-') . '</small>';
                 })
+                ->addColumn('customer_info', function($row) {
+                    return $row->formula->customer->full_name ?? '<span class="text-muted">-</span>';
+                })
                 ->addColumn('manufacture_info', function($row) {
                     return $row->manufacture->nama ?? '-';
                 })
@@ -56,6 +60,12 @@ class ProductApprovalController extends Controller
                     $query->where(function($q) use ($keyword) {
                         $q->where('t_formula.product_name', 'like', "%{$keyword}%")
                           ->orWhere('t_formula.formula_no', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('customer_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('m_customer.nama_customer', 'like', "%{$keyword}%")
+                          ->orWhere('m_customer.greeting', 'like', "%{$keyword}%");
                     });
                 })
                 ->filterColumn('manufacture_info', function($query, $keyword) {
@@ -100,7 +110,7 @@ class ProductApprovalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['approval_info', 'formula_info', 'status_badge', 'action'])
+                ->rawColumns(['approval_info', 'formula_info', 'customer_info', 'status_badge', 'action'])
                 ->make(true);
         }
         

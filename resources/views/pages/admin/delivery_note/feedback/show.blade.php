@@ -104,6 +104,25 @@
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                 </div>
+
+                {{-- Komentar per item --}}
+                @foreach($delivery->items as $item)
+                <div class="panel panel-default" style="margin-top:20px;">
+                    <div class="panel-heading" style="background:#f0f4f8;padding:8px 14px;">
+                        <strong><i class="fa fa-flask text-primary"></i> {{ $item->formula->formula_no ?? '-' }}</strong>
+                        — {{ $item->formula->product_name ?? '-' }}
+                        <span class="badge {{ $item->status_color }} pull-right">{{ $item->status_label }}</span>
+                    </div>
+                    <div class="panel-body" style="padding:12px;">
+                        @include('widget.contextual_chat', [
+                            'chatContextType' => 'App\\Models\\SampleDeliveryItem',
+                            'chatContextId'   => $item->id,
+                            'chatTitle'       => 'Komentar Feedback',
+                            'chatHeight'      => '300px',
+                        ])
+                    </div>
+                </div>
+                @endforeach
             </div>
         </div>
     </div>

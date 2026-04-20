@@ -3,12 +3,15 @@
 @section('content')
 
 @php
-    $statusColor = [
-        'Draft'     => 'default',
-        'Submitted' => 'warning',
-        'Approved'  => 'success',
-        'Rejected'  => 'danger',
-    ][$purchaseRequest->status] ?? 'default';
+    $statusMap = [
+        'Draft'     => ['label' => 'Draft',              'color' => 'default'],
+        'Submitted' => ['label' => 'Menunggu Disetujui', 'color' => 'warning'],
+        'Approved'  => ['label' => 'Disetujui',          'color' => 'success'],
+        'Rejected'  => ['label' => 'Ditolak',            'color' => 'danger'],
+    ];
+    $statusEntry = $statusMap[$purchaseRequest->status] ?? ['label' => $purchaseRequest->status, 'color' => 'default'];
+    $statusColor = $statusEntry['color'];
+    $statusLabel = $statusEntry['label'];
 @endphp
 
 <div class="row">
@@ -17,7 +20,7 @@
             <div class="panel-heading">
                 <h3 class="panel-title">
                     {{ $page }} — {{ $purchaseRequest->request_number }}
-                    <span class="badge badge-{{ $statusColor }} pull-right">{{ $purchaseRequest->status }}</span>
+                    <span class="badge badge-{{ $statusColor }} pull-right">{{ $statusLabel }}</span>
                 </h3>
             </div>
             <div class="panel-body">
@@ -39,7 +42,7 @@
                             </tr>
                             <tr>
                                 <th>Status</th>
-                                <td><span class="badge badge-{{ $statusColor }}">{{ $purchaseRequest->status }}</span></td>
+                                <td><span class="badge badge-{{ $statusColor }}">{{ $statusLabel }}</span></td>
                             </tr>
                             @if($purchaseRequest->note)
                             <tr>
@@ -71,7 +74,7 @@
                             <td>{{ $i + 1 }}</td>
                             <td><span class="label label-default">{{ $item->item_type }}</span></td>
                             <td>{{ $item->item_name ?? '-' }}</td>
-                            <td>{{ number_format($item->quantity, 2, ',', '.') }}</td>
+                            <td>{{ rtrim(rtrim(number_format($item->quantity, 4, ',', '.'), '0'), ',') }}</td>
                             <td>{{ $item->uom?->symbol ?? '-' }}</td>
                             <td>{{ $item->required_date ? $item->required_date->format('d/m/Y') : '-' }}</td>
                             <td>{{ $item->note ?? '-' }}</td>
@@ -93,17 +96,28 @@
                         <i class="fa fa-edit"></i> Edit
                     </a>
                     <button type="button" class="btn btn-primary btn-sm" onclick="submitRequest({{ $purchaseRequest->id }})">
-                        <i class="fa fa-paper-plane"></i> Submit
+                        <i class="fa fa-paper-plane"></i> Ajukan
                     </button>
+                    @endif
+                @endcan
+                @can('edit purchase requests any status')
+                    @if($purchaseRequest->status !== 'Draft')
+                    <a href="{{ route('purchase-requests.edit', $purchaseRequest->id) }}" class="btn btn-warning btn-sm">
+                        <i class="fa fa-edit"></i> Edit
+                    </a>
                     @endif
                 @endcan
                 @can('approve purchase requests')
                     @if($purchaseRequest->status === 'Submitted')
                     <button type="button" class="btn btn-success btn-sm" onclick="approveRequest({{ $purchaseRequest->id }})">
-                        <i class="fa fa-check"></i> Approve
+                        <i class="fa fa-check"></i> Setujui
                     </button>
+                    @endif
+                @endcan
+                @can('reject purchase requests')
+                    @if($purchaseRequest->status === 'Submitted')
                     <button type="button" class="btn btn-danger btn-sm" onclick="rejectRequest({{ $purchaseRequest->id }})">
-                        <i class="fa fa-times"></i> Reject
+                        <i class="fa fa-times"></i> Tolak
                     </button>
                     @endif
                 @endcan

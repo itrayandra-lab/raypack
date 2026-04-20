@@ -31,12 +31,12 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="20%">Jenis Barang</th>
+                                <th width="18%">Jenis Barang</th>
                                 <th width="28%">Nama Barang</th>
                                 <th width="10%">Qty</th>
                                 <th width="12%">Satuan</th>
                                 <th width="13%">Tgl Dibutuhkan</th>
-                                <th width="12%">Catatan</th>
+                                <th width="14%">Catatan</th>
                                 <th width="5%">
                                     <button type="button" class="btn btn-success btn-xs" id="add-row">
                                         <i class="fa fa-plus"></i>
@@ -44,9 +44,7 @@
                                 </th>
                             </tr>
                         </thead>
-                        <tbody id="items-body">
-                            @include('pages.admin.purchasing.purchase_request._item_row', ['index' => 0, 'item' => null])
-                        </tbody>
+                        <tbody id="items-body"></tbody>
                     </table>
                 </div>
                 <div class="panel-footer text-right">
@@ -60,76 +58,152 @@
 
 @endsection
 
-@push('scripts')
+@push('styles')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+.select2-container { width: 100% !important; }
+</style>
+@endpush
+
+@push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    let rowIdx = 1;
+    let rowIdx = 0;
+    const searchUrl = "{{ route('purchase-requests.search-items') }}";
 
-    function initRow(row) {
-        row.find('.select2-item-type').select2({ placeholder: 'Pilih Jenis', allowClear: true });
+    const uomOptions = '<option value="">--</option>' +
+        @foreach($uoms as $uom)
+        '<option value="{{ $uom->id }}">{{ $uom->symbol }}</option>' +
+        @endforeach
+        '';
+
+    function buildRow(idx) {
+        return '<tr data-idx="' + idx + '">' +
+            '<td>' +
+                '<select name="items[' + idx + '][item_type]" class="form-control item-type-select" required>' +
+                    '<option value="">-- Pilih --</option>' +
+                    '<option value="INGREDIENT">Bahan Baku</option>' +
+                    '<option value="PACKAGING">Kemasan</option>' +
+                    '<option value="OTHER">Lainnya</option>' +
+                '</select>' +
+            '</td>' +
+            '<td class="item-name-cell">' +
+                '<input type="text" name="items[' + idx + '][item_name]" class="form-control item-name-text" placeholder="Nama barang...">' +
+                '<input type="hidden" name="items[' + idx + '][item_id]" class="item-id-hidden">' +
+                '<select class="form-control item-select2" style="display:none;width:100%"></select>' +
+            '</td>' +
+            '<td><input type="number" name="items[' + idx + '][quantity]" class="form-control" value="1" min="0.0001" step="any" required></td>' +
+            '<td><select name="items[' + idx + '][uom_id]" class="form-control uom-select2" required>' + uomOptions + '</select></td>' +
+            '<td><input type="date" name="items[' + idx + '][required_date]" class="form-control"></td>' +
+            '<td><input type="text" name="items[' + idx + '][note]" class="form-control" placeholder="Catatan..."></td>' +
+            '<td><button type="button" class="btn btn-danger btn-xs remove-row"><i class="fa fa-trash"></i></button></td>' +
+        '</tr>';
     }
 
-    initRow($('#items-body tr:first'));
+    function initSelect2(row, type) {
+        const sel = row.find('.item-select2');
+        if (sel.data('select2')) sel.select2('destroy');
 
-    $('#add-row').on('click', function () {
+        sel.select2({
+            placeholder: type === 'INGREDIENT' ? 'Cari bahan baku...' : 'Cari kemasan...',
+            allowClear: true,
+            minimumInputLength: 0,
+            ajax: {
+                url: searchUrl,
+                dataType: 'json',
+                delay: 250,
+                data: function (params) { return { type: type, q: params.term || '' }; },
+                processResults: function (data) { return { results: data.results }; }
+            }
+        });
+
+        sel.on('select2:select', function (e) {
+            const d = e.params.data;
+            row.find('.item-id-hidden').val(d.id);
+            row.find('.item-name-text').val(d.text);
+        });
+
+        sel.on('select2:clear', function () {
+            row.find('.item-id-hidden').val('');
+            row.find('.item-name-text').val('');
+        });
+    }
+
+    function handleTypeChange(row) {
+        const type = row.find('.item-type-select').val();
+        const textInput = row.find('.item-name-text');
+        const sel = row.find('.item-select2');
+
+        textInput.val('');
+        row.find('.item-id-hidden').val('');
+
+        if (type === 'INGREDIENT' || type === 'PACKAGING') {
+            textInput.hide();
+            sel.show();
+            initSelect2(row, type);
+        } else {
+            sel.hide();
+            if (sel.data('select2')) sel.select2('destroy');
+            textInput.show();
+        }
+    }
+
+    function addRow() {
         const idx = rowIdx++;
-        const html = `<tr>
-            <td>
-                <select name="items[${idx}][item_type]" class="form-control select2-item-type" required style="width:100%">
-                    <option value="">-- Pilih --</option>
-                    <option value="INGREDIENT">Bahan Baku</option>
-                    <option value="PACKAGING">Kemasan</option>
-                    <option value="SPAREPART">Sparepart</option>
-                    <option value="OTHER">Lainnya</option>
-                </select>
-            </td>
-            <td><input type="text" name="items[${idx}][item_name]" class="form-control" placeholder="Nama barang..."></td>
-            <td><input type="number" name="items[${idx}][quantity]" class="form-control" value="1" min="0.0001" step="any" required></td>
-            <td>
-                <select name="items[${idx}][uom_id]" class="form-control" required>
-                    <option value="">--</option>
-                    @foreach($uoms as $uom)
-                        <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td><input type="date" name="items[${idx}][required_date]" class="form-control"></td>
-            <td><input type="text" name="items[${idx}][note]" class="form-control" placeholder="Catatan..."></td>
-            <td><button type="button" class="btn btn-danger btn-xs remove-row"><i class="fa fa-trash"></i></button></td>
-        </tr>`;
-        const newRow = $(html);
+        const newRow = $(buildRow(idx));
         $('#items-body').append(newRow);
-        initRow(newRow);
+        newRow.find('.uom-select2').select2({
+            placeholder: 'Pilih satuan...',
+            allowClear: true
+        });
+    }
+
+    addRow();
+
+    $('#add-row').on('click', function () { addRow(); });
+
+    $(document).on('change', '.item-type-select', function () {
+        handleTypeChange($(this).closest('tr'));
     });
 
     $(document).on('click', '.remove-row', function () {
-        if ($('#items-body tr').length > 1) {
-            $(this).closest('tr').remove();
-        }
+        if ($('#items-body tr').length > 1) $(this).closest('tr').remove();
     });
 
     $('#pr-form').on('submit', function (e) {
         e.preventDefault();
+
+        // Sync nama dari select2 ke item_name sebelum serialize
+        $('#items-body tr').each(function () {
+            const row = $(this);
+            const type = row.find('.item-type-select').val();
+            if (type === 'INGREDIENT' || type === 'PACKAGING') {
+                const sel = row.find('.item-select2');
+                const opt = sel.find('option:selected');
+                if (opt.val()) {
+                    row.find('.item-id-hidden').val(opt.val());
+                    row.find('.item-name-text').val(opt.text());
+                }
+                row.find('.item-name-text').prop('disabled', false);
+            }
+        });
+
         const btn = $(this).find('button[type="submit"]');
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
         $.ajax({
             url: $(this).attr('action'),
             type: 'POST',
             data: $(this).serialize(),
             success: function (res) {
-                if (res.redirect) window.location.href = res.redirect;
-                else window.location.href = "{{ route('purchase-requests.index') }}";
+                window.location.href = res.redirect || "{{ route('purchase-requests.index') }}";
             },
             error: function (xhr) {
                 btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
                 let msg = 'Terjadi kesalahan.';
-                if (xhr.responseJSON?.errors) {
-                    msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
-                } else if (xhr.responseJSON?.message) {
-                    msg = xhr.responseJSON.message;
-                }
+                if (xhr.responseJSON?.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                else if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
                 Swal.fire({ icon: 'error', title: 'Error', html: msg });
             }
         });

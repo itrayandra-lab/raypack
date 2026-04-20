@@ -35,7 +35,7 @@
                         </div>
                         <div class="col-md-3">
                             <small class="text-muted">Supplier</small>
-                            <div>{{ $invoice->po->supplier->supplier_name ?? '-' }}</div>
+                            <div>{{ $invoice->po->supplier ? (($invoice->po->supplier->prefix ? $invoice->po->supplier->prefix . ' ' : '') . $invoice->po->supplier->supplier_name) : '-' }}</div>
                         </div>
                         <div class="col-md-3">
                             <small class="text-muted">Tanggal PO</small>
@@ -54,7 +54,7 @@
                     @method('PUT')
 
                     <div class="row">
-                        <div class="col-md-3">
+                        <div class="col-md-3" style="display:none;">
                             <div class="form-group">
                                 <label>Company</label>
                                 <select name="company_id" class="form-control select2">
@@ -130,16 +130,16 @@
                                         <input type="hidden" name="items[{{ $idx }}][netto]" value="{{ $item->netto }}">
                                         <strong>{{ $item->description }}</strong>
                                         @if($item->netto)
-                                            <br><small class="text-muted">{{ number_format($item->netto, 2, ',', '.') }}</small>
+                                            <br><small class="text-muted">{{ $item->netto == floor($item->netto) ? number_format($item->netto, 0, ',', '.') : number_format($item->netto, 2, ',', '.') }}</small>
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        {{ $item->netto ? number_format($item->netto, 2, ',', '.') : '-' }}
+                                        {{ $item->netto ? ($item->netto == floor($item->netto) ? number_format($item->netto, 0, ',', '.') : number_format($item->netto, 2, ',', '.')) : '-' }}
                                     </td>
                                     <td>
                                         <input type="number" name="items[{{ $idx }}][qty]"
                                             class="form-control input-sm item-qty"
-                                            value="{{ $item->qty }}" step="any" min="0" required>
+                                            value="{{ $item->qty == floor($item->qty) ? (int)$item->qty : $item->qty }}" step="any" min="0" required>
                                     </td>
                                     <td>
                                         <input type="number" name="items[{{ $idx }}][price]"
@@ -324,7 +324,7 @@ $(document).ready(function() {
         $('#grand-display').html('<strong>Rp ' + fmt(grand) + '</strong>');
     }
 
-    function fmt(val) { return parseFloat(val||0).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    function fmt(val) { return parseFloat(val||0).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 0}); }
 
     $('#btn-add-row').on('click', function() {
         $('#items-body').append('<tr><td><input type="text" name="items['+rowIdx+'][description]" class="form-control input-sm" placeholder="Deskripsi item" required><input type="hidden" name="items['+rowIdx+'][netto]" value="0"></td><td class="text-center">-</td><td><input type="number" name="items['+rowIdx+'][qty]" class="form-control input-sm item-qty" value="1" step="any" min="0" required></td><td><input type="number" name="items['+rowIdx+'][price]" class="form-control input-sm item-price" value="0" step="any" required></td><td><input type="text" class="form-control input-sm item-subtotal" readonly></td><td class="text-center"><button type="button" class="btn btn-danger btn-xs btn-remove-row"><i class="fa fa-trash"></i></button></td></tr>');

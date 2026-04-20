@@ -37,9 +37,10 @@
                         <tr>
                             <th width="5%">No</th>
                             <th width="20%">No. Approval & Tanggal</th>
-                            <th width="25%">Formula</th>
-                            <th width="20%">Manufacture</th>
-                            <th width="15%">Status</th>
+                            <th width="20%">Formula</th>
+                            <th width="15%">Customer</th>
+                            <th width="15%">Manufacture</th>
+                            <th width="10%">Status</th>
                             <th width="15%">Aksi</th>
                         </tr>
                     </thead>
@@ -77,6 +78,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'approval_info', name: 'approval_no' },
             { data: 'formula_info', name: 'formula_info', orderable: false },
+            { data: 'customer_info', name: 'customer_info', orderable: false },
             { data: 'manufacture_info', name: 'manufacture_info', orderable: false },
             { data: 'status_badge', name: 'status' },
             { data: 'action', name: 'action', orderable: false, searchable: false }

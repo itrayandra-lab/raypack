@@ -106,7 +106,7 @@
                                         <div class="col-md-6">
                                             <div class="form-group">
                                                 <label>Percentage Breakdown <span class="text-danger">*</span></label>
-                                                <input type="number" name="percentage_breakdown" class="form-control" placeholder="0-100" min="0" max="100" step="0.01" required>
+                                                <input type="number" name="percentage_breakdown" class="form-control" placeholder="0-100" min="0" max="100" step="0.001" required>
                                             </div>
                                         </div>
                                     </div>
@@ -167,7 +167,7 @@
                                                         </a>
                                                     </td>
                                                     <td>
-                                                        <span class="badge badge-info">{{ rtrim(rtrim(number_format($inciMap->percentage_breakdown, 2, ',', '.'), '0'), ',') }}%</span>
+                                                        <span class="badge badge-info">{{ rtrim(rtrim(number_format($inciMap->percentage_breakdown, 4, '.', ''), '0'), '.') }}%</span>
                                                     </td>
                                                     <td>{{ $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-' }}</td>
                                                     <td class="text-center">
@@ -259,9 +259,9 @@ $(document).ready(function() {
                 const inciMap = response.inci_map;
                 const rowCount = $('#inci-table tbody tr').length + 1;
                 
-                // Format percentage - remove trailing zeros
+                // Format percentage - up to 4 decimal places, remove trailing zeros
                 let percentage = parseFloat(inciMap.percentage_breakdown);
-                let formattedPercentage = percentage % 1 === 0 ? percentage.toFixed(0) : percentage.toFixed(2).replace(/\.?0+$/, '');
+                let formattedPercentage = percentage % 1 === 0 ? percentage.toFixed(0) : percentage.toFixed(4).replace(/\.?0+$/, '');
                 
                 const newRow = '<tr id="inci-row-' + inciMap.id + '">' +
                     '<td class="text-center">' + rowCount + '</td>' +

@@ -295,8 +295,18 @@ class InvoiceController extends Controller
                 }
             }
 
-            $blue  = [0,  84, 166];
-            $lblue = [173, 214, 240];
+            // Ambil warna dari company, fallback ke biru default
+            $companyColor = ($company && $company->color) ? ltrim($company->color, '#') : '005496';
+            $hexR = hexdec(substr($companyColor, 0, 2));
+            $hexG = hexdec(substr($companyColor, 2, 2));
+            $hexB = hexdec(substr($companyColor, 4, 2));
+            $blue  = [$hexR, $hexG, $hexB];
+            // Light version: blend 70% white
+            $lblue = [
+                (int)($hexR + (255 - $hexR) * 0.7),
+                (int)($hexG + (255 - $hexG) * 0.7),
+                (int)($hexB + (255 - $hexB) * 0.7),
+            ];
             $white = [255, 255, 255];
             $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
 
@@ -873,6 +883,19 @@ class InvoiceController extends Controller
     public function getBankAccounts()
     {
         return response()->json(BankAccount::with('bank')->get());
+    }
+
+    public function getBankAccountsByCompany($companyId)
+    {
+        $accounts = BankAccount::with('bank')
+            ->where('accountable_type', \App\Models\Company::class)
+            ->where('accountable_id', $companyId)
+            ->get()
+            ->map(fn($a) => [
+                'id'    => $a->id,
+                'label' => ($a->bank->bank_name ?? 'Bank') . ' - ' . $a->account_number . ' (' . $a->account_name . ')',
+            ]);
+        return response()->json($accounts);
     }
 
     public function getTaxAttributes()

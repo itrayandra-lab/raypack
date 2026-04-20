@@ -41,7 +41,7 @@
                                     </tr>
                                     <tr>
                                         <th class="text-muted" style="border:none;">Supplier</th>
-                                        <td style="border:none;">{{ $invoice->po->supplier->supplier_name ?? '-' }}</td>
+                                        <td style="border:none;">{{ $invoice->po->supplier ? (($invoice->po->supplier->prefix ? $invoice->po->supplier->prefix . ' ' : '') . $invoice->po->supplier->supplier_name) : '-' }}</td>
                                     </tr>
                                 </table>
                             </div>
@@ -74,7 +74,7 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th>PO Ref</th><td>{{ $invoice->po->po_number ?? '-' }}</td></tr>
-                            <tr><th>Supplier</th><td>{{ $invoice->po->supplier->name ?? $invoice->po->supplier->full_name ?? '-' }}</td></tr>
+                            <tr><th>Supplier</th><td>{{ $invoice->po->supplier ? (($invoice->po->supplier->prefix ? $invoice->po->supplier->prefix . ' ' : '') . $invoice->po->supplier->supplier_name) : '-' }}</td></tr>
                             <tr><th>Tanggal Dibuat</th><td>{{ $invoice->created_at->format('d F Y') }}</td></tr>
                             @if($invoice->due_date)
                             <tr>
@@ -97,7 +97,7 @@
                             <tr><th>Atas Nama</th><td>{{ $invoice->bankAccount->account_name ?? '-' }}</td></tr>
                             <tr><th>PPN</th><td>{{ $invoice->is_ppn ? $invoice->tax_rate_value . '%' : 'Non PPN' }}</td></tr>
                             @if($invoice->type == 'PROFORMA' && $invoice->dp_percentage > 0)
-                            <tr><th>DP</th><td><strong>{{ $invoice->dp_percentage }}%</strong> (Rp {{ number_format($invoice->dp_amount, 2, ',', '.') }})</td></tr>
+                            <tr><th>DP</th><td><strong>{{ $invoice->dp_percentage }}%</strong> (Rp {{ number_format($invoice->dp_amount, 0, ',', '.') }})</td></tr>
                             @endif
                         </table>
                     </div>
@@ -124,9 +124,9 @@
                         @foreach($invoice->items as $item)
                         <tr>
                             <td>{{ $item->description }}</td>
-                            <td class="text-center">{{ number_format($item->qty, 2) }}</td>
-                            <td class="text-right">{{ number_format($item->price, 2) }}</td>
-                            <td class="text-right">{{ number_format($item->subtotal, 2) }}</td>
+                            <td class="text-center">{{ $item->qty == floor($item->qty) ? number_format($item->qty, 0, ',', '.') : number_format($item->qty, 2, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($item->price, 0, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($item->subtotal, 0, ',', '.') }}</td>
                         </tr>
                         @php $itemsSubtotal += $item->subtotal; @endphp
                         @endforeach
@@ -252,7 +252,7 @@
                                 <button class="btn btn-xs btn-warning btn-verify" data-id="{{ $log->id }}">Verify</button>
                             @endif
                         </div>
-                        <strong>Rp {{ number_format($log->amount_paid, 2) }}</strong><br>
+                        <strong>Rp {{ number_format($log->amount_paid, 0, ',', '.') }}</strong><br>
                         <small class="text-muted">{{ $log->created_at->format('d/m/Y H:i') }}</small>
                         <br>
                         @if($log->evidence_file)

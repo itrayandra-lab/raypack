@@ -129,8 +129,10 @@ class FormulationIncinameController extends Controller
         return view('pages.admin.registration.formulation_inciname.index', compact('page'));
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $type = $request->query('type', 'rnd'); // 'rnd' or 'regist'
+
         $formula = Formula::with([
             'customer', 
             'purchaseOrderItems.purchaseOrder',
@@ -201,12 +203,47 @@ class FormulationIncinameController extends Controller
             ];
         });
 
+        // Flatten & sort untuk mode registrasi
+        if ($type === 'regist') {
+            $flatRows = [];
+            foreach ($ingredients as $ingredient) {
+                if (!$ingredient['has_inciname'] || count($ingredient['inciname_list']) === 0) continue;
+                foreach ($ingredient['inciname_list'] as $inci) {
+                    $conversion = ((float)$ingredient['percentage'] / 100) * (float)$inci['percentage_breakdown'];
+                    $flatRows[] = [
+                        'no'               => 0,
+                        'fase'             => $ingredient['fase'],
+                        'ingredient_name'  => $ingredient['ingredient_name'],
+                        'supplier'         => $ingredient['supplier'],
+                        'function'         => $ingredient['function'],
+                        'percentage'       => $ingredient['percentage'],
+                        'inciname_list'    => [['inci_name' => $inci['inci_name'], 'percentage_breakdown' => $inci['percentage_breakdown'], 'function_name' => $inci['function_name']]],
+                        'has_inciname'     => true,
+                        '_conversion'      => $conversion,
+                        '_inci_name'       => $inci['inci_name'],
+                    ];
+                }
+            }
+            usort($flatRows, function($a, $b) {
+                if ($b['_conversion'] != $a['_conversion']) {
+                    return $b['_conversion'] <=> $a['_conversion'];
+                }
+                return strcmp($a['_inci_name'], $b['_inci_name']);
+            });
+            $no = 1;
+            $ingredients = collect($flatRows)->map(function($row) use (&$no) {
+                $row['no'] = $no++;
+                return $row;
+            });
+        }
+
         $page = 'Detail Formulasi - ' . $formula->formula_no;
-        return view('pages.admin.registration.formulation_inciname.show', compact('page', 'formula', 'bpomData', 'ingredients'));
+        return view('pages.admin.registration.formulation_inciname.show', compact('page', 'formula', 'bpomData', 'ingredients', 'type'));
     }
 
-    public function print($id)
+    public function print(Request $request, $id)
     {
+        $type = $request->query('type', 'rnd'); // 'rnd' or 'regist'
         $formula = Formula::with([
             'customer', 
             'specification',
@@ -306,38 +343,48 @@ class FormulationIncinameController extends Controller
         $startY = \Fpdf::GetY();
         
         // Left Column - Formula Information
+        // Label width=40, colon=3, value width=$colWidth-43
+        $lblW  = 40;
+        $colW  = 3;
+        $valW  = $colWidth - $lblW - $colW; // remaining width for value
+
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::Cell(45, 5, 'No Formulasi', 0, 0, 'L');
-        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetX(15);
+        \Fpdf::Cell($lblW, 5, 'No Formulasi', 0, 0, 'L');
+        \Fpdf::Cell($colW, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $formula->formula_no, 0, 1, 'L');
-        
+        \Fpdf::Cell($valW, 5, $formula->formula_no, 0, 1, 'L');
+
         \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(45, 5, 'Merek', 0, 0, 'L');
-        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetX(15);
+        \Fpdf::Cell($lblW, 5, 'Merek', 0, 0, 'L');
+        \Fpdf::Cell($colW, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $bpomProduct ? $bpomProduct->brand_name : '-', 0, 1, 'L');
-        
+        \Fpdf::Cell($valW, 5, $bpomProduct ? $bpomProduct->brand_name : '-', 0, 1, 'L');
+
         \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(45, 5, 'Penamaan Notifikasi', 0, 0, 'L');
-        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetX(15);
+        \Fpdf::Cell($lblW, 5, 'Penamaan Notifikasi', 0, 0, 'L');
+        \Fpdf::Cell($colW, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
         $penamaan = $bpomProduct ? $bpomProduct->brand_name . ' ' . $bpomProduct->product_name : '-';
-        \Fpdf::MultiCell($colWidth - 48, 5, $penamaan, 0, 'L');
-        
+        \Fpdf::MultiCell($valW, 5, $penamaan, 0, 'L');
+
         \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(45, 5, 'Nama Produk', 0, 0, 'L');
-        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetX(15);
+        \Fpdf::Cell($lblW, 5, 'Nama Produk', 0, 0, 'L');
+        \Fpdf::Cell($colW, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $formula->product_name ?? '-', 0, 1, 'L');
-        
+        \Fpdf::MultiCell($valW, 5, $formula->product_name ?? '-', 0, 'L');
+
         \Fpdf::SetFont('Arial', 'B', 8);
-        \Fpdf::Cell(45, 5, 'Customer', 0, 0, 'L');
-        \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
+        \Fpdf::SetX(15);
+        \Fpdf::Cell($lblW, 5, 'Customer', 0, 0, 'L');
+        \Fpdf::Cell($colW, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $formula->customer ? $formula->customer->full_name : '-', 0, 1, 'L');
-        
+        \Fpdf::MultiCell($valW, 5, $formula->customer ? $formula->customer->full_name : '-', 0, 'L');
+
         $leftEndY = \Fpdf::GetY();
         
         // Draw vertical separator line
@@ -369,13 +416,13 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
         \Fpdf::Cell($colWidth - 38, 5, $formula->trial_no ?? '-', 0, 1, 'L');
-        
+        $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Kemasan', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 38, 5, '-', 0, 1, 'L');
+        \Fpdf::Cell($colWidth - 38, 5, $packagingName, 0, 1, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
@@ -407,7 +454,7 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(45, 5, 'Bentuk', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $spec->form ?? '-', 0, 0, 'L');
+        \Fpdf::Cell($colWidth - 48, 5, $spec->form_types ?? '-', 0, 0, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
@@ -452,12 +499,12 @@ class FormulationIncinameController extends Controller
         
         \Fpdf::Ln(3);
         
-        // ── Flatten & sort berdasarkan konversi terbesar ─────────────────────
+        // ── Flatten & sort berdasarkan type ──────────────────────────────────
         $flatRows = [];
         foreach ($ingredients as $ingredient) {
             if (!$ingredient['has_inciname'] || count($ingredient['inciname_list']) === 0) continue;
             foreach ($ingredient['inciname_list'] as $inci) {
-                $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                $conversion = ((float)$ingredient['percentage'] / 100) * (float)$inci['percentage_breakdown'];
                 $flatRows[] = [
                     'ingredient_name' => $ingredient['ingredient_name'],
                     'inci_name'       => $inci['inci_name'],
@@ -467,12 +514,15 @@ class FormulationIncinameController extends Controller
                 ];
             }
         }
-        usort($flatRows, function($a, $b) {
-            if ($b['conversion'] != $a['conversion']) {
-                return $b['conversion'] <=> $a['conversion']; // desc konversi
-            }
-            return strcmp($a['inci_name'], $b['inci_name']); // asc inci_name jika sama
-        });
+        if ($type === 'regist') {
+            usort($flatRows, function($a, $b) {
+                if ($b['conversion'] != $a['conversion']) {
+                    return $b['conversion'] <=> $a['conversion']; // desc konversi
+                }
+                return strcmp($a['inci_name'], $b['inci_name']); // asc inci_name jika sama
+            });
+        }
+        // type=rnd: urutan asli (sesuai urutan bahan baku di formula), tidak di-sort
 
         // Kolom: No(8) BahanBaku(48) Inciname(45) %(14) Fungsi(35) Supplier(30) = 180
         $cW  = [8, 48, 45, 14, 35, 30];
@@ -508,7 +558,7 @@ class FormulationIncinameController extends Controller
 
         $no = 1;
         foreach ($flatRows as $row) {
-            $convFormatted = rtrim(rtrim(number_format($row['conversion'], 4, '.', ''), '0'), '.') . '%';
+            $convFormatted = rtrim(rtrim(number_format($row['conversion'], 6, '.', ''), '0'), '.') . '%';
 
             // Hitung tinggi baris berdasarkan kolom yang paling banyak baris
             $lines = max(

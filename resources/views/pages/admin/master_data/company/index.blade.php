@@ -132,6 +132,14 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
+                                        <label>Warna Perusahaan</label>
+                                        <input type="color" name="color" class="form-control" value="#3c8dbc" style="height:38px; padding:2px 4px;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
                                         <label>Logo Perusahaan</label>
                                         <input type="file" name="logo" class="form-control" accept="image/*">
                                         <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
@@ -217,6 +225,14 @@
                                         <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
                                     </div>
                                 </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Warna Perusahaan</label>
+                                        <input type="color" name="color" id="edit_color" class="form-control" value="#3c8dbc" style="height:38px; padding:2px 4px;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Logo Perusahaan</label>
@@ -450,6 +466,7 @@
         $('#edit_npwp').val(data.npwp);
         $('#edit_phone').val(data.phone);
         $('#edit_email').val(data.email);
+        $('#edit_color').val(data.color || '#3c8dbc');
         
         if (data.logo) {
             $('#logo-preview').attr('src', "{{ asset('storage') }}/" + data.logo);
