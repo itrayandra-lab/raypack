@@ -104,9 +104,11 @@ class FeedbackController extends Controller
                     if ($row->feedback_date) {
                         $html .= '<br><small class="text-muted">' . $row->feedback_date->format('d/m H:i') . '</small>';
                     }
+                    if ($row->feedbackBy) {
+                        $html .= '<br><small class="text-muted">oleh: ' . $row->feedbackBy->name . '</small>';
+                    }
 
-                    // Bangun badge catatan dulu (jika ada), lalu gabung dengan "oleh:"
-                    $notesBadge = '';
+                    // Badge catatan di kolom status
                     if ($row->feedback_notes) {
                         $notes = json_decode($row->feedback_notes, true);
                         if (is_array($notes) && count($notes) > 0) {
@@ -121,27 +123,18 @@ class FeedbackController extends Controller
                                 }
                             }
                             unset($entry);
-
                             $total = count($notes);
                             $b64   = base64_encode(json_encode($notes));
-
-                            $notesBadge = ' <a href="javascript:void(0)" '
+                            $html .= '<br><a href="javascript:void(0)" '
                                 . 'class="badge badge-info btn-show-notes" '
-                                . 'style="cursor:pointer; white-space:nowrap; vertical-align:middle;" '
+                                . 'style="cursor:pointer;" '
                                 . 'data-notes-b64="' . $b64 . '" '
-                                . 'title="Klik untuk lihat riwayat catatan" '
-                                . 'data-toggle="tooltip" data-placement="top">'
+                                . 'title="Klik untuk lihat riwayat catatan">'
                                 . '<i class="fa fa-comments"></i> ' . $total . ' Catatan'
                                 . '</a>';
                         }
                     }
 
-                    if ($row->feedbackBy) {
-                        $html .= '<br><small class="text-muted">oleh: ' . $row->feedbackBy->name . '</small>';
-                    }
-                    if ($notesBadge) {
-                        $html .= '<br>' . $notesBadge;
-                    }
                     return $html;
                 })
                 ->addColumn('action', function($row) {

@@ -104,15 +104,15 @@
                 </div>
 
                 <div style="margin-bottom: 100px;">
-                    <table id="feedback-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                    <table id="feedback-table" class="table table-striped table-bordered" style="width:100%; table-layout:fixed;">
                         <thead>
                             <tr>
-                                <th width="3%">No</th>
-                                <th width="22%">Info Pengiriman</th>
-                                <th width="25%">Formula & Produk</th>
-                                <th width="12%">Qty</th>
-                                <th width="20%">Status</th>
-                                <th width="18%">Action</th>
+                                <th style="width:40px;">No</th>
+                                <th style="width:18%;">Info Pengiriman</th>
+                                <th style="width:20%;">Formula & Produk</th>
+                                <th style="width:80px;">Qty</th>
+                                <th style="width:120px;">Status</th>
+                                <th style="width:22%;">Action</th>
                             </tr>
                         </thead>
                     </table>
@@ -277,6 +277,39 @@
 .toggle-notes:hover {
     color: #23527c;
 }
+
+/* Fix kolom tabel agar tidak berantakan */
+#feedback-table td {
+    font-size: 11px;
+    vertical-align: top;
+    white-space: normal !important;
+    word-break: break-word;
+}
+#feedback-table th {
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+/* Kolom No - sempit */
+#feedback-table td:nth-child(1),
+#feedback-table th:nth-child(1) { width: 35px !important; min-width: 35px; max-width: 35px; }
+/* Info Pengiriman */
+#feedback-table td:nth-child(2),
+#feedback-table th:nth-child(2) { min-width: 160px; max-width: 200px; }
+/* Formula */
+#feedback-table td:nth-child(3),
+#feedback-table th:nth-child(3) { min-width: 160px; max-width: 200px; }
+/* Qty */
+#feedback-table td:nth-child(4),
+#feedback-table th:nth-child(4) { width: 70px !important; min-width: 70px; max-width: 80px; white-space: nowrap !important; }
+/* Status - hanya badge + tanggal */
+#feedback-table td:nth-child(5),
+#feedback-table th:nth-child(5) { min-width: 100px; max-width: 130px; }
+/* Action */
+#feedback-table td:nth-child(6),
+#feedback-table th:nth-child(6) { min-width: 150px; max-width: 200px; }
 </style>
 @endpush
 
@@ -304,41 +337,9 @@ $(document).ready(function() {
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
+        responsive: false,
         pageLength: 5,
         lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "Semua"]],
-        drawCallback: function(settings) {
-            var api = this.api();
-            var rows = api.rows({page:'current'}).nodes();
-            var deliveryGroups = {};
-            
-            $(rows).each(function(i) {
-                var deliveryId = $(this).find('.delivery-id').data('delivery-id');
-                if (!deliveryGroups[deliveryId]) {
-                    deliveryGroups[deliveryId] = [];
-                }
-                deliveryGroups[deliveryId].push(i);
-            });
-            
-            Object.keys(deliveryGroups).forEach(function(deliveryId) {
-                var indices = deliveryGroups[deliveryId];
-                if (indices.length > 1) {
-                    var firstRow = $(rows).eq(indices[0]);
-                    firstRow.find('td:eq(1)').attr('rowspan', indices.length).css({
-                        'vertical-align': 'middle',
-                        'border-bottom': '2px solid #ddd'
-                    });
-                    
-                    for (var j = 1; j < indices.length; j++) {
-                        var row = $(rows).eq(indices[j]);
-                        row.find('td:eq(1)').remove();
-                        
-                        if (j === indices.length - 1) {
-                            row.find('td').css('border-bottom', '2px solid #ddd');
-                        }
-                    }
-                }
-            });
-        }
     });
 
     $(document).on('click', '.toggle-notes', function(e) {
