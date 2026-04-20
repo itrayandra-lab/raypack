@@ -388,18 +388,18 @@
                             @can('view purchase orders in')
                             <li>
                                 <a class="{{ isActive($page, 'Purchase Order In') }}" href="{{ route('purchase-orders-in.index') }}">
-                                    <i class="mdi mdi-circle-small"></i> Purchase Order In
+                                    <i class="mdi mdi-circle-small"></i> Purchase Order
                                 </a>
                             </li>
                             @endcan
 
-                            @can('view purchase orders out')
+                            {{-- @can('view purchase orders out')
                             <li>
                                 <a class="{{ isActive($page, 'Purchase Order Out') }}" href="{{ route('purchase-orders-out.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Purchase Order Out
                                 </a>
                             </li>
-                            @endcan
+                            @endcan --}}
 
                             @can('view invoices')
                             <li>
