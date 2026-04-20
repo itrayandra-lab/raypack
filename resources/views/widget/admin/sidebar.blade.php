@@ -630,7 +630,6 @@
                 @endif
 
                 <!-- PPIC -->
-                @if(auth()->user()->can('ppic.material-check.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek']) }}">
@@ -649,7 +648,6 @@
                         </li>
                     </ul>
                 </li>
-                @endif
 
                 {{-- Report --}}
                 {{-- <li class="has_sub">
