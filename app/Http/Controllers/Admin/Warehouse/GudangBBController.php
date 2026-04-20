@@ -267,7 +267,7 @@ class GudangBBController extends Controller
             ->orderBy('batch_number')
             ->get();
 
-        $page = 'Gudang Bahan Baku - Stok';
+        $page = 'Gudang Bahan Baku - Pengeluaran';
 
         return view('pages.admin.warehouse.gudang_bb.pengeluaran', compact('reserves', 'stocks', 'page'));
     }

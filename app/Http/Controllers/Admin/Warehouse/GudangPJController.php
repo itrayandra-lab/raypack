@@ -267,7 +267,7 @@ class GudangPJController extends Controller
             ->orderBy('batch_number')
             ->get();
 
-        $page = 'Gudang Produk Jadi - Stok';
+        $page = 'Gudang Produk Jadi - Pengeluaran';
 
         return view('pages.admin.warehouse.gudang_pj.pengeluaran', compact('reserves', 'stocks', 'page'));
     }

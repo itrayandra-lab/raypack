@@ -1,8 +1,8 @@
 @extends('layouts.admin.app')
-@section('title', 'Penerimaan Bahan Baku')
+@section('title', 'Tambah Bahan Baku')
 @section('content')
 <div class="row">
-    <div class="col-md-10 col-md-offset-1">
+    <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Form Penerimaan Bahan Baku</h3>
@@ -21,9 +21,9 @@
                 <form action="{{ route('warehouse.gudang-bb.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
-                    {{-- Row 1: Item & Supplier --}}
+                    {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
                                 <label>Item / Bahan Baku <span class="text-danger">*</span></label>
                                 <select name="item_id" class="form-control select2" required>
@@ -37,7 +37,7 @@
                                 @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('supplier_id') ? 'has-error' : '' }}">
                                 <label>Supplier <span class="text-danger">*</span></label>
                                 <select name="supplier_id" class="form-control select2" required>
@@ -51,11 +51,7 @@
                                 @error('supplier_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Row 2: Gudang & Kategori Item --}}
-                    <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('warehouse_id') ? 'has-error' : '' }}">
                                 <label>Lokasi Gudang <span class="text-danger">*</span></label>
                                 <select name="warehouse_id" class="form-control select2" required>
@@ -69,7 +65,11 @@
                                 @error('warehouse_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
+                    </div>
+
+                    {{-- Row 2: Kategori Item | Tanggal Masuk | Tanggal Kedaluwarsa --}}
+                    <div class="row">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('item_category') ? 'has-error' : '' }}">
                                 <label>Kategori Item <span class="text-danger">*</span></label>
                                 <select name="item_category" class="form-control" required>
@@ -83,11 +83,7 @@
                                 @error('item_category')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Row 3: Tanggal Masuk & Kedaluwarsa --}}
-                    <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('date_in') ? 'has-error' : '' }}">
                                 <label>Tanggal Masuk <span class="text-danger">*</span></label>
                                 <input type="date" name="date_in" class="form-control"
@@ -95,7 +91,7 @@
                                 @error('date_in')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('expiry_date') ? 'has-error' : '' }}">
                                 <label>Tanggal Kedaluwarsa</label>
                                 <input type="date" name="expiry_date" class="form-control"
@@ -105,7 +101,7 @@
                         </div>
                     </div>
 
-                    {{-- Row 4: Qty, Satuan, Jumlah Kemasan --}}
+                    {{-- Row 3: Qty per Kemasan | Satuan | Jumlah Kemasan --}}
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
@@ -143,9 +139,9 @@
                         </div>
                     </div>
 
-                    {{-- Row 5: Referensi PO --}}
+                    {{-- Row 4: Referensi PO | Upload COA | Catatan --}}
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('po_reference') ? 'has-error' : '' }}">
                                 <label>Referensi PO</label>
                                 <input type="text" name="po_reference" class="form-control"
@@ -154,26 +150,26 @@
                                 @error('po_reference')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('coa_file') ? 'has-error' : '' }}">
-                                <label>Upload COA (Certificate of Analysis)</label>
+                                <label>Upload COA</label>
                                 <input type="file" name="coa_file" class="form-control"
                                        accept=".jpg,.jpeg,.png,.pdf">
-                                <span class="help-block text-muted">Format: jpg, jpeg, png, pdf — maks 5MB (opsional)</span>
+                                <span class="help-block text-muted">jpg, jpeg, png, pdf — maks 5MB</span>
                                 @error('coa_file')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('note') ? 'has-error' : '' }}">
+                                <label>Catatan</label>
+                                <textarea name="note" class="form-control" rows="3"
+                                          placeholder="Catatan tambahan...">{{ old('note') }}</textarea>
+                                @error('note')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
                     </div>
 
-                    {{-- Row 6: Catatan --}}
-                    <div class="form-group {{ $errors->has('note') ? 'has-error' : '' }}">
-                        <label>Catatan</label>
-                        <textarea name="note" class="form-control" rows="2"
-                                  placeholder="Catatan tambahan...">{{ old('note') }}</textarea>
-                        @error('note')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                    </div>
-
-                    {{-- Kategori Gudang: hidden, value tetap tersimpan --}}
+                    {{-- Kategori Gudang: hidden --}}
                     <input type="hidden" name="warehouses_category_display" value="Gudang Bahan Baku">
 
                     <hr>

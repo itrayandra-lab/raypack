@@ -8,7 +8,7 @@
                 <h3 class="panel-title">Stok Gudang Bahan Baku</h3>
                 <div class="panel-options">
                     <a href="{{ route('warehouse.gudang-bb.create') }}" class="btn btn-sm btn-success">
-                        <i class="fa fa-plus"></i> Terima Bahan Baku
+                        <i class="fa fa-plus"></i> Tambah Bahan Baku
                     </a>
                 </div>
             </div>
@@ -123,6 +123,17 @@
                                     <a href="{{ route('warehouse.gudang-bb.edit', $stock) }}" class="btn btn-xs btn-warning">
                                         <i class="fa fa-pencil"></i> Edit
                                     </a>
+                                    @if($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired)
+                                    <button type="button" class="btn btn-xs btn-danger btn-keluar"
+                                            data-stock-id="{{ $stock->id }}"
+                                            data-batch="{{ $stock->batch_number }}"
+                                            data-item="{{ optional($stock->item)->ingredient_name }}"
+                                            data-qty="{{ fmt_qty($stock->qty_available) }}"
+                                            data-uom="{{ uom_lowest_label($stock->uom) }}"
+                                            data-toggle="modal" data-target="#modalKeluar">
+                                        <i class="fa fa-sign-out"></i> Keluar
+                                    </button>
+                                    @endif
                                 </td>
                             </tr>
                             @empty
@@ -140,4 +151,65 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Pengeluaran Manual --}}
+<div class="modal fade" id="modalKeluar" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form action="{{ route('warehouse.gudang-bb.keluar') }}" method="POST">
+                @csrf
+                <input type="hidden" name="stock_id" id="modal_stock_id">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Bahan Baku</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Batch</label>
+                        <input type="text" id="modal_batch" class="form-control" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Item</label>
+                        <input type="text" id="modal_item" class="form-control" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Qty Tersedia</label>
+                        <input type="text" id="modal_qty_available" class="form-control" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Qty Keluar <span class="text-danger">*</span></label>
+                        <input type="number" name="qty" class="form-control"
+                               step="0.001" min="0.001" required placeholder="Masukkan jumlah">
+                    </div>
+                    <div class="form-group">
+                        <label>Nomor Referensi <span class="text-danger">*</span></label>
+                        <input type="text" name="reference_no" class="form-control"
+                               required placeholder="Contoh: REQ-001 / SPK-001">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fa fa-sign-out"></i> Proses Keluar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @endsection
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+    $('.btn-keluar').on('click', function () {
+        var btn = $(this);
+        $('#modal_stock_id').val(btn.data('stock-id'));
+        $('#modal_batch').val(btn.data('batch'));
+        $('#modal_item').val(btn.data('item'));
+        $('#modal_qty_available').val(btn.data('qty') + ' ' + btn.data('uom'));
+    });
+});
+</script>
+@endpush
