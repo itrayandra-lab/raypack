@@ -280,13 +280,13 @@
 
 /* Fix kolom tabel agar tidak berantakan */
 #feedback-table td {
-    font-size: 11px;
+    font-size: 18px;
     vertical-align: top;
     white-space: normal !important;
     word-break: break-word;
 }
 #feedback-table th {
-    font-size: 12px;
+    font-size: 18px;
     font-weight: 600;
     text-align: center;
     vertical-align: middle;
