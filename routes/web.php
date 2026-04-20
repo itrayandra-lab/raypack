@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
+use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 
 # Master Data Controllers
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
@@ -681,7 +682,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Warehouse Management — Gudang Bahan Baku
         Route::group([
-            'prefix' => 'warehouse/gudang-bb',
+            'prefix' => 'warehouse/raw-material',
             'as'     => 'warehouse.gudang-bb.',
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBBController::class,
         ], function () {
@@ -699,7 +700,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Warehouse Management — Gudang Bahan Pengemas
         Route::group([
-            'prefix' => 'warehouse/gudang-bk',
+            'prefix' => 'warehouse/packaging',
             'as'     => 'warehouse.gudang-bk.',
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBKController::class,
         ], function () {
@@ -717,7 +718,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Warehouse Management — Gudang Produk Jadi
         Route::group([
-            'prefix' => 'warehouse/gudang-pj',
+            'prefix' => 'warehouse/finish-good',
             'as'     => 'warehouse.gudang-pj.',
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangPJController::class,
         ], function () {
@@ -760,8 +761,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             ->name('warehouse.stock-movement.index');
 
         # Warehouse Management — Stok Awal
-        Route::get('warehouse/stok-awal/create', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'create'])
+        Route::get('warehouse/initial-stock/create', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'create'])
             ->name('warehouse.stok-awal.create');
-        Route::post('warehouse/stok-awal', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'store'])
+        Route::post('warehouse/initial-stock', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'store'])
             ->name('warehouse.stok-awal.store');
+
+        # PPIC Material Requirement Check
+        Route::prefix('ppic')->name('ppic.')->group(function () {
+            Route::prefix('material-check')->name('material-check.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'index'])->name('index');
+                Route::get('/history', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'history'])->name('history');
+                Route::get('/create', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'create'])->name('create');
+                Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'store'])->name('store');
+                Route::get('/{check}', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'show'])->name('show');
+                Route::post('/{check}/booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'booking'])->name('booking');
+                Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
+            });
+        });
     });

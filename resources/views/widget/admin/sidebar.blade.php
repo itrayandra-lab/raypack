@@ -525,7 +525,7 @@
                 @if(auth()->user()->can('gudang-bb.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Penerimaan', 'Gudang Bahan Baku - Stok']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran']) }}">
                         <i class="fa fa-inbox"></i> <span>Gudang Bahan Baku</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -535,13 +535,13 @@
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Penerimaan') }}" href="{{ route('warehouse.gudang-bb.create') }}">
-                                <i class="mdi mdi-circle-small"></i> Penerimaan / Stok Masuk
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Stok') }}" href="{{ route('warehouse.gudang-bb.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Stok') }}" href="{{ route('warehouse.gudang-bb.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Stok
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Pengeluaran') }}" href="{{ route('warehouse.gudang-bb.pengeluaran') }}">
+                                <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
                     </ul>
@@ -552,7 +552,7 @@
                 @if(auth()->user()->can('gudang-bk.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Penerimaan', 'Gudang Bahan Pengemas - Stok']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Pengeluaran']) }}">
                         <i class="fa fa-cube"></i> <span>Gudang Bahan Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -562,13 +562,13 @@
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Penerimaan') }}" href="{{ route('warehouse.gudang-bk.create') }}">
-                                <i class="mdi mdi-circle-small"></i> Penerimaan / Stok Masuk
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Stok') }}" href="{{ route('warehouse.gudang-bk.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Stok') }}" href="{{ route('warehouse.gudang-bk.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Stok
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Pengeluaran') }}" href="{{ route('warehouse.gudang-bk.pengeluaran') }}">
+                                <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
                     </ul>
@@ -579,18 +579,18 @@
                 @if(auth()->user()->can('gudang-pj.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Produk Jadi - Penerimaan', 'Gudang Produk Jadi - Stok']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Produk Jadi - Stok', 'Gudang Produk Jadi - Pengeluaran']) }}">
                         <i class="fa fa-archive"></i> <span>Gudang Produk Jadi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.create') }}">
-                                <i class="mdi mdi-circle-small"></i> Penerimaan
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Stok
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Pengeluaran') }}" href="{{ route('warehouse.gudang-pj.pengeluaran') }}">
+                                <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
                     </ul>
@@ -613,6 +613,28 @@
                         <li>
                             <a class="{{ isActive($page, 'QC - Riwayat') }}" href="{{ route('warehouse.qc.riwayat') }}">
                                 <i class="mdi mdi-circle-small"></i> Riwayat QC
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                <!-- PPIC -->
+                @if(auth()->user()->can('ppic.material-check.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek']) }}">
+                        <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Cek Kebutuhan Bahan Baku') }}" href="{{ route('ppic.material-check.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Cek Kebutuhan Bahan Baku
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
+                                <i class="mdi mdi-circle-small"></i> Riwayat Cek
                             </a>
                         </li>
                     </ul>
