@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\SampleRequestController;
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\CustomAiController as ApiCustomAiController;
 use App\Http\Controllers\Api\FormulationController;
@@ -26,6 +27,9 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
     });
     
     Route::get('/category-products', [CategoryProductController::class, 'index']);
+
+    // Sample Request API Routes
+    Route::get('/sample-requests', [SampleRequestController::class, 'index']);
     
     // Formulation API Routes
     Route::get('/formulations', [FormulationController::class, 'index']);
