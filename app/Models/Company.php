@@ -14,6 +14,7 @@ class Company extends Model
         'nama',
         'code',
         'address',
+        'color',
         'npwp',
         'phone',
         'email',
@@ -22,7 +23,7 @@ class Company extends Model
 
     public function scopeForDataTable($query)
     {
-        return $query->select(['id', 'nama', 'code', 'address', 'npwp', 'phone', 'email', 'logo_path']);
+        return $query->select(['id', 'nama', 'code', 'address', 'color', 'npwp', 'phone', 'email', 'logo_path']);
     }
 
     public function getShortAddressAttribute()

@@ -295,8 +295,18 @@ class InvoiceController extends Controller
                 }
             }
 
-            $blue  = [0,  84, 166];
-            $lblue = [173, 214, 240];
+            // Ambil warna dari company, fallback ke biru default
+            $companyColor = ($company && $company->color) ? ltrim($company->color, '#') : '005496';
+            $hexR = hexdec(substr($companyColor, 0, 2));
+            $hexG = hexdec(substr($companyColor, 2, 2));
+            $hexB = hexdec(substr($companyColor, 4, 2));
+            $blue  = [$hexR, $hexG, $hexB];
+            // Light version: blend 70% white
+            $lblue = [
+                (int)($hexR + (255 - $hexR) * 0.7),
+                (int)($hexG + (255 - $hexG) * 0.7),
+                (int)($hexB + (255 - $hexB) * 0.7),
+            ];
             $white = [255, 255, 255];
             $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
 

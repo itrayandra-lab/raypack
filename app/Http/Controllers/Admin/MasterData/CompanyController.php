@@ -141,6 +141,7 @@ class CompanyController extends Controller
                     data-npwp="%s" 
                     data-phone="%s" 
                     data-email="%s" 
+                    data-color="%s"
                     data-logo="%s">
                     <i class="fa fa-edit"></i>
                 </button>',
@@ -151,6 +152,7 @@ class CompanyController extends Controller
                 $company->npwp,
                 $company->phone,
                 $company->email,
+                $company->color,
                 $company->logo_path
             );
         }
@@ -185,6 +187,7 @@ class CompanyController extends Controller
             'nama' => 'required|string|max:255',
             'code' => $codeRule,
             'address' => 'required|string',
+            'color' => 'nullable|string|max:7',
             'npwp' => 'nullable|string|max:20',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -194,7 +197,7 @@ class CompanyController extends Controller
 
     private function prepareCompanyData(Request $request, array $validated, ?Company $company = null)
     {
-        $data = $request->only(['nama', 'code', 'address', 'npwp', 'phone', 'email']);
+        $data = $request->only(['nama', 'code', 'address', 'color', 'npwp', 'phone', 'email']);
 
         if ($request->hasFile('logo')) {
             if ($company && $company->logo_path) {
