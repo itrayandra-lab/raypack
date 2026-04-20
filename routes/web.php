@@ -17,7 +17,6 @@ use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 
 # Master Data Controllers
 use App\Http\Controllers\Admin\Finance\PoSignoffController;
-use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
