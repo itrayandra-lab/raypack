@@ -22,18 +22,6 @@ class PpicMaterialCheckController extends Controller
     {
         $this->service = $service;
         $this->stockService = $stockService;
-
-        // Middleware: require auth
-        $this->middleware('auth');
-
-        // TODO: re-enable role check after testing
-        // $this->middleware(function ($request, $next) {
-        //     $user = Auth::user();
-        //     if (!$user->hasRole(['PPIC', 'Admin'])) {
-        //         abort(403, 'Unauthorized access');
-        //     }
-        //     return $next($request);
-        // });
     }
 
     /**
