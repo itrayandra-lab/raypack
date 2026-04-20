@@ -37,7 +37,7 @@ class FeedbackController extends Controller
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
                 ->leftJoin('m_employee', 'm_employee.id', '=', 't_sample_delivery.sender_id')
                 ->whereIn('t_sample_delivery.status_delivery', ['sent', 'received', 'revision', 'cancelled'])
-                ->orderBy('t_sample_delivery_item.created_at', 'desc');
+                ->orderBy('t_sample_delivery_item.updated_at', 'desc');
             
             $query = $this->applyCompanyFilter($query);
 
@@ -104,31 +104,64 @@ class FeedbackController extends Controller
                     if ($row->feedback_date) {
                         $html .= '<br><small class="text-muted">' . $row->feedback_date->format('d/m H:i') . '</small>';
                     }
+
+                    // Bangun badge catatan dulu (jika ada), lalu gabung dengan "oleh:"
+                    $notesBadge = '';
+                    if ($row->feedback_notes) {
+                        $notes = json_decode($row->feedback_notes, true);
+                        if (is_array($notes) && count($notes) > 0) {
+                            $userIds = collect($notes)->pluck('by')->filter()->unique()->values()->toArray();
+                            $userMap = [];
+                            if (!empty($userIds)) {
+                                $userMap = \App\Models\User::whereIn('id', $userIds)->pluck('name', 'id')->toArray();
+                            }
+                            foreach ($notes as &$entry) {
+                                if (empty($entry['name']) && !empty($entry['by'])) {
+                                    $entry['name'] = $userMap[$entry['by']] ?? ('User #' . $entry['by']);
+                                }
+                            }
+                            unset($entry);
+
+                            $total = count($notes);
+                            $b64   = base64_encode(json_encode($notes));
+
+                            $notesBadge = ' <a href="javascript:void(0)" '
+                                . 'class="badge badge-info btn-show-notes" '
+                                . 'style="cursor:pointer; white-space:nowrap; vertical-align:middle;" '
+                                . 'data-notes-b64="' . $b64 . '" '
+                                . 'title="Klik untuk lihat riwayat catatan" '
+                                . 'data-toggle="tooltip" data-placement="top">'
+                                . '<i class="fa fa-comments"></i> ' . $total . ' Catatan'
+                                . '</a>';
+                        }
+                    }
+
                     if ($row->feedbackBy) {
                         $html .= '<br><small class="text-muted">oleh: ' . $row->feedbackBy->name . '</small>';
                     }
-                    if ($row->feedback_notes) {
-                        $truncated = Str::limit($row->feedback_notes, 50, '...');
-                        $fullText = htmlspecialchars($row->feedback_notes);
-                        $html .= '<br><div class="feedback-notes-wrapper">';
-                        $html .= '<small class="text-muted feedback-notes-short" style="font-style: italic; display: block; word-wrap: break-word; white-space: normal;">"' . htmlspecialchars($truncated) . '"</small>';
-                        $html .= '<small class="text-muted feedback-notes-full" style="font-style: italic; display: none; word-wrap: break-word; white-space: normal;">"' . $fullText . '"</small>';
-                        if (strlen($row->feedback_notes) > 50) {
-                            $html .= '<a href="javascript:void(0)" class="toggle-notes" style="font-size: 11px;">Lihat Selengkapnya</a>';
-                        }
-                        $html .= '</div>';
+                    if ($notesBadge) {
+                        $html .= '<br>' . $notesBadge;
                     }
                     return $html;
                 })
                 ->addColumn('action', function($row) {
                     $html = '';
+                    $user = auth()->user();
                     
-                    // Semua status bisa di-edit
-                    if (auth()->user()->can('create sample feedback')) {
+                    // Status pending: semua yang punya 'create sample feedback' bisa edit
+                    // Status bukan pending: butuh permission tambahan 'edit sample feedback'
+                    $canEdit = $row->status_item === 'pending'
+                        ? $user->can('create sample feedback')
+                        : $user->can('edit sample feedback');
+
+                    if ($canEdit) {
+                        $notesJson = htmlspecialchars($row->feedback_notes ?? '[]', ENT_QUOTES);
                         $html .= '
                             <button type="button" class="btn btn-primary btn-xs btn-feedback" 
                                 data-item-id="' . $row->id . '" 
-                                data-formula="' . ($row->formula->formula_no ?? '-') . '">
+                                data-formula="' . ($row->formula->formula_no ?? '-') . '"
+                                data-status="' . $row->status_item . '"
+                                data-notes=\'' . $notesJson . '\'>
                                 <i class="fa fa-edit"></i> Edit Feedback
                             </button>
                         ';
@@ -281,25 +314,65 @@ class FeedbackController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        if (!auth()->user()->can('create sample feedback')) {
+        $item = SampleDeliveryItem::findOrFail($id);
+        $user = auth()->user();
+
+        // Cek akses edit dasar
+        $isPending = $item->status_item === 'pending';
+        $canEdit   = $isPending
+            ? $user->can('create sample feedback')
+            : $user->can('edit sample feedback');
+
+        if (!$canEdit) {
             return response()->json([
                 'success' => false,
-                'message' => 'Anda tidak memiliki izin untuk memberikan feedback'
+                'message' => 'Anda tidak memiliki izin untuk mengubah feedback ini'
             ], 403);
         }
-        
-        $item = SampleDeliveryItem::findOrFail($id);
-        
+
         $request->validate([
-            'status' => 'required|in:received,revision,cancelled',
+            'status'         => 'required|in:received,revision,cancelled',
             'feedback_notes' => 'nullable|string|max:1000'
         ]);
 
+        // Cek permission per status yang dipilih
+        $statusPermissions = [
+            'received'  => 'feedback received sample',
+            'revision'  => 'feedback revision sample',
+            'cancelled' => 'feedback cancelled sample',
+        ];
+
+        $requiredPermission = $statusPermissions[$request->status] ?? null;
+        if ($requiredPermission && !$user->can($requiredPermission)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki izin untuk mengubah status ke "' . $request->status . '"'
+            ], 403);
+        }
+
+        // Append note baru ke array JSON
+        $existing = [];
+        if ($item->feedback_notes) {
+            $decoded = json_decode($item->feedback_notes, true);
+            if (is_array($decoded)) {
+                $existing = $decoded;
+            }
+        }
+
+        if ($request->filled('feedback_notes')) {
+            $existing[] = [
+                'note' => $request->feedback_notes,
+                'by'   => auth()->id(),
+                'name' => auth()->user()->name,
+                'at'   => now()->toDateTimeString(),
+            ];
+        }
+
         $item->update([
-            'status_item' => $request->status,
-            'feedback_notes' => $request->feedback_notes,
-            'feedback_date' => now(),
-            'feedback_by' => auth()->id()
+            'status_item'    => $request->status,
+            'feedback_notes' => !empty($existing) ? json_encode($existing) : $item->feedback_notes,
+            'feedback_date'  => now(),
+            'feedback_by'    => auth()->id(),
         ]);
 
         return response()->json([
