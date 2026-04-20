@@ -16,6 +16,7 @@ class FormulationIncinameController extends Controller
             $query = Formula::query()
                 ->select('t_formula.*')
                 ->with(['customer'])
+                ->leftJoin('m_customer', 'm_customer.id', '=', 't_formula.customer_id')
                 ->whereHas('purchaseOrderItems.purchaseOrder', function($q) {
                     $q->whereHas('category', function($cat) {
                         $cat->where('code', 'LEGAL');
@@ -31,10 +32,22 @@ class FormulationIncinameController extends Controller
                 ->filter(function ($query) use ($request) {
                     if ($request->has('search') && $request->search['value'] != '') {
                         $searchValue = $request->search['value'];
-                        
+
                         $query->where(function($q) use ($searchValue) {
-                            $q->where('formula_no', 'like', "%{$searchValue}%")
-                              ->orWhere('product_name', 'like', "%{$searchValue}%");
+                            $q->where('t_formula.formula_no', 'like', "%{$searchValue}%")
+                              ->orWhere('t_formula.product_name', 'like', "%{$searchValue}%")
+                              ->orWhere('m_customer.nama_customer', 'like', "%{$searchValue}%")
+                              ->orWhereExists(function($sub) use ($searchValue) {
+                                  $sub->select(\DB::raw(1))
+                                      ->from('t_bpom_product')
+                                      ->join('t_bpom', 't_bpom.id', '=', 't_bpom_product.bpom_id')
+                                      ->join('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+                                      ->whereColumn('t_bpom_product.formula_id', 't_formula.id')
+                                      ->where(function($b) use ($searchValue) {
+                                          $b->where('m_brand.brand_name', 'like', "%{$searchValue}%")
+                                            ->orWhere('t_bpom_product.product_name', 'like', "%{$searchValue}%");
+                                      });
+                              });
                         });
                     }
                 })
@@ -120,6 +133,15 @@ class FormulationIncinameController extends Controller
                               </a>';
                     
                     return $html;
+                })
+                ->filterColumn('formula_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('t_formula.formula_no', 'like', "%{$keyword}%")
+                          ->orWhere('t_formula.product_name', 'like', "%{$keyword}%")
+                          ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
+                          ->orWhere('m_brand.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('t_bpom_product.product_name', 'like', "%{$keyword}%");
+                    });
                 })
                 ->rawColumns(['formula_info', 'status_info', 'action'])
                 ->make(true);

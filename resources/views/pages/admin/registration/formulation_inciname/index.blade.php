@@ -21,8 +21,7 @@
                         <thead>
                             <tr>
                                 <th width="5%">No</th>
-                                <th width="50%">Formula & Produk</th>
-                                <th width="20%">Status</th>
+                                <th width="75%">Formula & Produk</th>
                                 <th width="25%">Aksi</th>
                             </tr>
                         </thead>
@@ -55,10 +54,9 @@ $(document).ready(function() {
             url: "{{ route('registration.formulation-inciname.index') }}"
         },
         columns: [
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'DT_RowIndex',  name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'formula_info', name: 'formula_no', searchable: true },
-            { data: 'status_info', name: 'status_notif', searchable: false },
-            { data: 'action', name: 'action', orderable: false, searchable: false }
+            { data: 'action',       name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
         pageLength: 10,

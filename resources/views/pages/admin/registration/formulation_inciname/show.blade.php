@@ -202,6 +202,11 @@
                                     <option value="rnd" {{ $type === 'rnd' ? 'selected' : '' }}>Research &amp; Development</option>
                                     <option value="registrasi" {{ $type === 'regist' ? 'selected' : '' }}>Registrasi</option>
                                 </select>
+                                <a id="btn-print-report"
+                                   href="{{ route('registration.formulation-inciname.print', $formula->id) }}?type={{ $type }}"
+                                   class="btn btn-success btn-sm" target="_blank">
+                                    <i class="fa fa-print"></i> Print Report
+                                </a>
                             </div>
                         </div>
                         <div class="table-responsive">
@@ -319,11 +324,6 @@
                 </div>
 
                 <div class="form-group" style="margin-top: 20px;">
-                    <a id="btn-print-report"
-                       href="{{ route('registration.formulation-inciname.print', $formula->id) }}?type={{ $type }}"
-                       class="btn btn-success" target="_blank">
-                        <i class="fa fa-print"></i> Print Report
-                    </a>
                     <a href="{{ route('registration.formulation-inciname.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali ke List
                     </a>

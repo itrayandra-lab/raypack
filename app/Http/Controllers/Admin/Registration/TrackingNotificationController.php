@@ -295,7 +295,7 @@ class TrackingNotificationController extends Controller
                     'product_color' => $bpomProduct->product_color ?? '-',
                     'nettos' => $nettos ?: '-',
                     'packaging_primer' => $packagingPrimer,
-                    'packaging_sekunder' => 'shrink, dus - tanpa dus',
+                    'packaging_sekunder' => '-',
                     'no_notif' => '-',
                 ];
             }
