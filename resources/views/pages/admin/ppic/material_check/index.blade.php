@@ -22,46 +22,30 @@
                     </div>
                 @endif
 
-                {{-- Filter Form --}}
+                {{-- Search Form --}}
                 <form method="GET" action="{{ route('ppic.material-check.index') }}" style="margin-bottom: 16px;">
                     <div class="row">
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <input type="text" name="po_number" class="form-control"
-                                    placeholder="Nomor PO" value="{{ request('po_number') }}">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <input type="text" name="search" class="form-control"
+                                    placeholder="Cari nomor PO, nama customer, atau nama produk..."
+                                    value="{{ request('search') }}">
+                                <span class="input-group-btn">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fa fa-search"></i> Cari
+                                    </button>
+                                </span>
                             </div>
                         </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <input type="text" name="customer_name" class="form-control"
-                                    placeholder="Nama Customer" value="{{ request('customer_name') }}">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <input type="text" name="product_name" class="form-control"
-                                    placeholder="Nama Produk" value="{{ request('product_name') }}">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <input type="date" name="date_from" class="form-control"
-                                    placeholder="Tanggal Dari" value="{{ request('date_from') }}">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <input type="date" name="date_to" class="form-control"
-                                    placeholder="Tanggal Sampai" value="{{ request('date_to') }}">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa fa-search"></i> Filter
-                            </button>
-                            <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default">
-                                <i class="fa fa-times"></i> Reset
-                            </a>
+                        <div class="col-md-4">
+                            @if(request('search'))
+                                <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default">
+                                    <i class="fa fa-times"></i> Reset
+                                </a>
+                            @endif
+                            <small class="text-muted" style="line-height: 34px; margin-left: 8px;">
+                                Menampilkan PO <strong>Finish Good</strong> status <strong>Proses</strong>
+                            </small>
                         </div>
                     </div>
                 </form>

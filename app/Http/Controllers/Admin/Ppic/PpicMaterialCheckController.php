@@ -52,27 +52,21 @@ class PpicMaterialCheckController extends Controller
                 ->with('error', 'PO tidak ditemukan.');
         }
 
-        // Load PO with items and formula
-        $po = \App\Models\PurchaseOrder::with(['items.product', 'items.formula', 'customer'])
-            ->findOrFail($poId);
+        // Load PO with items, formula, customer
+        $po = \App\Models\PurchaseOrder::with([
+            'items.product',
+            'items.formula.details.ingredientMaster',
+            'items.uom',
+            'customer',
+        ])->findOrFail($poId);
 
-        // Validate: PO item must have formula_id and formula status = 'release'
-        foreach ($po->items as $item) {
-            if (!$item->formula_id) {
-                return redirect()->route('ppic.material-check.index')
-                    ->with('error', 'Produk ini belum memiliki formulasi. Hubungi tim R&D untuk melengkapi data formulasi.');
-            }
-
-            $formula = $item->formula;
-            if (!$formula || $formula->status !== 'release') {
-                return redirect()->route('ppic.material-check.index')
-                    ->with('error', 'Formulasi produk ini belum berstatus Release. Pengecekan kebutuhan bahan baku tidak dapat dilakukan.');
-            }
-        }
+        // Ambil item pertama (satu PO satu item untuk PPIC)
+        $poItem  = $po->items->first();
+        $formula = $poItem ? $poItem->formula : null;
 
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.create', compact('po', 'page'));
+        return view('pages.admin.ppic.material_check.create', compact('po', 'poItem', 'formula', 'page'));
     }
 
     /**

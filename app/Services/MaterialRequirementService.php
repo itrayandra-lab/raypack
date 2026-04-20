@@ -33,39 +33,29 @@ class MaterialRequirementService
     {
         $query = \App\Models\PurchaseOrder::query()
             ->whereHas('category', function ($q) {
-                $q->where('name', 'Finish Good');
+                $q->where('code', 'LIKE', '%FG%')
+                  ->orWhere('name', 'LIKE', '%Finish Good%');
             })
-            ->with(['customer', 'items.product', 'category']);
+            ->whereHas('statusOrder', function ($q) {
+                $q->where('code', 'PROCESS_PO');
+            })
+            ->with(['customer', 'items.product', 'items.uom', 'category', 'statusOrder']);
 
-        // Filter: nomor PO
-        if ($request->filled('po_number')) {
-            $query->where('po_number', 'like', '%' . $request->input('po_number') . '%');
-        }
-
-        // Filter: nama customer (via join)
-        if ($request->filled('customer_name')) {
-            $query->whereHas('customer', function ($q) use ($request) {
-                $q->where('nama_customer', 'like', '%' . $request->input('customer_name') . '%');
+        // Search: nomor PO, nama customer, atau nama produk dalam satu input
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('po_number', 'like', '%' . $search . '%')
+                  ->orWhereHas('customer', function ($q2) use ($search) {
+                      $q2->where('nama_customer', 'like', '%' . $search . '%');
+                  })
+                  ->orWhereHas('items.product', function ($q2) use ($search) {
+                      $q2->where('name', 'like', '%' . $search . '%');
+                  });
             });
         }
 
-        // Filter: nama produk (via items → product)
-        if ($request->filled('product_name')) {
-            $query->whereHas('items.product', function ($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->input('product_name') . '%');
-            });
-        }
-
-        // Filter: rentang tanggal PO
-        if ($request->filled('date_from')) {
-            $query->whereDate('po_date', '>=', $request->input('date_from'));
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('po_date', '<=', $request->input('date_to'));
-        }
-
-        return $query->orderByDesc('po_date')->paginate(15)->withQueryString();
+        return $query->orderByDesc('po_date')->paginate(20)->withQueryString();
     }
 
     /**
