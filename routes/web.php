@@ -691,6 +691,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/',                'store')->name('store');
             Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
             Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
             Route::get('/{stock}',          'show')->name('show');
             Route::get('/{stock}/edit',     'edit')->name('edit');
             Route::put('/{stock}',          'update')->name('update');

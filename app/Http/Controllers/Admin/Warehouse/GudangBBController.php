@@ -97,17 +97,40 @@ class GudangBBController extends Controller
     }
 
     /**
+     * API: Get suppliers by ingredient master ID (for dynamic dropdown).
+     */
+    public function getSuppliersByIngredient(Request $request)
+    {
+        $ingredientMasterId = $request->ingredient_master_id;
+
+        $technicals = IngredientsTechnical::with('supplier')
+            ->where('ingredient_master_id', $ingredientMasterId)
+            ->whereNotNull('supplier_id')
+            ->get();
+
+        $suppliers = $technicals->map(function ($tech) {
+            return [
+                'id'             => $tech->supplier->id,
+                'supplier_name'  => $tech->supplier->full_name,
+                'technical_id'   => $tech->id,
+                'ingredient_name'=> $tech->ingredient_name,
+            ];
+        })->unique('id')->values();
+
+        return response()->json($suppliers);
+    }
+
+    /**
      * Form penerimaan baru.
      */
     public function create()
     {
-        $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $items      = IngredientsTechnical::orderBy('ingredient_name')->get();
+        $ingredientMasters = \App\Models\IngredientMaster::orderBy('name')->get();
         $uoms       = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $page = 'Gudang Bahan Baku - Penerimaan';
 
-        return view('pages.admin.warehouse.gudang_bb.create', compact('suppliers', 'items', 'uoms', 'warehouses', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.create', compact('ingredientMasters', 'uoms', 'warehouses', 'page'));
     }
 
     /**

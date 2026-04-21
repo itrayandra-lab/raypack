@@ -24,30 +24,26 @@
                     {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
                     <div class="row">
                         <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
-                                <label>Item / Bahan Baku <span class="text-danger">*</span></label>
-                                <select name="item_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Item --</option>
-                                    @foreach($items as $item)
-                                        <option value="{{ $item->id }}" {{ old('item_id') == $item->id ? 'selected' : '' }}>
-                                            {{ $item->ingredient_name }}
+                            <div class="form-group {{ $errors->has('ingredient_master_id') ? 'has-error' : '' }}">
+                                <label>Bahan Baku <span class="text-danger">*</span></label>
+                                <select name="ingredient_master_id" id="ingredient_master_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Bahan Baku --</option>
+                                    @foreach($ingredientMasters as $im)
+                                        <option value="{{ $im->id }}" {{ old('ingredient_master_id') == $im->id ? 'selected' : '' }}>
+                                            {{ $im->name }}
                                         </option>
                                     @endforeach
                                 </select>
-                                @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                                @error('ingredient_master_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('supplier_id') ? 'has-error' : '' }}">
                                 <label>Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Supplier --</option>
-                                    @foreach($suppliers as $sup)
-                                        <option value="{{ $sup->id }}" {{ old('supplier_id') == $sup->id ? 'selected' : '' }}>
-                                            {{ $sup->supplier_name ?? $sup->full_name }}
-                                        </option>
-                                    @endforeach
+                                <select name="supplier_id" id="supplier_id" class="form-control select2" required disabled>
+                                    <option value="">-- Pilih Bahan Baku Dulu --</option>
                                 </select>
+                                <input type="hidden" name="item_id" id="item_id" value="{{ old('item_id') }}">
                                 @error('supplier_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
@@ -201,6 +197,50 @@
 <script>
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Saat bahan baku dipilih, load supplier yang terkait
+    $('#ingredient_master_id').on('change', function () {
+        var masterId = $(this).val();
+        var $supplierSelect = $('#supplier_id');
+        var $itemIdInput    = $('#item_id');
+
+        $supplierSelect.empty().append('<option value="">-- Memuat Supplier... --</option>').prop('disabled', true);
+        $itemIdInput.val('');
+
+        if (!masterId) {
+            $supplierSelect.empty().append('<option value="">-- Pilih Bahan Baku Dulu --</option>');
+            return;
+        }
+
+        $.get('{{ route("warehouse.gudang-bb.suppliers-by-ingredient") }}', { ingredient_master_id: masterId })
+            .done(function (data) {
+                $supplierSelect.empty().append('<option value="">-- Pilih Supplier --</option>');
+                if (data.length === 0) {
+                    $supplierSelect.append('<option value="" disabled>Tidak ada supplier terdaftar</option>');
+                } else {
+                    $.each(data, function (i, sup) {
+                        $supplierSelect.append(
+                            $('<option>')
+                                .val(sup.id)
+                                .text(sup.supplier_name)
+                                .data('technical-id', sup.technical_id)
+                                .data('ingredient-name', sup.ingredient_name)
+                        );
+                    });
+                }
+                $supplierSelect.prop('disabled', false).trigger('change.select2');
+            })
+            .fail(function () {
+                $supplierSelect.empty().append('<option value="">-- Gagal memuat supplier --</option>');
+            });
+    });
+
+    // Saat supplier dipilih, set item_id (technical ingredient ID)
+    $('#supplier_id').on('change', function () {
+        var selectedOption = $(this).find('option:selected');
+        var technicalId = selectedOption.data('technical-id');
+        $('#item_id').val(technicalId || '');
+    });
 });
 </script>
 @endpush
