@@ -52,6 +52,25 @@
 
 @endcannot
 
+{{-- Modal Catatan RnD --}}
+<div class="modal fade" id="modal-rnd-note" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-sticky-note text-info"></i> Catatan RnD</h4>
+            </div>
+            <div class="modal-body">
+                <textarea id="rnd-note-input" class="form-control" rows="6" placeholder="Tulis catatan RnD di sini..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" id="btn-save-rnd-note" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -121,6 +140,52 @@ $(document).ready(function() {
                 });
             }
         });
+    });
+
+    // Catatan RnD
+    let currentRndApprovalId = null;
+    $(document).on('click', '.btn-rnd-note', function(e) {
+        e.preventDefault();
+        currentRndApprovalId = $(this).data('id');
+        const note = $(this).data('note') || '';
+        $('#rnd-note-input').val(note);
+        $('#modal-rnd-note').modal('show');
+    });
+
+    $('#btn-save-rnd-note').on('click', function() {
+        if (!currentRndApprovalId) return;
+        const note = $('#rnd-note-input').val();
+        const btn = $(this);
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: "{{ url('portal/product-approvals') }}/" + currentRndApprovalId + '/rnd-note',
+            type: 'POST',
+            data: { _token: "{{ csrf_token() }}", rnd_note: note },
+            success: function(res) {
+                $('#modal-rnd-note').modal('hide');
+                table.ajax.reload(null, false);
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1500, showConfirmButton: false });
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan', 'error');
+            },
+            complete: function() {
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            }
+        });
+    });
+
+    // Read more / less
+    $(document).on('click', '.read-more-link', function() {
+        const wrap = $(this).closest('.rnd-note-text');
+        wrap.find('.note-short').hide();
+        wrap.find('.note-full').show();
+    });
+    $(document).on('click', '.read-less-link', function() {
+        const wrap = $(this).closest('.rnd-note-text');
+        wrap.find('.note-full').hide();
+        wrap.find('.note-short').show();
     });
     @endcan
 });
