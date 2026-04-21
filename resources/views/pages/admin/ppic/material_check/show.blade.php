@@ -21,9 +21,17 @@
         <div class="panel panel-primary">
             <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                 <h3 class="panel-title">{{ $page }}</h3>
-                <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default btn-xs">
-                    <i class="fa fa-arrow-left"></i> Kembali
-                </a>
+                <div>
+                    <form action="{{ route('ppic.material-check.refresh-stock', $check->id) }}" method="POST" style="display:inline;">
+                        @csrf
+                        <button type="submit" class="btn btn-warning btn-xs" onclick="return confirm('Refresh data stok terkini?')">
+                            <i class="fa fa-refresh"></i> Refresh Stok
+                        </button>
+                    </form>
+                    <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default btn-xs" style="margin-left:4px;">
+                        <i class="fa fa-arrow-left"></i> Kembali
+                    </a>
+                </div>
             </div>
             <div class="panel-body">
                 @php

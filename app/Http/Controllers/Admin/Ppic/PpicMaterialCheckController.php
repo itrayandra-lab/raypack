@@ -118,6 +118,46 @@ class PpicMaterialCheckController extends Controller
     }
 
     /**
+     * Re-check stock availability for an existing check session.
+     */
+    public function refreshStock(PpicMaterialCheck $check)
+    {
+        try {
+            $details = $check->details()->with('ingredientMaster')->get();
+            $today   = \Carbon\Carbon::today()->toDateString();
+
+            foreach ($details as $detail) {
+                $qtyTersedia = Stock::where('status_qc', 'Release')
+                    ->where(function ($q) use ($today) {
+                        $q->whereNull('expiry_date')
+                          ->orWhere('expiry_date', '>=', $today);
+                    })
+                    ->whereHas('item', function ($q) use ($detail) {
+                        $q->where('ingredient_master_id', $detail->ingredient_master_id);
+                    })
+                    ->sum('qty_available');
+
+                $qtyTersedia        = (float) $qtyTersedia;
+                $qtyKebutuhan       = (float) $detail->qty_kebutuhan;
+                $statusKetersediaan = $qtyTersedia >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+                $selisihKekurangan  = max(0.0, $qtyKebutuhan - $qtyTersedia);
+
+                $detail->update([
+                    'qty_tersedia'        => $qtyTersedia,
+                    'status_ketersediaan' => $statusKetersediaan,
+                    'selisih_kekurangan'  => $selisihKekurangan,
+                ]);
+            }
+
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('success', 'Data stok berhasil diperbarui.');
+        } catch (\Exception $e) {
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('error', 'Gagal refresh stok: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * 5.4: Display material check result with available batches for booking.
      *
      * Requirements: 6.5, 6.6, 6.7, 7.1, 7.2, 7.3, 9.5
