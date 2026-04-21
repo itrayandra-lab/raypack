@@ -26,30 +26,41 @@
                 </a>
             </div>
             <div class="panel-body">
+                @php
+                    $brandN  = $check->poItem->product && $check->poItem->product->brand ? $check->poItem->product->brand->brand_name : null;
+                    $prodN   = $check->poItem->product ? $check->poItem->product->name : '-';
+                    $prodDisplay = $brandN ? $brandN . ' ' . $prodN : $prodN;
+
+                    function fmtNum($val) {
+                        $val = (float) $val;
+                        if ($val == floor($val)) return number_format($val, 0, ',', '.');
+                        return rtrim(number_format($val, 3, ',', '.'), '0');
+                    }
+                @endphp
                 <table class="table table-bordered">
                     <tr>
                         <th width="20%">Nomor PO</th>
                         <td>{{ $check->purchaseOrder->po_number }}</td>
                         <th width="20%">Nama Produk</th>
-                        <td>{{ $check->poItem->product ? $check->poItem->product->product_name : '-' }}</td>
+                        <td>{{ $prodDisplay }}</td>
                     </tr>
                     <tr>
                         <th>Qty Produksi</th>
-                        <td>{{ number_format($check->qty_produksi, 3) }} unit</td>
+                        <td>{{ fmtNum($check->qty_produksi) }} unit</td>
                         <th>Overhead</th>
                         <td>
                             @if($check->overhead_type === 'None' || $check->overhead_value == 0)
                                 <span class="text-muted">Tidak ada overhead</span>
                             @elseif($check->overhead_type === 'Persentase')
-                                {{ number_format($check->overhead_value, 3) }}%
+                                {{ fmtNum($check->overhead_value) }}%
                             @else
-                                {{ number_format($check->overhead_value, 3) }} {{ $check->uom ? $check->uom->symbol : '' }}
+                                {{ fmtNum($check->overhead_value) }} {{ $check->uom ? $check->uom->symbol : '' }}
                             @endif
                         </td>
                     </tr>
                     <tr>
                         <th>Total Produksi</th>
-                        <td><strong class="text-primary">{{ number_format($check->total_produksi, 3) }}</strong> {{ $check->uom ? $check->uom->symbol : '' }}</td>
+                        <td><strong class="text-primary">{{ fmtNum($check->total_produksi) }}</strong> {{ $check->uom ? $check->uom->symbol : '' }}</td>
                         <th>Tanggal Cek</th>
                         <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
                     </tr>
@@ -111,24 +122,36 @@
                     <table class="table table-bordered table-striped">
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>Nama Bahan Baku</th>
+                                <th style="width:40px;">#</th>
+                                <th>Supplier Bahan Baku</th>
                                 <th>Persentase</th>
-                                <th>Kebutuhan Qty</th>
+                                <th>Kebutuhan</th>
                                 <th>Stok Tersedia</th>
                                 <th>Status</th>
-                                <th>Selisih Kekurangan</th>
+                                <th>Kekurangan</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($check->details as $i => $detail)
+                            @php
+                                $im       = $detail->ingredientMaster;
+                                $namaIM   = $im ? $im->name : '-';
+                                $techFirst = $im ? $im->technicalIngredients->first() : null;
+                                $supplier = $techFirst ? $techFirst->supplier : null;
+                                $supplierName = $supplier ? $supplier->full_name : '-';
+                            @endphp
                             <tr>
                                 <td>{{ $i + 1 }}</td>
-                                <td>{{ $detail->ingredientMaster ? $detail->ingredientMaster->ingredient_name : '-' }}</td>
-                                <td>{{ number_format($detail->percentage, 3) }}%</td>
-                                <td>{{ number_format($detail->qty_kebutuhan, 3) }}</td>
-                                <td>{{ number_format($detail->qty_tersedia, 3) }}</td>
+                                <td>
+                                    <strong>{{ $namaIM }}</strong>
+                                    @if($supplierName !== '-')
+                                        <br><small class="text-muted">{{ $supplierName }}</small>
+                                    @endif
+                                </td>
+                                <td>{{ fmtNum($detail->percentage) }}%</td>
+                                <td>{{ fmtNum($detail->qty_kebutuhan) }}</td>
+                                <td>{{ fmtNum($detail->qty_tersedia) }}</td>
                                 <td>
                                     @if($detail->status_ketersediaan === 'CUKUP')
                                         <span class="label label-success">CUKUP</span>
@@ -138,7 +161,7 @@
                                 </td>
                                 <td>
                                     @if($detail->status_ketersediaan === 'KURANG')
-                                        <span class="text-danger">{{ number_format($detail->selisih_kekurangan, 3) }}</span>
+                                        <span class="text-danger">{{ fmtNum($detail->selisih_kekurangan) }}</span>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
@@ -153,11 +176,11 @@
                                                 @csrf
                                                 <input type="hidden" name="detail_id" value="{{ $detail->id }}">
                                                 <button type="submit" class="btn btn-danger btn-xs" style="margin-left:4px;">
-                                                    <i class="fa fa-times"></i> Batalkan Booking
+                                                    <i class="fa fa-times"></i> Batalkan
                                                 </button>
                                             </form>
                                         @else
-                                            <button type="button" class="btn btn-success btn-xs btn-booking"
+                                            <button type="button" class="btn btn-success btn-xs"
                                                 data-toggle="modal"
                                                 data-target="#modal-booking-{{ $detail->id }}">
                                                 <i class="fa fa-bookmark"></i> Booking

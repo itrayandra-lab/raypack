@@ -126,11 +126,13 @@ class PpicMaterialCheckController extends Controller
     {
         // Load relations
         $check->load([
-            'details.ingredientMaster',
+            'details.ingredientMaster.technicalIngredients.supplier',
             'details.stockReserve.stock',
             'purchaseOrder.customer',
-            'poItem',
+            'poItem.product.brand',
+            'poItem.uom',
             'formula',
+            'uom',
         ]);
 
         // For each detail with status_ketersediaan = 'CUKUP' and no booking,
