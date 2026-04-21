@@ -17,6 +17,6 @@
       Psy\Exception\ParseErrorException::fromParseError(Object(PhpParser\Error))
 
   2   vendor\psy\psysh\src\CodeCleaner.php:269
-      Psy\CodeCleaner::parse("<?php print_r(\Spatie\Permission\Models\Role::pluck('name')-;
+      Psy\CodeCleaner::parse("<?php print_r(\App\Models\Stock::select('id','batch_number','status_qc','qty_available','item_id')-;
 ")
 
