@@ -82,11 +82,10 @@
                                 <th>#</th>
                                 <th>Tanggal Cek</th>
                                 <th>Nomor PO</th>
-                                <th>Nama Produk</th>
+                                <th>Produk</th>
                                 <th>Qty Produksi</th>
                                 <th>Total Produksi</th>
-                                <th>Bahan CUKUP</th>
-                                <th>Bahan KURANG</th>
+                                <th>Bahan</th>
                                 <th>Status Booking</th>
                                 <th>Aksi</th>
                             </tr>
@@ -102,19 +101,29 @@
                                     'Selesai'           => 'success',
                                     default             => 'default',
                                 };
+                                $brandN  = $check->poItem && $check->poItem->product && $check->poItem->product->brand
+                                    ? $check->poItem->product->brand->brand_name : null;
+                                $prodN   = $check->poItem && $check->poItem->product
+                                    ? $check->poItem->product->name : '-';
+                                $prodDisplay = $brandN ? $brandN . ' ' . $prodN : $prodN;
+
+                                // Format angka: hilangkan trailing zeros
+                                $fmtQty   = ($v = (float)$check->qty_produksi) == floor($v)
+                                    ? number_format($v, 0, ',', '.') : rtrim(number_format($v, 3, ',', '.'), '0');
+                                $fmtTotal = ($v = (float)$check->total_produksi) == floor($v)
+                                    ? number_format($v, 0, ',', '.') : rtrim(number_format($v, 3, ',', '.'), '0');
                             @endphp
                             <tr>
                                 <td>{{ $checks->firstItem() + $i }}</td>
                                 <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
                                 <td>{{ $check->purchaseOrder ? $check->purchaseOrder->po_number : '-' }}</td>
-                                <td>{{ $check->poItem && $check->poItem->product ? $check->poItem->product->product_name : '-' }}</td>
-                                <td>{{ number_format($check->qty_produksi, 3) }}</td>
-                                <td>{{ number_format($check->total_produksi, 3) }}</td>
+                                <td>{{ $prodDisplay }}</td>
+                                <td>{{ $fmtQty }}</td>
+                                <td>{{ $fmtTotal }}</td>
                                 <td>
-                                    <span class="badge" style="background-color:#5cb85c;">{{ $cukup }}</span>
-                                </td>
-                                <td>
-                                    <span class="badge" style="background-color:#d9534f;">{{ $kurang }}</span>
+                                    <span class="badge" style="background-color:#5cb85c;" title="CUKUP">{{ $cukup }}</span>
+                                    /
+                                    <span class="badge" style="background-color:#d9534f;" title="KURANG">{{ $kurang }}</span>
                                 </td>
                                 <td>
                                     <span class="label label-{{ $badgeClass }}">{{ $bookingStatus }}</span>
@@ -128,7 +137,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="10" class="text-center text-muted">
+                                <td colspan="9" class="text-center text-muted">
                                     Tidak ada riwayat sesi cek.
                                 </td>
                             </tr>

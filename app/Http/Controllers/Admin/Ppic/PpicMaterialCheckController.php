@@ -167,8 +167,9 @@ class PpicMaterialCheckController extends Controller
     {
         $query = PpicMaterialCheck::with([
             'purchaseOrder.customer',
-            'poItem',
+            'poItem.product.brand',
             'creator',
+            'details',
         ]);
 
         // If PPIC (not Admin), filter by created_by = auth()->id()
