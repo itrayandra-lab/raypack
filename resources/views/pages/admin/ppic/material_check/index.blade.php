@@ -77,7 +77,7 @@
                                     <td>{{ number_format($item->qty, 0, ',', '.') }}</td>
                                     <td>
                                         @php
-                                            $brandName   = $item->product && $item->product->brand ? $item->product->brand->name : null;
+                                            $brandName   = $item->product && $item->product->brand ? $item->product->brand->brand_name : null;
                                             $productName = $item->product ? $item->product->name : '-';
                                             $display     = $brandName ? $brandName . ' - ' . $productName : $productName;
                                         @endphp
