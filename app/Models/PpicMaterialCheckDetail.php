@@ -11,6 +11,8 @@ class PpicMaterialCheckDetail extends Model
     protected $fillable = [
         'check_id',
         'ingredient_master_id',
+        'original_ingredient_master_id',
+        'supplier_id',
         'formula_detail_id',
         'percentage',
         'qty_kebutuhan',
@@ -19,6 +21,10 @@ class PpicMaterialCheckDetail extends Model
         'selisih_kekurangan',
         'stock_reserve_id',
         'pr_item_id',
+        'rnd_approval_status',
+        'rnd_approval_note',
+        'rnd_approved_by',
+        'rnd_approved_at',
     ];
 
     protected $casts = [
@@ -26,6 +32,7 @@ class PpicMaterialCheckDetail extends Model
         'qty_kebutuhan'      => 'decimal:3',
         'qty_tersedia'       => 'decimal:3',
         'selisih_kekurangan' => 'decimal:3',
+        'rnd_approved_at'    => 'datetime',
     ];
 
     // ─── Relationships ────────────────────────────────────────────────────────
@@ -38,6 +45,21 @@ class PpicMaterialCheckDetail extends Model
     public function ingredientMaster()
     {
         return $this->belongsTo(IngredientMaster::class, 'ingredient_master_id');
+    }
+
+    public function originalIngredientMaster()
+    {
+        return $this->belongsTo(IngredientMaster::class, 'original_ingredient_master_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function rndApprovedBy()
+    {
+        return $this->belongsTo(User::class, 'rnd_approved_by');
     }
 
     public function formulaDetail()

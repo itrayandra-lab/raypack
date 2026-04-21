@@ -776,6 +776,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/{check}', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'show'])->name('show');
                 Route::post('/{check}/refresh-stock', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock');
                 Route::post('/{check}/create-purchase-request', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request');
+                Route::post('/{check}/update-ingredient', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient');
+                Route::post('/{check}/rnd-approval', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
+                Route::get('/{check}/get-suppliers', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
                 Route::post('/{check}/booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'booking'])->name('booking');
                 Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
             });

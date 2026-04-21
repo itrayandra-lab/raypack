@@ -118,6 +118,123 @@ class PpicMaterialCheckController extends Controller
     }
 
     /**
+     * Update ingredient/supplier for a detail (PPIC can change supplier or ingredient).
+     * If ingredient changes, requires R&D approval.
+     */
+    public function updateIngredient(Request $request, PpicMaterialCheck $check)
+    {
+        $request->validate([
+            'detail_id'           => 'required|exists:t_ppic_material_check_detail,id',
+            'ingredient_master_id'=> 'required|exists:m_ingredient_master,id',
+            'supplier_id'         => 'nullable|exists:m_supplier,id',
+        ]);
+
+        $detail = \App\Models\PpicMaterialCheckDetail::findOrFail($request->detail_id);
+        $isIngredientChanged = $detail->ingredient_master_id != $request->ingredient_master_id;
+
+        if ($isIngredientChanged) {
+            // Simpan original jika belum ada
+            $originalId = $detail->original_ingredient_master_id ?? $detail->ingredient_master_id;
+            $detail->update([
+                'original_ingredient_master_id' => $originalId,
+                'ingredient_master_id'          => $request->ingredient_master_id,
+                'supplier_id'                   => $request->supplier_id,
+                'rnd_approval_status'           => 'pending',
+                'rnd_approval_note'             => null,
+                'rnd_approved_by'               => null,
+                'rnd_approved_at'               => null,
+            ]);
+        } else {
+            // Hanya ganti supplier — tidak perlu konfirmasi R&D
+            $detail->update(['supplier_id' => $request->supplier_id]);
+        }
+
+        // Re-check stock dengan ingredient baru
+        $today = \Carbon\Carbon::today()->toDateString();
+        $qtyTersedia = Stock::where('status_qc', 'Release')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('item', function ($q) use ($request) {
+                $q->where('ingredient_master_id', $request->ingredient_master_id);
+            })
+            ->sum('qty_available');
+
+        $qtyTersedia        = (float) $qtyTersedia;
+        $qtyKebutuhan       = (float) $detail->qty_kebutuhan;
+        $statusKetersediaan = $qtyTersedia >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+        $selisihKekurangan  = max(0.0, $qtyKebutuhan - $qtyTersedia);
+
+        $detail->update([
+            'qty_tersedia'        => $qtyTersedia,
+            'status_ketersediaan' => $statusKetersediaan,
+            'selisih_kekurangan'  => $selisihKekurangan,
+        ]);
+
+        $msg = $isIngredientChanged
+            ? 'Bahan baku diubah. Menunggu konfirmasi R&D.'
+            : 'Supplier berhasil diubah.';
+
+        return redirect()->route('ppic.material-check.show', $check->id)->with('success', $msg);
+    }
+
+    /**
+     * R&D approves or rejects ingredient change.
+     */
+    public function rndApproval(Request $request, PpicMaterialCheck $check)
+    {
+        $request->validate([
+            'detail_id' => 'required|exists:t_ppic_material_check_detail,id',
+            'action'    => 'required|in:approve,reject',
+            'note'      => 'nullable|string',
+        ]);
+
+        $detail = \App\Models\PpicMaterialCheckDetail::findOrFail($request->detail_id);
+
+        if ($request->action === 'approve') {
+            $detail->update([
+                'rnd_approval_status' => 'approved',
+                'rnd_approval_note'   => $request->note,
+                'rnd_approved_by'     => Auth::id(),
+                'rnd_approved_at'     => now(),
+            ]);
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('success', 'Perubahan bahan baku disetujui R&D.');
+        } else {
+            // Rollback ke bahan baku original
+            $detail->update([
+                'ingredient_master_id'          => $detail->original_ingredient_master_id,
+                'original_ingredient_master_id' => null,
+                'rnd_approval_status'           => 'rejected',
+                'rnd_approval_note'             => $request->note,
+                'rnd_approved_by'               => Auth::id(),
+                'rnd_approved_at'               => now(),
+            ]);
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('warning', 'Perubahan bahan baku ditolak R&D. Kembali ke bahan baku semula.');
+        }
+    }
+
+    /**
+     * API: Get suppliers by ingredient master ID.
+     */
+    public function getSuppliers(Request $request)
+    {
+        $masterId = $request->ingredient_master_id;
+        $techs = \App\Models\IngredientsTechnical::with('supplier')
+            ->where('ingredient_master_id', $masterId)
+            ->whereNotNull('supplier_id')
+            ->get();
+
+        $suppliers = $techs->map(fn($t) => [
+            'id'   => $t->supplier->id,
+            'name' => $t->supplier->full_name,
+        ])->unique('id')->values();
+
+        return response()->json($suppliers);
+    }
+
+    /**
      * Create a Purchase Request for a KURANG material.
      */
     public function createPurchaseRequest(Request $request, PpicMaterialCheck $check)
@@ -230,6 +347,8 @@ class PpicMaterialCheckController extends Controller
         // Load relations
         $check->load([
             'details.ingredientMaster.technicalIngredients.supplier',
+            'details.originalIngredientMaster',
+            'details.supplier',
             'details.stockReserve.stock',
             'details.prItem',
             'purchaseOrder.customer',
@@ -238,6 +357,9 @@ class PpicMaterialCheckController extends Controller
             'formula',
             'uom',
         ]);
+
+        // Load all ingredient masters for the change dropdown
+        $ingredientMasters = \App\Models\IngredientMaster::orderBy('name')->get(['id', 'name']);
 
         // For each detail with status_ketersediaan = 'CUKUP' and no booking,
         // fetch available batches from t_stock
@@ -259,7 +381,7 @@ class PpicMaterialCheckController extends Controller
 
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.show', compact('check', 'batches', 'page'));
+        return view('pages.admin.ppic.material_check.show', compact('check', 'batches', 'page', 'ingredientMasters'));
     }
 
     /**
