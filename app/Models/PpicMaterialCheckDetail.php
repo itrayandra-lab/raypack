@@ -18,6 +18,7 @@ class PpicMaterialCheckDetail extends Model
         'status_ketersediaan',
         'selisih_kekurangan',
         'stock_reserve_id',
+        'pr_item_id',
     ];
 
     protected $casts = [
@@ -47,5 +48,10 @@ class PpicMaterialCheckDetail extends Model
     public function stockReserve()
     {
         return $this->belongsTo(StockReserve::class, 'stock_reserve_id');
+    }
+
+    public function prItem()
+    {
+        return $this->belongsTo(\App\Models\PurchaseRequestItem::class, 'pr_item_id');
     }
 }

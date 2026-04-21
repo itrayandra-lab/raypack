@@ -195,11 +195,17 @@
                                             </button>
                                         @endif
                                     @else
-                                        <button type="button" class="btn btn-warning btn-xs"
-                                            data-toggle="modal"
-                                            data-target="#modal-request-{{ $detail->id }}">
-                                            <i class="fa fa-shopping-cart"></i> Request
-                                        </button>
+                                        @if($detail->pr_item_id)
+                                            <span class="label label-warning">
+                                                <i class="fa fa-check"></i> Sudah Diajukan
+                                            </span>
+                                        @else
+                                            <button type="button" class="btn btn-warning btn-xs"
+                                                data-toggle="modal"
+                                                data-target="#modal-request-{{ $detail->id }}">
+                                                <i class="fa fa-shopping-cart"></i> Request
+                                            </button>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>
@@ -315,7 +321,7 @@
                             <label>Qty Request <span class="text-danger">*</span></label>
                             <input type="number" name="quantity" class="form-control" required
                                 step="0.001" min="0.001"
-                                value="{{ number_format($detail->selisih_kekurangan, 3, '.', '') }}">
+                                value="{{ rtrim(rtrim(number_format($detail->selisih_kekurangan, 3, '.', ''), '0'), '.') }}">
                             <small class="text-muted">Kekurangan: {{ fmtNum($detail->selisih_kekurangan) }}</small>
                         </div>
 

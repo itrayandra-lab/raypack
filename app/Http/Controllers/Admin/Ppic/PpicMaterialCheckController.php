@@ -157,7 +157,7 @@ class PpicMaterialCheckController extends Controller
                     'note'           => $request->note ?? 'Request dari PPIC untuk PO ' . $check->purchaseOrder->po_number,
                 ]);
 
-                $pr->items()->create([
+                $prItem = $pr->items()->create([
                     'item_type'     => 'INGREDIENT',
                     'item_model'    => 'IngredientsTechnical',
                     'item_id'       => $technical?->id,
@@ -167,6 +167,9 @@ class PpicMaterialCheckController extends Controller
                     'required_date' => $request->required_date,
                     'note'          => 'PPIC Check #' . $check->id . ' | PO: ' . $check->purchaseOrder->po_number,
                 ]);
+
+                // Simpan referensi PR item ke detail
+                $detail->update(['pr_item_id' => $prItem->id]);
             });
 
             return redirect()->route('ppic.material-check.show', $check->id)
@@ -228,6 +231,7 @@ class PpicMaterialCheckController extends Controller
         $check->load([
             'details.ingredientMaster.technicalIngredients.supplier',
             'details.stockReserve.stock',
+            'details.prItem',
             'purchaseOrder.customer',
             'poItem.product.brand',
             'poItem.uom',
