@@ -118,6 +118,66 @@ class PpicMaterialCheckController extends Controller
     }
 
     /**
+     * Create a Purchase Request for a KURANG material.
+     */
+    public function createPurchaseRequest(Request $request, PpicMaterialCheck $check)
+    {
+        $request->validate([
+            'detail_id'     => 'required|exists:t_ppic_material_check_detail,id',
+            'quantity'      => 'required|numeric|min:0.001',
+            'required_date' => 'required|date',
+            'note'          => 'nullable|string',
+        ]);
+
+        try {
+            $detail = \App\Models\PpicMaterialCheckDetail::with('ingredientMaster')->findOrFail($request->detail_id);
+            $im     = $detail->ingredientMaster;
+
+            // Find the IngredientsTechnical for this master (first one)
+            $technical = \App\Models\IngredientsTechnical::where('ingredient_master_id', $im->id)->first();
+
+            // Get UOM from the check or technical
+            $uomId = $check->uom_id ?? ($technical ? $technical->uom_id ?? null : null);
+            if (!$uomId) {
+                $uomId = \App\Models\Uom::where('symbol', 'gr')->orWhere('name', 'gram')->first()?->id;
+            }
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($request, $check, $detail, $im, $technical, $uomId) {
+                // Generate PR number
+                $prefix = 'PR/' . date('Y/m');
+                $last   = \App\Models\PurchaseRequest::where('request_number', 'like', $prefix . '/%')
+                    ->orderBy('id', 'desc')->first();
+                $seq    = $last ? ((int) substr($last->request_number, -4)) + 1 : 1;
+                $prNumber = $prefix . '/' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+
+                $pr = \App\Models\PurchaseRequest::create([
+                    'request_number' => $prNumber,
+                    'request_date'   => now()->toDateString(),
+                    'requester_id'   => Auth::id(),
+                    'note'           => $request->note ?? 'Request dari PPIC untuk PO ' . $check->purchaseOrder->po_number,
+                ]);
+
+                $pr->items()->create([
+                    'item_type'     => 'INGREDIENT',
+                    'item_model'    => 'IngredientsTechnical',
+                    'item_id'       => $technical?->id,
+                    'item_name'     => $im->name,
+                    'quantity'      => $request->quantity,
+                    'uom_id'        => $uomId,
+                    'required_date' => $request->required_date,
+                    'note'          => 'PPIC Check #' . $check->id . ' | PO: ' . $check->purchaseOrder->po_number,
+                ]);
+            });
+
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('success', 'Purchase Request untuk ' . $im->name . ' berhasil dibuat. Silakan cek di menu Purchasing.');
+        } catch (\Exception $e) {
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('error', 'Gagal membuat Purchase Request: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Re-check stock availability for an existing check session.
      */
     public function refreshStock(PpicMaterialCheck $check)

@@ -195,7 +195,11 @@
                                             </button>
                                         @endif
                                     @else
-                                        <span class="text-muted">-</span>
+                                        <button type="button" class="btn btn-warning btn-xs"
+                                            data-toggle="modal"
+                                            data-target="#modal-request-{{ $detail->id }}">
+                                            <i class="fa fa-shopping-cart"></i> Request
+                                        </button>
                                     @endif
                                 </td>
                             </tr>
@@ -283,3 +287,62 @@
 @endforeach
 
 @endsection
+
+{{-- Request Purchase Modals (untuk bahan KURANG) --}}
+@foreach($check->details as $detail)
+    @if($detail->status_ketersediaan === 'KURANG')
+    <div class="modal fade" id="modal-request-{{ $detail->id }}" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">
+                        <i class="fa fa-shopping-cart"></i>
+                        Request Bahan Baku: {{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}
+                    </h4>
+                </div>
+                <form action="{{ route('ppic.material-check.create-purchase-request', $check->id) }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="detail_id" value="{{ $detail->id }}">
+                    <div class="modal-body">
+
+                        <div class="alert alert-info">
+                            <strong>Kekurangan:</strong> {{ fmtNum($detail->selisih_kekurangan) }}
+                            {{ $check->uom ? $check->uom->symbol : '' }}
+                        </div>
+
+                        <div class="form-group">
+                            <label>Qty Request <span class="text-danger">*</span></label>
+                            <input type="number" name="quantity" class="form-control" required
+                                step="0.001" min="0.001"
+                                value="{{ number_format($detail->selisih_kekurangan, 3, '.', '') }}">
+                            <small class="text-muted">Kekurangan: {{ fmtNum($detail->selisih_kekurangan) }}</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Tanggal Dibutuhkan <span class="text-danger">*</span></label>
+                            <input type="date" name="required_date" class="form-control" required
+                                value="{{ now()->addDays(7)->format('Y-m-d') }}">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Catatan</label>
+                            <textarea name="note" class="form-control" rows="2"
+                                placeholder="Catatan untuk purchasing (opsional)">Request dari PPIC untuk PO {{ $check->purchaseOrder->po_number }}</textarea>
+                        </div>
+
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">
+                            <i class="fa fa-times"></i> Batal
+                        </button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fa fa-shopping-cart"></i> Kirim Request
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+@endforeach
