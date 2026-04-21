@@ -58,8 +58,8 @@
                                 <th>Nomor PO</th>
                                 <th>Tanggal PO</th>
                                 <th>Nama Customer</th>
-                                <th>Merek / Produk</th>
                                 <th>Qty PO</th>
+                                <th>Merek / Produk</th>
                                 <th>Netto</th>
                                 <th>Status PO</th>
                                 <th style="width: 130px;">Aksi</th>
@@ -74,16 +74,24 @@
                                     <td>{{ $po->po_number ?? '-' }}</td>
                                     <td>{{ $po->po_date ? \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') : '-' }}</td>
                                     <td>{{ $po->customer ? $po->customer->nama_customer : '-' }}</td>
-                                    <td>
-                                        @if($po->brand)
-                                            <span class="text-muted" style="font-size:11px;">{{ $po->brand->name }}</span><br>
-                                        @endif
-                                        {{ $item->product ? $item->product->name : '-' }}
-                                    </td>
                                     <td>{{ number_format($item->qty, 0, ',', '.') }}</td>
                                     <td>
-                                        {{ number_format($item->netto, 3, ',', '.') }}
-                                        {{ $item->uom ? $item->uom->symbol : '' }}
+                                        @php
+                                            $brandName   = $po->brand ? $po->brand->name : null;
+                                            $productName = $item->product ? $item->product->name : '-';
+                                            $display     = $brandName ? $brandName . ' - ' . $productName : $productName;
+                                        @endphp
+                                        {{ $display }}
+                                    </td>
+                                    <td>
+                                        @php
+                                            $netto = (float) $item->netto;
+                                            $nettoFormatted = $netto == floor($netto)
+                                                ? number_format($netto, 0, ',', '.')
+                                                : rtrim(number_format($netto, 3, ',', '.'), '0');
+                                            $satuan = $item->uom ? $item->uom->symbol : '';
+                                        @endphp
+                                        {{ $nettoFormatted }} {{ $satuan }}
                                     </td>
                                     <td>
                                         @php
