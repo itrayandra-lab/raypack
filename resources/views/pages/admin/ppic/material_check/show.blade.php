@@ -168,7 +168,8 @@
                                     <strong>{{ $namaIM }}</strong>
                                     @if($isChanged)
                                         @if($rndStatus === 'pending')
-                                            <br><span class="label label-warning" style="font-size:10px;"><i class="fa fa-clock-o"></i> Menunggu R&D</span>
+                                            <br><span class="label label-warning" style="font-size:10px;"><i class="fa fa-clock-o"></i> Menunggu Trial R&D</span>
+                                            <br><small class="text-muted" style="font-size:10px;">Buat sesi cek baru setelah R&D release formula baru</small>
                                         @elseif($rndStatus === 'approved')
                                             <br><span class="label label-success" style="font-size:10px;"><i class="fa fa-check"></i> Disetujui R&D</span>
                                         @elseif($rndStatus === 'rejected')
@@ -236,12 +237,8 @@
                                             </button>
                                         @endif
                                     @elseif($isChanged && $rndStatus === 'pending')
-                                        {{-- Tombol R&D Konfirmasi (untuk user R&D) --}}
-                                        <button type="button" class="btn btn-info btn-xs"
-                                            data-toggle="modal" data-target="#modal-rnd-{{ $detail->id }}"
-                                            style="margin-left:2px;">
-                                            <i class="fa fa-check-square-o"></i> Konfirmasi R&D
-                                        </button>
+                                        {{-- Menunggu R&D buat trial baru --}}
+                                        <span class="text-muted" style="font-size:11px;"><i class="fa fa-clock-o"></i> Menunggu R&D</span>
                                     @endif
                                 </td>
                             </tr>
@@ -280,8 +277,8 @@
                 <div class="modal-body">
                     <div class="alert alert-info" style="font-size:12px;">
                         <i class="fa fa-info-circle"></i>
-                        Ganti <strong>supplier</strong> tidak perlu konfirmasi R&D.<br>
-                        Ganti <strong>bahan baku</strong> memerlukan konfirmasi R&D sebelum dapat dialokasi.
+                        <strong>Ganti Supplier:</strong> Langsung tersimpan, PPIC bisa lanjut cek stok.<br>
+                        <strong>Ganti Bahan Baku:</strong> Notifikasi dikirim ke R&D untuk membuat trial formulasi baru. Setelah R&D release formula baru, buat sesi cek baru.
                     </div>
                     <div class="form-group">
                         <label>Bahan Baku <span class="text-danger">*</span></label>
@@ -402,52 +399,7 @@
 </div>
 @endif
 
-{{-- Modal Konfirmasi R&D --}}
-@if($detail->original_ingredient_master_id && $detail->rnd_approval_status === 'pending')
-<div class="modal fade" id="modal-rnd-{{ $detail->id }}" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-check-square-o"></i> Konfirmasi R&D: Perubahan Bahan Baku</h4>
-            </div>
-            <div class="modal-body">
-                <table class="table table-bordered">
-                    <tr>
-                        <th>Bahan Baku Asal</th>
-                        <td>{{ $detail->originalIngredientMaster ? $detail->originalIngredientMaster->name : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <th>Bahan Baku Baru</th>
-                        <td><strong class="text-primary">{{ $namaIM2 }}</strong></td>
-                    </tr>
-                </table>
-                <p class="text-muted">Setujui atau tolak perubahan bahan baku yang diajukan PPIC.</p>
-            </div>
-            <div class="modal-footer" style="display:flex;gap:8px;justify-content:flex-end;">
-                <form action="{{ route('ppic.material-check.rnd-approval', $check->id) }}" method="POST" style="display:inline;">
-                    @csrf
-                    <input type="hidden" name="detail_id" value="{{ $detail->id }}">
-                    <input type="hidden" name="action" value="reject">
-                    <input type="hidden" name="note" value="Ditolak R&D">
-                    <button type="submit" class="btn btn-danger" onclick="return confirm('Tolak perubahan bahan baku ini?')">
-                        <i class="fa fa-times"></i> Tolak
-                    </button>
-                </form>
-                <form action="{{ route('ppic.material-check.rnd-approval', $check->id) }}" method="POST" style="display:inline;">
-                    @csrf
-                    <input type="hidden" name="detail_id" value="{{ $detail->id }}">
-                    <input type="hidden" name="action" value="approve">
-                    <input type="hidden" name="note" value="Disetujui R&D">
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Setujui perubahan bahan baku ini?')">
-                        <i class="fa fa-check"></i> Setujui
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-@endif
+{{-- Modal R&D tidak diperlukan — R&D konfirmasi via modul formulasi (buat trial baru) --}}
 
 @endforeach
 
