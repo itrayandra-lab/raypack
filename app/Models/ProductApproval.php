@@ -20,6 +20,7 @@ class ProductApproval extends Model
         'manufacture_id',
         'application',
         'other_notes',
+        'rnd_note',
         'status',
         'created_by',
         'updated_by',

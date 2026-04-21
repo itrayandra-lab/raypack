@@ -86,8 +86,24 @@ class ProductApprovalController extends Controller
                         'rejected' => 'Rejected',
                         'cancelled' => 'Cancelled'
                     ];
-                    return '<span class="badge badge-' . ($colors[$row->status] ?? 'default') . '">' . 
-                           ($labels[$row->status] ?? $row->status) . '</span>';
+                    $badge = '<span class="badge badge-' . ($colors[$row->status] ?? 'default') . '">' . 
+                             ($labels[$row->status] ?? $row->status) . '</span>';
+
+                    if ($row->rnd_note) {
+                        $note = e($row->rnd_note);
+                        $maxLen = 80;
+                        if (mb_strlen($row->rnd_note) > $maxLen) {
+                            $short = e(mb_substr($row->rnd_note, 0, $maxLen));
+                            $badge .= '<div class="rnd-note-text" style="margin-top:4px;font-size:11px;color:#555;line-height:1.4;max-width:220px;word-wrap:break-word;white-space:normal;">'
+                                . '<span class="note-short">' . $short . '... <a href="javascript:void(0)" class="read-more-link" style="color:#337ab7;">Read more</a></span>'
+                                . '<span class="note-full" style="display:none;">' . $note . ' <a href="javascript:void(0)" class="read-less-link" style="color:#337ab7;">Less</a></span>'
+                                . '</div>';
+                        } else {
+                            $badge .= '<div style="margin-top:4px;font-size:11px;color:#555;line-height:1.4;max-width:220px;word-wrap:break-word;white-space:normal;">' . $note . '</div>';
+                        }
+                    }
+
+                    return $badge;
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
@@ -97,6 +113,10 @@ class ProductApprovalController extends Controller
                                     <ul class="dropdown-menu dropdown-menu-right">';
                     
                     $actions .= '<li><a href="' . route('product-approvals.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    
+                    if (auth()->user()->can('write rnd note product approvals')) {
+                        $actions .= '<li><a href="javascript:void(0);" class="btn-rnd-note" data-id="' . $row->id . '" data-note="' . e($row->rnd_note ?? '') . '"><i class="fa fa-sticky-note text-info"></i> Catatan RnD</a></li>';
+                    }
                     
                     if (auth()->user()->can('edit product approvals') && $row->status !== 'approved') {
                         $actions .= '<li><a href="' . route('product-approvals.edit', $row->id) . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
@@ -732,6 +752,23 @@ class ProductApprovalController extends Controller
             'link' => $link,
             'token' => $customerSignoff->verification_code
         ]);
+    }
+
+    public function updateRndNote(Request $request, $approvalId)
+    {
+        if (!auth()->user()->can('write rnd note product approvals')) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $request->validate(['rnd_note' => 'nullable|string']);
+
+        $approval = ProductApproval::findOrFail($approvalId);
+        $approval->update([
+            'rnd_note'   => $request->rnd_note,
+            'updated_by' => auth()->id(),
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Catatan RnD berhasil disimpan.']);
     }
     
     private function applyCompanyFilter($query, $user = null)

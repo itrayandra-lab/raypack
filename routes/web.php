@@ -419,6 +419,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('/{approval}/attachments/{attachment}', [ProductApprovalController::class , 'deleteAttachment'])->name('attachments.delete');
             Route::post('/{approval}/signoffs/{signoff}/sign', [ProductApprovalController::class , 'signApproval'])->name('signoffs.sign');
             Route::get('/{approval}/generate-customer-link', [ProductApprovalController::class , 'generateCustomerSignLink'])->name('generate-customer-link');
+            Route::post('/{approval}/rnd-note', [ProductApprovalController::class , 'updateRndNote'])->name('rnd-note.update');
         }
         );
 
