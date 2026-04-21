@@ -218,6 +218,22 @@
 var QTY_PO = {{ $poItem->qty }};
 var NETTO  = {{ $poItem->netto }};
 
+// Format angka: hilangkan trailing zeros, gunakan titik ribuan dan koma desimal
+function formatNum(val) {
+    val = parseFloat(val) || 0;
+    // Cek apakah bilangan bulat
+    if (val % 1 === 0) {
+        return val.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+    }
+    // Ada desimal — tampilkan sampai 3 digit, hilangkan trailing zeros
+    var str = val.toFixed(3).replace('.', ',');
+    str = str.replace(/,?0+$/, '');
+    // Tambahkan titik ribuan pada bagian integer
+    var parts = str.split(',');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return parts.join(',');
+}
+
 function updatePreview() {
     var qty          = parseFloat($('#qty_produksi').val()) || 0;
     var overheadType = $('#overhead_type').val();
@@ -234,9 +250,9 @@ function updatePreview() {
         overheadDesc = overheadVal.toFixed(3);
     }
 
-    $('#prev-qty').text(qty.toFixed(3));
+    $('#prev-qty').text(formatNum(qty));
     $('#prev-overhead').text(overheadDesc);
-    $('#prev-total').text(total.toFixed(3));
+    $('#prev-total').text(formatNum(total));
 
     if (qty > 0) {
         $('#preview-panel').show();
@@ -269,7 +285,7 @@ $(document).ready(function () {
     $('#form-cek').on('submit', function (e) {
         var qty = parseFloat($('#qty_produksi').val()) || 0;
         if (qty > QTY_PO) {
-            if (!confirm('Qty produksi (' + qty.toFixed(3) + ') melebihi qty PO (' + QTY_PO.toFixed(3) + ' unit). Apakah Anda yakin ingin melanjutkan?')) {
+            if (!confirm('Qty produksi (' + formatNum(qty) + ') melebihi qty PO (' + formatNum(QTY_PO) + ' unit). Apakah Anda yakin ingin melanjutkan?')) {
                 e.preventDefault();
             }
         }
