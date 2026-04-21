@@ -58,8 +58,9 @@
                                 <th>Nomor PO</th>
                                 <th>Tanggal PO</th>
                                 <th>Nama Customer</th>
-                                <th>Nama Produk</th>
+                                <th>Merek / Produk</th>
                                 <th>Qty PO</th>
+                                <th>Netto</th>
                                 <th>Status PO</th>
                                 <th style="width: 130px;">Aksi</th>
                             </tr>
@@ -73,20 +74,22 @@
                                     <td>{{ $po->po_number ?? '-' }}</td>
                                     <td>{{ $po->po_date ? \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') : '-' }}</td>
                                     <td>{{ $po->customer ? $po->customer->nama_customer : '-' }}</td>
-                                    <td>{{ $item->product ? $item->product->name : '-' }}</td>
+                                    <td>
+                                        @if($po->brand)
+                                            <span class="text-muted" style="font-size:11px;">{{ $po->brand->name }}</span><br>
+                                        @endif
+                                        {{ $item->product ? $item->product->name : '-' }}
+                                    </td>
                                     <td>{{ number_format($item->qty, 0, ',', '.') }}</td>
+                                    <td>
+                                        {{ number_format($item->netto, 3, ',', '.') }}
+                                        {{ $item->uom ? $item->uom->symbol : '' }}
+                                    </td>
                                     <td>
                                         @php
                                             $statusName = $po->statusOrder ? $po->statusOrder->name : '-';
-                                            $statusClass = match(strtolower($statusName)) {
-                                                'open', 'aktif'   => 'label-success',
-                                                'closed', 'selesai' => 'label-default',
-                                                'cancelled', 'batal' => 'label-danger',
-                                                'on progress', 'proses' => 'label-warning',
-                                                default => 'label-info',
-                                            };
                                         @endphp
-                                        <span class="label {{ $statusClass }}">{{ $statusName }}</span>
+                                        <span class="label label-warning">{{ $statusName }}</span>
                                     </td>
                                     <td>
                                         <a href="{{ route('ppic.material-check.create', ['po_id' => $po->id]) }}"
@@ -98,8 +101,8 @@
                                 @endforeach
                             @empty
                                 <tr>
-                                    <td colspan="8" class="text-center text-muted">
-                                        <i class="fa fa-inbox"></i> Tidak ada data PO Finish Good.
+                                    <td colspan="9" class="text-center text-muted">
+                                        <i class="fa fa-inbox"></i> Tidak ada data PO Finish Good status Proses.
                                     </td>
                                 </tr>
                             @endforelse
