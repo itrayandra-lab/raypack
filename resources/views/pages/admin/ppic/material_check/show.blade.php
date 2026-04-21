@@ -294,8 +294,10 @@
                     </div>
                     <div class="form-group">
                         <label>Supplier</label>
-                        <select name="supplier_id" id="sup-select-{{ $detail->id }}" class="form-control">
-                            <option value="">-- Pilih Bahan Baku Dulu --</option>
+                        <select name="supplier_id" id="sup-select-{{ $detail->id }}"
+                            class="form-control"
+                            data-current-supplier="{{ $detail->supplier_id ?? ($detail->ingredientMaster && $detail->ingredientMaster->technicalIngredients->first() ? $detail->ingredientMaster->technicalIngredients->first()->supplier_id : '') }}">
+                            <option value="">-- Memuat... --</option>
                         </select>
                     </div>
                 </div>
@@ -410,11 +412,12 @@
 $(document).ready(function () {
     // Saat modal Ubah dibuka, load supplier berdasarkan bahan baku yang sudah dipilih
     $('[id^="modal-ubah-"]').on('show.bs.modal', function () {
-        var detailId = $(this).attr('id').replace('modal-ubah-', '');
-        var imSelect  = $('#im-select-' + detailId);
-        var supSelect = $('#sup-select-' + detailId);
-        var masterId  = imSelect.val();
-        if (masterId) loadSuppliers(masterId, supSelect, null);
+        var detailId   = $(this).attr('id').replace('modal-ubah-', '');
+        var imSelect   = $('#im-select-' + detailId);
+        var supSelect  = $('#sup-select-' + detailId);
+        var masterId   = imSelect.val();
+        var currentSup = supSelect.data('current-supplier');
+        if (masterId) loadSuppliers(masterId, supSelect, currentSup);
     });
 
     // Saat bahan baku berubah di modal Ubah
