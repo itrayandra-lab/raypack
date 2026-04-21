@@ -51,6 +51,7 @@ class PoChangeRequest extends Model
         $headerChanges = [];
         $itemChanges   = [];
         $newItemGroups = []; // [ 'group_key' => [ field => value ] ]
+        $deletedItemIds = []; // Item IDs yang harus dihapus
 
         // Fields yang boleh di-update di header PO
         $allowedHeaderFields = [
@@ -64,7 +65,12 @@ class PoChangeRequest extends Model
                     $headerChanges[$detail->field_name] = $detail->new_value;
                 }
             } elseif ($detail->scope === 'item' && $detail->item_id) {
-                $itemChanges[$detail->item_id][$detail->field_name] = $detail->new_value;
+                // Cek apakah ini penghapusan item
+                if ($detail->field_name === '_deleted' && $detail->new_value == true) {
+                    $deletedItemIds[] = $detail->item_id;
+                } else {
+                    $itemChanges[$detail->item_id][$detail->field_name] = $detail->new_value;
+                }
             } elseif ($detail->scope === 'item' && is_null($detail->item_id)) {
                 // Item baru — group by created_at timestamp (semua field 1 item baru punya timestamp sama)
                 $key = $detail->created_at->format('Y-m-d H:i:s');
@@ -75,6 +81,13 @@ class PoChangeRequest extends Model
         // Apply header changes
         if (!empty($headerChanges)) {
             $po->update($headerChanges);
+        }
+
+        // Delete removed items
+        if (!empty($deletedItemIds)) {
+            PurchaseOrderItem::whereIn('id', $deletedItemIds)
+                ->where('purchase_orders_id', $po->id)
+                ->delete();
         }
 
         // Apply existing item changes

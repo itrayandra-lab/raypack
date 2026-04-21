@@ -705,6 +705,26 @@
                     }
                     $td.html(displayVal);
                 } else if (d.scope === 'item' && d.item_id) {
+                    // Cek apakah ini penghapusan item
+                    if (d.field_name === '_deleted' && d.new_value == true) {
+                        var $row = $('tr[data-item-id="' + d.item_id + '"]');
+                        if ($row.length) {
+                            // Tandai row sebagai dihapus
+                            $row.css({
+                                'background': '#ffebee',
+                                'text-decoration': 'line-through',
+                                'opacity': '0.6',
+                                'border': '2px solid #e74c3c'
+                            });
+                            // Tambahkan badge "DIHAPUS"
+                            var $firstTd = $row.find('td:first');
+                            if (!$firstTd.find('.badge-deleted').length) {
+                                $firstTd.prepend('<span class="badge badge-danger badge-deleted" style="margin-right:5px;"><i class="fa fa-trash"></i> DIHAPUS</span><br>');
+                            }
+                        }
+                        return;
+                    }
+                    
                     var $row = $('tr[data-item-id="' + d.item_id + '"]');
                     var $td = $row.find('[data-field="' + d.field_name + '"]');
                     if (!$td.length) return;

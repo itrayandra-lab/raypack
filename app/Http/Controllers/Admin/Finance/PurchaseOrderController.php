@@ -677,6 +677,7 @@ class PurchaseOrderController extends Controller
 
             $existingItems = $purchaseOrder->items->keyBy('id');
             $itemDiffs = [];
+            $processedItemIds = []; // Track item IDs yang masih ada di request
 
             foreach ($request->items as $itemInput) {
                 $productOrDesc = $itemInput['product_or_description'] ?? null;
@@ -706,6 +707,8 @@ class PurchaseOrderController extends Controller
                 $existingItem = isset($itemInput['_id']) ? $existingItems->get($itemInput['_id']) : null;
 
                 if ($existingItem) {
+                    $processedItemIds[] = $existingItem->id; // Tandai item ini masih ada
+                    
                     $diff = [];
                     foreach ($newItemData as $field => $newVal) {
                         $oldVal = $existingItem->$field;
@@ -733,6 +736,16 @@ class PurchaseOrderController extends Controller
                 } else {
                     // Item baru — tandai sebagai penambahan
                     $itemDiffs['new_' . uniqid()] = array_map(fn($v) => ['old' => null, 'new' => $v], $newItemData);
+                }
+            }
+
+            // ── Deteksi item yang dihapus ────────────────────────────────────
+            foreach ($existingItems as $itemId => $existingItem) {
+                if (!in_array($itemId, $processedItemIds)) {
+                    // Item ini dihapus — tandai dengan field '_deleted' => true
+                    $itemDiffs[$itemId] = [
+                        '_deleted' => ['old' => false, 'new' => true]
+                    ];
                 }
             }
 
