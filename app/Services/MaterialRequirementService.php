@@ -39,7 +39,7 @@ class MaterialRequirementService
             ->whereHas('statusOrder', function ($q) {
                 $q->where('code', 'PROCESS_PO');
             })
-            ->with(['customer', 'brand', 'items.product', 'items.uom', 'category', 'statusOrder']);
+            ->with(['customer', 'brand', 'items.product.brand', 'items.uom', 'category', 'statusOrder']);
 
         // Search: nomor PO, nama customer, atau nama produk dalam satu input
         if ($request->filled('search')) {
