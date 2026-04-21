@@ -35,16 +35,34 @@
                     </tr>
                     <tr>
                         <th>Nama Produk</th>
-                        <td>{{ $poItem->product ? $poItem->product->product_name : '-' }}</td>
+                        <td>
+                            @php
+                                $brandN = $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : null;
+                                $prodN  = $poItem->product ? $poItem->product->name : '-';
+                                echo $brandN ? $brandN . ' ' . $prodN : $prodN;
+                            @endphp
+                        </td>
                         <th>Qty PO</th>
                         <td id="qty-po-display">
-                            <strong>{{ number_format($poItem->qty, 3) }}</strong> unit
+                            @php
+                                $qtyVal = (float) $poItem->qty;
+                                $qtyFmt = $qtyVal == floor($qtyVal)
+                                    ? number_format($qtyVal, 0, ',', '.')
+                                    : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
+                            @endphp
+                            <strong>{{ $qtyFmt }}</strong> unit
                         </td>
                     </tr>
                     <tr>
                         <th>Netto Produk</th>
                         <td>
-                            <strong id="netto-display">{{ number_format($poItem->netto, 3) }}</strong>
+                            @php
+                                $nettoVal = (float) $poItem->netto;
+                                $nettoFmt = $nettoVal == floor($nettoVal)
+                                    ? number_format($nettoVal, 0, ',', '.')
+                                    : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
+                            @endphp
+                            <strong id="netto-display">{{ $nettoFmt }}</strong>
                             {{ $poItem->uom ? $poItem->uom->symbol : '' }}
                         </td>
                         <th>Nomor Formulasi</th>
@@ -102,7 +120,7 @@
                                     @error('qty_produksi')
                                         <span class="help-block">{{ $message }}</span>
                                     @enderror
-                                    <small class="text-muted">Qty PO: {{ number_format($poItem->qty, 3) }} unit</small>
+                                    <small class="text-muted">Qty PO: {{ $qtyFmt }} unit</small>
                                 </div>
                             </div>
                             <div class="col-md-3">

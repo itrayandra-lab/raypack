@@ -59,7 +59,7 @@
                                 <th>Tanggal PO</th>
                                 <th>Nama Customer</th>
                                 <th>Qty PO</th>
-                                <th>Merek / Produk</th>
+                                <th>Produk</th>
                                 <th>Netto</th>
                                 <th>Status PO</th>
                                 <th style="width: 130px;">Aksi</th>
@@ -79,7 +79,7 @@
                                         @php
                                             $brandName   = $item->product && $item->product->brand ? $item->product->brand->brand_name : null;
                                             $productName = $item->product ? $item->product->name : '-';
-                                            $display     = $brandName ? $brandName . ' - ' . $productName : $productName;
+                                            $display     = $brandName ? $brandName . ' ' . $productName : $productName;
                                         @endphp
                                         {{ $display }}
                                     </td>

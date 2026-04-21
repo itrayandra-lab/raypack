@@ -54,7 +54,7 @@ class PpicMaterialCheckController extends Controller
 
         // Load PO with items, formula, customer
         $po = \App\Models\PurchaseOrder::with([
-            'items.product',
+            'items.product.brand',
             'items.formula.details.ingredientMaster',
             'items.uom',
             'customer',
