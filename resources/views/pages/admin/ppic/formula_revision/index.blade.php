@@ -168,7 +168,7 @@
             <form action="{{ route('ppic.formula-revision.reject', $rev->id) }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <p>Tolak pengajuan revisi: <strong>{{ $rev->oldIngredient->name ?? '-' }}</strong> → <strong>{{ $rev->newIngredient->name ?? '-' }}</strong></p>
+                    <p>Tolak pengajuan revisi formulasi <strong>{{ $rev->formula->formula_no ?? '-' }}</strong> dari PO <strong>{{ $rev->check->purchaseOrder->po_number ?? '-' }}</strong>.</p>
                     <div class="form-group">
                         <label>Alasan Penolakan <span class="text-danger">*</span></label>
                         <textarea name="rnd_note" class="form-control" rows="3" required placeholder="Jelaskan alasan penolakan..."></textarea>
@@ -201,9 +201,9 @@
                     </div>
                     <div class="form-group">
                         <label>Formula Baru (Hasil Trial) <span class="text-danger">*</span></label>
-                        <select name="new_formula_id" class="form-control" required>
-                            <option value="">-- Pilih Formula --</option>
-                            @foreach(\App\Models\Formula::where('status', 'release')->orderByDesc('id')->limit(50)->get() as $f)
+                        <select name="new_formula_id" class="form-control select2-formula" required style="width:100%;">
+                            <option value="">-- Cari / Pilih Formula --</option>
+                            @foreach(\App\Models\Formula::where('status', 'release')->orderByDesc('id')->limit(200)->get() as $f)
                                 <option value="{{ $f->id }}">{{ $f->formula_no }} — {{ $f->product_name }}</option>
                             @endforeach
                         </select>
@@ -225,3 +225,30 @@
 @endforeach
 
 @endsection
+
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+    .select2-container--default .select2-selection--single { height:34px; border:1px solid #ccc; border-radius:4px; }
+    .select2-container--default .select2-selection--single .select2-selection__rendered { line-height:34px; }
+    .select2-container--default .select2-selection--single .select2-selection__arrow { height:34px; }
+    .select2-dropdown { z-index: 9999; }
+</style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+$(document).ready(function () {
+    // Init Select2 saat modal selesai dibuka
+    $('[id^="modal-selesai-"]').on('shown.bs.modal', function () {
+        $(this).find('.select2-formula').select2({
+            dropdownParent: $(this),
+            placeholder: '-- Cari nomor / nama formulasi --',
+            allowClear: true,
+            width: '100%',
+        });
+    });
+});
+</script>
+@endpush
