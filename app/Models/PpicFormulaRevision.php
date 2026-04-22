@@ -10,10 +10,7 @@ class PpicFormulaRevision extends Model
 
     protected $fillable = [
         'check_id',
-        'check_detail_id',
         'formula_id',
-        'old_ingredient_master_id',
-        'new_ingredient_master_id',
         'alasan',
         'status',
         'rnd_note',
@@ -32,24 +29,14 @@ class PpicFormulaRevision extends Model
         return $this->belongsTo(PpicMaterialCheck::class, 'check_id');
     }
 
-    public function checkDetail()
+    public function items()
     {
-        return $this->belongsTo(PpicMaterialCheckDetail::class, 'check_detail_id');
+        return $this->hasMany(PpicFormulaRevisionItem::class, 'revision_id');
     }
 
     public function formula()
     {
         return $this->belongsTo(Formula::class, 'formula_id');
-    }
-
-    public function oldIngredient()
-    {
-        return $this->belongsTo(IngredientMaster::class, 'old_ingredient_master_id');
-    }
-
-    public function newIngredient()
-    {
-        return $this->belongsTo(IngredientMaster::class, 'new_ingredient_master_id');
     }
 
     public function newFormula()

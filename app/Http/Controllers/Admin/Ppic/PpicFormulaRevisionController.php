@@ -25,8 +25,8 @@ class PpicFormulaRevisionController extends Controller
         $query = PpicFormulaRevision::with([
             'check.purchaseOrder',
             'formula',
-            'oldIngredient',
-            'newIngredient',
+            'items.oldIngredient',
+            'items.newIngredient',
             'newFormula',
             'requester',
             'processor',
@@ -50,60 +50,82 @@ class PpicFormulaRevisionController extends Controller
     }
 
     /**
-     * PPIC ajukan revisi bahan baku.
+     * PPIC ajukan revisi formulasi — bisa multiple penggantian + penambahan bahan baku.
      */
     public function store(Request $request)
     {
         $request->validate([
-            'check_id'                 => 'required|exists:t_ppic_material_check,id',
-            'check_detail_id'          => 'required|exists:t_ppic_material_check_detail,id',
-            'new_ingredient_master_id' => 'required|exists:m_ingredient_master,id',
-            'alasan'                   => 'required|string|min:10',
+            'check_id'       => 'required|exists:t_ppic_material_check,id',
+            'alasan'         => 'required|string|min:10',
+            'items'          => 'required|array|min:1',
+            'items.*.type'   => 'required|in:replace,add',
+            'items.*.new_ingredient_master_id' => 'required|exists:m_ingredient_master,id',
+            'items.*.old_ingredient_master_id' => 'required_if:items.*.type,replace|nullable|exists:m_ingredient_master,id',
+            'items.*.check_detail_id'          => 'nullable|exists:t_ppic_material_check_detail,id',
+            'items.*.alasan_item'              => 'nullable|string',
         ]);
 
-        $check  = PpicMaterialCheck::findOrFail($request->check_id);
-        $detail = PpicMaterialCheckDetail::findOrFail($request->check_detail_id);
+        $check = PpicMaterialCheck::with(['formula', 'purchaseOrder'])->findOrFail($request->check_id);
 
-        $oldIngredient = IngredientMaster::find($detail->ingredient_master_id);
-        $newIngredient = IngredientMaster::find($request->new_ingredient_master_id);
-
-        // Buat record revisi
-        $revision = PpicFormulaRevision::create([
-            'check_id'                 => $check->id,
-            'check_detail_id'          => $detail->id,
-            'formula_id'               => $check->formula_id,
-            'old_ingredient_master_id' => $detail->ingredient_master_id,
-            'new_ingredient_master_id' => $request->new_ingredient_master_id,
-            'alasan'                   => $request->alasan,
-            'status'                   => 'pending',
-            'requested_by'             => Auth::id(),
-        ]);
-
-        // Update detail: tandai ada pengajuan revisi
-        $detail->update([
-            'original_ingredient_master_id' => $detail->original_ingredient_master_id ?? $detail->ingredient_master_id,
-            'rnd_approval_status'           => 'pending',
-        ]);
-
-        // Kirim notifikasi ke divisi R&D
-        $rndDiv = Division::where('code_div', 'RND')->first();
-        if ($rndDiv) {
-            Notification::create([
-                'title'          => 'Pengajuan Revisi Formulasi dari PPIC',
-                'message'        => Auth::user()->name . ' mengajukan revisi formulasi ' .
-                    $check->formula->formula_no . ' untuk PO ' . $check->purchaseOrder->po_number .
-                    '. Bahan baku: ' . ($oldIngredient ? $oldIngredient->name : '-') .
-                    ' → ' . ($newIngredient ? $newIngredient->name : '-') .
-                    '. Alasan: ' . $request->alasan,
-                'type'           => 'warning',
-                'redirect_url'   => route('ppic.formula-revision.index'),
-                'from_user_id'   => Auth::id(),
-                'to_division_id' => $rndDiv->id,
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $check) {
+            // Buat header revisi
+            $revision = PpicFormulaRevision::create([
+                'check_id'     => $check->id,
+                'formula_id'   => $check->formula_id,
+                'alasan'       => $request->alasan,
+                'status'       => 'pending',
+                'requested_by' => Auth::id(),
             ]);
-        }
 
-        return redirect()->route('ppic.material-check.show', $check->id)
-            ->with('success', 'Pengajuan revisi formulasi berhasil dikirim ke R&D. Nomor revisi: #' . $revision->id);
+            // Buat detail items
+            foreach ($request->items as $item) {
+                \App\Models\PpicFormulaRevisionItem::create([
+                    'revision_id'               => $revision->id,
+                    'type'                      => $item['type'],
+                    'old_ingredient_master_id'  => $item['old_ingredient_master_id'] ?? null,
+                    'new_ingredient_master_id'  => $item['new_ingredient_master_id'],
+                    'check_detail_id'           => $item['check_detail_id'] ?? null,
+                    'alasan_item'               => $item['alasan_item'] ?? null,
+                ]);
+
+                // Tandai detail yang diganti
+                if (!empty($item['check_detail_id'])) {
+                    $detail = PpicMaterialCheckDetail::find($item['check_detail_id']);
+                    if ($detail) {
+                        $detail->update([
+                            'original_ingredient_master_id' => $detail->original_ingredient_master_id ?? $detail->ingredient_master_id,
+                            'rnd_approval_status'           => 'pending',
+                        ]);
+                    }
+                }
+            }
+
+            // Ringkasan perubahan untuk notifikasi
+            $replaceCount = collect($request->items)->where('type', 'replace')->count();
+            $addCount     = collect($request->items)->where('type', 'add')->count();
+            $summary = [];
+            if ($replaceCount) $summary[] = "{$replaceCount} penggantian bahan baku";
+            if ($addCount)     $summary[] = "{$addCount} penambahan bahan baku";
+
+            // Kirim notifikasi ke divisi R&D
+            $rndDiv = \App\Models\Division::where('code_div', 'RND')->first();
+            if ($rndDiv) {
+                Notification::create([
+                    'title'          => 'Pengajuan Revisi Formulasi dari PPIC',
+                    'message'        => Auth::user()->name . ' mengajukan revisi formulasi ' .
+                        $check->formula->formula_no . ' untuk PO ' . $check->purchaseOrder->po_number .
+                        '. Perubahan: ' . implode(', ', $summary) .
+                        '. Alasan: ' . $request->alasan,
+                    'type'           => 'warning',
+                    'redirect_url'   => route('ppic.formula-revision.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $rndDiv->id,
+                ]);
+            }
+        });
+
+        return redirect()->route('ppic.material-check.show', $request->check_id)
+            ->with('success', 'Pengajuan revisi formulasi berhasil dikirim ke R&D.');
     }
 
     /**

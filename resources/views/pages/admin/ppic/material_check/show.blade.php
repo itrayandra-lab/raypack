@@ -307,42 +307,71 @@
 {{-- Modal Ajukan Revisi Bahan Baku --}}
 @if(!$detail->original_ingredient_master_id || $detail->rnd_approval_status === 'rejected')
 <div class="modal fade" id="modal-revisi-{{ $detail->id }}" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-exchange"></i> Ajukan Revisi Bahan Baku: {{ $namaIM2 }}</h4>
+                <h4 class="modal-title"><i class="fa fa-exchange"></i> Ajukan Revisi Formulasi</h4>
             </div>
-            <form action="{{ route('ppic.formula-revision.store') }}" method="POST">
+            <form action="{{ route('ppic.formula-revision.store') }}" method="POST" id="form-revisi-{{ $detail->id }}">
                 @csrf
                 <input type="hidden" name="check_id" value="{{ $check->id }}">
-                <input type="hidden" name="check_detail_id" value="{{ $detail->id }}">
                 <div class="modal-body">
                     <div class="alert alert-warning" style="font-size:12px;">
                         <i class="fa fa-info-circle"></i>
-                        Pengajuan ini akan dikirim ke R&D. R&D akan membuat trial baru dengan bahan baku pengganti.
-                        Setelah formulasi baru di-release, buat sesi cek kebutuhan baru.
+                        Tambahkan semua perubahan yang dibutuhkan dalam <strong>1 pengajuan</strong>.
+                        R&D akan membuat trial baru berdasarkan semua perubahan ini sekaligus.
                     </div>
+
                     <div class="form-group">
-                        <label>Bahan Baku Saat Ini</label>
-                        <input type="text" class="form-control" value="{{ $namaIM2 }}" disabled>
+                        <label>Alasan Umum Revisi <span class="text-danger">*</span></label>
+                        <textarea name="alasan" class="form-control" rows="2" required
+                            placeholder="Jelaskan alasan revisi formulasi secara umum..."></textarea>
                     </div>
-                    <div class="form-group">
-                        <label>Bahan Baku Pengganti <span class="text-danger">*</span></label>
-                        <select name="new_ingredient_master_id" class="form-control" required>
-                            <option value="">-- Pilih Bahan Baku Pengganti --</option>
-                            @foreach($ingredientMasters as $im)
-                                @if($im->id != $detail->ingredient_master_id)
-                                    <option value="{{ $im->id }}">{{ $im->name }}</option>
-                                @endif
-                            @endforeach
-                        </select>
+
+                    <hr>
+                    <h5><i class="fa fa-list"></i> Daftar Perubahan</h5>
+
+                    <div id="revision-items-{{ $detail->id }}">
+                        {{-- Item pertama: penggantian bahan baku saat ini --}}
+                        <div class="revision-item panel panel-default" style="padding:10px;margin-bottom:8px;">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <label>Tipe</label>
+                                    <select name="items[0][type]" class="form-control item-type" required>
+                                        <option value="replace" selected>Ganti Bahan Baku</option>
+                                        <option value="add">Tambah Bahan Baku</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 col-old" style="">
+                                    <label>Bahan Baku Lama</label>
+                                    <input type="text" class="form-control" value="{{ $namaIM2 }}" disabled>
+                                    <input type="hidden" name="items[0][old_ingredient_master_id]" value="{{ $detail->ingredient_master_id }}">
+                                    <input type="hidden" name="items[0][check_detail_id]" value="{{ $detail->id }}">
+                                </div>
+                                <div class="col-md-4">
+                                    <label>Bahan Baku Baru <span class="text-danger">*</span></label>
+                                    <select name="items[0][new_ingredient_master_id]" class="form-control" required>
+                                        <option value="">-- Pilih --</option>
+                                        @foreach($ingredientMasters as $im)
+                                            @if($im->id != $detail->ingredient_master_id)
+                                                <option value="{{ $im->id }}">{{ $im->name }}</option>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-1" style="padding-top:24px;">
+                                    <button type="button" class="btn btn-danger btn-xs btn-remove-item" disabled title="Item pertama tidak bisa dihapus">
+                                        <i class="fa fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label>Alasan Penggantian <span class="text-danger">*</span></label>
-                        <textarea name="alasan" class="form-control" rows="3" required
-                            placeholder="Jelaskan alasan penggantian bahan baku..."></textarea>
-                    </div>
+
+                    <button type="button" class="btn btn-info btn-sm btn-add-item" data-target="revision-items-{{ $detail->id }}" data-detail="{{ $detail->id }}">
+                        <i class="fa fa-plus"></i> Tambah Perubahan Lain
+                    </button>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -453,6 +482,13 @@
 
 @push('scripts')
 <script>
+// Template ingredient options untuk JS
+var ingredientOptions = '<option value="">-- Pilih --</option>' +
+    @foreach($ingredientMasters as $im)
+    '<option value="{{ $im->id }}">{{ addslashes($im->name) }}</option>' +
+    @endforeach
+    '';
+
 $(document).ready(function () {
     // Saat modal Ubah Supplier dibuka, load supplier berdasarkan bahan baku saat ini
     $('[id^="modal-ubah-"]').on('show.bs.modal', function () {
@@ -482,6 +518,59 @@ $(document).ready(function () {
                 $supSelect.html('<option value="">Gagal memuat</option>').prop('disabled', false);
             });
     }
+
+    // Tambah item perubahan di modal revisi
+    $(document).on('click', '.btn-add-item', function () {
+        var containerId = $(this).data('target');
+        var $container  = $('#' + containerId);
+        var idx         = $container.find('.revision-item').length;
+
+        var html = '<div class="revision-item panel panel-default" style="padding:10px;margin-bottom:8px;">' +
+            '<div class="row">' +
+            '<div class="col-md-3"><label>Tipe</label>' +
+            '<select name="items[' + idx + '][type]" class="form-control item-type" required>' +
+            '<option value="replace">Ganti Bahan Baku</option>' +
+            '<option value="add">Tambah Bahan Baku</option>' +
+            '</select></div>' +
+            '<div class="col-md-4 col-old-' + idx + '">' +
+            '<label>Bahan Baku Lama</label>' +
+            '<select name="items[' + idx + '][old_ingredient_master_id]" class="form-control">' +
+            ingredientOptions + '</select></div>' +
+            '<div class="col-md-4"><label>Bahan Baku Baru <span class="text-danger">*</span></label>' +
+            '<select name="items[' + idx + '][new_ingredient_master_id]" class="form-control" required>' +
+            ingredientOptions + '</select></div>' +
+            '<div class="col-md-1" style="padding-top:24px;">' +
+            '<button type="button" class="btn btn-danger btn-xs btn-remove-item"><i class="fa fa-times"></i></button>' +
+            '</div></div></div>';
+
+        $container.append(html);
+    });
+
+    // Hapus item
+    $(document).on('click', '.btn-remove-item', function () {
+        $(this).closest('.revision-item').remove();
+        // Re-index semua items
+        $('[id^="revision-items-"]').each(function () {
+            $(this).find('.revision-item').each(function (idx) {
+                $(this).find('[name]').each(function () {
+                    var name = $(this).attr('name');
+                    $(this).attr('name', name.replace(/items\[\d+\]/, 'items[' + idx + ']'));
+                });
+            });
+        });
+    });
+
+    // Toggle kolom "Bahan Baku Lama" berdasarkan tipe
+    $(document).on('change', '.item-type', function () {
+        var $row = $(this).closest('.revision-item');
+        var idx  = $row.closest('[id^="revision-items-"]').find('.revision-item').index($row);
+        if ($(this).val() === 'add') {
+            $row.find('[class*="col-old"]').hide();
+            $row.find('[name*="old_ingredient_master_id"]').val('').prop('required', false);
+        } else {
+            $row.find('[class*="col-old"]').show();
+        }
+    });
 });
 </script>
 @endpush

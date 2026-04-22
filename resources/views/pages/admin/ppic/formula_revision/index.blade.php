@@ -55,8 +55,7 @@
                                 <th>Tanggal</th>
                                 <th>PO</th>
                                 <th>Formulasi</th>
-                                <th>Bahan Baku Lama</th>
-                                <th>Bahan Baku Baru</th>
+                                <th>Perubahan</th>
                                 <th>Alasan</th>
                                 <th>Pengaju</th>
                                 <th>Status</th>
@@ -79,8 +78,18 @@
                                         {{ $rev->formula->formula_no ?? '-' }}
                                     </a>
                                 </td>
-                                <td><span class="text-danger">{{ $rev->oldIngredient->name ?? '-' }}</span></td>
-                                <td><span class="text-success">{{ $rev->newIngredient->name ?? '-' }}</span></td>
+                                <td>
+                                    @foreach($rev->items as $item)
+                                        <div style="margin-bottom:3px;">
+                                            <span class="label label-{{ $item->type_color }}">{{ $item->type_label }}</span>
+                                            @if($item->type === 'replace')
+                                                <small>{{ $item->oldIngredient->name ?? '-' }} → <strong>{{ $item->newIngredient->name ?? '-' }}</strong></small>
+                                            @else
+                                                <small>+ <strong>{{ $item->newIngredient->name ?? '-' }}</strong></small>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </td>
                                 <td><small>{{ $rev->alasan }}</small></td>
                                 <td>{{ $rev->requester->name ?? '-' }}</td>
                                 <td>
