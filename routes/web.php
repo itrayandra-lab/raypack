@@ -12,10 +12,11 @@ use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
 use App\Http\Controllers\Admin\Finance\PoChangeRequestController;
+use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
+use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 
 # Master Data Controllers
 use App\Http\Controllers\Admin\Finance\PoSignoffController;
-use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Admin\LogisticsLab\IngredientMasterController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientsTechnicalController;
 use App\Http\Controllers\Admin\LogisticsLab\MaterialController;
 use App\Http\Controllers\Admin\LogisticsLab\PackagingTypeController;
+use App\Http\Controllers\Admin\LogisticsLab\PenerimaanBarangController;
 use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
 use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
@@ -524,6 +526,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         Route::resource('warehouses', WarehouseController::class)->middleware('permission:view warehouses');
 
+        # Penerimaan Barang / Goods Receipt
+        Route::resource('penerimaan-barang', PenerimaanBarangController::class);
+        Route::post('penerimaan-barang/{penerimaan_barang}/confirm', [PenerimaanBarangController::class, 'confirm'])->name('penerimaan-barang.confirm');
+
         Route::resource('resource-machines', ResourceMachineController::class)->middleware('permission:view resource machines');
         Route::get('resource-machines/template/download',   [ResourceMachineController::class , 'downloadTemplate'])->name('resource-machines.download-template');
         Route::post('resource-machines/import',             [ResourceMachineController::class , 'import'])->name('resource-machines.import');
@@ -679,5 +685,119 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Report
         Route::prefix('report')->name('report.')->group(function () {
             Route::get('sample-request', [\App\Http\Controllers\Admin\Report\SampleRequestReportController::class, 'index'])->name('sample-request.index');
+        });
+
+        # Warehouse Management — Gudang Bahan Baku
+        Route::group([
+            'prefix' => 'warehouse/raw-material',
+            'as'     => 'warehouse.gudang-bb.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBBController::class,
+        ], function () {
+            Route::get('/pembelian',        'pembelian')->name('pembelian');
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Gudang Bahan Pengemas
+        Route::group([
+            'prefix' => 'warehouse/packaging',
+            'as'     => 'warehouse.gudang-bk.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBKController::class,
+        ], function () {
+            Route::get('/pembelian',        'pembelian')->name('pembelian');
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Gudang Produk Jadi
+        Route::group([
+            'prefix' => 'warehouse/finish-good',
+            'as'     => 'warehouse.gudang-pj.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\GudangPJController::class,
+        ], function () {
+            Route::get('/',                 'index')->name('index');
+            Route::get('/create',           'create')->name('create');
+            Route::post('/',                'store')->name('store');
+            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',          'show')->name('show');
+            Route::get('/{stock}/edit',     'edit')->name('edit');
+            Route::put('/{stock}',          'update')->name('update');
+            Route::delete('/{stock}',       'destroy')->name('destroy');
+        });
+
+        # Warehouse Management — Quality Control
+        Route::group([
+            'prefix' => 'warehouse/qc',
+            'as'     => 'warehouse.qc.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\QcController::class,
+        ], function () {
+            Route::get('/antrian',          'antrian')->name('antrian');
+            Route::get('/proses/{stock}',   'prosesQc')->name('proses');
+            Route::post('/update/{stock}',  'updateQc')->name('update');
+            Route::get('/riwayat',          'riwayat')->name('riwayat');
+        });
+
+        # Warehouse Management — PPIC Booking
+        Route::group([
+            'prefix' => 'warehouse/ppic',
+            'as'     => 'warehouse.ppic.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\PpicBookingController::class,
+        ], function () {
+            Route::get('/booking',                      'index')->name('booking');
+            Route::post('/booking',                     'store')->name('booking.store');
+            Route::post('/booking/{reserve}/cancel',    'cancel')->name('booking.cancel');
+        });
+
+        # Warehouse Management — Riwayat Pergerakan Stok
+        Route::get('warehouse/stock-movement', [\App\Http\Controllers\Admin\Warehouse\StockMovementController::class, 'index'])
+            ->name('warehouse.stock-movement.index');
+
+        # Warehouse Management — Stok Awal
+        Route::get('warehouse/initial-stock/create', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'create'])
+            ->name('warehouse.stok-awal.create');
+        Route::post('warehouse/initial-stock', [\App\Http\Controllers\Admin\Warehouse\StokAwalController::class, 'store'])
+            ->name('warehouse.stok-awal.store');
+
+        # PPIC Material Requirement Check
+        Route::prefix('ppic')->name('ppic.')->group(function () {
+            Route::prefix('material-check')->name('material-check.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'index'])->name('index');
+                Route::get('/history', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'history'])->name('history');
+                Route::get('/create', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'create'])->name('create');
+                Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'store'])->name('store');
+                Route::get('/{check}', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'show'])->name('show');
+                Route::post('/{check}/refresh-stock', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock');
+                Route::post('/{check}/create-purchase-request', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request');
+                Route::post('/{check}/update-ingredient', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient');
+                Route::post('/{check}/rnd-approval', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
+                Route::get('/{check}/get-suppliers', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
+                Route::post('/{check}/booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'booking'])->name('booking');
+                Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
+            });
+
+            // Revisi Formulasi
+            Route::prefix('formula-revision')->name('formula-revision.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'store'])->name('store');
+                Route::post('/{revision}/process', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'process'])->name('process');
+                Route::post('/{revision}/complete', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'complete'])->name('complete');
+                Route::post('/{revision}/reject', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'reject'])->name('reject');
+            });
         });
     });
