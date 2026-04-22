@@ -1256,4 +1256,128 @@ class FormulaController extends Controller
             ]
         ]);
     }
+
+    /**
+     * Get formula details with composition for import feature
+     */
+    public function getFormulaDetails($id)
+    {
+        abort_unless(Auth::user()->can('view formulas'), 403);
+
+        $formula = Formula::with([
+            'details.ingredientMaster',
+            'details.supplier',
+            'details.function',
+            'customer',
+            'sampleRequest'
+        ])->findOrFail($id);
+
+        return response()->json([
+            'id' => $formula->id,
+            'formula_no' => $formula->formula_no,
+            'product_name' => $formula->product_name,
+            'customer' => $formula->customer ? $formula->customer->full_name : null,
+            'netto' => $formula->netto,
+            'unit' => $formula->unit,
+            'total_percentage' => $formula->total_percentage,
+            'details' => $formula->details->map(function($detail) {
+                return [
+                    'id' => $detail->id,
+                    'phase' => $detail->phase,
+                    'ingredient_master_id' => $detail->ingredient_master_id,
+                    'ingredient_master' => $detail->ingredientMaster ? [
+                        'id' => $detail->ingredientMaster->id,
+                        'name' => $detail->ingredientMaster->name
+                    ] : null,
+                    'supplier_id' => $detail->supplier_id,
+                    'supplier' => $detail->supplier ? [
+                        'id' => $detail->supplier->id,
+                        'full_name' => $detail->supplier->full_name
+                    ] : null,
+                    'function_id' => $detail->function_id,
+                    'function' => $detail->function ? [
+                        'id' => $detail->function->id,
+                        'function_name' => $detail->function->function_name
+                    ] : null,
+                    'percentage' => $detail->percentage,
+                    'quantity_weighted' => $detail->quantity_weighted,
+                    'note_change' => $detail->note_change
+                ];
+            })
+        ]);
+    }
+
+    /**
+     * Import composition from another formula
+     */
+    public function importComposition(Request $request, $id)
+    {
+        abort_unless(Auth::user()->can('edit formulas'), 403);
+
+        $request->validate([
+            'source_formula_id' => 'required|exists:t_formula,id'
+        ]);
+
+        $targetFormula = Formula::findOrFail($id);
+        $sourceFormula = Formula::with('details')->findOrFail($request->source_formula_id);
+
+        // Check if target formula can be edited
+        if ($targetFormula->status === 'draft') {
+            abort_unless(Auth::user()->can('edit formulas draft'), 403);
+        } elseif ($targetFormula->status === 'checking') {
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        } elseif ($targetFormula->status === 'release') {
+            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        }
+
+        if ($sourceFormula->details->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Formula sumber tidak memiliki komposisi'
+            ], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $importedCount = 0;
+            
+            foreach ($sourceFormula->details as $sourceDetail) {
+                // Create new detail for target formula
+                \App\Models\FormulaDetail::create([
+                    'formula_id' => $targetFormula->id,
+                    'phase' => $sourceDetail->phase,
+                    'ingredient_master_id' => $sourceDetail->ingredient_master_id,
+                    'supplier_id' => $sourceDetail->supplier_id,
+                    'function_id' => $sourceDetail->function_id,
+                    'percentage' => $sourceDetail->percentage,
+                    'quantity_weighted' => ($sourceDetail->percentage / 100) * $targetFormula->netto,
+                    'note_change' => $sourceDetail->note_change,
+                    'logged_at' => now()
+                ]);
+                
+                $importedCount++;
+            }
+
+            // Recalculate total percentage
+            $totalPercentage = $targetFormula->details()->sum('percentage');
+            $targetFormula->update([
+                'total_percentage' => $totalPercentage,
+                'updated_by' => Auth::id()
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "{$importedCount} bahan berhasil diimport dari {$sourceFormula->formula_no}"
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengimport komposisi: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 }

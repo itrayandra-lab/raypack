@@ -301,8 +301,13 @@
                 @endif
 
                 <div class="row">
-                    <div class="col-md-12">
+                    <div class="col-md-8">
                         <h4><i class="fa fa-flask"></i> Komposisi Bahan</h4>
+                    </div>
+                    <div class="col-md-4 text-right">
+                        <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#importFormulaModal">
+                            <i class="fa fa-download"></i> Import dari Formula Lain
+                        </button>
                     </div>
                 </div>
             
@@ -449,6 +454,68 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Import Formula --}}
+<div class="modal fade" id="importFormulaModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document" style="max-width: 90%; width: 1000px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-download"></i> Import Komposisi dari Formula Lain</h4>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                <div class="alert alert-info">
+                    <i class="fa fa-info-circle"></i> Pilih formula yang ingin diimport komposisinya. Semua bahan dari formula tersebut akan ditambahkan ke formula ini.
+                </div>
+                
+                <div class="form-group">
+                    <label>Cari Formula <span class="text-danger">*</span></label>
+                    <select id="import-formula-select" class="form-control" style="width: 100%;">
+                        <option value="">Ketik untuk mencari formula...</option>
+                    </select>
+                    <small class="text-muted">Cari berdasarkan nomor formula atau nama produk</small>
+                </div>
+                
+                <div id="formula-preview" style="display: none; margin-top: 20px;">
+                    <h5><strong>Preview Komposisi:</strong></h5>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover">
+                            <thead class="bg-light" style="position: sticky; top: 0; z-index: 10; background: #f5f5f5;">
+                                <tr>
+                                    <th width="5%">No</th>
+                                    <th width="8%">Fase</th>
+                                    <th width="25%">Bahan Baku</th>
+                                    <th width="18%">Supplier</th>
+                                    <th width="15%">Fungsi</th>
+                                    <th width="10%" class="text-right">%</th>
+                                    <th width="19%">Catatan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="formula-preview-tbody">
+                            </tbody>
+                            <tfoot style="position: sticky; bottom: 0; background: #f5f5f5; z-index: 10;">
+                                <tr class="bg-light">
+                                    <th colspan="5" class="text-right">Total</th>
+                                    <th class="text-right" id="preview-total-percentage">0%</th>
+                                    <th></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top: 2px solid #ddd;">
+                <button type="button" class="btn btn-default" data-dismiss="modal">
+                    <i class="fa fa-times"></i> Batal
+                </button>
+                <button type="button" class="btn btn-primary" id="btn-import-formula" disabled>
+                    <i class="fa fa-download"></i> Import Komposisi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -1096,4 +1163,154 @@ $(document).ready(function() {
     });
 });
 </script>
+
+<script>
+// ── Import Formula Feature ────────────────────────────────────────────────
+$(document).ready(function() {
+    let selectedFormulaData = null;
+    
+    // Initialize Select2 for formula search
+    $('#import-formula-select').select2({
+        dropdownParent: $('#importFormulaModal'),
+        placeholder: 'Ketik untuk mencari formula...',
+        minimumInputLength: 0,
+        ajax: {
+            url: '{{ route("purchase-orders-in.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    q: params.term,
+                    page: params.page || 1
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: {
+                        more: data.pagination.more
+                    }
+                };
+            },
+            cache: true
+        }
+    });
+    
+    // When formula is selected, load its details
+    $('#import-formula-select').on('select2:select', function(e) {
+        const formulaId = e.params.data.id;
+        
+        // Load formula details
+        $.get('{{ url("portal/formulas") }}/' + formulaId + '/details', function(response) {
+            selectedFormulaData = response;
+            displayFormulaPreview(response);
+            $('#btn-import-formula').prop('disabled', false);
+        }).fail(function() {
+            Swal.fire('Error', 'Gagal memuat detail formula', 'error');
+        });
+    });
+    
+    // Display formula preview
+    function displayFormulaPreview(formula) {
+        const tbody = $('#formula-preview-tbody');
+        tbody.empty();
+        
+        let totalPercentage = 0;
+        
+        if (formula.details && formula.details.length > 0) {
+            formula.details.forEach(function(detail, index) {
+                const percentage = parseFloat(detail.percentage) || 0;
+                totalPercentage += percentage;
+                
+                tbody.append(`
+                    <tr>
+                        <td class="text-center">${index + 1}</td>
+                        <td class="text-center"><span class="badge badge-info">${detail.phase || '-'}</span></td>
+                        <td>${detail.ingredient_master?.name || '-'}</td>
+                        <td><small>${detail.supplier?.full_name || '-'}</small></td>
+                        <td><small>${detail.function?.function_name || '-'}</small></td>
+                        <td class="text-right"><strong>${formatNumber(percentage)}%</strong></td>
+                        <td><small class="text-muted">${detail.note_change || '-'}</small></td>
+                    </tr>
+                `);
+            });
+            
+            // Add summary info
+            tbody.append(`
+                <tr class="info">
+                    <td colspan="7" class="text-center">
+                        <strong><i class="fa fa-info-circle"></i> Total ${formula.details.length} bahan akan diimport</strong>
+                    </td>
+                </tr>
+            `);
+        } else {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted">Tidak ada komposisi</td></tr>');
+        }
+        
+        $('#preview-total-percentage').text(formatNumber(totalPercentage) + '%');
+        $('#formula-preview').slideDown();
+    }
+    
+    // Import formula composition
+    $('#btn-import-formula').on('click', function() {
+        if (!selectedFormulaData || !selectedFormulaData.details || selectedFormulaData.details.length === 0) {
+            Swal.fire('Peringatan', 'Formula yang dipilih tidak memiliki komposisi', 'warning');
+            return;
+        }
+        
+        Swal.fire({
+            title: 'Import Komposisi?',
+            html: `Anda akan mengimport <strong>${selectedFormulaData.details.length} bahan</strong> dari formula <strong>${selectedFormulaData.formula_no}</strong>.<br><br>Bahan akan ditambahkan ke komposisi yang sudah ada.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Import',
+            cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                importFormulaComposition();
+            }
+        });
+    });
+    
+    function importFormulaComposition() {
+        const formulaId = {{ $formula->id }};
+        const sourceFormulaId = selectedFormulaData.id;
+        
+        $.ajax({
+            url: '{{ url("portal/formulas") }}/' + formulaId + '/import-composition',
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                source_formula_id: sourceFormulaId
+            },
+            success: function(response) {
+                Swal.fire({
+                    title: 'Berhasil!',
+                    text: response.message || 'Komposisi berhasil diimport',
+                    icon: 'success'
+                }).then(function() {
+                    location.reload();
+                });
+            },
+            error: function(xhr) {
+                const message = xhr.responseJSON?.message || 'Gagal mengimport komposisi';
+                Swal.fire('Error', message, 'error');
+            }
+        });
+    }
+    
+    // Reset modal when closed
+    $('#importFormulaModal').on('hidden.bs.modal', function() {
+        $('#import-formula-select').val(null).trigger('change');
+        $('#formula-preview').hide();
+        $('#btn-import-formula').prop('disabled', true);
+        selectedFormulaData = null;
+    });
+    
+    function formatNumber(num) {
+        return parseFloat(num).toFixed(3).replace(/\.?0+$/, '').replace('.', ',');
+    }
+});
+</script>
+
 @endpush

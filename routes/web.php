@@ -357,6 +357,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('formulas-from-request/{id}', [FormulaController::class , 'createFromRequest'])->name('formulas.create-from-request')->middleware('permission:create formulasi request');
         Route::get('formulas/{id}/create-trial', [FormulaController::class , 'createTrial'])->name('formulas.create-trial')->middleware('permission:create trial');
         Route::get('formulas/sample-request/{id}/detail', [FormulaController::class , 'getSampleRequestDetail'])->name('formulas.sample-request.detail');
+        Route::get('formulas/{id}/details', [FormulaController::class , 'getFormulaDetails'])->name('formulas.details')->middleware('permission:view formulas');
+        Route::post('formulas/{id}/import-composition', [FormulaController::class , 'importComposition'])->name('formulas.import-composition')->middleware('permission:edit formulas');
 
         # Formula Details management
         Route::post('formula-details', [FormulaDetailController::class , 'store'])->name('formula-details.store');
