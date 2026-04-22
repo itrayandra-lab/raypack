@@ -139,12 +139,22 @@ class PpicFormulaRevisionController extends Controller
             'processed_at' => now(),
         ]);
 
+        $revision->load(['items.oldIngredient', 'items.newIngredient', 'formula']);
+
+        // Buat ringkasan perubahan untuk flash message
+        $changes = $revision->items->map(function ($item) {
+            if ($item->type === 'replace') {
+                return ($item->oldIngredient->name ?? '-') . ' → ' . ($item->newIngredient->name ?? '-');
+            }
+            return '+ ' . ($item->newIngredient->name ?? '-');
+        })->implode(', ');
+
         // Arahkan ke halaman formulasi untuk buat trial baru
         return redirect()->route('formulas.show', $revision->formula_id)
             ->with('info',
-                'Silakan buat Trial Baru dari formulasi ini. ' .
-                'Ganti bahan baku <strong>' . $revision->oldIngredient->name . '</strong> ' .
-                'dengan <strong>' . $revision->newIngredient->name . '</strong> sesuai pengajuan PPIC.'
+                'Silakan buat <strong>Trial Baru</strong> dari formulasi ini. ' .
+                'Perubahan yang diminta PPIC: <strong>' . $changes . '</strong>. ' .
+                'Alasan: ' . $revision->alasan
             );
     }
 
