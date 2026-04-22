@@ -34,6 +34,9 @@
                             <i class="fa fa-refresh"></i> Refresh Stok
                         </button>
                     </form>
+                    <button type="button" class="btn btn-default btn-xs" data-toggle="modal" data-target="#modal-revisi-formulasi" style="margin-left:4px;">
+                        <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
+                    </button>
                     <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default btn-xs" style="margin-left:4px;">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
@@ -202,16 +205,6 @@
                                         title="Ubah Supplier">
                                         <i class="fa fa-truck"></i> Supplier
                                     </button>
-
-                                    {{-- Tombol Ajukan Revisi Bahan Baku --}}
-                                    @if(!$isChanged || $rndStatus === 'rejected')
-                                    <button type="button" class="btn btn-default btn-xs"
-                                        data-toggle="modal" data-target="#modal-revisi-{{ $detail->id }}"
-                                        title="Ajukan Revisi Bahan Baku ke R&D"
-                                        style="margin-left:2px;">
-                                        <i class="fa fa-exchange"></i> Revisi
-                                    </button>
-                                    @endif
 
                                     @if($bisaAlokasi)
                                         @if($detail->stock_reserve_id)
@@ -478,6 +471,92 @@
 
 @endforeach
 
+{{-- ===== MODAL REVISI FORMULASI (level halaman, 1 per sesi) ===== --}}
+<div class="modal fade" id="modal-revisi-formulasi" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">
+                    <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
+                    <small class="text-muted">— {{ $check->formula->formula_no ?? '-' }}</small>
+                </h4>
+            </div>
+            <form action="{{ route('ppic.formula-revision.store') }}" method="POST" id="form-revisi-global">
+                @csrf
+                <input type="hidden" name="check_id" value="{{ $check->id }}">
+                <div class="modal-body">
+                    <div class="alert alert-warning" style="font-size:12px;">
+                        <i class="fa fa-info-circle"></i>
+                        Tambahkan semua perubahan dalam <strong>1 pengajuan</strong>.
+                        R&D akan membuat trial baru berdasarkan semua perubahan ini sekaligus.
+                    </div>
+
+                    <div class="form-group">
+                        <label>Alasan Umum Revisi <span class="text-danger">*</span></label>
+                        <textarea name="alasan" class="form-control" rows="2" required
+                            placeholder="Jelaskan alasan revisi formulasi..."></textarea>
+                    </div>
+
+                    <hr>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <h5 style="margin:0;"><i class="fa fa-list"></i> Daftar Perubahan</h5>
+                        <button type="button" class="btn btn-info btn-sm" id="btn-add-global-item">
+                            <i class="fa fa-plus"></i> Tambah Perubahan
+                        </button>
+                    </div>
+
+                    <div id="global-revision-items">
+                        {{-- Item pertama --}}
+                        <div class="revision-item panel panel-default" style="padding:10px;margin-bottom:8px;">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <label>Tipe <span class="text-danger">*</span></label>
+                                    <select name="items[0][type]" class="form-control global-item-type" required>
+                                        <option value="replace">Ganti Bahan Baku</option>
+                                        <option value="add">Tambah Bahan Baku</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 col-old-wrap">
+                                    <label>Bahan Baku Lama</label>
+                                    <select name="items[0][old_ingredient_master_id]" class="form-control">
+                                        <option value="">-- Pilih dari formulasi --</option>
+                                        @foreach($check->details as $d)
+                                            <option value="{{ $d->ingredient_master_id }}">
+                                                {{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label>Bahan Baku Baru <span class="text-danger">*</span></label>
+                                    <select name="items[0][new_ingredient_master_id]" class="form-control" required>
+                                        <option value="">-- Pilih --</option>
+                                        @foreach($ingredientMasters as $im)
+                                            <option value="{{ $im->id }}">{{ $im->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-1" style="padding-top:24px;">
+                                    <button type="button" class="btn btn-danger btn-xs btn-remove-global-item" disabled>
+                                        <i class="fa fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fa fa-paper-plane"></i> Kirim ke R&D
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -519,56 +598,48 @@ $(document).ready(function () {
             });
     }
 
-    // Tambah item perubahan di modal revisi
-    $(document).on('click', '.btn-add-item', function () {
-        var containerId = $(this).data('target');
-        var $container  = $('#' + containerId);
-        var idx         = $container.find('.revision-item').length;
+    // Tambah item di modal revisi global
+    var globalIdx = 1;
+    var existingIngredients = '<option value="">-- Pilih dari formulasi --</option>' +
+        @foreach($check->details as $d)
+        '<option value="{{ $d->ingredient_master_id }}">{{ addslashes($d->ingredientMaster ? $d->ingredientMaster->name : "-") }}</option>' +
+        @endforeach
+        '';
 
+    $('#btn-add-global-item').on('click', function () {
+        var idx = globalIdx++;
         var html = '<div class="revision-item panel panel-default" style="padding:10px;margin-bottom:8px;">' +
             '<div class="row">' +
-            '<div class="col-md-3"><label>Tipe</label>' +
-            '<select name="items[' + idx + '][type]" class="form-control item-type" required>' +
+            '<div class="col-md-3"><label>Tipe <span class="text-danger">*</span></label>' +
+            '<select name="items[' + idx + '][type]" class="form-control global-item-type" required>' +
             '<option value="replace">Ganti Bahan Baku</option>' +
             '<option value="add">Tambah Bahan Baku</option>' +
             '</select></div>' +
-            '<div class="col-md-4 col-old-' + idx + '">' +
-            '<label>Bahan Baku Lama</label>' +
+            '<div class="col-md-4 col-old-wrap"><label>Bahan Baku Lama</label>' +
             '<select name="items[' + idx + '][old_ingredient_master_id]" class="form-control">' +
-            ingredientOptions + '</select></div>' +
+            existingIngredients + '</select></div>' +
             '<div class="col-md-4"><label>Bahan Baku Baru <span class="text-danger">*</span></label>' +
             '<select name="items[' + idx + '][new_ingredient_master_id]" class="form-control" required>' +
             ingredientOptions + '</select></div>' +
             '<div class="col-md-1" style="padding-top:24px;">' +
-            '<button type="button" class="btn btn-danger btn-xs btn-remove-item"><i class="fa fa-times"></i></button>' +
+            '<button type="button" class="btn btn-danger btn-xs btn-remove-global-item"><i class="fa fa-times"></i></button>' +
             '</div></div></div>';
-
-        $container.append(html);
+        $('#global-revision-items').append(html);
     });
 
-    // Hapus item
-    $(document).on('click', '.btn-remove-item', function () {
+    // Hapus item global
+    $(document).on('click', '.btn-remove-global-item', function () {
         $(this).closest('.revision-item').remove();
-        // Re-index semua items
-        $('[id^="revision-items-"]').each(function () {
-            $(this).find('.revision-item').each(function (idx) {
-                $(this).find('[name]').each(function () {
-                    var name = $(this).attr('name');
-                    $(this).attr('name', name.replace(/items\[\d+\]/, 'items[' + idx + ']'));
-                });
-            });
-        });
     });
 
-    // Toggle kolom "Bahan Baku Lama" berdasarkan tipe
-    $(document).on('change', '.item-type', function () {
+    // Toggle kolom "Bahan Baku Lama" untuk tipe Tambah
+    $(document).on('change', '.global-item-type', function () {
         var $row = $(this).closest('.revision-item');
-        var idx  = $row.closest('[id^="revision-items-"]').find('.revision-item').index($row);
         if ($(this).val() === 'add') {
-            $row.find('[class*="col-old"]').hide();
-            $row.find('[name*="old_ingredient_master_id"]').val('').prop('required', false);
+            $row.find('.col-old-wrap').hide();
+            $row.find('[name*="old_ingredient_master_id"]').val('');
         } else {
-            $row.find('[class*="col-old"]').show();
+            $row.find('.col-old-wrap').show();
         }
     });
 });
