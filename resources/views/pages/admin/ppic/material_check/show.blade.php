@@ -196,12 +196,22 @@
                                     @endif
                                 </td>
                                 <td style="white-space:nowrap;">
-                                    {{-- Tombol Ubah --}}
+                                    {{-- Tombol Ubah Supplier --}}
                                     <button type="button" class="btn btn-default btn-xs"
                                         data-toggle="modal" data-target="#modal-ubah-{{ $detail->id }}"
-                                        title="Ubah Bahan Baku / Supplier">
-                                        <i class="fa fa-pencil"></i> Ubah
+                                        title="Ubah Supplier">
+                                        <i class="fa fa-truck"></i> Supplier
                                     </button>
+
+                                    {{-- Tombol Ajukan Revisi Bahan Baku --}}
+                                    @if(!$isChanged || $rndStatus === 'rejected')
+                                    <button type="button" class="btn btn-default btn-xs"
+                                        data-toggle="modal" data-target="#modal-revisi-{{ $detail->id }}"
+                                        title="Ajukan Revisi Bahan Baku ke R&D"
+                                        style="margin-left:2px;">
+                                        <i class="fa fa-exchange"></i> Revisi
+                                    </button>
+                                    @endif
 
                                     @if($bisaAlokasi)
                                         @if($detail->stock_reserve_id)
@@ -263,35 +273,19 @@
     $namaIM2 = $im2 ? $im2->name : '-';
 @endphp
 
-{{-- Modal Ubah Bahan Baku / Supplier --}}
+{{-- Modal Ubah Supplier --}}
 <div class="modal fade" id="modal-ubah-{{ $detail->id }}" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-pencil"></i> Ubah Bahan Baku / Supplier: {{ $namaIM2 }}</h4>
+                <h4 class="modal-title"><i class="fa fa-truck"></i> Ubah Supplier: {{ $namaIM2 }}</h4>
             </div>
             <form action="{{ route('ppic.material-check.update-ingredient', $check->id) }}" method="POST">
                 @csrf
                 <input type="hidden" name="detail_id" value="{{ $detail->id }}">
+                <input type="hidden" name="ingredient_master_id" value="{{ $detail->ingredient_master_id }}">
                 <div class="modal-body">
-                    <div class="alert alert-info" style="font-size:12px;">
-                        <i class="fa fa-info-circle"></i>
-                        <strong>Ganti Supplier:</strong> Langsung tersimpan, PPIC bisa lanjut cek stok.<br>
-                        <strong>Ganti Bahan Baku:</strong> Notifikasi dikirim ke R&D untuk membuat trial formulasi baru. Setelah R&D release formula baru, buat sesi cek baru.
-                    </div>
-                    <div class="form-group">
-                        <label>Bahan Baku <span class="text-danger">*</span></label>
-                        <select name="ingredient_master_id" id="im-select-{{ $detail->id }}" class="form-control" required>
-                            <option value="">-- Pilih Bahan Baku --</option>
-                            @foreach($ingredientMasters as $im)
-                                <option value="{{ $im->id }}"
-                                    {{ $detail->ingredient_master_id == $im->id ? 'selected' : '' }}>
-                                    {{ $im->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
                     <div class="form-group">
                         <label>Supplier</label>
                         <select name="supplier_id" id="sup-select-{{ $detail->id }}"
@@ -309,6 +303,56 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Ajukan Revisi Bahan Baku --}}
+@if(!$detail->original_ingredient_master_id || $detail->rnd_approval_status === 'rejected')
+<div class="modal fade" id="modal-revisi-{{ $detail->id }}" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-exchange"></i> Ajukan Revisi Bahan Baku: {{ $namaIM2 }}</h4>
+            </div>
+            <form action="{{ route('ppic.formula-revision.store') }}" method="POST">
+                @csrf
+                <input type="hidden" name="check_id" value="{{ $check->id }}">
+                <input type="hidden" name="check_detail_id" value="{{ $detail->id }}">
+                <div class="modal-body">
+                    <div class="alert alert-warning" style="font-size:12px;">
+                        <i class="fa fa-info-circle"></i>
+                        Pengajuan ini akan dikirim ke R&D. R&D akan membuat trial baru dengan bahan baku pengganti.
+                        Setelah formulasi baru di-release, buat sesi cek kebutuhan baru.
+                    </div>
+                    <div class="form-group">
+                        <label>Bahan Baku Saat Ini</label>
+                        <input type="text" class="form-control" value="{{ $namaIM2 }}" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>Bahan Baku Pengganti <span class="text-danger">*</span></label>
+                        <select name="new_ingredient_master_id" class="form-control" required>
+                            <option value="">-- Pilih Bahan Baku Pengganti --</option>
+                            @foreach($ingredientMasters as $im)
+                                @if($im->id != $detail->ingredient_master_id)
+                                    <option value="{{ $im->id }}">{{ $im->name }}</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Alasan Penggantian <span class="text-danger">*</span></label>
+                        <textarea name="alasan" class="form-control" rows="3" required
+                            placeholder="Jelaskan alasan penggantian bahan baku..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning"><i class="fa fa-paper-plane"></i> Kirim ke R&D</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 
 {{-- Modal Alokasi (CUKUP) --}}
 @if($detail->status_ketersediaan === 'CUKUP' && !$detail->stock_reserve_id)
@@ -410,27 +454,18 @@
 @push('scripts')
 <script>
 $(document).ready(function () {
-    // Saat modal Ubah dibuka, load supplier berdasarkan bahan baku yang sudah dipilih
+    // Saat modal Ubah Supplier dibuka, load supplier berdasarkan bahan baku saat ini
     $('[id^="modal-ubah-"]').on('show.bs.modal', function () {
         var detailId   = $(this).attr('id').replace('modal-ubah-', '');
-        var imSelect   = $('#im-select-' + detailId);
         var supSelect  = $('#sup-select-' + detailId);
-        var masterId   = imSelect.val();
+        var masterId   = supSelect.closest('form').find('input[name="ingredient_master_id"]').val();
         var currentSup = supSelect.data('current-supplier');
         if (masterId) loadSuppliers(masterId, supSelect, currentSup);
     });
 
-    // Saat bahan baku berubah di modal Ubah
-    $('[id^="im-select-"]').on('change', function () {
-        var detailId  = $(this).attr('id').replace('im-select-', '');
-        var supSelect = $('#sup-select-' + detailId);
-        var masterId  = $(this).val();
-        loadSuppliers(masterId, supSelect, null);
-    });
-
     function loadSuppliers(masterId, $supSelect, selectedId) {
         if (!masterId) {
-            $supSelect.html('<option value="">-- Pilih Bahan Baku Dulu --</option>');
+            $supSelect.html('<option value="">-- Tidak ada data --</option>');
             return;
         }
         $supSelect.html('<option value="">Memuat...</option>').prop('disabled', true);

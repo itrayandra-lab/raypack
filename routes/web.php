@@ -768,8 +768,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # PPIC Material Requirement Check
         Route::prefix('ppic')->name('ppic.')->group(function () {
-            Route::prefix('material-check')->name('material-check.')->group(function () {
-                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'index'])->name('index');
+            Route::prefix('material-check')->name('material-check.')->group(function () {                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'index'])->name('index');
                 Route::get('/history', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'history'])->name('history');
                 Route::get('/create', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'create'])->name('create');
                 Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'store'])->name('store');
@@ -781,6 +780,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/{check}/get-suppliers', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
                 Route::post('/{check}/booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'booking'])->name('booking');
                 Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
+            });
+
+            // Revisi Formulasi
+            Route::prefix('formula-revision')->name('formula-revision.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'index'])->name('index');
+                Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'store'])->name('store');
+                Route::post('/{revision}/process', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'process'])->name('process');
+                Route::post('/{revision}/complete', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'complete'])->name('complete');
+                Route::post('/{revision}/reject', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'reject'])->name('reject');
             });
         });
     });

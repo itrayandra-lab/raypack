@@ -632,7 +632,7 @@
                 <!-- PPIC -->
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -644,6 +644,17 @@
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
                                 <i class="mdi mdi-circle-small"></i> Riwayat Cek
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Revisi Formulasi
+                                @php
+                                    $pendingRevisi = \App\Models\PpicFormulaRevision::where('status', 'pending')->count();
+                                @endphp
+                                @if($pendingRevisi > 0)
+                                    <span class="badge badge-warning pull-right" style="font-size:9px;">{{ $pendingRevisi }}</span>
+                                @endif
                             </a>
                         </li>
                     </ul>
