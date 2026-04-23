@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
 use App\Models\IngredientsTechnical;
-use App\Models\PurchaseOrder;
+use App\Models\ProcurementOrder;
 use App\Models\Stock;
 use App\Models\StockReserve;
 use App\Models\Supplier;
 use App\Models\Uom;
 use App\Models\Warehouse;
 use App\Services\StockService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Yajra\DataTables\Facades\DataTables;
 
 class GudangBBController extends Controller
 {
@@ -23,35 +25,65 @@ class GudangBBController extends Controller
      */
     public function pembelian(Request $request)
     {
-        // PO dengan item bahan baku: item yang memiliki description atau product_id
-        // (PO IN dari supplier untuk kebutuhan bahan baku)
-        $query = PurchaseOrder::with(['supplier', 'items.uom', 'statusOrder'])
-            ->where('type', 'in')
-            ->orderBy('po_date', 'desc');
+        if ($request->ajax()) {
+            $query = ProcurementOrder::with(['supplier', 'createdBy'])->orderByDesc('po_date');
 
-        // Filter berdasarkan supplier
-        if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->supplier_id);
+            // Filter status untuk gudang (tidak tampilkan Draft & Cancelled)
+            if ($request->filled('status_filter') && $request->status_filter !== 'all') {
+                $query->where('status', $request->status_filter);
+            } else {
+                // Default: hanya tampilkan yang relevan untuk gudang
+                $query->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']);
+            }
+
+            if ($request->filled('supplier_id')) {
+                $query->where('supplier_id', $request->supplier_id);
+            }
+            if ($request->filled('date_from')) {
+                $query->whereDate('po_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('po_date', '<=', $request->date_to);
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('po_number_link', fn($r) => '<a href="' . route('procurement-orders.show', $r->id) . '" style="font-weight:bold;color:#1a73e8">' . $r->po_number . '</a>')
+                ->addColumn('supplier_name', fn($r) => $r->supplier?->full_name ?? '-')
+                ->addColumn('created_by_name', fn($r) => $r->createdBy?->name ?? '-')
+                ->addColumn('po_date_fmt', fn($r) => Carbon::parse($r->po_date)->format('d/m/Y'))
+                ->addColumn('grand_total_fmt', fn($r) => 'Rp ' . number_format($r->grand_total, 0, ',', '.'))
+                ->addColumn('status_badge', function ($r) {
+                    $e = ProcurementOrder::$statusMap[$r->status] ?? ['label' => $r->status, 'color' => 'default'];
+                    return '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                })
+                ->addColumn('action', function ($r) {
+                    $btn = '';
+                    // Hanya tampilkan tombol Terima jika status Sent atau Partial
+                    if (in_array($r->status, ['Sent', 'Partial'])) {
+                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs btn-primary">';
+                        $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
+                    }
+                    $btn .= '<a href="' . route('procurement-orders.show', $r->id) . '" class="btn btn-xs btn-info">';
+                    $btn .= '<i class="fa fa-eye"></i></a>';
+                    return $btn;
+                })
+                ->rawColumns(['po_number_link', 'status_badge', 'action'])
+                ->make(true);
         }
 
-        // Filter berdasarkan tanggal PO
-        if ($request->filled('date_from')) {
-            $query->whereDate('po_date', '>=', $request->date_from);
-        }
-        if ($request->filled('date_to')) {
-            $query->whereDate('po_date', '<=', $request->date_to);
-        }
+        // Status counts untuk gudang (hanya yang relevan)
+        $counts = [
+            'all'      => ProcurementOrder::whereIn('status', ['Sent', 'Partial', 'Received', 'Return'])->count(),
+            'Sent'     => ProcurementOrder::where('status', 'Sent')->count(),
+            'Partial'  => ProcurementOrder::where('status', 'Partial')->count(),
+            'Received' => ProcurementOrder::where('status', 'Received')->count(),
+            'Return'   => ProcurementOrder::where('status', 'Return')->count(),
+        ];
 
-        // Filter berdasarkan nomor PO
-        if ($request->filled('search')) {
-            $query->where('po_number', 'like', '%' . $request->search . '%');
-        }
-
-        $pos = $query->paginate(20)->withQueryString();
         $suppliers = Supplier::orderBy('supplier_name')->get();
         $page = 'Gudang Bahan Baku - Pembelian';
-
-        return view('pages.admin.warehouse.gudang_bb.pembelian', compact('pos', 'suppliers', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.pembelian', compact('page', 'counts', 'suppliers'));
     }
 
     /**

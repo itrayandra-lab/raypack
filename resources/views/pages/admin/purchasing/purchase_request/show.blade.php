@@ -96,7 +96,7 @@
                         <i class="fa fa-edit"></i> Edit
                     </a>
                     <button type="button" class="btn btn-primary btn-sm" onclick="submitRequest({{ $purchaseRequest->id }})">
-                        <i class="fa fa-paper-plane"></i> Ajukan
+                        <i class="fa fa-paper-plane"></i> Ajukan Permintaan
                     </button>
                     @endif
                 @endcan
@@ -131,7 +131,7 @@
 @push('scripts')
 <script>
 function submitRequest(id) {
-    Swal.fire({ title: 'Submit Purchase Request?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Submit', cancelButtonText: 'Batal' })
+    Swal.fire({ title: 'Ajukan Permintaan Pembelian?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Ajukan', cancelButtonText: 'Batal' })
         .then(r => {
             if (r.isConfirmed) {
                 $.post("{{ url('portal/purchase-requests') }}/" + id + "/submit", { _token: "{{ csrf_token() }}" })
@@ -141,7 +141,7 @@ function submitRequest(id) {
         });
 }
 function approveRequest(id) {
-    Swal.fire({ title: 'Approve Purchase Request?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Approve', cancelButtonText: 'Batal' })
+    Swal.fire({ title: 'Setujui Permintaan Pembelian?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Setujui', cancelButtonText: 'Batal' })
         .then(r => {
             if (r.isConfirmed) {
                 $.post("{{ url('portal/purchase-requests') }}/" + id + "/approve", { _token: "{{ csrf_token() }}" })
@@ -151,7 +151,7 @@ function approveRequest(id) {
         });
 }
 function rejectRequest(id) {
-    Swal.fire({ title: 'Reject Purchase Request?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Reject', cancelButtonText: 'Batal' })
+    Swal.fire({ title: 'Tolak Permintaan Pembelian?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Tolak', cancelButtonText: 'Batal' })
         .then(r => {
             if (r.isConfirmed) {
                 $.post("{{ url('portal/purchase-requests') }}/" + id + "/reject", { _token: "{{ csrf_token() }}" })

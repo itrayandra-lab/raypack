@@ -13,6 +13,7 @@ class GoodsReceiptItem extends Model
 
     protected $fillable = [
         'goods_receipt_id',
+        'procurement_order_item_id',
         'description',
         'netto',
         'qty',
@@ -34,5 +35,10 @@ class GoodsReceiptItem extends Model
     public function unit()
     {
         return $this->belongsTo(Uom::class, 'unit_id');
+    }
+
+    public function procurementOrderItem()
+    {
+        return $this->belongsTo(ProcurementOrderItem::class, 'procurement_order_item_id');
     }
 }

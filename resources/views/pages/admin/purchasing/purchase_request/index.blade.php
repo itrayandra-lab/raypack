@@ -54,7 +54,7 @@
                 @can('create purchase requests')
                 <div style="margin-bottom:12px">
                     <a href="{{ route('purchase-requests.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> Buat Purchase Request
+                        <i class="fa fa-plus"></i> Buat Permintaan Pembelian
                     </a>
                 </div>
                 @endcan
@@ -63,7 +63,7 @@
                     <thead>
                         <tr>
                             <th width="4%">#</th>
-                            <th width="20%">Info PR</th>
+                            <th width="20%">Info Permintaan</th>
                             <th width="34%">Nama Barang</th>
                             <th width="14%">Qty</th>
                             <th width="16%">Status Item</th>

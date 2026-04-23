@@ -706,6 +706,34 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('/{stock}',       'destroy')->name('destroy');
         });
 
+        # Penerimaan Barang dari PO
+        Route::group([
+            'prefix' => 'warehouse/penerimaan-po',
+            'as'     => 'warehouse.penerimaan-po.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\PenerimaanDariPoController::class,
+        ], function () {
+            Route::get('/',             'index')->name('index');
+            Route::get('/create',       'create')->name('create');
+            Route::post('/',            'store')->name('store');
+            Route::get('/{penerimaanPo}',       'show')->name('show');
+            Route::get('/{penerimaanPo}/edit',  'edit')->name('edit');
+            Route::put('/{penerimaanPo}',       'update')->name('update');
+            Route::post('/{penerimaanPo}/confirm', 'confirm')->name('confirm');
+        });
+
+        # Retur Barang ke Supplier
+        Route::group([
+            'prefix' => 'warehouse/retur-barang',
+            'as'     => 'warehouse.retur-barang.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\ReturBarangController::class,
+        ], function () {
+            Route::get('/',                     'index')->name('index');
+            Route::get('/create',               'create')->name('create');
+            Route::post('/',                    'store')->name('store');
+            Route::get('/api/po-items',         'getPoItems')->name('po-items');
+            Route::get('/{returBarang}',        'show')->name('show');
+        });
+
         # Warehouse Management — Gudang Bahan Pengemas
         Route::group([
             'prefix' => 'warehouse/packaging',

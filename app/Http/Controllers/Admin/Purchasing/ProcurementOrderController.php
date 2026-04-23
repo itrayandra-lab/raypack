@@ -54,9 +54,20 @@ class ProcurementOrderController extends Controller
 
         if ($request->ajax()) {
             $query = ProcurementOrder::with(['supplier', 'createdBy'])->orderByDesc('created_at');
+
             if ($request->filled('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
             }
+            if ($request->filled('supplier_id')) {
+                $query->where('supplier_id', $request->supplier_id);
+            }
+            if ($request->filled('date_from')) {
+                $query->whereDate('po_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('po_date', '<=', $request->date_to);
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('po_number_link', fn($r) => '<a href="' . route('procurement-orders.show', $r->id) . '" style="font-weight:bold;color:#1a73e8">' . $r->po_number . '</a>')
@@ -89,17 +100,21 @@ class ProcurementOrderController extends Controller
         }
 
         $counts = [
-            'all'       => ProcurementOrder::count(),
-            'Draft'     => ProcurementOrder::where('status', 'Draft')->count(),
-            'Sent'      => ProcurementOrder::where('status', 'Sent')->count(),
-            'Open'      => ProcurementOrder::where('status', 'Open')->count(),
-            'Closed'    => ProcurementOrder::where('status', 'Closed')->count(),
-            'Cancelled' => ProcurementOrder::where('status', 'Cancelled')->count(),
+            'all'      => ProcurementOrder::count(),
+            'Draft'    => ProcurementOrder::where('status', 'Draft')->count(),
+            'Sent'     => ProcurementOrder::where('status', 'Sent')->count(),
+            'Partial'  => ProcurementOrder::where('status', 'Partial')->count(),
+            'Received' => ProcurementOrder::where('status', 'Received')->count(),
+            'Return'   => ProcurementOrder::where('status', 'Return')->count(),
+            'Cancelled'=> ProcurementOrder::where('status', 'Cancelled')->count(),
         ];
 
+        $suppliers = Supplier::orderBy('supplier_name')->get();
+
         return view('pages.admin.purchasing.procurement_order.index', [
-            'page'   => 'Procurement Order',
-            'counts' => $counts,
+            'page'      => 'Pesanan Pembelian',
+            'counts'    => $counts,
+            'suppliers' => $suppliers,
         ]);
     }
 
@@ -134,7 +149,7 @@ class ProcurementOrderController extends Controller
             ];
         })->values();
 
-        return view('pages.admin.purchasing.procurement_order.create', compact('suppliers', 'uoms', 'converters', 'convertersJs', 'uomsJs', 'ppnRate', 'previewPoNumber') + ['page' => 'Buat Procurement Order']);
+        return view('pages.admin.purchasing.procurement_order.create', compact('suppliers', 'uoms', 'converters', 'convertersJs', 'uomsJs', 'ppnRate', 'previewPoNumber') + ['page' => 'Buat Pesanan Pembelian']);
     }
 
     public function store(Request $request)
@@ -216,7 +231,7 @@ class ProcurementOrderController extends Controller
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest']);
         return view('pages.admin.purchasing.procurement_order.show', [
-            'page' => 'Detail Procurement Order',
+            'page' => 'Detail Pesanan Pembelian',
             'po'   => $procurementOrder,
         ]);
     }
@@ -226,7 +241,7 @@ class ProcurementOrderController extends Controller
         abort_unless(auth()->user()->can('delete procurement orders'), 403);
         abort_unless($procurementOrder->status === 'Draft', 403);
         $procurementOrder->delete();
-        return response()->json(['success' => true, 'message' => 'Procurement Order berhasil dihapus.']);
+        return response()->json(['success' => true, 'message' => 'Pesanan Pembelian berhasil dihapus.']);
     }
 
     public function edit(ProcurementOrder $procurementOrder)
@@ -273,7 +288,7 @@ class ProcurementOrderController extends Controller
         return view('pages.admin.purchasing.procurement_order.edit', compact(
             'procurementOrder', 'suppliers', 'uoms', 'converters',
             'convertersJs', 'uomsJs', 'ppnRate', 'existingItemsJs'
-        ) + ['page' => 'Edit Procurement Order']);
+        ) + ['page' => 'Edit Pesanan Pembelian']);
     }
 
     public function update(Request $request, ProcurementOrder $procurementOrder)
@@ -354,17 +369,18 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
 
-        $request->validate(['status' => 'required|in:Draft,Sent,Open,Closed,Cancelled']);
+        $request->validate(['status' => 'required|in:Draft,Sent,Partial,Received,Return,Cancelled']);
 
         $from = $procurementOrder->status;
         $to   = $request->status;
 
-        // Transisi yang diizinkan
         $allowed = [
-            'Draft'  => ['Sent', 'Cancelled'],
-            'Sent'   => ['Open', 'Cancelled'],
-            'Open'   => ['Closed', 'Cancelled'],
-            'Closed' => [],
+            'Draft'    => ['Sent', 'Cancelled'],
+            'Sent'     => ['Partial', 'Received', 'Cancelled'],
+            'Partial'  => ['Received', 'Return', 'Cancelled'],
+            'Received' => ['Return'],
+            'Return'   => [],
+            'Cancelled'=> [],
         ];
 
         if (!in_array($to, $allowed[$from] ?? [])) {

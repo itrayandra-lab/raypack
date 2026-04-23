@@ -20,6 +20,7 @@ class GoodsReceipt extends Model
     ];
 
     protected $fillable = [
+        'procurement_order_id',
         'receipt_number',
         'destination',
         'received_date',
@@ -61,6 +62,11 @@ class GoodsReceipt extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    public function procurementOrder()
+    {
+        return $this->belongsTo(ProcurementOrder::class, 'procurement_order_id');
     }
 
     public function items()

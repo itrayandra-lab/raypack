@@ -142,7 +142,7 @@
                 <div class="panel-footer text-right">
                     <a href="{{ route('procurement-orders.index') }}" class="btn btn-default">Batal</a>
                     <button type="submit" class="btn btn-primary">
-                        <i class="fa fa-save"></i> Simpan Procurement Order
+                        <i class="fa fa-save"></i> Simpan Pesanan Pembelian
                     </button>
                 </div>
             </div>
@@ -432,7 +432,7 @@ $(document).ready(function () {
             url: $(this).attr('action'), type: 'POST', data: $(this).serialize(),
             success: res => { window.location.href = res.redirect || "{{ route('procurement-orders.index') }}"; },
             error: xhr => {
-                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Procurement Order');
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Pesanan Pembelian');
                 let msg = 'Terjadi kesalahan.';
                 if (xhr.responseJSON?.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
                 else if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;

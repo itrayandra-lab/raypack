@@ -245,7 +245,7 @@ class PurchaseRequestController extends Controller
         }
 
         return view('pages.admin.purchasing.purchase_request.index', [
-            'page'         => 'Purchase Request',
+            'page'         => 'Permintaan Pembelian',
             'statusCounts' => $this->getItemStatusCounts(),
             'totalCount'   => $this->baseItemQuery()->count(),
             'uoms'         => \App\Models\Uom::orderBy('name')->get(),
@@ -281,7 +281,7 @@ class PurchaseRequestController extends Controller
 
         $uoms = Uom::orderBy('name')->get();
         return view('pages.admin.purchasing.purchase_request.create', [
-            'page' => 'Buat Purchase Request',
+            'page' => 'Buat Permintaan Pembelian',
             'uoms' => $uoms,
         ]);
     }
@@ -338,7 +338,7 @@ class PurchaseRequestController extends Controller
 
         $purchaseRequest->load(['requester', 'items.uom']);
         return view('pages.admin.purchasing.purchase_request.show', [
-            'page'            => 'Detail Purchase Request',
+            'page'            => 'Detail Permintaan Pembelian',
             'purchaseRequest' => $purchaseRequest,
         ]);
     }
@@ -363,7 +363,7 @@ class PurchaseRequestController extends Controller
         })->values()->toArray();
 
         return view('pages.admin.purchasing.purchase_request.edit', [
-            'page'            => 'Edit Purchase Request',
+            'page'            => 'Edit Permintaan Pembelian',
             'purchaseRequest' => $purchaseRequest,
             'uoms'            => $uoms,
             'itemsData'       => $itemsData,
@@ -420,7 +420,7 @@ class PurchaseRequestController extends Controller
     {
         abort_unless(auth()->user()->can('delete purchase requests'), 403);
         $purchaseRequest->delete();
-        return response()->json(['success' => true, 'message' => 'Purchase Request berhasil dihapus.']);
+        return response()->json(['success' => true, 'message' => 'Permintaan Pembelian berhasil dihapus.']);
     }
 
     public function submit(PurchaseRequest $purchaseRequest)
