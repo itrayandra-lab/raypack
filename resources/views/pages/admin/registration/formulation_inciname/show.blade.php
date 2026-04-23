@@ -260,9 +260,9 @@
                                                                @foreach($ingredient['inciname_list'] as $inciItem)
                                                                @php
                                                                    $conv = ($ingredient['percentage'] / 100) * $inciItem['percentage_breakdown'];
-                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 6, '.', ''), '0'), '.');
+                                                                   $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
                                                                    $percentBahan = rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.');
-                                                                   $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 2, '.', ''), '0'), '.');
+                                                                   $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 6, '.', ''), '0'), '.');
                                                                @endphp
                                                                <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
                                                                    <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem['inci_name'] }}</div>
@@ -288,7 +288,8 @@
                                                     <small><strong class="text-success conversion-value">
                                                         @php
                                                             $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
-                                                            echo rtrim(rtrim(number_format($conversion, 6, '.', ''), '0'), '.');
+                                                            // Use higher precision (8 decimals) before trimming to avoid rounding issues
+                                                            echo rtrim(rtrim(number_format($conversion, 8, '.', ''), '0'), '.');
                                                         @endphp%
                                                     </strong></small>
                                                 </td>
@@ -312,7 +313,7 @@
                                                             }
                                                         }
                                                     }
-                                                    echo rtrim(rtrim(number_format($totalConversion, 4, '.', ''), '0'), '.');
+                                                    echo rtrim(rtrim(number_format($totalConversion, 8, '.', ''), '0'), '.');
                                                 @endphp%
                                             </strong>
                                         </td>
