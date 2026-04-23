@@ -34,7 +34,7 @@
         <div class="panel panel-default">
             <div class="panel-body" style="padding:12px 15px">
                 <div class="row">
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Supplier</label>
                         <select id="filter-supplier" class="form-control select2-supplier">
                             <option value="">Semua Supplier</option>
@@ -43,27 +43,19 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Dari Tanggal</label>
                         <input type="date" id="filter-date-from" class="form-control">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Sampai Tanggal</label>
                         <input type="date" id="filter-date-to" class="form-control">
                     </div>
                     <div class="col-md-2">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">&nbsp;</label>
-                        <button type="button" id="btn-filter" class="btn btn-default btn-block">
-                            <i class="fa fa-filter"></i> Filter
+                        <button type="button" id="btn-filter" class="btn btn-primary btn-block">
+                            <i class="fa fa-search"></i> Cari
                         </button>
-                    </div>
-                    <div class="col-md-3 text-right">
-                        <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">&nbsp;</label>
-                        @can('create procurement orders')
-                        <a href="{{ route('procurement-orders.create') }}" class="btn btn-success btn-block">
-                            <i class="fa fa-plus"></i> Buat Pesanan Pembelian
-                        </a>
-                        @endcan
                     </div>
                 </div>
             </div>
@@ -75,6 +67,15 @@
                 <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
+
+                {{-- Tombol Buat PO --}}
+                @can('create procurement orders')
+                <div style="margin-bottom: 15px;">
+                    <a href="{{ route('procurement-orders.create') }}" class="btn btn-success">
+                        <i class="fa fa-plus"></i> Buat Pesanan Pembelian
+                    </a>
+                </div>
+                @endcan
 
                 {{-- Status Filter --}}
                 <div class="status-nav-wrapper" style="margin-bottom:16px">

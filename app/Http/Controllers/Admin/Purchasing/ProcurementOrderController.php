@@ -16,6 +16,33 @@ use Yajra\DataTables\Facades\DataTables;
 
 class ProcurementOrderController extends Controller
 {
+    public function searchMasterItems(Request $request)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+        $q    = $request->input('q', '');
+        $type = $request->input('type', 'INGREDIENT'); // INGREDIENT or PACKAGING
+
+        if ($type === 'INGREDIENT') {
+            $items = \App\Models\IngredientMaster::where('name', 'like', "%{$q}%")
+                ->orderBy('name')->limit(30)->get()
+                ->map(fn($i) => [
+                    'id'        => $i->id,
+                    'item_name' => $i->name,
+                    'item_type' => 'INGREDIENT',
+                ]);
+        } else {
+            $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
+                ->orderBy('package_name')->limit(30)->get()
+                ->map(fn($i) => [
+                    'id'        => $i->id,
+                    'item_name' => $i->package_name,
+                    'item_type' => 'PACKAGING',
+                ]);
+        }
+
+        return response()->json(['results' => $items]);
+    }
+
     public function searchPrItems(Request $request)
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
@@ -87,6 +114,13 @@ class ProcurementOrderController extends Controller
                     $btn .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     if ($user->can('edit procurement orders') && $r->status === 'Draft') {
                         $btn .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                    }
+                    if ($r->status === 'Return') {
+                        $retur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->latest()->first();
+                        if ($retur) {
+                            $btn .= '<li class="divider"></li>';
+                            $btn .= '<li><a href="' . route('warehouse.retur-barang.show', $retur->id) . '"><i class="fa fa-undo text-warning"></i> Lihat Retur</a></li>';
+                        }
                     }
                     if ($user->can('delete procurement orders') && $r->status === 'Draft') {
                         $btn .= '<li class="divider"></li>';

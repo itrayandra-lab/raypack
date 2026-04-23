@@ -83,7 +83,7 @@
                             <tr>
                                 <td>{{ $i + 1 }}</td>
                                 <td>{{ $item->procurementOrderItem?->item_name ?? '-' }}</td>
-                                <td class="text-right">{{ number_format($item->qty_retur, 3) }}</td>
+                                <td class="text-right">{{ rtrim(rtrim(number_format($item->qty_retur, 4, '.', ''), '0'), '.') }}</td>
                                 <td>{{ $item->procurementOrderItem?->uom?->symbol ?? '-' }}</td>
                                 <td>{{ $item->alasan_item ?? '-' }}</td>
                             </tr>
@@ -96,6 +96,15 @@
                     <a href="{{ route('warehouse.retur-barang.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
+                    @if($returBarang->procurementOrder?->status !== 'Received')
+                    <form action="{{ route('warehouse.retur-barang.destroy', $returBarang->id) }}" method="POST" style="display:inline" id="form-delete">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" class="btn btn-danger" onclick="confirmDelete()">
+                            <i class="fa fa-trash"></i> Hapus & Kembalikan Qty
+                        </button>
+                    </form>
+                    @endif
                 </div>
 
             </div>
@@ -103,3 +112,23 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function confirmDelete() {
+    Swal.fire({
+        title: 'Hapus Retur Ini?',
+        html: 'Data retur akan dihapus dan <strong>qty_received PO akan dikembalikan</strong> ke kondisi sebelum retur.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        confirmButtonText: 'Ya, Hapus & Kembalikan',
+        cancelButtonText: 'Batal'
+    }).then(result => {
+        if (result.isConfirmed) {
+            document.getElementById('form-delete').submit();
+        }
+    });
+}
+</script>
+@endpush

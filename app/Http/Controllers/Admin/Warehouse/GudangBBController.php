@@ -21,12 +21,36 @@ class GudangBBController extends Controller
     public function __construct(private StockService $stockService) {}
 
     /**
+     * Detail PO untuk Warehouse (view only untuk keperluan gudang).
+     */
+    public function showPembelian($id)
+    {
+        $po = ProcurementOrder::with([
+            'supplier',
+            'items.uom',
+            'createdBy'
+        ])->findOrFail($id);
+
+        // Load relationships berdasarkan item_type
+        $po->items->each(function ($item) {
+            if ($item->item_type === 'INGREDIENT' && $item->item_id) {
+                $item->load('ingredientMaster');
+            } elseif ($item->item_type === 'PACKAGING' && $item->item_id) {
+                $item->load('packagingType');
+            }
+        });
+
+        $page = 'Detail Pesanan Pembelian - Gudang';
+        return view('pages.admin.warehouse.gudang_bb.show_pembelian', compact('po', 'page'));
+    }
+
+    /**
      * Tampilkan daftar PO dari modul Purchasing dengan filter kategori Bahan Baku.
      */
     public function pembelian(Request $request)
     {
         if ($request->ajax()) {
-            $query = ProcurementOrder::with(['supplier', 'createdBy'])->orderByDesc('po_date');
+            $query = ProcurementOrder::with(['supplier', 'createdBy'])->orderByDesc('updated_at');
 
             // Filter status untuk gudang (tidak tampilkan Draft & Cancelled)
             if ($request->filled('status_filter') && $request->status_filter !== 'all') {
@@ -48,23 +72,41 @@ class GudangBBController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('po_number_link', fn($r) => '<a href="' . route('procurement-orders.show', $r->id) . '" style="font-weight:bold;color:#1a73e8">' . $r->po_number . '</a>')
+                ->addColumn('po_number_link', fn($r) => '<a href="' . route('warehouse.gudang-bb.show-pembelian', $r->id) . '" style="font-weight:bold;color:#1a73e8">' . $r->po_number . '</a>')
                 ->addColumn('supplier_name', fn($r) => $r->supplier?->full_name ?? '-')
                 ->addColumn('created_by_name', fn($r) => $r->createdBy?->name ?? '-')
                 ->addColumn('po_date_fmt', fn($r) => Carbon::parse($r->po_date)->format('d/m/Y'))
                 ->addColumn('grand_total_fmt', fn($r) => 'Rp ' . number_format($r->grand_total, 0, ',', '.'))
                 ->addColumn('status_badge', function ($r) {
                     $e = ProcurementOrder::$statusMap[$r->status] ?? ['label' => $r->status, 'color' => 'default'];
-                    return '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                    $badge = '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                    // Tampilkan badge "Ada Retur" hanya jika status Partial tapi pernah ada retur
+                    if ($r->status === 'Partial') {
+                        $hasRetur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->exists();
+                        if ($hasRetur) {
+                            $badge .= ' <span class="badge badge-warning" title="PO ini pernah ada retur barang"><i class="fa fa-undo"></i> Ada Retur</span>';
+                        }
+                    }
+                    return $badge;
                 })
                 ->addColumn('action', function ($r) {
                     $btn = '';
-                    // Hanya tampilkan tombol Terima jika status Sent atau Partial
-                    if (in_array($r->status, ['Sent', 'Partial'])) {
-                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs btn-primary">';
-                        $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
+                    // Tombol Terima jika status Sent, Partial, atau Return (barang pengganti)
+                    if (in_array($r->status, ['Sent', 'Partial', 'Return'])) {
+                        $label = $r->status === 'Return' ? '<i class="fa fa-inbox"></i> Terima Pengganti' : '<i class="fa fa-inbox"></i> Terima';
+                        $btnClass = $r->status === 'Return' ? 'btn-warning' : 'btn-primary';
+                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs ' . $btnClass . '">';
+                        $btn .= $label . '</a> ';
                     }
-                    $btn .= '<a href="' . route('procurement-orders.show', $r->id) . '" class="btn btn-xs btn-info">';
+                    // Tampilkan tombol Lihat Retur hanya jika status bukan Received
+                    if ($r->status !== 'Received') {
+                        $retur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->latest()->first();
+                        if ($retur) {
+                            $btn .= '<a href="' . route('warehouse.retur-barang.show', $retur->id) . '" class="btn btn-xs btn-warning">';
+                            $btn .= '<i class="fa fa-undo"></i> Retur</a> ';
+                        }
+                    }
+                    $btn .= '<a href="' . route('warehouse.gudang-bb.show-pembelian', $r->id) . '" class="btn btn-xs btn-info">';
                     $btn .= '<i class="fa fa-eye"></i></a>';
                     return $btn;
                 })

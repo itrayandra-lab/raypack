@@ -59,6 +59,17 @@
                 </div>
                 @endcan
 
+                {{-- Info untuk Approver --}}
+                @can('approve purchase requests')
+                <div class="alert alert-info" style="margin-bottom: 15px; border-left: 4px solid #3498db;">
+                    <i class="fa fa-info-circle"></i> <strong>Informasi untuk Approver:</strong>
+                    <p style="margin: 5px 0 0 0;">
+                        Klik tombol <span class="badge badge-warning"><i class="fa fa-check-square-o"></i> Review</span> 
+                        di kolom <strong>Aksi</strong> untuk menyetujui, menolak, atau menunda item permintaan pembelian.
+                    </p>
+                </div>
+                @endcan
+
                 <table id="pr-table" class="table table-striped table-bordered dt-responsive" style="width:100%">
                     <thead>
                         <tr>

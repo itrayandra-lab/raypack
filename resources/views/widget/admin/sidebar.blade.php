@@ -559,7 +559,7 @@
                         </li>
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Retur Barang') }}" href="{{ route('warehouse.retur-barang.index') }}">
-                                <i class="fa fa-undo"></i> Retur Barang
+                                <i class="mdi mdi-circle-small"></i> Retur Barang
                             </a>
                         </li>
                     </ul>

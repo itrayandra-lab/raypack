@@ -76,12 +76,12 @@ class ReturBarangController extends Controller
         $request->validate([
             'procurement_order_id'              => 'required|exists:t_procurement_order,id',
             'tanggal_retur'                     => 'required|date',
-            'no_invoice_retur'                  => 'required|string|max:100',
+            'no_invoice_retur'                  => 'nullable|string|max:100',
             'alasan'                            => 'required|string',
             'catatan'                           => 'nullable|string|max:500',
             'items'                             => 'required|array|min:1',
             'items.*.procurement_order_item_id' => 'required|exists:t_procurement_order_item,id',
-            'items.*.qty_retur'                 => 'required|numeric|min:0.001',
+            'items.*.qty_retur'                 => 'nullable|numeric|min:0.001',
             'items.*.alasan_item'               => 'nullable|string|max:500',
         ]);
 
@@ -101,6 +101,9 @@ class ReturBarangController extends Controller
             ]);
 
             foreach ($request->items as $item) {
+                // Skip item yang tidak punya qty_retur (item di-uncheck)
+                if (empty($item['qty_retur'])) continue;
+
                 ReturBarangItem::create([
                     'retur_barang_id'          => $retur->id,
                     'procurement_order_item_id'=> $item['procurement_order_item_id'],
@@ -115,8 +118,26 @@ class ReturBarangController extends Controller
                 }
             }
 
-            // Update status PO jadi Return
-            $po->update(['status' => 'Return']);
+            // Update status PO berdasarkan kondisi aktual
+            $po->load('items');
+            $totalQty     = $po->items->sum('quantity');
+            $totalReceived = $po->items->sum('qty_received');
+            $anyReceived  = $po->items->some(fn($i) => $i->qty_received > 0);
+            $allReturned  = $po->items->every(fn($i) => $i->qty_received <= 0);
+            $allFull      = $po->items->every(fn($i) => $i->qty_received >= $i->quantity);
+
+            if ($allReturned) {
+                // Semua qty_received = 0, semua barang dikembalikan
+                $po->update(['status' => 'Return']);
+            } elseif ($allFull) {
+                // Semua item masih terpenuhi penuh
+                $po->update(['status' => 'Received']);
+            } elseif ($anyReceived) {
+                // Ada yang diterima, ada yang diretur sebagian
+                $po->update(['status' => 'Partial']);
+            } else {
+                $po->update(['status' => 'Sent']);
+            }
 
             DB::commit();
             return redirect()->route('warehouse.retur-barang.show', $retur->id)
@@ -135,6 +156,51 @@ class ReturBarangController extends Controller
         $returBarang->load(['supplier', 'procurementOrder', 'dibuatOleh', 'items.procurementOrderItem.uom']);
         $page = 'Detail Retur — ' . $returBarang->nomor_retur;
         return view('pages.admin.warehouse.retur_barang.show', compact('page', 'returBarang'));
+    }
+
+    /**
+     * Hapus retur barang dan kembalikan qty_received ke PO item.
+     */
+    public function destroy(ReturBarang $returBarang)
+    {
+        DB::beginTransaction();
+        try {
+            $po = $returBarang->procurementOrder;
+
+            // Kembalikan qty_received ke PO item
+            foreach ($returBarang->items as $item) {
+                $poItem = ProcurementOrderItem::find($item->procurement_order_item_id);
+                if ($poItem) {
+                    $poItem->increment('qty_received', $item->qty_retur);
+                }
+            }
+
+            // Hapus items dan retur
+            $returBarang->items()->delete();
+            $returBarang->delete();
+
+            // Recalculate status PO
+            if ($po) {
+                $po->load('items');
+                $allFull     = $po->items->every(fn($i) => $i->qty_received >= $i->quantity);
+                $anyReceived = $po->items->some(fn($i) => $i->qty_received > 0);
+
+                if ($allFull) {
+                    $po->update(['status' => 'Received']);
+                } elseif ($anyReceived) {
+                    $po->update(['status' => 'Partial']);
+                } else {
+                    $po->update(['status' => 'Sent']);
+                }
+            }
+
+            DB::commit();
+            return redirect()->route('warehouse.retur-barang.index')
+                ->with('success', 'Retur berhasil dihapus dan qty_received PO telah dikembalikan.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus: ' . $e->getMessage());
+        }
     }
 
     /**

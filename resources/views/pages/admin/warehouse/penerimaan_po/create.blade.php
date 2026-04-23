@@ -19,10 +19,13 @@
                 @endif
 
                 {{-- Info PO --}}
-                <div class="alert alert-info" style="margin-bottom:16px">
+                <div class="alert alert-{{ $po->status === 'Return' ? 'warning' : 'info' }}" style="margin-bottom:16px">
                     <strong>Pesanan Pembelian:</strong> {{ $po->po_number }} &nbsp;|&nbsp;
                     <strong>Supplier:</strong> {{ $po->supplier?->full_name ?? '-' }} &nbsp;|&nbsp;
                     <strong>Tanggal PO:</strong> {{ $po->po_date->format('d/m/Y') }}
+                    @if($po->status === 'Return')
+                    &nbsp;|&nbsp; <span class="label label-warning"><i class="fa fa-undo"></i> Penerimaan Barang Pengganti dari Retur</span>
+                    @endif
                 </div>
 
                 <form action="{{ route('warehouse.penerimaan-po.store') }}" method="POST" enctype="multipart/form-data">
@@ -81,31 +84,63 @@
                         <table class="table table-bordered">
                             <thead class="bg-light">
                                 <tr>
-                                    <th width="35%">Nama Barang</th>
-                                    <th width="12%" class="text-center">Qty PO</th>
-                                    <th width="12%" class="text-center">Sudah Diterima</th>
-                                    <th width="12%" class="text-center">Sisa</th>
+                                    <th width="30%">Nama Barang</th>
+                                    <th width="10%" class="text-center">Qty PO</th>
+                                    <th width="18%" class="text-center">Sudah Diterima</th>
+                                    <th width="10%" class="text-center">Sisa</th>
                                     <th width="15%" class="text-center">Qty Terima Sekarang <span class="text-danger">*</span></th>
-                                    <th width="14%" class="text-center">Catatan</th>
+                                    <th width="17%" class="text-center">Catatan</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($po->items as $idx => $item)
-                                <tr>
+                                <tr class="{{ $item->qty_sisa <= 0 ? 'tr-done' : '' }}">
                                     <td>
                                         <strong>{{ $item->item_name }}</strong>
+                                        @if($item->qty_sisa <= 0)
+                                            <br><span class="label label-success" style="font-size:10px;"><i class="fa fa-check"></i> Sudah Lengkap</span>
+                                        @endif
                                         <input type="hidden" name="items[{{ $idx }}][procurement_order_item_id]" value="{{ $item->id }}">
                                         <input type="hidden" name="items[{{ $idx }}][description]" value="{{ $item->item_name }}">
                                         <input type="hidden" name="items[{{ $idx }}][unit_id]" value="{{ $item->uom_id }}">
+                                        {{-- Jika sudah lunas, kirim qty=0 secara hidden --}}
+                                        @if($item->qty_sisa <= 0)
+                                            <input type="hidden" name="items[{{ $idx }}][qty]" value="0">
+                                            <input type="hidden" name="items[{{ $idx }}][netto]" value="">
+                                        @endif
                                     </td>
                                     <td class="text-right">
                                         {{ rtrim(rtrim(number_format($item->quantity, 3), '0'), '.') }}
                                         <small class="text-muted">{{ $item->uom?->symbol }}</small>
                                     </td>
-                                    <td class="text-right">
-                                        <span class="{{ $item->qty_sudah_diterima > 0 ? 'text-success font-weight-bold' : 'text-muted' }}">
-                                            {{ rtrim(rtrim(number_format($item->qty_sudah_diterima, 3), '0'), '.') }}
-                                        </span>
+                                    <td class="text-center">
+                                        <div style="margin-bottom: 3px;">
+                                            <span class="{{ $item->qty_sudah_diterima > 0 ? 'text-success' : 'text-muted' }}" style="font-size: 16px; font-weight: 700;">
+                                                {{ rtrim(rtrim(number_format($item->qty_sudah_diterima, 3), '0'), '.') }}
+                                            </span>
+                                            <small class="text-muted" style="font-size: 11px;">{{ $item->uom?->symbol }}</small>
+                                        </div>
+                                        @if($item->previous_notes && count($item->previous_notes) > 0)
+                                        <div style="margin-top: 8px; text-align: left;">
+                                            @foreach($item->previous_notes as $noteIdx => $note)
+                                            <div style="background: #e8f4f8; border-left: 3px solid #3498db; padding: 6px 8px; margin-bottom: 4px; border-radius: 3px; font-size: 11px;">
+                                                <div style="color: #555; margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center;">
+                                                    <span><i class="fa fa-calendar" style="font-size: 10px;"></i> {{ $note['date'] }}</span>
+                                                    <span class="badge badge-info" style="font-size: 9px; padding: 2px 6px;">{{ rtrim(rtrim(number_format($note['qty'], 2), '0'), '.') }} {{ $item->uom?->symbol }}</span>
+                                                </div>
+                                                <div class="note-text-{{ $idx }}-{{ $noteIdx }}" style="color: #333; line-height: 1.4;">
+                                                    @if(strlen($note['notes']) > 40)
+                                                        <span class="note-short">{{ substr($note['notes'], 0, 40) }}...</span>
+                                                        <span class="note-full" style="display: none;">{{ $note['notes'] }}</span>
+                                                        <a href="javascript:void(0)" class="toggle-note" data-target="{{ $idx }}-{{ $noteIdx }}" style="color: #2980b9; font-weight: 600; font-size: 10px; margin-left: 3px;">lihat</a>
+                                                    @else
+                                                        {{ $note['notes'] }}
+                                                    @endif
+                                                </div>
+                                            </div>
+                                            @endforeach
+                                        </div>
+                                        @endif
                                     </td>
                                     <td class="text-right">
                                         <span class="{{ $item->qty_sisa > 0 ? 'text-primary font-weight-bold' : 'text-muted' }}">
@@ -113,6 +148,7 @@
                                         </span>
                                     </td>
                                     <td>
+                                        @if($item->qty_sisa > 0)
                                         <div class="input-group input-group-sm">
                                             <input type="number" name="items[{{ $idx }}][qty]"
                                                 class="form-control text-right"
@@ -122,12 +158,19 @@
                                             <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
                                         </div>
                                         <input type="hidden" name="items[{{ $idx }}][netto]" value="">
+                                        @else
+                                        <span class="text-muted" style="font-size: 12px;"><i class="fa fa-check-circle text-success"></i> Selesai</span>
+                                        @endif
                                     </td>
                                     <td>
+                                        @if($item->qty_sisa > 0)
                                         <input type="text" name="items[{{ $idx }}][notes]"
                                             class="form-control input-sm"
                                             value="{{ old("items.{$idx}.notes") }}"
                                             placeholder="Opsional">
+                                        @else
+                                        <span class="text-muted" style="font-size: 11px;">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach
@@ -156,7 +199,11 @@
 .bg-light { background-color: #f5f5f5; }
 .font-weight-bold { font-weight: 600; }
 .table > thead > tr > th { font-size: 12px; font-weight: 600; }
-.table > tbody > tr > td { vertical-align: middle; }
+.table > tbody > tr > td { vertical-align: top; padding: 10px 8px; }
 .input-group-addon { min-width: 50px; text-align: center; font-weight: 600; }
+.toggle-note { text-decoration: none; cursor: pointer; }
+.toggle-note:hover { text-decoration: underline; color: #1a5490 !important; }
+tr.tr-done { background-color: #f5f5f5 !important; }
+tr.tr-done td { color: #aaa; }
 </style>
 @endpush

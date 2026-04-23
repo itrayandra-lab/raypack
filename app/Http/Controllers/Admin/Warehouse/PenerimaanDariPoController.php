@@ -75,15 +75,30 @@ class PenerimaanDariPoController extends Controller
     {
         $po = ProcurementOrder::with(['supplier', 'items.uom'])->findOrFail($request->po_id);
 
-        // Hitung qty yang sudah diterima per item
+        // Hitung qty yang sudah diterima per item + ambil catatan
         foreach ($po->items as $item) {
-            $item->qty_sudah_diterima = GoodsReceiptItem::whereHas('goodsReceipt', function ($q) use ($po) {
+            $receivedItems = GoodsReceiptItem::whereHas('goodsReceipt', function ($q) use ($po) {
                     $q->where('procurement_order_id', $po->id)->where('status', 'confirmed');
                 })
                 ->where('procurement_order_item_id', $item->id)
-                ->sum('qty');
+                ->get();
 
-            $item->qty_sisa = max(0, $item->quantity - $item->qty_sudah_diterima);
+            $item->qty_sudah_diterima = $receivedItems->sum('qty');
+
+            // qty_sisa pakai qty_received dari PO item (sudah dikurangi retur)
+            // sehingga setelah retur, sisa akan bertambah kembali
+            $item->qty_sisa = max(0, $item->quantity - $item->qty_received);
+            
+            // Kumpulkan catatan dari penerimaan sebelumnya
+            $item->previous_notes = $receivedItems->filter(function($ri) {
+                return !empty($ri->notes);
+            })->map(function($ri) {
+                return [
+                    'date' => $ri->goodsReceipt->received_date->format('d/m/Y'),
+                    'qty' => $ri->qty,
+                    'notes' => $ri->notes
+                ];
+            })->values();
         }
 
         $uoms = Uom::orderBy('name')->get();
@@ -106,7 +121,7 @@ class PenerimaanDariPoController extends Controller
             'items'                             => 'required|array|min:1',
             'items.*.procurement_order_item_id' => 'required|exists:t_procurement_order_item,id',
             'items.*.description'               => 'required|string|max:500',
-            'items.*.qty'                       => 'required|numeric|min:0.001',
+            'items.*.qty'                       => 'required|numeric|min:0',
             'items.*.netto'                     => 'nullable|numeric|min:0',
             'items.*.unit_id'                   => 'required|exists:m_uom,id',
             'items.*.notes'                     => 'nullable|string|max:500',
@@ -289,7 +304,9 @@ class PenerimaanDariPoController extends Controller
             }
 
             DB::commit();
-            return redirect()->route('warehouse.penerimaan-po.show', $penerimaanPo->id)
+
+            $poId = $penerimaanPo->procurement_order_id;
+            return redirect()->route('warehouse.gudang-bb.show-pembelian', $poId)
                 ->with('success', 'Penerimaan dikonfirmasi. Status PO diperbarui.');
         } catch (\Exception $e) {
             DB::rollBack();

@@ -293,6 +293,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Purchasing - Procurement Order
         Route::get('procurement-orders/search-pr-items', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'searchPrItems'])->name('procurement-orders.search-pr-items')->middleware('permission:view procurement orders');
+        Route::get('procurement-orders/search-master-items', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'searchMasterItems'])->name('procurement-orders.search-master-items')->middleware('permission:view procurement orders');
         Route::get('procurement-orders/get-rate', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getRate'])->name('procurement-orders.get-rate');
         Route::get('procurement-orders/converters', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
         Route::patch('procurement-orders/{procurementOrder}/status', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
@@ -694,6 +695,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBBController::class,
         ], function () {
             Route::get('/pembelian',        'pembelian')->name('pembelian');
+            Route::get('/pembelian/{id}',   'showPembelian')->name('show-pembelian');
             Route::get('/',                 'index')->name('index');
             Route::get('/create',           'create')->name('create');
             Route::post('/',                'store')->name('store');
@@ -732,6 +734,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/',                    'store')->name('store');
             Route::get('/api/po-items',         'getPoItems')->name('po-items');
             Route::get('/{returBarang}',        'show')->name('show');
+            Route::delete('/{returBarang}',     'destroy')->name('destroy');
         });
 
         # Warehouse Management — Gudang Bahan Pengemas

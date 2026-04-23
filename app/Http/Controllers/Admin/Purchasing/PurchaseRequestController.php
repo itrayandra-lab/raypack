@@ -233,8 +233,9 @@ class PurchaseRequestController extends Controller
                             data-status="' . ($row->item_status ?? 'Pending') . '"
                             data-qty="' . rtrim(rtrim(number_format($row->quantity, 4, '.', ''), '0'), '.') . '"
                             data-qty-approved="' . ($row->qty_approved !== null ? rtrim(rtrim(number_format($row->qty_approved, 4, '.', ''), '0'), '.') : '') . '"
-                            data-note="' . e($row->approval_note ?? '') . '">
-                            <i class="fa fa-check-square-o"></i>
+                            data-note="' . e($row->approval_note ?? '') . '"
+                            title="Klik untuk review item ini">
+                            <i class="fa fa-check-square-o"></i> Review
                         </button>';
                     }
 

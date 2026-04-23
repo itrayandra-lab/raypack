@@ -3,6 +3,49 @@
 @section('content')
 <div class="row">
     <div class="col-md-12">
+        {{-- Card Filter Supplier & Tanggal --}}
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Supplier</label>
+                            <select id="filter-supplier" class="form-control select2" style="width: 100%">
+                                <option value="">Semua Supplier</option>
+                                @foreach($suppliers as $sup)
+                                    <option value="{{ $sup->id }}">{{ $sup->full_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Dari Tanggal</label>
+                            <input type="date" id="filter-date-from" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Sampai Tanggal</label>
+                            <input type="date" id="filter-date-to" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-filter" class="btn btn-primary btn-block">
+                                <i class="fa fa-search"></i> Cari
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Card Daftar Pesanan Pembelian --}}
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Daftar Pesanan Pembelian — Bahan Baku</h3>
@@ -35,29 +78,6 @@
                     </ul>
                 </div>
 
-                {{-- Filter Form --}}
-                <div class="row" style="margin-bottom:12px">
-                    <div class="col-md-3">
-                        <select id="filter-supplier" class="form-control">
-                            <option value="">Semua Supplier</option>
-                            @foreach($suppliers as $sup)
-                                <option value="{{ $sup->id }}">{{ $sup->full_name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="date" id="filter-date-from" class="form-control" placeholder="Dari Tanggal">
-                    </div>
-                    <div class="col-md-2">
-                        <input type="date" id="filter-date-to" class="form-control" placeholder="Sampai Tanggal">
-                    </div>
-                    <div class="col-md-2">
-                        <button type="button" id="btn-filter" class="btn btn-default btn-block">
-                            <i class="fa fa-filter"></i> Filter
-                        </button>
-                    </div>
-                </div>
-
                 <table id="po-table" class="table table-bordered table-hover" style="width:100%">
                     <thead>
                         <tr>
@@ -80,6 +100,8 @@
 @endsection
 
 @push('styles')
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
 .status-nav-wrapper { overflow-x: auto; padding-bottom: 8px; }
 .status-nav-wrapper::-webkit-scrollbar { display: none; }
@@ -98,12 +120,39 @@
 .status-label { font-size: 10px; color: #888; font-weight: 600; text-transform: uppercase; line-height: 1; margin-bottom: 4px; }
 .status-count { font-size: 18px; font-weight: 700; color: #333; line-height: 1; }
 .status-link.active .status-label { color: #337ab7; }
+
+/* Select2 Custom Styling */
+.select2-container--default .select2-selection--single {
+    height: 34px;
+    border: 1px solid #d2d6de;
+    border-radius: 4px;
+}
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 32px;
+    padding-left: 12px;
+}
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 32px;
+}
 </style>
 @endpush
 
 @push('scripts')
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
+    // Initialize Select2
+    $('#filter-supplier').select2({
+        placeholder: 'Pilih Supplier',
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "Tidak ada hasil ditemukan";
+            }
+        }
+    });
+
     let currentStatus = 'all';
     let currentSupplier = '';
     let currentDateFrom = '';
