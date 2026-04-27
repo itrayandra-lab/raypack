@@ -20,27 +20,70 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $q    = $request->input('q', '');
-        $type = $request->input('type', 'INGREDIENT'); // INGREDIENT or PACKAGING
+        $type = $request->input('type', 'INGREDIENT');
 
-        if ($type === 'INGREDIENT') {
-            $items = \App\Models\IngredientMaster::where('name', 'like', "%{$q}%")
-                ->orderBy('name')->limit(30)->get()
-                ->map(fn($i) => [
-                    'id'        => $i->id,
-                    'item_name' => $i->name,
-                    'item_type' => 'INGREDIENT',
-                ]);
-        } else {
-            $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
-                ->orderBy('package_name')->limit(30)->get()
-                ->map(fn($i) => [
-                    'id'        => $i->id,
-                    'item_name' => $i->package_name,
-                    'item_type' => 'PACKAGING',
-                ]);
+        $results = [];
+
+        // 1. Dari PR (Approved/Partial) - tampil paling atas
+        // Item yang belum pernah masuk PO ATAU hanya masuk ke PO yang Cancelled
+        $prItems = \App\Models\PurchaseRequestItem::with(['purchaseRequest', 'uom'])
+            ->whereIn('item_status', ['Approved', 'Partial'])
+            ->where('item_type', $type)
+            ->where('item_name', 'like', "%{$q}%")
+            ->whereNotExists(function ($query) {
+                // Exclude item yang sudah masuk ke PO dengan status selain Cancelled
+                $query->select(DB::raw(1))
+                    ->from('t_procurement_order_item as poi')
+                    ->join('t_procurement_order as po', 'po.id', '=', 'poi.procurement_order_id')
+                    ->whereColumn('poi.purchase_request_item_id', 't_purchase_request_item.id')
+                    ->where('po.status', '!=', 'Cancelled');
+            })
+            ->orderByDesc('created_at')
+            ->limit(10)->get();
+
+        foreach ($prItems as $i) {
+            $results[] = [
+                'id'         => 'PR_' . $i->id,
+                'item_name'  => $i->item_name,
+                'item_type'  => $i->item_type,
+                'item_id'    => $i->item_id,
+                'pr_id'      => $i->id,
+                'pr_number'  => $i->purchaseRequest?->request_number,
+                'qty'        => rtrim(rtrim(number_format($i->qty_approved ?? $i->quantity, 4, '.', ''), '0'), '.'),
+                'uom_id'     => $i->uom_id,
+                'uom_symbol' => $i->uom?->symbol,
+                'source'     => 'PR',
+            ];
         }
 
-        return response()->json(['results' => $items]);
+        // 2. Dari Master Data
+        if ($type === 'INGREDIENT') {
+            $masters = \App\Models\IngredientMaster::where('name', 'like', "%{$q}%")
+                ->orderBy('name')->limit(20)->get();
+            foreach ($masters as $i) {
+                $results[] = [
+                    'id'        => 'MASTER_' . $i->id,
+                    'item_name' => $i->name,
+                    'item_type' => 'INGREDIENT',
+                    'item_id'   => $i->id,
+                    'source'    => 'MASTER',
+                ];
+            }
+        } else {
+            $masters = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
+                ->orderBy('package_name')->limit(20)->get();
+            foreach ($masters as $i) {
+                $results[] = [
+                    'id'        => 'MASTER_' . $i->id,
+                    'item_name' => $i->package_name,
+                    'item_type' => 'PACKAGING',
+                    'item_id'   => $i->id,
+                    'source'    => 'MASTER',
+                ];
+            }
+        }
+
+        return response()->json(['results' => $results]);
     }
 
     public function searchPrItems(Request $request)
@@ -49,7 +92,14 @@ class ProcurementOrderController extends Controller
         $q = $request->input('q', '');
         $items = \App\Models\PurchaseRequestItem::with(['purchaseRequest', 'uom'])
             ->whereIn('item_status', ['Approved', 'Partial'])
-            ->whereDoesntHave('procurementOrderItems')
+            ->whereNotExists(function ($query) {
+                // Exclude item yang sudah masuk ke PO dengan status selain Cancelled
+                $query->select(DB::raw(1))
+                    ->from('t_procurement_order_item as poi')
+                    ->join('t_procurement_order as po', 'po.id', '=', 'poi.procurement_order_id')
+                    ->whereColumn('poi.purchase_request_item_id', 't_purchase_request_item.id')
+                    ->where('po.status', '!=', 'Cancelled');
+            })
             ->where(function ($query) use ($q) {
                 $query->where('item_name', 'like', "%{$q}%")
                       ->orWhereHas('purchaseRequest', fn($r) =>
@@ -104,30 +154,48 @@ class ProcurementOrderController extends Controller
                 ->addColumn('grand_total_fmt', fn($r) => 'Rp' . number_format($r->grand_total, 0, ',', '.'))
                 ->addColumn('status_badge', function ($r) {
                     $e = ProcurementOrder::$statusMap[$r->status] ?? ['label' => $r->status, 'color' => 'default'];
-                    return '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                    $badge = '<span class="badge badge-' . $e['color'] . '">' . $e['label'] . '</span>';
+                    // Tambahkan badge "Ada Retur" jika pernah ada retur dan status bukan Received
+                    if ($r->status !== 'Received') {
+                        $hasRetur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->exists();
+                        if ($hasRetur) {
+                            $badge .= ' <span class="badge badge-warning"><i class="fa fa-undo"></i> Ada Retur</span>';
+                        }
+                    }
+                    return $badge;
                 })
                 ->addColumn('action', function ($r) {
                     $user = auth()->user();
-                    $btn  = '<div class="btn-group">';
-                    $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
-                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    $btn .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    $html = '';
+                    
+                    // Tombol "Kirim ke Supplier" untuk status Draft
+                    if ($r->status === 'Draft' && $user->can('edit procurement orders')) {
+                        $html .= '<button type="button" class="btn btn-success btn-sm btn-send-po" data-id="' . $r->id . '" data-po="' . e($r->po_number) . '" style="margin-right:5px">';
+                        $html .= '<i class="fa fa-paper-plane"></i> Kirim ke Supplier';
+                        $html .= '</button>';
+                    }
+                    
+                    // Tombol Aksi (dropdown)
+                    $html .= '<div class="btn-group">';
+                    $html .= '<button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
+                    $html .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     if ($user->can('edit procurement orders') && $r->status === 'Draft') {
-                        $btn .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                        $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
                     if ($r->status === 'Return') {
                         $retur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->latest()->first();
                         if ($retur) {
-                            $btn .= '<li class="divider"></li>';
-                            $btn .= '<li><a href="' . route('warehouse.retur-barang.show', $retur->id) . '"><i class="fa fa-undo text-warning"></i> Lihat Retur</a></li>';
+                            $html .= '<li class="divider"></li>';
+                            $html .= '<li><a href="' . route('warehouse.retur-barang.show', $retur->id) . '"><i class="fa fa-undo text-warning"></i> Lihat Retur</a></li>';
                         }
                     }
                     if ($user->can('delete procurement orders') && $r->status === 'Draft') {
-                        $btn .= '<li class="divider"></li>';
-                        $btn .= '<li><a href="#" onclick="deletePO(' . $r->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
+                        $html .= '<li class="divider"></li>';
+                        $html .= '<li><a href="#" onclick="deletePO(' . $r->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
-                    $btn .= '</ul></div>';
-                    return $btn;
+                    $html .= '</ul></div>';
+                    return $html;
                 })
                 ->rawColumns(['po_number_link', 'status_badge', 'action'])
                 ->make(true);
@@ -264,6 +332,12 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest']);
+        
+        // Hitung qty retur per item
+        foreach ($procurementOrder->items as $item) {
+            $item->qty_retur = \App\Models\ReturBarangItem::where('procurement_order_item_id', $item->id)->sum('qty_retur');
+        }
+
         return view('pages.admin.purchasing.procurement_order.show', [
             'page' => 'Detail Pesanan Pembelian',
             'po'   => $procurementOrder,

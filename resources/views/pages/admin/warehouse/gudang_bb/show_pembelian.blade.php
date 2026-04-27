@@ -98,18 +98,24 @@
                         </thead>
                         <tbody>
                             @forelse($po->items as $index => $item)
-                            <tr>
+                            @php
+                                $isForThisWarehouse = $item->item_type === 'INGREDIENT';
+                                $typeMap = [
+                                    'INGREDIENT' => ['Bahan Baku', 'primary'],
+                                    'PACKAGING'  => ['Kemasan', 'info'],
+                                    'OTHER'      => ['Lainnya', 'default'],
+                                ];
+                                $type = $typeMap[$item->item_type] ?? [$item->item_type, 'default'];
+                            @endphp
+                            <tr style="{{ !$isForThisWarehouse ? 'opacity:0.55; background:#f9f9f9;' : '' }}">
                                 <td class="text-center">{{ $index + 1 }}</td>
                                 <td class="text-center">
-                                    @php
-                                        $typeMap = [
-                                            'INGREDIENT' => ['label' => 'Bahan Baku', 'color' => 'primary'],
-                                            'PACKAGING' => ['label' => 'Kemasan', 'color' => 'info'],
-                                            'OTHER' => ['label' => 'Lainnya', 'color' => 'default'],
-                                        ];
-                                        $type = $typeMap[$item->item_type] ?? ['label' => $item->item_type, 'color' => 'default'];
-                                    @endphp
-                                    <span class="badge badge-{{ $type['color'] }}">{{ $type['label'] }}</span>
+                                    <span class="badge badge-{{ $type[1] }}">{{ $type[0] }}</span>
+                                    @if(!$isForThisWarehouse)
+                                        <br><span class="label label-default" style="font-size:9px; margin-top:3px; display:inline-block;">
+                                            <i class="fa fa-info-circle"></i> Bukan gudang ini
+                                        </span>
+                                    @endif
                                 </td>
                                 <td>
                                     @php
@@ -162,7 +168,7 @@
                     <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
-                    @if(in_array($po->status, ['Sent', 'Partial']))
+                    @if($hasIngredientPending && in_array($po->status, ['Sent', 'Partial', 'Return']))
                     <a href="{{ route('warehouse.penerimaan-po.create', ['po_id' => $po->id]) }}" class="btn btn-primary">
                         <i class="fa fa-inbox"></i> Terima Barang
                     </a>

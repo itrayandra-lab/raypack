@@ -188,6 +188,46 @@ $(document).ready(function () {
             }
         });
     };
+
+    // Handle tombol "Kirim ke Supplier"
+    $(document).on('click', '.btn-send-po', function() {
+        const id = $(this).data('id');
+        const poNumber = $(this).data('po');
+        
+        Swal.fire({
+            title: 'Kirim PO ke Supplier?',
+            html: '<strong>' + poNumber + '</strong><br><small class="text-muted">Status akan berubah menjadi "Dikirim ke Supplier"</small>',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#27ae60',
+            confirmButtonText: '<i class="fa fa-paper-plane"></i> Ya, Kirim',
+            cancelButtonText: 'Batal'
+        }).then(r => {
+            if (r.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/procurement-orders') }}/" + id + "/status",
+                    type: 'PATCH',
+                    data: { 
+                        _token: "{{ csrf_token() }}",
+                        status: 'Sent'
+                    }
+                })
+                .done(res => {
+                    table.ajax.reload();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil Dikirim',
+                        text: 'PO telah dikirim ke supplier',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                })
+                .fail(xhr => {
+                    Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+                });
+            }
+        });
+    });
 });
 </script>
 @endpush

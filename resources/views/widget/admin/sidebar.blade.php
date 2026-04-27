@@ -538,13 +538,18 @@
                 @if(auth()->user()->can('gudang-bb.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang', 'Riwayat Penerimaan Barang dari PO']) }}">
                         <i class="fa fa-inbox"></i> <span>Gudang Bahan Baku</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Pembelian') }}" href="{{ route('warehouse.gudang-bb.pembelian') }}">
                                 <i class="mdi mdi-circle-small"></i> Pembelian
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Riwayat Penerimaan Barang dari PO') }}" href="{{ route('warehouse.penerimaan-po.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Riwayat Penerimaan
                             </a>
                         </li>
                         <li>

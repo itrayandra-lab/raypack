@@ -101,6 +101,7 @@
                 @csrf
                 @method('PUT')
                 <input type="hidden" id="edit-item-id">
+                <input type="hidden" id="edit-item-id-hidden" name="item_id">
                 <div class="modal-body">
                     <div class="form-group">
                         <label>Jenis Barang <span class="text-danger">*</span></label>
@@ -112,7 +113,19 @@
                     </div>
                     <div class="form-group">
                         <label>Nama Barang <span class="text-danger">*</span></label>
-                        <input type="text" name="item_name" id="edit-item-name" class="form-control" required>
+                        {{-- Select2 untuk INGREDIENT/PACKAGING --}}
+                        <select id="edit-item-select2" class="form-control" style="width:100%;display:none;"></select>
+                        {{-- Free text untuk OTHER --}}
+                        <input type="text" name="item_name" id="edit-item-name" class="form-control" placeholder="Nama barang..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Supplier (Opsional)</label>
+                        <select name="supplier_id" id="edit-item-supplier" class="form-control">
+                            <option value="">-- Pilih Supplier (Opsional) --</option>
+                            @foreach($suppliers as $supplier)
+                            <option value="{{ $supplier->id }}">{{ $supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="row">
                         <div class="col-md-6">
@@ -201,7 +214,9 @@
 @endsection
 
 @push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
+.select2-container { width: 100% !important; }
 .status-nav-wrapper { overflow-x: auto; padding-bottom: 8px; }
 .status-nav-wrapper::-webkit-scrollbar { display: none; }
 .status-nav { display: flex; list-style: none; padding: 0; margin: 0; gap: 10px; min-width: max-content; }
@@ -224,8 +239,15 @@
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
+
+    // Toggle read more/less untuk note PR
+    $(document).on('click', '.toggle-note', function () {
+        const cell = $(this).closest('small');
+        cell.find('.note-short, .note-full').toggle();
+    });
     let currentStatus = 'all';
 
     const table = $('#pr-table').DataTable({
@@ -300,19 +322,88 @@ $(document).ready(function () {
     // Modal edit item
     $(document).on('click', '.btn-edit-item', function () {
         const btn = $(this);
+        const type = btn.data('type');
         $('#edit-item-id').val(btn.data('id'));
-        $('#edit-item-type').val(btn.data('type'));
-        $('#edit-item-name').val(btn.data('name'));
+        $('#edit-item-type').val(type);
         $('#edit-item-qty').val(btn.data('qty'));
         $('#edit-item-uom').val(btn.data('uom-id'));
+        $('#edit-item-supplier').val(btn.data('supplier-id') || '');
         $('#edit-item-date').val(btn.data('required-date') || '');
         $('#edit-item-note').val(btn.data('note') || '');
+        $('#edit-item-id-hidden').val(btn.data('item-id') || '');
+
+        // Handle nama barang berdasarkan tipe
+        handleEditItemType(type, btn.data('name'), btn.data('item-id'));
+
         $('#editItemModal').modal('show');
+    });
+
+    const searchUrl = "{{ route('purchase-requests.search-items') }}";
+
+    function handleEditItemType(type, currentName, currentId) {
+        const sel = $('#edit-item-select2');
+        const txt = $('#edit-item-name');
+
+        if (sel.data('select2')) sel.select2('destroy');
+
+        if (type === 'INGREDIENT' || type === 'PACKAGING') {
+            txt.hide().prop('required', false);
+            sel.show();
+
+            sel.select2({
+                placeholder: type === 'INGREDIENT' ? 'Cari bahan baku...' : 'Cari kemasan...',
+                allowClear: true,
+                dropdownParent: $('#editItemModal'),
+                minimumInputLength: 0,
+                ajax: {
+                    url: searchUrl,
+                    dataType: 'json',
+                    delay: 250,
+                    data: params => ({ type: type, q: params.term || '' }),
+                    processResults: data => ({ results: data.results })
+                }
+            });
+
+            // Pre-fill nilai yang sudah ada
+            if (currentId && currentName) {
+                const opt = new Option(currentName, currentId, true, true);
+                sel.append(opt).trigger('change');
+            }
+
+            sel.on('select2:select', function (e) {
+                txt.val(e.params.data.text);
+                $('#edit-item-id-hidden').val(e.params.data.id);
+            }).on('select2:clear', function () {
+                txt.val('');
+                $('#edit-item-id-hidden').val('');
+            });
+        } else {
+            sel.hide().val(null);
+            txt.show().prop('required', true).val(currentName || '');
+        }
+    }
+
+    // Saat ganti tipe di modal
+    $('#edit-item-type').on('change', function () {
+        handleEditItemType($(this).val(), '', '');
     });
 
     $('#edit-item-form').on('submit', function (e) {
         e.preventDefault();
         const id  = $('#edit-item-id').val();
+        const type = $('#edit-item-type').val();
+
+        // Sync nama dari select2 ke item_name
+        if (type === 'INGREDIENT' || type === 'PACKAGING') {
+            const sel = $('#edit-item-select2');
+            const opt = sel.find('option:selected');
+            if (opt.val()) {
+                $('#edit-item-name').val(opt.text()).prop('disabled', false);
+                $('#edit-item-id-hidden').val(opt.val());
+            }
+            $('#edit-item-name').prop('disabled', false);
+        }
+
         const btn = $(this).find('button[type="submit"]');
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 

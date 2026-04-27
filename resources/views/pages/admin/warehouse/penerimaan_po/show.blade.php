@@ -21,8 +21,8 @@
                     <div class="col-md-6">
                         <table class="table table-condensed table-borderless">
                             <tr>
-                                <td width="35%" style="padding-left:0"><strong>No. Penerimaan</strong></td>
-                                <td style="font-size:16px; font-weight:600">{{ $penerimaanPo->receipt_number }}</td>
+                                <td width="40%" style="padding-left:0"><strong>No. Penerimaan</strong></td>
+                                <td><strong class="text-primary" style="font-size:15px">{{ $penerimaanPo->receipt_number }}</strong></td>
                             </tr>
                             <tr>
                                 <td style="padding-left:0"><strong>No. PO</strong></td>
@@ -40,15 +40,19 @@
                                 <td style="padding-left:0"><strong>Tanggal Terima</strong></td>
                                 <td>{{ $penerimaanPo->received_date->format('d/m/Y') }}</td>
                             </tr>
+                            <tr>
+                                <td style="padding-left:0"><strong>No. Surat Jalan</strong></td>
+                                <td>{{ $penerimaanPo->delivery_note ?? '-' }}</td>
+                            </tr>
                         </table>
                     </div>
                     <div class="col-md-6">
                         <table class="table table-condensed table-borderless">
                             <tr>
-                                <td width="35%"><strong>Status</strong></td>
+                                <td width="40%"><strong>Status</strong></td>
                                 <td>
                                     @if($penerimaanPo->status === 'confirmed')
-                                        <span class="badge badge-success" style="font-size:13px; padding:6px 12px">✓ Dikonfirmasi</span>
+                                        <span class="badge badge-success" style="font-size:13px; padding:6px 12px"><i class="fa fa-check"></i> Dikonfirmasi</span>
                                     @else
                                         <span class="badge badge-warning" style="font-size:13px; padding:6px 12px">Draft</span>
                                     @endif
@@ -58,14 +62,34 @@
                                 <td><strong>Dibuat Oleh</strong></td>
                                 <td>{{ $penerimaanPo->creator?->name ?? '-' }}</td>
                             </tr>
+                            @if($penerimaanPo->sender_name)
                             <tr>
-                                <td><strong>No. Surat Jalan</strong></td>
-                                <td>{{ $penerimaanPo->delivery_note ?? '-' }}</td>
+                                <td><strong>Nama Pengirim</strong></td>
+                                <td>{{ $penerimaanPo->sender_name }}</td>
                             </tr>
+                            @endif
                             @if($penerimaanPo->notes)
                             <tr>
                                 <td><strong>Catatan</strong></td>
                                 <td>{{ $penerimaanPo->notes }}</td>
+                            </tr>
+                            @endif
+                            @if($penerimaanPo->attachment_file)
+                            <tr>
+                                <td><strong>Lampiran Surat Jalan</strong></td>
+                                <td>
+                                    @php $ext = strtolower(pathinfo($penerimaanPo->attachment_file, PATHINFO_EXTENSION)); @endphp
+                                    @if(in_array($ext, ['jpg','jpeg','png']))
+                                        <a href="{{ asset('storage/' . $penerimaanPo->attachment_file) }}" target="_blank">
+                                            <img src="{{ asset('storage/' . $penerimaanPo->attachment_file) }}"
+                                                 style="max-height:80px; border-radius:4px; border:1px solid #ddd; cursor:pointer;">
+                                        </a>
+                                    @else
+                                        <a href="{{ asset('storage/' . $penerimaanPo->attachment_file) }}" target="_blank" class="btn btn-xs btn-default">
+                                            <i class="fa fa-file-o"></i> Lihat Lampiran
+                                        </a>
+                                    @endif
+                                </td>
                             </tr>
                             @endif
                         </table>
@@ -73,30 +97,61 @@
                 </div>
 
                 <hr style="margin:20px 0">
-                <h4 style="margin-bottom:12px">Item yang Diterima</h4>
+                <h4 style="margin-bottom:12px"><i class="fa fa-list"></i> Item yang Diterima</h4>
 
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
-                        <thead class="bg-light">
+                        <thead class="bg-primary" style="background-color:#337ab7; color:#fff;">
                             <tr>
-                                <th width="5%">#</th>
-                                <th width="50%">Nama Barang</th>
-                                <th width="20%" class="text-center">Qty Diterima</th>
+                                <th width="5%" class="text-center">#</th>
+                                <th width="35%">Nama Barang</th>
+                                <th width="15%" class="text-center">Qty Diterima</th>
                                 <th width="25%">Catatan</th>
+                                <th width="20%">Lampiran Item</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($penerimaanPo->items as $i => $item)
+                            @forelse($penerimaanPo->items as $i => $item)
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
-                                <td><strong>{{ $item->description }}</strong></td>
-                                <td class="text-center" style="font-size:15px; font-weight:600">
-                                    {{ rtrim(rtrim(number_format($item->qty, 3), '0'), '.') }}
+                                <td>
+                                    <strong>{{ $item->description }}</strong>
+                                    @if($item->procurementOrderItem)
+                                        @php
+                                            $typeMap = ['INGREDIENT'=>['Bahan Baku','primary'],'PACKAGING'=>['Kemasan','info'],'OTHER'=>['Lainnya','default']];
+                                            $t = $typeMap[$item->procurementOrderItem->item_type] ?? ['?','default'];
+                                        @endphp
+                                        <br><span class="label label-{{ $t[1] }}" style="font-size:9px">{{ $t[0] }}</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    <strong style="font-size:15px">{{ rtrim(rtrim(number_format($item->qty, 3), '0'), '.') }}</strong>
                                     <small class="text-muted">{{ $item->unit?->symbol ?? '-' }}</small>
                                 </td>
                                 <td>{{ $item->notes ?? '-' }}</td>
+                                <td>
+                                    @if($item->attachment)
+                                        @php $ext = strtolower(pathinfo($item->attachment, PATHINFO_EXTENSION)); @endphp
+                                        @if(in_array($ext, ['jpg','jpeg','png']))
+                                            <a href="{{ asset('storage/' . $item->attachment) }}" target="_blank">
+                                                <img src="{{ asset('storage/' . $item->attachment) }}"
+                                                     style="max-height:50px; border-radius:3px; border:1px solid #ddd;">
+                                            </a>
+                                        @else
+                                            <a href="{{ asset('storage/' . $item->attachment) }}" target="_blank" class="btn btn-xs btn-default">
+                                                <i class="fa fa-file-o"></i> Lihat
+                                            </a>
+                                        @endif
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
                             </tr>
-                            @endforeach
+                            @empty
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">Tidak ada item</td>
+                            </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -129,7 +184,6 @@
 @push('styles')
 <style>
 .table-borderless td { border: none !important; padding: 6px 8px; }
-.bg-light { background-color: #f5f5f5; }
 .table > thead > tr > th { font-size: 12px; font-weight: 600; }
 .table > tbody > tr > td { vertical-align: middle; }
 </style>

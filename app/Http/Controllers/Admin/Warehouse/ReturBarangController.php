@@ -22,6 +22,8 @@ class ReturBarangController extends Controller
     {
         if ($request->ajax()) {
             $query = ReturBarang::with(['supplier', 'procurementOrder', 'dibuatOleh'])
+                // Hanya retur yang terkait PO dengan item INGREDIENT
+                ->whereHas('items.procurementOrderItem', fn($q) => $q->where('item_type', 'INGREDIENT'))
                 ->orderByDesc('created_at');
 
             if ($request->filled('supplier_id')) {
@@ -58,9 +60,10 @@ class ReturBarangController extends Controller
      */
     public function create(Request $request)
     {
-        // Ambil PO yang sudah pernah diterima (status Partial atau Received)
+        // Ambil PO yang punya item INGREDIENT dan sudah pernah diterima (status Partial atau Received)
         $pos = ProcurementOrder::with(['supplier', 'items.uom'])
-            ->whereIn('status', ['Partial', 'Received'])
+            ->whereIn('status', ['Partial', 'Received', 'Return'])
+            ->whereHas('items', fn($q) => $q->where('item_type', 'INGREDIENT')->where('qty_received', '>', 0))
             ->orderByDesc('po_date')
             ->get();
 
@@ -210,15 +213,19 @@ class ReturBarangController extends Controller
     {
         $po = ProcurementOrder::with(['items.uom'])->findOrFail($request->po_id);
 
-        $items = $po->items->map(function ($item) {
-            return [
-                'id'           => $item->id,
-                'item_name'    => $item->item_name,
-                'quantity'     => (float) $item->quantity,
-                'qty_received' => (float) $item->qty_received,
-                'uom_symbol'   => $item->uom?->symbol ?? '-',
-            ];
-        });
+        // Hanya item INGREDIENT yang sudah pernah diterima
+        $items = $po->items
+            ->where('item_type', 'INGREDIENT')
+            ->where('qty_received', '>', 0)
+            ->map(function ($item) {
+                return [
+                    'id'           => $item->id,
+                    'item_name'    => $item->item_name,
+                    'quantity'     => (float) $item->quantity,
+                    'qty_received' => (float) $item->qty_received,
+                    'uom_symbol'   => $item->uom?->symbol ?? '-',
+                ];
+            })->values();
 
         return response()->json(['items' => $items]);
     }

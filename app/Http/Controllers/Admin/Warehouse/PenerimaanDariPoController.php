@@ -33,6 +33,11 @@ class PenerimaanDariPoController extends Controller
             if ($request->filled('supplier_id')) {
                 $query->where('supplier_id', $request->supplier_id);
             }
+            if ($request->filled('po_number')) {
+                $query->whereHas('procurementOrder', function($q) use ($request) {
+                    $q->where('po_number', 'like', '%' . $request->po_number . '%');
+                });
+            }
             if ($request->filled('date_from')) {
                 $query->whereDate('received_date', '>=', $request->date_from);
             }
@@ -103,6 +108,11 @@ class PenerimaanDariPoController extends Controller
 
         $uoms = Uom::orderBy('name')->get();
         $page = 'Terima Barang — ' . $po->po_number;
+
+        // Urutkan: INGREDIENT dulu, baru PACKAGING, OTHER
+        $typeOrder = ['INGREDIENT' => 0, 'PACKAGING' => 1, 'OTHER' => 2];
+        $po->setRelation('items', $po->items->sortBy(fn($i) => $typeOrder[$i->item_type] ?? 9)->values());
+
         return view('pages.admin.warehouse.penerimaan_po.create', compact('po', 'uoms', 'page'));
     }
 
@@ -153,6 +163,13 @@ class PenerimaanDariPoController extends Controller
             $receipt = GoodsReceipt::create($data);
 
             foreach ($request->items as $idx => $item) {
+                // Skip item yang qty = 0 atau tidak ada qty (non-INGREDIENT atau sudah selesai)
+                if (empty($item['qty']) || (float)$item['qty'] <= 0) continue;
+
+                // Double-check: pastikan item ini memang INGREDIENT
+                $poItem = ProcurementOrderItem::find($item['procurement_order_item_id']);
+                if (!$poItem || $poItem->item_type !== 'INGREDIENT') continue;
+
                 $itemData = [
                     'goods_receipt_id'          => $receipt->id,
                     'procurement_order_item_id' => $item['procurement_order_item_id'],

@@ -94,17 +94,20 @@
                             </thead>
                             <tbody>
                                 @foreach($po->items as $idx => $item)
-                                <tr class="{{ $item->qty_sisa <= 0 ? 'tr-done' : '' }}">
+                                @php $isIngredient = $item->item_type === 'INGREDIENT'; @endphp
+                                <tr class="{{ (!$isIngredient || $item->qty_sisa <= 0) ? 'tr-done' : '' }}"
+                                    style="{{ !$isIngredient ? 'opacity:0.55; background:#f9f9f9;' : '' }}">
                                     <td>
                                         <strong>{{ $item->item_name }}</strong>
-                                        @if($item->qty_sisa <= 0)
+                                        @if(!$isIngredient)
+                                            <br><span class="label label-default" style="font-size:9px;"><i class="fa fa-info-circle"></i> Bukan gudang ini</span>
+                                        @elseif($item->qty_sisa <= 0)
                                             <br><span class="label label-success" style="font-size:10px;"><i class="fa fa-check"></i> Sudah Lengkap</span>
                                         @endif
                                         <input type="hidden" name="items[{{ $idx }}][procurement_order_item_id]" value="{{ $item->id }}">
                                         <input type="hidden" name="items[{{ $idx }}][description]" value="{{ $item->item_name }}">
                                         <input type="hidden" name="items[{{ $idx }}][unit_id]" value="{{ $item->uom_id }}">
-                                        {{-- Jika sudah lunas, kirim qty=0 secara hidden --}}
-                                        @if($item->qty_sisa <= 0)
+                                        @if(!$isIngredient || $item->qty_sisa <= 0)
                                             <input type="hidden" name="items[{{ $idx }}][qty]" value="0">
                                             <input type="hidden" name="items[{{ $idx }}][netto]" value="">
                                         @endif
@@ -148,7 +151,7 @@
                                         </span>
                                     </td>
                                     <td>
-                                        @if($item->qty_sisa > 0)
+                                        @if($isIngredient && $item->qty_sisa > 0)
                                         <div class="input-group input-group-sm">
                                             <input type="number" name="items[{{ $idx }}][qty]"
                                                 class="form-control text-right"
@@ -158,12 +161,14 @@
                                             <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
                                         </div>
                                         <input type="hidden" name="items[{{ $idx }}][netto]" value="">
-                                        @else
+                                        @elseif($isIngredient && $item->qty_sisa <= 0)
                                         <span class="text-muted" style="font-size: 12px;"><i class="fa fa-check-circle text-success"></i> Selesai</span>
+                                        @else
+                                        <span class="text-muted" style="font-size: 12px;">-</span>
                                         @endif
                                     </td>
                                     <td>
-                                        @if($item->qty_sisa > 0)
+                                        @if($isIngredient && $item->qty_sisa > 0)
                                         <input type="text" name="items[{{ $idx }}][notes]"
                                             class="form-control input-sm"
                                             value="{{ old("items.{$idx}.notes") }}"

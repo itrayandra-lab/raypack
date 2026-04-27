@@ -18,6 +18,7 @@ class PurchaseRequestItem extends Model
         'item_status',
         'item_id',
         'item_name',
+        'supplier_id',
         'quantity',
         'qty_approved',
         'approval_note',
@@ -70,6 +71,11 @@ class PurchaseRequestItem extends Model
     public function approvedBy()
     {
         return $this->belongsTo(\App\Models\User::class, 'approved_by');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
     public function procurementOrderItems()

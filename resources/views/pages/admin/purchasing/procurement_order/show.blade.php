@@ -63,7 +63,8 @@
                                 <th>#</th>
                                 <th>Nama Barang</th>
                                 <th>No. PR</th>
-                                <th class="text-right">Qty</th>
+                                <th class="text-right">Qty PO</th>
+                                <th class="text-center">Qty Diterima</th>
                                 <th>Satuan</th>
                                 <th class="text-right" style="background:#fffde7;color:#333">Harga Asing</th>
                                 <th class="text-right" style="background:#e8f5e9;color:#333">Harga IDR</th>
@@ -78,11 +79,11 @@
                                 <td>{{ $idx + 1 }}</td>
                                 <td>
                                     @php
-                                        $typeMap = ['INGREDIENT' => ['BB','primary'], 'PACKAGING' => ['Kemasan','success'], 'OTHER' => ['Lainnya','warning']];
+                                        $typeMap = ['INGREDIENT' => ['Bahan Baku','primary'], 'PACKAGING' => ['Kemasan','success'], 'OTHER' => ['Lainnya','warning']];
                                         $t = $typeMap[$item->item_type] ?? [$item->item_type, 'default'];
                                     @endphp
-                                    <span class="label label-{{ $t[1] }}" style="font-size:10px">{{ $t[0] }}</span>
-                                    {{ $item->item_name }}
+                                    <span class="label label-{{ $t[1] }}" style="font-size:10px">{{ $t[0] }}</span><br>
+                                    <strong>{{ $item->item_name }}</strong>
                                     @if($item->note)
                                         <br><small class="text-muted"><i class="fa fa-comment-o"></i> {{ $item->note }}</small>
                                     @endif
@@ -97,6 +98,31 @@
                                     @endif
                                 </td>
                                 <td class="text-right">{{ rtrim(rtrim(number_format($item->quantity, 4, '.', ''), '0'), '.') }}</td>
+                                <td class="text-center">
+                                    @php
+                                        $qtyReceived = $item->qty_received;
+                                        $qtyRetur    = $item->qty_retur ?? 0;
+                                        $qty         = $item->quantity;
+                                        $pct         = $qty > 0 ? round(($qtyReceived / $qty) * 100) : 0;
+                                    @endphp
+                                    @if($qtyReceived >= $qty && $qtyRetur == 0)
+                                        <span class="label label-success">
+                                            <i class="fa fa-check"></i> {{ rtrim(rtrim(number_format($qtyReceived, 4, '.', ''), '0'), '.') }} — Selesai
+                                        </span>
+                                    @elseif($qtyReceived > 0)
+                                        <span class="label label-warning">
+                                            {{ rtrim(rtrim(number_format($qtyReceived, 4, '.', ''), '0'), '.') }} ({{ $pct }}%)
+                                        </span>
+                                        <br><small class="text-muted">Sebagian</small>
+                                        @if($qtyRetur > 0)
+                                            <br><span class="label label-danger" style="font-size:10px;">
+                                                <i class="fa fa-undo"></i> Retur: {{ rtrim(rtrim(number_format($qtyRetur, 4, '.', ''), '0'), '.') }}
+                                            </span>
+                                        @endif
+                                    @else
+                                        <span class="label label-default">0 — Belum</span>
+                                    @endif
+                                </td>
                                 <td>{{ $item->uom?->symbol ?? '-' }}</td>
                                 <td class="text-right" style="background:#fffde7">
                                     @if($item->price_foreign)
