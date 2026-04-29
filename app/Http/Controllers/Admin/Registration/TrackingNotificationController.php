@@ -157,9 +157,19 @@ class TrackingNotificationController extends Controller
                         $statusCode = $row->status_notif;
                         
                         if ($row->statusNotifAttribute) {
-                            $statusName = $row->statusNotifAttribute->name;
                             $statusCode = $row->statusNotifAttribute->code;
                         }
+
+                        // Label bahasa Indonesia
+                        $labelMap = [
+                            'SUBMITTED_REG'     => 'Proses Notif',
+                            'APPROVED_REG'      => 'Diterima',
+                            'REJECTED_REG'      => 'Ditolak',
+                            'REFORMULATION_REG' => 'Reformulasi',
+                            'INCINAME_REG'      => 'Inciname',
+                            'PENDING_REG'       => 'Menunggu',
+                        ];
+                        $statusName = $labelMap[$statusCode] ?? $statusCode;
                         
                         $badgeClass = 'badge-secondary';
                         switch($statusCode) {
@@ -318,28 +328,13 @@ class TrackingNotificationController extends Controller
     public function updateDetail(Request $request, $id)
     {
         $request->validate([
-            'manufacture_id' => 'required|exists:m_company,id',
+            'manufacture_id' => 'nullable|exists:m_company,id',
             'status_notif' => 'required|string',
             'na_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string'
         ]);
 
         $item = PurchaseOrderItem::findOrFail($id);
-        
-        if ($item->formula_id) {
-            $bpomProduct = BpomProduct::where('formula_id', $item->formula_id)->first();
-            if (!$bpomProduct) {
-                return response()->json([
-                    'success' => false,
-                    'message' => '❌ Tidak dapat update status. Data penamaan BPOM belum tersedia untuk formula ini.'
-                ], 422);
-            }
-        } else {
-            return response()->json([
-                'success' => false,
-                'message' => '❌ Tidak dapat update status. Item ini tidak memiliki formula yang terkait.'
-            ], 422);
-        }
         
         $item->update([
             'status_notif' => $request->status_notif,
@@ -350,7 +345,7 @@ class TrackingNotificationController extends Controller
         $messages = [];
         $messages[] = '✅ Status notifikasi berhasil diupdate';
 
-        $company = Company::find($request->manufacture_id);
+        $company = $request->manufacture_id ? Company::find($request->manufacture_id) : null;
         
         if ($item->formula_id) {
             $bpomProduct = BpomProduct::where('formula_id', $item->formula_id)->first();
@@ -358,7 +353,7 @@ class TrackingNotificationController extends Controller
             
             $productApproval = ProductApproval::where('formula_id', $item->formula_id)->first();
             
-            if ($productApproval) {
+            if ($productApproval && $company) {
                 if (!$productApproval->manufacture_id) {
                     $productApproval->update(['manufacture_id' => $request->manufacture_id]);
                     $messages[] = '✅ Manufaktur berhasil diupdate di Product Approval';
@@ -400,7 +395,7 @@ class TrackingNotificationController extends Controller
                             'formulation_id' => $item->formula_id,
                             'name' => $bpomProductName, 
                             'no_bpom' => $request->na_number,
-                            'pendaftar_bpom' => $company->nama,
+                            'pendaftar_bpom' => $company ? $company->nama : null,
                             'status' => 'Selesai BPOM'
                         ]);
                         $messages[] = '✅ Produk baru berhasil dibuat dengan status "Selesai BPOM"';

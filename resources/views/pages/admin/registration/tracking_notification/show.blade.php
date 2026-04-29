@@ -135,18 +135,18 @@
                             </div>
                             <div class="panel-body">
                                 @if(!$bpomData)
-                                    <div class="alert alert-danger">
-                                        <i class="fa fa-exclamation-triangle"></i> <strong>Tidak dapat update status!</strong><br>
-                                        Data penamaan BPOM belum tersedia untuk formula ini. Silakan lengkapi data penamaan BPOM terlebih dahulu.
+                                    <div class="alert alert-warning">
+                                        <i class="fa fa-exclamation-triangle"></i> <strong>Perhatian:</strong>
+                                        Data penamaan BPOM belum tersedia. Anda tetap bisa update status notifikasi.
                                     </div>
-                                @else
+                                @endif
                                 <form id="update-form">
                                     @csrf
                                     
                                     <div class="form-group">
-                                        <label>Notif Akun <span class="text-danger">*</span></label>
-                                        <select name="manufacture_id" id="manufacture_id" class="form-control" required>
-                                            <option value="">-- Pilih Notif Akun --</option>
+                                        <label>Notif Akun</label>
+                                        <select name="manufacture_id" id="manufacture_id" class="form-control">
+                                            <option value="">-- Pilih Notif Akun (Opsional) --</option>
                                             @foreach($companies as $company)
                                                 <option value="{{ $company->id }}" {{ $manufacture && $manufacture->id == $company->id ? 'selected' : '' }}>
                                                     {{ $company->code }} - {{ $company->nama }}
@@ -166,12 +166,12 @@
                                         <label>Status Notif <span class="text-danger">*</span></label>
                                         <select name="status_notif" id="status_notif" class="form-control" required>
                                             <option value="">-- Pilih Status --</option>
-                                            <option value="SUBMITTED_REG" {{ $item->status_notif == 'SUBMITTED_REG' ? 'selected' : '' }}>📤 Proses Notif</option>
-                                            <option value="APPROVED_REG" {{ $item->status_notif == 'APPROVED_REG' ? 'selected' : '' }}>✅ Diterima</option>
-                                            <option value="REJECTED_REG" {{ $item->status_notif == 'REJECTED_REG' ? 'selected' : '' }}>❌ Ditolak</option>
-                                            <option value="REFORMULATION_REG" {{ $item->status_notif == 'REFORMULATION_REG' ? 'selected' : '' }}>🔄 Reformulasi</option>
-                                            <option value="INCINAME_REG" {{ $item->status_notif == 'INCINAME_REG' ? 'selected' : '' }}>🏷️ Inciname</option>
-                                            <option value="PENDING_REG" {{ $item->status_notif == 'PENDING_REG' ? 'selected' : '' }}>⏸️ Menunggu</option>
+                                            <option value="SUBMITTED_REG" {{ $item->status_notif == 'SUBMITTED_REG' ? 'selected' : '' }}>Proses Notif</option>
+                                            <option value="APPROVED_REG" {{ $item->status_notif == 'APPROVED_REG' ? 'selected' : '' }}>Diterima</option>
+                                            <option value="REJECTED_REG" {{ $item->status_notif == 'REJECTED_REG' ? 'selected' : '' }}>Ditolak</option>
+                                            <option value="REFORMULATION_REG" {{ $item->status_notif == 'REFORMULATION_REG' ? 'selected' : '' }}>Reformulasi</option>
+                                            <option value="INCINAME_REG" {{ $item->status_notif == 'INCINAME_REG' ? 'selected' : '' }}>Inciname</option>
+                                            <option value="PENDING_REG" {{ $item->status_notif == 'PENDING_REG' ? 'selected' : '' }}>Menunggu</option>
                                         </select>
                                     </div>
 
@@ -201,69 +201,6 @@
                                         <i class="fa fa-lightbulb-o"></i> <strong>Info:</strong><br>
                                         - Jika produk belum ada, akan dibuat otomatis<br>
                                         - Status produk akan diubah menjadi "Selesai BPOM"
-                                    </small>
-                                </div>
-                                @endif
-                            </div>
-                        </div>
-                        @else
-                        <div class="panel panel-default" style="border: 2px solid #ddd;">
-                            <div class="panel-heading" style="background-color: #f5f5f5; color: #666;">
-                                <h4 class="panel-title" style="margin: 0;">
-                                    <i class="fa fa-eye"></i> Status Notifikasi
-                                </h4>
-                            </div>
-                            <div class="panel-body">
-                                <div class="form-group">
-                                    <label>Notif Akun</label>
-                                    <div class="form-control-static">
-                                        @if($manufacture)
-                                            {{ $manufacture->code }} - {{ $manufacture->nama }}
-                                        @else
-                                            <span class="text-muted">Belum ada data manufaktur</span>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label>Status Notif</label>
-                                    <div class="form-control-static">
-                                        @if($item->status_notif)
-                                            @php
-                                                $statusLabels = [
-                                                    'SUBMITTED_REG' => '📤 Proses Notif',
-                                                    'APPROVED_REG' => '✅ Diterima',
-                                                    'REJECTED_REG' => '❌ Ditolak',
-                                                    'REFORMULATION_REG' => '🔄 Reformulasi',
-                                                    'INCINAME_REG' => '🏷️ Inciname',
-                                                    'PENDING_REG' => '⏸️ Menunggu'
-                                                ];
-                                            @endphp
-                                            {{ $statusLabels[$item->status_notif] ?? $item->status_notif }}
-                                        @else
-                                            <span class="text-muted">Belum diproses</span>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label>No NA</label>
-                                    <div class="form-control-static">
-                                        {{ $item->na_number ?: '-' }}
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label>Keterangan</label>
-                                    <div class="form-control-static">
-                                        {{ $item->notes ?: '-' }}
-                                    </div>
-                                </div>
-
-                                <div class="alert alert-info" style="margin-top: 15px; margin-bottom: 0;">
-                                    <small>
-                                        <i class="fa fa-info-circle"></i> <strong>Info:</strong><br>
-                                        Anda tidak memiliki akses untuk mengubah data notifikasi ini.
                                     </small>
                                 </div>
                             </div>
@@ -310,15 +247,6 @@ $(document).ready(function() {
         var statusNotif = $('#status_notif').val();
         var naNumber = $('#na_number').val();
         var notes = $('#notes').val();
-        
-        if (!manufactureId) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Peringatan',
-                text: 'Silakan pilih Notif Akun terlebih dahulu'
-            });
-            return;
-        }
         
         if (!statusNotif) {
             Swal.fire({
