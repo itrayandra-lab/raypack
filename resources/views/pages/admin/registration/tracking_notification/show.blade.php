@@ -148,7 +148,7 @@
                                         <select name="manufacture_id" id="manufacture_id" class="form-control">
                                             <option value="">-- Pilih Notif Akun (Opsional) --</option>
                                             @foreach($companies as $company)
-                                                <option value="{{ $company->id }}" {{ $manufacture && $manufacture->id == $company->id ? 'selected' : '' }}>
+                                                <option value="{{ $company->id }}" {{ $item->manufacture_id == $company->id ? 'selected' : '' }}>
                                                     {{ $company->code }} - {{ $company->nama }}
                                                 </option>
                                             @endforeach
@@ -176,11 +176,50 @@
                                     </div>
 
                                     <div class="form-group">
-                                        <label>No NA</label>
+                                        <label>No. BPOM</label>
                                         <input type="text" name="na_number" id="na_number" class="form-control" 
                                                value="{{ $item->na_number }}" 
                                                placeholder="Contoh: NA18241702055">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Notifikasi BPOM</small>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>No. Halal</label>
+                                        <input type="text" name="no_halal" id="no_halal" class="form-control" 
+                                               value="{{ $item->no_halal }}" 
+                                               placeholder="Contoh: 00150123456789">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Sertifikat Halal</small>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>No. Kemenkes</label>
+                                        <input type="text" name="no_kemenkes" id="no_kemenkes" class="form-control" 
+                                               value="{{ $item->no_kemenkes }}" 
+                                               placeholder="Contoh: PKD12345678901234">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Izin Edar Kemenkes</small>
+                                    </div>
+
+                                    <div class="row" style="display:none">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Status Pembayaran</label>
+                                                <select name="status_pembayaran" id="status_pembayaran" class="form-control">
+                                                    <option value="">-- Pilih --</option>
+                                                    <option value="sudah" {{ $item->status_pembayaran == 'sudah' ? 'selected' : '' }}>Sudah</option>
+                                                    <option value="belum" {{ $item->status_pembayaran == 'belum' ? 'selected' : '' }}>Belum</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Status Harga</label>
+                                                <select name="status_harga" id="status_harga" class="form-control">
+                                                    <option value="">-- Pilih --</option>
+                                                    <option value="acc" {{ $item->status_harga == 'acc' ? 'selected' : '' }}>ACC</option>
+                                                    <option value="belum" {{ $item->status_harga == 'belum' ? 'selected' : '' }}>Belum</option>
+                                                </select>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div class="form-group">
@@ -246,6 +285,10 @@ $(document).ready(function() {
         var manufactureId = $('#manufacture_id').val();
         var statusNotif = $('#status_notif').val();
         var naNumber = $('#na_number').val();
+        var noHalal = $('#no_halal').val();
+        var noKemenkes = $('#no_kemenkes').val();
+        var statusPembayaran = $('#status_pembayaran').val();
+        var statusHarga = $('#status_harga').val();
         var notes = $('#notes').val();
         
         if (!statusNotif) {
@@ -286,6 +329,10 @@ $(document).ready(function() {
                         manufacture_id: manufactureId,
                         status_notif: statusNotif,
                         na_number: naNumber,
+                        no_halal: noHalal,
+                        no_kemenkes: noKemenkes,
+                        status_pembayaran: statusPembayaran,
+                        status_harga: statusHarga,
                         notes: notes
                     },
                     success: function(response) {

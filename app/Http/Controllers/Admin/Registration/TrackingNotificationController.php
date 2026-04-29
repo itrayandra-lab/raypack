@@ -312,7 +312,10 @@ class TrackingNotificationController extends Controller
         }
 
         $manufacture = null;
-        if ($item->formula_id && $item->formula) {
+        // Prioritas: dari item langsung, fallback ke product_approval
+        if ($item->manufacture_id) {
+            $manufacture = Company::find($item->manufacture_id);
+        } elseif ($item->formula_id && $item->formula) {
             $productApproval = ProductApproval::where('formula_id', $item->formula_id)->first();
             if ($productApproval && $productApproval->manufacture_id) {
                 $manufacture = Company::find($productApproval->manufacture_id);
@@ -328,18 +331,27 @@ class TrackingNotificationController extends Controller
     public function updateDetail(Request $request, $id)
     {
         $request->validate([
-            'manufacture_id' => 'nullable|exists:m_company,id',
-            'status_notif' => 'required|string',
-            'na_number' => 'nullable|string|max:100',
-            'notes' => 'nullable|string'
+            'manufacture_id'    => 'nullable|exists:m_company,id',
+            'status_notif'      => 'required|string',
+            'na_number'         => 'nullable|string|max:100',
+            'no_halal'          => 'nullable|string|max:100',
+            'no_kemenkes'       => 'nullable|string|max:100',
+            'status_pembayaran' => 'nullable|in:sudah,belum',
+            'status_harga'      => 'nullable|in:acc,belum',
+            'notes'             => 'nullable|string'
         ]);
 
         $item = PurchaseOrderItem::findOrFail($id);
-        
+
         $item->update([
-            'status_notif' => $request->status_notif,
-            'na_number' => $request->na_number,
-            'notes' => $request->notes
+            'status_notif'      => $request->status_notif,
+            'na_number'         => $request->na_number,
+            'no_halal'          => $request->no_halal,
+            'no_kemenkes'       => $request->no_kemenkes,
+            'manufacture_id'    => $request->manufacture_id ?: null,
+            'status_pembayaran' => $request->status_pembayaran,
+            'status_harga'      => $request->status_harga,
+            'notes'             => $request->notes,
         ]);
 
         $messages = [];

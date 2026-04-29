@@ -25,6 +25,11 @@ class PurchaseOrderItem extends Model
         'status_notif',
         'status_verif',
         'na_number',
+        'no_halal',
+        'no_kemenkes',
+        'manufacture_id',
+        'status_pembayaran',
+        'status_harga',
     ];
 
     protected $casts = [
@@ -80,5 +85,13 @@ class PurchaseOrderItem extends Model
     public function statusNotifAttribute()
     {
         return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'status_notif');
+    }
+
+    /**
+     * Relasi ke Company (Notif Akun / Manufaktur).
+     */
+    public function manufacture()
+    {
+        return $this->belongsTo(\App\Models\Company::class, 'manufacture_id');
     }
 }
