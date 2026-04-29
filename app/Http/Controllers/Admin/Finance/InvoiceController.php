@@ -67,11 +67,15 @@ class InvoiceController extends Controller
                     $subtotalItems = (float)($row->subtotal_items ?? 0);
                     $discountAmt   = (float)($row->discount_amount ?? 0);
                     $afterDiscount = $subtotalItems - $discountAmt;
+                    $dpAmount      = (float)($row->dp_amount ?? 0);
+                    $dpPct         = (float)($row->dp_percentage ?? 0);
 
-                    // PPN dihitung dari tax_rate_value × afterDiscount (atau dp_amount untuk PROFORMA)
+                    // Base tagihan: untuk PROFORMA pakai dp_amount, untuk FINAL pakai afterDiscount
+                    $baseTagihan = ($row->type === 'PROFORMA' && $dpAmount > 0) ? $dpAmount : $afterDiscount;
+
+                    // PPN dihitung dari base tagihan
                     if ($row->is_ppn && $row->tax_rate_value > 0) {
-                        $base      = $row->type === 'PROFORMA' ? (float)($row->dp_amount ?: $afterDiscount) : $afterDiscount;
-                        $ppnAmount = $base * (float)$row->tax_rate_value / 100;
+                        $ppnAmount = $baseTagihan * (float)$row->tax_rate_value / 100;
                         $ppnFmt    = 'Rp ' . number_format($ppnAmount, 0, ',', '.');
                     } else {
                         $ppnFmt = '-';
@@ -89,6 +93,10 @@ class InvoiceController extends Controller
                     $html .= '<tr><td>Subtotal</td><td class="text-right">Rp ' . $subtotal . '</td></tr>';
                     if ($discount) {
                         $html .= '<tr><td class="text-muted">Diskon</td><td class="text-right text-danger">' . $discount . '</td></tr>';
+                    }
+                    // Tampilkan baris DP untuk PROFORMA
+                    if ($row->type === 'PROFORMA' && $dpAmount > 0 && $dpPct < 100) {
+                        $html .= '<tr><td class="text-info">DP ' . number_format($dpPct, 0) . '%</td><td class="text-right text-info">Rp ' . number_format($dpAmount, 0, ',', '.') . '</td></tr>';
                     }
                     $html .= '<tr><td>PPN</td><td class="text-right">' . $ppnFmt . '</td></tr>';
                     if ($pph23Amt > 0) {
@@ -502,9 +510,16 @@ class InvoiceController extends Controller
             // Summary
             $base   = $invoice->type === 'PROFORMA' ? ($invoice->dp_amount ?: $itemsSubtotal) : $itemsSubtotal;
             $taxAmt = $invoice->is_ppn ? ($base * $invoice->tax_rate_value / 100) : 0;
-            $sumRows = [['Total', number_format($itemsSubtotal, 0, ',', '.'), false]];
+            $sumRows = [['Subtotal', number_format($itemsSubtotal, 0, ',', '.'), false]];
+            // Tampilkan baris DP untuk PROFORMA
+            if ($invoice->type === 'PROFORMA' && $invoice->dp_amount > 0 && $invoice->dp_percentage < 100) {
+                $sumRows[] = ['DP ' . number_format($invoice->dp_percentage, 0) . '%', number_format($invoice->dp_amount, 0, ',', '.'), false];
+            }
             if ($invoice->is_ppn) {
                 $sumRows[] = ['PPN ' . number_format($invoice->tax_rate_value, 0) . '%', number_format($taxAmt, 0, ',', '.'), false];
+            }
+            if ($invoice->pph23_amount > 0) {
+                $sumRows[] = ['PPh23', '- ' . number_format($invoice->pph23_amount, 0, ',', '.'), false];
             }
             $sumRows[] = ['GRAND TOTAL', number_format($invoice->grand_total, 0, ',', '.'), true];
             $sumRows[] = ['Dibayar',     number_format($invoice->total_paid,  0, ',', '.'), false];
@@ -578,31 +593,12 @@ class InvoiceController extends Controller
                 $ttdW      = 50;
                 $qrX       = $lm;
                 $qrY       = $footY + 2;
-                $qrPath    = public_path('storage/temp_qr_inv_' . $invoice->id . '.png');
-                $logoPath2 = public_path('assets/logo.png');
 
-                // Generate QR dengan logo
-                $qrUrl     = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($verifyUrl);
-                $qrContent = @file_get_contents($qrUrl);
-                if ($qrContent) {
-                    $qrImage = imagecreatefromstring($qrContent);
-                    if ($qrImage && file_exists($logoPath2)) {
-                        $logo  = imagecreatefrompng($logoPath2);
-                        $qrW   = imagesx($qrImage); $qrH = imagesy($qrImage);
-                        $logoW = imagesx($logo);    $logoH = imagesy($logo);
-                        $lqW   = $qrW / 5; $scale = $lqW / $logoW; $lqH = $logoH * $scale;
-                        $fromW = ($qrW - $lqW) / 2; $fromH = ($qrH - $lqH) / 2;
-                        $white = imagecolorallocate($qrImage, 255, 255, 255);
-                        imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $lqW + 5, $fromH + $lqH + 5, $white);
-                        imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $lqW, $lqH, $logoW, $logoH);
-                        imagedestroy($logo);
-                    }
-                    if ($qrImage) { imagepng($qrImage, $qrPath); imagedestroy($qrImage); }
-                    else { file_put_contents($qrPath, $qrContent); }
-                }
-                if (file_exists($qrPath)) {
-                    \Fpdf::Image($qrPath, $qrX, $qrY, $qrSize, $qrSize);
-                    @unlink($qrPath);
+                // Generate QR ke temp file sistem (bukan public/storage)
+                $qrFile = $this->generateQrTempFile($verifyUrl);
+                if ($qrFile) {
+                    \Fpdf::Image($qrFile, $qrX, $qrY, $qrSize, $qrSize);
+                    @unlink($qrFile);
                 }
 
                 // Teks di sebelah kanan QR — "Ditandatangani elektronik:"
@@ -954,5 +950,44 @@ class InvoiceController extends Controller
             'signed_by'  => $invoice->signed_by,
             'signed_at'  => $invoice->signed_at->format('d F Y H:i'),
         ]);
+    }
+
+    private function generateQrTempFile(string $url): ?string
+    {
+        try {
+            $qrApiUrl  = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($url);
+            $qrContent = @file_get_contents($qrApiUrl);
+            if (!$qrContent) return null;
+
+            $qrImage  = imagecreatefromstring($qrContent);
+            if (!$qrImage) return null;
+
+            $logoPath = public_path('assets/logo.png');
+            if (file_exists($logoPath)) {
+                $logo    = imagecreatefrompng($logoPath);
+                $qrW     = imagesx($qrImage);
+                $qrH     = imagesy($qrImage);
+                $logoW   = imagesx($logo);
+                $logoH   = imagesy($logo);
+                $logoQrW = (int)($qrW / 5);
+                $scale   = $logoQrW / $logoW;
+                $logoQrH = (int)($logoH * $scale);
+                $fromW   = (int)(($qrW - $logoQrW) / 2);
+                $fromH   = (int)(($qrH - $logoQrH) / 2);
+                $white   = imagecolorallocate($qrImage, 255, 255, 255);
+                imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $logoQrW + 5, $fromH + $logoQrH + 5, $white);
+                imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
+                imagedestroy($logo);
+            }
+
+            // Simpan ke temp dir sistem, bukan public/storage
+            $tmpFile = tempnam(sys_get_temp_dir(), 'qr_inv_') . '.png';
+            imagepng($qrImage, $tmpFile);
+            imagedestroy($qrImage);
+
+            return $tmpFile;
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 }
