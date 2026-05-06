@@ -416,7 +416,7 @@ class FormulationIncinameController extends Controller
         // Right Column
         \Fpdf::SetXY(15 + $colWidth + 5, $startY);
         
-        $spec = $formula->specification;
+        $spec = $formula->specification; // may be null if not yet created
         
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Netto', 0, 0, 'L');
@@ -438,7 +438,7 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
         \Fpdf::Cell($colWidth - 38, 5, $formula->trial_no ?? '-', 0, 1, 'L');
-        $packagingName = $spec->packagingType ? $spec->packagingType->package_name : '-';
+        $packagingName = $spec && $spec->packagingType ? $spec->packagingType->package_name : '-';
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Kemasan', 0, 0, 'L');
@@ -476,34 +476,34 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(45, 5, 'Bentuk', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $spec->form_types ?? '-', 0, 0, 'L');
+        \Fpdf::Cell($colWidth - 48, 5, $spec?->form_types ?? '-', 0, 0, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Bau', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 38, 5, $spec->odor ?? '-', 0, 1, 'L');
+        \Fpdf::Cell($colWidth - 38, 5, $spec?->odor ?? '-', 0, 1, 'L');
         
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(45, 5, 'Warna', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 48, 5, $spec->color ?? '-', 0, 0, 'L');
+        \Fpdf::Cell($colWidth - 48, 5, $spec?->color ?? '-', 0, 0, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(35, 5, 'Viscositas', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
+        $viscosity = ($spec?->range_standard ?? '-') . ' | ' . ($spec?->range_result ?? '-');
         \Fpdf::Cell($colWidth - 38, 5, $viscosity, 0, 1, 'L');
         
         \Fpdf::SetFont('Arial', 'B', 8);
         \Fpdf::Cell(45, 5, 'PH', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
+        $ph = ($spec?->ph_standard ?? '-') . ' | ' . ($spec?->ph_result ?? '-');
         \Fpdf::Cell($colWidth - 48, 5, $ph, 0, 0, 'L');
         
         \Fpdf::SetX(15 + $colWidth + 5);
@@ -511,7 +511,7 @@ class FormulationIncinameController extends Controller
         \Fpdf::Cell(35, 5, 'Homogenitas', 0, 0, 'L');
         \Fpdf::Cell(3, 5, ':', 0, 0, 'C');
         \Fpdf::SetFont('Arial', '', 8);
-        \Fpdf::Cell($colWidth - 38, 5, $spec->homogeneity ?? '-', 0, 1, 'L');
+        \Fpdf::Cell($colWidth - 38, 5, $spec?->homogeneity ?? '-', 0, 1, 'L');
         
         $specEndY = \Fpdf::GetY();
         
