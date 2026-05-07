@@ -53,7 +53,12 @@
                                 <select name="warehouse_id" class="form-control select2" required>
                                     <option value="">-- Pilih Gudang --</option>
                                     @foreach($warehouses as $wh)
-                                        <option value="{{ $wh->id }}" {{ old('warehouse_id') == $wh->id ? 'selected' : '' }}>
+                                        @php
+                                            $isSelected = old('warehouse_id') 
+                                                ? old('warehouse_id') == $wh->id 
+                                                : (stripos($wh->wh_name, 'Bahan Baku') !== false);
+                                        @endphp
+                                        <option value="{{ $wh->id }}" {{ $isSelected ? 'selected' : '' }}>
                                             {{ $wh->wh_name }}
                                         </option>
                                     @endforeach
@@ -70,7 +75,7 @@
                                 <label>Kategori Item <span class="text-danger">*</span></label>
                                 <select name="item_category" class="form-control" required>
                                     <option value="">-- Pilih Kategori --</option>
-                                    @foreach(['Cairan', 'Padat', 'Setengah Padat', 'Parfum', 'Butiran', 'Serbuk'] as $cat)
+                                    @foreach($itemCategories as $cat)
                                         <option value="{{ $cat }}" {{ old('item_category') == $cat ? 'selected' : '' }}>
                                             {{ $cat }}
                                         </option>
@@ -97,31 +102,45 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Qty per Kemasan | Satuan | Jumlah Kemasan --}}
+                    {{-- Row 3: Qty per Kemasan | Satuan | Qty Converted (Sistem) --}}
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
                                 <label>Qty per Kemasan <span class="text-danger">*</span></label>
-                                <input type="number" name="qty_input" class="form-control"
+                                <input type="number" name="qty_input" id="qty_input" class="form-control"
                                        value="{{ old('qty_input') }}" step="0.001" min="0.001"
                                        placeholder="Contoh: 1.5" required>
+                                <span class="help-block text-muted">Qty dalam satuan asli (kg, L, dll)</span>
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
                                 <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" class="form-control select2" required>
+                                <select name="uom_id" id="uom_id" class="form-control select2" required>
                                     <option value="">-- Pilih Satuan --</option>
                                     @foreach($uoms as $uom)
-                                        <option value="{{ $uom->id }}" {{ old('uom_id') == $uom->id ? 'selected' : '' }}>
-                                            {{ $uom->name }}{{ $uom->symbol ? ' (' . $uom->symbol . ')' : '' }}
+                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" {{ old('uom_id') == $uom->id ? 'selected' : '' }}>
+                                            {{ $uom->name }} ({{ $uom->symbol }})
                                         </option>
                                     @endforeach
                                 </select>
+                                <span class="help-block text-muted">Hanya gr, kg, ml, L untuk bahan baku</span>
                                 @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Qty Converted (Sistem)</label>
+                                <input type="text" id="converted_qty_display" class="form-control" readonly
+                                       placeholder="Auto-calculated">
+                                <span class="help-block text-muted">Auto-calculated (gram/ml)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 4: Jumlah Kemasan --}}
+                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('jumlah_kemasan') ? 'has-error' : '' }}">
                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
@@ -197,6 +216,28 @@
 <script>
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Conversion factors
+    const conversionFactors = {
+        'kg': 1000,  // kg to gram
+        'L': 1000,   // L to ml
+        'gr': 1,     // gram to gram
+        'ml': 1,     // ml to ml
+        'pcs': 1     // pcs to pcs
+    };
+
+    // Auto-calculate converted qty when qty or uom changes
+    function updateConvertedQty() {
+        const qty = parseFloat($('#qty_input').val()) || 0;
+        const selectedOption = $('#uom_id option:selected');
+        const symbol = selectedOption.data('symbol');
+        const factor = conversionFactors[symbol] || 1;
+        const convertedQty = qty * factor;
+        
+        $('#converted_qty_display').val(convertedQty > 0 ? convertedQty.toFixed(3) : '');
+    }
+
+    $('#qty_input, #uom_id').on('change keyup', updateConvertedQty);
 
     // Saat bahan baku dipilih, load supplier yang terkait
     $('#ingredient_master_id').on('change', function () {

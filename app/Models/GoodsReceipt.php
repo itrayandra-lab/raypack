@@ -26,6 +26,7 @@ class GoodsReceipt extends Model
         'received_date',
         'delivery_note',
         'supplier_id',
+        'warehouse_id',
         'customer_id',
         'attachment_file',
         'sender_name',
@@ -82,5 +83,10 @@ class GoodsReceipt extends Model
     public function updater()
     {
         return $this->belongsTo(User::class, 'updated_by_id');
+    }
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 }

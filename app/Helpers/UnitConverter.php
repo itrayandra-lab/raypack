@@ -9,13 +9,35 @@ class UnitConverter
     /**
      * Conversion factors: unit => multiplier to reach the lowest unit.
      * kg → gr (×1000), L → ml (×1000), gr/ml/pcs → ×1 (no conversion)
+     * Packaging units (pcs, box, unit, set, etc.) → ×1 (no conversion)
      */
     private const FACTORS = [
-        'kg'  => 1000.0,
-        'gr'  => 1.0,
-        'L'   => 1000.0,
-        'ml'  => 1.0,
-        'pcs' => 1.0,
+        // Weight units
+        'kg'   => 1000.0,
+        'gr'   => 1.0,
+        'g'    => 1.0,
+        
+        // Volume units
+        'L'    => 1000.0,
+        'l'    => 1000.0,
+        'ml'   => 1.0,
+        
+        // Packaging units (no conversion)
+        'pcs'  => 1.0,
+        'box'  => 1.0,
+        'unit' => 1.0,
+        'set'  => 1.0,
+        'pack' => 1.0,
+        'roll' => 1.0,
+        'sheet'=> 1.0,
+        'btl'  => 1.0,
+        'bottle'=> 1.0,
+        'can'  => 1.0,
+        'jar'  => 1.0,
+        'tube' => 1.0,
+        'pot'  => 1.0,
+        'sachet'=> 1.0,
+        'pouch'=> 1.0,
     ];
 
     /**
@@ -25,7 +47,7 @@ class UnitConverter
      * L   → ml  (×1000)
      * gr  → gr  (×1)
      * ml  → ml  (×1)
-     * pcs → pcs (×1)
+     * pcs, box, unit, etc. → no conversion (×1)
      *
      * @throws InvalidArgumentException if the UOM is not recognised
      */
@@ -43,7 +65,7 @@ class UnitConverter
      * ml  → L   (÷1000)
      * gr  → gr  (÷1)
      * ml  → ml  (÷1)
-     * pcs → pcs (÷1)
+     * pcs, box, unit, etc. → no conversion (÷1)
      *
      * @throws InvalidArgumentException if the UOM is not recognised
      */

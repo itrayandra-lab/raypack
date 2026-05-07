@@ -225,7 +225,16 @@ class ProcurementOrderController extends Controller
         abort_unless(auth()->user()->can('create procurement orders'), 403);
 
         $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $uoms       = Uom::orderBy('name')->get();
+        
+        // Load semua UOM
+        $allUoms = Uom::orderBy('name')->get();
+        
+        // Filter UOM untuk Bahan Baku (INGREDIENT): hanya gr, kg, ml, L
+        $uomsIngredient = $allUoms->whereIn('symbol', ['gr', 'kg', 'ml', 'L'])->values();
+        
+        // UOM untuk Kemasan (PACKAGING): semua bisa
+        $uomsPackaging = $allUoms;
+        
         $converters = Converter::with(['fromCurrency', 'toCurrency'])
             ->orderByDesc('start_date')->get()
             ->unique(fn($c) => $c->from_currency_id . '-' . $c->to_currency_id)
@@ -238,10 +247,15 @@ class ProcurementOrderController extends Controller
         $taxAttr = \App\Models\MasterData\Attribute::where('code', 'TAXS')->first();
         $ppnRate = $taxAttr ? (float) filter_var($taxAttr->name, FILTER_SANITIZE_NUMBER_INT) : 11;
 
-        // Siapkan data uom untuk JS
-        $uomsJs = $uoms->map(function ($u) {
+        // Siapkan data uom untuk JS - pisahkan per tipe
+        $uomsIngredientJs = $uomsIngredient->map(function ($u) {
             return ['id' => $u->id, 'text' => $u->symbol];
         })->values();
+        
+        $uomsPackagingJs = $uomsPackaging->map(function ($u) {
+            return ['id' => $u->id, 'text' => $u->symbol];
+        })->values();
+        
         $convertersJs = $converters->map(function ($c) {
             return [
                 'id'   => $c->id,
@@ -251,7 +265,18 @@ class ProcurementOrderController extends Controller
             ];
         })->values();
 
-        return view('pages.admin.purchasing.procurement_order.create', compact('suppliers', 'uoms', 'converters', 'convertersJs', 'uomsJs', 'ppnRate', 'previewPoNumber') + ['page' => 'Buat Pesanan Pembelian']);
+        return view('pages.admin.purchasing.procurement_order.create', compact(
+            'suppliers', 
+            'allUoms',
+            'uomsIngredient',
+            'uomsPackaging',
+            'converters', 
+            'convertersJs', 
+            'uomsIngredientJs',
+            'uomsPackagingJs',
+            'ppnRate', 
+            'previewPoNumber'
+        ) + ['page' => 'Buat Pesanan Pembelian']);
     }
 
     public function store(Request $request)
@@ -498,6 +523,43 @@ class ProcurementOrderController extends Controller
         $procurementOrder->update(['status' => $to]);
 
         return response()->json(['message' => 'Status berhasil diubah.', 'status' => $to]);
+    }
+
+    public function updateDelivery(Request $request, ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('edit procurement orders'), 403);
+
+        $request->validate([
+            'received_date'        => 'required|date',
+            'delivery_note'        => 'nullable|string|max:255',
+            'sender_name'          => 'nullable|string|max:255',
+            'delivery_attachment'  => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            'delivery_notes'       => 'nullable|string',
+        ]);
+
+        $data = [
+            'received_date'   => $request->received_date,
+            'delivery_note'   => $request->delivery_note,
+            'sender_name'     => $request->sender_name,
+            'delivery_notes'  => $request->delivery_notes,
+        ];
+
+        // Handle file upload
+        if ($request->hasFile('delivery_attachment')) {
+            // Delete old file if exists
+            if ($procurementOrder->delivery_attachment && \Storage::disk('public')->exists($procurementOrder->delivery_attachment)) {
+                \Storage::disk('public')->delete($procurementOrder->delivery_attachment);
+            }
+
+            $file = $request->file('delivery_attachment');
+            $filename = 'delivery_' . time() . '_' . $file->getClientOriginalName();
+            $path = $file->storeAs('procurement_orders/delivery', $filename, 'public');
+            $data['delivery_attachment'] = $path;
+        }
+
+        $procurementOrder->update($data);
+
+        return response()->json(['message' => 'Info pengiriman berhasil diupdate.']);
     }
 
     private function generatePoNumber(): string

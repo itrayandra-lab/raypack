@@ -57,10 +57,10 @@
                     <ul class="status-nav">
                         @php
                             $navItems = [
-                                ['status' => 'all',      'label' => 'Semua',              'icon' => 'fa-list',           'bg' => 'bg-gray'],
-                                ['status' => 'Sent',     'label' => 'Dalam Pengiriman',   'icon' => 'fa-truck',          'bg' => 'bg-info'],
+                                ['status' => 'all',      'label' => 'Semua Item',         'icon' => 'fa-list',           'bg' => 'bg-gray'],
+                                ['status' => 'Sent',     'label' => 'Belum Diterima',     'icon' => 'fa-truck',          'bg' => 'bg-info'],
                                 ['status' => 'Partial',  'label' => 'Diterima Sebagian',  'icon' => 'fa-hourglass-half', 'bg' => 'bg-primary'],
-                                ['status' => 'Received', 'label' => 'Diterima',           'icon' => 'fa-check-circle',   'bg' => 'bg-success'],
+                                ['status' => 'Received', 'label' => 'Sudah Diterima',     'icon' => 'fa-check-circle',   'bg' => 'bg-success'],
                                 ['status' => 'Return',   'label' => 'Retur',              'icon' => 'fa-undo',           'bg' => 'bg-warning'],
                             ];
                         @endphp
@@ -81,14 +81,13 @@
                 <table id="po-table" class="table table-bordered table-hover" style="width:100%">
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>No PO</th>
-                            <th>Tanggal</th>
-                            <th>Supplier</th>
-                            <th>Grand Total</th>
-                            <th>Status</th>
-                            <th>Dibuat Oleh</th>
-                            <th>Aksi</th>
+                            <th width="5%">#</th>
+                            <th width="35%">Nama Item</th>
+                            <th width="20%">Supplier</th>
+                            <th width="10%" class="text-center">Qty PO</th>
+                            <th width="10%" class="text-center">Diterima</th>
+                            <th width="10%" class="text-center">Sisa</th>
+                            <th width="10%">Aksi</th>
                         </tr>
                     </thead>
                 </table>
@@ -168,18 +167,19 @@ $(document).ready(function () {
                 d.supplier_id = currentSupplier;
                 d.date_from = currentDateFrom;
                 d.date_to = currentDateTo;
+                d.view_mode = 'items'; // Flag untuk tampilkan per item
             }
         },
         columns: [
-            { data: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'po_number_link', name: 'po_number' },
-            { data: 'po_date_fmt', name: 'po_date' },
-            { data: 'supplier_name', name: 'supplier.supplier_name' },
-            { data: 'grand_total_fmt', orderable: false, searchable: false, className: 'text-right' },
-            { data: 'status_badge', orderable: false, searchable: false },
-            { data: 'created_by_name', name: 'createdBy.name' },
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'item_name', name: 'item_name' },
+            { data: 'supplier_name', name: 'id', orderable: false, searchable: false },
+            { data: 'qty_po', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'qty_received', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'qty_sisa', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false },
-        ]
+        ],
+        order: [[1, 'asc']] // Order by item_name
     });
 
     $('.status-filter').on('click', function () {

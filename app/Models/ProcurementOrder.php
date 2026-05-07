@@ -17,6 +17,7 @@ class ProcurementOrder extends Model
         'tax_amount', 'grand_total',
         'is_ppn', 'tax_rate',
         'status', 'payment_terms', 'delivery_address', 'note', 'created_by',
+        'received_date', 'delivery_note', 'sender_name', 'delivery_attachment', 'delivery_notes',
     ];
 
     protected $casts = [

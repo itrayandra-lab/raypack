@@ -88,12 +88,10 @@
                         <thead class="bg-primary" style="background-color: #337ab7; color: white;">
                             <tr>
                                 <th width="5%" class="text-center">No</th>
-                                <th width="10%" class="text-center">Tipe</th>
-                                <th width="30%">Nama Item</th>
-                                <th width="13%" class="text-center">Qty Dipesan</th>
-                                <th width="13%" class="text-center">Qty Diterima</th>
-                                <th width="14%" class="text-right">Harga Satuan</th>
-                                <th width="15%" class="text-right">Subtotal</th>
+                                <th width="15%" class="text-center">Tipe</th>
+                                <th width="40%">Nama Item</th>
+                                <th width="20%" class="text-center">Qty Dipesan</th>
+                                <th width="20%" class="text-center">Qty Diterima</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -132,36 +130,114 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    {{ rtrim(rtrim(number_format($item->quantity, 4, '.', ''), '0'), '.') }} {{ $item->uom?->symbol ?? '' }}
+                                    <strong>{{ rtrim(rtrim(number_format($item->quantity, 4, '.', ''), '0'), '.') }}</strong> {{ $item->uom?->symbol ?? '' }}
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge badge-{{ $item->qty_received >= $item->quantity ? 'success' : ($item->qty_received > 0 ? 'warning' : 'default') }}">
+                                    @php
+                                        $percentage = $item->quantity > 0 ? round(($item->qty_received / $item->quantity) * 100) : 0;
+                                        $badgeColor = $item->qty_received >= $item->quantity ? 'success' : ($item->qty_received > 0 ? 'warning' : 'default');
+                                    @endphp
+                                    <span class="badge badge-{{ $badgeColor }}" style="font-size:13px; padding:5px 10px">
                                         {{ rtrim(rtrim(number_format($item->qty_received, 4, '.', ''), '0'), '.') }} {{ $item->uom?->symbol ?? '' }}
                                     </span>
-                                </td>
-                                <td class="text-right">Rp {{ number_format($item->idr_result, 0, ',', '.') }}</td>
-                                <td class="text-right">
-                                    <strong>Rp {{ number_format($item->total_price, 0, ',', '.') }}</strong>
+                                    @if($item->qty_received > 0 && $item->qty_received < $item->quantity)
+                                    <br><small class="text-muted">({{ $percentage }}%)</small>
+                                    @endif
                                 </td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted">Tidak ada item</td>
+                                <td colspan="5" class="text-center text-muted">Tidak ada item</td>
                             </tr>
                             @endforelse
                         </tbody>
-                        <tfoot>
-                            <tr class="bg-light">
-                                <td colspan="6" class="text-right"><strong>TOTAL</strong></td>
-                                <td class="text-right">
-                                    <strong class="text-primary" style="font-size: 16px;">
-                                        Rp {{ number_format($po->grand_total, 0, ',', '.') }}
-                                    </strong>
-                                </td>
-                            </tr>
-                        </tfoot>
                     </table>
                 </div>
+
+                {{-- List Stok yang Sudah Masuk --}}
+                @if($stocks->isNotEmpty())
+                <hr>
+                <h4 class="text-success"><i class="fa fa-cubes"></i> Stok yang Sudah Masuk</h4>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead style="background-color: #5cb85c; color: white;">
+                            <tr>
+                                <th width="5%" class="text-center">No</th>
+                                <th width="15%">Batch Number</th>
+                                <th width="25%">Nama Item</th>
+                                <th width="10%" class="text-center">Qty Total</th>
+                                <th width="10%" class="text-center">Qty Tersedia</th>
+                                <th width="10%" class="text-center">Status QC</th>
+                                <th width="10%" class="text-center">Tanggal Masuk</th>
+                                <th width="10%" class="text-center">Expired</th>
+                                <th width="5%" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($stocks as $index => $stock)
+                            <tr>
+                                <td class="text-center">{{ $index + 1 }}</td>
+                                <td>
+                                    <strong class="text-primary">{{ $stock->batch_number }}</strong>
+                                    @if($stock->coa && $stock->coa->file_path)
+                                    <br>
+                                    <a href="{{ asset('storage/' . $stock->coa->file_path) }}" target="_blank" class="btn btn-xs btn-success" title="Download COA" style="margin-top:3px">
+                                        <i class="fa fa-download"></i> COA
+                                    </a>
+                                    @endif
+                                    @if($stock->original_qty && $stock->converted_qty)
+                                    <br>
+                                    <small class="text-muted" style="font-size:10px">
+                                        <i class="fa fa-exchange"></i> 
+                                        {{ rtrim(rtrim(number_format($stock->original_qty, 3, '.', ','), '0'), '.') }} {{ $stock->originalUom?->symbol }}
+                                        → 
+                                        {{ rtrim(rtrim(number_format($stock->converted_qty, 3, '.', ','), '0'), '.') }} {{ $stock->convertedUom?->symbol }}
+                                    </small>
+                                    @endif
+                                </td>
+                                <td>{{ $stock->item?->ingredient_name ?? '-' }}</td>
+                                <td class="text-center">
+                                    <strong>{{ rtrim(rtrim(number_format($stock->qty_total_display, 3, '.', ','), '0'), '.') }}</strong> {{ $stock->uom?->symbol }}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge badge-{{ $stock->qty_available > 0 ? 'success' : 'default' }}">
+                                        {{ rtrim(rtrim(number_format($stock->qty_available_display, 3, '.', ','), '0'), '.') }} {{ $stock->uom?->symbol }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    @php
+                                        $qcColors = [
+                                            'Check QC' => 'warning',
+                                            'Release' => 'success',
+                                            'Tolak' => 'danger',
+                                            'Karantina' => 'info',
+                                        ];
+                                        $qcColor = $qcColors[$stock->status_qc] ?? 'default';
+                                    @endphp
+                                    <span class="badge badge-{{ $qcColor }}">{{ $stock->status_qc }}</span>
+                                </td>
+                                <td class="text-center">{{ \Carbon\Carbon::parse($stock->date_in)->format('d/m/Y') }}</td>
+                                <td class="text-center">
+                                    @if($stock->expiry_date)
+                                        {{ \Carbon\Carbon::parse($stock->expiry_date)->format('d/m/Y') }}
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    <a href="{{ route('warehouse.gudang-bb.show', $stock->id) }}" class="btn btn-xs btn-info" title="Lihat Detail">
+                                        <i class="fa fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="alert alert-success" style="margin-top:10px">
+                    <i class="fa fa-info-circle"></i> <strong>Total {{ $stocks->count() }} batch</strong> stok sudah masuk dari PO ini.
+                </div>
+                @endif
 
                 {{-- Action Buttons --}}
                 <div class="form-group" style="margin-top: 20px;">

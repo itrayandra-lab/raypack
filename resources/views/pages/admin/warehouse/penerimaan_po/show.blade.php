@@ -104,10 +104,13 @@
                         <thead class="bg-primary" style="background-color:#337ab7; color:#fff;">
                             <tr>
                                 <th width="5%" class="text-center">#</th>
-                                <th width="35%">Nama Barang</th>
-                                <th width="15%" class="text-center">Qty Diterima</th>
-                                <th width="25%">Catatan</th>
-                                <th width="20%">Lampiran Item</th>
+                                <th width="25%">Nama Barang</th>
+                                <th width="10%" class="text-center">Qty Diterima</th>
+                                <th width="12%">Batch Number</th>
+                                <th width="10%" class="text-center">Expired Date</th>
+                                <th width="10%" class="text-center">COA</th>
+                                <th width="18%">Catatan</th>
+                                <th width="10%">Lampiran Item</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -127,6 +130,37 @@
                                 <td class="text-center">
                                     <strong style="font-size:15px">{{ rtrim(rtrim(number_format($item->qty, 3), '0'), '.') }}</strong>
                                     <small class="text-muted">{{ $item->unit?->symbol ?? '-' }}</small>
+                                </td>
+                                <td>
+                                    @if($item->batch_number)
+                                        <span class="badge badge-info">{{ $item->batch_number }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    @if($item->expired_date)
+                                        {{ $item->expired_date->format('d/m/Y') }}
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    @if($item->coa_file)
+                                        @php $ext = strtolower(pathinfo($item->coa_file, PATHINFO_EXTENSION)); @endphp
+                                        @if(in_array($ext, ['jpg','jpeg','png']))
+                                            <a href="{{ asset('storage/' . $item->coa_file) }}" target="_blank">
+                                                <img src="{{ asset('storage/' . $item->coa_file) }}"
+                                                     style="max-height:50px; border-radius:3px; border:1px solid #ddd;">
+                                            </a>
+                                        @else
+                                            <a href="{{ asset('storage/' . $item->coa_file) }}" target="_blank" class="btn btn-xs btn-success">
+                                                <i class="fa fa-file-pdf-o"></i> COA
+                                            </a>
+                                        @endif
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
                                 </td>
                                 <td>{{ $item->notes ?? '-' }}</td>
                                 <td>
@@ -149,7 +183,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted">Tidak ada item</td>
+                                <td colspan="8" class="text-center text-muted">Tidak ada item</td>
                             </tr>
                             @endforelse
                         </tbody>
@@ -165,10 +199,9 @@
                             <i class="fa fa-edit"></i> Edit
                         </a>
                         <form action="{{ route('warehouse.penerimaan-po.confirm', $penerimaanPo->id) }}"
-                              method="POST" style="display:inline"
-                              onsubmit="return confirm('Konfirmasi penerimaan ini? Status PO akan diperbarui.')">
+                              method="POST" style="display:inline" id="form-confirm-penerimaan">
                             @csrf
-                            <button type="submit" class="btn btn-success">
+                            <button type="button" class="btn btn-success" id="btn-confirm-penerimaan">
                                 <i class="fa fa-check"></i> Konfirmasi Penerimaan
                             </button>
                         </form>
@@ -187,4 +220,30 @@
 .table > thead > tr > th { font-size: 12px; font-weight: 600; }
 .table > tbody > tr > td { vertical-align: middle; }
 </style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    $('#btn-confirm-penerimaan').on('click', function(e) {
+        e.preventDefault();
+        
+        Swal.fire({
+            title: 'Konfirmasi Penerimaan',
+            text: 'Apakah Anda yakin ingin mengkonfirmasi penerimaan ini? Status PO akan diperbarui.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#5cb85c',
+            cancelButtonColor: '#d33',
+            confirmButtonText: '<i class="fa fa-check"></i> Ya, Konfirmasi',
+            cancelButtonText: '<i class="fa fa-times"></i> Batal',
+            reverseButtons: true
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $('#form-confirm-penerimaan').submit();
+            }
+        });
+    });
+});
+</script>
 @endpush

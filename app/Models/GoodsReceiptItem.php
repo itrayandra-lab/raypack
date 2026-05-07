@@ -14,17 +14,21 @@ class GoodsReceiptItem extends Model
     protected $fillable = [
         'goods_receipt_id',
         'procurement_order_item_id',
+        'batch_number',
+        'expired_date',
         'description',
         'netto',
         'qty',
         'unit_id',
         'notes',
         'attachment',
+        'coa_file',
     ];
 
     protected $casts = [
-        'qty'   => 'decimal:3',
-        'netto' => 'decimal:3',
+        'qty'          => 'decimal:3',
+        'netto'        => 'decimal:3',
+        'expired_date' => 'date',
     ];
 
     public function goodsReceipt()

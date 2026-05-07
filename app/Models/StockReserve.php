@@ -11,6 +11,10 @@ class StockReserve extends Model
     protected $fillable = [
         'stock_id',
         'qty_number',
+        'original_uom_id',
+        'converted_uom_id',
+        'original_qty',
+        'converted_qty',
         'requester_id',
         'status',
         'reference_no',
@@ -18,8 +22,10 @@ class StockReserve extends Model
     ];
 
     protected $casts = [
-        'qty_number' => 'decimal:3',
-        'status'     => 'string',
+        'qty_number'    => 'decimal:3',
+        'original_qty'  => 'decimal:3',
+        'converted_qty' => 'decimal:3',
+        'status'        => 'string',
     ];
 
     // ─── Relationships ────────────────────────────────────────────────────────
@@ -32,6 +38,16 @@ class StockReserve extends Model
     public function requester()
     {
         return $this->belongsTo(\App\Models\User::class, 'requester_id');
+    }
+
+    public function originalUom()
+    {
+        return $this->belongsTo(Uom::class, 'original_uom_id');
+    }
+
+    public function convertedUom()
+    {
+        return $this->belongsTo(Uom::class, 'converted_uom_id');
     }
 
     // ─── Scopes ───────────────────────────────────────────────────────────────

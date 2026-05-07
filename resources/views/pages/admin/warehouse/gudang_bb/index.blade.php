@@ -39,6 +39,16 @@
                         </div>
                         <div class="col-md-2">
                             <div class="form-group">
+                                <label>Sumber</label>
+                                <select name="source" class="form-control">
+                                    <option value="">Semua Sumber</option>
+                                    <option value="po" {{ request('source') == 'po' ? 'selected' : '' }}>Dari PO</option>
+                                    <option value="manual" {{ request('source') == 'manual' ? 'selected' : '' }}>Manual</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group">
                                 <label>Status QC</label>
                                 <select name="status_qc" class="form-control">
                                     <option value="">Semua Status</option>
@@ -60,24 +70,26 @@
                                 <input type="date" name="date_to" class="form-control" value="{{ request('date_to') }}">
                             </div>
                         </div>
-                        <div class="col-md-2">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Cari</label>
                                 <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Batch / item...">
                             </div>
                         </div>
-                        <div class="col-md-1">
+                        <div class="col-md-2">
                             <div class="form-group">
                                 <label>&nbsp;</label>
                                 <div>
                                     <button type="submit" class="btn btn-primary btn-block">
-                                        <i class="fa fa-search"></i>
+                                        <i class="fa fa-search"></i> Filter
                                     </button>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    @if(request()->hasAny(['supplier_id', 'status_qc', 'date_from', 'date_to', 'search']))
+                    @if(request()->hasAny(['supplier_id', 'source', 'status_qc', 'date_from', 'date_to', 'search']))
                     <div>
                         <a href="{{ route('warehouse.gudang-bb.index') }}" class="btn btn-default btn-sm">
                             <i class="fa fa-times"></i> Reset Filter
@@ -104,7 +116,7 @@
 
                 <div style="margin-bottom: 15px;">
                     <a href="{{ route('warehouse.gudang-bb.create') }}" class="btn btn-success">
-                        <i class="fa fa-plus"></i> Tambah Penerimaan Bahan Baku
+                        <i class="fa fa-plus"></i> Tambah BB Manual
                     </a>
                 </div>
 
@@ -115,6 +127,7 @@
                                 <th>Batch Number</th>
                                 <th>Item</th>
                                 <th>Supplier</th>
+                                <th>Sumber</th>
                                 <th>Tanggal Masuk</th>
                                 <th>Exp. Date</th>
                                 <th>Qty Total</th>
@@ -147,6 +160,13 @@
                                 </td>
                                 <td>{{ optional($stock->item)->ingredient_name ?? '-' }}</td>
                                 <td>{{ optional($stock->supplier)->supplier_name ?? optional($stock->supplier)->full_name ?? '-' }}</td>
+                                <td>
+                                    @if($stock->po_reference)
+                                        <span style="color: #3c8dbc; font-style: italic;">{{ $stock->po_reference }}</span>
+                                    @else
+                                        <span style="color: #00a65a; font-style: italic;">Manual</span>
+                                    @endif
+                                </td>
                                 <td>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</td>
                                 <td>
                                     @if($stock->expiry_date)
@@ -193,7 +213,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="10" class="text-center text-muted">Belum ada data stok bahan baku.</td>
+                                <td colspan="11" class="text-center text-muted">Belum ada data stok bahan baku.</td>
                             </tr>
                             @endforelse
                         </tbody>

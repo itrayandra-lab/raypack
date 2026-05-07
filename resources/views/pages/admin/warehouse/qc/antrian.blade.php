@@ -1,5 +1,22 @@
 @extends('layouts.admin.app')
 @section('title', 'Antrian Quality Control')
+
+@push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap.min.css">
+<style>
+.filter-box {
+    background: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+}
+.filter-box .form-group {
+    margin-bottom: 0;
+}
+</style>
+@endpush
+
 @section('content')
 <div class="row">
     <div class="col-md-12">
@@ -17,29 +34,38 @@
                 @endif
 
                 {{-- Filter --}}
-                <form method="GET" action="{{ route('warehouse.qc.antrian') }}" class="form-inline" style="margin-bottom:15px;">
-                    <div class="form-group" style="margin-right:8px;">
-                        <select name="warehouses_category" class="form-control">
-                            <option value="">Semua Jenis Gudang</option>
-                            @foreach(['Gudang Bahan Baku', 'Gudang Bahan Pengemas', 'Gudang Produk Jadi'] as $cat)
-                                <option value="{{ $cat }}" {{ request('warehouses_category') == $cat ? 'selected' : '' }}>
-                                    {{ $cat }}
-                                </option>
-                            @endforeach
-                        </select>
+                <div class="filter-box">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Jenis Gudang</label>
+                                <select id="filter-category" class="form-control">
+                                    <option value="">Semua Jenis Gudang</option>
+                                    <option value="Gudang Bahan Baku">Gudang Bahan Baku</option>
+                                    <option value="Gudang Bahan Pengemas">Gudang Bahan Pengemas</option>
+                                    <option value="Gudang Produk Jadi">Gudang Produk Jadi</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Cari Batch / Item</label>
+                                <input type="text" id="filter-search" class="form-control" placeholder="Ketik batch number atau nama item...">
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button type="button" id="btn-reset" class="btn btn-default btn-block">
+                                    <i class="fa fa-refresh"></i> Reset
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <div class="form-group" style="margin-right:8px;">
-                        <input type="text" name="search" class="form-control"
-                               value="{{ request('search') }}" placeholder="Cari batch / item...">
-                    </div>
-                    <button type="submit" class="btn btn-default" style="margin-right:4px;">
-                        <i class="fa fa-search"></i> Filter
-                    </button>
-                    <a href="{{ route('warehouse.qc.antrian') }}" class="btn btn-default">Reset</a>
-                </form>
+                </div>
 
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover table-striped">
+                    <table class="table table-bordered table-hover table-striped" id="table-qc">
                         <thead>
                             <tr>
                                 <th>Batch Number</th>
@@ -52,44 +78,80 @@
                                 <th>Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @forelse($stocks as $stock)
-                            @php
-                                $badgeMap = [
-                                    'Check QC'  => 'warning',
-                                    'Karantina' => 'info',
-                                ];
-                                $badge = $badgeMap[$stock->status_qc] ?? 'default';
-                            @endphp
-                            <tr>
-                                <td>{{ $stock->batch_number }}</td>
-                                <td>{{ optional($stock->item)->ingredient_name ?? '-' }}</td>
-                                <td>{{ $stock->warehouses_category ?? '-' }}</td>
-                                <td>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</td>
-                                <td>{{ fmt_qty($stock->qty_total) }} {{ uom_lowest_label($stock->uom) }}</td>
-                                <td>{{ optional($stock->supplier)->supplier_name ?? optional($stock->supplier)->full_name ?? '-' }}</td>
-                                <td>
-                                    <span class="label label-{{ $badge }}">{{ $stock->status_qc }}</span>
-                                </td>
-                                <td>
-                                    <a href="{{ route('warehouse.qc.proses', $stock) }}" class="btn btn-xs btn-primary">
-                                        <i class="fa fa-flask"></i> Proses QC
-                                    </a>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="8" class="text-center text-muted">Tidak ada stok dalam antrian QC.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
+                        <tbody></tbody>
                     </table>
                 </div>
-
-                {{ $stocks->links() }}
 
             </div>
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap.min.js"></script>
+<script>
+$(document).ready(function () {
+    let table = $('#table-qc').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('warehouse.qc.antrian') }}",
+            data: function (d) {
+                d.warehouses_category = $('#filter-category').val();
+                d.search = $('#filter-search').val();
+            }
+        },
+        columns: [
+            { data: 'batch_number', name: 'batch_number' },
+            { data: 'item_name', name: 'item_name' },
+            { data: 'warehouses_category', name: 'warehouses_category' },
+            { data: 'date_in_fmt', name: 'date_in' },
+            { data: 'qty_display', name: 'qty_total', orderable: false, searchable: false },
+            { data: 'supplier_name', name: 'supplier_name' },
+            { data: 'status_badge', name: 'status_qc' },
+            { data: 'action', name: 'action', orderable: false, searchable: false }
+        ],
+        order: [[3, 'desc']], // Order by date_in descending (terbaru di atas)
+        pageLength: 25,
+        language: {
+            processing: "Memuat data...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada stok dalam antrian QC",
+            info: "Menampilkan _START_ - _END_ dari _TOTAL_ data",
+            infoEmpty: "Tidak ada data",
+            infoFiltered: "(difilter dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+
+    // Filter custom on change (tanpa reload halaman)
+    $('#filter-category').on('change', function () {
+        table.draw();
+    });
+
+    // Filter search custom dengan debounce
+    let searchTimeout;
+    $('#filter-search').on('keyup', function () {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(function() {
+            table.draw();
+        }, 500); // Delay 500ms untuk mengurangi request
+    });
+
+    // Reset filter
+    $('#btn-reset').on('click', function () {
+        $('#filter-category').val('');
+        $('#filter-search').val('');
+        table.search('').draw(); // Reset juga pencarian DataTables bawaan
+    });
+});
+</script>
+@endpush

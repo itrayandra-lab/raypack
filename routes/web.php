@@ -297,6 +297,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('procurement-orders/get-rate', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getRate'])->name('procurement-orders.get-rate');
         Route::get('procurement-orders/converters', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
         Route::patch('procurement-orders/{procurementOrder}/status', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
+        Route::post('procurement-orders/{procurementOrder}/delivery', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateDelivery'])->name('procurement-orders.update-delivery')->middleware('permission:edit procurement orders');
         Route::resource('procurement-orders', \App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
         # Marketing Sample Request (Khusus Marketing)
@@ -695,7 +696,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBBController::class,
         ], function () {
             Route::get('/pembelian',        'pembelian')->name('pembelian');
-            Route::get('/pembelian/{id}',   'showPembelian')->name('show-pembelian');
+            Route::get('/pembelian/{itemId}',   'showPembelianItem')->name('show-pembelian');
             Route::get('/',                 'index')->name('index');
             Route::get('/create',           'create')->name('create');
             Route::post('/',                'store')->name('store');
@@ -708,19 +709,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('/{stock}',       'destroy')->name('destroy');
         });
 
-        # Penerimaan Barang dari PO
+        # Penerimaan Barang dari PO (hanya form create, tidak ada halaman list)
         Route::group([
             'prefix' => 'warehouse/penerimaan-po',
             'as'     => 'warehouse.penerimaan-po.',
             'controller' => \App\Http\Controllers\Admin\Warehouse\PenerimaanDariPoController::class,
         ], function () {
-            Route::get('/',             'index')->name('index');
             Route::get('/create',       'create')->name('create');
             Route::post('/',            'store')->name('store');
-            Route::get('/{penerimaanPo}',       'show')->name('show');
-            Route::get('/{penerimaanPo}/edit',  'edit')->name('edit');
-            Route::put('/{penerimaanPo}',       'update')->name('update');
-            Route::post('/{penerimaanPo}/confirm', 'confirm')->name('confirm');
         });
 
         # Retur Barang ke Supplier
@@ -743,16 +739,32 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             'as'     => 'warehouse.gudang-bk.',
             'controller' => \App\Http\Controllers\Admin\Warehouse\GudangBKController::class,
         ], function () {
-            Route::get('/pembelian',        'pembelian')->name('pembelian');
-            Route::get('/',                 'index')->name('index');
-            Route::get('/create',           'create')->name('create');
-            Route::post('/',                'store')->name('store');
-            Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
-            Route::post('/keluar',          'prosesKeluar')->name('keluar');
-            Route::get('/{stock}',          'show')->name('show');
-            Route::get('/{stock}/edit',     'edit')->name('edit');
-            Route::put('/{stock}',          'update')->name('update');
-            Route::delete('/{stock}',       'destroy')->name('destroy');
+            Route::get('/pembelian',                    'pembelian')->name('pembelian');
+            Route::get('/pembelian/{id}',               'showPembelianItem')->name('show-pembelian');
+            Route::get('/suppliers-by-packaging',       'getSuppliersByPackaging')->name('suppliers-by-packaging');
+            Route::get('/',                             'index')->name('index');
+            Route::get('/create',                       'create')->name('create');
+            Route::post('/',                            'store')->name('store');
+            Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
+            Route::post('/keluar',                      'prosesKeluar')->name('keluar');
+            Route::get('/{stock}',                      'show')->name('show');
+            Route::get('/{stock}/edit',                 'edit')->name('edit');
+            Route::put('/{stock}',                      'update')->name('update');
+            Route::delete('/{stock}',                   'destroy')->name('destroy');
+        });
+
+        # Retur Barang Kemasan ke Supplier
+        Route::group([
+            'prefix' => 'warehouse/retur-barang-kemasan',
+            'as'     => 'warehouse.retur-barang-kemasan.',
+            'controller' => \App\Http\Controllers\Admin\Warehouse\ReturBarangKemasanController::class,
+        ], function () {
+            Route::get('/',                     'index')->name('index');
+            Route::get('/create',               'create')->name('create');
+            Route::post('/',                    'store')->name('store');
+            Route::get('/api/po-items',         'getPoItems')->name('po-items');
+            Route::get('/{returBarang}',        'show')->name('show');
+            Route::delete('/{returBarang}',     'destroy')->name('destroy');
         });
 
         # Warehouse Management — Gudang Produk Jadi

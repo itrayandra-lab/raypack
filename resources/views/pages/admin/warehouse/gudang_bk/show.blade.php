@@ -24,7 +24,7 @@
                             </tr>
                             <tr>
                                 <th>Nama Item</th>
-                                <td>{{ optional($stock->item)->ingredient_name ?? '-' }}</td>
+                                <td>{{ optional($stock->packagingType)->package_name ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Kategori Item</th>

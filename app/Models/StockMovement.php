@@ -14,6 +14,10 @@ class StockMovement extends Model
         'batch_number',
         'movement_type',
         'qty_change',
+        'original_uom_id',
+        'converted_uom_id',
+        'original_qty',
+        'converted_qty',
         'reference_no',
         'notes',
         'created_by',
@@ -21,6 +25,8 @@ class StockMovement extends Model
 
     protected $casts = [
         'qty_change'       => 'decimal:3',
+        'original_qty'     => 'decimal:3',
+        'converted_qty'    => 'decimal:3',
         'transaction_date' => 'date',
     ];
 
@@ -34,5 +40,15 @@ class StockMovement extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function originalUom()
+    {
+        return $this->belongsTo(Uom::class, 'original_uom_id');
+    }
+
+    public function convertedUom()
+    {
+        return $this->belongsTo(Uom::class, 'converted_uom_id');
     }
 }

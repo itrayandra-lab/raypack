@@ -7,6 +7,8 @@ use App\Models\ProcurementOrder;
 use App\Models\ProcurementOrderItem;
 use App\Models\ReturBarang;
 use App\Models\ReturBarangItem;
+use App\Models\Stock;
+use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Yajra\DataTables\Facades\DataTables;
 
 class ReturBarangController extends Controller
 {
+    public function __construct(private StockService $stockService) {}
+
     /**
      * Daftar retur barang.
      */
@@ -72,7 +76,7 @@ class ReturBarangController extends Controller
     }
 
     /**
-     * Simpan retur barang.
+     * Simpan retur barang dengan integrasi Stock.
      */
     public function store(Request $request)
     {
@@ -84,6 +88,7 @@ class ReturBarangController extends Controller
             'catatan'                           => 'nullable|string|max:500',
             'items'                             => 'required|array|min:1',
             'items.*.procurement_order_item_id' => 'required|exists:t_procurement_order_item,id',
+            'items.*.stock_id'                  => 'nullable|exists:t_stock,id',
             'items.*.qty_retur'                 => 'nullable|numeric|min:0.001',
             'items.*.alasan_item'               => 'nullable|string|max:500',
         ]);
@@ -107,9 +112,10 @@ class ReturBarangController extends Controller
                 // Skip item yang tidak punya qty_retur (item di-uncheck)
                 if (empty($item['qty_retur'])) continue;
 
-                ReturBarangItem::create([
+                $returItem = ReturBarangItem::create([
                     'retur_barang_id'          => $retur->id,
                     'procurement_order_item_id'=> $item['procurement_order_item_id'],
+                    'stock_id'                 => $item['stock_id'] ?? null,
                     'qty_retur'                => $item['qty_retur'],
                     'alasan_item'              => $item['alasan_item'] ?? null,
                 ]);
@@ -118,6 +124,24 @@ class ReturBarangController extends Controller
                 $poItem = ProcurementOrderItem::find($item['procurement_order_item_id']);
                 if ($poItem) {
                     $poItem->decrement('qty_received', $item['qty_retur']);
+                }
+
+                // Kurangi stok jika stock_id ada
+                if (!empty($item['stock_id'])) {
+                    $stock = Stock::find($item['stock_id']);
+                    if ($stock) {
+                        try {
+                            $this->stockService->returnStock(
+                                $stock,
+                                (float) $item['qty_retur'],
+                                $retur->nomor_retur,
+                                $request->alasan . ($item['alasan_item'] ? ' | ' . $item['alasan_item'] : ''),
+                                Auth::id()
+                            );
+                        } catch (\Exception $e) {
+                            throw new \Exception("Gagal mengurangi stok batch {$stock->batch_number}: " . $e->getMessage());
+                        }
+                    }
                 }
             }
 
@@ -144,7 +168,7 @@ class ReturBarangController extends Controller
 
             DB::commit();
             return redirect()->route('warehouse.retur-barang.show', $retur->id)
-                ->with('success', 'Retur barang berhasil dibuat. Status PO diperbarui.');
+                ->with('success', 'Retur barang berhasil dibuat. Stok dan status PO telah diperbarui.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->withInput()->with('error', 'Gagal: ' . $e->getMessage());
@@ -162,7 +186,7 @@ class ReturBarangController extends Controller
     }
 
     /**
-     * Hapus retur barang dan kembalikan qty_received ke PO item.
+     * Hapus retur barang dan kembalikan qty_received ke PO item + reversal stock.
      */
     public function destroy(ReturBarang $returBarang)
     {
@@ -170,11 +194,28 @@ class ReturBarangController extends Controller
         try {
             $po = $returBarang->procurementOrder;
 
-            // Kembalikan qty_received ke PO item
+            // Kembalikan qty_received ke PO item dan reversal stock
             foreach ($returBarang->items as $item) {
                 $poItem = ProcurementOrderItem::find($item->procurement_order_item_id);
                 if ($poItem) {
                     $poItem->increment('qty_received', $item->qty_retur);
+                }
+
+                // Reversal stock jika ada stock_id
+                if ($item->stock_id) {
+                    $stock = Stock::find($item->stock_id);
+                    if ($stock) {
+                        try {
+                            $this->stockService->reverseReturn(
+                                $stock,
+                                (float) $item->qty_retur,
+                                'CANCEL-' . $returBarang->nomor_retur,
+                                Auth::id()
+                            );
+                        } catch (\Exception $e) {
+                            throw new \Exception("Gagal reversal stok batch {$stock->batch_number}: " . $e->getMessage());
+                        }
+                    }
                 }
             }
 
@@ -199,7 +240,7 @@ class ReturBarangController extends Controller
 
             DB::commit();
             return redirect()->route('warehouse.retur-barang.index')
-                ->with('success', 'Retur berhasil dihapus dan qty_received PO telah dikembalikan.');
+                ->with('success', 'Retur berhasil dihapus. Qty PO dan stok telah dikembalikan.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menghapus: ' . $e->getMessage());
@@ -207,7 +248,7 @@ class ReturBarangController extends Controller
     }
 
     /**
-     * API: Get items dari PO untuk form retur.
+     * API: Get items dari PO untuk form retur dengan data stock.
      */
     public function getPoItems(Request $request)
     {
@@ -217,13 +258,31 @@ class ReturBarangController extends Controller
         $items = $po->items
             ->where('item_type', 'INGREDIENT')
             ->where('qty_received', '>', 0)
-            ->map(function ($item) {
+            ->map(function ($item) use ($po) {
+                // Ambil stock yang terkait dengan PO ini dan item ini
+                $stocks = Stock::where('po_reference', $po->po_number)
+                    ->where('item_id', $item->item_id)
+                    ->where('item_type', 'IngredientsTechnical')
+                    ->where('qty_total', '>', 0)
+                    ->orderBy('date_in', 'desc')
+                    ->get()
+                    ->map(function ($stock) {
+                        return [
+                            'id'           => $stock->id,
+                            'batch_number' => $stock->batch_number,
+                            'qty_total'    => (float) $stock->qty_total,
+                            'uom_symbol'   => $stock->uom?->symbol ?? '-',
+                            'date_in'      => $stock->date_in?->format('d/m/Y'),
+                        ];
+                    });
+
                 return [
                     'id'           => $item->id,
                     'item_name'    => $item->item_name,
                     'quantity'     => (float) $item->quantity,
                     'qty_received' => (float) $item->qty_received,
                     'uom_symbol'   => $item->uom?->symbol ?? '-',
+                    'stocks'       => $stocks,
                 ];
             })->values();
 

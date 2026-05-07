@@ -17,9 +17,16 @@ use Yajra\DataTables\Facades\DataTables;
 
 class PenerimaanDariPoController extends Controller
 {
+    /*
+     * UNUSED METHODS - Commented out because we removed the index/list page
+     * Only create() and store() are used now
+     */
+
+    /*
     /**
      * Daftar semua penerimaan barang dari PO (history).
-     */
+     * UNUSED - Route removed
+     *
     public function index(Request $request)
     {
         if ($request->ajax()) {
@@ -72,6 +79,7 @@ class PenerimaanDariPoController extends Controller
         $page = 'Riwayat Penerimaan Barang dari PO';
         return view('pages.admin.warehouse.penerimaan_po.index', compact('page', 'suppliers'));
     }
+    */
 
     /**
      * Form penerimaan barang dari PO tertentu.
@@ -79,6 +87,16 @@ class PenerimaanDariPoController extends Controller
     public function create(Request $request)
     {
         $po = ProcurementOrder::with(['supplier', 'items.uom'])->findOrFail($request->po_id);
+
+        // Jika ada item_id, filter hanya item tersebut
+        if ($request->filled('item_id')) {
+            $selectedItemId = $request->item_id;
+            $po->setRelation('items', $po->items->filter(fn($item) => $item->id == $selectedItemId)->values());
+            
+            if ($po->items->isEmpty()) {
+                return back()->with('error', 'Item tidak ditemukan dalam PO ini.');
+            }
+        }
 
         // Hitung qty yang sudah diterima per item + ambil catatan
         foreach ($po->items as $item) {
@@ -107,13 +125,37 @@ class PenerimaanDariPoController extends Controller
         }
 
         $uoms = Uom::orderBy('name')->get();
+        $warehouses = \App\Models\Warehouse::orderBy('wh_name')->get();
+        
+        // Auto-select warehouse berdasarkan item type
+        $firstItem = $po->items->first();
+        $defaultWarehouseId = null;
+        
+        if ($firstItem) {
+            if ($firstItem->item_type === 'INGREDIENT') {
+                // Untuk Bahan Baku, pilih "Gudang Bahan Baku"
+                $defaultWarehouseId = \App\Models\Warehouse::where('wh_name', 'like', '%Bahan Baku%')
+                    ->where('status', 'Active')
+                    ->first()?->id;
+            } elseif ($firstItem->item_type === 'PACKAGING') {
+                // Untuk Bahan Pengemas, pilih "Gudang Kemasan"
+                $defaultWarehouseId = \App\Models\Warehouse::where('wh_name', 'like', '%Kemasan%')
+                    ->where('status', 'Active')
+                    ->first()?->id;
+            }
+        }
+        
+        // Kategori item dari controller
+        $ingredientCategories = \App\Http\Controllers\Admin\Warehouse\GudangBBController::ITEM_CATEGORIES;
+        $packagingCategories = \App\Http\Controllers\Admin\Warehouse\GudangBKController::ITEM_CATEGORIES;
+        
         $page = 'Terima Barang — ' . $po->po_number;
 
         // Urutkan: INGREDIENT dulu, baru PACKAGING, OTHER
         $typeOrder = ['INGREDIENT' => 0, 'PACKAGING' => 1, 'OTHER' => 2];
         $po->setRelation('items', $po->items->sortBy(fn($i) => $typeOrder[$i->item_type] ?? 9)->values());
 
-        return view('pages.admin.warehouse.penerimaan_po.create', compact('po', 'uoms', 'page'));
+        return view('pages.admin.warehouse.penerimaan_po.create', compact('po', 'uoms', 'warehouses', 'defaultWarehouseId', 'ingredientCategories', 'packagingCategories', 'page'));
     }
 
     /**
@@ -123,84 +165,202 @@ class PenerimaanDariPoController extends Controller
     {
         $request->validate([
             'procurement_order_id'              => 'required|exists:t_procurement_order,id',
-            'received_date'                     => 'required|date',
-            'delivery_note'                     => 'nullable|string|max:100',
-            'sender_name'                       => 'nullable|string|max:255',
-            'notes'                             => 'nullable|string',
-            'attachment_file'                   => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
+            'warehouse_id'                      => 'required|exists:m_warehouse,id',
+            'date_in'                           => 'required|date',
             'items'                             => 'required|array|min:1',
             'items.*.procurement_order_item_id' => 'required|exists:t_procurement_order_item,id',
-            'items.*.description'               => 'required|string|max:500',
-            'items.*.qty'                       => 'required|numeric|min:0',
-            'items.*.netto'                     => 'nullable|numeric|min:0',
-            'items.*.unit_id'                   => 'required|exists:m_uom,id',
+            'items.*.item_type'                 => 'required|string',
+            'items.*.item_id'                   => 'required|integer',
+            'items.*.item_name'                 => 'required|string',
+            'items.*.item_category'             => 'required|string',
+            'items.*.qty_per_kemasan'           => 'required|numeric|min:0.001',
+            'items.*.jumlah_kemasan'            => 'required|integer|min:1',
+            'items.*.qty_total'                 => 'required|numeric|min:0.001',
+            'items.*.uom_id'                    => 'required|exists:m_uom,id',
+            'items.*.uom_symbol'                => 'required|string',
+            'items.*.expired_date'              => 'nullable|date',
+            'items.*.coa_file'                  => 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240',
             'items.*.notes'                     => 'nullable|string|max:500',
+        ], [
+            'items.*.coa_file.mimes' => 'File COA harus berupa PDF, JPG, JPEG, atau PNG',
+            'items.*.coa_file.max' => 'File COA maksimal 10MB',
         ]);
 
         $po = ProcurementOrder::with('items')->findOrFail($request->procurement_order_id);
+        $userId = Auth::id();
 
         DB::beginTransaction();
         try {
-            $data = [
+            // 1. Create GoodsReceipt untuk log/tracking
+            $receipt = GoodsReceipt::create([
                 'procurement_order_id' => $po->id,
                 'receipt_number'       => GoodsReceipt::generateReceiptNumber(),
                 'destination'          => 'Gudang Bahan Baku',
-                'received_date'        => $request->received_date,
-                'delivery_note'        => $request->delivery_note,
+                'received_date'        => $request->date_in,
+                'delivery_note'        => $po->delivery_note,
                 'supplier_id'          => $po->supplier_id,
-                'sender_name'          => $request->sender_name,
-                'notes'                => $request->notes,
-                'status'               => 'draft',
-                'created_by_id'        => Auth::id(),
-            ];
+                'sender_name'          => $po->sender_name,
+                'notes'                => null,
+                'status'               => 'confirmed', // Langsung confirmed karena langsung create stok
+                'created_by_id'        => $userId,
+            ]);
 
-            if ($request->hasFile('attachment_file')) {
-                $data['attachment_file'] = FileHelper::saveFile(
-                    $request->file('attachment_file'), 'goods_receipts/header', 'gr_' . time()
-                );
-            }
+            // 2. Loop setiap item yang diterima
+            foreach ($request->items as $idx => $itemData) {
+                // Skip jika qty = 0
+                if (empty($itemData['qty_total']) || (float)$itemData['qty_total'] <= 0) continue;
 
-            $receipt = GoodsReceipt::create($data);
+                // Validasi item type harus INGREDIENT atau PACKAGING
+                if (!in_array($itemData['item_type'], ['INGREDIENT', 'PACKAGING'])) continue;
 
-            foreach ($request->items as $idx => $item) {
-                // Skip item yang qty = 0 atau tidak ada qty (non-INGREDIENT atau sudah selesai)
-                if (empty($item['qty']) || (float)$item['qty'] <= 0) continue;
+                $poItem = ProcurementOrderItem::find($itemData['procurement_order_item_id']);
+                if (!$poItem) continue;
 
-                // Double-check: pastikan item ini memang INGREDIENT
-                $poItem = ProcurementOrderItem::find($item['procurement_order_item_id']);
-                if (!$poItem || $poItem->item_type !== 'INGREDIENT') continue;
+                // Validasi qty tidak melebihi sisa
+                $qtySisa = max(0, $poItem->quantity - $poItem->qty_received);
+                if ((float)$itemData['qty_total'] > $qtySisa) {
+                    throw new \Exception("Qty terima untuk item '{$itemData['item_name']}' melebihi sisa yang belum diterima.");
+                }
 
-                $itemData = [
-                    'goods_receipt_id'          => $receipt->id,
-                    'procurement_order_item_id' => $item['procurement_order_item_id'],
-                    'description'               => $item['description'],
-                    'qty'                       => $item['qty'],
-                    'netto'                     => $item['netto'] ?? null,
-                    'unit_id'                   => $item['unit_id'],
-                    'notes'                     => $item['notes'] ?? null,
-                ];
-
-                if (isset($item['attachment']) && $item['attachment'] instanceof \Illuminate\Http\UploadedFile) {
-                    $itemData['attachment'] = FileHelper::saveFile(
-                        $item['attachment'], 'goods_receipts/items', 'gr_item_' . time() . '_' . $idx
+                // 3. Upload COA file jika ada
+                $coaPath = null;
+                if (isset($itemData['coa_file']) && $itemData['coa_file'] instanceof \Illuminate\Http\UploadedFile) {
+                    $file = $itemData['coa_file'];
+                    
+                    // Validasi tambahan
+                    if (!$file->isValid()) {
+                        throw new \Exception("File COA tidak valid atau gagal diupload. Pastikan ukuran file tidak melebihi 10MB.");
+                    }
+                    
+                    $coaPath = FileHelper::saveFile(
+                        $itemData['coa_file'], 
+                        'stock/coa', 
+                        'coa_' . time() . '_' . $idx
                     );
                 }
 
-                GoodsReceiptItem::create($itemData);
+                // 4. Get converted UOM (hanya untuk INGREDIENT)
+                $convertedUomId = $itemData['uom_id']; // Default: sama dengan original
+                
+                if ($itemData['item_type'] === 'INGREDIENT') {
+                    // Untuk Bahan Baku, konversi kg→gr, L→ml
+                    $uomSymbol = strtolower($itemData['uom_symbol']);
+                    if ($uomSymbol === 'kg') {
+                        $convertedUom = Uom::where('symbol', 'gr')->first();
+                        $convertedUomId = $convertedUom?->id ?? $itemData['uom_id'];
+                    } elseif ($uomSymbol === 'l') {
+                        $convertedUom = Uom::where('symbol', 'ml')->first();
+                        $convertedUomId = $convertedUom?->id ?? $itemData['uom_id'];
+                    }
+                }
+                // Untuk PACKAGING, tidak ada konversi (tetap menggunakan satuan asli)
+
+                // 5. Determine prefix, model type, and warehouse category based on item type
+                if ($itemData['item_type'] === 'INGREDIENT') {
+                    $prefix = 'BB';
+                    $modelType = 'IngredientsTechnical';
+                    $warehouseCategory = 'Gudang Bahan Baku';
+                } else { // PACKAGING
+                    $prefix = 'BK';
+                    $modelType = 'PackagingType';
+                    $warehouseCategory = 'Gudang Bahan Pengemas';
+                }
+
+                // 6. Create Stock menggunakan StockService
+                $stockService = app(\App\Services\StockService::class);
+                
+                $stocks = $stockService->receiveStock([
+                    'prefix'              => $prefix,
+                    'item_type'           => $modelType,
+                    'item_id'             => $itemData['item_id'],
+                    'supplier_id'         => $po->supplier_id,
+                    'warehouse_id'        => $request->warehouse_id,
+                    'warehouses_category' => $warehouseCategory,
+                    'item_category'       => $itemData['item_category'],
+                    'uom_id'              => $itemData['uom_id'],
+                    'uom_name'            => $itemData['uom_symbol'],
+                    'date_in'             => $request->date_in,
+                    'expiry_date'         => $itemData['expired_date'] ?? null,
+                    'qty_input'           => (float)$itemData['qty_per_kemasan'],
+                    'jumlah_kemasan'      => (int)$itemData['jumlah_kemasan'],
+                    'po_reference'        => $po->po_number,
+                    'note'                => $itemData['notes'] ?? null,
+                    'coa_file_path'       => $coaPath,
+                    'converted_uom_id'    => $convertedUomId,
+                ], $userId);
+
+                // 7. Create GoodsReceiptItem untuk log
+                $batchNumbers = collect($stocks)->pluck('batch_number')->implode(', ');
+                
+                GoodsReceiptItem::create([
+                    'goods_receipt_id'          => $receipt->id,
+                    'procurement_order_item_id' => $itemData['procurement_order_item_id'],
+                    'description'               => $itemData['item_name'],
+                    'qty'                       => $itemData['qty_total'],
+                    'netto'                     => null,
+                    'unit_id'                   => $itemData['uom_id'],
+                    'batch_number'              => $batchNumbers,
+                    'expired_date'              => $itemData['expired_date'] ?? null,
+                    'coa_file'                  => $coaPath ?? null,
+                    'notes'                     => $itemData['notes'] ?? null,
+                ]);
+
+                // 8. Update qty_received di ProcurementOrderItem
+                $poItem->increment('qty_received', (float)$itemData['qty_total']);
+            }
+
+            // 9. Update status PO (check both INGREDIENT and PACKAGING)
+            $po->refresh();
+            $relevantItems = $po->items->whereIn('item_type', ['INGREDIENT', 'PACKAGING']);
+            
+            $allItemsFull = $relevantItems->every(fn($i) => $i->qty_received >= $i->quantity);
+            $anyItemReceived = $relevantItems->some(fn($i) => $i->qty_received > 0);
+
+            if ($allItemsFull) {
+                $po->update(['status' => 'Received']);
+            } elseif ($anyItemReceived) {
+                $po->update(['status' => 'Partial']);
             }
 
             DB::commit();
-            return redirect()->route('warehouse.penerimaan-po.show', $receipt->id)
-                ->with('success', 'Penerimaan barang berhasil disimpan.');
+            
+            // Determine redirect based on item type
+            $firstItemType = $request->items[0]['item_type'] ?? 'INGREDIENT';
+            $redirectRoute = $firstItemType === 'PACKAGING' 
+                ? route('warehouse.gudang-bk.pembelian')
+                : route('warehouse.gudang-bb.pembelian');
+            
+            // Return JSON untuk AJAX request
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penerimaan barang berhasil disimpan dan stok telah dibuat.',
+                    'redirect' => $redirectRoute
+                ]);
+            }
+            
+            return redirect($redirectRoute)
+                ->with('success', 'Penerimaan barang berhasil disimpan dan stok telah dibuat.');
         } catch (\Exception $e) {
             DB::rollBack();
+            
+            // Return JSON error untuk AJAX request
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal menyimpan: ' . $e->getMessage()
+                ], 500);
+            }
+            
             return back()->withInput()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
         }
     }
 
+    /*
     /**
      * Detail penerimaan barang.
-     */
+     * UNUSED - Route removed
+     *
     public function show(GoodsReceipt $penerimaanPo)
     {
         $penerimaanPo->load(['supplier', 'procurementOrder.items.uom', 'creator', 'items.unit', 'items.procurementOrderItem']);
@@ -209,22 +369,9 @@ class PenerimaanDariPoController extends Controller
     }
 
     /**
-     * Form edit penerimaan (hanya draft).
-     */
-    public function edit(GoodsReceipt $penerimaanPo)
-    {
-        abort_if($penerimaanPo->status === 'confirmed', 403, 'Sudah dikonfirmasi, tidak bisa diedit.');
-
-        $penerimaanPo->load(['procurementOrder.items.uom', 'items.unit', 'items.procurementOrderItem']);
-        $po   = $penerimaanPo->procurementOrder;
-        $uoms = Uom::orderBy('name')->get();
-        $page = 'Edit Penerimaan — ' . $penerimaanPo->receipt_number;
-        return view('pages.admin.warehouse.penerimaan_po.edit', compact('page', 'penerimaanPo', 'po', 'uoms'));
-    }
-
-    /**
      * Update penerimaan (hanya draft).
-     */
+     * UNUSED - Route removed
+     *
     public function update(Request $request, GoodsReceipt $penerimaanPo)
     {
         abort_if($penerimaanPo->status === 'confirmed', 403);
@@ -287,7 +434,8 @@ class PenerimaanDariPoController extends Controller
 
     /**
      * Konfirmasi penerimaan → update qty_received di PO item, update status PO.
-     */
+     * UNUSED - Route removed
+     *
     public function confirm(GoodsReceipt $penerimaanPo)
     {
         abort_if($penerimaanPo->status === 'confirmed', 403);
@@ -330,4 +478,5 @@ class PenerimaanDariPoController extends Controller
             return back()->with('error', 'Gagal konfirmasi: ' . $e->getMessage());
         }
     }
+    */
 }

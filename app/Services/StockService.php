@@ -20,13 +20,14 @@ class StockService
 
     /**
      * Receive new stock, generate batch codes for all kemasan at once, convert units,
-     * create Stock + StockMovement 'Masuk' per kemasan — all in one DB transaction.
+     * create Stock + StockMovement 'Masuk' + StockCoa per kemasan — all in one DB transaction.
      *
      * Expected $data keys:
      *   prefix, item_type, item_id, supplier_id, warehouse_id, warehouses_category,
      *   item_category, uom_id, uom_name (string, e.g. 'kg'), date_in, expiry_date,
      *   qty_input (float, in user-facing unit), jumlah_kemasan (int, default 1),
-     *   po_reference (optional), note (optional)
+     *   po_reference (optional), note (optional),
+     *   coa_file_path (optional), converted_uom_id (optional)
      *
      * @return Stock[]  array of created Stock records
      */
@@ -39,8 +40,12 @@ class StockService
             $qtyInput      = (float) ($data['qty_input'] ?? 0);
             $jumlahKemasan = (int) ($data['jumlah_kemasan'] ?? 1);
 
-            // Convert to lowest unit
+            // Convert to lowest unit (kg → gram, L → ml)
+            // User inputs 50 kg → store as 50000 gram
             $qtyTotal = $this->unitConverter->toLowest($qtyInput, $uomName);
+
+            // Jika tidak ada converted_uom_id (satuan sudah terkecil), gunakan uom_id yang sama
+            $convertedUomId = $data['converted_uom_id'] ?? $data['uom_id'];
 
             // Generate ALL batch codes at once — same seq number, different letters (001A, 001B, 001C)
             $batchCodes = $this->batchCodeGenerator->generate($prefix, $jumlahKemasan, $dateIn);
@@ -56,6 +61,10 @@ class StockService
                     'warehouses_category' => $data['warehouses_category'] ?? null,
                     'item_category'       => $data['item_category'] ?? null,
                     'uom_id'              => $data['uom_id'] ?? null,
+                    'original_uom_id'     => $data['uom_id'] ?? null,
+                    'converted_uom_id'    => $convertedUomId,
+                    'original_qty'        => $qtyInput,
+                    'converted_qty'       => $qtyTotal,
                     'date_in'             => $dateIn->toDateString(),
                     'expiry_date'         => isset($data['expiry_date']) && $data['expiry_date']
                                                 ? Carbon::parse($data['expiry_date'])->toDateString()
@@ -76,10 +85,31 @@ class StockService
                     'batch_number'     => $batchNumber,
                     'movement_type'    => 'Masuk',
                     'qty_change'       => $qtyTotal,
+                    'original_uom_id'  => $data['uom_id'] ?? null,
+                    'converted_uom_id' => $convertedUomId,
+                    'original_qty'     => $qtyInput,
+                    'converted_qty'    => $qtyTotal,
                     'reference_no'     => $data['po_reference'] ?? null,
                     'notes'            => $data['note'] ?? null,
                     'created_by'       => $userId,
                 ]);
+
+                // Create COA record (hanya file dan expired date)
+                if (!empty($data['coa_file_path']) || !empty($data['expiry_date'])) {
+                    $coaData = [
+                        'stock_id'     => $stock->id,
+                        'expired_date' => isset($data['expiry_date']) && $data['expiry_date']
+                                            ? Carbon::parse($data['expiry_date'])->toDateString()
+                                            : null,
+                        'file_path'    => $data['coa_file_path'] ?? null,
+                        'created_by'   => $userId,
+                    ];
+                    
+                    $coa = \App\Models\StockCoa::create($coaData);
+                    
+                    // Update stock with coa_id
+                    $stock->update(['coa_id' => $coa->id]);
+                }
 
                 $stocks[] = $stock;
             }
@@ -90,37 +120,58 @@ class StockService
 
     /**
      * Process QC sampling: reduce qty_total, create StockMovement 'Sampling'.
+     * Now supports conversion tracking.
      *
+     * @param Stock $stock
+     * @param float $qtyConverted Qty in lowest unit (gram/ml)
+     * @param float|null $qtyOriginal Qty in original unit (kg/L) - optional
+     * @param int|null $originalUomId Original UOM ID - optional
+     * @param int $userId
      * @throws Exception
      */
-    public function processSampling(Stock $stock, float $qty, int $userId): void
+    public function processSampling(
+        Stock $stock, 
+        float $qtyConverted, 
+        int $userId,
+        ?float $qtyOriginal = null,
+        ?int $originalUomId = null
+    ): void
     {
-        DB::transaction(function () use ($stock, $qty, $userId) {
+        DB::transaction(function () use ($stock, $qtyConverted, $userId, $qtyOriginal, $originalUomId) {
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($stock->id);
 
-            if ($qty <= 0) {
+            if ($qtyConverted <= 0) {
                 throw new Exception('Jumlah sampling harus lebih dari 0.');
             }
 
-            if ($qty > $locked->qty_total) {
-                throw new Exception("Jumlah sampling ({$qty}) melebihi qty_total ({$locked->qty_total}).");
+            if ($qtyConverted > $locked->qty_total) {
+                throw new Exception("Jumlah sampling ({$qtyConverted}) melebihi qty_total ({$locked->qty_total}).");
             }
 
             if (!in_array($locked->status_qc, ['Check QC', 'Karantina'])) {
                 throw new Exception("Sampling hanya dapat dilakukan pada stok berstatus 'Check QC' atau 'Karantina'. Status saat ini: {$locked->status_qc}.");
             }
 
-            $locked->qty_total -= $qty;
+            $locked->qty_total -= $qtyConverted;
             $locked->last_updated = now();
             $locked->save();
+
+            // Jika tidak ada tracking konversi, gunakan nilai default
+            $originalQty = $qtyOriginal ?? $qtyConverted;
+            $originalUom = $originalUomId ?? $locked->converted_uom_id;
+            $convertedUom = $locked->converted_uom_id;
 
             StockMovement::create([
                 'stock_id'         => $locked->id,
                 'transaction_date' => now()->toDateString(),
                 'batch_number'     => $locked->batch_number,
                 'movement_type'    => 'Sampling',
-                'qty_change'       => -$qty,
+                'qty_change'       => -$qtyConverted,
+                'original_uom_id'  => $originalUom,
+                'converted_uom_id' => $convertedUom,
+                'original_qty'     => $originalQty,
+                'converted_qty'    => $qtyConverted,
                 'reference_no'     => null,
                 'notes'            => null,
                 'created_by'       => $userId,
@@ -320,6 +371,109 @@ class StockService
                 'qty_change'       => -$qty,
                 'reference_no'     => $referenceNo,
                 'notes'            => null,
+                'created_by'       => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * Process return/reject stock: reduce qty_total and qty_available, create StockMovement 'Reject'.
+     *
+     * @throws Exception
+     */
+    public function returnStock(Stock $stock, float $qty, string $referenceNo, string $reason, int $userId): void
+    {
+        DB::transaction(function () use ($stock, $qty, $referenceNo, $reason, $userId) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah retur harus lebih dari 0.');
+            }
+
+            if ($qty > $locked->qty_total) {
+                throw new Exception("Jumlah retur ({$qty}) melebihi qty_total ({$locked->qty_total}).");
+            }
+
+            // Kurangi qty_total dan qty_available
+            $locked->qty_total -= $qty;
+            
+            // Jika status Release, kurangi juga qty_available
+            if ($locked->status_qc === 'Release') {
+                $locked->qty_available = max(0, $locked->qty_available - $qty);
+            }
+            
+            // Update status QC menjadi Tolak jika qty_total = 0
+            if ($locked->qty_total <= 0) {
+                $locked->status_qc = 'Tolak';
+                $locked->qty_available = 0;
+            }
+            
+            $locked->last_updated = now();
+            $locked->save();
+
+            // Buat StockMovement 'Reject'
+            StockMovement::create([
+                'stock_id'         => $locked->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $locked->batch_number,
+                'movement_type'    => 'Reject',
+                'qty_change'       => -$qty,
+                'original_uom_id'  => $locked->original_uom_id,
+                'converted_uom_id' => $locked->converted_uom_id,
+                'original_qty'     => $locked->original_qty,
+                'converted_qty'    => $qty,
+                'reference_no'     => $referenceNo,
+                'notes'            => $reason,
+                'created_by'       => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * Reverse return/reject: restore qty_total and qty_available (when retur is cancelled).
+     *
+     * @throws Exception
+     */
+    public function reverseReturn(Stock $stock, float $qty, string $referenceNo, int $userId): void
+    {
+        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+            if ($qty <= 0) {
+                throw new Exception('Jumlah reversal harus lebih dari 0.');
+            }
+
+            // Kembalikan qty_total
+            $locked->qty_total += $qty;
+            
+            // Jika status Tolak dan qty_total > 0, kembalikan ke Check QC
+            if ($locked->status_qc === 'Tolak' && $locked->qty_total > 0) {
+                $locked->status_qc = 'Check QC';
+            }
+            
+            // Jika status Release, kembalikan juga qty_available
+            if ($locked->status_qc === 'Release') {
+                $locked->qty_available += $qty;
+            }
+            
+            $locked->last_updated = now();
+            $locked->save();
+
+            // Buat StockMovement 'Masuk' untuk reversal
+            StockMovement::create([
+                'stock_id'         => $locked->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $locked->batch_number,
+                'movement_type'    => 'Masuk',
+                'qty_change'       => $qty,
+                'original_uom_id'  => $locked->original_uom_id,
+                'converted_uom_id' => $locked->converted_uom_id,
+                'original_qty'     => $locked->original_qty,
+                'converted_qty'    => $qty,
+                'reference_no'     => $referenceNo,
+                'notes'            => 'Reversal retur: ' . $referenceNo,
                 'created_by'       => $userId,
             ]);
         });

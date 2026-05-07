@@ -199,7 +199,11 @@ $(document).ready(function () {
     const searchUrl = "{{ route('procurement-orders.search-pr-items') }}";
 
     const converters = @json($convertersJs);
-    const uomOpts    = @json($uomsJs);
+    
+    // UOM options per tipe item
+    const uomOptsIngredient = @json($uomsIngredientJs); // gr, kg, ml, L
+    const uomOptsPackaging  = @json($uomsPackagingJs);  // semua
+    
     const ppnRate    = {{ $ppnRate }};
 
     $('.select2').select2({ placeholder: 'Pilih...', allowClear: true });
@@ -295,8 +299,10 @@ $(document).ready(function () {
         return o;
     }
 
-    function uomOptsHtml() {
-        return uomOpts.map(u => '<option value="' + u.id + '">' + u.text + '</option>').join('');
+    // Generate UOM options berdasarkan item type
+    function uomOptsHtml(itemType) {
+        const opts = itemType === 'INGREDIENT' ? uomOptsIngredient : uomOptsPackaging;
+        return opts.map(u => '<option value="' + u.id + '">' + u.text + '</option>').join('');
     }
 
     function addRow() {
@@ -317,7 +323,7 @@ $(document).ready(function () {
                 '<select class="form-control item-sel" style="width:100%"></select>' +
             '</td>' +
             '<td><input type="number" name="items[' + i + '][quantity]" class="form-control qty-input" value="1" min="0.0001" step="any" required></td>' +
-            '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml() + '</select></td>' +
+            '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml('OTHER') + '</select></td>' +
             '<td>' +
                 '<input type="hidden" name="items[' + i + '][converter_id]" class="conv-id-h">' +
                 '<input type="hidden" name="items[' + i + '][currency_code]" class="code-h" value="IDR">' +
@@ -350,6 +356,38 @@ $(document).ready(function () {
         tr.find('.uom-sel').select2({ placeholder: '-', allowClear: true });
 
         tr.find('.conv-sel').select2({ placeholder: '-- Pilih Mata Uang --', allowClear: true });
+
+        // Handler untuk perubahan tipe item - update UOM options
+        tr.find('.type-sel').on('change', function () {
+            const newType = $(this).val();
+            const uomSel = tr.find('.uom-sel');
+            const currentUomVal = uomSel.val();
+            
+            // Simpan current item selection
+            const itemSel = tr.find('.item-sel');
+            const currentItemData = itemSel.select2('data');
+            const hasItemSelected = currentItemData && currentItemData.length > 0 && currentItemData[0].id;
+            
+            // Update hidden type
+            tr.find('.type-h').val(newType);
+            
+            // Rebuild UOM options berdasarkan tipe
+            uomSel.empty();
+            uomSel.append('<option value="">-</option>');
+            uomSel.append(uomOptsHtml(newType));
+            
+            // Coba pertahankan value jika masih ada di options baru
+            if (currentUomVal && uomSel.find('option[value="' + currentUomVal + '"]').length > 0) {
+                uomSel.val(currentUomVal);
+            }
+            
+            uomSel.trigger('change');
+            
+            // Re-init item select dengan tipe baru HANYA jika belum ada item yang dipilih
+            if (!hasItemSelected) {
+                initItemSelect(tr);
+            }
+        });
 
         tr.find('.conv-sel').on('change', function () {
             const opt  = $(this).find(':selected');
@@ -441,15 +479,31 @@ $(document).ready(function () {
                 if (d.source === 'PR') {
                     tr.find('.pr-id-h').val(d.pr_id);
                     tr.find('.type-h').val(d.item_type);
+                    tr.find('.type-sel').val(d.item_type); // Set value tanpa trigger change
                     tr.find('.id-h').val(d.item_id || '');
                     tr.find('.name-h').val(d.item_name);
                     tr.find('.qty-input').val(d.qty);
-                    if (d.uom_id) tr.find('.uom-sel').val(d.uom_id).trigger('change');
+                    
+                    // Update UOM dropdown dulu, baru set value
+                    const uomSel = tr.find('.uom-sel');
+                    uomSel.empty();
+                    uomSel.append('<option value="">-</option>');
+                    uomSel.append(uomOptsHtml(d.item_type));
+                    
+                    if (d.uom_id) uomSel.val(d.uom_id).trigger('change');
                 } else {
                     tr.find('.pr-id-h').val('');
                     tr.find('.type-h').val(d.item_type);
+                    tr.find('.type-sel').val(d.item_type); // Set value tanpa trigger change
                     tr.find('.id-h').val(d.item_id);
                     tr.find('.name-h').val(d.item_name);
+                    
+                    // Update UOM dropdown untuk master data juga
+                    const uomSel = tr.find('.uom-sel');
+                    uomSel.empty();
+                    uomSel.append('<option value="">-</option>');
+                    uomSel.append(uomOptsHtml(d.item_type));
+                    uomSel.trigger('change');
                 }
             }).on('select2:clear', function () {
                 tr.find('.pr-id-h,.id-h,.name-h').val('');

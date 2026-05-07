@@ -16,7 +16,7 @@ class StockCoa extends Model
     ];
 
     protected $casts = [
-        'expired_date' => 'date',
+        'expired_date'  => 'date',
     ];
 
     // ─── Relationships ────────────────────────────────────────────────────────
