@@ -556,7 +556,18 @@ class InvoiceController extends Controller
             \Fpdf::SetXY($sumX, $sy + 1);
             \Fpdf::SetTextColor(200, 0, 0);
             \Fpdf::SetFont('Arial', 'I', 7);
-            \Fpdf::MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . ($company->email ?? 'finance@lunaray.id'), 0, 'L');
+            
+            // Tentukan email berdasarkan company code
+            $paymentEmail = 'info@lunaray.id'; 
+            if ($company->code === 'DIA') {
+                $paymentEmail = 'po.dianindahabadi@gmail.com';
+            } elseif ($company->code === 'LCA') {
+                $paymentEmail = 'po.lunaraycahyaabadi@gmail.com';
+            } elseif (!empty($company->email)) {
+                $paymentEmail = $company->email;
+            }
+            
+            \Fpdf::MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . $paymentEmail, 0, 'L');
 
             // Catatan
             \Fpdf::SetTextColor(0, 0, 0);
