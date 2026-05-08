@@ -330,11 +330,25 @@
                 @if(auth()->user()->can('view products') || auth()->user()->can('view product categories') || auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Master Kemasan', 'Gudang', 'Mesin Produksi', 'Kategori Produk', 'Produk']) }}">
+                        class="waves-effect {{ isActive($page, ['Master Kemasan', 'Kemasan', 'Kategori Produk', 'Produk', 'Gudang', 'Mesin Produksi']) }}">
                         <i class="fa fa-industry"></i> <span>Master Produksi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view packaging types')
+                        <li>
+                            <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-master.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Master Kemasan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view packaging types')
+                        <li>
+                            <a class="{{ isActive($page, 'Kemasan') }}" href="{{ route('packaging-types.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kemasan
+                            </a>
+                        </li>
+                        @endcan
                         @can('view product categories')
                         <li>
                             <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
@@ -342,18 +356,10 @@
                             </a>
                         </li>
                         @endcan
-
                         @can('view products')
                         <li>
                             <a class="{{ isActive($page, 'Produk') }}" href="{{ route('products.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Produk
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view packaging types')
-                        <li>
-                            <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-types.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Master Kemasan
                             </a>
                         </li>
                         @endcan

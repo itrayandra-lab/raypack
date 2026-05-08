@@ -543,6 +543,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('packaging-types/import',               [PackagingTypeController::class , 'import'])->name('packaging-types.import');
         Route::get('packaging-types/import/instructions',   [PackagingTypeController::class , 'getImportInstructions'])->name('packaging-types.import.instructions');
 
+        # Packaging Master
+        Route::resource('packaging-master', \App\Http\Controllers\Admin\MasterData\PackagingMasterController::class);
+
         # Material management
         Route::get('materials-dt',              [MaterialController::class , 'index'])->name('materials.dt')->middleware('permission:view materials|create packaging types|edit packaging types');
         Route::get('materials',                 [MaterialController::class , 'index'])->name('materials.index')->middleware('permission:view materials');
