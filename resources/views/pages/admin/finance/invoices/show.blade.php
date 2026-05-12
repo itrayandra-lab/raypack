@@ -245,15 +245,30 @@
                 <ul class="list-group">
                     @forelse ($invoice->paymentLogs as $log)
                     <li class="list-group-item">
-                        <div class="pull-right">
+                        <div class="pull-right" style="display:flex;gap:4px;align-items:center;">
+                            {{-- Tombol edit selalu tampil --}}
+                            <button class="btn btn-xs btn-info btn-edit-payment"
+                                data-id="{{ $log->id }}"
+                                data-amount="{{ $log->amount_paid }}"
+                                data-file="{{ $log->evidence_file ? Storage::url($log->evidence_file) : '' }}"
+                                data-verified="{{ $log->verified_at ? '1' : '0' }}"
+                                title="Edit">
+                                <i class="fa fa-pencil"></i>
+                            </button>
                             @if($log->verified_at)
                                 <span class="label label-success"><i class="fa fa-check"></i> Verified</span>
                             @else
                                 <button class="btn btn-xs btn-warning btn-verify" data-id="{{ $log->id }}">Verify</button>
+                                <button class="btn btn-xs btn-danger btn-delete-payment" data-id="{{ $log->id }}" title="Hapus">
+                                    <i class="fa fa-trash"></i>
+                                </button>
                             @endif
                         </div>
                         <strong>Rp {{ number_format($log->amount_paid, 0, ',', '.') }}</strong><br>
                         <small class="text-muted">{{ $log->created_at->format('d/m/Y H:i') }}</small>
+                        @if($log->verified_at)
+                            <br><small class="text-success"><i class="fa fa-check-circle"></i> Diverifikasi: {{ $log->verified_at->format('d/m/Y H:i') }}</small>
+                        @endif
                         <br>
                         @if($log->evidence_file)
                             <a href="{{ Storage::url($log->evidence_file) }}" target="_blank" class="text-info">
@@ -316,6 +331,52 @@
                 </button>
                 @endif
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Payment -->
+<div id="modal-edit-payment" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-pencil"></i> Edit Pembayaran</h4>
+            </div>
+            <form id="form-edit-payment" enctype="multipart/form-data">
+                @csrf
+                @method('PUT')
+                <input type="hidden" id="edit-payment-id" value="">
+                <div class="modal-body">
+                    <div id="edit-verified-warning" class="alert alert-warning" style="display:none;font-size:12px;">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        Pembayaran ini sudah <strong>Verified</strong>. Mengubah nominal akan memperbarui saldo invoice secara otomatis.
+                    </div>
+                    <div class="form-group">
+                        <label>Nominal Pembayaran <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-addon">Rp</span>
+                            <input type="number" name="amount_paid" id="edit-amount-paid" class="form-control" required min="1">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>File Bukti Baru <small class="text-muted">(kosongkan jika tidak ingin mengganti)</small></label>
+                        <input type="file" name="evidence_file" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                    </div>
+                    <div id="edit-current-file" style="display:none;margin-top:8px;">
+                        <label class="text-muted" style="font-size:12px;">File saat ini:</label><br>
+                        <a id="edit-file-link" href="#" target="_blank" class="text-info">
+                            <i class="fa fa-file-image-o"></i> Lihat Bukti Saat Ini
+                        </a>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-edit-payment">
+                        <i class="fa fa-save"></i> Simpan Perubahan
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -437,6 +498,93 @@
                     Swal.fire("Gagal!", err.responseJSON.message || "Upload gagal", "error");
                     btn.prop('disabled', false).text('Upload');
                 }
+            });
+        });
+
+        // Edit payment log
+        $(document).on('click', '.btn-edit-payment', function() {
+            var id       = $(this).data('id');
+            var amount   = $(this).data('amount');
+            var file     = $(this).data('file');
+            var verified = $(this).data('verified');
+
+            $('#edit-payment-id').val(id);
+            $('#edit-amount-paid').val(parseFloat(amount).toFixed(0));
+
+            // Tampilkan warning jika sudah verified
+            var $warning = $('#edit-verified-warning');
+            if (verified == '1') {
+                $warning.show();
+            } else {
+                $warning.hide();
+            }
+
+            if (file) {
+                $('#edit-file-link').attr('href', file);
+                $('#edit-current-file').show();
+            } else {
+                $('#edit-current-file').hide();
+            }
+
+            $('#modal-edit-payment').modal('show');
+        });
+
+        // Submit edit payment
+        $('#form-edit-payment').submit(function(e) {
+            e.preventDefault();
+            var id  = $('#edit-payment-id').val();
+            var btn = $('#btn-submit-edit-payment');
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+            var formData = new FormData(this);
+            formData.append('_method', 'PUT');
+
+            $.ajax({
+                url: "{{ url('portal/invoices/payment-logs') }}/" + id,
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(res) {
+                    $('#modal-edit-payment').modal('hide');
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1500, showConfirmButton: false })
+                        .then(function() { location.reload(); });
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Perubahan');
+                    var msg = xhr.responseJSON?.message || 'Gagal menyimpan perubahan.';
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg });
+                }
+            });
+        });
+
+        // Delete payment log
+        $(document).on('click', '.btn-delete-payment', function() {
+            var id = $(this).data('id');
+            Swal.fire({
+                title: 'Hapus Pembayaran?',
+                text: 'Data pembayaran yang belum diverifikasi akan dihapus.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then(function(result) {
+                if (!result.isConfirmed) return;
+                $.ajax({
+                    url: "{{ url('portal/invoices/payment-logs') }}/" + id,
+                    type: 'POST',
+                    data: { _token: "{{ csrf_token() }}", _method: 'DELETE' },
+                    success: function(res) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1500, showConfirmButton: false })
+                            .then(function() { location.reload(); });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: xhr.responseJSON?.message || 'Gagal menghapus.' });
+                    }
+                });
             });
         });
 

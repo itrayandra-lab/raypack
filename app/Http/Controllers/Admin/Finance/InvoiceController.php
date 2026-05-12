@@ -887,6 +887,55 @@ class InvoiceController extends Controller
         return response()->json(['success' => true, 'message' => 'Pembayaran berhasil diverifikasi.']);
     }
 
+    public function updatePaymentLog(Request $request, $logId)
+    {
+        $log = PaymentLog::with('invoice')->findOrFail($logId);
+
+        $request->validate([
+            'amount_paid'   => 'required|numeric|min:1',
+            'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ]);
+
+        $data = ['amount_paid' => $request->amount_paid];
+
+        // Jika ada file baru, simpan dan hapus yang lama
+        if ($request->hasFile('evidence_file')) {
+            if ($log->evidence_file && \Storage::disk('public')->exists($log->evidence_file)) {
+                \Storage::disk('public')->delete($log->evidence_file);
+            }
+            $data['evidence_file'] = $request->file('evidence_file')->store('payment_proofs', 'public');
+        }
+
+        DB::transaction(function () use ($log, $data) {
+            $log->update($data);
+            // Recalculate selalu karena nominal bisa berubah
+            $this->invoiceService->recalculatePayments($log->invoice);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Data pembayaran berhasil diperbarui.']);
+    }
+
+    public function deletePaymentLog($logId)
+    {
+        $log = PaymentLog::with('invoice')->findOrFail($logId);
+
+        // Tidak bisa hapus yang sudah verified
+        if ($log->verified_at) {
+            return response()->json(['success' => false, 'message' => 'Pembayaran yang sudah diverifikasi tidak dapat dihapus.'], 422);
+        }
+
+        DB::transaction(function () use ($log) {
+            if ($log->evidence_file && \Storage::disk('public')->exists($log->evidence_file)) {
+                \Storage::disk('public')->delete($log->evidence_file);
+            }
+            $invoice = $log->invoice;
+            $log->delete();
+            $this->invoiceService->recalculatePayments($invoice);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Data pembayaran berhasil dihapus.']);
+    }
+
     public function getBankAccounts()
     {
         return response()->json(BankAccount::with('bank')->get());
