@@ -252,13 +252,36 @@ class StockService
             $locked->last_updated   = now();
             $locked->save();
 
+            // Ambil UOM tracking dari stock
+            // converted_uom_id = satuan terkecil (gram, ml) — sama dengan satuan qty_number
+            // original_uom_id  = satuan asli sebelum konversi (kg, L)
+            $convertedUomId = $locked->converted_uom_id ?? $locked->uom_id;
+            $originalUomId  = $locked->original_uom_id  ?? $locked->uom_id;
+
+            // Hitung original_qty: konversi balik dari qty (gram) ke satuan asli (kg)
+            // Jika tidak ada data konversi, gunakan qty langsung
+            $originalQty = $qty;
+            if (
+                $locked->converted_qty > 0 &&
+                $locked->original_qty  > 0 &&
+                $locked->original_uom_id !== $locked->converted_uom_id
+            ) {
+                // Rasio: original_qty / converted_qty = faktor konversi
+                $ratio       = $locked->original_qty / $locked->converted_qty;
+                $originalQty = round($qty * $ratio, 3);
+            }
+
             return StockReserve::create([
-                'stock_id'     => $locked->id,
-                'qty_number'   => $qty,
-                'requester_id' => $userId,
-                'status'       => 'Pending',
-                'reference_no' => $referenceNo,
-                'keterangan'   => $keterangan,
+                'stock_id'          => $locked->id,
+                'qty_number'        => $qty,
+                'original_uom_id'   => $originalUomId,
+                'converted_uom_id'  => $convertedUomId,
+                'original_qty'      => $originalQty,
+                'converted_qty'     => $qty,
+                'requester_id'      => $userId,
+                'status'            => 'Pending',
+                'reference_no'      => $referenceNo,
+                'keterangan'        => $keterangan,
             ]);
         });
     }
@@ -270,7 +293,7 @@ class StockService
      */
     public function cancelBooking(StockReserve $reserve, int $userId): void
     {
-        DB::transaction(function () use ($reserve) {
+        DB::transaction(function () use ($reserve, $userId) {
             if ($reserve->status !== 'Pending') {
                 throw new Exception("Booking tidak dapat dibatalkan karena statusnya bukan 'Pending'. Status saat ini: {$reserve->status}.");
             }
@@ -337,9 +360,9 @@ class StockService
      *
      * @throws Exception
      */
-    public function directRelease(Stock $stock, float $qty, string $referenceNo, int $userId): void
+    public function directRelease(Stock $stock, float $qty, string $referenceNo, int $userId, ?string $notes = null): void
     {
-        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId) {
+        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId, $notes) {
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($stock->id);
 
@@ -367,10 +390,10 @@ class StockService
                 'stock_id'         => $locked->id,
                 'transaction_date' => now()->toDateString(),
                 'batch_number'     => $locked->batch_number,
-                'movement_type'    => 'Keluar',
+                'movement_type'    => 'OUT',
                 'qty_change'       => -$qty,
                 'reference_no'     => $referenceNo,
-                'notes'            => null,
+                'notes'            => $notes,
                 'created_by'       => $userId,
             ]);
         });

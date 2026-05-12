@@ -462,14 +462,19 @@ $(document).ready(function () {
                                 badge +
                                 '<span style="background:#fff8e1;color:#e65100;border:1px solid #e65100;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">PR</span>' +
                                 '<strong>' + item.text + '</strong>' +
-                                '<br><span style="color:inherit;opacity:.85;font-size:11px"><i class="fa fa-file-text-o"></i> ' + (d.pr_number || '-') + ' &nbsp;|&nbsp; ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</span>' +
+                                '<br><small style="color:inherit;opacity:.8"><i class="fa fa-file-text-o"></i> ' + (d.pr_number || '-') + ' &nbsp;·&nbsp; ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</small>' +
                             '</div>'
                         );
                     }
+                    // Master Data
+                    var supName = d.supplier_name
+                        ? (d.supplier_name.length > 25 ? d.supplier_name.substring(0, 25) + '...' : d.supplier_name)
+                        : '';
+                    var supHtml = supName ? ' &nbsp;·&nbsp; <i class="fa fa-truck"></i> ' + supName : '';
                     return $(
                         '<div>' +
                             badge + '<strong>' + item.text + '</strong>' +
-                            '<br><span style="color:inherit;opacity:.75;font-size:11px"><i class="fa fa-database"></i> Master Data</span>' +
+                            '<br><small style="color:inherit;opacity:.8"><i class="fa fa-database"></i> MDM' + supHtml + '</small>' +
                         '</div>'
                     );
                 }

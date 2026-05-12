@@ -130,6 +130,9 @@ class GudangBKController extends Controller
                         if ($request->filled('date_to')) {
                             $q->whereDate('po_date', '<=', $request->date_to);
                         }
+                        if ($request->filled('po_number')) {
+                            $q->where('po_number', 'like', '%' . $request->po_number . '%');
+                        }
                     })
                     ->where('item_type', 'PACKAGING')
                     ->orderByDesc('id');
@@ -231,51 +234,135 @@ class GudangBKController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
-            ->byWarehouseCategory('Gudang Bahan Pengemas')
-            ->orderByDesc('date_in')
-            ->orderByDesc('created_at');
+        if ($request->ajax()) {
+            $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
+                ->byWarehouseCategory('Gudang Bahan Pengemas')
+                ->orderByDesc('date_in')
+                ->orderByDesc('created_at');
 
-        if ($request->filled('status_qc')) {
-            $query->where('status_qc', $request->status_qc);
-        }
-
-        if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->supplier_id);
-        }
-
-        // Filter berdasarkan sumber (PO atau Manual)
-        if ($request->filled('source')) {
-            if ($request->source === 'po') {
-                $query->whereNotNull('po_reference');
-            } elseif ($request->source === 'manual') {
-                $query->whereNull('po_reference');
+            if ($request->filled('status_qc')) {
+                $query->where('status_qc', $request->status_qc);
             }
+
+            if ($request->filled('supplier_id')) {
+                $query->where('supplier_id', $request->supplier_id);
+            }
+
+            // Filter berdasarkan sumber (PO atau Manual)
+            if ($request->filled('source')) {
+                if ($request->source === 'po') {
+                    $query->whereNotNull('po_reference');
+                } elseif ($request->source === 'manual') {
+                    $query->whereNull('po_reference');
+                }
+            }
+
+            if ($request->filled('date_from')) {
+                $query->whereDate('date_in', '>=', $request->date_from);
+            }
+
+            if ($request->filled('date_to')) {
+                $query->whereDate('date_in', '<=', $request->date_to);
+            }
+
+            // Search dari DataTables
+            if ($request->filled('search') && $request->search['value'] != '') {
+                $search = $request->search['value'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('batch_number', 'like', "%{$search}%")
+                      ->orWhereHas('packagingType', function ($iq) use ($search) {
+                          $iq->where('package_name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('supplier', function ($sq) use ($search) {
+                          $sq->where('supplier_name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('batch_number_display', function($stock) {
+                    $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
+                    $html = $stock->batch_number;
+                    if ($isExpired) {
+                        $html .= ' <span class="label label-danger">KADALUWARSA</span>';
+                    }
+                    return $html;
+                })
+                ->addColumn('item_name', fn($stock) => optional($stock->packagingType)->package_name ?? '-')
+                ->addColumn('supplier_name', fn($stock) => optional($stock->supplier)->supplier_name ?? '-')
+                ->addColumn('source_display', function($stock) {
+                    if ($stock->po_reference) {
+                        return '<span style="color: #3c8dbc; font-style: italic;">' . $stock->po_reference . '</span>';
+                    }
+                    return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
+                })
+                ->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
+                ->addColumn('expiry_date_display', function($stock) {
+                    if (!$stock->expiry_date) return '-';
+                    
+                    $isExpired = $stock->expiry_date->isPast();
+                    $isExpiringSoon = !$isExpired && $stock->expiry_date->diffInDays(now()) <= 30;
+                    
+                    $html = '<span class="' . ($isExpiringSoon ? 'text-warning font-weight-bold' : '') . '">';
+                    $html .= $stock->expiry_date->format('d/m/Y');
+                    if ($isExpiringSoon) {
+                        $html .= ' <span class="label label-warning">Segera Exp</span>';
+                    }
+                    $html .= '</span>';
+                    return $html;
+                })
+                ->addColumn('qty_total_display', function($stock) {
+                    return fmt_qty($stock->qty_total) . ' ' . uom_lowest_label($stock->uom);
+                })
+                ->addColumn('qty_available_display', function($stock) {
+                    $html = fmt_qty($stock->qty_available);
+                    if ($stock->qty_available <= 0 && $stock->status_qc === 'Release') {
+                        $html .= ' <span class="label label-danger">HABIS</span>';
+                    }
+                    return $html;
+                })
+                ->addColumn('qty_reserved_display', fn($stock) => fmt_qty($stock->qty_reserved))
+                ->addColumn('status_qc_display', function($stock) {
+                    $badgeMap = [
+                        'Release'   => 'success',
+                        'Check QC'  => 'warning',
+                        'Tolak'     => 'danger',
+                        'Karantina' => 'info',
+                    ];
+                    $badge = $badgeMap[$stock->status_qc] ?? 'default';
+                    return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
+                })
+                ->addColumn('action', function($stock) {
+                    $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
+                    
+                    $btn = '<a href="' . route('warehouse.gudang-bk.show', $stock) . '" class="btn btn-xs btn-info">';
+                    $btn .= '<i class="fa fa-eye"></i></a> ';
+                    
+                    $btn .= '<a href="' . route('warehouse.gudang-bk.edit', $stock) . '" class="btn btn-xs btn-warning">';
+                    $btn .= '<i class="fa fa-pencil"></i></a> ';
+                    
+                    if ($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired) {
+                        $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
+                        $btn .= 'data-stock-id="' . $stock->id . '" ';
+                        $btn .= 'data-batch="' . $stock->batch_number . '" ';
+                        $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
+                        $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
+                        $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
+                        $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
+                        $btn .= '<i class="fa fa-sign-out"></i></button>';
+                    }
+                    
+                    return $btn;
+                })
+                ->rawColumns(['batch_number_display', 'source_display', 'expiry_date_display', 'qty_available_display', 'status_qc_display', 'action'])
+                ->make(true);
         }
 
-        if ($request->filled('date_from')) {
-            $query->whereDate('date_in', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('date_in', '<=', $request->date_to);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_number', 'like', "%{$search}%")
-                  ->orWhereHas('item', function ($iq) use ($search) {
-                      $iq->where('packaging_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        $stocks = $query->paginate(20)->withQueryString();
         $suppliers = Supplier::orderBy('supplier_name')->get();
         $page = 'Gudang Bahan Pengemas - Stok';
 
-        return view('pages.admin.warehouse.gudang_bk.index', compact('stocks', 'suppliers', 'page'));
+        return view('pages.admin.warehouse.gudang_bk.index', compact('suppliers', 'page'));
     }
 
     /**

@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 
 class PenerimaanDariPoController extends Controller
@@ -189,6 +190,7 @@ class PenerimaanDariPoController extends Controller
         $po = ProcurementOrder::with('items')->findOrFail($request->procurement_order_id);
         $userId = Auth::id();
 
+
         DB::beginTransaction();
         try {
             // 1. Create GoodsReceipt untuk log/tracking
@@ -201,7 +203,7 @@ class PenerimaanDariPoController extends Controller
                 'supplier_id'          => $po->supplier_id,
                 'sender_name'          => $po->sender_name,
                 'notes'                => null,
-                'status'               => 'confirmed', // Langsung confirmed karena langsung create stok
+                'status'               => 'confirmed',
                 'created_by_id'        => $userId,
             ]);
 
@@ -240,7 +242,7 @@ class PenerimaanDariPoController extends Controller
                 }
 
                 // 4. Get converted UOM (hanya untuk INGREDIENT)
-                $convertedUomId = $itemData['uom_id']; // Default: sama dengan original
+                $convertedUomId = $itemData['uom_id']; 
                 
                 if ($itemData['item_type'] === 'INGREDIENT') {
                     // Untuk Bahan Baku, konversi kg→gr, L→ml
@@ -268,11 +270,36 @@ class PenerimaanDariPoController extends Controller
 
                 // 6. Create Stock menggunakan StockService
                 $stockService = app(\App\Services\StockService::class);
+
+                // Resolve item_id yang benar untuk t_stock
+                // PO bisa dibuat dari PR (item_id = IngredientsTechnical.id) 
+                // atau dari Master (item_id = IngredientMaster.id)
+                // t_stock.item_id harus selalu merujuk ke m_ingredients_technical.id
+                $resolvedItemId = $itemData['item_id'];
+                if ($itemData['item_type'] === 'INGREDIENT') {
+                    // Cek apakah item_id ini ada di m_ingredients_technical
+                    $techExists = \App\Models\IngredientsTechnical::find($resolvedItemId);
+                    if (!$techExists) {
+                        // item_id adalah IngredientMaster.id, cari IngredientsTechnical yang sesuai
+                        // Prioritas: yang punya supplier sama dengan PO
+                        $tech = \App\Models\IngredientsTechnical::where('ingredient_master_id', $resolvedItemId)
+                            ->where('supplier_id', $po->supplier_id)
+                            ->first();
+                        // Fallback: ambil yang pertama
+                        if (!$tech) {
+                            $tech = \App\Models\IngredientsTechnical::where('ingredient_master_id', $resolvedItemId)
+                                ->first();
+                        }
+                        if ($tech) {
+                            $resolvedItemId = $tech->id;
+                        }
+                    }
+                }
                 
                 $stocks = $stockService->receiveStock([
                     'prefix'              => $prefix,
                     'item_type'           => $modelType,
-                    'item_id'             => $itemData['item_id'],
+                    'item_id'             => $resolvedItemId,
                     'supplier_id'         => $po->supplier_id,
                     'warehouse_id'        => $request->warehouse_id,
                     'warehouses_category' => $warehouseCategory,

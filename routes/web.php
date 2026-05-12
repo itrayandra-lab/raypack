@@ -704,7 +704,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/create',           'create')->name('create');
             Route::post('/',                'store')->name('store');
             Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
+            Route::get('/pengeluaran/create', 'createPengeluaran')->name('pengeluaran.create');
+            Route::post('/pengeluaran',     'storePengeluaran')->name('pengeluaran.store');
             Route::post('/keluar',          'prosesKeluar')->name('keluar');
+            Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking');
             Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
             Route::get('/{stock}',          'show')->name('show');
             Route::get('/{stock}/edit',     'edit')->name('edit');
@@ -823,17 +826,25 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # PPIC Material Requirement Check
         Route::prefix('ppic')->name('ppic.')->group(function () {
             Route::prefix('material-check')->name('material-check.')->group(function () {
+                // ── Static routes (HARUS di atas /{check} agar tidak tertangkap sebagai parameter) ──
                 Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'index'])->name('index');
                 Route::get('/history', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'history'])->name('history');
                 Route::get('/create', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'create'])->name('create');
+                Route::get('/get-batches', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getBatches'])->name('get-batches');
+                Route::get('/get-stock-uom', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getStockUom'])->name('get-stock-uom');
+                Route::get('/get-pr-progress', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
                 Route::post('/', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'store'])->name('store');
+
+                // ── Dynamic routes dengan {check} ──
                 Route::get('/{check}', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'show'])->name('show');
                 Route::post('/{check}/refresh-stock', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock');
                 Route::post('/{check}/create-purchase-request', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request');
+                Route::post('/{check}/bulk-purchase-request', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request');
                 Route::post('/{check}/update-ingredient', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient');
                 Route::post('/{check}/rnd-approval', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
                 Route::get('/{check}/get-suppliers', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
                 Route::post('/{check}/booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'booking'])->name('booking');
+                Route::post('/{check}/booking-multi', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi');
                 Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
             });
 

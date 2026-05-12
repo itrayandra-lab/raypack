@@ -22,81 +22,68 @@
                 <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
             </div>
             <div class="panel-body">
-                <form method="GET" action="{{ route('warehouse.gudang-bb.index') }}">
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Supplier</label>
-                                <select name="supplier_id" class="form-control select2" style="width:100%">
-                                    <option value="">Semua Supplier</option>
-                                    @foreach($suppliers as $sup)
-                                        <option value="{{ $sup->id }}" {{ request('supplier_id') == $sup->id ? 'selected' : '' }}>
-                                            {{ $sup->supplier_name ?? $sup->full_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>Sumber</label>
-                                <select name="source" class="form-control">
-                                    <option value="">Semua Sumber</option>
-                                    <option value="po" {{ request('source') == 'po' ? 'selected' : '' }}>Dari PO</option>
-                                    <option value="manual" {{ request('source') == 'manual' ? 'selected' : '' }}>Manual</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>Status QC</label>
-                                <select name="status_qc" class="form-control">
-                                    <option value="">Semua Status</option>
-                                    @foreach(['Check QC', 'Release', 'Tolak', 'Karantina'] as $s)
-                                        <option value="{{ $s }}" {{ request('status_qc') == $s ? 'selected' : '' }}>{{ $s }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>Dari Tanggal</label>
-                                <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>Sampai Tanggal</label>
-                                <input type="date" name="date_to" class="form-control" value="{{ request('date_to') }}">
-                            </div>
+                <div class="row">
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Supplier</label>
+                            <select id="filter-supplier" class="form-control select2" style="width:100%">
+                                <option value="">Semua Supplier</option>
+                                @foreach($suppliers as $sup)
+                                    <option value="{{ $sup->id }}">{{ $sup->supplier_name ?? $sup->full_name }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Cari</label>
-                                <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Batch / item...">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>&nbsp;</label>
-                                <div>
-                                    <button type="submit" class="btn btn-primary btn-block">
-                                        <i class="fa fa-search"></i> Filter
-                                    </button>
-                                </div>
-                            </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Sumber</label>
+                            <select id="filter-source" class="form-control">
+                                <option value="">Semua Sumber</option>
+                                <option value="po">Dari PO</option>
+                                <option value="manual">Manual</option>
+                            </select>
                         </div>
                     </div>
-                    @if(request()->hasAny(['supplier_id', 'source', 'status_qc', 'date_from', 'date_to', 'search']))
-                    <div>
-                        <a href="{{ route('warehouse.gudang-bb.index') }}" class="btn btn-default btn-sm">
-                            <i class="fa fa-times"></i> Reset Filter
-                        </a>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Status QC</label>
+                            <select id="filter-status-qc" class="form-control">
+                                <option value="">Semua Status</option>
+                                @foreach(['Check QC', 'Release', 'Tolak', 'Karantina'] as $s)
+                                    <option value="{{ $s }}">{{ $s }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
-                    @endif
-                </form>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Dari Tanggal</label>
+                            <input type="date" id="filter-date-from" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Sampai Tanggal</label>
+                            <input type="date" id="filter-date-to" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-1">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-filter" class="btn btn-primary btn-block">
+                                <i class="fa fa-search"></i> Cari
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-1">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-reset" class="btn btn-default btn-block">
+                                <i class="fa fa-times"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -108,10 +95,16 @@
             <div class="panel-body">
 
                 @if(session('success'))
-                    <div class="alert alert-success">{{ session('success') }}</div>
+                    <div class="alert alert-success alert-dismissible">
+                        <button type="button" class="close" data-dismiss="alert">&times;</button>
+                        {{ session('success') }}
+                    </div>
                 @endif
                 @if(session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
+                    <div class="alert alert-danger alert-dismissible">
+                        <button type="button" class="close" data-dismiss="alert">&times;</button>
+                        {{ session('error') }}
+                    </div>
                 @endif
 
                 <div style="margin-bottom: 15px;">
@@ -121,9 +114,10 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover table-striped">
+                    <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">
                         <thead>
                             <tr>
+                                <th width="5%">#</th>
                                 <th>Batch Number</th>
                                 <th>Item</th>
                                 <th>Supplier</th>
@@ -134,93 +128,11 @@
                                 <th>Qty Tersedia</th>
                                 <th>Qty Reserved</th>
                                 <th>Status QC</th>
-                                <th>Aksi</th>
+                                <th width="10%">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @forelse($stocks as $stock)
-                            @php
-                                $isExpired      = $stock->expiry_date && $stock->expiry_date->isPast();
-                                $isExpiringSoon = $stock->expiry_date && !$isExpired
-                                                  && $stock->expiry_date->diffInDays(now()) <= 30;
-                                $badgeMap = [
-                                    'Release'   => 'success',
-                                    'Check QC'  => 'warning',
-                                    'Tolak'     => 'danger',
-                                    'Karantina' => 'info',
-                                ];
-                                $badge = $badgeMap[$stock->status_qc] ?? 'default';
-                            @endphp
-                            <tr>
-                                <td>
-                                    {{ $stock->batch_number }}
-                                    @if($isExpired)
-                                        <span class="label label-danger">KADALUWARSA</span>
-                                    @endif
-                                </td>
-                                <td>{{ optional($stock->item)->ingredient_name ?? '-' }}</td>
-                                <td>{{ optional($stock->supplier)->supplier_name ?? optional($stock->supplier)->full_name ?? '-' }}</td>
-                                <td>
-                                    @if($stock->po_reference)
-                                        <span style="color: #3c8dbc; font-style: italic;">{{ $stock->po_reference }}</span>
-                                    @else
-                                        <span style="color: #00a65a; font-style: italic;">Manual</span>
-                                    @endif
-                                </td>
-                                <td>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</td>
-                                <td>
-                                    @if($stock->expiry_date)
-                                        <span class="{{ $isExpiringSoon ? 'text-warning font-weight-bold' : '' }}">
-                                            {{ $stock->expiry_date->format('d/m/Y') }}
-                                            @if($isExpiringSoon)
-                                                <span class="label label-warning">Segera Exp</span>
-                                            @endif
-                                        </span>
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                                <td>{{ fmt_qty($stock->qty_total) }} {{ uom_lowest_label($stock->uom) }}</td>
-                                <td>
-                                    {{ fmt_qty($stock->qty_available) }}
-                                    @if($stock->qty_available <= 0 && $stock->status_qc === 'Release')
-                                        <span class="label label-danger">HABIS</span>
-                                    @endif
-                                </td>
-                                <td>{{ fmt_qty($stock->qty_reserved) }}</td>
-                                <td>
-                                    <span class="label label-{{ $badge }}">{{ $stock->status_qc }}</span>
-                                </td>
-                                <td>
-                                    <a href="{{ route('warehouse.gudang-bb.show', $stock) }}" class="btn btn-xs btn-info">
-                                        <i class="fa fa-eye"></i>
-                                    </a>
-                                    <a href="{{ route('warehouse.gudang-bb.edit', $stock) }}" class="btn btn-xs btn-warning">
-                                        <i class="fa fa-pencil"></i>
-                                    </a>
-                                    @if($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired)
-                                    <button type="button" class="btn btn-xs btn-danger btn-keluar"
-                                            data-stock-id="{{ $stock->id }}"
-                                            data-batch="{{ $stock->batch_number }}"
-                                            data-item="{{ optional($stock->item)->ingredient_name }}"
-                                            data-qty="{{ fmt_qty($stock->qty_available) }}"
-                                            data-uom="{{ uom_lowest_label($stock->uom) }}"
-                                            data-toggle="modal" data-target="#modalKeluar">
-                                        <i class="fa fa-sign-out"></i>
-                                    </button>
-                                    @endif
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="11" class="text-center text-muted">Belum ada data stok bahan baku.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
                     </table>
                 </div>
-
-                {{ $stocks->links() }}
 
             </div>
         </div>
@@ -278,13 +190,94 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({
+    // Initialize Select2
+    $('#filter-supplier').select2({
         placeholder: 'Pilih Supplier',
         allowClear: true,
         language: { noResults: function() { return "Tidak ada hasil"; } }
     });
 
-    $('.btn-keluar').on('click', function () {
+    let filterSupplier = '';
+    let filterSource = '';
+    let filterStatusQc = '';
+    let filterDateFrom = '';
+    let filterDateTo = '';
+
+    const table = $('#stock-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('warehouse.gudang-bb.index') }}",
+            data: function (d) {
+                d.supplier_id = filterSupplier;
+                d.source = filterSource;
+                d.status_qc = filterStatusQc;
+                d.date_from = filterDateFrom;
+                d.date_to = filterDateTo;
+            }
+        },
+        columns: [
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'batch_number_display', name: 'batch_number' },
+            { data: 'item_name', name: 'item.ingredient_name' },
+            { data: 'supplier_name', name: 'supplier.supplier_name' },
+            { data: 'source_display', orderable: false, searchable: false },
+            { data: 'date_in_display', name: 'date_in' },
+            { data: 'expiry_date_display', name: 'expiry_date' },
+            { data: 'qty_total_display', orderable: false, searchable: false },
+            { data: 'qty_available_display', orderable: false, searchable: false },
+            { data: 'qty_reserved_display', orderable: false, searchable: false },
+            { data: 'status_qc_display', name: 'status_qc' },
+            { data: 'action', orderable: false, searchable: false },
+        ],
+        order: [[5, 'desc']], // Order by date_in descending
+        language: {
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Belum ada data stok bahan baku",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+
+    $('#btn-filter').on('click', function () {
+        filterSupplier = $('#filter-supplier').val();
+        filterSource = $('#filter-source').val();
+        filterStatusQc = $('#filter-status-qc').val();
+        filterDateFrom = $('#filter-date-from').val();
+        filterDateTo = $('#filter-date-to').val();
+        table.ajax.reload();
+    });
+
+    $('#btn-reset').on('click', function () {
+        // Reset form inputs
+        $('#filter-supplier').val('').trigger('change');
+        $('#filter-source').val('');
+        $('#filter-status-qc').val('');
+        $('#filter-date-from').val('');
+        $('#filter-date-to').val('');
+        
+        // Reset filter variables
+        filterSupplier = '';
+        filterSource = '';
+        filterStatusQc = '';
+        filterDateFrom = '';
+        filterDateTo = '';
+        
+        // Reload table
+        table.ajax.reload();
+    });
+
+    // Handle modal pengeluaran
+    $(document).on('click', '.btn-keluar', function () {
         var btn = $(this);
         $('#modal_stock_id').val(btn.data('stock-id'));
         $('#modal_batch').val(btn.data('batch'));

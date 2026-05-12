@@ -168,11 +168,12 @@ class MaterialRequirementService
             // t_stock.item_id references m_ingredients_technical.id,
             // which in turn references m_ingredient_master via ingredient_master_id.
             $qtyTersedia = Stock::where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
                 ->where(function ($q) use ($today) {
                     $q->whereNull('expiry_date')
                       ->orWhere('expiry_date', '>=', $today);
                 })
-                ->whereHas('item', function ($q) use ($ingredientMasterId) {
+                ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
                     $q->where('ingredient_master_id', $ingredientMasterId);
                 })
                 ->sum('qty_available');

@@ -92,7 +92,7 @@
                         <div class="panel-heading" style="background:#f5f5f5; padding:10px 15px">
                             <strong style="font-size:14px">#{{ $loop->iteration }}. {{ $item->item_name }}</strong>
                             <span class="pull-right text-muted" style="font-size:12px">
-                                Sisa: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
+                                Sisa: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                             </span>
                         </div>
                         <div class="panel-body" style="padding:15px">
@@ -177,15 +177,16 @@
                                     <div class="form-group">
                                         <label>Total Qty Terima</label>
                                         <div class="input-group">
-                                            <input type="number" name="items[{{ $idx }}][qty_total]"
+                                            <input type="text" name="items[{{ $idx }}][qty_total]"
                                                 class="form-control qty-total"
                                                 id="qty-total-{{ $idx }}"
                                                 readonly
+                                                placeholder="0"
                                                 style="background:#f5f5f5; font-weight:bold; font-size:15px">
                                             <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
                                         </div>
                                         <small class="text-muted">
-                                            Max: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
+                                            Max: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                                         </small>
                                     </div>
 
@@ -213,7 +214,8 @@
                         <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
-                        <button type="submit" class="btn btn-primary" id="btnSubmit">
+                        {{-- <button type="submit" class="btn btn-primary" id="btnSubmit"> --}}
+                        <button type="submit" class="btn btn-primary">
                             <i class="fa fa-save"></i> Simpan Penerimaan
                         </button>
                     </div>
@@ -234,8 +236,10 @@ $(document).ready(function() {
         const qtyPerKemasan = parseFloat($('.qty-per-kemasan[data-idx="' + idx + '"]').val()) || 0;
         const jumlahKemasan = parseInt($('.jumlah-kemasan[data-idx="' + idx + '"]').val()) || 0;
         const total = qtyPerKemasan * jumlahKemasan;
-        
-        $('#qty-total-' + idx).val(total.toFixed(3));
+
+        // Hilangkan trailing zero: 4.500 → 4.5, 1000.000 → 1000
+        const formatted = total > 0 ? parseFloat(total.toFixed(3)).toString() : '';
+        $('#qty-total-' + idx).val(formatted);
     }
 
     // Event listener untuk semua input qty per kemasan dan jumlah kemasan
@@ -250,7 +254,7 @@ $(document).ready(function() {
         calculateTotal(idx);
     });
 
-    // AJAX Form Submit dengan konfirmasi jika ada field kosong
+    // Form Submit dengan konfirmasi jika ada field kosong
     $('form').on('submit', function(e) {
         e.preventDefault();
         
@@ -310,73 +314,20 @@ $(document).ready(function() {
                 reverseButtons: true
             }).then((result) => {
                 if (result.isConfirmed) {
-                    // User pilih simpan, lanjutkan submit
                     submitForm($form, $btnSubmit);
                 }
-                // Jika cancel, tidak melakukan apa-apa (user bisa perbaiki)
             });
         } else {
-            // Semua field terisi, langsung submit
             submitForm($form, $btnSubmit);
         }
     });
     
-    // Fungsi untuk submit form
+    // Submit form biasa (non-AJAX) untuk debug
     function submitForm($form, $btnSubmit) {
-        const formData = new FormData($form[0]);
-        
-        // Disable button dan tampilkan loading
         $btnSubmit.prop('disabled', true);
         $btnSubmit.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
-        
-        $.ajax({
-            url: $form.attr('action'),
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            success: function(response) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil!',
-                    text: response.message || 'Penerimaan barang berhasil disimpan dan stok telah dibuat.',
-                    showConfirmButton: false,
-                    timer: 2000
-                }).then(() => {
-                    window.location.href = response.redirect || '{{ route("warehouse.gudang-bb.pembelian") }}';
-                });
-            },
-            error: function(xhr) {
-                // Re-enable button
-                $btnSubmit.prop('disabled', false);
-                $btnSubmit.html('<i class="fa fa-save"></i> Simpan Penerimaan');
-                
-                let errorMessage = 'Terjadi kesalahan saat menyimpan data.';
-                
-                if (xhr.status === 422) {
-                    // Validation errors
-                    const errors = xhr.responseJSON.errors;
-                    if (errors) {
-                        errorMessage = '<ul style="text-align:left; margin:0; padding-left:20px">';
-                        $.each(errors, function(key, value) {
-                            errorMessage += '<li>' + value[0] + '</li>';
-                        });
-                        errorMessage += '</ul>';
-                    }
-                } else if (xhr.responseJSON && xhr.responseJSON.message) {
-                    errorMessage = xhr.responseJSON.message;
-                } else if (xhr.responseJSON && xhr.responseJSON.error) {
-                    errorMessage = xhr.responseJSON.error;
-                }
-                
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal!',
-                    html: errorMessage,
-                    confirmButtonText: 'OK'
-                });
-            }
-        });
+        // Submit form langsung (bukan AJAX) agar error Laravel tampil di halaman
+        $form[0].submit();
     }
 });
 </script>

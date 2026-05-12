@@ -608,14 +608,26 @@ class PurchaseRequestController extends Controller
         $q    = $request->input('q', '');
 
         if ($type === 'INGREDIENT') {
-            $items = \App\Models\IngredientsTechnical::where('ingredient_name', 'like', "%{$q}%")
-                ->limit(30)->get(['id', 'ingredient_name as text']);
+            $items = \App\Models\IngredientsTechnical::with('supplier')
+                ->where('ingredient_name', 'like', "%{$q}%")
+                ->limit(30)
+                ->get()
+                ->map(fn($i) => [
+                    'id'            => $i->id,
+                    'text'          => $i->ingredient_name,
+                    'supplier_name' => $i->supplier?->supplier_name ?? '',
+                ]);
             return response()->json(['results' => $items]);
         }
 
         if ($type === 'PACKAGING') {
             $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
-                ->limit(30)->get(['id', 'package_name as text']);
+                ->limit(30)
+                ->get()
+                ->map(fn($i) => [
+                    'id'   => $i->id,
+                    'text' => $i->package_name,
+                ]);
             return response()->json(['results' => $items]);
         }
 

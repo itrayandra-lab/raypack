@@ -22,105 +22,24 @@
                     </div>
                 @endif
 
-                {{-- Search Form --}}
-                <form method="GET" action="{{ route('ppic.material-check.index') }}" style="margin-bottom: 16px;">
-                    <div class="row">
-                        <div class="col-md-8">
-                            <div class="input-group">
-                                <input type="text" name="search" class="form-control"
-                                    placeholder="Cari nomor PO, nama customer, atau nama produk..."
-                                    value="{{ request('search') }}">
-                                <span class="input-group-btn">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="fa fa-search"></i> Cari
-                                    </button>
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            @if(request('search'))
-                                <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default">
-                                    <i class="fa fa-times"></i> Reset
-                                </a>
-                            @endif
-                            <small class="text-muted" style="line-height: 34px; margin-left: 8px;">
-                                Menampilkan PO <strong>Finish Good</strong> status <strong>Proses</strong>
-                            </small>
-                        </div>
-                    </div>
-                </form>
+                <div class="alert alert-info" style="margin-bottom: 16px;">
+                    <i class="fa fa-info-circle"></i> Menampilkan PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
+                </div>
 
                 <div class="table-responsive">
-                    <table class="table table-bordered table-striped table-hover">
+                    <table id="po-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
                                 <th style="width: 40px;">#</th>
                                 <th>Nomor PO</th>
                                 <th>Tanggal PO</th>
                                 <th>Nama Customer</th>
-                                <th>Qty PO</th>
-                                <th>Produk</th>
-                                <th>Netto</th>
+                                <th>Produk & Detail</th>
                                 <th>Status PO</th>
                                 <th style="width: 130px;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @php $rowNum = $pos->firstItem(); @endphp
-                            @forelse($pos as $po)
-                                @foreach($po->items as $item)
-                                <tr>
-                                    <td>{{ $rowNum++ }}</td>
-                                    <td>{{ $po->po_number ?? '-' }}</td>
-                                    <td>{{ $po->po_date ? \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') : '-' }}</td>
-                                    <td>{{ $po->customer ? $po->customer->nama_customer : '-' }}</td>
-                                    <td>{{ number_format($item->qty, 0, ',', '.') }}</td>
-                                    <td>
-                                        @php
-                                            $brandName   = $item->product && $item->product->brand ? $item->product->brand->brand_name : null;
-                                            $productName = $item->product ? $item->product->name : '-';
-                                            $display     = $brandName ? $brandName . ' ' . $productName : $productName;
-                                        @endphp
-                                        {{ $display }}
-                                    </td>
-                                    <td>
-                                        @php
-                                            $netto = (float) $item->netto;
-                                            $nettoFormatted = $netto == floor($netto)
-                                                ? number_format($netto, 0, ',', '.')
-                                                : rtrim(number_format($netto, 3, ',', '.'), '0');
-                                            $satuan = $item->uom ? $item->uom->symbol : '';
-                                        @endphp
-                                        {{ $nettoFormatted }} {{ $satuan }}
-                                    </td>
-                                    <td>
-                                        @php
-                                            $statusName = $po->statusOrder ? $po->statusOrder->name : '-';
-                                        @endphp
-                                        <span class="label label-warning">{{ $statusName }}</span>
-                                    </td>
-                                    <td>
-                                        <a href="{{ route('ppic.material-check.create', ['po_id' => $po->id]) }}"
-                                           class="btn btn-primary btn-xs">
-                                            <i class="fa fa-search"></i> Cek Kebutuhan
-                                        </a>
-                                    </td>
-                                </tr>
-                                @endforeach
-                            @empty
-                                <tr>
-                                    <td colspan="9" class="text-center text-muted">
-                                        <i class="fa fa-inbox"></i> Tidak ada data PO Finish Good status Proses.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
                     </table>
-                </div>
-
-                {{-- Bootstrap 3 Pagination --}}
-                <div class="text-center">
-                    {{ $pos->appends(request()->query())->links() }}
                 </div>
 
             </div>
@@ -128,3 +47,42 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+    const table = $('#po-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('ppic.material-check.index') }}",
+        },
+        columns: [
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'po_number_display', name: 'po_number' },
+            { data: 'po_date_display', name: 'po_date' },
+            { data: 'customer_name', name: 'customer.nama_customer' },
+            { data: 'items_info', orderable: false, searchable: false },
+            { data: 'status', orderable: false, searchable: false },
+            { data: 'action', orderable: false, searchable: false },
+        ],
+        order: [[2, 'desc']], // Order by po_date descending
+        language: {
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada data PO Finish Good status Proses",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+});
+</script>
+@endpush

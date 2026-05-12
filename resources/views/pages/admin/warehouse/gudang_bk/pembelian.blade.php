@@ -10,7 +10,7 @@
             </div>
             <div class="panel-body">
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Supplier</label>
                             <select id="filter-supplier" class="form-control select2" style="width: 100%">
@@ -21,23 +21,37 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Dari Tanggal</label>
                             <input type="date" id="filter-date-from" class="form-control">
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Sampai Tanggal</label>
                             <input type="date" id="filter-date-to" class="form-control">
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Nomor PO</label>
+                            <input type="text" id="filter-po-number" class="form-control" placeholder="Cari Nomor PO">
+                        </div>
+                    </div>
+                    <div class="col-md-1">
                         <div class="form-group">
                             <label>&nbsp;</label>
                             <button type="button" id="btn-filter" class="btn btn-primary btn-block">
                                 <i class="fa fa-search"></i> Cari
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-1">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-reset" class="btn btn-default btn-block">
+                                <i class="fa fa-times"></i> Reset
                             </button>
                         </div>
                     </div>
@@ -156,6 +170,7 @@ $(document).ready(function () {
     let currentSupplier = '';
     let currentDateFrom = '';
     let currentDateTo = '';
+    let currentPoNumber = '';
 
     const table = $('#po-table').DataTable({
         processing: true,
@@ -167,7 +182,8 @@ $(document).ready(function () {
                 d.supplier_id = currentSupplier;
                 d.date_from = currentDateFrom;
                 d.date_to = currentDateTo;
-                d.view_mode = 'items'; // Flag untuk tampilkan per item
+                d.po_number = currentPoNumber;
+                d.view_mode = 'items';
             }
         },
         columns: [
@@ -179,7 +195,22 @@ $(document).ready(function () {
             { data: 'qty_sisa', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[1, 'asc']] // Order by item_name
+        order: [[1, 'asc']],
+        language: {
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada data ditemukan",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
     });
 
     $('.status-filter').on('click', function () {
@@ -193,6 +224,21 @@ $(document).ready(function () {
         currentSupplier = $('#filter-supplier').val();
         currentDateFrom = $('#filter-date-from').val();
         currentDateTo = $('#filter-date-to').val();
+        currentPoNumber = $('#filter-po-number').val();
+        table.ajax.reload();
+    });
+
+    $('#btn-reset').on('click', function () {
+        $('#filter-supplier').val('').trigger('change');
+        $('#filter-date-from').val('');
+        $('#filter-date-to').val('');
+        $('#filter-po-number').val('');
+        
+        currentSupplier = '';
+        currentDateFrom = '';
+        currentDateTo = '';
+        currentPoNumber = '';
+        
         table.ajax.reload();
     });
 });

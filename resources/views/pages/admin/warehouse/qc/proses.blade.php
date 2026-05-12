@@ -79,7 +79,7 @@
                                     @php
                                         $qty = rtrim(rtrim(number_format($stock->qty_total, 3, '.', ','), '0'), '.');
                                     @endphp
-                                    {{ $qty }} {{ $stock->uom?->symbol ?? '-' }}
+                                    {{ $qty }} {{ $stock->convertedUom?->symbol ?? '-' }}
                                 </span>
                                 @if($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id)
                                     <br>

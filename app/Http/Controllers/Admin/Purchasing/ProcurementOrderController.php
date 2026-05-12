@@ -42,11 +42,26 @@ class ProcurementOrderController extends Controller
             ->limit(10)->get();
 
         foreach ($prItems as $i) {
+            // Resolve item_id ke IngredientsTechnical.id jika item_type = INGREDIENT
+            $resolvedItemId = $i->item_id;
+            if ($i->item_type === 'INGREDIENT' && $i->item_id) {
+                // Cek apakah item_id sudah merujuk ke IngredientsTechnical
+                $techExists = \App\Models\IngredientsTechnical::find($i->item_id);
+                if (!$techExists) {
+                    // item_id adalah IngredientMaster.id, resolve ke IngredientsTechnical
+                    $tech = \App\Models\IngredientsTechnical::where('ingredient_master_id', $i->item_id)
+                        ->first();
+                    if ($tech) {
+                        $resolvedItemId = $tech->id;
+                    }
+                }
+            }
+
             $results[] = [
                 'id'         => 'PR_' . $i->id,
                 'item_name'  => $i->item_name,
                 'item_type'  => $i->item_type,
-                'item_id'    => $i->item_id,
+                'item_id'    => $resolvedItemId,
                 'pr_id'      => $i->id,
                 'pr_number'  => $i->purchaseRequest?->request_number,
                 'qty'        => rtrim(rtrim(number_format($i->qty_approved ?? $i->quantity, 4, '.', ''), '0'), '.'),
@@ -56,29 +71,37 @@ class ProcurementOrderController extends Controller
             ];
         }
 
-        // 2. Dari Master Data
+        // 2. Dari Master Data (IngredientsTechnical / PackagingType)
         if ($type === 'INGREDIENT') {
-            $masters = \App\Models\IngredientMaster::where('name', 'like', "%{$q}%")
-                ->orderBy('name')->limit(20)->get();
+            $masters = \App\Models\IngredientsTechnical::with('supplier')
+                ->where('ingredient_name', 'like', "%{$q}%")
+                ->orderBy('ingredient_name')
+                ->limit(20)
+                ->get();
             foreach ($masters as $i) {
                 $results[] = [
-                    'id'        => 'MASTER_' . $i->id,
-                    'item_name' => $i->name,
-                    'item_type' => 'INGREDIENT',
-                    'item_id'   => $i->id,
-                    'source'    => 'MASTER',
+                    'id'            => 'MASTER_' . $i->id,
+                    'item_name'     => $i->ingredient_name,
+                    'item_type'     => 'INGREDIENT',
+                    'item_id'       => $i->id,
+                    'supplier_id'   => $i->supplier_id,
+                    'supplier_name' => $i->supplier ? ($i->supplier->prefix ? $i->supplier->prefix . ' ' . $i->supplier->supplier_name : $i->supplier->supplier_name) : null,
+                    'source'        => 'MASTER',
                 ];
             }
         } else {
-            $masters = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
+            $masters = \App\Models\PackagingType::with('supplier')
+                ->where('package_name', 'like', "%{$q}%")
                 ->orderBy('package_name')->limit(20)->get();
             foreach ($masters as $i) {
                 $results[] = [
-                    'id'        => 'MASTER_' . $i->id,
-                    'item_name' => $i->package_name,
-                    'item_type' => 'PACKAGING',
-                    'item_id'   => $i->id,
-                    'source'    => 'MASTER',
+                    'id'            => 'MASTER_' . $i->id,
+                    'item_name'     => $i->package_name,
+                    'item_type'     => 'PACKAGING',
+                    'item_id'       => $i->id,
+                    'supplier_id'   => $i->supplier_id,
+                    'supplier_name' => $i->supplier ? ($i->supplier->prefix ? $i->supplier->prefix . ' ' . $i->supplier->supplier_name : $i->supplier->supplier_name) : null,
+                    'source'        => 'MASTER',
                 ];
             }
         }
@@ -110,11 +133,22 @@ class ProcurementOrderController extends Controller
             ->limit(30)->get()
             ->map(function ($i) {
                 $diffForHumans = $i->created_at?->diffForHumans(null, false, false, 1, \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW) ?? '-';
+
+                // Resolve item_id ke IngredientsTechnical.id jika INGREDIENT
+                $resolvedItemId = $i->item_id;
+                if ($i->item_type === 'INGREDIENT' && $i->item_id) {
+                    $techExists = \App\Models\IngredientsTechnical::find($i->item_id);
+                    if (!$techExists) {
+                        $tech = \App\Models\IngredientsTechnical::where('ingredient_master_id', $i->item_id)->first();
+                        if ($tech) $resolvedItemId = $tech->id;
+                    }
+                }
+
                 return [
                     'id'          => $i->id,
                     'item_name'   => $i->item_name,
                     'item_type'   => $i->item_type,
-                    'item_id'     => $i->item_id,
+                    'item_id'     => $resolvedItemId,
                     'qty'         => rtrim(rtrim(number_format($i->qty_approved ?? $i->quantity, 4, '.', ''), '0'), '.'),
                     'uom_id'      => $i->uom_id,
                     'uom_symbol'  => $i->uom?->symbol,
