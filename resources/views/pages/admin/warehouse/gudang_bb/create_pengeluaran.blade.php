@@ -7,11 +7,11 @@
 .select2-container--default .select2-selection--single {
     height: 34px; border: 1px solid #d2d6de; border-radius: 4px;
 }
-.select2-container--default .select2-selection--single .select2-selection__rendered { 
-    line-height: 32px; padding-left: 12px; 
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 32px; padding-left: 12px;
 }
-.select2-container--default .select2-selection--single .select2-selection__arrow { 
-    height: 32px; 
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 32px;
 }
 .info-box {
     background: #f9f9f9;
@@ -20,15 +20,10 @@
     padding: 15px;
     margin-bottom: 20px;
 }
-.info-box .info-label {
-    font-weight: 600;
-    color: #555;
-    margin-bottom: 5px;
-}
-.info-box .info-value {
-    font-size: 16px;
-    color: #333;
-}
+.info-box .info-label { font-weight: 600; color: #555; margin-bottom: 5px; }
+.info-box .info-value { font-size: 15px; color: #333; }
+.mode-btn { cursor: pointer; }
+.mode-btn.active { font-weight: 600; }
 </style>
 @endpush
 
@@ -36,13 +31,11 @@
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading">
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                 <h3 class="panel-title">Buat Pengeluaran Bahan Baku</h3>
-                <div class="panel-options">
-                    <a href="{{ route('warehouse.gudang-bb.pengeluaran') }}" class="btn btn-sm btn-default">
-                        <i class="fa fa-arrow-left"></i> Kembali
-                    </a>
-                </div>
+                <a href="{{ route('warehouse.gudang-bb.pengeluaran') }}" class="btn btn-sm btn-default">
+                    <i class="fa fa-arrow-left"></i> Kembali
+                </a>
             </div>
             <div class="panel-body">
 
@@ -52,11 +45,10 @@
                         {{ session('error') }}
                     </div>
                 @endif
-
                 @if($errors->any())
                     <div class="alert alert-danger alert-dismissible">
                         <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        <ul style="margin-bottom: 0;">
+                        <ul style="margin-bottom:0;">
                             @foreach($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach
@@ -64,135 +56,232 @@
                     </div>
                 @endif
 
+                {{-- Toggle Mode --}}
+                <div class="btn-group" style="margin-bottom:20px;" role="group">
+                    <button type="button" class="btn btn-default mode-btn active" id="btn-mode-reserve" onclick="setMode('reserve')">
+                        <i class="fa fa-bookmark"></i> Dari Booking PPIC
+                    </button>
+                    <button type="button" class="btn btn-default mode-btn" id="btn-mode-direct" onclick="setMode('direct')">
+                        <i class="fa fa-cubes"></i> Langsung dari Stok
+                    </button>
+                </div>
+
                 <form action="{{ route('warehouse.gudang-bb.pengeluaran.store') }}" method="POST" id="form-pengeluaran">
                     @csrf
+                    <input type="hidden" name="mode" id="input-mode" value="{{ old('mode', 'reserve') }}">
 
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Tanggal <span class="text-danger">*</span></label>
-                                <input type="date" name="transaction_date" class="form-control" 
-                                       value="{{ old('transaction_date', date('Y-m-d')) }}" required>
+                    {{-- ===== MODE: DARI RESERVE ===== --}}
+                    <div id="section-reserve">
+                        @if($reserves->isEmpty())
+                            <div class="alert alert-info">
+                                <i class="fa fa-info-circle"></i>
+                                Tidak ada booking PPIC yang menunggu pengeluaran.
                             </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Nomor Referensi <span class="text-danger">*</span></label>
-                                <input type="text" name="reference_no" class="form-control" 
-                                       value="{{ old('reference_no') }}" 
-                                       placeholder="Contoh: SPK-001, WO-001" required>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Pilih Stok Bahan Baku <span class="text-danger">*</span></label>
-                                <select name="stock_id" id="stock-select" class="form-control select2" style="width:100%" required>
-                                    <option value="">-- Pilih Batch / Item --</option>
-                                    @foreach($stocks as $stock)
+                        @else
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label>Pilih Booking PPIC <span class="text-danger">*</span></label>
+                                    <select name="reserve_id" id="reserve-select" class="form-control select2-reserve" style="width:100%">
+                                        <option value="">-- Pilih Booking --</option>
+                                        @foreach($reserves as $reserve)
                                         @php
-                                            $qtyAvailable = $stock->qty_available;
-                                            $uomSymbol = uom_lowest_label($stock->uom);
-                                            
-                                            // Format qty terkecil
-                                            $qtySmallest = rtrim(rtrim(number_format($qtyAvailable, 3, '.', ','), '0'), '.');
-                                            
-                                            // Konversi ke satuan yang lebih besar
-                                            $qtyLargest = '';
-                                            $uomLargest = '';
-                                            
-                                            if (strtolower($uomSymbol) === 'ml') {
-                                                $qtyLargest = rtrim(rtrim(number_format($qtyAvailable / 1000, 3, '.', ','), '0'), '.');
-                                                $uomLargest = 'L';
-                                            } elseif (strtolower($uomSymbol) === 'gr') {
-                                                $qtyLargest = rtrim(rtrim(number_format($qtyAvailable / 1000, 3, '.', ','), '0'), '.');
-                                                $uomLargest = 'Kg';
-                                            }
-                                            
-                                            // Format display: "49.800 gr / 49.8 Kg"
-                                            $displayText = $qtySmallest . ' ' . $uomSymbol;
-                                            if ($qtyLargest && $uomLargest) {
-                                                $displayText .= ' / ' . $qtyLargest . ' ' . $uomLargest;
-                                            }
+                                            $stock    = $reserve->stock;
+                                            $itemName = $stock && $stock->item ? $stock->item->ingredient_name : '-';
+                                            $batch    = $stock ? $stock->batch_number : '-';
+                                            $qty      = rtrim(rtrim(number_format($reserve->qty_number, 3, '.', ','), '0'), '.');
+                                            $uomSym   = $stock && $stock->uom ? uom_lowest_label($stock->uom) : '';
                                         @endphp
-                                        <option value="{{ $stock->id }}" 
-                                                data-batch="{{ $stock->batch_number }}"
-                                                data-item="{{ optional($stock->item)->ingredient_name }}"
-                                                data-supplier="{{ optional($stock->supplier)->supplier_name }}"
-                                                data-qty="{{ $stock->qty_available }}"
-                                                data-qty-smallest="{{ $qtySmallest }}"
-                                                data-qty-largest="{{ $qtyLargest }}"
-                                                data-uom-smallest="{{ $uomSymbol }}"
-                                                data-uom-largest="{{ $uomLargest }}"
-                                                data-display-text="{{ $displayText }}"
-                                                data-expiry="{{ $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '-' }}"
-                                                {{ old('stock_id') == $stock->id ? 'selected' : '' }}>
-                                            {{ $stock->batch_number }} - {{ optional($stock->item)->ingredient_name }} 
-                                            ({{ $displayText }})
+                                        <option value="{{ $reserve->id }}"
+                                            data-batch="{{ $batch }}"
+                                            data-item="{{ $itemName }}"
+                                            data-supplier="{{ $stock && $stock->supplier ? $stock->supplier->supplier_name : '-' }}"
+                                            data-qty="{{ $reserve->qty_number }}"
+                                            data-qty-display="{{ $qty }}"
+                                            data-uom="{{ $uomSym }}"
+                                            data-reference="{{ $reserve->reference_no }}"
+                                            data-requester="{{ $reserve->requester ? $reserve->requester->name : '-' }}"
+                                            {{ old('reserve_id') == $reserve->id ? 'selected' : '' }}>
+                                            {{ $batch }} — {{ $itemName }} ({{ $qty }} {{ $uomSym }}) · Ref: {{ $reserve->reference_no }}
                                         </option>
-                                    @endforeach
-                                </select>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Nomor Referensi <span class="text-danger">*</span></label>
+                                    <input type="text" name="reference_no" id="ref-reserve" class="form-control"
+                                           value="{{ old('reference_no') }}"
+                                           placeholder="Nomor SPK / WO" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Keterangan</label>
+                                    <input type="text" name="notes" class="form-control"
+                                           value="{{ old('notes') }}" placeholder="Opsional">
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Info booking yang dipilih --}}
+                        <div id="reserve-info" style="display:none;">
+                            <div class="info-box">
+                                <div class="row">
+                                    <div class="col-md-2">
+                                        <div class="info-label">Batch</div>
+                                        <div class="info-value" id="r-batch">-</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="info-label">Nama Barang</div>
+                                        <div class="info-value" id="r-item">-</div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="info-label">Supplier</div>
+                                        <div class="info-value" id="r-supplier">-</div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="info-label">Dibooking Oleh</div>
+                                        <div class="info-value" id="r-requester">-</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="info-label">Qty Booking</div>
+                                        <div class="info-value text-primary" style="font-size:18px;font-weight:bold;" id="r-qty">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" id="reserve-qty-row" style="display:none;">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Qty Keluar <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input type="number" name="qty" id="qty-reserve" class="form-control"
+                                               step="0.001" min="0.001" placeholder="0" required>
+                                        <span class="input-group-addon" id="r-uom-label">-</span>
+                                    </div>
+                                    <small class="text-muted" id="r-qty-hint"></small>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+                    </div>
+
+                    {{-- ===== MODE: LANGSUNG DARI STOK ===== --}}
+                    <div id="section-direct" style="display:none;">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Tanggal <span class="text-danger">*</span></label>
+                                    <input type="date" name="transaction_date" class="form-control"
+                                           value="{{ old('transaction_date', date('Y-m-d')) }}">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Nomor Referensi <span class="text-danger">*</span></label>
+                                    <input type="text" name="reference_no" id="ref-direct" class="form-control"
+                                           value="{{ old('reference_no') }}"
+                                           placeholder="Contoh: SPK-001, WO-001">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Pilih Stok / Batch <span class="text-danger">*</span></label>
+                                    <select name="stock_id" id="stock-select" class="form-control select2-stock" style="width:100%">
+                                        <option value="">-- Pilih Batch --</option>
+                                        @foreach($stocks as $stock)
+                                        @php
+                                            $uomSymbol  = uom_lowest_label($stock->uom);
+                                            $qtySmall   = rtrim(rtrim(number_format($stock->qty_available, 3, '.', ','), '0'), '.');
+                                            $qtyLarge   = '';
+                                            $uomLarge   = '';
+                                            if (strtolower($uomSymbol) === 'ml') {
+                                                $qtyLarge = rtrim(rtrim(number_format($stock->qty_available / 1000, 3, '.', ','), '0'), '.');
+                                                $uomLarge = 'L';
+                                            } elseif (strtolower($uomSymbol) === 'gr') {
+                                                $qtyLarge = rtrim(rtrim(number_format($stock->qty_available / 1000, 3, '.', ','), '0'), '.');
+                                                $uomLarge = 'Kg';
+                                            }
+                                            $displayText = $qtySmall . ' ' . $uomSymbol . ($qtyLarge ? ' / ' . $qtyLarge . ' ' . $uomLarge : '');
+                                        @endphp
+                                        <option value="{{ $stock->id }}"
+                                            data-batch="{{ $stock->batch_number }}"
+                                            data-item="{{ optional($stock->item)->ingredient_name }}"
+                                            data-supplier="{{ optional($stock->supplier)->supplier_name }}"
+                                            data-qty="{{ $stock->qty_available }}"
+                                            data-qty-small="{{ $qtySmall }}"
+                                            data-qty-large="{{ $qtyLarge }}"
+                                            data-uom-small="{{ $uomSymbol }}"
+                                            data-uom-large="{{ $uomLarge }}"
+                                            data-expiry="{{ $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '-' }}"
+                                            {{ old('stock_id') == $stock->id ? 'selected' : '' }}>
+                                            {{ $stock->batch_number }} — {{ optional($stock->item)->ingredient_name }} ({{ $displayText }})
+                                        </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Info stok yang dipilih --}}
+                        <div id="stock-info" style="display:none;">
+                            <div class="info-box">
+                                <div class="row">
+                                    <div class="col-md-2">
+                                        <div class="info-label">Batch</div>
+                                        <div class="info-value" id="info-batch">-</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="info-label">Nama Barang</div>
+                                        <div class="info-value" id="info-item">-</div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="info-label">Supplier</div>
+                                        <div class="info-value" id="info-supplier">-</div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="info-label">Exp. Date</div>
+                                        <div class="info-value" id="info-expiry">-</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="info-label">Qty Tersedia</div>
+                                        <div class="info-value text-success" style="font-size:18px;font-weight:bold;" id="info-qty">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" id="direct-qty-row" style="display:none;">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Qty Keluar <span class="text-danger">*</span></label>
+                                    <input type="number" name="qty_display" id="qty-input" class="form-control"
+                                           step="0.001" min="0.001" placeholder="0">
+                                    <input type="hidden" name="qty" id="qty-hidden">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Satuan <span class="text-danger">*</span></label>
+                                    <select id="uom-select" class="form-control">
+                                        <option value="">Pilih stok terlebih dahulu</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Keterangan</label>
+                                    <input type="text" name="notes" class="form-control"
+                                           value="{{ old('notes') }}" placeholder="Opsional">
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    {{-- Info Box untuk detail stok yang dipilih --}}
-                    <div id="stock-info" style="display: none;">
-                        <div class="info-box">
-                            <div class="row">
-                                <div class="col-md-2">
-                                    <div class="info-label">Batch Number</div>
-                                    <div class="info-value" id="info-batch">-</div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="info-label">Nama Barang</div>
-                                    <div class="info-value" id="info-item">-</div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="info-label">Supplier</div>
-                                    <div class="info-value" id="info-supplier">-</div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="info-label">Exp. Date</div>
-                                    <div class="info-value" id="info-expiry">-</div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="info-label">Qty Tersedia</div>
-                                    <div class="info-value text-success" id="info-qty" style="font-size: 18px; font-weight: bold;">-</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Qty Keluar <span class="text-danger">*</span></label>
-                                <input type="number" name="qty_display" id="qty-input" class="form-control" 
-                                       value="{{ old('qty_display') }}" 
-                                       step="0.001" min="0.001" 
-                                       placeholder="Masukkan jumlah" required>
-                                <input type="hidden" name="qty" id="qty-hidden">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Satuan <span class="text-danger">*</span></label>
-                                <select id="uom-select" class="form-control" required>
-                                    <option value="">Pilih stok terlebih dahulu</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Keterangan</label>
-                                <input type="text" name="notes" class="form-control" 
-                                       value="{{ old('notes') }}"
-                                       placeholder="Catatan (opsional)">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
+                    <div class="form-group" style="margin-top:10px;">
                         <button type="submit" class="btn btn-primary">
                             <i class="fa fa-save"></i> Simpan Pengeluaran
                         </button>
@@ -200,7 +289,6 @@
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
-
                 </form>
 
             </div>
@@ -213,166 +301,159 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Initialize Select2
-    $('#stock-select').select2({
-        placeholder: 'Pilih Batch / Item',
-        allowClear: true,
-        language: { 
-            noResults: function() { return "Tidak ada hasil"; },
-            searching: function() { return "Mencari..."; }
-        }
-    });
 
-    let maxQty = 0;
-    let uomSmallest = '';
-    let uomLargest = '';
-    let qtySmallest = 0;
-    let qtyLargest = 0;
+    // ── Init Select2 ──────────────────────────────────────────────────────────
+    $('.select2-reserve').select2({ placeholder: 'Pilih Booking', allowClear: true, language: { noResults: function() { return 'Tidak ada hasil'; } } });
+    $('.select2-stock').select2({ placeholder: 'Pilih Batch', allowClear: true, language: { noResults: function() { return 'Tidak ada hasil'; } } });
 
-    // Handle stock selection
-    $('#stock-select').on('change', function() {
-        const selectedOption = $(this).find('option:selected');
-        
-        if (selectedOption.val()) {
-            // Show info box
-            $('#stock-info').slideDown();
-            
-            // Fill info
-            $('#info-batch').text(selectedOption.data('batch'));
-            $('#info-item').text(selectedOption.data('item'));
-            $('#info-supplier').text(selectedOption.data('supplier'));
-            $('#info-expiry').text(selectedOption.data('expiry'));
-            
-            // Display qty in both units: "49.800 gr / 49.8 Kg"
-            const displayText = selectedOption.data('display-text');
-            $('#info-qty').text(displayText);
-            
-            // Get UOM info
-            uomSmallest = selectedOption.data('uom-smallest');
-            uomLargest = selectedOption.data('uom-largest');
-            qtySmallest = parseFloat(selectedOption.data('qty-smallest').replace(/,/g, ''));
-            qtyLargest = parseFloat(selectedOption.data('qty-largest').replace(/,/g, ''));
-            
-            // Set max qty (use original qty in smallest unit)
-            maxQty = parseFloat(selectedOption.data('qty'));
-            
-            // Populate UOM dropdown
-            const uomSelect = $('#uom-select');
-            uomSelect.empty();
-            
-            if (uomLargest) {
-                // Ada satuan besar dan kecil
-                uomSelect.append('<option value="large">' + uomLargest + '</option>');
-                uomSelect.append('<option value="small">' + uomSmallest + '</option>');
-                uomSelect.val('large'); // Default ke satuan besar
-            } else {
-                // Hanya satuan kecil
-                uomSelect.append('<option value="small">' + uomSmallest + '</option>');
-                uomSelect.val('small');
-            }
-            
-            // Trigger change untuk update max qty
-            uomSelect.trigger('change');
-            
+    // ── Toggle Mode ───────────────────────────────────────────────────────────
+    window.setMode = function(mode) {
+        $('#input-mode').val(mode);
+        if (mode === 'reserve') {
+            $('#section-reserve').show();
+            $('#section-direct').hide();
+            $('#btn-mode-reserve').addClass('active btn-primary').removeClass('btn-default');
+            $('#btn-mode-direct').removeClass('active btn-primary').addClass('btn-default');
+            // Hapus required dari field direct
+            $('#stock-select').removeAttr('required');
+            $('#qty-input').removeAttr('required');
         } else {
-            // Hide info box
-            $('#stock-info').slideUp();
-            $('#uom-select').empty().append('<option value="">Pilih stok terlebih dahulu</option>');
-            maxQty = 0;
-            uomSmallest = '';
-            uomLargest = '';
-            $('#qty-input').removeAttr('max').val('');
+            $('#section-reserve').hide();
+            $('#section-direct').show();
+            $('#btn-mode-reserve').removeClass('active btn-primary').addClass('btn-default');
+            $('#btn-mode-direct').addClass('active btn-primary').removeClass('btn-default');
+            // Hapus required dari field reserve
+            $('#reserve-select').removeAttr('required');
+            $('#qty-reserve').removeAttr('required');
         }
+    };
+
+    // Set mode awal
+    setMode('{{ old("mode", "reserve") }}');
+
+    // ── Mode Reserve: pilih booking ───────────────────────────────────────────
+    $('#reserve-select').on('change', function() {
+        var opt = $(this).find('option:selected');
+        if (!opt.val()) {
+            $('#reserve-info').hide();
+            $('#reserve-qty-row').hide();
+            return;
+        }
+        $('#r-batch').text(opt.data('batch'));
+        $('#r-item').text(opt.data('item'));
+        $('#r-supplier').text(opt.data('supplier'));
+        $('#r-requester').text(opt.data('requester'));
+        var qty     = parseFloat(opt.data('qty')) || 0;
+        var uom     = opt.data('uom');
+        var qtyDisp = opt.data('qty-display');
+        $('#r-qty').text(qtyDisp + ' ' + uom);
+        $('#r-uom-label').text(uom);
+        $('#qty-reserve').attr('max', qty).val(qtyDisp);
+        $('#r-qty-hint').text('Maks: ' + qtyDisp + ' ' + uom);
+        // Auto-fill referensi dari booking
+        if (!$('#ref-reserve').val()) {
+            $('#ref-reserve').val(opt.data('reference'));
+        }
+        $('#reserve-info').slideDown();
+        $('#reserve-qty-row').slideDown();
     });
 
-    // Handle UOM selection change
-    $('#uom-select').on('change', function() {
-        const selectedUom = $(this).val();
-        
-        if (selectedUom === 'large') {
-            // Set max untuk satuan besar
-            $('#qty-input').attr('max', qtyLargest.toFixed(3));
-            $('#qty-input').data('max-display', qtyLargest);
-            $('#qty-input').data('conversion', 1000); // 1 Kg = 1000 gr, 1 L = 1000 ml
-        } else if (selectedUom === 'small') {
-            // Set max untuk satuan kecil
-            $('#qty-input').attr('max', qtySmallest.toFixed(3));
-            $('#qty-input').data('max-display', qtySmallest);
-            $('#qty-input').data('conversion', 1); // Tidak ada konversi
+    // ── Mode Direct: pilih stok ───────────────────────────────────────────────
+    var maxQty = 0, uomSmallest = '', uomLargest = '', qtySmallest = 0, qtyLargest = 0;
+
+    $('#stock-select').on('change', function() {
+        var opt = $(this).find('option:selected');
+        if (!opt.val()) {
+            $('#stock-info').slideUp();
+            $('#direct-qty-row').slideUp();
+            $('#uom-select').empty().append('<option value="">Pilih stok terlebih dahulu</option>');
+            return;
         }
-        
-        // Clear input qty saat ganti satuan
+        $('#info-batch').text(opt.data('batch'));
+        $('#info-item').text(opt.data('item'));
+        $('#info-supplier').text(opt.data('supplier'));
+        $('#info-expiry').text(opt.data('expiry'));
+
+        uomSmallest = opt.data('uom-small');
+        uomLargest  = opt.data('uom-large');
+        qtySmallest = parseFloat(String(opt.data('qty-small')).replace(/,/g, '')) || 0;
+        qtyLargest  = parseFloat(String(opt.data('qty-large')).replace(/,/g, '')) || 0;
+        maxQty      = parseFloat(opt.data('qty')) || 0;
+
+        var displayText = qtySmallest + ' ' + uomSmallest + (uomLargest ? ' / ' + qtyLargest + ' ' + uomLargest : '');
+        $('#info-qty').text(displayText);
+
+        var uomSel = $('#uom-select').empty();
+        if (uomLargest) {
+            uomSel.append('<option value="large">' + uomLargest + '</option>');
+            uomSel.append('<option value="small">' + uomSmallest + '</option>');
+            uomSel.val('large');
+        } else {
+            uomSel.append('<option value="small">' + uomSmallest + '</option>');
+            uomSel.val('small');
+        }
+        uomSel.trigger('change');
+
+        $('#stock-info').slideDown();
+        $('#direct-qty-row').slideDown();
+    });
+
+    $('#uom-select').on('change', function() {
+        var sel = $(this).val();
+        if (sel === 'large') {
+            $('#qty-input').attr('max', qtyLargest).data('max-display', qtyLargest).data('conversion', 1000);
+        } else {
+            $('#qty-input').attr('max', qtySmallest).data('max-display', qtySmallest).data('conversion', 1);
+        }
         $('#qty-input').val('');
         $('#qty-hidden').val('');
     });
 
-    // Validate qty on input and convert to smallest unit
     $('#qty-input').on('input', function() {
-        const qtyDisplay = parseFloat($(this).val());
-        const conversionFactor = parseFloat($(this).data('conversion')) || 1;
-        
-        if (!isNaN(qtyDisplay)) {
-            // Convert to smallest unit
-            const qtySmallestUnit = qtyDisplay * conversionFactor;
-            $('#qty-hidden').val(qtySmallestUnit);
-            
-            // Validate
-            const maxDisplayQty = $('#qty-input').data('max-display');
-            if (maxDisplayQty && qtyDisplay > maxDisplayQty) {
-                $(this).addClass('border-danger');
-                alert('Qty tidak boleh melebihi qty tersedia (' + maxDisplayQty.toFixed(3) + ')');
-                $(this).val(maxDisplayQty.toFixed(3));
-                $('#qty-hidden').val(maxQty);
-            } else {
-                $(this).removeClass('border-danger');
+        var val  = parseFloat($(this).val()) || 0;
+        var conv = parseFloat($(this).data('conversion')) || 1;
+        $('#qty-hidden').val(val * conv);
+        var maxDisp = $(this).data('max-display');
+        if (maxDisp && val > maxDisp) {
+            $(this).val(maxDisp);
+            $('#qty-hidden').val(maxQty);
+        }
+    });
+
+    // ── Submit validation ─────────────────────────────────────────────────────
+    $('#form-pengeluaran').on('submit', function(e) {
+        var mode = $('#input-mode').val();
+        if (mode === 'reserve') {
+            if (!$('#reserve-select').val()) {
+                e.preventDefault();
+                alert('Pilih booking PPIC terlebih dahulu.');
+                return false;
+            }
+            if (!$('#qty-reserve').val() || parseFloat($('#qty-reserve').val()) <= 0) {
+                e.preventDefault();
+                alert('Qty harus lebih dari 0.');
+                return false;
+            }
+        } else {
+            if (!$('#stock-select').val()) {
+                e.preventDefault();
+                alert('Pilih stok terlebih dahulu.');
+                return false;
+            }
+            if (!$('#qty-hidden').val() || parseFloat($('#qty-hidden').val()) <= 0) {
+                e.preventDefault();
+                alert('Qty harus lebih dari 0.');
+                return false;
             }
         }
     });
 
-    // Form validation before submit
-    $('#form-pengeluaran').on('submit', function(e) {
-        const stockId = $('#stock-select').val();
-        const uomSelected = $('#uom-select').val();
-        const qtyDisplay = parseFloat($('#qty-input').val());
-        const qtySmallest = parseFloat($('#qty-hidden').val());
-        
-        if (!stockId) {
-            e.preventDefault();
-            alert('Silakan pilih stok terlebih dahulu');
-            return false;
-        }
-        
-        if (!uomSelected) {
-            e.preventDefault();
-            alert('Silakan pilih satuan');
-            return false;
-        }
-        
-        if (!qtyDisplay || qtyDisplay <= 0) {
-            e.preventDefault();
-            alert('Qty harus lebih dari 0');
-            return false;
-        }
-        
-        if (!qtySmallest || qtySmallest <= 0) {
-            e.preventDefault();
-            alert('Qty tidak valid');
-            return false;
-        }
-        
-        const maxDisplayQty = $('#qty-input').data('max-display');
-        if (maxDisplayQty && qtyDisplay > maxDisplayQty) {
-            e.preventDefault();
-            alert('Qty tidak boleh melebihi qty tersedia (' + maxDisplayQty.toFixed(3) + ')');
-            return false;
-        }
-        
-        return true;
-    });
-
-    // Trigger change if old value exists
+    // Trigger jika ada old value
+    @if(old('reserve_id'))
+        $('#reserve-select').val('{{ old("reserve_id") }}').trigger('change');
+    @endif
     @if(old('stock_id'))
-        $('#stock-select').trigger('change');
+        $('#stock-select').val('{{ old("stock_id") }}').trigger('change');
     @endif
 });
 </script>

@@ -97,11 +97,7 @@
                     </div>
                 @endif
 
-                <div style="margin-bottom: 15px;">
-                    <a href="{{ route('warehouse.gudang-bb.pengeluaran.create') }}" class="btn btn-success">
-                        <i class="fa fa-plus"></i> Buat Pengeluaran
-                    </a>
-                </div>
+
 
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>

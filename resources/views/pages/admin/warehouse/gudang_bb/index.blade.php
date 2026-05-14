@@ -57,6 +57,17 @@
                     </div>
                     <div class="col-md-2">
                         <div class="form-group">
+                            <label>Kondisi Stok</label>
+                            <select id="filter-stock-condition" class="form-control">
+                                <option value="">Semua Kondisi</option>
+                                <option value="ready">Stok Ready (tersedia)</option>
+                                <option value="reserved">Ada Booking PPIC</option>
+                                <option value="habis">Stok Habis</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
                             <label>Dari Tanggal</label>
                             <input type="date" id="filter-date-from" class="form-control">
                         </div>
@@ -139,48 +150,122 @@
     </div>
 </div>
 
-{{-- Modal Pengeluaran Manual --}}
+{{-- Modal Pengeluaran --}}
 <div class="modal fade" id="modalKeluar" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
-            <form action="{{ route('warehouse.gudang-bb.keluar') }}" method="POST">
-                @csrf
-                <input type="hidden" name="stock_id" id="modal_stock_id">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Bahan Baku</h4>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label>Batch</label>
-                        <input type="text" id="modal_batch" class="form-control" readonly>
+            {{-- Tidak pakai <form> agar Parsley tidak ikut campur — submit via AJAX --}}
+            <input type="hidden" id="modal_mode" value="direct">
+            <input type="hidden" id="modal_stock_id">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Bahan Baku</h4>
+            </div>
+
+            <div class="modal-body">
+                {{-- Info stok --}}
+                <div class="row" style="margin-bottom:12px;">
+                    <div class="col-md-4">
+                        <small class="text-muted">Batch</small>
+                        <div><strong id="modal_batch">-</strong></div>
                     </div>
-                    <div class="form-group">
-                        <label>Item</label>
-                        <input type="text" id="modal_item" class="form-control" readonly>
+                    <div class="col-md-5">
+                        <small class="text-muted">Item</small>
+                        <div><strong id="modal_item">-</strong></div>
                     </div>
-                    <div class="form-group">
-                        <label>Qty Tersedia</label>
-                        <input type="text" id="modal_qty_available" class="form-control" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Qty Keluar <span class="text-danger">*</span></label>
-                        <input type="number" name="qty" class="form-control"
-                               step="0.001" min="0.001" required placeholder="Masukkan jumlah">
-                    </div>
-                    <div class="form-group">
-                        <label>Nomor Referensi <span class="text-danger">*</span></label>
-                        <input type="text" name="reference_no" class="form-control"
-                               required placeholder="Contoh: REQ-001 / SPK-001">
+                    <div class="col-md-3">
+                        <small class="text-muted">Qty Tersedia</small>
+                        <div><strong class="text-success" id="modal_qty_available">-</strong></div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fa fa-sign-out"></i> Proses Keluar
+
+                <hr style="margin:10px 0 14px;">
+
+                {{-- Toggle mode --}}
+                <div class="btn-group" style="margin-bottom:14px;" role="group">
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-modal-direct" onclick="setModalMode('direct')">
+                        <i class="fa fa-cubes"></i> Langsung
+                    </button>
+                    <button type="button" class="btn btn-sm btn-default" id="btn-modal-reserve" onclick="setModalMode('reserve')">
+                        <i class="fa fa-bookmark"></i> Dari Booking PPIC
+                        <span class="badge" id="badge-reserve-count" style="display:none;background:#f39c12;">0</span>
                     </button>
                 </div>
-            </form>
+
+                {{-- Section: Langsung --}}
+                <div id="section-modal-direct">
+                    <div class="row">
+                        <div class="col-md-5">
+                            <div class="form-group">
+                                <label>Qty Keluar <span class="text-danger">*</span></label>
+                                <input type="number" id="modal_qty_direct"
+                                       class="form-control" step="0.001" min="0.001" placeholder="0">
+                                <small class="text-muted" id="modal_qty_hint_direct"></small>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="form-group">
+                                <label>Nomor Referensi <span class="text-danger">*</span></label>
+                                <input type="text" id="modal_ref_direct"
+                                       class="form-control" placeholder="SPK-001 / WO-001">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Section: Dari Reserve --}}
+                <div id="section-modal-reserve" style="display:none;">
+                    <div id="reserve-loading" class="text-center text-muted" style="padding:10px;display:none;">
+                        <i class="fa fa-spinner fa-spin"></i> Memuat booking...
+                    </div>
+                    <div id="reserve-empty" class="alert alert-info" style="display:none;">
+                        <i class="fa fa-info-circle"></i> Tidak ada booking PPIC pending untuk batch ini.
+                    </div>
+                    <div id="reserve-list" style="display:none;">
+                        <div class="form-group">
+                            <label>Nomor Referensi <span class="text-danger">*</span></label>
+                            <input type="text" id="modal_ref_reserve" class="form-control"
+                                   placeholder="SPK-001 / WO-001">
+                        </div>
+                        <table class="table table-bordered table-condensed" style="margin-bottom:8px;">
+                            <thead>
+                                <tr style="background:#f5f5f5;">
+                                    <th style="width:32px;">
+                                        <input type="checkbox" id="check-all-reserves" title="Pilih semua">
+                                    </th>
+                                    <th>Referensi Booking</th>
+                                    <th>Dibooking Oleh</th>
+                                    <th>Qty Booking</th>
+                                    <th style="width:130px;">Qty Keluar <span class="text-danger">*</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="reserve-tbody"></tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" class="text-right"><strong>Total Keluar:</strong></td>
+                                    <td id="total-booking-qty" class="text-muted">-</td>
+                                    <td><strong class="text-primary" id="total-keluar-qty">0</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <small class="text-muted">
+                            <i class="fa fa-info-circle"></i>
+                            Qty keluar bisa diubah bebas. Jika lebih kecil dari qty booking, sisa dikembalikan ke stok.
+                        </small>
+                    </div>
+                </div>
+
+                {{-- Alert hasil --}}
+                <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger" id="btn-submit-keluar">
+                    <i class="fa fa-sign-out"></i> Proses Keluar
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -200,6 +285,7 @@ $(document).ready(function () {
     let filterSupplier = '';
     let filterSource = '';
     let filterStatusQc = '';
+    let filterStockCondition = '';
     let filterDateFrom = '';
     let filterDateTo = '';
 
@@ -209,11 +295,12 @@ $(document).ready(function () {
         ajax: {
             url: "{{ route('warehouse.gudang-bb.index') }}",
             data: function (d) {
-                d.supplier_id = filterSupplier;
-                d.source = filterSource;
-                d.status_qc = filterStatusQc;
-                d.date_from = filterDateFrom;
-                d.date_to = filterDateTo;
+                d.supplier_id      = filterSupplier;
+                d.source           = filterSource;
+                d.status_qc        = filterStatusQc;
+                d.stock_condition  = filterStockCondition;
+                d.date_from        = filterDateFrom;
+                d.date_to          = filterDateTo;
             }
         },
         columns: [
@@ -249,40 +336,238 @@ $(document).ready(function () {
     });
 
     $('#btn-filter').on('click', function () {
-        filterSupplier = $('#filter-supplier').val();
-        filterSource = $('#filter-source').val();
-        filterStatusQc = $('#filter-status-qc').val();
-        filterDateFrom = $('#filter-date-from').val();
-        filterDateTo = $('#filter-date-to').val();
+        filterSupplier       = $('#filter-supplier').val();
+        filterSource         = $('#filter-source').val();
+        filterStatusQc       = $('#filter-status-qc').val();
+        filterStockCondition = $('#filter-stock-condition').val();
+        filterDateFrom       = $('#filter-date-from').val();
+        filterDateTo         = $('#filter-date-to').val();
         table.ajax.reload();
     });
 
     $('#btn-reset').on('click', function () {
-        // Reset form inputs
         $('#filter-supplier').val('').trigger('change');
         $('#filter-source').val('');
         $('#filter-status-qc').val('');
+        $('#filter-stock-condition').val('');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
-        
-        // Reset filter variables
-        filterSupplier = '';
-        filterSource = '';
-        filterStatusQc = '';
-        filterDateFrom = '';
-        filterDateTo = '';
-        
-        // Reload table
+        filterSupplier       = '';
+        filterSource         = '';
+        filterStatusQc       = '';
+        filterStockCondition = '';
+        filterDateFrom       = '';
+        filterDateTo         = '';
         table.ajax.reload();
     });
 
     // Handle modal pengeluaran
     $(document).on('click', '.btn-keluar', function () {
-        var btn = $(this);
-        $('#modal_stock_id').val(btn.data('stock-id'));
-        $('#modal_batch').val(btn.data('batch'));
-        $('#modal_item').val(btn.data('item'));
-        $('#modal_qty_available').val(btn.data('qty') + ' ' + btn.data('uom'));
+        var btn          = $(this);
+        var stockId      = btn.data('stock-id');
+        var uom          = btn.data('uom');
+        var qtyAvail     = parseFloat(btn.data('qty')) || 0;
+        var qtyReserved  = parseFloat(btn.data('qty-reserved')) || 0;
+
+        // Reset modal
+        $('#modal_stock_id').val(stockId);
+        $('#modal_batch').text(btn.data('batch'));
+        $('#modal_item').text(btn.data('item'));
+        $('#modal_qty_available').text(btn.data('qty') + ' ' + uom);
+        $('#modal_qty_hint_direct').text('Maks: ' + btn.data('qty') + ' ' + uom);
+        $('#modal_qty_direct').val('').attr('max', qtyAvail);
+        $('#modal_ref_direct').val('');
+        $('#modal_ref_reserve').val('');
+        $('#reserve-tbody').empty();
+        $('#total-keluar-qty').text('0');
+        $('#total-booking-qty').text('-');
+        $('#reserve-list').hide();
+        $('#reserve-empty').hide();
+        $('#reserve-loading').hide();
+        $('#keluar-alert').hide();
+        $('#badge-reserve-count').hide();
+        $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
+        $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+
+        // Jika qty_available = 0 tapi ada reserved → paksa mode reserve, disable tombol langsung
+        if (qtyAvail <= 0 && qtyReserved > 0) {
+            $('#btn-modal-direct').prop('disabled', true).addClass('disabled');
+            setModalMode('reserve');
+        } else {
+            $('#btn-modal-direct').prop('disabled', false).removeClass('disabled');
+            setModalMode('direct');
+        }
+
+        // Load reserves background
+        $('#reserve-loading').show();
+        $.getJSON('{{ route("warehouse.gudang-bb.api.reserves-by-stock") }}', { stock_id: stockId }, function(data) {
+            $('#reserve-loading').hide();
+            if (data.length > 0) {
+                $('#badge-reserve-count').text(data.length).show();
+                var totalBookingQty = 0;
+                var tbody = $('#reserve-tbody').empty();
+                $.each(data, function(i, r) {
+                    totalBookingQty += r.qty;
+                    tbody.append(
+                        '<tr data-reserve-id="' + r.id + '">' +
+                        '<td><input type="checkbox" class="check-reserve" value="' + r.id + '"></td>' +
+                        '<td>' + r.reference_no + '<br><small class="text-muted">' + r.created_at + '</small></td>' +
+                        '<td>' + r.requester + '</td>' +
+                        '<td class="text-right">' + r.qty + '</td>' +
+                        '<td><input type="number" class="form-control input-sm qty-reserve-row" ' +
+                            'data-reserve-id="' + r.id + '" data-max="' + r.qty + '" ' +
+                            'step="0.001" min="0.001" max="' + r.qty + '" ' +
+                            'value="' + r.qty + '" disabled style="width:110px;"></td>' +
+                        '</tr>'
+                    );
+                });
+                $('#total-booking-qty').text(totalBookingQty.toFixed(3).replace(/\.?0+$/, ''));
+                updateTotalKeluar();
+                $('#reserve-list').show();
+                $('#reserve-empty').hide();
+            } else {
+                $('#reserve-empty').show();
+                $('#reserve-list').hide();
+            }
+        }).fail(function() {
+            $('#reserve-loading').hide();
+        });
+    });
+
+    // Check-all
+    $(document).on('change', '#check-all-reserves', function() {
+        var checked = $(this).is(':checked');
+        $('.check-reserve').prop('checked', checked);
+        $('.qty-reserve-row').prop('disabled', !checked);
+        updateTotalKeluar();
+    });
+
+    // Per-row checkbox
+    $(document).on('change', '.check-reserve', function() {
+        var $row = $(this).closest('tr');
+        $row.find('.qty-reserve-row').prop('disabled', !$(this).is(':checked'));
+        var total   = $('.check-reserve').length;
+        var checked = $('.check-reserve:checked').length;
+        $('#check-all-reserves').prop('indeterminate', checked > 0 && checked < total);
+        $('#check-all-reserves').prop('checked', checked === total);
+        updateTotalKeluar();
+    });
+
+    // Qty input per row
+    $(document).on('input', '.qty-reserve-row', function() {
+        var max = parseFloat($(this).data('max')) || 0;
+        var val = parseFloat($(this).val()) || 0;
+        if (val > max) $(this).val(max);
+        updateTotalKeluar();
+    });
+
+    function updateTotalKeluar() {
+        var total = 0;
+        $('.check-reserve:checked').each(function() {
+            total += parseFloat($(this).closest('tr').find('.qty-reserve-row').val()) || 0;
+        });
+        $('#total-keluar-qty').text(parseFloat(total.toFixed(3)).toString());
+    }
+
+    // Toggle mode
+    window.setModalMode = function(mode) {
+        $('#modal_mode').val(mode);
+        if (mode === 'direct') {
+            $('#section-modal-direct').show();
+            $('#section-modal-reserve').hide();
+            $('#btn-modal-direct').addClass('btn-primary').removeClass('btn-default');
+            $('#btn-modal-reserve').removeClass('btn-primary').addClass('btn-default');
+        } else {
+            $('#section-modal-direct').hide();
+            $('#section-modal-reserve').show();
+            $('#btn-modal-direct').removeClass('btn-primary').addClass('btn-default');
+            $('#btn-modal-reserve').addClass('btn-primary').removeClass('btn-default');
+        }
+        $('#keluar-alert').hide();
+    };
+
+    // Submit via AJAX
+    $('#btn-submit-keluar').on('click', function() {
+        var mode    = $('#modal_mode').val();
+        var stockId = $('#modal_stock_id').val();
+        var payload = { _token: '{{ csrf_token() }}', mode: mode };
+
+        if (mode === 'direct') {
+            var qty = parseFloat($('#modal_qty_direct').val()) || 0;
+            var ref = $('#modal_ref_direct').val().trim();
+            if (qty <= 0) { showModalAlert('danger', 'Qty harus lebih dari 0.'); return; }
+            if (!ref)     { showModalAlert('danger', 'Nomor referensi wajib diisi.'); return; }
+            payload.stock_id     = stockId;
+            payload.qty          = qty;
+            payload.reference_no = ref;
+        } else {
+            var ref = $('#modal_ref_reserve').val().trim();
+            if (!ref) { showModalAlert('danger', 'Nomor referensi wajib diisi.'); return; }
+
+            var selected = [];
+            $('.check-reserve:checked').each(function() {
+                var $row = $(this).closest('tr');
+                var qty  = parseFloat($row.find('.qty-reserve-row').val()) || 0;
+                if (qty > 0) selected.push({ reserve_id: $(this).val(), qty: qty });
+            });
+            if (selected.length === 0) { showModalAlert('danger', 'Pilih minimal 1 booking.'); return; }
+
+            payload.reference_no = ref;
+            $.each(selected, function(i, item) {
+                payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
+                payload['reserves[' + i + '][qty]']        = item.qty;
+            });
+        }
+
+        var $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+        $.ajax({
+            url: '{{ route("warehouse.gudang-bb.keluar") }}',
+            type: 'POST',
+            data: payload,
+            dataType: 'json',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function(res) {
+                if (res.success) {
+                    $('#modalKeluar').modal('hide');
+                    // Tampilkan alert sukses di halaman dan reload tabel
+                    $('.panel-body .alert-success').remove();
+                    var alertHtml = '<div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>' + res.message + '</div>';
+                    $('.panel-body').prepend(alertHtml);
+                    table.ajax.reload(null, false);
+                } else {
+                    $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+                    showModalAlert('danger', res.message || 'Terjadi kesalahan.');
+                }
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+                var msg = 'Terjadi kesalahan.';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    else if (xhr.responseJSON.errors) {
+                        msg = $.map(xhr.responseJSON.errors, function(v) { return v[0]; }).join('<br>');
+                    }
+                }
+                showModalAlert('danger', msg);
+            }
+        });
+    });
+
+    function showModalAlert(type, msg) {
+        $('#keluar-alert').removeClass('alert-success alert-danger alert-warning')
+            .addClass('alert alert-' + type).html(msg).show();
+    }
+
+    // Reset modal saat ditutup
+    $('#modalKeluar').on('hidden.bs.modal', function() {
+        $('#modal_qty_direct, #modal_ref_direct, #modal_ref_reserve').val('');
+        $('#reserve-tbody').empty();
+        $('#badge-reserve-count').hide();
+        $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
+        $('#keluar-alert').hide();
+        $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
     });
 });
 </script>

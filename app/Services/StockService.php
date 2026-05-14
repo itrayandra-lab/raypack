@@ -201,16 +201,20 @@ class StockService
                 $qtyTotal = $stock->qty_total;
                 $stock->qty_available = 0;
 
-                StockMovement::create([
-                    'stock_id'         => $stock->id,
-                    'transaction_date' => now()->toDateString(),
-                    'batch_number'     => $stock->batch_number,
-                    'movement_type'    => 'Reject',
-                    'qty_change'       => -$qtyTotal,
-                    'reference_no'     => null,
-                    'notes'            => null,
-                    'created_by'       => $userId,
-                ]);
+StockMovement::create([
+                 'stock_id'         => $locked->id,
+                 'transaction_date' => now()->toDateString(),
+                 'batch_number'     => $locked->batch_number,
+                 'movement_type'    => 'Keluar',
+                 'qty_change'       => -$qty,
+                 'original_qty'     => $qty,
+                 'converted_qty'    => $qty,
+                 'original_uom_id'  => $locked->uom_id,
+                 'converted_uom_id' => $locked->uom_id,
+                 'reference_no'     => $referenceNo,
+                 'notes'            => $sisa > 0 ? "Partial release. Sisa {$sisa} dikembalikan ke stok." : null,
+                 'created_by'       => $userId,
+             ]);
             } elseif ($status === 'Karantina') {
                 $stock->qty_available = 0;
             }
@@ -312,7 +316,32 @@ class StockService
     }
 
     /**
+     * Hitung original_qty dari qty converted berdasarkan rasio konversi di stok.
+     * Misal: stok masuk 10 kg (original) = 10000 gr (converted)
+     * Jika keluar 500 gr → original = 500 * (10/10000) = 0.5 kg
+     */
+    private function calcOriginalQty(Stock $stock, float $qtyConverted): float
+    {
+        if (
+            $stock->converted_qty > 0 &&
+            $stock->original_qty  > 0 &&
+            $stock->original_uom_id !== $stock->converted_uom_id
+        ) {
+            $ratio = $stock->original_qty / $stock->converted_qty;
+            return round($qtyConverted * $ratio, 3);
+        }
+        return $qtyConverted;
+    }
+
+    /**
      * Release stock from an existing booking (PPIC → Gudang).
+     *
+     * Alur qty:
+     *   - Saat bookStock:   qty_available -= qty, qty_reserved += qty  (stok "dipesan")
+     *   - Saat releaseStock: qty_reserved -= qty, qty_total -= qty     (stok fisik keluar)
+     *   - qty_available TIDAK diubah lagi di sini karena sudah dikurangi saat booking.
+     *
+     * Jika qty keluar < qty booking (partial), sisa booking dikembalikan ke qty_available.
      *
      * @throws Exception
      */
@@ -334,10 +363,26 @@ class StockService
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
 
-            $locked->qty_available -= $qty;
-            $locked->qty_reserved  -= $qty;
-            $locked->last_updated   = now();
+            $sisa = $reserve->qty_number - $qty;
+
+            // Stok fisik keluar: kurangi qty_total dan qty_reserved
+            $locked->qty_total    -= $qty;
+            $locked->qty_reserved -= $reserve->qty_number; // hapus seluruh reserve dari reserved
+
+            // Jika partial (keluar < booking), kembalikan sisa ke qty_available
+            if ($sisa > 0) {
+                $locked->qty_available += $sisa;
+            }
+
+            $locked->last_updated = now();
             $locked->save();
+
+            // Hitung konversi untuk movement record
+            $originalQty    = $this->calcOriginalQty($locked, $qty);
+            $originalUomId  = $locked->original_uom_id  ?? $locked->uom_id;
+            $convertedUomId = $locked->converted_uom_id ?? $locked->uom_id;
+
+            $notes = $sisa > 0 ? "Partial release. Sisa {$sisa} dikembalikan ke stok." : null;
 
             StockMovement::create([
                 'stock_id'         => $locked->id,
@@ -345,8 +390,12 @@ class StockService
                 'batch_number'     => $locked->batch_number,
                 'movement_type'    => 'Keluar',
                 'qty_change'       => -$qty,
+                'original_uom_id'  => $originalUomId,
+                'converted_uom_id' => $convertedUomId,
+                'original_qty'     => $originalQty,
+                'converted_qty'    => $qty,
                 'reference_no'     => $referenceNo,
-                'notes'            => null,
+                'notes'            => $notes,
                 'created_by'       => $userId,
             ]);
 
@@ -383,15 +432,25 @@ class StockService
             }
 
             $locked->qty_available -= $qty;
+            $locked->qty_total     -= $qty;
             $locked->last_updated   = now();
             $locked->save();
+
+            // Hitung konversi untuk movement record
+            $originalQty    = $this->calcOriginalQty($locked, $qty);
+            $originalUomId  = $locked->original_uom_id  ?? $locked->uom_id;
+            $convertedUomId = $locked->converted_uom_id ?? $locked->uom_id;
 
             StockMovement::create([
                 'stock_id'         => $locked->id,
                 'transaction_date' => now()->toDateString(),
                 'batch_number'     => $locked->batch_number,
-                'movement_type'    => 'OUT',
+                'movement_type'    => 'Keluar',
                 'qty_change'       => -$qty,
+                'original_uom_id'  => $originalUomId,
+                'converted_uom_id' => $convertedUomId,
+                'original_qty'     => $originalQty,
+                'converted_qty'    => $qty,
                 'reference_no'     => $referenceNo,
                 'notes'            => $notes,
                 'created_by'       => $userId,

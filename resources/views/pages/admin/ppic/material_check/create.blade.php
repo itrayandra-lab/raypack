@@ -21,8 +21,7 @@
         @endif
 
         {{-- PO Info Panel --}}
-        <div class="panel panel-default">
-            <div class="panel-heading">
+        <div class="panel panel-default">            <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-info-circle"></i> Informasi Purchase Order</h3>
             </div>
             <div class="panel-body">
@@ -77,6 +76,61 @@
                 </table>
             </div>
         </div>
+
+        {{-- Accordion: Sesi Cek yang Sudah Ada --}}
+        @if($existingChecks->isNotEmpty())
+        @php
+            $fmtQty = function($val) {
+                $val = (float) $val;
+                return $val == floor($val)
+                    ? number_format($val, 0, ',', '.')
+                    : rtrim(number_format($val, 3, ',', '.'), '0');
+            };
+        @endphp
+        <div class="panel panel-warning" style="margin-bottom:16px;">
+            <div class="panel-heading" style="cursor:pointer;padding:8px 15px;"
+                 data-toggle="collapse" data-target="#accordion-existing-checks">
+                <h4 class="panel-title" style="font-size:13px;">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    PO ini sudah memiliki <strong>{{ $existingChecks->count() }} sesi pengecekan</strong>
+                    <i class="fa fa-chevron-down pull-right" style="margin-top:2px;font-size:11px;"></i>
+                </h4>
+            </div>
+            <div id="accordion-existing-checks" class="collapse">
+                <div class="panel-body" style="padding:0;">
+                    @foreach($existingChecks as $i => $ec)
+                    @php
+                        $jumlahCukup  = $ec->details->where('status_ketersediaan', 'CUKUP')->count();
+                        $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
+                        $total        = $ec->details->count();
+                    @endphp
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;' : '' }}font-size:13px;">
+                        <div>
+                            <span class="text-muted" style="margin-right:8px;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
+                            <strong>{{ $fmtQty($ec->qty_produksi) }} unit</strong>
+                            <span class="text-muted" style="margin:0 4px;">·</span>
+                            {{ $ec->creator ? $ec->creator->name : '-' }}
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            @if($total > 0)
+                                @if($jumlahKurang === 0)
+                                    <span class="label label-success">Semua Cukup</span>
+                                @elseif($jumlahCukup === 0)
+                                    <span class="label label-danger">Semua Kurang</span>
+                                @else
+                                    <span class="label label-warning">{{ $jumlahCukup }}✓ {{ $jumlahKurang }}✗</span>
+                                @endif
+                            @endif
+                            <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs">
+                                <i class="fa fa-eye"></i> Lihat
+                            </a>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
 
         {{-- Warnings --}}
         @if(!$poItem->formula_id || !$formula)

@@ -8,32 +8,30 @@ class PpicMaterialCheckDetail extends Model
 {
     protected $table = 't_ppic_material_check_detail';
 
-    protected $fillable = [
-        'check_id',
-        'ingredient_master_id',
-        'original_ingredient_master_id',
-        'supplier_id',
-        'formula_detail_id',
-        'percentage',
-        'qty_kebutuhan',
-        'qty_tersedia',
-        'status_ketersediaan',
-        'selisih_kekurangan',
-        'stock_reserve_id',
-        'pr_item_id',
-        'rnd_approval_status',
-        'rnd_approval_note',
-        'rnd_approved_by',
-        'rnd_approved_at',
-    ];
+protected $fillable = [
+         'check_id',
+         'ingredient_master_id',
+         'original_ingredient_master_id',
+         'supplier_id',
+         'formula_detail_id',
+         'percentage',
+         'qty_kebutuhan',
+         'status_ketersediaan',
+         'selisih_kekurangan',
+         'stock_reserve_id',
+         'pr_item_id',
+         'rnd_approval_status',
+         'rnd_approval_note',
+         'rnd_approved_by',
+         'rnd_approved_at',
+     ];
 
-    protected $casts = [
-        'percentage'         => 'decimal:3',
-        'qty_kebutuhan'      => 'decimal:3',
-        'qty_tersedia'       => 'decimal:3',
-        'selisih_kekurangan' => 'decimal:3',
-        'rnd_approved_at'    => 'datetime',
-    ];
+protected $casts = [
+         'percentage'         => 'decimal:3',
+         'qty_kebutuhan'      => 'decimal:3',
+         'selisih_kekurangan' => 'decimal:3',
+         'rnd_approved_at'    => 'datetime',
+     ];
 
     // ─── Relationships ────────────────────────────────────────────────────────
 

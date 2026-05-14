@@ -19,16 +19,15 @@ class PpicMaterialCheckDetailFactory extends Factory
         $ingredientMaster = IngredientMaster::factory()->create();
         $formulaDetail->update(['ingredient_master_id' => $ingredientMaster->id]);
 
-        return [
-            'check_id'             => $check->id,
-            'ingredient_master_id' => $ingredientMaster->id,
-            'formula_detail_id'    => $formulaDetail->id,
-            'percentage'           => $this->faker->randomFloat(3, 0, 100),
-            'qty_kebutuhan'        => $this->faker->randomFloat(3, 1, 1000),
-            'qty_tersedia'         => $this->faker->randomFloat(3, 0, 1000),
-            'status_ketersediaan'  => $this->faker->randomElement(['CUKUP', 'KURANG']),
-            'selisih_kekurangan'   => $this->faker->randomFloat(3, 0, 500),
-            'stock_reserve_id'     => null,
-        ];
+return [
+             'check_id'             => $check->id,
+             'ingredient_master_id' => $ingredientMaster->id,
+             'formula_detail_id'    => $formulaDetail->id,
+             'percentage'           => $this->faker->randomFloat(3, 0, 100),
+             'qty_kebutuhan'        => $this->faker->randomFloat(3, 1, 1000),
+             'status_ketersediaan'  => $this->faker->randomElement(['CUKUP', 'KURANG']),
+             'selisih_kekurangan'   => $this->faker->randomFloat(3, 0, 500),
+             'stock_reserve_id'     => null,
+         ];
     }
 }

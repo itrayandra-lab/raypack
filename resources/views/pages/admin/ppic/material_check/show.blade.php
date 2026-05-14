@@ -112,24 +112,26 @@
             </div>
         @endif
 
+        {{-- Tombol Aksi --}}
+        <div style="margin-bottom:10px;display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+            <form action="{{ route('ppic.material-check.refresh-stock', $check->id) }}" method="POST" style="display:inline;">
+                @csrf
+                <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Refresh data stok terkini?')">
+                    <i class="fa fa-refresh"></i> Refresh Stok
+                </button>
+            </form>
+            <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modal-revisi-formulasi">
+                <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
+            </button>
+            <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default btn-sm">
+                <i class="fa fa-arrow-left"></i> Kembali
+            </a>
+        </div>
+
         {{-- Header Sesi --}}
         <div class="panel panel-primary">
-            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }}</h3>
-                <div>
-                    <form action="{{ route('ppic.material-check.refresh-stock', $check->id) }}" method="POST" style="display:inline;">
-                        @csrf
-                        <button type="submit" class="btn btn-warning btn-xs" onclick="return confirm('Refresh data stok terkini?')">
-                            <i class="fa fa-refresh"></i> Refresh Stok
-                        </button>
-                    </form>
-                    <button type="button" class="btn btn-default btn-xs" data-toggle="modal" data-target="#modal-revisi-formulasi" style="margin-left:4px;">
-                        <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
-                    </button>
-                    <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default btn-xs" style="margin-left:4px;">
-                        <i class="fa fa-arrow-left"></i> Kembali
-                    </a>
-                </div>
             </div>
             <div class="panel-body">
                 @php
@@ -245,9 +247,8 @@
                                 <th>Bahan Baku</th>
                                 <th>Supplier</th>
                                 <th>Persentase</th>
-                                <th>Kebutuhan</th>
-                                <th>Stok Tersedia</th>
-                                <th>Sisa Stok</th>
+<th>Kebutuhan</th>
+                                 <th>Sisa Stok</th>
                                 <th>Status</th>
                                 <th>Kekurangan</th>
                                 <th>Aksi</th>
@@ -269,7 +270,7 @@
                                 // Bisa diajukan: KURANG dan belum ada PR
                                 $bisaAjukan = $detail->status_ketersediaan === 'KURANG' && !$detail->pr_item_id;
                             @endphp
-                            <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}">
+                            <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}" data-detail-id="{{ $detail->id }}">
                                 <td>
                                     @if($bisaAjukan)
                                         <input type="checkbox" 
@@ -299,25 +300,21 @@
                                 </td>
                                 <td>{{ $supName }}</td>
                                 <td>{{ fmtNum($detail->percentage) }}%</td>
-                                <td>
-                                    {{ fmtNum($detail->qty_kebutuhan) }}
-                                    @if($uomSymbol)<small class="text-muted">{{ $uomSymbol }}</small>@endif
-                                </td>
-                                <td>
-                                    {{ fmtNum($detail->qty_tersedia) }}
-                                    @if($uomSymbol)<small class="text-muted">{{ $uomSymbol }}</small>@endif
-                                </td>
-                                <td>
+<td>
+                                     {{ fmtNum($detail->qty_kebutuhan) }}
+                                     @if($uomSymbol)<small class="text-muted">{{ $uomSymbol }}</small>@endif
+                                 </td>
+                                 <td>
                                     @php $sisaStok = $sisaStokByDetail[$detail->id] ?? 0; @endphp
                                     @if($detail->stock_reserve_id)
-                                        {{-- Sudah dialokasi: tampilkan sisa stok dengan info reserve --}}
-                                        <span class="{{ $sisaStok > 0 ? 'text-success' : 'text-muted' }}">
-                                            {{ fmtNum($sisaStok) }}
-                                            @if($uomSymbol)<small class="text-muted">{{ $uomSymbol }}</small>@endif
-                                        </span>
-                                        <br><small class="text-info" style="font-size:10px;">
-                                            <i class="fa fa-lock"></i> {{ fmtNum($detail->stockReserve->qty_number ?? 0) }} {{ $uomSymbol }} dialokasi
-                                        </small>
+{{-- Sudah dialokasi: tampilkan sisa stok dengan info reserve --}}
+                                         <span class="{{ $sisaStok > 0 ? 'text-success' : 'text-muted' }}">
+                                             {{ fmtNum($sisaStok) }}
+                                             @if($uomSymbol)<small class="text-muted">{{ $uomSymbol }}</small>@endif
+                                         </span>
+                                         <br><small class="text-info" style="font-size:10px;">
+                                             <i class="fa fa-lock"></i> {{ fmtNum($detail->qty_kebutuhan - $detail->selisih_kekurangan) }} {{ $uomSymbol }} dialokasi
+                                         </small>
                                     @else
                                         <span class="{{ $sisaStok > 0 ? 'text-success' : 'text-muted' }}">
                                             {{ fmtNum($sisaStok) }}
@@ -547,8 +544,8 @@
                     {{-- Info kebutuhan --}}
                     <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
                         <i class="fa fa-info-circle"></i>
-                        Kebutuhan: <strong>{{ fmtNum($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</strong>
-                        &nbsp;|&nbsp; Tersedia: <strong>{{ fmtNum($detail->qty_tersedia) }} {{ $check->uom ? $check->uom->symbol : '' }}</strong>
+Kebutuhan: <strong>{{ fmtNum($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</strong>
+                         &nbsp;|&nbsp; Sisa Stok: <strong id="sisa-stok-modal-{{ $detail->id }}">{{ isset($sisaStokByDetail[$detail->id]) ? fmtNum($sisaStokByDetail[$detail->id]) : '-' }} {{ $check->uom ? $check->uom->symbol : '' }}</strong>
                         &nbsp;|&nbsp; Total dialokasi: <strong id="total-alokasi-{{ $detail->id }}">0</strong> {{ $check->uom ? $check->uom->symbol : '' }}
                     </div>
 
@@ -1064,10 +1061,28 @@ $(document).ready(function () {
             placeholder: '-- Pilih Batch --',
             allowClear: true,
             minimumInputLength: 0,
+            templateResult: function(data) {
+                if (data.loading) return data.text;
+                if (data.is_empty) {
+                    return $('<span style="color:#a94442;"><i class="fa fa-ban"></i> ' + data.text + '</span>');
+                }
+                return $('<span>' + data.text + '</span>');
+            },
             language: {
                 searching: function() { return 'Mencari...'; },
                 noResults: function() { return 'Tidak ada hasil'; },
                 loadingMore: function() { return 'Memuat lebih banyak...'; }
+            }
+        }).on('select2:selecting', function(e) {
+            // Blokir pemilihan batch yang stoknya habis
+            if (e.params.args.data.is_empty) {
+                e.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Stok Habis',
+                    text: 'Batch ' + e.params.args.data.batch_number + ' sudah tidak memiliki stok tersedia.',
+                    confirmButtonColor: '#f39c12'
+                });
             }
         }).on('select2:select', function(e) {
             // Auto-fill qty dengan qty_available dari batch yang dipilih
@@ -1224,103 +1239,104 @@ $(document).ready(function () {
         form.find('.btn-submit-pr').html('<i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing');
     });
 
-    // ===== AJAX SUBMIT FORM ALOKASI =====
-    $(document).on('submit', '.form-alokasi', function(e) {
-        e.preventDefault();
+// ===== AJAX SUBMIT FORM ALOKASI =====
+     $(document).on('submit', '.form-alokasi', function(e) {
+         e.preventDefault();
 
-        var form      = $(this);
-        var submitBtn = form.find('.btn-submit-alokasi');
-        var origHtml  = submitBtn.html();
-        var actionUrl = form.attr('action');
+         var form      = $(this);
+         var submitBtn = form.find('.btn-submit-alokasi');
+         var origHtml  = submitBtn.html();
+         var actionUrl = form.attr('action');
+         var detailId  = form.data('detail-id');
 
-        // Validasi stock_id dipilih
-        var allValid = true;
-        form.find('.batch-select-ajax').each(function() {
-            if (!$(this).val()) {
-                allValid = false;
-                return false;
-            }
-        });
+         // Validasi stock_id dipilih
+         var allValid = true;
+         form.find('.batch-select-ajax').each(function() {
+             if (!$(this).val()) {
+                 allValid = false;
+                 return false;
+             }
+         });
 
-        if (!allValid) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Perhatian',
-                text: 'Pilih stok bahan baku untuk semua baris.',
-                confirmButtonColor: '#f39c12'
-            });
-            return;
-        }
+         if (!allValid) {
+             Swal.fire({
+                 icon: 'warning',
+                 title: 'Perhatian',
+                 text: 'Pilih stok bahan baku untuk semua baris.',
+                 confirmButtonColor: '#f39c12'
+             });
+             return;
+         }
 
-        // Serialize DULU sebelum disable (disabled fields tidak ikut serialize)
-        var formData = form.serialize();
+         // Serialize DULU sebelum disable (disabled fields tidak ikut serialize)
+         var formData = form.serialize();
 
-        // Disable & loading
-        submitBtn.prop('disabled', true)
-            .html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
-        form.find('input, select, textarea, button').prop('disabled', true);
+         // Disable & loading
+         submitBtn.prop('disabled', true)
+             .html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+         form.find('input, select, textarea, button').prop('disabled', true);
 
-        $.ajax({
-            url: actionUrl,
-            type: 'POST',
-            data: formData,
-            dataType: 'json',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-            },
-            success: function(response) {
-                if (response.success) {
-                    form.closest('.modal').modal('hide');
+         $.ajax({
+             url: actionUrl,
+             type: 'POST',
+             data: formData,
+             dataType: 'json',
+             headers: {
+                 'X-Requested-With': 'XMLHttpRequest',
+                 'Accept': 'application/json',
+                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+             },
+             success: function(response) {
+                 if (response.success) {
+                     form.closest('.modal').modal('hide');
 
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil!',
-                        html: response.message,
-                        confirmButtonText: 'OK',
-                        confirmButtonColor: '#00a65a'
-                    }).then(function() {
-                        window.location.href = response.redirect || window.location.href;
-                    });
-                } else {
-                    form.find('input, select, textarea, button').prop('disabled', false);
-                    submitBtn.html(origHtml);
+                     Swal.fire({
+                         icon: 'success',
+                         title: 'Berhasil!',
+                         html: response.message,
+                         confirmButtonText: 'OK',
+                         confirmButtonColor: '#00a65a'
+                     }).then(function() {
+                         window.location.reload();
+                     });
+                 } else {
+                     form.find('input, select, textarea, button').prop('disabled', false);
+                     submitBtn.html(origHtml);
 
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal!',
-                        text: response.message || 'Terjadi kesalahan.',
-                        confirmButtonColor: '#d33'
-                    });
-                }
-            },
-            error: function(xhr) {
-                form.find('input, select, textarea, button').prop('disabled', false);
-                submitBtn.html(origHtml);
+                     Swal.fire({
+                         icon: 'error',
+                         title: 'Gagal!',
+                         text: response.message || 'Terjadi kesalahan.',
+                         confirmButtonColor: '#d33'
+                     });
+                 }
+             },
+             error: function(xhr) {
+                 form.find('input, select, textarea, button').prop('disabled', false);
+                 submitBtn.html(origHtml);
 
-                var msg = 'Terjadi kesalahan saat memproses alokasi.';
-                if (xhr.responseJSON) {
-                    if (xhr.responseJSON.message) {
-                        msg = xhr.responseJSON.message;
-                    } else if (xhr.responseJSON.errors) {
-                        msg = '<ul style="text-align:left;margin:0;">';
-                        $.each(xhr.responseJSON.errors, function(k, v) {
-                            msg += '<li>' + v[0] + '</li>';
-                        });
-                        msg += '</ul>';
-                    }
-                }
+                 var msg = 'Terjadi kesalahan saat memproses alokasi.';
+                 if (xhr.responseJSON) {
+                     if (xhr.responseJSON.message) {
+                         msg = xhr.responseJSON.message;
+                     } else if (xhr.responseJSON.errors) {
+                         msg = '<ul style="text-align:left;margin:0;">';
+                         $.each(xhr.responseJSON.errors, function(k, v) {
+                             msg += '<li>' + v[0] + '</li>';
+                         });
+                         msg += '</ul>';
+                     }
+                 }
 
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal!',
-                    html: msg,
-                    confirmButtonColor: '#d33'
-                });
-            }
-        });
-    });
+                 Swal.fire({
+                     icon: 'error',
+                     title: 'Gagal!',
+                     html: msg,
+                     confirmButtonColor: '#d33'
+                 });
+             }
+         });
+     });
 
     // Reset form alokasi saat modal ditutup
     $('[id^="modal-alokasi-"]').on('hidden.bs.modal', function() {

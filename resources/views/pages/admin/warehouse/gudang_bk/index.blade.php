@@ -139,48 +139,118 @@
     </div>
 </div>
 
-{{-- Modal Pengeluaran Manual --}}
+{{-- Modal Pengeluaran --}}
 <div class="modal fade" id="modalKeluar" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
-            <form action="{{ route('warehouse.gudang-bk.keluar') }}" method="POST">
-                @csrf
-                <input type="hidden" name="stock_id" id="modal_stock_id">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Bahan Pengemas</h4>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label>Batch</label>
-                        <input type="text" id="modal_batch" class="form-control" readonly>
+            <input type="hidden" id="modal_mode" value="direct">
+            <input type="hidden" id="modal_stock_id">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Bahan Pengemas</h4>
+            </div>
+
+            <div class="modal-body">
+                <div class="row" style="margin-bottom:12px;">
+                    <div class="col-md-4">
+                        <small class="text-muted">Batch</small>
+                        <div><strong id="modal_batch">-</strong></div>
                     </div>
-                    <div class="form-group">
-                        <label>Item</label>
-                        <input type="text" id="modal_item" class="form-control" readonly>
+                    <div class="col-md-5">
+                        <small class="text-muted">Item</small>
+                        <div><strong id="modal_item">-</strong></div>
                     </div>
-                    <div class="form-group">
-                        <label>Qty Tersedia</label>
-                        <input type="text" id="modal_qty_available" class="form-control" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Qty Keluar <span class="text-danger">*</span></label>
-                        <input type="number" name="qty" class="form-control"
-                               step="0.001" min="0.001" required placeholder="Masukkan jumlah">
-                    </div>
-                    <div class="form-group">
-                        <label>Nomor Referensi <span class="text-danger">*</span></label>
-                        <input type="text" name="reference_no" class="form-control"
-                               required placeholder="Contoh: REQ-001 / SPK-001">
+                    <div class="col-md-3">
+                        <small class="text-muted">Qty Tersedia</small>
+                        <div><strong class="text-success" id="modal_qty_available">-</strong></div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fa fa-sign-out"></i> Proses Keluar
+
+                <hr style="margin:10px 0 14px;">
+
+                <div class="btn-group" style="margin-bottom:14px;" role="group">
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-modal-direct" onclick="setModalMode('direct')">
+                        <i class="fa fa-cubes"></i> Langsung
+                    </button>
+                    <button type="button" class="btn btn-sm btn-default" id="btn-modal-reserve" onclick="setModalMode('reserve')">
+                        <i class="fa fa-bookmark"></i> Dari Booking PPIC
+                        <span class="badge" id="badge-reserve-count" style="display:none;background:#f39c12;">0</span>
                     </button>
                 </div>
-            </form>
+
+                {{-- Section: Langsung --}}
+                <div id="section-modal-direct">
+                    <div class="row">
+                        <div class="col-md-5">
+                            <div class="form-group">
+                                <label>Qty Keluar <span class="text-danger">*</span></label>
+                                <input type="number" id="modal_qty_direct"
+                                       class="form-control" step="0.001" min="0.001" placeholder="0">
+                                <small class="text-muted" id="modal_qty_hint_direct"></small>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="form-group">
+                                <label>Nomor Referensi <span class="text-danger">*</span></label>
+                                <input type="text" id="modal_ref_direct"
+                                       class="form-control" placeholder="SPK-001 / WO-001">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Section: Dari Reserve --}}
+                <div id="section-modal-reserve" style="display:none;">
+                    <div id="reserve-loading" class="text-center text-muted" style="padding:10px;display:none;">
+                        <i class="fa fa-spinner fa-spin"></i> Memuat booking...
+                    </div>
+                    <div id="reserve-empty" class="alert alert-info" style="display:none;">
+                        <i class="fa fa-info-circle"></i> Tidak ada booking PPIC pending untuk batch ini.
+                    </div>
+                    <div id="reserve-list" style="display:none;">
+                        <div class="form-group">
+                            <label>Nomor Referensi <span class="text-danger">*</span></label>
+                            <input type="text" id="modal_ref_reserve" class="form-control"
+                                   placeholder="SPK-001 / WO-001">
+                        </div>
+                        <table class="table table-bordered table-condensed" style="margin-bottom:8px;">
+                            <thead>
+                                <tr style="background:#f5f5f5;">
+                                    <th style="width:32px;">
+                                        <input type="checkbox" id="check-all-reserves" title="Pilih semua">
+                                    </th>
+                                    <th>Referensi Booking</th>
+                                    <th>Dibooking Oleh</th>
+                                    <th>Qty Booking</th>
+                                    <th style="width:130px;">Qty Keluar <span class="text-danger">*</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="reserve-tbody"></tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" class="text-right"><strong>Total Keluar:</strong></td>
+                                    <td id="total-booking-qty" class="text-muted">-</td>
+                                    <td><strong class="text-primary" id="total-keluar-qty">0</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <small class="text-muted">
+                            <i class="fa fa-info-circle"></i>
+                            Qty keluar bisa diubah bebas. Jika lebih kecil dari qty booking, sisa dikembalikan ke stok.
+                        </small>
+                    </div>
+                </div>
+
+                <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger" id="btn-submit-keluar">
+                    <i class="fa fa-sign-out"></i> Proses Keluar
+                </button>
+            </div>
         </div>
     </div>
 </div>

@@ -87,38 +87,43 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Qty Original | Satuan Original | Qty Converted (readonly) --}}
+                    {{-- Row 3: Info Qty (read-only, tidak bisa diedit) --}}
                     <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Qty (Satuan Asli) <span class="text-danger">*</span></label>
-                                <input type="number" name="original_qty" id="original_qty" class="form-control"
-                                       value="{{ $stock->original_qty }}" step="0.001" min="0.001"
-                                       placeholder="Contoh: 50" required>
-                                <span class="help-block text-muted">Qty dalam satuan asli (kg, L, dll)</span>
+                        <div class="col-md-12">
+                            <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
+                                <i class="fa fa-info-circle"></i>
+                                <strong>Qty tidak dapat diubah di sini.</strong>
+                                Perubahan qty hanya bisa dilakukan melalui <strong>Pengeluaran Stok</strong> atau <strong>Penerimaan PO</strong>.
                             </div>
                         </div>
-                        <div class="col-md-4">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">
                             <div class="form-group">
-                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="original_uom_id" id="original_uom_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Satuan --</option>
-                                    @foreach($uoms as $uom)
-                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" 
-                                            {{ $stock->original_uom_id == $uom->id ? 'selected' : '' }}>
-                                            {{ $uom->name }} ({{ $uom->symbol }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <span class="help-block text-muted">Hanya gr, kg, ml, L untuk bahan baku</span>
+                                <label>Qty Total</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_total, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="form-group">
-                                <label>Qty Converted (Sistem)</label>
-                                <input type="text" id="converted_qty_display" class="form-control" readonly
-                                       value="{{ number_format($stock->converted_qty, 3) }}">
-                                <span class="help-block text-muted">Auto-calculated (gram/ml)</span>
+                                <label>Qty Tersedia</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_available, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Qty Reserved (Booking)</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_reserved, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Satuan</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ $stock->originalUom ? $stock->originalUom->symbol : ($stock->uom ? $stock->uom->symbol : '-') }}">
                             </div>
                         </div>
                     </div>

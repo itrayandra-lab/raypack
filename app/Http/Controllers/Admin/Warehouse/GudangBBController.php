@@ -383,6 +383,24 @@ class GudangBBController extends Controller
                 $query->whereDate('date_in', '<=', $request->date_to);
             }
 
+            // Filter kondisi stok
+            if ($request->filled('stock_condition')) {
+                switch ($request->stock_condition) {
+                    case 'habis':
+                        // qty_available = 0 DAN qty_reserved = 0 (benar-benar kosong)
+                        $query->where('qty_available', '<=', 0)->where('qty_reserved', '<=', 0);
+                        break;
+                    case 'ready':
+                        // qty_available > 0 (ada stok bebas)
+                        $query->where('qty_available', '>', 0);
+                        break;
+                    case 'reserved':
+                        // qty_reserved > 0 (ada yang dibooking PPIC)
+                        $query->where('qty_reserved', '>', 0);
+                        break;
+                }
+            }
+
             // Search dari DataTables
             if ($request->filled('search') && $request->search['value'] != '') {
                 $search = $request->search['value'];
@@ -452,20 +470,27 @@ class GudangBBController extends Controller
                     return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
                 })
                 ->addColumn('action', function($stock) {
-                    $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
-                    
+                    $isExpired   = $stock->expiry_date && $stock->expiry_date->isPast();
+                    $hasReserved = $stock->qty_reserved > 0;
+                    $hasAvail    = $stock->qty_available > 0;
+
                     $btn = '<a href="' . route('warehouse.gudang-bb.show', $stock) . '" class="btn btn-xs btn-info">';
                     $btn .= '<i class="fa fa-eye"></i></a> ';
-                    
+
                     $btn .= '<a href="' . route('warehouse.gudang-bb.edit', $stock) . '" class="btn btn-xs btn-warning">';
                     $btn .= '<i class="fa fa-pencil"></i></a> ';
-                    
-                    if ($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired) {
+
+                    // Tampilkan tombol keluar jika:
+                    // - Status Release
+                    // - Tidak kadaluarsa
+                    // - Ada qty_available (langsung) ATAU ada qty_reserved (dari booking PPIC)
+                    if ($stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
                         $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                         $btn .= 'data-stock-id="' . $stock->id . '" ';
                         $btn .= 'data-batch="' . $stock->batch_number . '" ';
                         $btn .= 'data-item="' . optional($stock->item)->ingredient_name . '" ';
                         $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
+                        $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
                         $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
                         $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
                         $btn .= '<i class="fa fa-sign-out"></i></button>';
@@ -626,8 +651,6 @@ class GudangBBController extends Controller
             'item_id'         => 'required|exists:m_ingredients_technical,id',
             'supplier_id'     => 'required|exists:m_supplier,id',
             'warehouse_id'    => 'required|exists:m_warehouse,id',
-            'original_uom_id' => 'required|exists:m_uom,id',
-            'original_qty'    => 'required|numeric|min:0.001',
             'date_in'         => 'required|date',
             'expiry_date'     => 'nullable|date',
             'item_category'   => 'required|string',
@@ -636,40 +659,18 @@ class GudangBBController extends Controller
             'coa_file'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        // Get UOM and calculate conversion
-        $uom = Uom::findOrFail($request->original_uom_id);
-        $unitConverter = app(\App\Helpers\UnitConverter::class);
-        
-        $originalQty = (float) $request->original_qty;
-        $convertedQty = $unitConverter->toLowest($originalQty, $uom->symbol);
-        
-        // Determine converted UOM
-        $convertedUomId = $request->original_uom_id;
-        if (strtolower($uom->symbol) === 'kg') {
-            $convertedUom = Uom::where('symbol', 'gr')->first();
-            $convertedUomId = $convertedUom?->id ?? $request->original_uom_id;
-        } elseif (strtolower($uom->symbol) === 'l') {
-            $convertedUom = Uom::where('symbol', 'ml')->first();
-            $convertedUomId = $convertedUom?->id ?? $request->original_uom_id;
-        }
-
-        // Update stock
+        // Update stock — qty fields TIDAK diubah di sini
+        // Qty hanya berubah via prosesKeluar / directRelease / penerimaan PO
         $stock->update([
-            'item_id'          => $request->item_id,
-            'supplier_id'      => $request->supplier_id,
-            'warehouse_id'     => $request->warehouse_id,
-            'uom_id'           => $request->original_uom_id,
-            'original_uom_id'  => $request->original_uom_id,
-            'converted_uom_id' => $convertedUomId,
-            'original_qty'     => $originalQty,
-            'converted_qty'    => $convertedQty,
-            'qty_total'        => $convertedQty,
-            'date_in'          => $request->date_in,
-            'expiry_date'      => $request->expiry_date ?: null,
-            'item_category'    => $request->item_category,
-            'po_reference'     => $request->po_reference,
-            'note'             => $request->note,
-            'last_updated'     => now(),
+            'item_id'      => $request->item_id,
+            'supplier_id'  => $request->supplier_id,
+            'warehouse_id' => $request->warehouse_id,
+            'date_in'      => $request->date_in,
+            'expiry_date'  => $request->expiry_date ?: null,
+            'item_category'=> $request->item_category,
+            'po_reference' => $request->po_reference,
+            'note'         => $request->note,
+            'last_updated' => now(),
         ]);
 
         // Handle COA file upload
@@ -762,7 +763,7 @@ class GudangBBController extends Controller
         if ($request->ajax()) {
             $query = \App\Models\StockMovement::with(['stock.item', 'stock.supplier', 'stock.uom', 'creator'])
                 ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Baku'))
-                ->where('movement_type', 'OUT')
+                ->where('movement_type', 'Keluar')
                 ->orderBy('transaction_date', 'desc')
                 ->orderBy('created_at', 'desc');
 
@@ -840,18 +841,29 @@ class GudangBBController extends Controller
             ->orderBy('batch_number')
             ->get();
 
+        // Ambil reserve Pending dari PPIC (booking yang belum dikeluarkan)
+        $reserves = StockReserve::with(['stock.item', 'stock.supplier', 'stock.uom', 'requester'])
+            ->where('status', 'Pending')
+            ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Baku'))
+            ->orderBy('created_at', 'desc')
+            ->get();
+
         $page = 'Gudang Bahan Baku - Buat Pengeluaran';
 
-        return view('pages.admin.warehouse.gudang_bb.create_pengeluaran', compact('stocks', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.create_pengeluaran', compact('stocks', 'reserves', 'page'));
     }
 
     /**
      * Simpan pengeluaran bahan baku.
+     * Mode 1: dari reserve/booking PPIC (reserve_id diisi)
+     * Mode 2: langsung dari stok tanpa booking (stock_id diisi)
      */
     public function storePengeluaran(Request $request)
     {
         $request->validate([
-            'stock_id'     => 'required|exists:t_stock,id',
+            'mode'         => 'required|in:reserve,direct',
+            'reserve_id'   => 'required_if:mode,reserve|nullable|exists:t_stock_reserve,id',
+            'stock_id'     => 'required_if:mode,direct|nullable|exists:t_stock,id',
             'qty'          => 'required|numeric|min:0.001',
             'reference_no' => 'required|string|max:255',
             'notes'        => 'nullable|string',
@@ -860,21 +872,29 @@ class GudangBBController extends Controller
         $userId = Auth::id();
 
         try {
-            $stock = Stock::findOrFail($request->stock_id);
-            
-            // Validasi qty tidak melebihi available
-            if ($request->qty > $stock->qty_available) {
-                return back()->withInput()->with('error', 'Qty pengeluaran melebihi qty tersedia.');
-            }
+            if ($request->mode === 'reserve') {
+                $reserve = StockReserve::findOrFail($request->reserve_id);
+                $this->stockService->releaseStock(
+                    $reserve,
+                    (float) $request->qty,
+                    $request->reference_no,
+                    $userId
+                );
+            } else {
+                $stock = Stock::findOrFail($request->stock_id);
 
-            // Proses pengeluaran langsung
-            $this->stockService->directRelease(
-                $stock,
-                (float) $request->qty,
-                $request->reference_no,
-                $userId,
-                $request->notes
-            );
+                if ($request->qty > $stock->qty_available) {
+                    return back()->withInput()->with('error', 'Qty pengeluaran melebihi qty tersedia (' . $stock->qty_available . ').');
+                }
+
+                $this->stockService->directRelease(
+                    $stock,
+                    (float) $request->qty,
+                    $request->reference_no,
+                    $userId,
+                    $request->notes
+                );
+            }
 
             return redirect()->route('warehouse.gudang-bb.pengeluaran')
                 ->with('success', 'Pengeluaran bahan baku berhasil diproses.');
@@ -884,28 +904,64 @@ class GudangBBController extends Controller
     }
 
     /**
-     * Proses pengeluaran stok (dari booking atau langsung RND).
+     * API: Get pending reserves for a specific stock (for modal keluar).
+     */
+    public function getReservesByStock(Request $request)
+    {
+        $stockId = $request->stock_id;
+        if (!$stockId) {
+            return response()->json([]);
+        }
+
+        $reserves = StockReserve::with('requester')
+            ->where('stock_id', $stockId)
+            ->where('status', 'Pending')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(fn($r) => [
+                'id'           => $r->id,
+                'qty'          => (float) $r->qty_number,
+                'reference_no' => $r->reference_no ?? '-',
+                'requester'    => $r->requester ? $r->requester->name : '-',
+                'created_at'   => $r->created_at->format('d/m/Y H:i'),
+                'keterangan'   => $r->keterangan ?? '',
+            ]);
+
+        return response()->json($reserves);
+    }
+
+    /**
+     * Proses pengeluaran stok.
+     * Mode "reserve": keluarkan dari 1 atau lebih booking PPIC (partial didukung).
+     * Mode "direct": keluarkan langsung dari stok tanpa booking.
      */
     public function prosesKeluar(Request $request)
     {
         $request->validate([
-            'qty'          => 'required|numeric|min:0.001',
+            'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'required|string|max:255',
-            'reserve_id'   => 'nullable|exists:t_stock_reserve,id',
-            'stock_id'     => 'required_without:reserve_id|exists:t_stock,id',
+            'reserves'                => 'required_if:mode,reserve|array|min:1',
+            'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
+            'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
+            'stock_id' => 'required_if:mode,direct|nullable|exists:t_stock,id',
+            'qty'      => 'required_if:mode,direct|nullable|numeric|min:0.001',
         ]);
 
         $userId = Auth::id();
 
         try {
-            if ($request->filled('reserve_id')) {
-                $reserve = StockReserve::findOrFail($request->reserve_id);
-                $this->stockService->releaseStock(
-                    $reserve,
-                    (float) $request->qty,
-                    $request->reference_no,
-                    $userId
-                );
+            if ($request->mode === 'reserve') {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId) {
+                    foreach ($request->reserves as $item) {
+                        $reserve = StockReserve::findOrFail($item['reserve_id']);
+                        $this->stockService->releaseStock(
+                            $reserve,
+                            (float) $item['qty'],
+                            $request->reference_no,
+                            $userId
+                        );
+                    }
+                });
             } else {
                 $stock = Stock::findOrFail($request->stock_id);
                 $this->stockService->directRelease(
@@ -916,9 +972,15 @@ class GudangBBController extends Controller
                 );
             }
 
-            return redirect()->route('warehouse.gudang-bb.pengeluaran')
-                ->with('success', 'Pengeluaran stok berhasil diproses.');
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Pengeluaran stok berhasil diproses.']);
+            }
+            return redirect()->back()->with('success', 'Pengeluaran stok berhasil diproses.');
+
         } catch (\Exception $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
     }

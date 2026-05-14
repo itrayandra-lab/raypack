@@ -709,6 +709,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/keluar',          'prosesKeluar')->name('keluar');
             Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking');
             Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
+            Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
             Route::get('/{stock}',          'show')->name('show');
             Route::get('/{stock}/edit',     'edit')->name('edit');
             Route::put('/{stock}',          'update')->name('update');
@@ -751,9 +752,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/',                             'index')->name('index');
             Route::get('/create',                       'create')->name('create');
             Route::post('/',                            'store')->name('store');
-            Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
-            Route::post('/keluar',                      'prosesKeluar')->name('keluar');
-            Route::get('/{stock}',                      'show')->name('show');
+Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
+             Route::get('/pengeluaran/create',            'createPengeluaran')->name('pengeluaran.create');
+             Route::post('/pengeluaran',                  'storePengeluaran')->name('pengeluaran.store');
+             Route::post('/keluar',                      'prosesKeluar')->name('keluar');
+             Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
+             Route::get('/{stock}',                      'show')->name('show');
             Route::get('/{stock}/edit',                 'edit')->name('edit');
             Route::put('/{stock}',                      'update')->name('update');
             Route::delete('/{stock}',                   'destroy')->name('destroy');

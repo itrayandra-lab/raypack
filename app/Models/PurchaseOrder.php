@@ -117,4 +117,9 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(PoChangeRequest::class, 'purchase_order_id');
     }
+
+    public function materialChecks()
+    {
+        return $this->hasMany(\App\Models\PpicMaterialCheck::class, 'po_id');
+    }
 }

@@ -334,25 +334,28 @@ class GudangBKController extends Controller
                     return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
                 })
                 ->addColumn('action', function($stock) {
-                    $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
-                    
+                    $isExpired   = $stock->expiry_date && $stock->expiry_date->isPast();
+                    $hasReserved = $stock->qty_reserved > 0;
+                    $hasAvail    = $stock->qty_available > 0;
+
                     $btn = '<a href="' . route('warehouse.gudang-bk.show', $stock) . '" class="btn btn-xs btn-info">';
                     $btn .= '<i class="fa fa-eye"></i></a> ';
-                    
+
                     $btn .= '<a href="' . route('warehouse.gudang-bk.edit', $stock) . '" class="btn btn-xs btn-warning">';
                     $btn .= '<i class="fa fa-pencil"></i></a> ';
-                    
-                    if ($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired) {
+
+                    if ($stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
                         $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                         $btn .= 'data-stock-id="' . $stock->id . '" ';
                         $btn .= 'data-batch="' . $stock->batch_number . '" ';
                         $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
                         $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
+                        $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
                         $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
                         $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
                         $btn .= '<i class="fa fa-sign-out"></i></button>';
                     }
-                    
+
                     return $btn;
                 })
                 ->rawColumns(['batch_number_display', 'source_display', 'expiry_date_display', 'qty_available_display', 'status_qc_display', 'action'])
@@ -624,28 +627,64 @@ class GudangBKController extends Controller
     }
 
     /**
-     * Proses pengeluaran stok (dari booking atau langsung RND).
+     * API: Get pending reserves for a specific stock (for modal keluar).
+     */
+    public function getReservesByStock(Request $request)
+    {
+        $stockId = $request->stock_id;
+        if (!$stockId) {
+            return response()->json([]);
+        }
+
+        $reserves = StockReserve::with('requester')
+            ->where('stock_id', $stockId)
+            ->where('status', 'Pending')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(fn($r) => [
+                'id'           => $r->id,
+                'qty'          => (float) $r->qty_number,
+                'reference_no' => $r->reference_no ?? '-',
+                'requester'    => $r->requester ? $r->requester->name : '-',
+                'created_at'   => $r->created_at->format('d/m/Y H:i'),
+                'keterangan'   => $r->keterangan ?? '',
+            ]);
+
+        return response()->json($reserves);
+    }
+
+    /**
+     * Proses pengeluaran stok kemasan.
+     * Mode "reserve": dari booking PPIC (multi, partial didukung).
+     * Mode "direct": langsung dari stok tanpa booking.
      */
     public function prosesKeluar(Request $request)
     {
         $request->validate([
-            'qty'          => 'required|numeric|min:0.001',
+            'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'required|string|max:255',
-            'reserve_id'   => 'nullable|exists:t_stock_reserve,id',
-            'stock_id'     => 'required_without:reserve_id|exists:t_stock,id',
+            'reserves'                => 'required_if:mode,reserve|array|min:1',
+            'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
+            'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
+            'stock_id' => 'required_if:mode,direct|nullable|exists:t_stock,id',
+            'qty'      => 'required_if:mode,direct|nullable|numeric|min:0.001',
         ]);
 
         $userId = Auth::id();
 
         try {
-            if ($request->filled('reserve_id')) {
-                $reserve = StockReserve::findOrFail($request->reserve_id);
-                $this->stockService->releaseStock(
-                    $reserve,
-                    (float) $request->qty,
-                    $request->reference_no,
-                    $userId
-                );
+            if ($request->mode === 'reserve') {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId) {
+                    foreach ($request->reserves as $item) {
+                        $reserve = StockReserve::findOrFail($item['reserve_id']);
+                        $this->stockService->releaseStock(
+                            $reserve,
+                            (float) $item['qty'],
+                            $request->reference_no,
+                            $userId
+                        );
+                    }
+                });
             } else {
                 $stock = Stock::findOrFail($request->stock_id);
                 $this->stockService->directRelease(
@@ -656,9 +695,16 @@ class GudangBKController extends Controller
                 );
             }
 
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Pengeluaran stok berhasil diproses.']);
+            }
             return redirect()->route('warehouse.gudang-bk.pengeluaran')
-                ->with('success', 'Pengeluaran stok berhasil diproses.');
+                 ->with('success', 'Pengeluaran stok berhasil diproses.');
+
         } catch (\Exception $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
     }
