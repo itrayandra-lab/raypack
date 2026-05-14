@@ -940,6 +940,7 @@ class GudangBBController extends Controller
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'required|string|max:255',
+            'notes'        => 'nullable|string|max:1000',
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
             'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
@@ -948,17 +949,19 @@ class GudangBBController extends Controller
         ]);
 
         $userId = Auth::id();
+        $notes  = $request->notes;
 
         try {
             if ($request->mode === 'reserve') {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $this->stockService->releaseStock(
                             $reserve,
                             (float) $item['qty'],
                             $request->reference_no,
-                            $userId
+                            $userId,
+                            $notes
                         );
                     }
                 });
@@ -968,7 +971,8 @@ class GudangBBController extends Controller
                     $stock,
                     (float) $request->qty,
                     $request->reference_no,
-                    $userId
+                    $userId,
+                    $notes
                 );
             }
 

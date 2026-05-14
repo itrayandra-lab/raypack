@@ -258,6 +258,11 @@
 
                 {{-- Alert hasil --}}
                 <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
+
+                <div class="form-group" style="margin-top:12px;">
+                    <label>Catatan <small class="text-muted">(opsional)</small></label>
+                    <textarea id="modal_notes" class="form-control" rows="2" placeholder="Catatan pengeluaran..."></textarea>
+                </div>
             </div>
 
             <div class="modal-footer">
@@ -378,7 +383,7 @@ $(document).ready(function () {
         $('#modal_qty_direct').val('').attr('max', qtyAvail);
         $('#modal_ref_direct').val('');
         $('#modal_ref_reserve').val('');
-        $('#reserve-tbody').empty();
+        $('#modal_notes').val('');        $('#reserve-tbody').empty();
         $('#total-keluar-qty').text('0');
         $('#total-booking-qty').text('-');
         $('#reserve-list').hide();
@@ -490,7 +495,7 @@ $(document).ready(function () {
     $('#btn-submit-keluar').on('click', function() {
         var mode    = $('#modal_mode').val();
         var stockId = $('#modal_stock_id').val();
-        var payload = { _token: '{{ csrf_token() }}', mode: mode };
+        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val() };
 
         if (mode === 'direct') {
             var qty = parseFloat($('#modal_qty_direct').val()) || 0;
@@ -562,7 +567,7 @@ $(document).ready(function () {
 
     // Reset modal saat ditutup
     $('#modalKeluar').on('hidden.bs.modal', function() {
-        $('#modal_qty_direct, #modal_ref_direct, #modal_ref_reserve').val('');
+        $('#modal_qty_direct, #modal_ref_direct, #modal_ref_reserve, #modal_notes').val('');
         $('#reserve-tbody').empty();
         $('#badge-reserve-count').hide();
         $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);

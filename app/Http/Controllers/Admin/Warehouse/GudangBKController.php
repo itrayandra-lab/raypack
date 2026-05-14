@@ -474,53 +474,28 @@ class GudangBKController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
         $request->validate([
-            'item_id'         => 'required|exists:m_packaging_type,id',
-            'supplier_id'     => 'required|exists:m_supplier,id',
-            'warehouse_id'    => 'required|exists:m_warehouse,id',
-            'original_uom_id' => 'required|exists:m_uom,id',
-            'original_qty'    => 'required|numeric|min:0.001',
-            'date_in'         => 'required|date',
-            'expiry_date'     => 'nullable|date',
-            'item_category'   => 'required|string',
-            'po_reference'    => 'nullable|string|max:100',
-            'note'            => 'nullable|string',
-            'coa_file'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'item_id'       => 'required|exists:m_packaging_type,id',
+            'supplier_id'   => 'required|exists:m_supplier,id',
+            'warehouse_id'  => 'required|exists:m_warehouse,id',
+            'date_in'       => 'required|date',
+            'expiry_date'   => 'nullable|date',
+            'item_category' => 'required|string',
+            'po_reference'  => 'nullable|string|max:100',
+            'note'          => 'nullable|string',
+            'coa_file'      => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        // Get UOM and calculate conversion
-        $uom = Uom::findOrFail($request->original_uom_id);
-        $unitConverter = app(\App\Helpers\UnitConverter::class);
-        
-        $originalQty = (float) $request->original_qty;
-        $convertedQty = $unitConverter->toLowest($originalQty, $uom->symbol);
-        
-        // Determine converted UOM
-        $convertedUomId = $request->original_uom_id;
-        if (strtolower($uom->symbol) === 'kg') {
-            $convertedUom = Uom::where('symbol', 'gr')->first();
-            $convertedUomId = $convertedUom?->id ?? $request->original_uom_id;
-        } elseif (strtolower($uom->symbol) === 'l') {
-            $convertedUom = Uom::where('symbol', 'ml')->first();
-            $convertedUomId = $convertedUom?->id ?? $request->original_uom_id;
-        }
-
-        // Update stock
+        // Update stock — qty tidak diubah dari form edit
         $stock->update([
-            'item_id'          => $request->item_id,
-            'supplier_id'      => $request->supplier_id,
-            'warehouse_id'     => $request->warehouse_id,
-            'uom_id'           => $request->original_uom_id,
-            'original_uom_id'  => $request->original_uom_id,
-            'converted_uom_id' => $convertedUomId,
-            'original_qty'     => $originalQty,
-            'converted_qty'    => $convertedQty,
-            'qty_total'        => $convertedQty,
-            'date_in'          => $request->date_in,
-            'expiry_date'      => $request->expiry_date ?: null,
-            'item_category'    => $request->item_category,
-            'po_reference'     => $request->po_reference,
-            'note'             => $request->note,
-            'last_updated'     => now(),
+            'item_id'      => $request->item_id,
+            'supplier_id'  => $request->supplier_id,
+            'warehouse_id' => $request->warehouse_id,
+            'date_in'      => $request->date_in,
+            'expiry_date'  => $request->expiry_date ?: null,
+            'item_category'=> $request->item_category,
+            'po_reference' => $request->po_reference,
+            'note'         => $request->note,
+            'last_updated' => now(),
         ]);
 
         // Handle COA file upload
@@ -604,26 +579,69 @@ class GudangBKController extends Controller
     }
 
     /**
-     * Daftar booking Pending untuk Gudang BK + form pengeluaran langsung RND.
+     * Riwayat pengeluaran Gudang BK dari StockMovement.
      */
     public function pengeluaran(Request $request)
     {
-        $reserves = StockReserve::with(['stock.packagingType', 'stock.supplier', 'stock.uom', 'requester'])
-            ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Pengemas'))
-            ->where('status', 'Pending')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20)
-            ->withQueryString();
+        if ($request->ajax()) {
+            $query = \App\Models\StockMovement::with(['stock.packagingType', 'stock.supplier', 'stock.uom', 'creator'])
+                ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Pengemas'))
+                ->where('movement_type', 'Keluar')
+                ->orderBy('transaction_date', 'desc')
+                ->orderBy('created_at', 'desc');
 
-        $stocks = Stock::with(['packagingType', 'supplier', 'uom'])
-            ->byWarehouseCategory('Gudang Bahan Pengemas')
-            ->release()
-            ->orderBy('batch_number')
-            ->get();
+            if ($request->filled('supplier_id')) {
+                $query->whereHas('stock', function ($q) use ($request) {
+                    $q->where('supplier_id', $request->supplier_id);
+                });
+            }
 
-        $page = 'Gudang Bahan Pengemas - Pengeluaran';
+            if ($request->filled('creator_id')) {
+                $query->where('created_by', $request->creator_id);
+            }
 
-        return view('pages.admin.warehouse.gudang_bk.pengeluaran', compact('reserves', 'stocks', 'page'));
+            if ($request->filled('date_from')) {
+                $query->whereDate('transaction_date', '>=', $request->date_from);
+            }
+
+            if ($request->filled('date_to')) {
+                $query->whereDate('transaction_date', '<=', $request->date_to);
+            }
+
+            if ($request->filled('search') && $request->search['value'] != '') {
+                $search = $request->search['value'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('batch_number', 'like', "%{$search}%")
+                      ->orWhere('reference_no', 'like', "%{$search}%")
+                      ->orWhereHas('stock.packagingType', function ($iq) use ($search) {
+                          $iq->where('package_name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('creator', function ($cq) use ($search) {
+                          $cq->where('name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('batch_number_display',     fn($m) => $m->batch_number ?? '-')
+                ->addColumn('item_name',                fn($m) => optional($m->stock->packagingType)->package_name ?? '-')
+                ->addColumn('supplier_name',            fn($m) => optional($m->stock->supplier)->supplier_name ?? '-')
+                ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)) . ' ' . uom_lowest_label($m->stock->uom))
+                ->addColumn('reference_no_display',     fn($m) => $m->reference_no ?? '-')
+                ->addColumn('transaction_date_display', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
+                ->addColumn('created_at_display',       fn($m) => $m->created_at ? $m->created_at->format('d/m/Y H:i') : '-')
+                ->addColumn('creator_name',             fn($m) => optional($m->creator)->name ?? '-')
+                ->addColumn('notes_display',            fn($m) => $m->notes ?? '-')
+                ->rawColumns([])
+                ->make(true);
+        }
+
+        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $users     = \App\Models\User::orderBy('name')->get();
+        $page      = 'Gudang Bahan Pengemas - Pengeluaran';
+
+        return view('pages.admin.warehouse.gudang_bk.pengeluaran', compact('page', 'suppliers', 'users'));
     }
 
     /**
@@ -663,6 +681,7 @@ class GudangBKController extends Controller
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'required|string|max:255',
+            'notes'        => 'nullable|string|max:1000',
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
             'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
@@ -671,17 +690,19 @@ class GudangBKController extends Controller
         ]);
 
         $userId = Auth::id();
+        $notes  = $request->notes;
 
         try {
             if ($request->mode === 'reserve') {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $this->stockService->releaseStock(
                             $reserve,
                             (float) $item['qty'],
                             $request->reference_no,
-                            $userId
+                            $userId,
+                            $notes
                         );
                     }
                 });
@@ -691,7 +712,8 @@ class GudangBKController extends Controller
                     $stock,
                     (float) $request->qty,
                     $request->reference_no,
-                    $userId
+                    $userId,
+                    $notes
                 );
             }
 

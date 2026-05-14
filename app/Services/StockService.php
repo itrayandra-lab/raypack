@@ -345,9 +345,9 @@ StockMovement::create([
      *
      * @throws Exception
      */
-    public function releaseStock(StockReserve $reserve, float $qty, string $referenceNo, int $userId): void
+    public function releaseStock(StockReserve $reserve, float $qty, string $referenceNo, int $userId, ?string $notes = null): void
     {
-        DB::transaction(function () use ($reserve, $qty, $referenceNo, $userId) {
+        DB::transaction(function () use ($reserve, $qty, $referenceNo, $userId, $notes) {
             if ($reserve->status !== 'Pending') {
                 throw new Exception("Pengeluaran tidak dapat diproses karena status booking bukan 'Pending'. Status saat ini: {$reserve->status}.");
             }
@@ -382,7 +382,8 @@ StockMovement::create([
             $originalUomId  = $locked->original_uom_id  ?? $locked->uom_id;
             $convertedUomId = $locked->converted_uom_id ?? $locked->uom_id;
 
-            $notes = $sisa > 0 ? "Partial release. Sisa {$sisa} dikembalikan ke stok." : null;
+            $partialNote = $sisa > 0 ? "Partial release. Sisa {$sisa} dikembalikan ke stok." : null;
+            $finalNotes  = implode(' ', array_filter([$notes, $partialNote])) ?: null;
 
             StockMovement::create([
                 'stock_id'         => $locked->id,
@@ -395,7 +396,7 @@ StockMovement::create([
                 'original_qty'     => $originalQty,
                 'converted_qty'    => $qty,
                 'reference_no'     => $referenceNo,
-                'notes'            => $notes,
+                'notes'            => $finalNotes,
                 'created_by'       => $userId,
             ]);
 
