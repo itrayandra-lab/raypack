@@ -154,13 +154,27 @@
                 {data: 'invoice_no',   name: 't_invoices.invoice_no'},
                 {data: 'col_tanggal',  name: 't_invoices.created_at', orderable: true, searchable: false},
                 {data: 'col_status',   name: 't_invoices.type', orderable: false, searchable: false},
-                {data: 'col_po',       name: 't_purchase_orders.po_number', orderable: false, searchable: false},
-                {data: 'col_supplier', name: 'm_supplier.supplier_name', orderable: false, searchable: false},
+                {data: 'col_po',       name: 't_purchase_orders.po_number', orderable: false, searchable: true},
+                {data: 'col_supplier', name: 'm_supplier.supplier_name', orderable: false, searchable: true},
                 {data: 'col_tagihan',  name: 't_invoices.grand_total', orderable: false, searchable: false},
                 {data: 'action',       name: 'action', orderable: false, searchable: false, width: '80px'}
             ]
         });
 
+        // Filter events
+        var filterTimer;
+        $('#filter-po, #filter-supplier').on('keyup', function() {
+            clearTimeout(filterTimer);
+            filterTimer = setTimeout(function() {
+                table.ajax.reload();
+            }, 400);
+        });
+
+        $('#btn-reset-filter').on('click', function() {
+            $('#filter-po').val('');
+            $('#filter-supplier').val('');
+            table.ajax.reload();
+        });
 
         $('#po_id').change(function() {
             var poId = $(this).val();
