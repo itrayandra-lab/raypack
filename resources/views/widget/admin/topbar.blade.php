@@ -13,7 +13,13 @@
             <div class="">
                 <div class="pull-left">
                     <button type="button" class="button-menu-mobile open-left waves-effect waves-light">
-                        <i class="ion-navicon"></i>
+                        <span class="icon-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="3" y1="6" x2="21" y2="6"/>
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                                <line x1="3" y1="18" x2="21" y2="18"/>
+                            </svg>
+                        </span>
                     </button>
                     @php
                         $user = auth()->user();
@@ -112,7 +118,12 @@
                             $unreadCount = $unreadNotifications->count();
                         @endphp
                         <a href="#" data-target="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="true">
-                            <i class="fa fa-bell"></i> 
+                            <span class="icon-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                                </svg>
+                            </span>
                             @if($unreadCount > 0)
                                 <span class="badge badge-xs badge-danger">{{ $unreadCount }}</span>
                             @endif
@@ -151,12 +162,27 @@
                         </ul>
                     </li>
                     <li class="hidden-xs">
-                        <a href="#" id="btn-fullscreen" class="waves-effect waves-light"><i
-                                class="fa fa-crosshairs"></i></a>
+                        <a href="#" id="btn-fullscreen" class="waves-effect waves-light">
+                            <span class="icon-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="15 3 21 3 21 9"/>
+                                    <polyline points="9 21 3 21 3 15"/>
+                                    <line x1="21" y1="3" x2="14" y2="10"/>
+                                    <line x1="3" y1="21" x2="10" y2="14"/>
+                                </svg>
+                            </span>
+                        </a>
                     </li>
                     <li class="dropdown hidden-xs">
                         <a href="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="false">
-                            <i class="fa fa-globe"></i> <span class="hidden-sm">{{ strtoupper(app()->getLocale()) }}</span>
+                            <span class="icon-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <line x1="2" y1="12" x2="22" y2="12"/>
+                                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                                </svg>
+                            </span>
+                            <span class="hidden-sm">{{ strtoupper(app()->getLocale()) }}</span>
                         </a>
                         <ul class="dropdown-menu">
                             <li class="{{ app()->getLocale() == 'id' ? 'active' : '' }}">
