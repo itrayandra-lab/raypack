@@ -852,6 +852,16 @@ Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
                 Route::post('/{check}/cancel-booking', [\App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
             });
 
+            // Produksi
+            Route::prefix('produksi')->name('produksi.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'index'])->name('index');
+                Route::get('/create', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'create'])->name('create');
+                Route::get('/create/{check}', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'createWithCheck'])->name('create.with-check');
+                Route::post('/', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'store'])->name('store');
+                Route::get('/{production}/show', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'show'])->name('show');
+                Route::get('/api/checks', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'apiChecks'])->name('api.checks');
+            });
+
             // Revisi Formulasi
             Route::prefix('formula-revision')->name('formula-revision.')->group(function () {
                 Route::get('/', [\App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController::class, 'index'])->name('index');

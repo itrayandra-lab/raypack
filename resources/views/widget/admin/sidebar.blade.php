@@ -577,7 +577,7 @@
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
-                        <i class="fa fa-cube"></i> <span>Gudang Bahan Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                        <i class="fa fa-cube"></i> <span>Gudang Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li>
@@ -651,7 +651,7 @@
                 <!-- PPIC -->
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Revisi Formulasi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Produksi', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -663,6 +663,11 @@
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
                                 <i class="mdi mdi-circle-small"></i> Riwayat Cek
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Produksi') }}" href="{{ route('ppic.produksi.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
                         <li>

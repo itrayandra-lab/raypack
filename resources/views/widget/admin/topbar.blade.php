@@ -14,13 +14,25 @@
                 <div class="pull-left">
                     <button type="button" class="button-menu-mobile open-left waves-effect waves-light">
                         <span class="icon-btn">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="3" y1="6" x2="21" y2="6"/>
-                                <line x1="3" y1="12" x2="21" y2="12"/>
-                                <line x1="3" y1="18" x2="21" y2="18"/>
-                            </svg>
+                            <svg class="menu-toggle-icon lucide lucide-chevrons-right-icon lucide-chevrons-right" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg>
+                            <svg class="menu-toggle-icon lucide lucide-chevrons-left-icon lucide-chevrons-left" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
                         </span>
                     </button>
+                    <script>
+                        (function() {
+                            var icons = document.querySelectorAll('.menu-toggle-icon');
+                            var wrapper = document.getElementById('wrapper');
+                            function updateIcon() {
+                                var isEnlarged = wrapper.classList.contains('enlarged');
+                                icons[0].style.display = isEnlarged ? '' : 'none';
+                                icons[1].style.display = isEnlarged ? 'none' : '';
+                            }
+                            updateIcon();
+                            document.querySelector('.button-menu-mobile').addEventListener('click', function() {
+                                setTimeout(updateIcon, 50);
+                            });
+                        })();
+                    </script>
                     @php
                         $user = auth()->user();
                         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
@@ -112,6 +124,16 @@
 
 
                 <ul class="nav navbar-nav navbar-right pull-right">
+                    <li class="hidden-xs">
+                        <a href="#" id="btn-search" class="waves-effect waves-light">
+                            <span class="icon-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                            </span>
+                        </a>
+                    </li>
                     <li class="dropdown hidden-xs">
                         @php
                             $unreadNotifications = \App\Models\Notification::getUnreadForUser(auth()->id());
@@ -220,3 +242,191 @@
         </div>
     </div>
 </div>
+
+<div id="search-modal" class="search-modal" style="display:none;">
+    <div class="search-modal-backdrop"></div>
+    <div class="search-modal-content">
+        <div class="search-modal-header">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="search-input" class="search-input" placeholder="Cari menu..." autocomplete="off" autofocus>
+        </div>
+        <div id="search-results" class="search-results">
+            <div class="search-no-result">Ketik nama menu yang ingin dicari...</div>
+        </div>
+        <div class="search-modal-footer">
+            <span class="footer-item"><kbd>↑</kbd><kbd>↓</kbd> Navigasi</span>
+            <span class="footer-item"><kbd>Enter</kbd> Pilih</span>
+            <span class="footer-item"><kbd>Esc</kbd> Tutup</span>
+        </div>
+    </div>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var btnSearch = document.getElementById('btn-search');
+    var modal = document.getElementById('search-modal');
+    if (!btnSearch || !modal) return;
+    var backdrop = modal.querySelector('.search-modal-backdrop');
+    var input = document.getElementById('search-input');
+    var results = document.getElementById('search-results');
+
+    var menuItems = [];
+    var allLinks = document.querySelectorAll('#sidebar-menu a');
+    allLinks.forEach(function(link) {
+        var text = link.textContent.trim();
+        if (!text) return;
+        var href = link.getAttribute('href');
+        if (!href || href === '#' || href === 'javascript:void(0);') return;
+
+        var parent = link.closest('.has_sub');
+        var parentName = '';
+        if (parent) {
+            var parentLink = parent.children[0].tagName === 'A' ? parent.children[0] : parent.querySelector('a');
+            if (parentLink) {
+                parentName = parentLink.textContent.trim().replace(/\+|\-/g, '').trim();
+            }
+        }
+
+        menuItems.push({
+            text: text,
+            href: href,
+            parent: parentName
+        });
+    });
+
+    function openModal() {
+        modal.style.display = 'flex';
+        input.value = '';
+        results.innerHTML = '<div class="search-no-result">Ketik nama menu yang ingin dicari...</div>';
+        setTimeout(function() { input.focus(); }, 100);
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+    }
+
+    btnSearch.addEventListener('click', function(e) {
+        e.preventDefault();
+        openModal();
+    });
+
+    backdrop.addEventListener('click', closeModal);
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModal();
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+            e.preventDefault();
+            if (modal.style.display === 'none' || !modal.style.display) {
+                openModal();
+            } else {
+                closeModal();
+            }
+        }
+    });
+
+    var selectedIndex = -1;
+
+    function highlightMatch(str, query) {
+        if (!query) return str;
+        var idx = str.toLowerCase().indexOf(query);
+        if (idx === -1) return str;
+        return str.slice(0, idx) + '<mark>' + str.slice(idx, idx + query.length) + '</mark>' + str.slice(idx + query.length);
+    }
+
+    function renderResults(query) {
+        var q = query.toLowerCase().trim();
+        results.innerHTML = '';
+        selectedIndex = -1;
+
+        if (!q) {
+            results.innerHTML = '<div class="search-no-result">Ketik nama menu yang ingin dicari...</div>';
+            return;
+        }
+
+        var filtered = menuItems.filter(function(item) {
+            return item.text.toLowerCase().includes(q) || item.parent.toLowerCase().includes(q);
+        });
+
+        if (filtered.length === 0) {
+            results.innerHTML = '<div class="search-no-result">Menu tidak ditemukan</div>';
+            return;
+        }
+
+        filtered.forEach(function(item, index) {
+            var div = document.createElement('a');
+            div.className = 'search-result-item';
+            div.href = item.href;
+
+            var iconDiv = document.createElement('div');
+            iconDiv.className = 'result-icon';
+            iconDiv.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+
+            var textDiv = document.createElement('div');
+            textDiv.className = 'result-text';
+            textDiv.innerHTML = highlightMatch(item.text, q);
+
+            var metaDiv = document.createElement('div');
+            if (item.parent) {
+                metaDiv.className = 'result-path';
+                metaDiv.innerHTML = highlightMatch(item.parent, q);
+            } else {
+                metaDiv.className = 'result-badge';
+                metaDiv.textContent = 'Halaman';
+            }
+
+            var wrapper = document.createElement('div');
+            wrapper.style.cssText = 'flex:1';
+            wrapper.appendChild(textDiv);
+            wrapper.appendChild(metaDiv);
+
+            div.appendChild(iconDiv);
+            div.appendChild(wrapper);
+
+            div.addEventListener('click', function(e) {
+                closeModal();
+            });
+
+            results.appendChild(div);
+        });
+    }
+
+    input.addEventListener('input', function() {
+        renderResults(this.value);
+    });
+
+    input.addEventListener('keydown', function(e) {
+        var items = results.querySelectorAll('.search-result-item');
+        if (items.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (selectedIndex < items.length - 1) selectedIndex++;
+            if (selectedIndex >= 0) {
+                items.forEach(function(item) { item.classList.remove('active'); });
+                items[selectedIndex].classList.add('active');
+                items[selectedIndex].scrollIntoView({ block: 'nearest' });
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (selectedIndex > 0) selectedIndex--;
+            if (selectedIndex >= 0) {
+                items.forEach(function(item) { item.classList.remove('active'); });
+                items[selectedIndex].classList.add('active');
+                items[selectedIndex].scrollIntoView({ block: 'nearest' });
+            }
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            var selected = items[selectedIndex];
+            if (selected && selected.href) {
+                closeModal();
+                window.location.href = selected.href;
+            }
+        }
+    });
+});
+</script>
