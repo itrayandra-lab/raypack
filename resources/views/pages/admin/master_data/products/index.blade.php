@@ -123,7 +123,7 @@ $(document).ready(function() {
                             <table class="table table-bordered">
                                 <tr><td><strong>Brand</strong></td><td>${response.brand_info.name} (${response.brand_info.code})<br><small class="text-muted">${response.brand_info.customer}</small></td></tr>
                                 <tr><td><strong>Kategori</strong></td><td>${response.category_info.name} (${response.category_info.code})</td></tr>
-                                <tr><td><strong>Formulasi</strong></td><td>${response.formulation_info.formula_no}<br><small class="text-muted">${response.formulation_info.product_name}</small><br><span class="badge badge-success">${response.formulation_info.status}</span></td></tr>
+                                <tr><td><strong>Formulasi</strong></td><td>${response.formulation_info.formula_no}${response.bpom_name ? `<br><small class="text-success"><i class="fa fa-file-text-o"></i> ${response.bpom_name}</small>` : ''}<br><small class="text-muted">${response.formulation_info.product_name}</small><br><span class="badge badge-success">${response.formulation_info.status}</span></td></tr>
                             </table>
                         </div>
                     </div>

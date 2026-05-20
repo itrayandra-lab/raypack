@@ -69,6 +69,11 @@
                                         <label for="name">Nama Produk</label>
                                         <input type="text" class="form-control" id="name" name="name" 
                                                value="{{ $product->name }}" placeholder="Masukkan nama produk lengkap">
+                                        @if($bpomName)
+                                            <small id="bpom-ref" class="text-success" style="display: {{ $product->name ? 'none' : 'block' }}; margin-top: 3px;">
+                                                <i class="fa fa-file-text-o"></i> Referensi: {{ $bpomName }}
+                                            </small>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -775,6 +780,7 @@ $(document).ready(function() {
 
     $('#name').on('input', function() {
         $(this).val(toProperCase($(this).val()));
+        $('#bpom-ref').toggle($(this).val() === '');
     });
 
     $('#pendaftar_bpom').on('input', function() {

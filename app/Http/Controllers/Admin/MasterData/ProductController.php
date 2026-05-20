@@ -22,7 +22,7 @@ class ProductController extends Controller
         if ($request->ajax()) {
             $user = auth()->user();
             
-            $products = Product::with(['brand.customer', 'category', 'formulation.sampleRequest', 'variants.uom'])
+            $products = Product::with(['brand.customer', 'category', 'formulation.sampleRequest', 'formulation.bpomProducts', 'variants.uom'])
                 ->select('m_products.*')
                 ->orderBy('created_at', 'desc');
             
@@ -31,9 +31,19 @@ class ProductController extends Controller
             return DataTables::of($products)
                 ->addIndexColumn()
                 ->addColumn('product_info', function ($row) {
-                $displayName = $row->name ?: '-';
-                if (in_array($row->status, ['Draft', 'Proses BPOM']) && $row->formulation) {
-                    $displayName = $row->formulation->product_name;
+                $displayName = '-';
+
+                if ($row->formulation) {
+                    $bpomProduct = $row->formulation->bpomProducts->first();
+                    if ($bpomProduct && $bpomProduct->product_name) {
+                        $displayName = $bpomProduct->product_name;
+                    } elseif ($row->formulation->product_name) {
+                        $displayName = $row->formulation->product_name;
+                    }
+                }
+
+                if ($displayName === '-' && $row->name) {
+                    $displayName = $row->name;
                 }
 
                 $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
@@ -245,12 +255,29 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])->findOrFail($id);
+        $product = Product::with(['brand.customer', 'category', 'formulation.bpomProducts', 'variants.uom'])->findOrFail($id);
+
+        $productName = '-';
+        $bpomName = null;
+
+        if ($product->formulation) {
+            $bpomProduct = $product->formulation->bpomProducts->first();
+            if ($bpomProduct && $bpomProduct->product_name) {
+                $productName = $bpomProduct->product_name;
+                $bpomName = $bpomProduct->product_name;
+            } elseif ($product->formulation->product_name) {
+                $productName = $product->formulation->product_name;
+            }
+        }
+
+        if ($productName === '-' && $product->name) {
+            $productName = $product->name;
+        }
 
         return response()->json([
             'product' => [
                 'id' => $product->id,
-                'name' => $product->name,
+                'name' => $productName,
                 'sku_code' => $product->sku_code,
                 'description' => $product->description,
                 'pendaftar_bpom' => $product->pendaftar_bpom,
@@ -283,14 +310,23 @@ class ProductController extends Controller
                     'uom_symbol' => $variant->uom->symbol,
                     'display_name' => $variant->display_name
                 ];
-        })
+        }),
+            'bpom_name' => $bpomName,
         ]);
     }
 
     public function edit($id)
     {
-        $product = Product::with('variants')->findOrFail($id);
+        $product = Product::with(['variants', 'formulation.bpomProducts'])->findOrFail($id);
         $page = 'Edit Produk';
+
+        $bpomName = null;
+        if ($product->formulation) {
+            $bpomProduct = $product->formulation->bpomProducts->first();
+            if ($bpomProduct && $bpomProduct->product_name) {
+                $bpomName = $bpomProduct->product_name;
+            }
+        }
 
         $user = auth()->user();
         $companyId = $user->employee->company_id ?? null;
@@ -331,7 +367,7 @@ class ProductController extends Controller
 
         $companies = Company::all();
 
-        return view('pages.admin.master_data.products.edit', compact('page', 'product', 'brands', 'categories', 'formulations', 'uoms', 'statuses', 'companies'));
+        return view('pages.admin.master_data.products.edit', compact('page', 'product', 'brands', 'categories', 'formulations', 'uoms', 'statuses', 'companies', 'bpomName'));
     }
 
     public function update(Request $request, $id)
