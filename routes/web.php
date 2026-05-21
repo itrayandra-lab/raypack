@@ -299,6 +299,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::patch('procurement-orders/{procurementOrder}/status', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
         Route::post('procurement-orders/{procurementOrder}/delivery', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class, 'updateDelivery'])->name('procurement-orders.update-delivery')->middleware('permission:edit procurement orders');
         Route::resource('procurement-orders', \App\Http\Controllers\Admin\Purchasing\ProcurementOrderController::class)->middleware('permission:view procurement orders');
+        Route::get('procurement-orders/{procurementOrder}/pdf', [\App\Http\Controllers\Admin\Purchasing\ProcurementOrderPdfController::class, 'preview'])->name('procurement-orders.pdf');
 
         # Marketing Sample Request (Khusus Marketing)
         Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
@@ -859,6 +860,7 @@ Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
                 Route::get('/create/{check}', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'createWithCheck'])->name('create.with-check');
                 Route::post('/', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'store'])->name('store');
                 Route::get('/{production}/show', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'show'])->name('show');
+                Route::post('/{item}/update-rencana', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'updateRencana'])->name('update-rencana');
                 Route::get('/api/checks', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'apiChecks'])->name('api.checks');
             });
 

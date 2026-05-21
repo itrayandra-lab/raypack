@@ -244,6 +244,9 @@
                     <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
+                    <a href="{{ route('procurement-orders.pdf', $po->id) }}" target="_blank" class="btn btn-danger">
+                        <i class="fa fa-file-pdf-o"></i> Print PDF
+                    </a>
                     @if($hasIngredientPending && in_array($po->status, ['Sent', 'Partial', 'Return']))
                     <a href="{{ route('warehouse.penerimaan-po.create', ['po_id' => $po->id]) }}" class="btn btn-primary">
                         <i class="fa fa-inbox"></i> Terima Barang

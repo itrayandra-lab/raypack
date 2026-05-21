@@ -13,7 +13,7 @@
                     @csrf
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-8">
                             <div class="form-group">
                                 <label>Pilih PO <span class="text-danger">*</span></label>
                                 <select id="po_select" class="form-control" required>
@@ -21,19 +21,14 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Tanggal Rencana Produksi <span class="text-danger">*</span></label>
-                                <input type="date" name="production_date" id="production_date" class="form-control" value="{{ old('production_date') }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label>Qty Produksi <span class="text-danger">*</span></label>
                                 <input type="number" step="0.001" name="qty_production" id="qty_production" class="form-control" required>
                             </div>
                         </div>
                     </div>
+                    <input type="hidden" name="production_date" id="production_date" value="">
 
                     <div class="row">
                         <div class="col-md-4">
@@ -232,7 +227,9 @@ $(document).ready(function () {
     var uomSymbol = '';
     var yearMonth = '{{ $yearMonth }}';
     var batchSeq = {{ $batchSeq }};
-    var prodDate = '';
+    var today = new Date().toISOString().split('T')[0];
+    var prodDate = today;
+    $('#production_date').val(today);
 
     $('#po_select').on('change', function () {
         var d = $(this).select2('data')[0];
@@ -291,11 +288,6 @@ $(document).ready(function () {
             $('#po_select').next('.select2-container').find('.select2-selection').addClass('is-invalid');
             return;
         }
-        if (!$('#production_date').val()) {
-            $('#production_date').addClass('is-invalid').after('<div class="invalid-feedback">Tanggal wajib diisi.</div>');
-            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
-            return;
-        }
         if (!$('#qty_production').val() || parseFloat($('#qty_production').val()) <= 0) {
             $('#qty_production').addClass('is-invalid').after('<div class="invalid-feedback">Qty produksi wajib diisi.</div>');
             btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
@@ -316,7 +308,7 @@ $(document).ready(function () {
         form.find('.invalid-feedback').remove();
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
-        $('.batch-prod-date').val($('#production_date').val());
+        $('.batch-prod-date').val(prodDate);
 
         $.ajax({
             url: form.attr('action'),

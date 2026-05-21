@@ -651,7 +651,7 @@
                 <!-- PPIC -->
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Produksi', 'PPIC - Revisi Formulasi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -666,11 +666,6 @@
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'PPIC - Produksi') }}" href="{{ route('ppic.produksi.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Produksi
-                            </a>
-                        </li>
-                        <li>
                             <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Revisi Formulasi
                                 @php
@@ -679,6 +674,21 @@
                                 @if($pendingRevisi > 0)
                                     <span class="badge badge-warning pull-right" style="font-size:9px;">{{ $pendingRevisi }}</span>
                                 @endif
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- Produksi -->
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}">
+                        <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}" href="{{ route('ppic.produksi.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
                     </ul>

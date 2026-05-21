@@ -247,6 +247,9 @@
                 <a href="{{ route('procurement-orders.index') }}" class="btn btn-default">
                     <i class="fa fa-arrow-left"></i> Kembali
                 </a>
+                <a href="{{ route('procurement-orders.pdf', $po->id) }}" target="_blank" class="btn btn-danger">
+                    <i class="fa fa-file-pdf-o"></i> Print PDF
+                </a>
                 @if($po->status === 'Draft')
                     @can('edit procurement orders')
                     <a href="{{ route('procurement-orders.edit', $po->id) }}" class="btn btn-warning">

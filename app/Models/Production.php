@@ -10,7 +10,6 @@ class Production extends Model
 
     protected $fillable = [
         'production_no',
-        'production_date',
         'check_id',
         'po_id',
         'po_item_id',

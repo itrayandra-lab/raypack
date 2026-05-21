@@ -23,20 +23,21 @@
                 @endif
 
                 <div class="mb-3" style="margin-bottom:15px;">
-                    <a href="{{ route('ppic.produksi.create') }}" class="btn btn-primary"><i class="fa fa-plus"></i> Tambah Rencana</a>
+                    <a href="{{ route('ppic.produksi.create') }}" class="btn btn-primary"><i class="fa fa-plus"></i> Tambah Produksi</a>
                 </div>
 
                 <div class="table-responsive">
                     <table id="produksi-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
-                                <th style="width: 40px;">#</th>
-                                <th>No Batch</th>
+                                <th style="width: 30px;">#</th>
                                 <th>Produk</th>
-                                <th>Qty (kg)</th>
+                                <th>Batch</th>
+                                <th>Netto & Qty</th>
+                                <th>Estimasi Produk</th>
                                 <th>Tgl Produksi</th>
                                 <th>Status</th>
-                                <th style="width: 100px;">Aksi</th>
+                                <th style="width: 80px;">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -46,25 +47,61 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="aturRencanaModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form id="aturRencanaForm" method="POST">
+                @csrf
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">Atur Rencana Produksi</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info" id="batch-info-display"></div>
+                    <div class="form-group">
+                        <label>Tanggal Produksi</label>
+                        <input type="date" name="production_date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select name="status" class="form-control" required>
+                            <option value="pending">Pending</option>
+                            <option value="planned">Planned</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="rejected">Rejected</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
 $(document).ready(function () {
-    $('#produksi-table').DataTable({
+    const table = $('#produksi-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('ppic.produksi.index') }}",
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'batch_no' },
-            { data: 'product_name' },
-            { data: 'qty' },
-            { data: 'production_date' },
-            { data: 'status' },
+            { data: 'product_info', name: 'product_info' },
+            { data: 'batch_info', name: 'batch_info' },
+            { data: 'netto_qty', name: 'netto_qty', orderable: false, searchable: false },
+            { data: 'estimasi', name: 'estimasi', orderable: false, searchable: false },
+            { data: 'tgl_produksi', name: 'tgl_produksi', orderable: true, searchable: false },
+            { data: 'status', orderable: false },
             { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[4, 'desc']],
+        order: [[6, 'desc']],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
@@ -80,6 +117,38 @@ $(document).ready(function () {
                 previous: "Sebelumnya"
             }
         }
+    });
+
+    $(document).on('click', '.btn-atur-rencana', function () {
+        const id = $(this).data('id');
+        const batch = $(this).data('batch');
+        $('#batch-info-display').text('Batch: ' + batch);
+        $('#aturRencanaForm').attr('action', '{{ route("ppic.produksi.update-rencana", ":id") }}'.replace(':id', id));
+        $('#aturRencanaModal').modal('show');
+    });
+
+    $('#aturRencanaForm').on('submit', function (e) {
+        e.preventDefault();
+        const form = $(this);
+        const btn = form.find('button[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: form.attr('action'),
+            method: 'POST',
+            data: form.serialize(),
+            success: function () {
+                $('#aturRencanaModal').modal('hide');
+                table.ajax.reload();
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Rencana produksi berhasil diperbarui.', timer: 2000, showConfirmButton: false });
+            },
+            error: function (xhr) {
+                const msg = xhr.responseJSON?.message || 'Terjadi kesalahan.';
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+            },
+            complete: function () {
+                btn.prop('disabled', false).html('Simpan');
+            }
+        });
     });
 });
 </script>
