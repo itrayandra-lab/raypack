@@ -84,6 +84,41 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+.tt-hover {
+    visibility: hidden;
+    opacity: 0;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #333;
+    color: #fff;
+    font-size: 11px;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 4px;
+    z-index: 999;
+    pointer-events: none;
+    transition: opacity 0.1s ease;
+}
+.tt-hover::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #333;
+}
+.btn-atur-rencana:hover .tt-hover {
+    visibility: visible;
+    opacity: 1;
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
 $(document).ready(function () {
@@ -122,7 +157,12 @@ $(document).ready(function () {
     $(document).on('click', '.btn-atur-rencana', function () {
         const id = $(this).data('id');
         const batch = $(this).data('batch');
+        const currentDate = $(this).data('production-date') || '';
+        const currentStatus = $(this).data('status') || 'pending';
+
         $('#batch-info-display').text('Batch: ' + batch);
+        $('input[name="production_date"]').val(currentDate);
+        $('select[name="status"]').val(currentStatus);
         $('#aturRencanaForm').attr('action', '{{ route("ppic.produksi.update-rencana", ":id") }}'.replace(':id', id));
         $('#aturRencanaModal').modal('show');
     });

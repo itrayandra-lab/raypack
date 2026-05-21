@@ -49,8 +49,10 @@ class ProduksiController extends Controller
                     return '<div style="line-height:1.6"><strong>' . $pi->batch_no . '</strong></div>';
                 })
                 ->addColumn('tgl_produksi', function($pi) {
-                    $text = $pi->production_date ? date('d/m/Y', strtotime($pi->production_date)) : '<i class="fa fa-calendar"></i> Atur Rencana';
-                    return '<span class="btn-atur-rencana" style="cursor:pointer;border-bottom:1px dashed #aaa;" data-id="' . $pi->id . '" data-batch="' . $pi->batch_no . '">' . $text . '</span>';
+                    $hasDate = $pi->production_date ? true : false;
+                    $text = $hasDate ? date('d/m/Y', strtotime($pi->production_date)) : 'Atur Rencana';
+                    $dateVal = $hasDate ? date('Y-m-d', strtotime($pi->production_date)) : '';
+                    return '<span class="btn-atur-rencana label label-' . ($hasDate ? 'primary' : 'warning') . '" style="cursor:pointer;font-size:11px;display:inline-block;padding:4px 8px;position:relative;" data-tt="Klik disini untuk atur rencana" data-id="' . $pi->id . '" data-batch="' . $pi->batch_no . '" data-production-date="' . $dateVal . '" data-status="' . $pi->status . '"><i class="fa fa-calendar"></i> ' . $text . '<span class="tt-hover">Klik disini untuk atur rencana</span></span>';
                 })
                 ->addColumn('netto_qty', function($pi) use ($fmtQty) {
                     $netto = $pi->production?->netto ? $fmtQty($pi->production->netto) . ' ' . ($pi->production?->uom?->symbol ?? $pi->production?->check?->uom?->symbol ?? '') : '-';
@@ -69,7 +71,9 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('status', function($pi) {
                     $labels = ['pending' => 'label-default', 'planned' => 'label-primary', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];
-                    return '<span class="label ' . ($labels[$pi->status] ?? 'label-default') . '">' . ucfirst(str_replace('_', ' ', $pi->status)) . '</span>';
+                    $statusText = ucfirst(str_replace('_', ' ', $pi->status));
+                    $dateVal = $pi->production_date ? date('Y-m-d', strtotime($pi->production_date)) : '';
+                    return '<span class="btn-atur-rencana label ' . ($labels[$pi->status] ?? 'label-default') . '" style="cursor:pointer;position:relative;" data-tt="Klik disini untuk atur rencana" data-id="' . $pi->id . '" data-batch="' . $pi->batch_no . '" data-production-date="' . $dateVal . '" data-status="' . $pi->status . '"><i class="fa fa-pencil-square-o"></i> ' . $statusText . '<span class="tt-hover">Klik disini untuk atur rencana</span></span>';
                 })
                 ->addColumn('action', function($pi) {
                     return '<a href="' . route('ppic.produksi.show', $pi->production_id) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>';
