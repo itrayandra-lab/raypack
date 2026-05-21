@@ -38,7 +38,7 @@ class InvoiceService
         }
 
         $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
-        return "{$prefix}/{$formattedNo}/{$supplierCode}/P/{$romanMonth}/{$year}";
+        return "{$formattedNo}-{$prefix}/{$supplierCode}/P/{$romanMonth}/{$year}";
     }
 
     private function getRomanNumeral($month)

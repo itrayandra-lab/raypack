@@ -10,6 +10,9 @@
                     <a href="{{ route('invoices.create') }}" class="btn btn-primary">
                         <i class="fa fa-plus"></i> Buat Invoice
                     </a>
+                    <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modalExportExcel">
+                        <i class="fa fa-file-excel-o"></i> Export Excel
+                    </button>
                 </div>
             </div>
             <div class="panel-body">
@@ -125,6 +128,37 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-success" id="btn-submit-generate">Generate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Modal Export Excel -->
+<div id="modalExportExcel" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-file-excel-o text-success"></i> Export Excel Invoice</h4>
+            </div>
+            <form action="{{ route('invoices.export-excel') }}" method="GET" target="_blank">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Tanggal Awal <span class="text-danger">*</span></label>
+                        <input type="date" name="tgl_awal" class="form-control"
+                               value="{{ date('Y-01-01') }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tanggal Akhir <span class="text-danger">*</span></label>
+                        <input type="date" name="tgl_akhir" class="form-control"
+                               value="{{ date('Y-12-31') }}" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fa fa-download"></i> Download Excel
+                    </button>
                 </div>
             </form>
         </div>
