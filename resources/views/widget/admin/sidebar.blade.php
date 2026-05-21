@@ -657,7 +657,7 @@
                     <ul class="list-unstyled">
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Cek Kebutuhan Bahan Baku') }}" href="{{ route('ppic.material-check.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Cek Kebutuhan Bahan Baku
+                                <i class="mdi mdi-circle-small"></i> Cek Kebutuhan BB
                             </a>
                         </li>
                         <li>

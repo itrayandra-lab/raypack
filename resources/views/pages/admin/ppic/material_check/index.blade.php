@@ -35,7 +35,7 @@
                                 <th>Tanggal PO</th>
                                 <th>Nama Customer</th>
                                 <th>Produk & Detail</th>
-                                <th>Status PO</th>
+                                <th>Cek Bahan</th>
                                 <th style="width: 130px;">Aksi</th>
                             </tr>
                         </thead>
@@ -59,9 +59,9 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'po_number_display', name: 'po_number' },
-            { data: 'po_date_display', name: 'po_date' },
-            { data: 'customer_name', name: 'customer.nama_customer' },
+            { data: 'po_number_display', name: 'po_number', searchable: false },
+            { data: 'po_date_display', name: 'po_date', searchable: false },
+            { data: 'customer_name', name: 'customer.nama_customer', searchable: false },
             { data: 'items_info', orderable: false, searchable: false },
             { data: 'status', orderable: false, searchable: false },
             { data: 'action', orderable: false, searchable: false },

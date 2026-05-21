@@ -60,6 +60,9 @@ class PpicMaterialCheckController extends Controller
                       })
                       ->orWhereHas('items.product', function($prod) use ($searchValue) {
                           $prod->where('name', 'like', "%{$searchValue}%");
+                      })
+                      ->orWhereHas('items.product.brand', function($brand) use ($searchValue) {
+                          $brand->where('brand_name', 'like', "%{$searchValue}%");
                       });
                 });
             }
@@ -92,9 +95,6 @@ class PpicMaterialCheckController extends Controller
                     return $html;
                 })
                 ->addColumn('status', function($po) {
-                    $statusName = $po->statusOrder ? $po->statusOrder->name : '-';
-                    $html = '<span class="label label-warning">' . $statusName . '</span>';
-
                     $checks = $po->materialChecks;
                     if ($checks && $checks->isNotEmpty()) {
                         $count       = $checks->count();
@@ -113,12 +113,12 @@ class PpicMaterialCheckController extends Controller
                             $statusText = '<span style="color:#8a6d3b;">' . $totalCukup . ' cukup, ' . $totalKurang . ' kurang</span>';
                         }
 
-                        $html .= '<br><small style="font-size:10px;font-style:italic;color:#999;">'
+                        return '<span style="font-size:13px;color:#555;">'
                             . $count . ' sesi · ' . $statusText
-                            . '</small>';
+                            . '</span>';
                     }
 
-                    return $html;
+                    return '<span class="text-muted" style="font-size:11px;">—</span>';
                 })
                 ->addColumn('action', function($po) {
                     return '<a href="' . route('ppic.material-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs">
