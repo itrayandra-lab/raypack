@@ -363,7 +363,6 @@
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi Purchase Order ini?')">Konfirmasi</button>
                             </form>
                         @endcan
-                        
                     @elseif($status === 'PROCESS_PO')
                         {{-- PPIC can set to Pending from Process --}}
                         @can('set pending purchase orders')
@@ -389,6 +388,18 @@
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Kirim Purchase Order ini?')"><i class="fa fa-truck"></i> Kirim</button>
                             </form>
                         @endcan
+
+                    @elseif(in_array($status, ['CANCELED_PO', 'CANCEL_PO']))
+                        {{-- PO yang dibatalkan bisa dikonfirmasi ulang --}}
+                        @if($canConfirmPO)
+                            <div class="alert alert-warning" style="margin-top: 10px;">
+                                <strong>Perhatian:</strong> Purchase Order ini berstatus <strong>Batal</strong>. Anda dapat mengkonfirmasi ulang untuk mengaktifkannya kembali.
+                            </div>
+                            <form action="{{ route($routePrefix . '.confirm', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi ulang Purchase Order yang dibatalkan ini?')">Konfirmasi Ulang</button>
+                            </form>
+                        @endif
                     @endif
 
                 </div>
