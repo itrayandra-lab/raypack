@@ -10,6 +10,7 @@ use App\Models\ResourceMachine;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProduksiController extends Controller
@@ -17,18 +18,56 @@ class ProduksiController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = ProductionItem::with([
-                'production.check.purchaseOrder',
-                'production.check.poItem.product.brand',
-                'production.check.formula',
-                'production.check.uom',
-                'production.purchaseOrder',
-                'production.formula',
-                'production.uom',
-                'machine',
-            ])
-            ->select('t_production_items.*')
-            ->orderByDesc('created_at');
+            $query = ProductionItem::query()->setEagerLoads([])
+                ->select([
+                    'pi.*',
+                    'p.production_no',
+                    'p.netto as production_netto',
+                    'p.qty_po as production_qty_po',
+                    'p.qty_production as production_qty_production',
+                    'p.total_production as production_total_production',
+                    'p.total_lot as production_total_lot',
+                    'p.notes as production_notes',
+                    'p.check_id',
+                    'p.formula_id as production_formula_id',
+                    'p.uom_id as production_uom_id',
+                    'p.machine_id as production_machine_id',
+                    'c.overhead_type',
+                    'c.overhead_value',
+                    'c.po_id',
+                    'c.po_item_id',
+                    'c.formula_id as check_formula_id',
+                    'c.uom_id as check_uom_id',
+                    'po.po_number',
+                    'poi.product_id',
+                    'poi.qty as po_item_qty',
+                    'prod.name as product_name',
+                    'b.brand_name',
+                    'f.formula_no',
+                    'u.symbol as uom_symbol',
+                    'mc.machine_name as batch_machine_name',
+                    'mp.machine_name as prod_machine_name',
+                ])
+                ->from('t_production_items as pi')
+                ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+                ->leftJoin('t_ppic_material_check as c', 'p.check_id', '=', 'c.id')
+                ->leftJoin('t_purchase_orders as po', 'c.po_id', '=', 'po.id')
+                ->leftJoin('t_purchase_orders_items as poi', 'c.po_item_id', '=', 'poi.id')
+                ->leftJoin('t_formula as f', function($j) {
+                    $j->whereRaw('COALESCE(p.formula_id, c.formula_id) = f.id');
+                })
+                ->leftJoin('m_uom as u', function($j) {
+                    $j->whereRaw('COALESCE(p.uom_id, c.uom_id) = u.id');
+                })
+                ->leftJoin('m_products as prod', 'poi.product_id', '=', 'prod.id')
+                ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+                ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
+                ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->orderByDesc('pi.created_at');
+
+            if ($request->filled('status') && $request->status !== 'all') {
+                $query->where('pi.status', $request->status);
+            }
 
             $fmtQty = function($v) {
                 return (float)$v == (int)$v ? (int)$v : rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
@@ -36,10 +75,26 @@ class ProduksiController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->addColumn('info_po', function($pi) use ($fmtQty) {
+                    $poNumber = $pi->po_number ?? '-';
+                    $qtyPo = $pi->po_item_qty ?? 0;
+                    $overhead = '';
+                    if ($pi->overhead_type && $pi->overhead_type !== 'None') {
+                        $ohVal = $fmtQty($pi->overhead_value);
+                        $suffix = $pi->overhead_type === 'Persentase' ? '%' : ($pi->uom_symbol ?? '');
+                        $overhead = '<br><small class="text-muted">OH: ' . $ohVal . ' ' . $suffix . '</small>';
+                    }
+                    $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $poNumber . '</strong>'
+                        . '<br><small class="text-muted">Qty PO: ' . $fmtQty($qtyPo) . '</small>'
+                        . $overhead
+                        . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . '</div>';
+                })
                 ->addColumn('product_info', function($pi) use ($fmtQty) {
-                    $prod = $pi->production?->check?->poItem?->product ?? null;
-                    $productName = $prod ? (($prod->brand->brand_name ?? '') . ' ' . $prod->name) : '-';
-                    $formulaNo = $pi->production?->formula?->formula_no ?? $pi->production?->check?->formula?->formula_no ?? '-';
+                    $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
+                    $formulaNo = $pi->formula_no ?? '-';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $productName . '</strong><br>'
                         . '<small class="text-muted">#' . $formulaNo . '</small>'
@@ -49,13 +104,12 @@ class ProduksiController extends Controller
                     return '<div style="line-height:1.6"><strong>' . $pi->batch_no . '</strong></div>';
                 })
                 ->addColumn('tgl_produksi', function($pi) {
-                    $hasDate = $pi->production_date ? true : false;
-                    $text = $hasDate ? date('d/m/Y', strtotime($pi->production_date)) : 'Atur Rencana';
-                    $dateVal = $hasDate ? date('Y-m-d', strtotime($pi->production_date)) : '';
-                    return '<span class="btn-atur-rencana label label-' . ($hasDate ? 'primary' : 'warning') . '" style="cursor:pointer;font-size:11px;display:inline-block;padding:4px 8px;position:relative;" data-tt="Klik disini untuk atur rencana" data-id="' . $pi->id . '" data-batch="' . $pi->batch_no . '" data-production-date="' . $dateVal . '" data-status="' . $pi->status . '"><i class="fa fa-calendar"></i> ' . $text . '<span class="tt-hover">Klik disini untuk atur rencana</span></span>';
+                    $date = $pi->production_date;
+                    $dateVal = $date ? date('Y-m-d', strtotime($date)) : '';
+                    return '<input type="date" class="form-control input-sm tgl-produksi-input status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
                 })
                 ->addColumn('netto_qty', function($pi) use ($fmtQty) {
-                    $netto = $pi->production?->netto ? $fmtQty($pi->production->netto) . ' ' . ($pi->production?->uom?->symbol ?? $pi->production?->check?->uom?->symbol ?? '') : '-';
+                    $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . ($pi->uom_symbol ?? '') : '-';
                     $qtyBatch = $fmtQty($pi->qty) . ' gr';
                     return '<div style="line-height:1.6">'
                         . '<span>Netto: ' . $netto . '</span><br>'
@@ -63,39 +117,69 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('estimasi', function($pi) use ($fmtQty) {
-                    $nettoVal = (float)($pi->production?->netto ?? 0);
-                    $qtyVal   = (float)$pi->qty;
-                    $hasil    = ($nettoVal > 0) ? $qtyVal / $nettoVal : 0;
-                    $estimasi = $fmtQty($hasil);
+                    $nettoVal = (float)($pi->production_netto ?? 0);
+                    $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+                    $qtyInUom = (float)$pi->qty / $kgFactor;
+                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
+                    $estimasi = number_format($hasil, 0, ',', '.');
                     return '<div style="line-height:1.6"><strong>' . $estimasi . ' pcs</strong></div>';
                 })
                 ->addColumn('status', function($pi) {
-                    $labels = ['pending' => 'label-default', 'planned' => 'label-primary', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];
-                    $statusText = ucfirst(str_replace('_', ' ', $pi->status));
-                    $dateVal = $pi->production_date ? date('Y-m-d', strtotime($pi->production_date)) : '';
-                    return '<span class="btn-atur-rencana label ' . ($labels[$pi->status] ?? 'label-default') . '" style="cursor:pointer;position:relative;" data-tt="Klik disini untuk atur rencana" data-id="' . $pi->id . '" data-batch="' . $pi->batch_no . '" data-production-date="' . $dateVal . '" data-status="' . $pi->status . '"><i class="fa fa-pencil-square-o"></i> ' . $statusText . '<span class="tt-hover">Klik disini untuk atur rencana</span></span>';
+                    $statuses = [
+                        'pending' => 'Pending',
+                        'planned' => 'Direncanakan',
+                        'in_progress' => 'Diproses',
+                        'completed' => 'Selesai',
+                        'rejected' => 'Ditolak',
+                    ];
+                    $html = '<select class="form-control input-sm status-select status-' . $pi->status . '" data-id="' . $pi->id . '">';
+                    foreach ($statuses as $val => $label) {
+                        $sel = $pi->status === $val ? ' selected' : '';
+                        $html .= '<option value="' . $val . '"' . $sel . '>' . $label . '</option>';
+                    }
+                    $html .= '</select>';
+                    return $html;
                 })
                 ->addColumn('action', function($pi) {
-                    return '<a href="' . route('ppic.produksi.show', $pi->production_id) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>';
+                    $btn = '<a href="' . route('ppic.produksi.show-item', $pi->id) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>';
+                    $btn .= ' <button type="button" class="btn btn-warning btn-xs btn-edit-item" data-id="' . $pi->id . '" data-batch="' . e($pi->batch_no) . '" data-qty="' . $pi->qty . '" data-production_date="' . $pi->production_date . '" data-expired_date="' . $pi->expired_date . '" data-machine_id="' . $pi->machine_id . '" data-status="' . $pi->status . '"><i class="fa fa-pencil"></i> Edit</button>';
+                    return $btn;
                 })
                 ->filterColumn('product_info', function($query, $keyword) {
-                    $query->whereHas('production.check.poItem.product', function($q) use ($keyword) {
-                        $q->where('name', 'like', "%{$keyword}%");
-                    })->orWhereHas('production.check.poItem.product.brand', function($q) use ($keyword) {
-                        $q->where('brand_name', 'like', "%{$keyword}%");
-                    })->orWhereHas('production.formula', function($q) use ($keyword) {
-                        $q->where('formula_no', 'like', "%{$keyword}%");
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('prod.name', 'like', "%{$keyword}%")
+                          ->orWhere('b.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('f.formula_no', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('info_po', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('po.po_number', 'like', "%{$keyword}%")
+                          ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
+                          ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
                     });
                 })
                 ->filterColumn('batch_info', function($query, $keyword) {
-                    $query->where('batch_no', 'like', "%{$keyword}%");
+                    $query->where('pi.batch_no', 'like', "%{$keyword}%");
                 })
-                ->rawColumns(['product_info', 'batch_info', 'tgl_produksi', 'netto_qty', 'estimasi', 'status', 'action'])
+                ->rawColumns(['info_po', 'product_info', 'batch_info', 'tgl_produksi', 'netto_qty', 'estimasi', 'status', 'action'])
                 ->make(true);
         }
 
         $page = 'PPIC - Produksi';
-        return view('pages.admin.ppic.produksi.index', compact('page'));
+        $statusCounts = [
+            'pending' => ProductionItem::where('status', 'pending')->count(),
+            'planned' => ProductionItem::where('status', 'planned')->count(),
+            'in_progress' => ProductionItem::where('status', 'in_progress')->count(),
+            'completed' => ProductionItem::where('status', 'completed')->count(),
+            'rejected' => ProductionItem::where('status', 'rejected')->count(),
+        ];
+        $totalCount = array_sum($statusCounts);
+        $machines = ResourceMachine::where('status', 'Active')
+            ->orderBy('machine_name')
+            ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
+        return view('pages.admin.ppic.produksi.index', compact('page', 'statusCounts', 'totalCount', 'machines'));
     }
 
     public function create()
@@ -153,7 +237,6 @@ class ProduksiController extends Controller
 
         $validated['production_no'] = $this->generateProductionNo();
         $validated['created_by'] = Auth::id();
-        $validated['status'] = 'planned';
 
         $production = Production::create($validated);
 
@@ -165,7 +248,7 @@ class ProduksiController extends Controller
                 'qty_produced' => 0,
                 'qty_rejected' => 0,
                 'uom_id' => $validated['uom_id'],
-                'production_date' => $item['production_date'],
+                'production_date' => $item['production_date'] ?? $validated['production_date'],
                 'expired_date' => $item['expired_date'] ?? null,
                 'machine_id' => $validated['machine_id'],
                 'status' => 'pending',
@@ -193,6 +276,29 @@ class ProduksiController extends Controller
 
         $page = 'PPIC - Detail Produksi';
         return view('pages.admin.ppic.produksi.show', compact('page', 'production', 'kgFactor', 'uomSymbol'));
+    }
+
+    public function showItem(ProductionItem $item)
+    {
+        $item->load([
+            'production.check.purchaseOrder.customer',
+            'production.check.poItem.product.brand',
+            'production.check.formula',
+            'production.check.uom',
+            'production.machine',
+            'production.creator',
+            'machine',
+        ]);
+
+        $uomSymbol = $item->production?->check?->uom?->symbol ?? 'gr';
+        $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+
+        $machines = ResourceMachine::where('status', 'Active')
+            ->orderBy('machine_name')
+            ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
+
+        $page = 'PPIC - Detail Batch';
+        return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines'));
     }
 
     public function apiChecks(Request $request)
@@ -235,7 +341,7 @@ class ProduksiController extends Controller
 
             return [
                 'id' => $c->id,
-                'text' => "{$po} — Qty: {$qty}",
+                'text' => "{$po} ({$qty})",
                 'po' => $po,
                 'product' => $c->poItem && $c->poItem->product
                     ? ($c->poItem->product->brand->brand_name ?? '') . ' ' . $c->poItem->product->name : '-',
@@ -244,6 +350,7 @@ class ProduksiController extends Controller
                 'uom' => $c->uom->symbol ?? '',
                 'uom_id' => $c->uom_id,
                 'qty_po' => $c->poItem->qty ?? 0,
+                'qty_remaining' => $qty,
                 'qty_prod' => $c->qty_produksi,
                 'po_id' => $c->po_id,
                 'po_item_id' => $c->po_item_id,
@@ -262,18 +369,41 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function updateItem(Request $request, ProductionItem $item)
+    {
+        $request->validate([
+            'qty' => 'nullable|numeric|min:0',
+            'production_date' => 'nullable|date',
+            'expired_date' => 'nullable|date',
+            'machine_id' => 'nullable|exists:m_resource_machine,id',
+            'status' => 'nullable|in:pending,planned,in_progress,completed,rejected',
+        ]);
+
+        $data = array_filter($request->only(['qty', 'production_date', 'expired_date', 'machine_id', 'status']), fn($v) => !is_null($v));
+
+        if (empty($data)) {
+            return response()->json(['message' => 'Tidak ada data yang diubah.'], 422);
+        }
+
+        $item->update($data);
+
+        return response()->json(['success' => true, 'message' => 'Item produksi berhasil diperbarui.']);
+    }
+
     public function updateRencana(Request $request, $id)
     {
         $request->validate([
-            'production_date' => 'required|date',
-            'status' => 'required|in:pending,planned,in_progress,completed,rejected',
+            'production_date' => 'nullable|date',
+            'status' => 'nullable|in:pending,planned,in_progress,completed,rejected',
         ]);
 
+        $data = array_filter($request->only(['production_date', 'status']), fn($v) => !is_null($v));
+        if (empty($data)) {
+            return response()->json(['message' => 'Tidak ada data yang diubah.'], 422);
+        }
+
         $item = ProductionItem::findOrFail($id);
-        $item->update([
-            'production_date' => $request->production_date,
-            'status' => $request->status,
-        ]);
+        $item->update($data);
 
         return response()->json(['success' => true, 'message' => 'Rencana produksi berhasil diperbarui.']);
     }

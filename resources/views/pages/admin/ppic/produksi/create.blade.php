@@ -74,19 +74,19 @@
                                 </div>
                                 <div class="col-md-6" id="total-prod-col">
                                     <div class="form-group">
-                                        <label>Total Produksi (<span id="total_uom_label"></span>)</label>
+                                        <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label"></span>)</label>
                                         <div class="input-group">
-                                            <input type="text" id="total_production_display" class="form-control" readonly>
-                                            <span class="input-group-addon" id="total_uom"></span>
+                                            <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;">
+                                            <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;"></span>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="col-md-6" id="total-kg-col">
                                     <div class="form-group">
-                                        <label>Total Produksi (kg)</label>
+                                        <label style="font-weight:700;color:#2980b9;">Total Produksi (kg)</label>
                                         <div class="input-group">
-                                            <input type="text" id="total_kg_display" class="form-control" readonly>
-                                            <span class="input-group-addon">kg</span>
+                                            <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;">
+                                            <span class="input-group-addon" style="font-weight:700;color:#2980b9;">kg</span>
                                         </div>
                                     </div>
                                 </div>
@@ -187,6 +187,8 @@
 .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 34px; }
 .is-invalid { border-color: #dc3545 !important; }
 .invalid-feedback { display: block; width: 100%; margin-top: 5px; font-size: 80%; color: #dc3545; }
+.select2-results__option--highlighted .select2-result-item { color: #fff !important; }
+.select2-results__option--highlighted .select2-result-sub { color: #fff !important; }
 </style>
 @endpush
 
@@ -212,6 +214,19 @@ $(document).ready(function () {
                 return data;
             },
             cache: true
+        },
+        templateResult: function (d) {
+            if (!d.id) return d.text;
+            var $el = $(
+                '<div style="padding:2px 0;">' +
+                    '<div class="select2-result-item" style="font-weight:600;font-size:13px;">' + (d.po || '') + '</div>' +
+                    '<div class="select2-result-sub" style="font-size:11px;color:#666;">Qty PO: ' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</div>' +
+                '</div>'
+            );
+            return $el;
+        },
+        templateSelection: function (d) {
+            return d.po ? d.po + ' (' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
         }
     });
 

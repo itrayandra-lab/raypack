@@ -592,6 +592,7 @@ class DeliveryNoteController extends Controller
             $nettoFormatted = ($netto == floor($netto)) ? number_format($netto, 0) : number_format($netto, 2);
             $nettoSatuan = $nettoFormatted . ' ' . ($item->unit->symbol ?? $item->unit->name ?? '');
             $qty = $item->qty_send;
+            $remark = $item->remark_item ?? '';
             
             if (Fpdf::GetY() > $pageHeight - 55) {
                 Fpdf::AddPage('P', 'A4');
@@ -599,27 +600,37 @@ class DeliveryNoteController extends Controller
             
             $startY = Fpdf::GetY();
             $startX = 10;
+            $lineH = 5;
             
-            // Hitung tinggi berdasarkan MultiCell produk
-            Fpdf::SetXY($startX + $wFormulasi + $wTanggal, $startY);
-            Fpdf::MultiCell($wProduk, 5, $productName, 0, 'L');
-            $endY = Fpdf::GetY();
-            $cellHeight = max($endY - $startY, 5);
+            // Hitung tinggi teks tanpa render
+            Fpdf::SetFont('Arial', '', 8);
+            $prodStrWidth = Fpdf::GetStringWidth($productName);
+            $prodLines = max(1, (int) ceil($prodStrWidth / ($wProduk - 1)));
+            $prodTextHeight = $prodLines * $lineH;
             
-            // Reset dan gambar semua cell
+            $remStrWidth = Fpdf::GetStringWidth($remark);
+            $remLines = $remark ? max(1, (int) ceil($remStrWidth / ($wKet - 1))) : 0;
+            $remTextHeight = $remLines * $lineH;
+            
+            $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
+            $prodYOffset = $remark ? max(0, ($cellHeight - $prodTextHeight) / 2) : 0;
+            
+            // Render semua cell sekali
             Fpdf::SetXY($startX, $startY);
             Fpdf::Cell($wFormulasi, $cellHeight, $formulaNo, 0, 0, 'L');
             Fpdf::Cell($wTanggal, $cellHeight, $formulaDate, 0, 0, 'L');
             
-            // Gambar ulang MultiCell produk
-            Fpdf::SetXY($startX + $wFormulasi + $wTanggal, $startY);
-            Fpdf::MultiCell($wProduk, 5, $productName, 0, 'L');
+            Fpdf::SetXY($startX + $wFormulasi + $wTanggal, $startY + $prodYOffset);
+            Fpdf::MultiCell($wProduk, $lineH, $productName, 0, 'L');
             
             Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk, $startY);
             Fpdf::Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
             Fpdf::Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
-            Fpdf::Cell($wKet, $cellHeight, '', 0, 1, 'L');
             
+            Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
+            Fpdf::MultiCell($wKet, $lineH, $remark, 0, 'L');
+            
+            $endY = max(Fpdf::GetY(), $startY + $cellHeight);
             Fpdf::SetY($endY);
         }
         

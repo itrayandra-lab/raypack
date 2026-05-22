@@ -23,7 +23,6 @@ class Production extends Model
         'total_lot',
         'machine_id',
         'warehouse_id',
-        'status',
         'notes',
         'created_by',
     ];

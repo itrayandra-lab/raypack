@@ -45,15 +45,6 @@
     <tr><th>Overhead</th><td>{{ $check->overhead_type }} — {{ $fmt($check->overhead_value) }}</td></tr>
 @endif
                             <tr><th>Mesin</th><td>{{ $production->machine->machine_name ?? '-' }}</td></tr>
-                            <tr><th>Status</th><td>
-                                @php
-                                    $labels = ['planned' => 'label-info', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'cancelled' => 'label-danger'];
-                                    $texts = ['planned' => 'Planned', 'in_progress' => 'In Progress', 'completed' => 'Completed', 'cancelled' => 'Cancelled'];
-                                @endphp
-                                <span class="label {{ $labels[$production->status] ?? 'label-default' }}">
-                                    {{ $texts[$production->status] ?? $production->status }}
-                                </span>
-                            </td></tr>
                         </table>
                     </div>
                 </div>
@@ -86,9 +77,10 @@
                                     <td>{{ $pi->expired_date ? date('d/m/Y', strtotime($pi->expired_date)) : '-' }}</td>
                                     <td>
                                         @php
-                                            $itemLabels = ['pending' => 'label-default', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];
+                                            $itemLabels = ['pending' => 'label-default', 'planned' => 'label-info', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];
+                                            $itemTexts = ['pending' => 'Pending', 'planned' => 'Direncanakan', 'in_progress' => 'Diproses', 'completed' => 'Selesai', 'rejected' => 'Ditolak'];
                                         @endphp
-                                        <span class="label {{ $itemLabels[$pi->status] ?? 'label-default' }}">{{ ucfirst($pi->status) }}</span>
+                                        <span class="label {{ $itemLabels[$pi->status] ?? 'label-default' }}">{{ $itemTexts[$pi->status] ?? $pi->status }}</span>
                                     </td>
                                 </tr>
                             @empty
