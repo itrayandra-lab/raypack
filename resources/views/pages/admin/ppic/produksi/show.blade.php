@@ -15,7 +15,10 @@
                     $uom = $check->uom->symbol ?? '';
                     $fmt = function($v) {
                         $v = (float) $v;
-                        return $v == (int)$v ? (int)$v : rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+                        if ($v == (int)$v) {
+                            return number_format($v, 0, ',', '.');
+                        }
+                        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
                     };
                 @endphp
 

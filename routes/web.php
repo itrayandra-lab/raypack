@@ -863,6 +863,8 @@ Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
                 Route::get('/{production}/show', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'show'])->name('show');
                 Route::put('/item/{item}/update', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'updateItem'])->name('update-item');
                 Route::post('/{item}/update-rencana', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'updateRencana'])->name('update-rencana');
+                Route::get('/print-rencana', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'printRencana'])->name('print-rencana');
+                Route::get('/print-batch', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'printBatch'])->name('print-batch');
                 Route::get('/api/checks', [\App\Http\Controllers\Admin\Ppic\ProduksiController::class, 'apiChecks'])->name('api.checks');
             });
 

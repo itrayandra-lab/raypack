@@ -8,7 +8,10 @@
     $uom = $check?->uom?->symbol ?? 'gr';
     $fmt = function($v) {
         $v = (float) $v;
-        return $v == (int)$v ? (int)$v : rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+        if ($v == (int)$v) {
+            return number_format($v, 0, ',', '.');
+        }
+        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
     };
     $statusTexts = ['pending' => 'Pending', 'planned' => 'Direncanakan', 'in_progress' => 'Diproses', 'completed' => 'Selesai', 'rejected' => 'Ditolak'];
     $statusLabels = ['pending' => 'label-default', 'planned' => 'label-info', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];

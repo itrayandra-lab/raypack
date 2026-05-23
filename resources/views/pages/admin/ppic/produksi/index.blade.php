@@ -1,6 +1,49 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
+<div class="panel panel-default" style="margin-bottom:12px;">
+    <div class="panel-heading">
+        <h3 class="panel-title"><i class="fa fa-filter"></i> Filter &amp; Cetak Produksi</h3>
+    </div>
+    <div class="panel-body" style="padding:12px 15px;">
+        <div class="row">
+            <div class="col-md-3">
+                <label style="font-size:11px;font-weight:600;margin-bottom:2px;">Tgl Produksi</label>
+                <div class="input-group input-group-sm">
+                    <input type="date" id="print_date_start" class="form-control">
+                    <span class="input-group-addon" style="font-size:11px;font-weight:600;">s/d</span>
+                    <input type="date" id="print_date_end" class="form-control">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label style="font-size:11px;font-weight:600;margin-bottom:2px;">Status</label>
+                <select id="print_status" class="form-control input-sm">
+                    <option value="">Semua Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="planned">Direncanakan</option>
+                    <option value="in_progress">Diproses</option>
+                    <option value="completed">Selesai</option>
+                    <option value="rejected">Ditolak</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label style="font-size:11px;font-weight:600;margin-bottom:2px;">Batch</label>
+                <input type="text" id="print_batch" class="form-control input-sm" placeholder="Cari batch...">
+            </div>
+            <div class="col-md-4" style="display:flex;align-items:flex-end;padding-bottom:1px;padding-top:15px;">
+                <button type="button" id="btn-print-filter" class="btn btn-primary btn-sm" style="height:30px;"><i class="fa fa-search"></i> Filter</button>
+                <button type="button" id="btn-print-reset" class="btn btn-default btn-sm" style="height:30px;margin-left:6px;"><i class="fa fa-refresh"></i> Reset</button>
+                <div class="btn-group" style="margin-left:6px;">
+                    <button type="button" id="btn-print-pdf" class="btn btn-danger btn-sm dropdown-toggle" style="height:30px;" disabled data-toggle="dropdown"><i class="fa fa-file-pdf-o"></i> Print PDF <span class="caret"></span></button>
+                    <ul class="dropdown-menu dropdown-menu-right">
+                        <li><a href="javascript:void(0)" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</a></li>
+                        <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Batch</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -66,6 +109,7 @@
                     </div>
                 </div>
 
+
                 <div class="table-responsive">
                     <table id="produksi-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
@@ -105,8 +149,15 @@
                     <input type="text" id="edit_batch_no" class="form-control" readonly>
                 </div>
                 <div class="form-group">
-                    <label>Qty (kg)</label>
-                    <input type="number" step="0.001" min="0" name="qty" id="edit_qty" class="form-control">
+                    <label>Netto</label>
+                    <input type="text" id="edit_netto" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Qty <span id="edit_qty_label">(kg)</span></label>
+                    <div class="input-group">
+                        <input type="number" step="0.001" min="0" name="qty" id="edit_qty" class="form-control">
+                        <span class="input-group-addon" id="edit_qty_uom">gr</span>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Tanggal Produksi</label>
@@ -190,7 +241,13 @@ $(document).ready(function () {
         serverSide: true,
         ajax: {
             url: "{{ route('ppic.produksi.index') }}",
-            data: function (d) { d.status = currentStatus; }
+            data: function (d) {
+                d.status = currentStatus;
+                d.print_date_start = $('#print_date_start').val();
+                d.print_date_end = $('#print_date_end').val();
+                d.print_status = $('#print_status').val();
+                d.print_batch = $('#print_batch').val();
+            }
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
@@ -269,6 +326,10 @@ $(document).ready(function () {
         var btn = $(this);
         editItemId = btn.data('id');
         $('#edit_batch_no').val(btn.data('batch'));
+        var uom = btn.data('uom') || 'gr';
+        $('#edit_netto').val(btn.data('netto') ? btn.data('netto') + ' ' + uom : '-');
+        $('#edit_qty_label').text('(' + uom + ')');
+        $('#edit_qty_uom').text(uom);
         $('#edit_qty').val(btn.data('qty'));
         $('#edit_production_date').val(btn.data('production_date'));
         $('#edit_expired_date').val(btn.data('expired_date'));
@@ -306,6 +367,45 @@ $(document).ready(function () {
                 btn.prop('disabled', false).text('Simpan');
             }
         });
+    });
+
+    // Print Filter
+    function enablePrintBtn() {
+        var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || $('#print_batch').val();
+        $('#btn-print-pdf').prop('disabled', !hasFilter);
+    }
+    $('#print_date_start, #print_date_end, #print_status, #print_batch').on('change', enablePrintBtn);
+    $('#print_batch').on('keyup', enablePrintBtn);
+
+    $('#btn-print-filter').on('click', function () {
+        table.ajax.reload();
+    });
+
+    $('#btn-print-reset').on('click', function () {
+        $('#print_date_start').val('');
+        $('#print_date_end').val('');
+        $('#print_status').val('');
+        $('#print_batch').val('');
+        enablePrintBtn();
+        table.ajax.reload();
+    });
+
+    $('#print-rencana').on('click', function () {
+        var url = '{{ route("ppic.produksi.print-rencana") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-batch').on('click', function () {
+        var url = '{{ route("ppic.produksi.print-batch") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
     });
 });
 </script>
