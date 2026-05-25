@@ -32,8 +32,9 @@ class InvoiceService
         $nextNo = 1;
         if ($lastInvoice) {
             $parts = explode('/', $lastInvoice->invoice_no);
-            if (isset($parts[1])) {
-                $nextNo = (int)$parts[1] + 1;
+            if (isset($parts[0])) {
+                $noParts = explode('-', $parts[0]);
+                $nextNo = (int)$noParts[0] + 1;
             }
         }
 
