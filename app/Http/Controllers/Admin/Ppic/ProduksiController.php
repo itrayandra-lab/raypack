@@ -7,6 +7,7 @@ use App\Models\Production;
 use App\Models\ProductionItem;
 use App\Models\PpicMaterialCheck;
 use App\Models\ResourceMachine;
+use App\Models\StockReserve;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -630,6 +631,7 @@ class ProduksiController extends Controller
             'production.check.details.supplier',
             'production.check.details.formulaDetail.formula',
             'production.check.details.formulaDetail.supplier',
+            'production.check.details.stockReserve.stock',
         ]);
 
         $pageW = 210;
@@ -768,8 +770,8 @@ class ProduksiController extends Controller
             }
 
             // === MATERIAL CHECK TABLE ===
-            $hdr = ['No', 'Nama Bahan', 'Supplier', 'Qty Kebutuhan', 'Satuan', 'Status'];
-            $cw = [7, 60, 44, 30, 24, 29];
+            $hdr = ['No', 'Nama Bahan', 'Supplier', 'Qty Kebutuhan', 'Status'];
+            $cw = [7, 80, 44, 36, 27];
             $tw = array_sum($cw);
 
             Fpdf::SetLineWidth(0.3);
@@ -780,7 +782,7 @@ class ProduksiController extends Controller
             Fpdf::SetTextColor(0, 0, 0);
             Fpdf::SetX($margin);
             foreach ($hdr as $j => $h) {
-                $a = in_array($j, [0, 3, 4, 5]) ? 'C' : 'L';
+                $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
                 Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
             }
             Fpdf::Ln();
@@ -801,7 +803,7 @@ class ProduksiController extends Controller
                         Fpdf::SetTextColor(0, 0, 0);
                         Fpdf::SetX($margin);
                         foreach ($hdr as $j => $h) {
-                            $a = in_array($j, [0, 3, 4, 5]) ? 'C' : 'L';
+                            $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
                             Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
                         }
                         Fpdf::Ln();
@@ -817,22 +819,40 @@ class ProduksiController extends Controller
                     $satuan = ($dt->formulaDetail?->formula->unit ?? $poItem?->uom?->symbol ?? $uom);
                     $status = $dt->status_ketersediaan ?? '-';
 
+                    $batchNums = [];
+                    if ($dt->stockReserve && $dt->stockReserve->stock) {
+                        $batchNums[] = $dt->stockReserve->stock->batch_number;
+                        if ($dt->stockReserve->reference_no) {
+                            $others = StockReserve::where('reference_no', $dt->stockReserve->reference_no)
+                                ->where('id', '!=', $dt->stockReserve->id)
+                                ->with('stock')->get();
+                            foreach ($others as $o) {
+                                if ($o->stock) $batchNums[] = $o->stock->batch_number;
+                            }
+                        }
+                    }
+
                     $sup = $dt->supplier ?? $dt->formulaDetail?->supplier;
                     $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
+                    $qtySatuan = $qty . ' ' . $satuan;
+                    $namaBahan = $dt->ingredientMaster?->name ?? '-';
+                    if (count(array_filter($batchNums)) > 0) {
+                        $namaBahan .= ' [' . implode(', ', array_filter($batchNums)) . ']';
+                    }
+
                     $row = [
                         $d + 1,
-                        $dt->ingredientMaster?->name ?? '-',
+                        $namaBahan,
                         $supplierName,
-                        $qty,
-                        $satuan,
+                        $qtySatuan,
                         $status,
                     ];
 
                     Fpdf::SetFont('Arial', '', 6.5);
                     Fpdf::SetX($margin);
                     foreach ($row as $j => $v) {
-                        $a = in_array($j, [0, 3, 4, 5]) ? 'C' : 'L';
+                        $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
                         $pad = ($a === 'L' && $j !== 0) ? '  ' : '';
                         Fpdf::Cell($cw[$j], 5, $pad . $v, 0, 0, $a, $fill[0] !== 255);
                     }
