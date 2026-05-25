@@ -634,6 +634,8 @@ class ProduksiController extends Controller
             'production.check.details.stockReserve.stock',
         ]);
 
+        dd($items);
+
         $pageW = 210;
         $pageH = 297;
         $margin = 8;
@@ -790,6 +792,21 @@ class ProduksiController extends Controller
             Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
             Fpdf::SetTextColor(0, 0, 0);
 
+            // Collect all direct stock_reserve_ids and reference_nos for this check
+            $directReserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
+            $directRefNos = StockReserve::whereIn('id', $directReserveIds)
+                ->pluck('reference_no')->filter()->unique()->values()->toArray();
+
+            // Pre-load ALL StockReserve records for this check's reference numbers, grouped by ingredient
+            $allCheckReserves = collect([]);
+            if (count($directRefNos) > 0) {
+                $allCheckReserves = StockReserve::whereIn('reference_no', $directRefNos)
+                    ->whereNotIn('id', $directReserveIds)
+                    ->with('stock.item.ingredientMaster')
+                    ->get()
+                    ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
+            }
+
             if ($details->count() > 0) {
                 foreach ($details as $d => $dt) {
                     if (Fpdf::GetY() > $pageH - 30) {
@@ -822,14 +839,13 @@ class ProduksiController extends Controller
                     $batchNums = [];
                     if ($dt->stockReserve && $dt->stockReserve->stock) {
                         $batchNums[] = $dt->stockReserve->stock->batch_number;
-                        if ($dt->stockReserve->reference_no) {
-                            $others = StockReserve::where('reference_no', $dt->stockReserve->reference_no)
-                                ->where('id', '!=', $dt->stockReserve->id)
-                                ->with('stock')->get();
-                            foreach ($others as $o) {
+                        $ingId = $dt->ingredient_master_id;
+                        if ($ingId && $allCheckReserves->has($ingId)) {
+                            foreach ($allCheckReserves->get($ingId) as $o) {
                                 if ($o->stock) $batchNums[] = $o->stock->batch_number;
                             }
                         }
+                        $batchNums = array_values(array_unique(array_filter($batchNums)));
                     }
 
                     $sup = $dt->supplier ?? $dt->formulaDetail?->supplier;

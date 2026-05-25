@@ -356,22 +356,31 @@ StockMovement::create([
                 throw new Exception('Jumlah pengeluaran harus lebih dari 0.');
             }
 
-            if ($qty > $reserve->qty_number) {
-                throw new Exception("Jumlah pengeluaran ({$qty}) melebihi jumlah booking ({$reserve->qty_number}).");
-            }
-
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
 
-            $sisa = $reserve->qty_number - $qty;
+            // Jika actual qty > booking, kelebihan diambil dari qty_available
+            $excess = max(0, $qty - $reserve->qty_number);
+            if ($excess > 0) {
+                $availableForExcess = $locked->qty_available + $reserve->qty_number;
+                if ($excess > $availableForExcess) {
+                    throw new Exception("Stok tersedia tidak mencukupi untuk kelebihan {$excess} dari booking.");
+                }
+            }
 
-            // Stok fisik keluar: kurangi qty_total dan qty_reserved
+            $sisa = max(0, $reserve->qty_number - $qty);
+
+            // Stok fisik keluar
             $locked->qty_total    -= $qty;
-            $locked->qty_reserved -= $reserve->qty_number; // hapus seluruh reserve dari reserved
+            $locked->qty_reserved -= $reserve->qty_number;
 
             // Jika partial (keluar < booking), kembalikan sisa ke qty_available
             if ($sisa > 0) {
                 $locked->qty_available += $sisa;
+            }
+            // Jika kelebihan (keluar > booking), ambil dari qty_available
+            if ($excess > 0) {
+                $locked->qty_available -= $excess;
             }
 
             $locked->last_updated = now();

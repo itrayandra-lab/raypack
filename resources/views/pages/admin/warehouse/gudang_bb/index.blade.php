@@ -206,7 +206,7 @@
                         </div>
                         <div class="col-md-7">
                             <div class="form-group">
-                                <label>Nomor Referensi <span class="text-danger">*</span></label>
+                                <label>Nomor Referensi</label>
                                 <input type="text" id="modal_ref_direct"
                                        class="form-control" placeholder="SPK-001 / WO-001">
                             </div>
@@ -223,11 +223,6 @@
                         <i class="fa fa-info-circle"></i> Tidak ada booking PPIC pending untuk batch ini.
                     </div>
                     <div id="reserve-list" style="display:none;">
-                        <div class="form-group">
-                            <label>Nomor Referensi <span class="text-danger">*</span></label>
-                            <input type="text" id="modal_ref_reserve" class="form-control"
-                                   placeholder="SPK-001 / WO-001">
-                        </div>
                         <table class="table table-bordered table-condensed" style="margin-bottom:8px;">
                             <thead>
                                 <tr style="background:#f5f5f5;">
@@ -251,7 +246,7 @@
                         </table>
                         <small class="text-muted">
                             <i class="fa fa-info-circle"></i>
-                            Qty keluar bisa diubah bebas. Jika lebih kecil dari qty booking, sisa dikembalikan ke stok.
+                            Qty keluar bisa diubah bebas (lebih besar atau lebih kecil dari booking). Kelebihan akan diambil dari stok tersedia.
                         </small>
                     </div>
                 </div>
@@ -420,8 +415,8 @@ $(document).ready(function () {
                         '<td>' + r.requester + '</td>' +
                         '<td class="text-right">' + r.qty + '</td>' +
                         '<td><input type="number" class="form-control input-sm qty-reserve-row" ' +
-                            'data-reserve-id="' + r.id + '" data-max="' + r.qty + '" ' +
-                            'step="0.001" min="0.001" max="' + r.qty + '" ' +
+                            'data-reserve-id="' + r.id + '" data-booking-qty="' + r.qty + '" ' +
+                            'step="0.001" min="0.001" ' +
                             'value="' + r.qty + '" disabled style="width:110px;"></td>' +
                         '</tr>'
                     );
@@ -460,9 +455,6 @@ $(document).ready(function () {
 
     // Qty input per row
     $(document).on('input', '.qty-reserve-row', function() {
-        var max = parseFloat($(this).data('max')) || 0;
-        var val = parseFloat($(this).val()) || 0;
-        if (val > max) $(this).val(max);
         updateTotalKeluar();
     });
 
@@ -501,13 +493,12 @@ $(document).ready(function () {
             var qty = parseFloat($('#modal_qty_direct').val()) || 0;
             var ref = $('#modal_ref_direct').val().trim();
             if (qty <= 0) { showModalAlert('danger', 'Qty harus lebih dari 0.'); return; }
-            if (!ref)     { showModalAlert('danger', 'Nomor referensi wajib diisi.'); return; }
+            if (!ref) ref = 'LANGSUNG/' + stockId + '/' + Date.now();
             payload.stock_id     = stockId;
             payload.qty          = qty;
             payload.reference_no = ref;
         } else {
-            var ref = $('#modal_ref_reserve').val().trim();
-            if (!ref) { showModalAlert('danger', 'Nomor referensi wajib diisi.'); return; }
+            var ref = 'BOOKING/' + stockId + '/' + Date.now();
 
             var selected = [];
             $('.check-reserve:checked').each(function() {
@@ -567,7 +558,7 @@ $(document).ready(function () {
 
     // Reset modal saat ditutup
     $('#modalKeluar').on('hidden.bs.modal', function() {
-        $('#modal_qty_direct, #modal_ref_direct, #modal_ref_reserve, #modal_notes').val('');
+        $('#modal_qty_direct, #modal_ref_direct, #modal_notes').val('');
         $('#reserve-tbody').empty();
         $('#badge-reserve-count').hide();
         $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);

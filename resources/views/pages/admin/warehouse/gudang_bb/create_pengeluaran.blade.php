@@ -162,7 +162,6 @@
                                                step="0.001" min="0.001" placeholder="0" required>
                                         <span class="input-group-addon" id="r-uom-label">-</span>
                                     </div>
-                                    <small class="text-muted" id="r-qty-hint"></small>
                                 </div>
                             </div>
                         </div>
@@ -348,8 +347,7 @@ $(document).ready(function() {
         var qtyDisp = opt.data('qty-display');
         $('#r-qty').text(qtyDisp + ' ' + uom);
         $('#r-uom-label').text(uom);
-        $('#qty-reserve').attr('max', qty).val(qtyDisp);
-        $('#r-qty-hint').text('Maks: ' + qtyDisp + ' ' + uom);
+        $('#qty-reserve').val(qtyDisp);
         // Auto-fill referensi dari booking
         if (!$('#ref-reserve').val()) {
             $('#ref-reserve').val(opt.data('reference'));

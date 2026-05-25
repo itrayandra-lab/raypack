@@ -680,7 +680,7 @@ class GudangBKController extends Controller
     {
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
-            'reference_no' => 'required|string|max:255',
+            'reference_no' => 'nullable|string|max:255',
             'notes'        => 'nullable|string|max:1000',
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',

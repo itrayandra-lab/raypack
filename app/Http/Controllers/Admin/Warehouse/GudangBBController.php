@@ -865,7 +865,7 @@ class GudangBBController extends Controller
             'reserve_id'   => 'required_if:mode,reserve|nullable|exists:t_stock_reserve,id',
             'stock_id'     => 'required_if:mode,direct|nullable|exists:t_stock,id',
             'qty'          => 'required|numeric|min:0.001',
-            'reference_no' => 'required|string|max:255',
+            'reference_no' => 'nullable|string|max:255',
             'notes'        => 'nullable|string',
         ]);
 
@@ -939,7 +939,7 @@ class GudangBBController extends Controller
     {
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
-            'reference_no' => 'required|string|max:255',
+            'reference_no' => 'nullable|string|max:255',
             'notes'        => 'nullable|string|max:1000',
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',

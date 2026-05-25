@@ -7,6 +7,7 @@ use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\PurchaseOrderItem;
 use App\Models\Stock;
+use App\Models\StockReserve;
 use App\Services\MaterialRequirementService;
 use App\Services\StockService;
 use Exception;
@@ -667,12 +668,22 @@ $stokGudang = Stock::where('status_qc', 'Release')
         $search = $request->search ?? '';
         $page = $request->page ?? 1;
         $perPage = 20;
+        $selectedId = $request->selected_stock_id;
         
         if (!$ingredientMasterId) {
             return response()->json(['results' => [], 'pagination' => ['more' => false]]);
         }
 
         $today = \Carbon\Carbon::today()->toDateString();
+
+        $selected = null;
+        if ($selectedId && !$search && $page <= 1) {
+            $selected = Stock::where('id', $selectedId)
+                ->where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
+                ->with(['item', 'supplier', 'originalUom', 'convertedUom'])
+                ->first();
+        }
         
         $query = Stock::where('status_qc', 'Release')
             ->where('item_type', 'IngredientsTechnical')
@@ -684,6 +695,10 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 $q->where('ingredient_master_id', $ingredientMasterId);
             })
             ->with(['item', 'supplier', 'originalUom', 'convertedUom']);
+        
+        if ($selected) {
+            $query->where('id', '!=', $selected->id);
+        }
         
         // Search by batch number or item name
         if ($search) {
@@ -701,34 +716,35 @@ $stokGudang = Stock::where('status_qc', 'Release')
         // Paginate
         $stocks = $query->paginate($perPage, ['*'], 'page', $page);
         
-        // Format for Select2
-        $results = $stocks->map(function($stock) {
-            $itemName = $stock->item ? $stock->item->name : '-';
-            $supplier = $stock->supplier ? $stock->supplier->full_name : '';
+        $mapStock = function($stock) {
+            $itemName = $stock->item ? $stock->item->name : '';
             $expiry = $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '';
             $isEmpty = $stock->qty_available <= 0;
             
-            // Format qty display with both UOMs if available
-            $qtyDisplay = number_format($stock->qty_available, 3);
-            $qtyDisplay = rtrim(rtrim($qtyDisplay, '0'), '.');
+            $qtyDisplay = rtrim(rtrim(number_format($stock->qty_available, 3), '0'), '.');
             
             if ($stock->original_uom_id && $stock->converted_uom_id && $stock->originalUom && $stock->convertedUom) {
-                // Show both: "10,000 ml / 10 L"
                 $convertedQty = rtrim(rtrim(number_format($stock->converted_qty ?? $stock->qty_available, 3), '0'), '.');
                 $originalQty = rtrim(rtrim(number_format($stock->original_qty ?? 0, 3), '0'), '.');
-                $qtyDisplay = "{$convertedQty} {$stock->convertedUom->symbol} / {$originalQty} {$stock->originalUom->symbol}";
+                if ($stock->originalUom->symbol !== $stock->convertedUom->symbol) {
+                    $qtyDisplay = "{$convertedQty} {$stock->convertedUom->symbol} ({$originalQty} {$stock->originalUom->symbol})";
+                } else {
+                    $qtyDisplay .= ' ' . $stock->convertedUom->symbol;
+                }
             } elseif ($stock->uom) {
                 $qtyDisplay .= ' ' . $stock->uom->symbol;
             }
 
+            $prefix = $stock->batch_number;
+            if ($itemName) {
+                $prefix .= ' — ' . $itemName;
+            }
             if ($isEmpty) {
-                // Batch habis: tampilkan keterangan jelas
-                $text = $stock->batch_number . ' - ' . $itemName . ' — ⚠ Stok Habis';
+                $text = $prefix . ' — ⚠ Stok Habis';
             } else {
-                // Build text: "BB0526-002 - 94.97456 FUN BERRY (10,000 ml / 10 L)"
-                $text = $stock->batch_number . ' - ' . $itemName . ' (' . $qtyDisplay . ')';
+                $text = $prefix . ' — Avail: ' . $qtyDisplay;
                 if ($expiry) {
-                    $text .= ' — Exp: ' . $expiry;
+                    $text .= ', Exp: ' . $expiry;
                 }
             }
             
@@ -737,12 +753,19 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 'text'          => $text,
                 'batch_number'  => $stock->batch_number,
                 'item_name'     => $itemName,
-                'supplier'      => $supplier,
                 'qty_available' => $stock->qty_available,
                 'expiry_date'   => $expiry,
                 'is_empty'      => $isEmpty,
             ];
-        });
+        };
+        
+        $results = collect([]);
+        if ($selected) {
+            $results->push($mapStock($selected));
+        }
+        foreach ($stocks as $s) {
+            $results->push($mapStock($s));
+        }
         
         return response()->json([
             'results' => $results,
@@ -1063,9 +1086,39 @@ $stokGudang = Stock::where('status_qc', 'Release')
             $sisaStokByDetail[$detail->id] = (float) ($stokRows[$detail->ingredient_master_id] ?? 0);
         }
 
+        // ── Batch info per allocated detail ─────────────────────────────
+        $batchInfoByDetail = [];
+        $allocated = $check->details->whereNotNull('stock_reserve_id');
+        if ($allocated->isNotEmpty()) {
+            $allocReserveIds = $allocated->pluck('stock_reserve_id')->toArray();
+            $refNos = StockReserve::whereIn('id', $allocReserveIds)
+                ->pluck('reference_no')->filter()->unique()->toArray();
+            $allReserves = collect([]);
+            if (count($refNos) > 0) {
+                $allReserves = StockReserve::whereIn('reference_no', $refNos)
+                    ->whereNotIn('id', $allocReserveIds)
+                    ->with('stock.item.ingredientMaster')
+                    ->get()
+                    ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
+            }
+            foreach ($allocated as $detail) {
+                $batches = collect([]);
+                if ($detail->stockReserve?->stock) {
+                    $batches->push($detail->stockReserve->stock->batch_number);
+                }
+                $ingId = $detail->ingredient_master_id;
+                if ($ingId && $allReserves->has($ingId)) {
+                    foreach ($allReserves->get($ingId) as $r) {
+                        if ($r->stock) $batches->push($r->stock->batch_number);
+                    }
+                }
+                $batchInfoByDetail[$detail->id] = $batches->unique()->values()->implode(', ');
+            }
+        }
+
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.show', compact('check', 'page', 'ingredientMasters', 'suppliersByDetail', 'sisaStokByDetail'));
+        return view('pages.admin.ppic.material_check.show', compact('check', 'page', 'ingredientMasters', 'suppliersByDetail', 'sisaStokByDetail', 'batchInfoByDetail'));
     }
 
     /**
@@ -1160,11 +1213,31 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 ->addColumn('status_summary', function($check) {
                     $cukup = $check->details->where('status_ketersediaan', 'CUKUP')->count();
                     $kurang = $check->details->where('status_ketersediaan', 'KURANG')->count();
-                    $total = $check->details->count();
-                    
-                    $html = '<span class="label label-success">' . $cukup . ' Cukup</span> ';
-                    $html .= '<span class="label label-danger">' . $kurang . ' Kurang</span><br>';
-                    $html .= '<small class="text-muted">Total: ' . $total . ' item</small>';
+
+                    $html = '<div style="line-height:1.7;">';
+                    $html .= '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-2px;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="#4caf50"/></svg> ';
+                    $html .= '<strong style="color:#4caf50;font-size:13px;">' . $cukup . '</strong> Cukup';
+                    if ($kurang > 0) {
+                        $html .= '<br>';
+                        $html .= '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-2px;"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="#f44336"/></svg> ';
+                        $html .= '<strong style="color:#f44336;font-size:13px;">' . $kurang . '</strong> Kurang';
+                    }
+                    $html .= '</div>';
+                    return $html;
+                })
+                ->addColumn('booking_status', function($check) {
+                    $terbooking = $check->details->whereNotNull('stock_reserve_id')->count();
+                    $belum = $check->details->count() - $terbooking;
+
+                    $html = '<div style="line-height:1.7;">';
+                    $html .= '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-2px;"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z" fill="#337ab7"/></svg> ';
+                    $html .= '<strong style="color:#337ab7;font-size:13px;">' . $terbooking . '</strong> Booking';
+                    if ($belum > 0) {
+                        $html .= '<br>';
+                        $html .= '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-2px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill="#f0ad4e"/></svg> ';
+                        $html .= '<strong style="color:#f0ad4e;font-size:13px;">' . $belum . '</strong> Belum';
+                    }
+                    $html .= '</div>';
                     return $html;
                 })
                 ->addColumn('created_info', function($check) {
@@ -1207,7 +1280,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
                         }
                     });
                 })
-                ->rawColumns(['status_summary', 'created_info', 'action'])
+                ->rawColumns(['status_summary', 'booking_status', 'created_info', 'action'])
                 ->make(true);
         }
 

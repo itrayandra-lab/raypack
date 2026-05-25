@@ -85,6 +85,7 @@
                                 <th>Qty Produksi</th>
                                 <th>Overhead</th>
                                 <th>Status Bahan</th>
+                                <th>Booking</th>
                                 <th style="width: 100px;">Aksi</th>
                             </tr>
                         </thead>
@@ -125,6 +126,7 @@ $(document).ready(function () {
             { data: 'qty_produksi', orderable: false, searchable: false },
             { data: 'overhead_display', orderable: false, searchable: false },
             { data: 'status_summary', orderable: false, searchable: false },
+            { data: 'booking_status', orderable: false, searchable: false },
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [[1, 'desc']], // Order by created_at descending
