@@ -44,7 +44,10 @@ class TrackingNotificationController extends Controller
                     $q->select('id', 'formula_no', 'product_name');
                 },
                 'product' => function($q) {
-                    $q->select('id', 'name');
+                    $q->select('id', 'name', 'status', 'no_bpom');
+                },
+                'product.brand' => function($q) {
+                    $q->select('id', 'brand_name');
                 },
                 'statusNotifAttribute' => function($q) {
                     $q->select('id', 'code', 'name');
@@ -102,7 +105,6 @@ class TrackingNotificationController extends Controller
                     
                     if ($row->formula_id && $row->formula) {
                         $formulaNo = $row->formula->formula_no;
-                        $productName = $row->formula->product_name ?? '-';
                         
                         $bpomProduct = DB::table('t_bpom_product')
                             ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
@@ -122,11 +124,13 @@ class TrackingNotificationController extends Controller
                         $brandName = $row->purchaseOrder->brand->brand_name;
                     }
                     
-                    if ($row->product_id && $row->product && $productName === '-') {
-                        $productName = $row->product->name ?? '-';
-                    }
-                    
-                    if ($row->description && $productName === '-') {
+                    // Product Name dari PO item: product > description
+                    if ($row->product_id && $row->product) {
+                        $prodName = ($row->product->status == 'Proses BPOM' || empty($row->product->name))
+                            ? ($row->formula->product_name ?? $row->product->name ?? '-')
+                            : $row->product->name;
+                        $productName = $prodName;
+                    } elseif ($row->description) {
                         $productName = $row->description;
                     }
                     
@@ -139,9 +143,10 @@ class TrackingNotificationController extends Controller
                     }
                     
                     if ($fullBpomName) {
-                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan: ' . $fullBpomName . '</small>';
+                        $noNa = $row->product && $row->product->no_bpom ? ' | ' . $row->product->no_bpom : '';
+                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan BPOM : ' . $fullBpomName . $noNa . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
                     } else {
-                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan: Belum ada data penamaan</small>';
+                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan BPOM : Belum ada data penamaan</small>';
                     }
                     
                     $html .= '</div>';
@@ -267,7 +272,8 @@ class TrackingNotificationController extends Controller
             'purchaseOrder.category',
             'purchaseOrder.statusOrder',
             'formula',
-            'product',
+            'product.brand',
+            'product.formulation',
             'statusNotifAttribute'
         ])->findOrFail($id);
 

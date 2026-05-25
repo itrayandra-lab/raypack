@@ -56,17 +56,24 @@
                                 <td><strong>Nama Produk</strong></td>
                                 <td>:</td>
                                 <td>
-                                    @php
-                                        $productName = '-';
-                                        if ($item->formula_id && $item->formula && $item->formula->product_name) {
-                                            $productName = $item->formula->product_name;
-                                        } elseif ($item->product_id && $item->product) {
-                                            $productName = $item->product->name;
-                                        } elseif ($item->description) {
-                                            $productName = $item->description;
-                                        }
-                                    @endphp
-                                    {{ $productName }}
+                                    @if($item->product)
+                                        @php
+                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
+                                                : $item->product->name;
+                                        @endphp
+                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
+                                        @if($item->product->no_bpom)
+                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
+                                        @endif
+                                    @elseif($item->description)
+                                        <strong>{{ $item->description }}</strong>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                    @if($item->formula)
+                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
+                                    @endif
                                 </td>
                             </tr>
                             <tr>
@@ -257,6 +264,7 @@
         </div>
     </div>
 </div>
+
 @endsection
 
 @push('styles')
