@@ -17,13 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-       $middleware->alias([
-            'role' => RoleMiddleware::class,
-            'permission' => PermissionMiddleware::class,
-            'setlocale' => SetLocale::class,
-            'log.security' => LogSecurityEvents::class,
-            'api.key' => ApiKeyMiddleware::class,
-       ]);
+        $middleware->alias([
+             'role' => RoleMiddleware::class,
+             'permission' => PermissionMiddleware::class,
+             'setlocale' => SetLocale::class,
+             'log.security' => LogSecurityEvents::class,
+             'api.key' => ApiKeyMiddleware::class,
+             'cache.api' => \App\Http\Middleware\CacheApiResponse::class,
+        ]);
        $middleware->web(append: [
             SetLocale::class,
             LogSecurityEvents::class,

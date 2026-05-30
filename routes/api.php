@@ -11,20 +11,11 @@ use App\Http\Controllers\Api\Messaging\ParticipantController as MsgParticipantCo
 use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\UserController;
-use App\Http\Controllers\Api\GoogleSheetController;
 use App\Http\Middleware\ApiKeyMiddleware;
 use Illuminate\Support\Facades\Route;
 
 
-Route::group(['middleware' => ApiKeyMiddleware::class], function () {
-    // Test endpoint
-    Route::get('/test', function() {
-        return response()->json([
-            'success' => true,
-            'message' => 'API is working!',
-            'timestamp' => now()
-        ]);
-    });
+Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:100,1', 'cache.api']], function () {
     
     Route::get('/category-products', [CategoryProductController::class, 'index']);
 
@@ -76,7 +67,7 @@ Route::group(['middleware' => ApiKeyMiddleware::class], function () {
 });
 
 // ── Messaging API (auth:sanctum) ──────────────────────────────────────────────
-Route::middleware('auth:sanctum')->prefix('messaging')->name('messaging.')->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('messaging')->name('messaging.')->group(function () {
 
     // Conversations
     Route::get   ('conversations',                  [MsgConversationController::class, 'index']);
