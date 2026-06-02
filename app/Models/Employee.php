@@ -18,6 +18,7 @@ class Employee extends Model
         'phone',
         'email',
         'avatar',
+        'signature',
         'join_date',
         'status'
     ];

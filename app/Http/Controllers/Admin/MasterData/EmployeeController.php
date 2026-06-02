@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\MasterData;
 
+use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Division;
@@ -69,6 +70,7 @@ class EmployeeController extends Controller
                     $actions = '<div class="btn-group">';
                     
                     if (auth()->user()->can('edit employees')) {
+                        $signatureUrl = $row->signature ? getFile($row->signature) : '';
                         $actions .= '
                             <button class="btn btn-warning btn-xs edit-employee" 
                                 data-id="'.$row->id.'" 
@@ -80,7 +82,8 @@ class EmployeeController extends Controller
                                 data-phone="'.$row->phone.'" 
                                 data-email="'.$row->email.'" 
                                 data-join_date="'.($row->join_date ? $row->join_date->format('Y-m-d') : '').'" 
-                                data-status="'.$row->status.'">
+                                data-status="'.$row->status.'"
+                                data-signature="'.$signatureUrl.'">
                                 <i class="fa fa-edit"></i>
                             </button>';
                     }
@@ -180,10 +183,17 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'join_date' => 'nullable|date',
-            'status' => 'required|in:Active,Resigned,Terminated'
+            'status' => 'required|in:Active,Resigned,Terminated',
+            'signature' => 'nullable|image|mimes:jpeg,png,jpg|max:10240'
         ]);
 
-        Employee::create($request->all());
+        $data = $request->except('signature');
+        if ($request->hasFile('signature')) {
+            $path = FileHelper::saveFile($request->file('signature'), 'signatures', 'signature_' . $request->employee_id);
+            $data['signature'] = 'storage/' . $path;
+        }
+
+        Employee::create($data);
 
         return response()->json(['message' => 'Karyawan berhasil ditambahkan']);
     }
@@ -199,10 +209,20 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'join_date' => 'nullable|date',
-            'status' => 'required|in:Active,Resigned,Terminated'
+            'status' => 'required|in:Active,Resigned,Terminated',
+            'signature' => 'nullable|image|mimes:jpeg,png,jpg|max:10240'
         ]);
 
-        $employee->update($request->all());
+        $data = $request->except('signature');
+        if ($request->hasFile('signature')) {
+            if ($employee->signature) {
+                FileHelper::deleteFile($employee->signature);
+            }
+            $path = FileHelper::saveFile($request->file('signature'), 'signatures', 'signature_' . $employee->employee_id);
+            $data['signature'] = 'storage/' . $path;
+        }
+
+        $employee->update($data);
 
         return response()->json(['message' => 'Karyawan berhasil diperbarui']);
     }

@@ -13,6 +13,7 @@ return [
     'salutation' => 'Salutation',
     'division' => 'Division',
     'company' => 'Company',
+    'signature' => 'Signature',
     'phone' => 'Phone',
     'office_email' => 'Office Email',
     'join_date' => 'Join Date',
@@ -39,11 +40,17 @@ return [
     'password_note' => 'Leave blank if you don\'t want to change password',
     'photo_format' => 'Format: JPG, PNG, GIF. Maximum 10MB',
     'select_photo' => 'Select Photo',
+    'select_signature' => 'Select Signature',
+    'signature_format' => 'Format: JPG, PNG. Maximum 10MB',
+    'change_signature' => 'Change Signature',
+    'no_signature' => 'No signature uploaded',
     'preview' => 'Preview',
     
     // Success/Error
     'profile_updated' => 'Profile successfully updated',
     'photo_updated' => 'Profile photo successfully updated',
+    'signature_updated' => 'Signature successfully updated',
+    'signature_upload_failed' => 'Failed to upload signature',
     'update_failed' => 'Failed to update profile',
     'upload_failed' => 'Failed to upload profile photo',
 ];

@@ -84,7 +84,7 @@
                 <h4 class="modal-title">Tambah Karyawan</h4>
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
-            <form id="create-employee-form" action="{{ route('employees.store') }}" method="POST">
+            <form id="create-employee-form" action="{{ route('employees.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
                     <div class="row">
@@ -168,6 +168,15 @@
                             </div>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Tanda Tangan</label>
+                                <input type="file" name="signature" class="form-control" accept="image/*">
+                                <small class="text-muted">Format: JPG, PNG. Maksimal 10MB</small>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -199,7 +208,7 @@
             <div class="tab-content">
                 {{-- TAB INFO: di dalam form --}}
                 <div class="tab-pane active" id="edit-emp-info-tab">
-                    <form id="edit-employee-form" method="POST">
+                    <form id="edit-employee-form" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
                         <div class="modal-body" style="padding-top:15px;">
@@ -281,6 +290,16 @@
                                             <option value="Resigned">Resigned</option>
                                             <option value="Terminated">Terminated</option>
                                         </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Tanda Tangan</label>
+                                        <div id="edit_signature_preview" style="margin-bottom: 10px;"></div>
+                                        <input type="file" name="signature" id="edit_signature" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG. Maksimal 10MB</small>
                                     </div>
                                 </div>
                             </div>
@@ -463,13 +482,18 @@ $(document).ready(function() {
         e.preventDefault();
         const btn = $('#create-submit-btn').prop('disabled', true);
         
+        const formData = new FormData(this);
+        
         $.ajax({
             url: this.action,
             method: 'POST',
-            data: $(this).serialize(),
+            data: formData,
+            contentType: false,
+            processData: false,
             success: function(response) {
                 $('#createEmployeeModal').modal('hide');
                 $('#create-employee-form')[0].reset();
+                $('#create_signature_preview').remove();
                 table.ajax.reload();
                 Swal.fire({
                     icon: 'success',
@@ -503,6 +527,25 @@ $(document).ready(function() {
             }
         });
     });
+
+    // Preview signature on file select for create modal
+    $('#create-employee-form input[name="signature"]').on('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const existing = $('#create_signature_preview');
+                if (existing.length) {
+                    existing.attr('src', e.target.result);
+                } else {
+                    $('#create-employee-form input[name="signature"]').closest('.form-group').prepend(
+                        '<img id="create_signature_preview" src="' + e.target.result + '" alt="Preview" style="max-height: 60px; margin-bottom: 8px;">'
+                    );
+                }
+            }
+            reader.readAsDataURL(file);
+        }
+    });
     @endcan
 
     @can('edit employees')
@@ -517,6 +560,14 @@ $(document).ready(function() {
         $('#edit_email').val(data.email);
         $('#edit_join_date').val(data.join_date);
         $('#edit_status').val(data.status);
+        
+        // Signature preview
+        const previewContainer = $('#edit_signature_preview');
+        if (data.signature) {
+            previewContainer.html('<img src="' + data.signature + '" alt="Tanda Tangan" style="max-height: 60px; margin-bottom: 5px;"><br><small class="text-muted"><i class="fa fa-check"></i> Tanda tangan sudah ada</small>');
+        } else {
+            previewContainer.html('<small class="text-muted"><i class="fa fa-info-circle"></i> Belum ada tanda tangan</small>');
+        }
         
         $('#edit-employee-form').attr('action', '{{ url('portal/employees') }}/' + data.id);
         // Reset bank tab
@@ -688,14 +739,30 @@ $(document).ready(function() {
     });
     // ===================== END EMPLOYEE BANK ACCOUNT LOGIC =====================
 
+    // Preview signature on file select for edit modal
+    $('#edit_signature').on('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                $('#edit_signature_preview').html('<img src="' + e.target.result + '" alt="Preview" style="max-height: 60px; margin-bottom: 5px;"><br><small class="text-muted"><i class="fa fa-upload"></i> Tanda tangan baru akan diupload</small>');
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
     $('#edit-employee-form').on('submit', function(e) {
         e.preventDefault();
         const btn = $('#edit-submit-btn').prop('disabled', true);
         
+        const formData = new FormData(this);
+        
         $.ajax({
             url: this.action,
             method: 'POST',
-            data: $(this).serialize(),
+            data: formData,
+            contentType: false,
+            processData: false,
             success: function(response) {
                 $('#editEmployeeModal').modal('hide');
                 table.ajax.reload();

@@ -82,6 +82,7 @@ Route::get('/', [LoginController::class , 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class , 'pending']);
 
 Route::get('/verify/{code?}', [VerificationController::class , 'verify'])->name('verification.verify');
+Route::get('/verify/{code}/print', [VerificationController::class , 'printPdf'])->name('verification.print');
 
 // Public Customer Sign for Product Approval
 Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignPage'])->name('public.product-approval.customer-sign');
@@ -142,6 +143,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('profil', 'profil')->name('users.profil');
             Route::put('profil/update', 'profilUpdate')->name('users.profilUpdate');
             Route::put('profil/avatar', 'updateAvatar')->name('users.avatar.update');
+            Route::put('profil/signature', 'updateSignature')->name('users.signature.update');
         }
         );
 

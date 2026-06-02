@@ -250,6 +250,60 @@ class UserController extends Controller
         }
     }
 
+    public function updateSignature(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user->employee) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User tidak memiliki data karyawan'
+            ], 400);
+        }
+
+        $request->validate([
+            'signature' => 'required|image|mimes:jpeg,png,jpg|max:10240',
+        ]);
+
+        try {
+            if ($user->employee->signature) {
+                \App\Helpers\FileHelper::deleteFile($user->employee->signature);
+            }
+
+            $path = \App\Helpers\FileHelper::saveFile(
+                $request->file('signature'),
+                'signatures',
+                'signature_' . $user->employee->employee_id
+            );
+
+            $user->employee->update([
+                'signature' => 'storage/' . $path
+            ]);
+
+            $user->load('employee');
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Tanda tangan berhasil diperbarui',
+                    'signature_url' => getFile('storage/' . $path),
+                    'saved_path' => 'storage/' . $path
+                ]);
+            }
+
+            return redirect()->back()->with('success', 'Tanda tangan berhasil diperbarui');
+        } catch (\Exception $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage()
+                ], 500);
+            }
+
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
     public function getEmployeeData($id)
     {
         $employee = \App\Models\Employee::find($id);

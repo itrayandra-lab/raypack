@@ -13,6 +13,7 @@ return [
     'salutation' => 'Gelar',
     'division' => 'Divisi',
     'company' => 'Perusahaan',
+    'signature' => 'Tanda Tangan',
     'phone' => 'Telepon',
     'office_email' => 'Email Kantor',
     'join_date' => 'Tanggal Masuk',
@@ -39,11 +40,17 @@ return [
     'password_note' => 'Kosongkan jika tidak ingin mengubah password',
     'photo_format' => 'Format: JPG, PNG, GIF. Maksimal 10MB',
     'select_photo' => 'Pilih Foto',
+    'select_signature' => 'Pilih Tanda Tangan',
+    'signature_format' => 'Format: JPG, PNG. Maksimal 10MB',
+    'change_signature' => 'Ubah Tanda Tangan',
+    'no_signature' => 'Belum ada tanda tangan',
     'preview' => 'Preview',
     
     // Success/Error
     'profile_updated' => 'Profil berhasil diperbarui',
     'photo_updated' => 'Foto profil berhasil diperbarui',
+    'signature_updated' => 'Tanda tangan berhasil diperbarui',
+    'signature_upload_failed' => 'Gagal mengupload tanda tangan',
     'update_failed' => 'Gagal memperbarui profil',
     'upload_failed' => 'Gagal mengupload foto profil',
 ];

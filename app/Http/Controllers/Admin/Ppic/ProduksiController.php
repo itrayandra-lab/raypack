@@ -634,8 +634,6 @@ class ProduksiController extends Controller
             'production.check.details.stockReserve.stock',
         ]);
 
-        dd($items);
-
         $pageW = 210;
         $pageH = 297;
         $margin = 8;
@@ -772,8 +770,8 @@ class ProduksiController extends Controller
             }
 
             // === MATERIAL CHECK TABLE ===
-            $hdr = ['No', 'Nama Bahan', 'Supplier', 'Qty Kebutuhan', 'Status'];
-            $cw = [7, 80, 44, 36, 27];
+            $hdr = ['No', 'Nama Bahan', 'Supplier', 'No. Batch BB', 'Qty', 'Status'];
+            $cw = [7, 50, 35, 32, 43, 27];
             $tw = array_sum($cw);
 
             Fpdf::SetLineWidth(0.3);
@@ -784,7 +782,7 @@ class ProduksiController extends Controller
             Fpdf::SetTextColor(0, 0, 0);
             Fpdf::SetX($margin);
             foreach ($hdr as $j => $h) {
-                $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
+                $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
                 Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
             }
             Fpdf::Ln();
@@ -807,72 +805,95 @@ class ProduksiController extends Controller
                     ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
             }
 
-            if ($details->count() > 0) {
-                foreach ($details as $d => $dt) {
-                    if (Fpdf::GetY() > $pageH - 30) {
-                        $botY = Fpdf::GetY();
-                        Fpdf::Line($margin, $botY, $margin + $tw, $botY);
-                        Fpdf::AddPage('P', 'A4');
-                        $newY = Fpdf::GetY();
-                        Fpdf::Line($margin, $newY, $margin + $tw, $newY);
-                        Fpdf::SetFont('Arial', 'B', 7.5);
-                        Fpdf::SetFillColor(230, 230, 230);
-                        Fpdf::SetTextColor(0, 0, 0);
-                        Fpdf::SetX($margin);
-                        foreach ($hdr as $j => $h) {
-                            $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
-                            Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
-                        }
-                        Fpdf::Ln();
-                        $hdrBot = Fpdf::GetY();
-                        Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
-                        Fpdf::SetTextColor(0, 0, 0);
-                    }
-
-                    $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
-                    Fpdf::SetFillColor($fill[0], $fill[1], $fill[2]);
-
-                    $qty = $fmt($dt->qty_kebutuhan);
-                    $satuan = ($dt->formulaDetail?->formula->unit ?? $poItem?->uom?->symbol ?? $uom);
-                    $status = $dt->status_ketersediaan ?? '-';
-
-                    $batchNums = [];
-                    if ($dt->stockReserve && $dt->stockReserve->stock) {
-                        $batchNums[] = $dt->stockReserve->stock->batch_number;
-                        $ingId = $dt->ingredient_master_id;
-                        if ($ingId && $allCheckReserves->has($ingId)) {
-                            foreach ($allCheckReserves->get($ingId) as $o) {
-                                if ($o->stock) $batchNums[] = $o->stock->batch_number;
+            // Build per-detail batch rows: [direct reserve] + [sibling reserves with same ingredient]
+            $detailBatchRows = [];
+            foreach ($details as $dt) {
+                $rows = [];
+                if ($dt->stockReserve && $dt->stockReserve->stock) {
+                    $rows[] = [
+                        'batch_no' => $dt->stockReserve->stock->batch_number,
+                        'qty' => (float)($dt->stockReserve->qty_number ?? 0),
+                    ];
+                    $ingId = $dt->ingredient_master_id;
+                    if ($ingId && $allCheckReserves->has($ingId)) {
+                        foreach ($allCheckReserves->get($ingId) as $o) {
+                            if ($o->stock) {
+                                $rows[] = [
+                                    'batch_no' => $o->stock->batch_number,
+                                    'qty' => (float)($o->qty_number ?? 0),
+                                ];
                             }
                         }
-                        $batchNums = array_values(array_unique(array_filter($batchNums)));
                     }
+                    // Deduplicate by batch_no
+                    $seen = [];
+                    $rows = array_values(array_filter($rows, function($r) use (&$seen) {
+                        if (in_array($r['batch_no'], $seen, true)) return false;
+                        $seen[] = $r['batch_no'];
+                        return true;
+                    }));
+                }
+                $detailBatchRows[$dt->id] = $rows;
+            }
 
+            if ($details->count() > 0) {
+                foreach ($details as $d => $dt) {
+                    $batchRows = $detailBatchRows[$dt->id] ?? [];
+                    $totalSubRows = max(1, count($batchRows));
+
+                    $namaBahan = $dt->ingredientMaster?->name ?? '-';
+                    $satuan = ($dt->formulaDetail?->formula->unit ?? $poItem?->uom?->symbol ?? $uom);
+                    $status = $dt->status_ketersediaan ?? '-';
                     $sup = $dt->supplier ?? $dt->formulaDetail?->supplier;
                     $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
-                    $qtySatuan = $qty . ' ' . $satuan;
-                    $namaBahan = $dt->ingredientMaster?->name ?? '-';
-                    if (count(array_filter($batchNums)) > 0) {
-                        $namaBahan .= ' [' . implode(', ', array_filter($batchNums)) . ']';
-                    }
+                    for ($r = 0; $r < $totalSubRows; $r++) {
+                        if (Fpdf::GetY() > $pageH - 30) {
+                            $botY = Fpdf::GetY();
+                            Fpdf::Line($margin, $botY, $margin + $tw, $botY);
+                            Fpdf::AddPage('P', 'A4');
+                            $newY = Fpdf::GetY();
+                            Fpdf::Line($margin, $newY, $margin + $tw, $newY);
+                            Fpdf::SetFont('Arial', 'B', 7.5);
+                            Fpdf::SetFillColor(230, 230, 230);
+                            Fpdf::SetTextColor(0, 0, 0);
+                            Fpdf::SetX($margin);
+                            foreach ($hdr as $j => $h) {
+                                $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
+                                Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
+                            }
+                            Fpdf::Ln();
+                            $hdrBot = Fpdf::GetY();
+                            Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
+                            Fpdf::SetTextColor(0, 0, 0);
+                        }
 
-                    $row = [
-                        $d + 1,
-                        $namaBahan,
-                        $supplierName,
-                        $qtySatuan,
-                        $status,
-                    ];
+                        $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
+                        Fpdf::SetFillColor($fill[0], $fill[1], $fill[2]);
 
-                    Fpdf::SetFont('Arial', '', 6.5);
-                    Fpdf::SetX($margin);
-                    foreach ($row as $j => $v) {
-                        $a = in_array($j, [0, 3, 4]) ? 'C' : 'L';
-                        $pad = ($a === 'L' && $j !== 0) ? '  ' : '';
-                        Fpdf::Cell($cw[$j], 5, $pad . $v, 0, 0, $a, $fill[0] !== 255);
+                        if (count($batchRows) > 0) {
+                            $batchNo = $batchRows[$r]['batch_no'];
+                            $qtyVal = $fmt($batchRows[$r]['qty']) . ' ' . $satuan;
+                        } else {
+                            $batchNo = '-';
+                            $qtyVal = $fmt($dt->qty_kebutuhan) . ' ' . $satuan;
+                        }
+
+                        if ($r === 0) {
+                            $rowData = [$d + 1, $namaBahan, $supplierName, $batchNo, $qtyVal, $status];
+                        } else {
+                            $rowData = ['', '', '', $batchNo, $qtyVal, $status];
+                        }
+
+                        Fpdf::SetFont('Arial', '', 6.5);
+                        Fpdf::SetX($margin);
+                        foreach ($rowData as $j => $v) {
+                            $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
+                            $pad = ($a === 'L' && $j !== 0) ? '  ' : '';
+                            Fpdf::Cell($cw[$j], 5, $pad . $v, 0, 0, $a, $fill[0] !== 255);
+                        }
+                        Fpdf::Ln();
                     }
-                    Fpdf::Ln();
                 }
             } else {
                 Fpdf::SetFont('Arial', '', 7);

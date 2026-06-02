@@ -144,6 +144,11 @@
                             <i class="fa fa-{{ $user->is_active ? 'check-circle' : 'times-circle' }}"></i>
                         </a>
                     </li>
+                    <li>
+                        <a id="signature-trigger" title="" data-placement="top" data-toggle="tooltip" class="tooltips" href="javascript:void(0)" data-original-title="{{ __('profile.change_signature') }}" style="cursor: pointer;">
+                            <i class="fa fa-pencil"></i>
+                        </a>
+                    </li>
                 </ul>
 
                 @if($user->employee)
@@ -187,6 +192,16 @@
                                 @endif
                             </td>
                         </tr>
+                        @if($user->employee && $user->employee->signature)
+                        <tr>
+                            <td>{{ __('profile.signature') }}</td>
+                            <td>
+                                <a href="{{ getFile($user->employee->signature) }}" target="_blank">
+                                    <img src="{{ getFile($user->employee->signature) }}" alt="{{ __('profile.signature') }}" style="max-height: 50px; cursor: pointer;">
+                                </a>
+                            </td>
+                        </tr>
+                        @endif
                     </tbody>
                 </table>
                 @endif
@@ -320,6 +335,44 @@
         </div>
     </div>
 </div>
+<!-- Modal Upload Signature -->
+<div class="modal fade" id="signatureModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4 class="modal-title"><i class="fa fa-pencil"></i> {{ __('profile.change_signature') }}</h4>
+            </div>
+            <form id="signature-form" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="text-center" style="margin-bottom: 20px;">
+                        @if($user->employee && $user->employee->signature)
+                            <img id="signature-preview" src="{{ getFile($user->employee->signature) }}" alt="{{ __('profile.signature') }}" style="max-height: 150px; border: 1px solid #f0f0f0; padding: 10px;">
+                        @else
+                            <div id="signature-preview-container" style="max-height: 150px; border: 1px dashed #ddd; padding: 20px; text-align: center; color: #aaa;">
+                                <i class="fa fa-pencil" style="font-size: 48px;"></i>
+                                <p class="m-t-10">{{ __('profile.no_signature') }}</p>
+                            </div>
+                        @endif
+                    </div>
+                    <div class="form-group">
+                        <label>{{ __('profile.select_signature') }} <span class="text-danger">*</span></label>
+                        <input type="file" name="signature" id="signature-input" class="form-control" accept="image/*" required>
+                        <small class="text-muted">{{ __('profile.signature_format') }}</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{{ __('profile.cancel') }}</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-upload"></i> {{ __('profile.upload') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -400,6 +453,96 @@
         $('#avatarModal').on('hidden.bs.modal', function() {
             $('#avatar-form')[0].reset();
             $('#avatar-preview').attr('src', $('#current-avatar').attr('src'));
+        });
+
+        // Open signature modal
+        $('#signature-trigger').on('click', function() {
+            $('#signatureModal').modal('show');
+        });
+
+        // Signature preview on file select
+        $('#signature-input').on('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const container = $('#signature-preview-container');
+                    if (container.length) {
+                        container.html('<img id="signature-preview" src="' + e.target.result + '" alt="{{ __("profile.signature") }}" style="max-height: 150px; border: 1px solid #f0f0f0; padding: 10px;">');
+                    } else {
+                        $('#signature-preview').attr('src', e.target.result);
+                    }
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Signature form submit
+        $('#signature-form').on('submit', function(e) {
+            e.preventDefault();
+
+            const form = $(this);
+            const formData = new FormData(this);
+            formData.append('_method', 'PUT');
+            formData.append('_token', '{{ csrf_token() }}');
+
+            $.ajax({
+                url: '{{ route("users.signature.update") }}',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                beforeSend: function() {
+                    form.find('button[type="submit"]').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Uploading...');
+                },
+                success: function(response) {
+                    $('#signatureModal').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: '{{ __("profile.signature_updated") }}',
+                        text: '{{ __("profile.signature_updated") }}',
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                },
+                error: function(xhr) {
+                    let errorMsg = '{{ __("profile.signature_upload_failed") }}';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        const errors = Object.values(xhr.responseJSON.errors).flat();
+                        errorMsg = errors.join('<br>');
+                    }
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        html: errorMsg
+                    });
+                },
+                complete: function() {
+                    form.find('button[type="submit"]').prop('disabled', false).html('<i class="fa fa-upload"></i> {{ __("profile.upload") }}');
+                }
+            });
+        });
+
+        // Reset signature modal when closed
+        $('#signatureModal').on('hidden.bs.modal', function() {
+            $('#signature-form')[0].reset();
+            @if($user->employee && $user->employee->signature)
+                $('#signature-preview').attr('src', '{{ getFile($user->employee->signature) }}');
+            @else
+                const container = $('#signature-preview-container');
+                if (!container.length) {
+                    $('#signature-preview').replaceWith(
+                        '<div id="signature-preview-container" style="max-height: 150px; border: 1px dashed #ddd; padding: 20px; text-align: center; color: #aaa;">' +
+                        '<i class="fa fa-pencil" style="font-size: 48px;"></i>' +
+                        '<p class="m-t-10">{{ __("profile.no_signature") }}</p>' +
+                        '</div>'
+                    );
+                }
+            @endif
         });
 
         // Profile form submit
