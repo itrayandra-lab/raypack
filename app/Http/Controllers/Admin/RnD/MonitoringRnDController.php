@@ -43,27 +43,20 @@ class MonitoringRnDController extends Controller
                 'formula.operator:id,name',
                 'ingredientMaster:id,name',
                 'supplier:id,supplier_name,prefix'
-            ])->whereHas('formula', function($q) use ($user) {
-                $q->orderBy('created_at', 'desc');
-                // Apply company filter through sample request
-                $this->applyCompanyFilterToFormula($q, $user);
-            });
+            ])->leftJoin('t_formula', 't_formula.id', '=', 't_formula_detail.formula_id');
 
-            // Apply filters
+            $this->applyCompanyFilterToFormula($query, $user);
+
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->where('status', $request->status_filter);
-                });
+                $query->where('t_formula.status', $request->status_filter);
             }
 
             if ($request->has('supplier_filter') && $request->supplier_filter !== 'all') {
-                $query->where('supplier_id', $request->supplier_filter);
+                $query->where('t_formula_detail.supplier_id', $request->supplier_filter);
             }
 
             if ($request->has('customer_filter') && $request->customer_filter !== 'all') {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->where('customer_id', $request->customer_filter);
-                });
+                $query->where('t_formula.customer_id', $request->customer_filter);
             }
 
             if ($request->has('brand_filter') && $request->brand_filter !== 'all') {
@@ -73,31 +66,23 @@ class MonitoringRnDController extends Controller
             }
 
             if ($request->has('formulator_filter') && $request->formulator_filter !== 'all') {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->where('formulator_id', $request->formulator_filter);
-                });
+                $query->where('t_formula.formulator_id', $request->formulator_filter);
             }
 
             if ($request->has('operator_filter') && $request->operator_filter !== 'all') {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->where('operator_id', $request->operator_filter);
-                });
+                $query->where('t_formula.operator_id', $request->operator_filter);
             }
 
             if ($request->has('ingredient_filter') && $request->ingredient_filter !== 'all') {
-                $query->where('ingredient_master_id', $request->ingredient_filter);
+                $query->where('t_formula_detail.ingredient_master_id', $request->ingredient_filter);
             }
 
             if ($request->has('start_date') && $request->start_date) {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->whereDate('created_at', '>=', $request->start_date);
-                });
+                $query->where('t_formula.created_at', '>=', $request->start_date);
             }
 
             if ($request->has('end_date') && $request->end_date) {
-                $query->whereHas('formula', function($q) use ($request) {
-                    $q->whereDate('created_at', '<=', $request->end_date);
-                });
+                $query->where('t_formula.created_at', '<=', $request->end_date . ' 23:59:59');
             }
 
             return DataTables::of($query)
@@ -284,18 +269,19 @@ class MonitoringRnDController extends Controller
         $user = Auth::user();
         
         $query = Formula::with([
-            'sampleRequest.brand', 
-            'sampleRequest.formulas.specification',
-            'sampleRequest.formulas.procedures',
-            'sampleRequest.formulas.formulator',
-            'sampleRequest.formulas.operator',
+            'sampleRequest.brand',
+            'sampleRequest.category',
+            'sampleRequest.creator',
+            'sampleRequest.updater',
+            'sampleRequest.nettoUom',
+            'sampleRequest.appMech',
             'customer.salesPic', 
             'formulator', 
             'operator', 
             'sales',
             'creator',
             'updater',
-            'details.ingredientMaster',
+            'details.ingredientMaster.inciMaps.ingredientFunction',
             'details.function',
             'details.supplier',
             'procedures',
@@ -328,51 +314,45 @@ class MonitoringRnDController extends Controller
     private function applyCompanyFilterToFormula($query, $user = null)
     {
         if (!$user) {
-            $user = Auth::user();
+            $user = \Illuminate\Support\Facades\Auth::user();
         }
-        
+
         $activeCompanyId = session('active_company_id');
-        
+
         if (!$activeCompanyId) {
             $activeCompanyId = $user->getActiveCompanyId();
         }
-        
+
         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
-        
+
         if ($activeCompanyId === 'all') {
             if (!$isExcludedRole) {
                 $userCompanies = $user->companies()->get();
                 $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
-                
+
                 if (!empty($companyCodes)) {
-                    $query->where(function($q) use ($companyCodes) {
-                        // Filter by sample request company code
-                        $q->whereHas('sampleRequest', function($sampleQuery) use ($companyCodes) {
-                            $sampleQuery->where(function($sq) use ($companyCodes) {
-                                foreach ($companyCodes as $code) {
-                                    $sq->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                                }
-                            });
-                        })
-                        // Also include formulas without sample request (innovation formulas)
-                        ->orWhereNull('sample_request_id');
-                    });
+                    $query->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
+                          ->where(function($q) use ($companyCodes) {
+                              $q->where(function($sub) use ($companyCodes) {
+                                  foreach ($companyCodes as $code) {
+                                      $sub->orWhere('t_sample_request.no_request', 'like', $code . '%');
+                                  }
+                              })
+                              ->orWhereNull('t_formula.sample_request_id');
+                          });
                 }
             }
         } elseif ($activeCompanyId) {
             $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
-                $query->where(function($q) use ($company) {
-                    // Filter by sample request company code
-                    $q->whereHas('sampleRequest', function($sampleQuery) use ($company) {
-                        $sampleQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
-                    })
-                    // Also include formulas without sample request (innovation formulas)
-                    ->orWhereNull('sample_request_id');
-                });
+                $query->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
+                      ->where(function($q) use ($company) {
+                          $q->where('t_sample_request.no_request', 'like', $company->code . '%')
+                            ->orWhereNull('t_formula.sample_request_id');
+                      });
             }
         }
-        
+
         return $query;
     }
 }

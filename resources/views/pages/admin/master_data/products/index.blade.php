@@ -39,7 +39,7 @@
                             <th width="15%">BPOM Info</th>
                             <th width="10%">Varian Ukuran</th>
                             <th width="8%">Status</th>
-                            <th width="7%">Aksi</th>
+                            <th width="10%">Aksi</th>
                         </tr>
                     </thead>
                 </table>

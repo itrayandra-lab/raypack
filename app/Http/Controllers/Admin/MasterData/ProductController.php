@@ -14,6 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
+use App\Models\SampleDelivery;
+use App\Models\PurchaseOrder;
 
 class ProductController extends Controller
 {
@@ -102,7 +104,12 @@ class ProductController extends Controller
                 return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
             })
                 ->addColumn('action', function ($row) {
-                $actions = '<div class="btn-group">';
+                $actions = '<div style="display:inline-flex;gap:3px;">';
+
+                $actions .= '
+                        <a href="' . route('products.monitoring', $row->id) . '" class="btn btn-info btn-xs" title="Monitoring">
+                            <i class="fa fa-line-chart"></i>
+                        </a>';
 
                 $actions .= '
                         <button class="btn btn-warning btn-xs edit-product" 
@@ -750,5 +757,117 @@ class ProductController extends Controller
         }
         
         return $query;
+    }
+
+    public function monitoring($id)
+    {
+        $product = Product::with([
+            'brand.customer',
+            'category',
+            'formulation.sampleRequest.brand',
+            'formulation.specification',
+            'formulation.procedures',
+            'formulation.productApproval.signoffs',
+            'formulation.productApproval.attachments',
+            'formulation.bpomProducts.bpom.brand',
+            'formulation.bpomProducts.nettos.uom',
+            'formulation.bpomProducts.packagingTypes',
+            'formulation.deliveryItems.delivery',
+            'formulation.purchaseOrderItems.purchaseOrder',
+            'formulation.details.ingredientMaster',
+            'formulation.details.function',
+            'formulation.details.supplier',
+            'formulation.formulator',
+            'formulation.operator',
+            'formulation.creator',
+            'variants.uom',
+        ])->findOrFail($id);
+
+        $page = 'Monitoring Produk - ' . $product->name;
+        return view('pages.admin.master_data.products.monitoring', compact('product', 'page'));
+    }
+
+    public function monitoringDetail(Request $request, $id, $step)
+    {
+        $product = Product::with([
+            'formulation.sampleRequest.brand',
+            'formulation.sampleRequest.customer',
+            'formulation.sampleRequest.category',
+            'formulation.sampleRequest.nettoUom',
+            'formulation.sampleRequest.appMech',
+            'formulation.sampleRequest.creator',
+            'formulation.sampleRequest.updater',
+            'formulation.specification',
+            'formulation.procedures',
+            'formulation.productApproval.signoffs.signedBy',
+            'formulation.productApproval.attachments',
+            'formulation.productApproval.creator',
+            'formulation.productApproval.updater',
+            'formulation.bpomProducts.bpom.brand',
+            'formulation.bpomProducts.bpom.creator',
+            'formulation.bpomProducts.nettos.uom',
+            'formulation.bpomProducts.packagingTypes',
+            'formulation.deliveryItems.delivery.customer',
+            'formulation.deliveryItems.delivery.sender',
+            'formulation.deliveryItems.formula',
+            'formulation.purchaseOrderItems.purchaseOrder.customer',
+            'formulation.purchaseOrderItems.purchaseOrder.statusOrder',
+            'formulation.purchaseOrderItems.purchaseOrder.creator',
+            'formulation.purchaseOrderItems.purchaseOrder.invoices.paymentLogs',
+            'formulation.details.ingredientMaster.inciMaps.ingredientFunction',
+            'formulation.details.function',
+            'formulation.details.supplier',
+            'formulation.formulator',
+            'formulation.operator',
+            'formulation.creator',
+            'formulation.updater',
+        ])->findOrFail($id);
+
+        $formula = $product->formulation;
+        $html = '';
+
+        switch ($step) {
+            case 'sample-request':
+                $data = $formula ? $formula->sampleRequest : null;
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'formulation':
+                $data = $formula;
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'specification':
+                $data = $formula ? $formula->specification : null;
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'procedures':
+                $data = $formula ? $formula->procedures : collect();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'product-approval':
+                $data = $formula ? $formula->productApproval : null;
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'bpom':
+                $data = $formula ? $formula->bpomProducts : collect();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'delivery':
+                $data = $formula ? $formula->deliveryItems : collect();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+
+            case 'purchase-order':
+                $data = $formula ? $formula->purchaseOrderItems : collect();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                break;
+        }
+
+        return response()->json(['html' => $html]);
     }
 }

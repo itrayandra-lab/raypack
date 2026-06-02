@@ -555,52 +555,246 @@
                                 <!-- Spesifikasi Tab -->
                                 <div role="tabpanel" class="tab-pane" id="spesifikasi">
                                     <div class="timeline-panel">
-                                        <h4><i class="fa fa-list-alt text-primary"></i> Spesifikasi Bahan Baku</h4>
+                                        <h4><i class="fa fa-list-alt text-primary"></i> Breakdown INCINAME</h4>
                                         @if($formula->details->count() > 0)
-                                            <div class="table-responsive">
-                                                <table class="table table-striped table-bordered">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>No</th>
-                                                            <th>Fase</th>
-                                                            <th>Bahan Baku</th>
-                                                            <th>Fungsi</th>
-                                                            <th>Supplier</th>
-                                                            <th>Persentase (%)</th>
-                                                            <th>Jumlah ({{ $formula->unit }})</th>
-                                                            <th>Detail</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @foreach($formula->details->sortBy('phase') as $index => $detail)
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <h5 class="text-primary" style="margin-top: 20px;">Daftar Bahan Baku & Inciname</h5>
+                                                <div class="table-responsive">
+                                                    <table class="table table-bordered table-sm table-hover">
+                                                        <thead class="bg-primary" style="background-color: #337ab7; color: white;">
                                                             <tr>
-                                                                <td>{{ $index + 1 }}</td>
-                                                                <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
-                                                                <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
-                                                                <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                                                <td>{{ $detail->supplier->supplier_name ?? '-' }}</td>
-                                                                <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
-                                                                <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 3, ',', '.'), '0'), ',') }}</td>
-                                                                <td>
-                                                                    <button type="button" class="btn btn-info btn-xs btn-ingredient-detail" 
-                                                                            data-ingredient-id="{{ $detail->ingredient_master_id }}"
-                                                                            data-ingredient-name="{{ $detail->ingredientMaster->name ?? '-' }}">
-                                                                        <i class="fa fa-info-circle"></i> Detail
-                                                                    </button>
+                                                                <th width="5%">No</th>
+                                                                <th width="8%">Fase</th>
+                                                                <th width="40%">Bahan Baku</th>
+                                                                <th width="15%">Fungsi</th>
+                                                                <th width="10%">%</th>
+                                                                <th width="10%">Inci</th>
+                                                                <th width="12%">Detail</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @php
+                                                                $sortedDetails = $formula->details->sortBy('phase')->values();
+                                                            @endphp
+                                                            @forelse($sortedDetails as $index => $detail)
+                                                                @php
+                                                                    $ingredient = $detail->ingredientMaster;
+                                                                    $inciMaps = $ingredient ? $ingredient->inciMaps : collect();
+                                                                    $hasInciname = $inciMaps && $inciMaps->count() > 0;
+                                                                @endphp
+                                                                <tr class="{{ !$hasInciname ? 'danger' : '' }}">
+                                                                    <td class="text-center">{{ $index + 1 }}</td>
+                                                                    <td class="text-center"><span class="badge badge-info">{{ $detail->phase }}</span></td>
+                                                                    <td>
+                                                                        <small><strong>{{ $ingredient->name ?? '-' }}</strong></small><br>
+                                                                        <small class="text-muted"><i class="fa fa-building-o"></i> {{ $detail->supplier->supplier_name ?? '-' }}</small>
+                                                                    </td>
+                                                                    <td><small>{{ $detail->function->function_name ?? '-' }}</small></td>
+                                                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
+                                                                    <td class="text-center">
+                                                                        @if($hasInciname)
+                                                                            <a href="#" 
+                                                                               class="inci-info-btn" 
+                                                                               data-toggle="popover" 
+                                                                               data-trigger="hover" 
+                                                                               data-placement="left"
+                                                                               data-html="true"
+                                                                               data-content='
+                                                                               <div>
+                                                                                   <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
+                                                                                       <i class="fa fa-flask"></i> <strong style="font-size: 13px;">INCI Name Information</strong>
+                                                                                   </div>
+                                                                                   @foreach($inciMaps as $inciIdx => $inciMap)
+                                                                                   <div style="background: #f8f9fa; padding: 12px 15px; margin-bottom: 8px; border-left: 3px solid #667eea;">
+                                                                                       <div style="margin-bottom: 8px;">
+                                                                                           <strong style="color: #667eea; font-size: 14px; display: block;">{{ $inciMap->inci_name }}</strong>
+                                                                                       </div>
+                                                                                       <table style="width: 100%; font-size: 12px; color: #495057;">
+                                                                                           <tr>
+                                                                                               <td style="width: 90px; padding: 2px 0; vertical-align: top;">
+                                                                                                   <i class="fa fa-percent" style="width: 18px; color: #6c757d;"></i>
+                                                                                                   <span style="color: #6c757d;">Breakdown:</span>
+                                                                                               </td>
+                                                                                               <td style="padding: 2px 0; vertical-align: top;">
+                                                                                                   <strong>{{ $inciMap->percentage_breakdown }}%</strong>
+                                                                                               </td>
+                                                                                           </tr>
+                                                                                           <tr>
+                                                                                               <td style="width: 90px; padding: 2px 0; vertical-align: top;">
+                                                                                                   <i class="fa fa-cog" style="width: 18px; color: #6c757d;"></i>
+                                                                                                   <span style="color: #6c757d;">Function:</span>
+                                                                                               </td>
+                                                                                               <td style="padding: 2px 0; vertical-align: top;">
+                                                                                                   <strong>{{ $inciMap->ingredientFunction->function_name ?? '-' }}</strong>
+                                                                                               </td>
+                                                                                           </tr>
+                                                                                       </table>
+                                                                                   </div>
+                                                                                   @endforeach
+                                                                               </div>
+                                                                               '
+                                                                               style="cursor: pointer;">
+                                                                                <i class="fa fa-check-circle text-success" style="font-size: 16px;"></i>
+                                                                            </a>
+                                                                        @else
+                                                                            <i class="fa fa-times-circle text-danger" style="font-size: 16px;"></i>
+                                                                        @endif
+                                                                    </td>
+                                                                    <td class="text-center">
+                                                                        <button type="button" class="btn btn-info btn-xs btn-ingredient-detail" 
+                                                                                data-ingredient-id="{{ $detail->ingredient_master_id }}"
+                                                                                data-ingredient-name="{{ $ingredient->name ?? '-' }}">
+                                                                            <i class="fa fa-info-circle"></i>
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            @empty
+                                                                <tr>
+                                                                    <td colspan="7" class="text-center text-muted">Tidak ada data bahan baku</td>
+                                                                </tr>
+                                                            @endforelse
+                                                        </tbody>
+                                                        <tfoot>
+                                                            <tr class="bg-light">
+                                                                <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
+                                                                <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong></td>
+                                                                <td colspan="2"></td>
+                                                            </tr>
+                                                        </tfoot>
+                                                    </table>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px;">
+                                                    <h5 class="text-primary" style="margin:0;">Breakdown INCINAME</h5>
+                                                    <select id="select-view-mode-inciname" class="form-control input-sm" style="width:170px;font-size:12px;">
+                                                        <option value="rnd">Research &amp; Development</option>
+                                                        <option value="registrasi">Registrasi</option>
+                                                    </select>
+                                                </div>
+                                                <div class="table-responsive">
+                                                    <table class="table table-bordered table-sm table-hover">
+                                                        <thead class="bg-primary" style="background-color: #337ab7; color: white;">
+                                                            <tr>
+                                                                <th width="8%">No</th>
+                                                                <th width="30%">Bahan Baku</th>
+                                                                <th width="30%">Inciname</th>
+                                                                <th width="20%">Fungsi</th>
+                                                                <th width="12%">Konversi</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody id="breakdown-body">
+                                                            @php $no = 1; @endphp
+                                                            @foreach($sortedDetails as $detail)
+                                                                @php
+                                                                    $ingredient = $detail->ingredientMaster;
+                                                                    $inciMaps = $ingredient ? $ingredient->inciMaps : collect();
+                                                                    $hasInciname = $inciMaps && $inciMaps->count() > 0;
+                                                                @endphp
+                                                                @if($hasInciname)
+                                                                    @foreach($inciMaps as $inciIdx => $inciMap)
+                                                                        @php
+                                                                            $conversion = ($detail->percentage / 100) * $inciMap->percentage_breakdown;
+                                                                        @endphp
+                                                                        <tr data-ingredient-percentage="{{ $detail->percentage }}"
+                                                                            data-inci-name="{{ strtolower(trim($inciMap->inci_name)) }}"
+                                                                            data-ingredient-name="{{ strtolower(trim($ingredient->name)) }}"
+                                                                            data-conversion="{{ $conversion }}">
+                                                                            <td class="text-center">{{ $no++ }}</td>
+                                                                            @if($inciIdx == 0)
+                                                                            <td rowspan="{{ $inciMaps->count() }}" style="vertical-align: middle;">
+                                                                                <small>{{ $ingredient->name }}</small>
+                                                                                <a href="#" 
+                                                                                   class="calculation-info-btn" 
+                                                                                   data-toggle="popover" 
+                                                                                   data-trigger="hover" 
+                                                                                   data-placement="right"
+                                                                                   data-html="true"
+                                                                                   data-content='
+                                                                                   <div style="min-width: 280px;">
+                                                                                       <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
+                                                                                           <i class="fa fa-calculator"></i> <strong style="font-size: 13px;">Perhitungan Konversi</strong>
+                                                                                       </div>
+                                                                                       <div style="background: #f8f9fa; padding: 12px; border-radius: 4px; margin-bottom: 10px;">
+                                                                                           <div style="margin-bottom: 8px;">
+                                                                                               <strong style="color: #667eea;">Bahan Baku:</strong><br>
+                                                                                               <span style="font-size: 13px;">{{ $ingredient->name }}</span>
+                                                                                           </div>
+                                                                                           <div style="margin-bottom: 8px;">
+                                                                                               <strong style="color: #667eea;">% Bahan dalam Formula:</strong><br>
+                                                                                               <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.') }}%</span>
+                                                                                           </div>
+                                                                                       </div>
+                                                                                       <div style="font-size: 12px; color: #495057; padding: 5px;">
+                                                                                           <strong style="display: block; margin-bottom: 8px; color: #333;">Rumus untuk setiap INCI:</strong>
+                                                                                           @foreach($inciMaps as $inciItem)
+                                                                                           @php
+                                                                                               $conv = ($detail->percentage / 100) * $inciItem->percentage_breakdown;
+                                                                                               $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
+                                                                                               $percentBahan = rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.');
+                                                                                               $percentInci = rtrim(rtrim(number_format($inciItem->percentage_breakdown, 6, '.', ''), '0'), '.');
+                                                                                           @endphp
+                                                                                           <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
+                                                                                               <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem->inci_name }}</div>
+                                                                                               <div style="font-family: monospace; background: #f0f0f0; padding: 8px; border-radius: 3px; margin-bottom: 5px;">
+                                                                                                   ({{ $percentBahan }}% ÷ 100) × {{ $percentInci }}%
+                                                                                               </div>
+                                                                                               <div style="text-align: right; font-weight: bold; color: #28a745;">
+                                                                                                   = {{ $convFormatted }}%
+                                                                                               </div>
+                                                                                           </div>
+                                                                                           @endforeach
+                                                                                       </div>
+                                                                                   </div>
+                                                                                   '
+                                                                                   style="cursor: pointer; margin-left: 5px;">
+                                                                                    <i class="fa fa-info-circle text-info" style="font-size: 14px;"></i>
+                                                                                </a>
+                                                                            </td>
+                                                                            @endif
+                                                                            <td><small>{{ $inciMap->inci_name }}</small></td>
+                                                                            <td><small>{{ $inciMap->ingredientFunction->function_name ?? '-' }}</small></td>
+                                                                            <td class="text-right conversion-cell" style="vertical-align: middle; background-color: #e8f5e9;">
+                                                                                <small><strong class="text-success conversion-value">
+                                                                                    @php
+                                                                                        echo rtrim(rtrim(number_format($conversion, 8, '.', ''), '0'), '.');
+                                                                                    @endphp%
+                                                                                </strong></small>
+                                                                            </td>
+                                                                        </tr>
+                                                                    @endforeach
+                                                                @endif
+                                                            @endforeach
+                                                        </tbody>
+                                                        <tfoot>
+                                                            <tr class="bg-light">
+                                                                <td colspan="4" class="text-right"><strong>TOTAL KONVERSI</strong></td>
+                                                                <td class="text-right">
+                                                                    <strong id="total-conversion-inciname" class="text-success">
+                                                                        @php
+                                                                            $totalConversion = 0;
+                                                                            foreach($sortedDetails as $detail) {
+                                                                                $ingredient = $detail->ingredientMaster;
+                                                                                $inciMaps = $ingredient ? $ingredient->inciMaps : collect();
+                                                                                if ($inciMaps && $inciMaps->count() > 0) {
+                                                                                    foreach($inciMaps as $inciMap) {
+                                                                                        $conversion = ($detail->percentage / 100) * $inciMap->percentage_breakdown;
+                                                                                        $totalConversion += $conversion;
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            echo rtrim(rtrim(number_format($totalConversion, 8, '.', ''), '0'), '.');
+                                                                        @endphp%
+                                                                    </strong>
                                                                 </td>
                                                             </tr>
-                                                        @endforeach
-                                                    </tbody>
-                                                    <tfoot>
-                                                        <tr class="bg-light">
-                                                            <th colspan="5">Total</th>
-                                                            <th class="text-right">{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</th>
-                                                            <th class="text-right">{{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</th>
-                                                            <th></th>
-                                                        </tr>
-                                                    </tfoot>
-                                                </table>
+                                                        </tfoot>
+                                                    </table>
+                                                </div>
                                             </div>
+                                        </div>
                                         @else
                                             <div class="alert alert-warning">
                                                 <i class="fa fa-exclamation-triangle"></i> Belum ada spesifikasi bahan yang ditambahkan.
@@ -649,7 +843,7 @@
 
                                         @php
                                             $sr = $formula->sampleRequest;
-                                            $allFormulas = $sr ? $sr->formulas->sortBy('created_at') : collect([$formula]);
+                                            $allFormulas = collect([$formula]);
                                             $srBadgeMap = [
                                                 'new'     => 'sr-new',
                                                 'pending' => 'sr-pending',
@@ -1109,6 +1303,25 @@
 
 /* Badge colors */
 .badge-primary { background-color: #007bff; }
+
+/* Inciname popover */
+.popover {
+    max-width: 350px !important;
+    width: 350px !important;
+    border: none;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+}
+.popover-content {
+    padding: 0;
+    width: 350px;
+}
+.inci-info-btn {
+    text-decoration: none;
+    transition: all 0.3s;
+}
+.inci-info-btn:hover {
+    transform: scale(1.2);
+}
 .badge-secondary { background-color: #6c757d; }
 .badge-success { background-color: #28a745; }
 .badge-danger { background-color: #dc3545; }
@@ -1336,6 +1549,151 @@ $(document).ready(function() {
                 `);
             }
         });
+    });
+
+    // ── Spesifikasi tab: INCINAME breakdown ─────────────────────────────
+    var spesifikasiTab = $('#spesifikasi');
+
+    spesifikasiTab.find('[data-toggle="popover"]').popover({
+        html: true,
+        container: 'body',
+        trigger: 'hover',
+        template: '<div class="popover" role="tooltip"><div class="arrow"></div><div class="popover-content"></div></div>'
+    });
+
+    var inciColors = [
+        '#fff3cd','#d4edda','#d1ecf1','#f8d7da','#e2d9f3',
+        '#fde8d8','#d6eaf8','#d5f5e3','#fef9e7','#f9ebea'
+    ];
+
+    var breakdownBody = spesifikasiTab.find('#breakdown-body');
+
+    function highlightDuplicates($tbody) {
+        var inciCount = {};
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('inci-name');
+            if (name) inciCount[name] = (inciCount[name] || 0) + 1;
+        });
+
+        var colorMap = {};
+        var colorIdx = 0;
+        $.each(inciCount, function(name, count) {
+            if (count > 1) {
+                colorMap[name] = inciColors[colorIdx % inciColors.length];
+                colorIdx++;
+            }
+        });
+
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('inci-name');
+            $(this).find('td').css('background-color', '');
+            if (name && colorMap[name]) {
+                $(this).find('td').each(function() {
+                    if (!$(this).hasClass('conversion-cell')) {
+                        $(this).css('background-color', colorMap[name]);
+                    }
+                });
+                $(this).find('td').eq(2).css({ 'background-color': colorMap[name], 'font-weight': 'bold' });
+            }
+        });
+    }
+
+    (function flattenTable() {
+        var $tbody = breakdownBody;
+        var currentBahanHtml = '';
+
+        $tbody.find('tr').each(function() {
+            var $tr = $(this);
+            var $bahanTd = $tr.find('td[rowspan]');
+            if ($bahanTd.length) {
+                currentBahanHtml = $bahanTd.removeAttr('rowspan')[0].outerHTML;
+            } else {
+                var $noTd = $tr.find('td:first');
+                $noTd.after($(currentBahanHtml));
+            }
+        });
+    })();
+
+    var ingredientBorderColors = [
+        '#3498db','#e74c3c','#2ecc71','#9b59b6','#f39c12',
+        '#1abc9c','#e67e22','#34495e','#c0392b','#16a085'
+    ];
+
+    function highlightSameIngredient($tbody) {
+        $tbody.find('tr td:nth-child(2)').css('border-left', '');
+
+        var ingCount = {};
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('ingredient-name');
+            if (name) ingCount[name] = (ingCount[name] || 0) + 1;
+        });
+
+        var ingColorMap = {};
+        var idx = 0;
+        $.each(ingCount, function(name, count) {
+            if (count > 1) {
+                ingColorMap[name] = ingredientBorderColors[idx % ingredientBorderColors.length];
+                idx++;
+            }
+        });
+
+        $tbody.find('tr').each(function() {
+            var name = $(this).data('ingredient-name');
+            $(this).find('td').css('border-left', '');
+            $(this).find('td:nth-child(2)').css('border-left', '');
+
+            if (name && ingColorMap[name]) {
+                var color = ingColorMap[name];
+                $(this).find('td').first().css('border-left', '4px solid ' + color);
+                $(this).find('td:nth-child(2)').css({
+                    'border-left': '4px solid ' + color,
+                    'background-color': 'rgba(' + hexToRgb(color) + ',0.07)'
+                });
+            }
+        });
+    }
+
+    function hexToRgb(hex) {
+        var r = parseInt(hex.slice(1,3),16);
+        var g = parseInt(hex.slice(3,5),16);
+        var b = parseInt(hex.slice(5,7),16);
+        return r+','+g+','+b;
+    }
+
+    highlightDuplicates(breakdownBody);
+    highlightSameIngredient(breakdownBody);
+
+    var originalOrder = breakdownBody.find('tr').get().map(function(row, i) {
+        return { row: row, index: i };
+    });
+
+    function applyOrder(rows) {
+        breakdownBody.empty();
+        var no = 1;
+        $.each(rows, function(i, row) {
+            $(row).find('td:first').text(no++);
+            breakdownBody.append(row);
+        });
+        highlightDuplicates(breakdownBody);
+        highlightSameIngredient(breakdownBody);
+    }
+
+    spesifikasiTab.find('#select-view-mode-inciname').on('change', function() {
+        var mode = $(this).val();
+        if (mode === 'rnd') {
+            applyOrder(originalOrder.map(function(o) { return o.row; }));
+        } else {
+            var rows = breakdownBody.find('tr').get();
+            rows.sort(function(a, b) {
+                var valA = parseFloat($(a).data('conversion')) || 0;
+                var valB = parseFloat($(b).data('conversion')) || 0;
+                if (valB !== valA) return valB - valA;
+                var nameA = ($(a).data('inci-name') || '').toString();
+                var nameB = ($(b).data('inci-name') || '').toString();
+                return nameA.localeCompare(nameB);
+            });
+            applyOrder(rows);
+        }
     });
 });
 </script>

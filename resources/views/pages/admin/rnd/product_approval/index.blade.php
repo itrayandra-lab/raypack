@@ -40,6 +40,7 @@
                             <th width="20%">Formula</th>
                             <th width="15%">Customer</th>
                             <th width="15%">Manufacture</th>
+                            <th width="15%">Nama Produk Notifikasi</th>
                             <th width="10%">Status</th>
                             <th width="15%">Aksi</th>
                         </tr>
@@ -99,6 +100,7 @@ $(document).ready(function() {
             { data: 'formula_info', name: 'formula_info', orderable: false },
             { data: 'customer_info', name: 'customer_info', orderable: false },
             { data: 'manufacture_info', name: 'manufacture_info', orderable: false },
+            { data: 'bpom_product_info', name: 'bpom_product_info', orderable: false },
             { data: 'status_badge', name: 'status' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],

@@ -213,6 +213,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('products-store-category', [ProductController::class , 'storeCategory'])->name('products.store-category');
         Route::post('products-store-brand', [ProductController::class , 'storeBrand'])->name('products.store-brand');
         Route::get('products-search-uoms', [ProductController::class , 'searchUoms'])->name('products.search-uoms');
+        Route::get('products/{product}/monitoring', [ProductController::class , 'monitoring'])->name('products.monitoring');
+        Route::get('products/{product}/monitoring/{step}', [ProductController::class , 'monitoringDetail'])->name('products.monitoring-detail');
         Route::post('products-store-uom', [ProductController::class , 'storeUom'])->name('products.store-uom');
 
         # Attribute Management

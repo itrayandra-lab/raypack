@@ -277,7 +277,7 @@ class ProductApprovalPrintController extends Controller
             
             if ($signoff && $signoff->verification_code) {
                 $verifyUrl = url('/verify/' . $signoff->verification_code);
-                $qrPath = public_path('storage/temp_qr_' . $signoff->id . '.png');
+                $qrPath = tempnam(sys_get_temp_dir(), 'qr_') . '.png';
                 $logoPath = public_path('assets/logo.png');
                 
                 $qrSize = 20; 

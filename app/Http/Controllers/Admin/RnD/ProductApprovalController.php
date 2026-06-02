@@ -31,11 +31,14 @@ class ProductApprovalController extends Controller
         $user = auth()->user();
 
         if ($request->ajax()) {
-            $approvals = ProductApproval::with(['formula.sampleRequest', 'formula.customer', 'manufacture', 'creator'])
+            $approvals = ProductApproval::with(['formula.sampleRequest', 'formula.customer', 'manufacture', 'creator', 'formula.bpomProducts.bpom.brand'])
                 ->select('t_product_approval.*')
                 ->leftJoin('t_formula', 't_formula.id', '=', 't_product_approval.formula_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_formula.customer_id')
                 ->leftJoin('m_company as mfr', 'mfr.id', '=', 't_product_approval.manufacture_id')
+                ->leftJoin('t_bpom_product', 't_bpom_product.formula_id', '=', 't_formula.id')
+                ->leftJoin('t_bpom', 't_bpom.id', '=', 't_bpom_product.bpom_id')
+                ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
                 ->orderBy('t_product_approval.created_at', 'desc');
             
             $approvals = $this->applyCompanyFilter($approvals, $user);
@@ -56,6 +59,18 @@ class ProductApprovalController extends Controller
                 ->addColumn('manufacture_info', function($row) {
                     return $row->manufacture->nama ?? '-';
                 })
+                ->addColumn('bpom_product_info', function($row) {
+                    $bpomProduct = $row->formula->bpomProducts->first();
+                    if (!$bpomProduct) {
+                        return '<span class="text-muted">-</span>';
+                    }
+                    $brandName = optional(optional($bpomProduct->bpom)->brand)->brand_name;
+                    $productName = $bpomProduct->product_name;
+                    if ($brandName) {
+                        return '<strong>' . e($brandName) . '</strong><br><small>' . e($productName) . '</small>';
+                    }
+                    return e($productName);
+                })
                 ->filterColumn('formula_info', function($query, $keyword) {
                     $query->where(function($q) use ($keyword) {
                         $q->where('t_formula.product_name', 'like', "%{$keyword}%")
@@ -70,6 +85,12 @@ class ProductApprovalController extends Controller
                 })
                 ->filterColumn('manufacture_info', function($query, $keyword) {
                     $query->where('mfr.nama', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('bpom_product_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('m_brand.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('t_bpom_product.product_name', 'like', "%{$keyword}%");
+                    });
                 })
                 ->addColumn('status_badge', function($row) {
                     $colors = [
@@ -130,7 +151,7 @@ class ProductApprovalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['approval_info', 'formula_info', 'customer_info', 'status_badge', 'action'])
+                ->rawColumns(['approval_info', 'formula_info', 'customer_info', 'bpom_product_info', 'status_badge', 'action'])
                 ->make(true);
         }
         
