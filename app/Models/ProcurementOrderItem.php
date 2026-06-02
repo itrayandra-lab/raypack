@@ -48,6 +48,22 @@ class ProcurementOrderItem extends Model
         return $this->belongsTo(Converter::class, 'converter_id');
     }
 
+    /**
+     * Relationship untuk IngredientMaster (ketika item_type = INGREDIENT)
+     */
+    public function ingredientMaster()
+    {
+        return $this->belongsTo(IngredientMaster::class, 'item_id');
+    }
+
+    /**
+     * Relationship untuk PackagingType (ketika item_type = PACKAGING)
+     */
+    public function packagingType()
+    {
+        return $this->belongsTo(PackagingType::class, 'item_id');
+    }
+
     // Hitung idr_result dan total_price
     public static function calcTotals(array $data): array
     {

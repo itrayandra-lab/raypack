@@ -1,0 +1,88 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title">{{ $page }}</h3>
+            </div>
+            <div class="panel-body">
+
+                @if(session('success'))
+                    <div class="alert alert-success alert-dismissible">
+                        <button type="button" class="close" data-dismiss="alert">&times;</button>
+                        {{ session('success') }}
+                    </div>
+                @endif
+                @if(session('error'))
+                    <div class="alert alert-danger alert-dismissible">
+                        <button type="button" class="close" data-dismiss="alert">&times;</button>
+                        {{ session('error') }}
+                    </div>
+                @endif
+
+                <div class="alert alert-info" style="margin-bottom: 16px;">
+                    <i class="fa fa-info-circle"></i> Menampilkan PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="po-table" class="table table-bordered table-striped table-hover" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">#</th>
+                                <th>Nomor PO</th>
+                                <th>Tanggal PO</th>
+                                <th>Nama Customer</th>
+                                <th>Produk & Detail</th>
+                                <th>Cek Bahan</th>
+                                <th style="width: 130px;">Aksi</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+    const table = $('#po-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: "{{ route('ppic.material-check.index') }}",
+        },
+        columns: [
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'po_number_display', name: 'po_number', searchable: false },
+            { data: 'po_date_display', name: 'po_date', searchable: false },
+            { data: 'customer_name', name: 'customer.nama_customer', searchable: false },
+            { data: 'items_info', orderable: false, searchable: false },
+            { data: 'status', orderable: false, searchable: false },
+            { data: 'action', orderable: false, searchable: false },
+        ],
+        order: [[2, 'desc']], // Order by po_date descending
+        language: {
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada data PO Finish Good status Proses",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+});
+</script>
+@endpush

@@ -1,0 +1,301 @@
+@extends('layouts.admin.app')
+@section('title', 'Edit Stok Bahan Pengemas')
+@section('content')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title">Edit Stok: <strong>{{ $stock->batch_number }}</strong></h3>
+            </div>
+            <div class="panel-body">
+
+                <form id="form-edit-stock" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+
+                    {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Bahan Pengemas <span class="text-danger">*</span></label>
+                                <select name="item_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Bahan Pengemas --</option>
+                                    @foreach($items as $item)
+                                        <option value="{{ $item->id }}" {{ $stock->item_id == $item->id ? 'selected' : '' }}>
+                                            {{ $item->package_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Supplier <span class="text-danger">*</span></label>
+                                <select name="supplier_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Supplier --</option>
+                                    @foreach($suppliers as $sup)
+                                        <option value="{{ $sup->id }}" {{ $stock->supplier_id == $sup->id ? 'selected' : '' }}>
+                                            {{ $sup->supplier_name ?? $sup->full_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Lokasi Gudang <span class="text-danger">*</span></label>
+                                <select name="warehouse_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Gudang --</option>
+                                    @foreach($warehouses as $wh)
+                                        <option value="{{ $wh->id }}" {{ $stock->warehouse_id == $wh->id ? 'selected' : '' }}>
+                                            {{ $wh->wh_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 2: Kategori Item | Tanggal Masuk | Tanggal Kedaluwarsa --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Kategori Item <span class="text-danger">*</span></label>
+                                <select name="item_category" class="form-control" required>
+                                    <option value="">-- Pilih Kategori --</option>
+                                    @foreach($itemCategories as $cat)
+                                        <option value="{{ $cat }}" {{ $stock->item_category == $cat ? 'selected' : '' }}>
+                                            {{ $cat }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Tanggal Masuk <span class="text-danger">*</span></label>
+                                <input type="date" name="date_in" class="form-control"
+                                       value="{{ $stock->date_in?->format('Y-m-d') }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Tanggal Kedaluwarsa</label>
+                                <input type="date" name="expiry_date" class="form-control"
+                                       value="{{ $stock->expiry_date?->format('Y-m-d') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 3: Info Qty (read-only, tidak bisa diedit) --}}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
+                                <i class="fa fa-info-circle"></i>
+                                <strong>Qty tidak dapat diubah di sini.</strong>
+                                Perubahan qty hanya bisa dilakukan melalui <strong>Pengeluaran Stok</strong> atau <strong>Penerimaan PO</strong>.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Qty Total</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_total, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Qty Tersedia</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_available, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Qty Reserved (Booking)</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ number_format($stock->qty_reserved, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Satuan</label>
+                                <input type="text" class="form-control" readonly
+                                       value="{{ $stock->originalUom ? $stock->originalUom->symbol : ($stock->uom ? $stock->uom->symbol : '-') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 4: Referensi PO | Upload COA | Catatan --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Referensi PO</label>
+                                <input type="text" name="po_reference" class="form-control"
+                                       value="{{ $stock->po_reference }}" placeholder="No. PO (opsional)">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Upload COA Baru</label>
+                                <input type="file" name="coa_file" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                                <span class="help-block text-muted">
+                                    @if($stock->coa && $stock->coa->file_path)
+                                        <a href="{{ asset('storage/' . $stock->coa->file_path) }}" target="_blank">
+                                            <i class="fa fa-file-pdf-o"></i> COA Saat Ini
+                                        </a>
+                                    @else
+                                        Belum ada COA
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Catatan</label>
+                                <textarea name="note" class="form-control" rows="3" placeholder="Catatan tambahan...">{{ $stock->note }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <button type="submit" class="btn btn-primary" id="btn-submit">
+                        <i class="fa fa-save"></i> Simpan Perubahan
+                    </button>
+                </form>
+
+                {{-- Hapus Stok --}}
+                <hr style="margin-top: 30px; margin-bottom: 20px;">
+                <div class="alert alert-danger">
+                    <h4><i class="fa fa-warning"></i> Zona Berbahaya</h4>
+                    <p>Menghapus stok akan menghapus semua riwayat movement terkait. Tindakan ini tidak dapat dibatalkan.</p>
+                </div>
+                <button type="button" class="btn btn-danger" id="btn-delete">
+                    <i class="fa fa-trash"></i> Hapus Stok Ini
+                </button>
+                <a href="{{ route('warehouse.gudang-bk.index') }}" class="btn btn-default pull-right">
+                    <i class="fa fa-arrow-left"></i> Kembali
+                </a>
+
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+    .select2-container--default .select2-selection--single { height:34px; border:1px solid #ccc; border-radius:4px; }
+    .select2-container--default .select2-selection--single .select2-selection__rendered { line-height:34px; }
+    .select2-container--default .select2-selection--single .select2-selection__arrow { height:34px; }
+</style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+$(document).ready(function () {
+    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Submit form via AJAX
+    $('#form-edit-stock').on('submit', function (e) {
+        e.preventDefault();
+        
+        const $btn = $('#btn-submit');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        
+        const formData = new FormData(this);
+        
+        $.ajax({
+            url: '{{ route("warehouse.gudang-bk.update", $stock) }}',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: response.message || 'Stok berhasil diupdate',
+                    showConfirmButton: false,
+                    timer: 1500
+                }).then(() => {
+                    window.location.href = '{{ route("warehouse.gudang-bk.index") }}';
+                });
+            },
+            error: function (xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Perubahan');
+                
+                let errorMsg = 'Terjadi kesalahan saat menyimpan';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const errors = Object.values(xhr.responseJSON.errors).flat();
+                    errorMsg = errors.join('<br>');
+                }
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal!',
+                    html: errorMsg
+                });
+            }
+        });
+    });
+
+    // Delete stock
+    $('#btn-delete').on('click', function () {
+        Swal.fire({
+            title: 'Yakin Hapus Stok?',
+            html: 'Batch: <strong>{{ $stock->batch_number }}</strong><br><br>' +
+                  'Semua riwayat movement akan ikut terhapus.<br>' +
+                  '<span class="text-danger">Tindakan ini TIDAK DAPAT DIBATALKAN!</span>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("warehouse.gudang-bk.destroy", $stock) }}',
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        _method: 'DELETE'
+                    },
+                    success: function (response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Terhapus!',
+                            text: response.message || 'Stok berhasil dihapus',
+                            showConfirmButton: false,
+                            timer: 1500
+                        }).then(() => {
+                            window.location.href = '{{ route("warehouse.gudang-bk.index") }}';
+                        });
+                    },
+                    error: function (xhr) {
+                        let errorMsg = 'Gagal menghapus stok';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMsg = xhr.responseJSON.message;
+                        }
+                        
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal!',
+                            text: errorMsg
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+@endpush

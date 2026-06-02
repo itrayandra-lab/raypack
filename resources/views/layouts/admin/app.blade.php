@@ -24,10 +24,12 @@
     <!-- Additional Styles -->
     @stack('styles')
     <link href="{{ asset('dist/css/ai-sidebar.css') }}?v={{ filemtime(public_path('dist/css/ai-sidebar.css')) }}" rel="stylesheet" type="text/css">
+    <link href="{{ asset('dist/css/custom.css') }}?v={{ filemtime(public_path('dist/css/custom.css')) }}" rel="stylesheet" type="text/css">
+
 </head>
 
 
-<body class="widescreen fixed-left-void">
+<body class="widescreen fixed-left-void" style="background: rgb(239, 239, 239);">
 
     <div id="wrapper" class="forced enlarged">
         @include('widget.admin.topbar')

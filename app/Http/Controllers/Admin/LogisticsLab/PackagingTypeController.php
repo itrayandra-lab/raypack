@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\LogisticsLab;
 
 use App\Http\Controllers\Controller;
 use App\Models\PackagingType;
+use App\Models\PackagingMaster;
 use App\Models\Material;
 use App\Services\PackagingTypeImportService;
 use Illuminate\Http\Request;
@@ -87,7 +88,7 @@ class PackagingTypeController extends Controller
                 ->make(true);
         }
 
-        $page = 'Master Kemasan';
+        $page = 'Kemasan';
         return view('pages.admin.logistics_lab.packaging_type.index', compact('page'));
     }
 
@@ -97,13 +98,14 @@ class PackagingTypeController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $page = 'Tambah Master Kemasan';
+        $page = 'Tambah Kemasan';
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::orderBy('name')->get();
         $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        $packagingMasters = PackagingMaster::orderBy('name')->get();
         
-        return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers'));
+        return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
     }
 
     public function edit(PackagingType $packagingType)
@@ -112,13 +114,14 @@ class PackagingTypeController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $page = 'Edit Master Kemasan';
+        $page = 'Edit Kemasan';
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::orderBy('name')->get();
         $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        $packagingMasters = PackagingMaster::orderBy('name')->get();
         
-        return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers'));
+        return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
     }
 
     public function store(Request $request)
@@ -139,17 +142,27 @@ class PackagingTypeController extends Controller
 
         $data = $request->all();
         
-        // Set material name if material_id is provided
+        // Set material name if material_id is provided, otherwise set to null
         if ($request->material_id) {
             $material = Material::find($request->material_id);
             if ($material) {
                 $data['material'] = $material->name;
             }
+        } else {
+            $data['material'] = null;
+        }
+
+        // Auto-create packaging master if not exists
+        if ($request->package_name) {
+            PackagingMaster::firstOrCreate(
+                ['name' => $request->package_name],
+                ['name' => $request->package_name]
+            );
         }
 
         PackagingType::create($data);
 
-        return redirect()->route('packaging-types.index')->with('success', 'Master kemasan berhasil ditambahkan');
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil ditambahkan');
     }
 
     public function update(Request $request, PackagingType $packagingType)
@@ -170,17 +183,27 @@ class PackagingTypeController extends Controller
 
         $data = $request->all();
         
-        // Set material name if material_id is provided
+        // Set material name if material_id is provided, otherwise set to null
         if ($request->material_id) {
             $material = Material::find($request->material_id);
             if ($material) {
                 $data['material'] = $material->name;
             }
+        } else {
+            $data['material'] = null;
+        }
+
+        // Auto-create packaging master if not exists
+        if ($request->package_name) {
+            PackagingMaster::firstOrCreate(
+                ['name' => $request->package_name],
+                ['name' => $request->package_name]
+            );
         }
 
         $packagingType->update($data);
 
-        return redirect()->route('packaging-types.index')->with('success', 'Master kemasan berhasil diperbarui');
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil diperbarui');
     }
 
     public function destroy(PackagingType $packagingType)
@@ -191,7 +214,7 @@ class PackagingTypeController extends Controller
 
         $packagingType->delete();
 
-        return response()->json(['message' => 'Master kemasan berhasil dihapus']);
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil dihapus');
     }
 
     public function getImportInstructions()

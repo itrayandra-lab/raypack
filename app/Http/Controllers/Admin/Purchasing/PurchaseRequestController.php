@@ -29,6 +29,7 @@ class PurchaseRequestController extends Controller
                     'purchaseRequest.requester',
                     'uom',
                     'approvedBy',
+                    'supplier',
                 ])
                 ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
                 ->select('t_purchase_request_item.*')
@@ -154,6 +155,19 @@ class PurchaseRequestController extends Controller
                     $html  = '<strong>' . ($pr?->request_number ?? '-') . '</strong>';
                     $html .= '<br><small class="text-muted"><i class="fa fa-user"></i> ' . e($req) . '</small>';
                     $html .= '<br><small class="text-muted"><i class="fa fa-calendar"></i> ' . ($pr?->request_date?->format('d/m/Y') ?? '-') . '</small>';
+                    if (!empty($pr?->note)) {
+                        $note = e($pr->note);
+                        if (strlen($pr->note) > 60) {
+                            $short = e(substr($pr->note, 0, 60));
+                            $html .= '<br><small class="text-info" style="font-style:italic">'
+                                . '<i class="fa fa-sticky-note-o"></i> '
+                                . '<span class="note-short">' . $short . '... <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">lihat</a></span>'
+                                . '<span class="note-full" style="display:none">' . $note . ' <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">tutup</a></span>'
+                                . '</small>';
+                        } else {
+                            $html .= '<br><small class="text-info" style="font-style:italic"><i class="fa fa-sticky-note-o"></i> ' . $note . '</small>';
+                        }
+                    }
                     return $html;
                 })
                 ->addColumn('item_info', function ($row) {
@@ -161,6 +175,15 @@ class PurchaseRequestController extends Controller
                     $t    = $typeMap[$row->item_type] ?? ['label' => $row->item_type, 'color' => 'default'];
                     $html = '<span class="label label-' . $t['color'] . '">' . $t['label'] . '</span> ';
                     $html .= '<strong>' . e($row->item_name ?? '-') . '</strong>';
+                    
+                    // Tampilkan supplier jika ada
+                    if ($row->supplier) {
+                        $supplierDisplay = $row->supplier->prefix 
+                            ? e($row->supplier->prefix . ' ' . $row->supplier->supplier_name)
+                            : e($row->supplier->supplier_name);
+                        $html .= '<br><small class="text-primary"><i class="fa fa-truck"></i> <strong>Supplier:</strong> ' . $supplierDisplay . '</small>';
+                    }
+                    
                     if ($row->required_date) {
                         $diff = now()->startOfDay()->diffInDays($row->required_date, false);
                         if ($diff <= 3) {
@@ -191,8 +214,33 @@ class PurchaseRequestController extends Controller
                     ];
                     $s    = $map[$row->item_status ?? 'Pending'] ?? ['label' => 'Pending', 'color' => 'default'];
                     $html = '<span class="badge badge-' . $s['color'] . '">' . $s['label'] . '</span>';
+                    // Catatan per item
+                    if ($row->note) {
+                        $note = e($row->note);
+                        if (strlen($row->note) > 60) {
+                            $short = e(substr($row->note, 0, 60));
+                            $html .= '<br><small class="text-muted" style="font-style:italic">'
+                                . '<i class="fa fa-comment-o"></i> '
+                                . '<span class="note-short">' . $short . '... <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">lihat</a></span>'
+                                . '<span class="note-full" style="display:none">' . $note . ' <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">tutup</a></span>'
+                                . '</small>';
+                        } else {
+                            $html .= '<br><small class="text-muted" style="font-style:italic"><i class="fa fa-comment-o"></i> ' . $note . '</small>';
+                        }
+                    }
+                    // Catatan approval
                     if ($row->approval_note) {
-                        $html .= '<br><small class="text-muted">' . e($row->approval_note) . '</small>';
+                        $note = e($row->approval_note);
+                        if (strlen($row->approval_note) > 60) {
+                            $short = e(substr($row->approval_note, 0, 60));
+                            $html .= '<br><small class="text-warning">'
+                                . '<i class="fa fa-check-square-o"></i> '
+                                . '<span class="note-short">' . $short . '... <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">lihat</a></span>'
+                                . '<span class="note-full" style="display:none">' . $note . ' <a href="javascript:void(0)" class="toggle-note text-primary" style="font-style:normal">tutup</a></span>'
+                                . '</small>';
+                        } else {
+                            $html .= '<br><small class="text-warning"><i class="fa fa-check-square-o"></i> ' . $note . '</small>';
+                        }
                     }
                     return $html;
                 })
@@ -206,6 +254,9 @@ class PurchaseRequestController extends Controller
                             data-id="' . $row->id . '"
                             data-name="' . e($row->item_name) . '"
                             data-type="' . $row->item_type . '"
+                            data-item-id="' . ($row->item_id ?? '') . '"
+                            data-supplier-id="' . ($row->supplier_id ?? '') . '"
+                            data-supplier-name="' . e($row->supplier?->supplier_name ?? '') . '"
                             data-qty="' . rtrim(rtrim(number_format($row->quantity, 4, '.', ''), '0'), '.') . '"
                             data-uom-id="' . $row->uom_id . '"
                             data-required-date="' . ($row->required_date?->format('Y-m-d') ?? '') . '"
@@ -233,8 +284,9 @@ class PurchaseRequestController extends Controller
                             data-status="' . ($row->item_status ?? 'Pending') . '"
                             data-qty="' . rtrim(rtrim(number_format($row->quantity, 4, '.', ''), '0'), '.') . '"
                             data-qty-approved="' . ($row->qty_approved !== null ? rtrim(rtrim(number_format($row->qty_approved, 4, '.', ''), '0'), '.') : '') . '"
-                            data-note="' . e($row->approval_note ?? '') . '">
-                            <i class="fa fa-check-square-o"></i>
+                            data-note="' . e($row->approval_note ?? '') . '"
+                            title="Klik untuk review item ini">
+                            <i class="fa fa-check-square-o"></i> Review
                         </button>';
                     }
 
@@ -245,10 +297,11 @@ class PurchaseRequestController extends Controller
         }
 
         return view('pages.admin.purchasing.purchase_request.index', [
-            'page'         => 'Purchase Request',
+            'page'         => 'Permintaan Pembelian',
             'statusCounts' => $this->getItemStatusCounts(),
             'totalCount'   => $this->baseItemQuery()->count(),
             'uoms'         => \App\Models\Uom::orderBy('name')->get(),
+            'suppliers'    => \App\Models\Supplier::orderBy('supplier_name')->get(),
         ]);
     }
 
@@ -280,9 +333,11 @@ class PurchaseRequestController extends Controller
         abort_unless(auth()->user()->can('create purchase requests'), 403);
 
         $uoms = Uom::orderBy('name')->get();
+        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
         return view('pages.admin.purchasing.purchase_request.create', [
-            'page' => 'Buat Purchase Request',
+            'page' => 'Buat Permintaan Pembelian',
             'uoms' => $uoms,
+            'suppliers' => $suppliers,
         ]);
     }
 
@@ -298,6 +353,7 @@ class PurchaseRequestController extends Controller
             'items.*.item_name'    => 'nullable|string|max:255',
             'items.*.quantity'     => 'required|numeric|min:0.0001',
             'items.*.uom_id'       => 'required|exists:m_uom,id',
+            'items.*.supplier_id'  => 'nullable|exists:m_supplier,id',
             'items.*.required_date'=> 'nullable|date',
             'items.*.note'         => 'nullable|string',
         ]);
@@ -321,6 +377,7 @@ class PurchaseRequestController extends Controller
                     'item_model'    => $itemModel,
                     'item_id'       => $item['item_id'] ?? null,
                     'item_name'     => $item['item_name'] ?? null,
+                    'supplier_id'   => $item['supplier_id'] ?? null,
                     'quantity'      => $item['quantity'],
                     'uom_id'        => $item['uom_id'],
                     'required_date' => $item['required_date'] ?? null,
@@ -338,7 +395,7 @@ class PurchaseRequestController extends Controller
 
         $purchaseRequest->load(['requester', 'items.uom']);
         return view('pages.admin.purchasing.purchase_request.show', [
-            'page'            => 'Detail Purchase Request',
+            'page'            => 'Detail Permintaan Pembelian',
             'purchaseRequest' => $purchaseRequest,
         ]);
     }
@@ -348,13 +405,16 @@ class PurchaseRequestController extends Controller
         abort_unless(auth()->user()->can('edit purchase requests'), 403);
 
         $uoms = Uom::orderBy('name')->get();
-        $purchaseRequest->load('items.uom');
+        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        $purchaseRequest->load('items.uom', 'items.supplier');
 
         $itemsData = $purchaseRequest->items->map(function ($i) {
             return [
                 'item_type'     => $i->item_type,
                 'item_id'       => $i->item_id,
                 'item_name'     => $i->item_name,
+                'supplier_id'   => $i->supplier_id,
+                'supplier_name' => $i->supplier?->supplier_name,
                 'quantity'      => rtrim(rtrim(number_format($i->quantity, 4, '.', ''), '0'), '.'),
                 'uom_id'        => $i->uom_id,
                 'required_date' => $i->required_date ? $i->required_date->format('Y-m-d') : null,
@@ -363,9 +423,10 @@ class PurchaseRequestController extends Controller
         })->values()->toArray();
 
         return view('pages.admin.purchasing.purchase_request.edit', [
-            'page'            => 'Edit Purchase Request',
+            'page'            => 'Edit Permintaan Pembelian',
             'purchaseRequest' => $purchaseRequest,
             'uoms'            => $uoms,
+            'suppliers'       => $suppliers,
             'itemsData'       => $itemsData,
         ]);
     }
@@ -382,6 +443,7 @@ class PurchaseRequestController extends Controller
             'items.*.item_name'    => 'nullable|string|max:255',
             'items.*.quantity'     => 'required|numeric|min:0.0001',
             'items.*.uom_id'       => 'required|exists:m_uom,id',
+            'items.*.supplier_id'  => 'nullable|exists:m_supplier,id',
             'items.*.required_date'=> 'nullable|date',
             'items.*.note'         => 'nullable|string',
         ]);
@@ -405,6 +467,7 @@ class PurchaseRequestController extends Controller
                     'item_model'    => $itemModel,
                     'item_id'       => $item['item_id'] ?? null,
                     'item_name'     => $item['item_name'] ?? null,
+                    'supplier_id'   => $item['supplier_id'] ?? null,
                     'quantity'      => $item['quantity'],
                     'uom_id'        => $item['uom_id'],
                     'required_date' => $item['required_date'] ?? null,
@@ -420,7 +483,7 @@ class PurchaseRequestController extends Controller
     {
         abort_unless(auth()->user()->can('delete purchase requests'), 403);
         $purchaseRequest->delete();
-        return response()->json(['success' => true, 'message' => 'Purchase Request berhasil dihapus.']);
+        return response()->json(['success' => true, 'message' => 'Permintaan Pembelian berhasil dihapus.']);
     }
 
     public function submit(PurchaseRequest $purchaseRequest)
@@ -454,6 +517,7 @@ class PurchaseRequestController extends Controller
             'item_type'     => 'required|in:INGREDIENT,PACKAGING,OTHER',
             'quantity'      => 'required|numeric|min:0.0001',
             'uom_id'        => 'required|exists:m_uom,id',
+            'supplier_id'   => 'nullable|exists:m_supplier,id',
             'required_date' => 'nullable|date',
             'note'          => 'nullable|string|max:500',
         ]);
@@ -463,6 +527,7 @@ class PurchaseRequestController extends Controller
             'item_type'     => $request->item_type,
             'quantity'      => $request->quantity,
             'uom_id'        => $request->uom_id,
+            'supplier_id'   => $request->supplier_id,
             'required_date' => $request->required_date,
             'note'          => $request->note,
         ]);
@@ -543,14 +608,26 @@ class PurchaseRequestController extends Controller
         $q    = $request->input('q', '');
 
         if ($type === 'INGREDIENT') {
-            $items = \App\Models\IngredientsTechnical::where('ingredient_name', 'like', "%{$q}%")
-                ->limit(30)->get(['id', 'ingredient_name as text']);
+            $items = \App\Models\IngredientsTechnical::with('supplier')
+                ->where('ingredient_name', 'like', "%{$q}%")
+                ->limit(30)
+                ->get()
+                ->map(fn($i) => [
+                    'id'            => $i->id,
+                    'text'          => $i->ingredient_name,
+                    'supplier_name' => $i->supplier?->supplier_name ?? '',
+                ]);
             return response()->json(['results' => $items]);
         }
 
         if ($type === 'PACKAGING') {
             $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
-                ->limit(30)->get(['id', 'package_name as text']);
+                ->limit(30)
+                ->get()
+                ->map(fn($i) => [
+                    'id'   => $i->id,
+                    'text' => $i->package_name,
+                ]);
             return response()->json(['results' => $items]);
         }
 

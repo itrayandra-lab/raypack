@@ -71,7 +71,7 @@ class LogSecurityEvents
                     'request_data' => substr($requestData, 0, 500),
                     'timestamp' => now()->toDateTimeString(),
                 ]);
-                break;
+                break;  
             }
         }
 

@@ -84,15 +84,16 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="22%">Nama Barang</th>
+                                <th width="10%">Tipe</th>
+                                <th width="20%">Nama Barang</th>
                                 <th width="6%">Qty</th>
                                 <th width="7%">Satuan</th>
-                                <th width="14%">Mata Uang / Kurs</th>
-                                <th width="10%" style="background:#fffde7">Harga Asing</th>
-                                <th width="10%" style="background:#e8f5e9">Harga IDR</th>
-                                <th width="10%">IDR Result</th>
-                                <th width="6%">Disc %</th>
-                                <th width="10%">Total</th>
+                                <th width="12%">Mata Uang / Kurs</th>
+                                <th width="9%" style="background:#fffde7">Harga Asing</th>
+                                <th width="9%" style="background:#e8f5e9">Harga IDR</th>
+                                <th width="8%">IDR Result</th>
+                                <th width="5%">Disc %</th>
+                                <th width="9%">Total</th>
                                 <th width="5%">
                                     <button type="button" class="btn btn-success btn-sm" id="add-row">
                                         <i class="fa fa-plus"></i>
@@ -286,10 +287,18 @@ $(document).ready(function () {
     function addRow(p) {
         p = p || {};
         const i  = rowIdx++;
+        const itemType = p.item_type || 'OTHER';
         const tr = $('<tr data-idx="' + i + '">' +
             '<td>' +
+                '<input type="hidden" name="items[' + i + '][item_type]" class="type-h" value="' + itemType + '">' +
+                '<select class="form-control type-sel" required>' +
+                    '<option value="INGREDIENT"' + (itemType === 'INGREDIENT' ? ' selected' : '') + '>Bahan Baku</option>' +
+                    '<option value="PACKAGING"' + (itemType === 'PACKAGING' ? ' selected' : '') + '>Kemasan</option>' +
+                    '<option value="OTHER"' + (itemType === 'OTHER' ? ' selected' : '') + '>Lainnya</option>' +
+                '</select>' +
+            '</td>' +
+            '<td>' +
                 '<input type="hidden" name="items[' + i + '][purchase_request_item_id]" class="pr-id-h" value="' + (p.purchase_request_item_id || '') + '">' +
-                '<input type="hidden" name="items[' + i + '][item_type]" class="type-h" value="' + (p.item_type || 'OTHER') + '">' +
                 '<input type="hidden" name="items[' + i + '][item_id]" class="id-h" value="' + (p.item_id || '') + '">' +
                 '<input type="hidden" name="items[' + i + '][item_name]" class="name-h" value="' + (p.item_name || '') + '">' +
                 '<select class="form-control item-sel" style="width:100%"></select>' +
@@ -313,50 +322,20 @@ $(document).ready(function () {
 
         $('#items-body').append(tr);
 
-        const itemSel = tr.find('.item-sel');
+        // Pre-fill item name jika ada
         if (p.item_name) {
-            itemSel.append(new Option(p.item_name, p.item_name, true, true));
+            tr.find('.item-sel').append(new Option(p.item_name, p.item_name, true, true));
         }
 
-        itemSel.select2({
-            placeholder: 'Cari dari PR / ketik manual...',
-            allowClear: true, tags: true, minimumInputLength: 0,
-            ajax: {
-                url: searchUrl, dataType: 'json', delay: 250,
-                data: params => ({ q: params.term || '' }),
-                processResults: data => ({
-                    results: data.results.map(i => ({ id: i.item_name, text: i.item_name, data: i }))
-                })
-            },
-            templateResult: item => {
-                if (!item.id) return item.text;
-                const d = item.data || {};
-                const typeMap = {
-                    'INGREDIENT': { label: 'BB',      color: '#1a73e8', bg: '#e8f0fe' },
-                    'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
-                    'OTHER':      { label: 'Lainnya', color: '#e65100', bg: '#fff3e0' },
-                };
-                const t = typeMap[d.item_type] || { label: d.item_type || '?', color: '#555', bg: '#f5f5f5' };
-                const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
-                if (!d.pr_number) return $('<div>' + badge + '<strong>' + item.text + '</strong><br><span style="color:inherit;opacity:.75;font-size:11px"><i class="fa fa-pencil"></i> Item baru</span></div>');
-                return $('<div>' + badge + '<strong>' + item.text + '</strong><br><span style="color:inherit;opacity:.85;font-size:11px">' + d.pr_number + ' | ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</span></div>');
-            }
-        }).on('select2:select', function (e) {
-            const d = e.params.data.data;
-            if (d) {
-                tr.find('.pr-id-h').val(d.id);
-                tr.find('.type-h').val(d.item_type);
-                tr.find('.id-h').val(d.item_id || '');
-                tr.find('.name-h').val(d.item_name);
-                tr.find('.qty-input').val(d.qty);
-                tr.find('.uom-sel').val(d.uom_id).trigger('change');
-            } else {
-                tr.find('.name-h').val(e.params.data.text);
-            }
-        }).on('select2:clear', function () {
-            tr.find('.pr-id-h,.type-h,.id-h,.name-h').val('');
-            tr.find('.type-h').val('OTHER');
+        // Tipe change handler
+        tr.find('.type-sel').on('change', function() {
+            tr.find('.type-h').val($(this).val());
+            tr.find('.item-sel').val(null).trigger('change');
+            tr.find('.pr-id-h,.id-h,.name-h').val('');
+            initItemSelect(tr);
         });
+
+        initItemSelect(tr);
 
         tr.find('.uom-sel').select2({ placeholder: '-', allowClear: true });
         tr.find('.conv-sel').select2({ placeholder: '-- Pilih Mata Uang --', allowClear: true });
@@ -371,6 +350,68 @@ $(document).ready(function () {
         tr.find('.rm-row').on('click', function () { tr.remove(); recalcGrand(); });
 
         calcRow(tr);
+    }
+
+    function initItemSelect(tr) {
+        const type = tr.find('.type-sel').val();
+        const itemSel = tr.find('.item-sel');
+        const masterUrl = "{{ route('procurement-orders.search-master-items') }}";
+
+        if (itemSel.data('select2')) itemSel.select2('destroy');
+
+        if (type === 'OTHER') {
+            itemSel.select2({
+                placeholder: 'Ketik nama barang...',
+                allowClear: true, tags: true, minimumInputLength: 0
+            }).on('select2:select select2:clear', function () {
+                tr.find('.name-h').val($(this).val() || '');
+                tr.find('.id-h').val('');
+            });
+        } else {
+            itemSel.select2({
+                placeholder: type === 'INGREDIENT' ? 'Cari Bahan Baku dari PR / Master...' : 'Cari Kemasan dari PR / Master...',
+                allowClear: true, tags: false, minimumInputLength: 0,
+                ajax: {
+                    url: masterUrl, dataType: 'json', delay: 250,
+                    data: params => ({ q: params.term || '', type: type }),
+                    processResults: data => ({
+                        results: data.results.map(i => ({ id: i.id, text: i.item_name, data: i }))
+                    })
+                },
+                templateResult: item => {
+                    if (!item.id) return item.text;
+                    const d = item.data || {};
+                    const typeMap = {
+                        'INGREDIENT': { label: 'BB', color: '#1a73e8', bg: '#e8f0fe' },
+                        'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
+                    };
+                    const t = typeMap[d.item_type] || { label: '?', color: '#555', bg: '#f5f5f5' };
+                    const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
+                    if (d.source === 'PR') {
+                        return $('<div>' + badge + '<span style="background:#fff8e1;color:#e65100;border:1px solid #e65100;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">PR</span><strong>' + item.text + '</strong><br><span style="color:inherit;opacity:.85;font-size:11px"><i class="fa fa-file-text-o"></i> ' + (d.pr_number || '-') + ' | ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</span></div>');
+                    }
+                    return $('<div>' + badge + '<strong>' + item.text + '</strong><br><span style="color:inherit;opacity:.75;font-size:11px"><i class="fa fa-database"></i> Master Data</span></div>');
+                }
+            }).on('select2:select', function (e) {
+                const d = e.params.data.data;
+                if (!d) return;
+                if (d.source === 'PR') {
+                    tr.find('.pr-id-h').val(d.pr_id);
+                    tr.find('.type-h').val(d.item_type);
+                    tr.find('.id-h').val(d.item_id || '');
+                    tr.find('.name-h').val(d.item_name);
+                    tr.find('.qty-input').val(d.qty);
+                    if (d.uom_id) tr.find('.uom-sel').val(d.uom_id).trigger('change');
+                } else {
+                    tr.find('.pr-id-h').val('');
+                    tr.find('.type-h').val(d.item_type);
+                    tr.find('.id-h').val(d.item_id);
+                    tr.find('.name-h').val(d.item_name);
+                }
+            }).on('select2:clear', function () {
+                tr.find('.pr-id-h,.id-h,.name-h').val('');
+            });
+        }
     }
 
     $('#add-row').on('click', function () { addRow(); });

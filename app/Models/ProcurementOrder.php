@@ -17,6 +17,7 @@ class ProcurementOrder extends Model
         'tax_amount', 'grand_total',
         'is_ppn', 'tax_rate',
         'status', 'payment_terms', 'delivery_address', 'note', 'created_by',
+        'received_date', 'delivery_note', 'sender_name', 'delivery_attachment', 'delivery_notes',
     ];
 
     protected $casts = [
@@ -31,11 +32,12 @@ class ProcurementOrder extends Model
     ];
 
     public static $statusMap = [
-        'Draft'     => ['label' => 'Draft (Belum Dikirim)',        'color' => 'default'],
-        'Sent'      => ['label' => 'Terkirim ke Supplier',         'color' => 'info'],
-        'Open'      => ['label' => 'Sedang Diterima (Sebagian)',   'color' => 'primary'],
-        'Closed'    => ['label' => 'Selesai (Semua Diterima)',     'color' => 'success'],
-        'Cancelled' => ['label' => 'Dibatalkan',                   'color' => 'danger'],
+        'Draft'     => ['label' => 'Draft',              'color' => 'default'],
+        'Sent'      => ['label' => 'Dikirim ke Supplier', 'color' => 'info'],
+        'Partial'   => ['label' => 'Diterima Sebagian',  'color' => 'primary'],
+        'Received'  => ['label' => 'Diterima',           'color' => 'success'],
+        'Return'    => ['label' => 'Retur',              'color' => 'warning'],
+        'Cancelled' => ['label' => 'Dibatalkan',         'color' => 'danger'],
     ];
 
     public function supplier()
@@ -51,6 +53,11 @@ class ProcurementOrder extends Model
     public function items()
     {
         return $this->hasMany(ProcurementOrderItem::class, 'procurement_order_id');
+    }
+
+    public function returBarang()
+    {
+        return $this->hasMany(\App\Models\ReturBarang::class, 'procurement_order_id');
     }
 
     public function recalculateTotals(): void

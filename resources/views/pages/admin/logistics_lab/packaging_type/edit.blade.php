@@ -19,10 +19,23 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Nama Kemasan <span class="text-danger">*</span></label>
-                                <input type="text" name="package_name" class="form-control" value="{{ old('package_name', $packagingType->package_name) }}" required>
+                                <select name="package_name" id="package_name" class="form-control select2-tags" required>
+                                    <option value="">-- Pilih atau Ketik Nama Kemasan --</option>
+                                    @foreach($packagingMasters as $master)
+                                        <option value="{{ $master->name }}" {{ old('package_name', $packagingType->package_name) == $master->name ? 'selected' : '' }}>
+                                            {{ $master->name }}
+                                        </option>
+                                    @endforeach
+                                    @if(old('package_name', $packagingType->package_name) && !$packagingMasters->contains('name', old('package_name', $packagingType->package_name)))
+                                        <option value="{{ old('package_name', $packagingType->package_name) }}" selected>
+                                            {{ old('package_name', $packagingType->package_name) }}
+                                        </option>
+                                    @endif
+                                </select>
                                 @error('package_name')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
+                                <small class="text-muted">Pilih dari daftar atau ketik nama baru lalu tekan Enter</small>
                             </div>
                         </div>
                         
@@ -240,9 +253,28 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
+    // Initialize regular select2
     $('.select2').select2({
         placeholder: '-- Pilih --',
         allowClear: true
+    });
+
+    // Initialize select2 with tags for package_name
+    $('.select2-tags').select2({
+        tags: true,
+        placeholder: '-- Pilih atau Ketik Nama Kemasan --',
+        allowClear: true,
+        createTag: function (params) {
+            var term = $.trim(params.term);
+            if (term === '') {
+                return null;
+            }
+            return {
+                id: term,
+                text: term,
+                newTag: true
+            };
+        }
     });
 
     // Open create material modal

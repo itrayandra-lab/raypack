@@ -33,12 +33,13 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="18%">Jenis Barang</th>
-                                <th width="28%">Nama Barang</th>
-                                <th width="10%">Qty</th>
-                                <th width="12%">Satuan</th>
-                                <th width="13%">Tgl Dibutuhkan</th>
-                                <th width="14%">Catatan</th>
+                                <th width="15%">Jenis Barang</th>
+                                <th width="23%">Nama Barang</th>
+                                <th width="18%">Supplier (Opsional)</th>
+                                <th width="8%">Qty</th>
+                                <th width="10%">Satuan</th>
+                                <th width="11%">Tgl Dibutuhkan</th>
+                                <th width="10%">Catatan</th>
                                 <th width="5%">
                                     <button type="button" class="btn btn-success btn-xs" id="add-row">
                                         <i class="fa fa-plus"></i>
@@ -84,6 +85,12 @@ $(document).ready(function () {
         @endforeach
         '';
 
+    const supplierOptions = '<option value="">-- Pilih Supplier (Opsional) --</option>' +
+        @foreach($suppliers as $supplier)
+        '<option value="{{ $supplier->id }}">{{ $supplier->prefix ? $supplier->prefix . ' ' . $supplier->supplier_name : $supplier->supplier_name }}</option>' +
+        @endforeach
+        '';
+
     function buildRow(idx) {
         return '<tr data-idx="' + idx + '">' +
             '<td>' +
@@ -99,6 +106,7 @@ $(document).ready(function () {
                 '<input type="hidden" name="items[' + idx + '][item_id]" class="item-id-hidden">' +
                 '<select class="form-control item-select2" style="display:none;width:100%"></select>' +
             '</td>' +
+            '<td><select name="items[' + idx + '][supplier_id]" class="form-control supplier-select2">' + supplierOptions + '</select></td>' +
             '<td><input type="number" name="items[' + idx + '][quantity]" class="form-control" value="1" min="0.0001" step="any" required></td>' +
             '<td><select name="items[' + idx + '][uom_id]" class="form-control uom-select2" required>' + uomOptions + '</select></td>' +
             '<td><input type="date" name="items[' + idx + '][required_date]" class="form-control"></td>' +
@@ -164,12 +172,16 @@ $(document).ready(function () {
 
         // Init uom select2
         newRow.find('.uom-select2').select2({ placeholder: 'Pilih satuan...', allowClear: true });
+        
+        // Init supplier select2
+        newRow.find('.supplier-select2').select2({ placeholder: 'Pilih supplier (opsional)...', allowClear: true });
 
         if (data) {
             // Pre-populate existing item
             newRow.find('.item-type-select').val(data.item_type);
             newRow.find('[name="items[' + idx + '][quantity]"]').val(data.quantity);
             newRow.find('.uom-select2').val(data.uom_id).trigger('change');
+            newRow.find('.supplier-select2').val(data.supplier_id || '').trigger('change');
             newRow.find('[name="items[' + idx + '][required_date]"]').val(data.required_date || '');
             newRow.find('[name="items[' + idx + '][note]"]').val(data.note || '');
 

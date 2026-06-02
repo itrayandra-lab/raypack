@@ -603,14 +603,17 @@ class DeliveryNoteController extends Controller
             $lineH = 5;
             
             // Hitung tinggi teks tanpa render
-            $prodLineCount = max(1, ceil(Fpdf::GetStringWidth($productName) / ($wProduk - 1)));
-            $prodTextHeight = $prodLineCount * $lineH;
+            Fpdf::SetFont('Arial', '', 8);
+            $prodStrWidth = Fpdf::GetStringWidth($productName);
+            $prodLines = max(1, (int) ceil($prodStrWidth / ($wProduk - 1)));
+            $prodTextHeight = $prodLines * $lineH;
             
-            $remLineCount = $remark ? max(1, ceil(Fpdf::GetStringWidth($remark) / ($wKet - 1))) : 0;
-            $remTextHeight = $remLineCount * $lineH;
+            $remStrWidth = Fpdf::GetStringWidth($remark);
+            $remLines = $remark ? max(1, (int) ceil($remStrWidth / ($wKet - 1))) : 0;
+            $remTextHeight = $remLines * $lineH;
             
             $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
-            $prodYOffset = max(0, ($cellHeight - $prodTextHeight) / 2);
+            $prodYOffset = $remark ? max(0, ($cellHeight - $prodTextHeight) / 2) : 0;
             
             // Render semua cell sekali
             Fpdf::SetXY($startX, $startY);
@@ -625,7 +628,7 @@ class DeliveryNoteController extends Controller
             Fpdf::Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
             Fpdf::Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
             
-            // Keterangan
+
             Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
             Fpdf::MultiCell($wKet, $lineH, $remark, 0, 'L');
             

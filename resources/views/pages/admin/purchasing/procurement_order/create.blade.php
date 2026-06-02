@@ -82,15 +82,16 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="22%">Nama Barang</th>
+                                <th width="10%">Tipe</th>
+                                <th width="20%">Nama Barang</th>
                                 <th width="6%">Qty</th>
                                 <th width="7%">Satuan</th>
-                                <th width="14%">Mata Uang / Kurs</th>
-                                <th width="10%" style="background:#fffde7">Harga Asing</th>
-                                <th width="10%" style="background:#e8f5e9">Harga IDR</th>
-                                <th width="10%">IDR Result</th>
-                                <th width="6%">Disc %</th>
-                                <th width="10%">Total</th>
+                                <th width="12%">Mata Uang / Kurs</th>
+                                <th width="9%" style="background:#fffde7">Harga Asing</th>
+                                <th width="9%" style="background:#e8f5e9">Harga IDR</th>
+                                <th width="8%">IDR Result</th>
+                                <th width="5%">Disc %</th>
+                                <th width="9%">Total</th>
                                 <th width="5%">
                                     <button type="button" class="btn btn-success btn-sm" id="add-row">
                                         <i class="fa fa-plus"></i>
@@ -142,7 +143,7 @@
                 <div class="panel-footer text-right">
                     <a href="{{ route('procurement-orders.index') }}" class="btn btn-default">Batal</a>
                     <button type="submit" class="btn btn-primary">
-                        <i class="fa fa-save"></i> Simpan Procurement Order
+                        <i class="fa fa-save"></i> Simpan Pesanan Pembelian
                     </button>
                 </div>
             </div>
@@ -198,7 +199,11 @@ $(document).ready(function () {
     const searchUrl = "{{ route('procurement-orders.search-pr-items') }}";
 
     const converters = @json($convertersJs);
-    const uomOpts    = @json($uomsJs);
+    
+    // UOM options per tipe item
+    const uomOptsIngredient = @json($uomsIngredientJs); // gr, kg, ml, L
+    const uomOptsPackaging  = @json($uomsPackagingJs);  // semua
+    
     const ppnRate    = {{ $ppnRate }};
 
     $('.select2').select2({ placeholder: 'Pilih...', allowClear: true });
@@ -294,22 +299,31 @@ $(document).ready(function () {
         return o;
     }
 
-    function uomOptsHtml() {
-        return uomOpts.map(u => '<option value="' + u.id + '">' + u.text + '</option>').join('');
+    // Generate UOM options berdasarkan item type
+    function uomOptsHtml(itemType) {
+        const opts = itemType === 'INGREDIENT' ? uomOptsIngredient : uomOptsPackaging;
+        return opts.map(u => '<option value="' + u.id + '">' + u.text + '</option>').join('');
     }
 
     function addRow() {
         const i  = rowIdx++;
         const tr = $('<tr data-idx="' + i + '">' +
             '<td>' +
-                '<input type="hidden" name="items[' + i + '][purchase_request_item_id]" class="pr-id-h">' +
                 '<input type="hidden" name="items[' + i + '][item_type]" class="type-h" value="OTHER">' +
+                '<select class="form-control type-sel" required>' +
+                    '<option value="INGREDIENT">Bahan Baku</option>' +
+                    '<option value="PACKAGING">Kemasan</option>' +
+                    '<option value="OTHER" selected>Lainnya</option>' +
+                '</select>' +
+            '</td>' +
+            '<td>' +
+                '<input type="hidden" name="items[' + i + '][purchase_request_item_id]" class="pr-id-h">' +
                 '<input type="hidden" name="items[' + i + '][item_id]" class="id-h">' +
                 '<input type="hidden" name="items[' + i + '][item_name]" class="name-h">' +
                 '<select class="form-control item-sel" style="width:100%"></select>' +
             '</td>' +
             '<td><input type="number" name="items[' + i + '][quantity]" class="form-control qty-input" value="1" min="0.0001" step="any" required></td>' +
-            '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml() + '</select></td>' +
+            '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml('OTHER') + '</select></td>' +
             '<td>' +
                 '<input type="hidden" name="items[' + i + '][converter_id]" class="conv-id-h">' +
                 '<input type="hidden" name="items[' + i + '][currency_code]" class="code-h" value="IDR">' +
@@ -327,67 +341,53 @@ $(document).ready(function () {
 
         $('#items-body').append(tr);
 
-        // Select2 nama barang
-        tr.find('.item-sel').select2({
-            placeholder: 'Cari dari PR / ketik manual...',
-            allowClear: true, tags: true, minimumInputLength: 0,
-            ajax: {
-                url: searchUrl, dataType: 'json', delay: 250,
-                data: p => ({ q: p.term || '' }),
-                processResults: data => ({
-                    results: data.results.map(i => ({ id: i.item_name, text: i.item_name, data: i }))
-                })
-            },
-            templateResult: item => {
-                if (!item.id) return item.text;
-                const d = item.data || {};
-
-                // Badge tipe barang
-                const typeMap = {
-                    'INGREDIENT': { label: 'BB',      color: '#1a73e8', bg: '#e8f0fe' },
-                    'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
-                    'OTHER':      { label: 'Lainnya', color: '#e65100', bg: '#fff3e0' },
-                };
-                const t = typeMap[d.item_type] || { label: d.item_type || '?', color: '#555', bg: '#f5f5f5' };
-                const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
-
-                // Item baru diketik manual (bukan dari PR)
-                if (!d.pr_number) {
-                    return $(
-                        '<div>' +
-                            badge + '<strong>' + item.text + '</strong>' +
-                            '<br><span style="color:inherit;opacity:.75;font-size:11px"><i class="fa fa-pencil"></i> Item baru — tidak terkait PR</span>' +
-                        '</div>'
-                    );
-                }
-                return $(
-                    '<div>' +
-                        badge + '<strong>' + item.text + '</strong>' +
-                        '<br><span style="color:inherit;opacity:.85;font-size:11px">' + d.pr_number + ' &nbsp;|&nbsp; ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</span>' +
-                        '<br><span style="color:inherit;opacity:.7;font-size:11px"><i class="fa fa-clock-o"></i> ' + (d.time_ago || '') + '</span>' +
-                    '</div>'
-                );
-            }
-        }).on('select2:select', function (e) {
-            const d = e.params.data.data;
-            if (d) {
-                tr.find('.pr-id-h').val(d.id);
-                tr.find('.type-h').val(d.item_type);
-                tr.find('.id-h').val(d.item_id || '');
-                tr.find('.name-h').val(d.item_name);
-                tr.find('.qty-input').val(d.qty);
-                tr.find('.uom-sel').val(d.uom_id).trigger('change');
-            } else {
-                tr.find('.name-h').val(e.params.data.text);
-            }
-        }).on('select2:clear', function () {
-            tr.find('.pr-id-h,.type-h,.id-h,.name-h').val('');
-            tr.find('.type-h').val('OTHER');
+        // Select2 tipe barang - saat ganti tipe, reset item-sel
+        tr.find('.type-sel').on('change', function() {
+            const type = $(this).val();
+            tr.find('.type-h').val(type);
+            tr.find('.item-sel').val(null).trigger('change');
+            tr.find('.pr-id-h,.id-h,.name-h').val('');
+            initItemSelect(tr);
         });
+
+        // Init item select
+        initItemSelect(tr);
 
         tr.find('.uom-sel').select2({ placeholder: '-', allowClear: true });
 
         tr.find('.conv-sel').select2({ placeholder: '-- Pilih Mata Uang --', allowClear: true });
+
+        // Handler untuk perubahan tipe item - update UOM options
+        tr.find('.type-sel').on('change', function () {
+            const newType = $(this).val();
+            const uomSel = tr.find('.uom-sel');
+            const currentUomVal = uomSel.val();
+            
+            // Simpan current item selection
+            const itemSel = tr.find('.item-sel');
+            const currentItemData = itemSel.select2('data');
+            const hasItemSelected = currentItemData && currentItemData.length > 0 && currentItemData[0].id;
+            
+            // Update hidden type
+            tr.find('.type-h').val(newType);
+            
+            // Rebuild UOM options berdasarkan tipe
+            uomSel.empty();
+            uomSel.append('<option value="">-</option>');
+            uomSel.append(uomOptsHtml(newType));
+            
+            // Coba pertahankan value jika masih ada di options baru
+            if (currentUomVal && uomSel.find('option[value="' + currentUomVal + '"]').length > 0) {
+                uomSel.val(currentUomVal);
+            }
+            
+            uomSel.trigger('change');
+            
+            // Re-init item select dengan tipe baru HANYA jika belum ada item yang dipilih
+            if (!hasItemSelected) {
+                initItemSelect(tr);
+            }
+        });
 
         tr.find('.conv-sel').on('change', function () {
             const opt  = $(this).find(':selected');
@@ -402,6 +402,120 @@ $(document).ready(function () {
 
         tr.find('.qty-input, .price-foreign, .price-idr, .disc-input').on('input', function () { calcRow(tr); });
         tr.find('.rm-row').on('click', function () { tr.remove(); recalcGrand(); });
+    }
+
+    function initItemSelect(tr) {
+        const type = tr.find('.type-sel').val();
+        const itemSel = tr.find('.item-sel');
+
+        // Destroy existing select2
+        if (itemSel.data('select2')) {
+            itemSel.select2('destroy');
+        }
+
+        if (type === 'OTHER') {
+            // Free text untuk OTHER
+            itemSel.select2({
+                placeholder: 'Ketik nama barang...',
+                allowClear: true,
+                tags: true,
+                minimumInputLength: 0
+            }).on('select2:select select2:clear', function (e) {
+                const val = $(this).val() || '';
+                tr.find('.name-h').val(val);
+                tr.find('.id-h').val('');
+            });
+        } else {
+            // Search dari PR + Master data (INGREDIENT/PACKAGING)
+            const masterUrl = "{{ route('procurement-orders.search-master-items') }}";
+            itemSel.select2({
+                placeholder: type === 'INGREDIENT' ? 'Cari Bahan Baku dari PR / Master...' : 'Cari Kemasan dari PR / Master...',
+                allowClear: true,
+                tags: false,
+                minimumInputLength: 0,
+                ajax: {
+                    url: masterUrl,
+                    dataType: 'json',
+                    delay: 250,
+                    data: params => ({ q: params.term || '', type: type }),
+                    processResults: data => ({
+                        results: data.results.map(i => ({
+                            id: i.id,
+                            text: i.item_name,
+                            data: i,
+                        }))
+                    })
+                },
+                templateResult: item => {
+                    if (!item.id) return item.text;
+                    const d = item.data || {};
+                    const typeMap = {
+                        'INGREDIENT': { label: 'BB', color: '#1a73e8', bg: '#e8f0fe' },
+                        'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
+                    };
+                    const t = typeMap[d.item_type] || { label: '?', color: '#555', bg: '#f5f5f5' };
+                    const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
+
+                    if (d.source === 'PR') {
+                        return $(
+                            '<div>' +
+                                badge +
+                                '<span style="background:#fff8e1;color:#e65100;border:1px solid #e65100;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">PR</span>' +
+                                '<strong>' + item.text + '</strong>' +
+                                '<br><small style="color:inherit;opacity:.8"><i class="fa fa-file-text-o"></i> ' + (d.pr_number || '-') + ' &nbsp;·&nbsp; ' + (d.qty || '-') + ' ' + (d.uom_symbol || '') + '</small>' +
+                            '</div>'
+                        );
+                    }
+                    // Master Data
+                    var supName = d.supplier_name
+                        ? (d.supplier_name.length > 25 ? d.supplier_name.substring(0, 25) + '...' : d.supplier_name)
+                        : '';
+                    var supHtml = supName ? ' &nbsp;·&nbsp; <i class="fa fa-truck"></i> ' + supName : '';
+                    return $(
+                        '<div>' +
+                            badge + '<strong>' + item.text + '</strong>' +
+                            '<br><small style="color:inherit;opacity:.8"><i class="fa fa-database"></i> MDM' + supHtml + '</small>' +
+                        '</div>'
+                    );
+                }
+            }).on('select2:select', function (e) {
+                const d = e.params.data.data;
+                if (!d) return;
+                if (d.source === 'PR') {
+                    tr.find('.pr-id-h').val(d.pr_id);
+                    tr.find('.type-h').val(d.item_type);
+                    tr.find('.type-sel').val(d.item_type); // Set value tanpa trigger change
+                    tr.find('.id-h').val(d.item_id || '');
+                    tr.find('.name-h').val(d.item_name);
+                    tr.find('.qty-input').val(d.qty);
+                    
+                    // Update UOM dropdown dulu, baru set value
+                    const uomSel = tr.find('.uom-sel');
+                    uomSel.empty();
+                    uomSel.append('<option value="">-</option>');
+                    uomSel.append(uomOptsHtml(d.item_type));
+                    
+                    if (d.uom_id) uomSel.val(d.uom_id).trigger('change');
+                } else {
+                    tr.find('.pr-id-h').val('');
+                    tr.find('.type-h').val(d.item_type);
+                    tr.find('.type-sel').val(d.item_type); // Set value tanpa trigger change
+                    tr.find('.id-h').val(d.item_id);
+                    tr.find('.name-h').val(d.item_name);
+                    
+                    // Update UOM dropdown untuk master data juga
+                    const uomSel = tr.find('.uom-sel');
+                    uomSel.empty();
+                    uomSel.append('<option value="">-</option>');
+                    uomSel.append(uomOptsHtml(d.item_type));
+                    uomSel.trigger('change');
+                }
+            }).on('select2:clear', function () {
+                tr.find('.pr-id-h,.id-h,.name-h').val('');
+            });
+        }
+
+        // uom-sel dan conv-sel diinit di luar initItemSelect
     }
 
     $('#add-row').on('click', addRow);
@@ -432,7 +546,7 @@ $(document).ready(function () {
             url: $(this).attr('action'), type: 'POST', data: $(this).serialize(),
             success: res => { window.location.href = res.redirect || "{{ route('procurement-orders.index') }}"; },
             error: xhr => {
-                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Procurement Order');
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Pesanan Pembelian');
                 let msg = 'Terjadi kesalahan.';
                 if (xhr.responseJSON?.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
                 else if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
