@@ -185,10 +185,10 @@ class MonitoringRnDController extends Controller
         
         $stats = [
             'total_count' => $statsQuery->count(),
-            'draft_count' => (clone $statsQuery)->where('status', 'draft')->count(),
-            'checking_count' => (clone $statsQuery)->where('status', 'checking')->count(),
-            'release_count' => (clone $statsQuery)->where('status', 'release')->count(),
-            'update_count' => (clone $statsQuery)->where('status', 'update')->count(),
+            'draft_count' => (clone $statsQuery)->where('t_formula.status', 'draft')->count(),
+            'checking_count' => (clone $statsQuery)->where('t_formula.status', 'checking')->count(),
+            'release_count' => (clone $statsQuery)->where('t_formula.status', 'release')->count(),
+            'update_count' => (clone $statsQuery)->where('t_formula.status', 'update')->count(),
         ];
 
         $statusCounts = [
