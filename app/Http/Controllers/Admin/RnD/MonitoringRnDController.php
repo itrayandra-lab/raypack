@@ -288,7 +288,7 @@ class MonitoringRnDController extends Controller
             'specification'
         ]);
         
-        $this->applyCompanyFilterToFormula($query, $user);
+        // $this->applyCompanyFilterToFormula($query, $user);
         
         $formula = $query->findOrFail($id);
         
