@@ -45,7 +45,7 @@ class MonitoringRnDController extends Controller
                 'supplier:id,supplier_name,prefix'
             ])->leftJoin('t_formula', 't_formula.id', '=', 't_formula_detail.formula_id');
 
-            $this->applyCompanyFilterToFormula($query, $user);
+            // $this->applyCompanyFilterToFormula($query, $user);
 
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('t_formula.status', $request->status_filter);
