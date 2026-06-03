@@ -247,11 +247,13 @@
                     <a href="{{ route('procurement-orders.pdf', $po->id) }}" target="_blank" class="btn btn-danger">
                         <i class="fa fa-file-pdf-o"></i> Print PDF
                     </a>
+                    @can('wh-ing.purchase.receive')
                     @if($hasIngredientPending && in_array($po->status, ['Sent', 'Partial', 'Return']))
                     <a href="{{ route('warehouse.penerimaan-po.create', ['po_id' => $po->id]) }}" class="btn btn-primary">
                         <i class="fa fa-inbox"></i> Terima Barang
                     </a>
                     @endif
+                    @endcan
                 </div>
             </div>
         </div>

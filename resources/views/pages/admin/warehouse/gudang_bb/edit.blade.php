@@ -9,6 +9,7 @@
             </div>
             <div class="panel-body">
 
+                @can('wh-ing.stock.edit')
                 <form id="form-edit-stock" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
@@ -165,6 +166,7 @@
                         <i class="fa fa-save"></i> Simpan Perubahan
                     </button>
                 </form>
+                @endcan
 
                 {{-- Hapus Stok --}}
                 <hr style="margin-top: 30px; margin-bottom: 20px;">
@@ -172,9 +174,11 @@
                     <h4><i class="fa fa-warning"></i> Zona Berbahaya</h4>
                     <p>Menghapus stok akan menghapus semua riwayat movement terkait. Tindakan ini tidak dapat dibatalkan.</p>
                 </div>
+                @can('wh-ing.stock.delete')
                 <button type="button" class="btn btn-danger" id="btn-delete">
                     <i class="fa fa-trash"></i> Hapus Stok Ini
                 </button>
+                @endcan
                 <a href="{{ route('warehouse.gudang-bb.index') }}" class="btn btn-default pull-right">
                     <i class="fa fa-arrow-left"></i> Kembali
                 </a>

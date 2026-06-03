@@ -37,6 +37,7 @@ class GudangBBController extends Controller
      */
     public function showPembelian($id)
     {
+        abort_unless(auth()->user()->can('wh-ing.purchase.view'), 403);
         $po = ProcurementOrder::with([
             'supplier',
             'items.uom',
@@ -77,6 +78,7 @@ class GudangBBController extends Controller
      */
     public function showPembelianItem($itemId)
     {
+        abort_unless(auth()->user()->can('wh-ing.purchase.view'), 403);
         $item = \App\Models\ProcurementOrderItem::with([
             'procurementOrder.supplier',
             'uom',
@@ -113,6 +115,7 @@ class GudangBBController extends Controller
      */
     public function pembelian(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.purchase.view'), 403);
         if ($request->ajax()) {
             // Jika view_mode = items, tampilkan per item
             if ($request->view_mode === 'items') {
@@ -193,9 +196,10 @@ class GudangBBController extends Controller
                     ->addColumn('action', function($item) {
                         $po = $item->procurementOrder;
                         $sisa = max(0, $item->quantity - $item->qty_received);
+                        $user = auth()->user();
                         
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return'])) {
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
                             $label = '<i class="fa fa-inbox"></i> Terima';
                             $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
                             // Pass po_id dan item_id untuk penerimaan per item
@@ -299,6 +303,7 @@ class GudangBBController extends Controller
                     return $badge;
                 })
                 ->addColumn('action', function ($r) {
+                    $user = auth()->user();
                     // Cek apakah masih ada item INGREDIENT yang belum lunas
                     $ingredientItems = $r->items->where('item_type', 'INGREDIENT');
                     $allIngredientFull = $ingredientItems->isNotEmpty() &&
@@ -306,7 +311,7 @@ class GudangBBController extends Controller
 
                     $btn = '';
                     // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas
-                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'Partial', 'Return'])) {
+                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
                         $label = $r->status === 'Return' ? '<i class="fa fa-inbox"></i> Terima Pengganti' : '<i class="fa fa-inbox"></i> Terima';
                         $btnClass = $r->status === 'Return' ? 'btn-warning' : 'btn-primary';
                         $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs ' . $btnClass . '">';
@@ -352,6 +357,7 @@ class GudangBBController extends Controller
      */
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
         if ($request->ajax()) {
             $query = Stock::with(['item', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Baku')
@@ -470,6 +476,7 @@ class GudangBBController extends Controller
                     return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
                 })
                 ->addColumn('action', function($stock) {
+                    $user = auth()->user();
                     $isExpired   = $stock->expiry_date && $stock->expiry_date->isPast();
                     $hasReserved = $stock->qty_reserved > 0;
                     $hasAvail    = $stock->qty_available > 0;
@@ -477,14 +484,16 @@ class GudangBBController extends Controller
                     $btn = '<a href="' . route('warehouse.gudang-bb.show', $stock) . '" class="btn btn-xs btn-info">';
                     $btn .= '<i class="fa fa-eye"></i></a> ';
 
-                    $btn .= '<a href="' . route('warehouse.gudang-bb.edit', $stock) . '" class="btn btn-xs btn-warning">';
-                    $btn .= '<i class="fa fa-pencil"></i></a> ';
+                    if ($user->can('wh-ing.stock.edit')) {
+                        $btn .= '<a href="' . route('warehouse.gudang-bb.edit', $stock) . '" class="btn btn-xs btn-warning">';
+                        $btn .= '<i class="fa fa-pencil"></i></a> ';
+                    }
 
                     // Tampilkan tombol keluar jika:
                     // - Status Release
                     // - Tidak kadaluarsa
                     // - Ada qty_available (langsung) ATAU ada qty_reserved (dari booking PPIC)
-                    if ($stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
+                    if ($user->can('wh-ing.stock.release') && $stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
                         $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                         $btn .= 'data-stock-id="' . $stock->id . '" ';
                         $btn .= 'data-batch="' . $stock->batch_number . '" ';
@@ -537,6 +546,7 @@ class GudangBBController extends Controller
      */
     public function create()
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.create'), 403);
         $ingredientMasters = \App\Models\IngredientMaster::orderBy('name')->get();
         
         // Filter UOM hanya untuk bahan baku: gr, kg, ml, L
@@ -556,6 +566,7 @@ class GudangBBController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.create'), 403);
         $request->validate([
             'item_id'        => 'required|exists:m_ingredients_technical,id',
             'supplier_id'    => 'required|exists:m_supplier,id',
@@ -623,6 +634,7 @@ class GudangBBController extends Controller
      */
     public function edit(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.edit'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
@@ -645,6 +657,7 @@ class GudangBBController extends Controller
      */
     public function update(Request $request, Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.edit'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
 
         $request->validate([
@@ -711,6 +724,7 @@ class GudangBBController extends Controller
      */
     public function destroy(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.delete'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
 
         $batchNumber = $stock->batch_number;
@@ -736,6 +750,7 @@ class GudangBBController extends Controller
      */
     public function show(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
 
         $stock->load(['item', 'supplier', 'uom', 'warehouse', 'coa']);
@@ -760,6 +775,7 @@ class GudangBBController extends Controller
      */
     public function pengeluaran(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
         if ($request->ajax()) {
             $query = \App\Models\StockMovement::with(['stock.item', 'stock.supplier', 'stock.uom', 'creator'])
                 ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Baku'))
@@ -833,6 +849,7 @@ class GudangBBController extends Controller
      */
     public function createPengeluaran()
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
         // Ambil stok yang available (status Release dan qty > 0)
         $stocks = Stock::with(['item', 'supplier', 'uom'])
             ->byWarehouseCategory('Gudang Bahan Baku')
@@ -860,6 +877,7 @@ class GudangBBController extends Controller
      */
     public function storePengeluaran(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
             'reserve_id'   => 'required_if:mode,reserve|nullable|exists:t_stock_reserve,id',
@@ -937,6 +955,7 @@ class GudangBBController extends Controller
      */
     public function prosesKeluar(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'nullable|string|max:255',
@@ -994,6 +1013,7 @@ class GudangBBController extends Controller
      */
     public function cancelBooking($id)
     {
+        abort_unless(auth()->user()->can('wh-ing.booking.cancel'), 403);
         try {
             $reserve = StockReserve::findOrFail($id);
             

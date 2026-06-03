@@ -730,22 +730,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.gudang-bb.',
         'controller' => GudangBBController::class,
     ], function () {
-        Route::get('/pembelian',        'pembelian')->name('pembelian');
-        Route::get('/pembelian/{itemId}',   'showPembelianItem')->name('show-pembelian');
-        Route::get('/',                 'index')->name('index');
-        Route::get('/create',           'create')->name('create');
-        Route::post('/',                'store')->name('store');
-        Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran');
-        Route::get('/pengeluaran/create', 'createPengeluaran')->name('pengeluaran.create');
-        Route::post('/pengeluaran',     'storePengeluaran')->name('pengeluaran.store');
-        Route::post('/keluar',          'prosesKeluar')->name('keluar');
-        Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking');
+        Route::get('/pembelian',        'pembelian')->name('pembelian')->middleware('permission:wh-ing.purchase.view');
+        Route::get('/pembelian/{itemId}',   'showPembelianItem')->name('show-pembelian')->middleware('permission:wh-ing.purchase.view');
+        Route::get('/',                 'index')->name('index')->middleware('permission:wh-ing.stock.view');
+        Route::get('/create',           'create')->name('create')->middleware('permission:wh-ing.stock.create');
+        Route::post('/',                'store')->name('store')->middleware('permission:wh-ing.stock.create');
+        Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran')->middleware('permission:wh-ing.stock.release');
+        Route::get('/pengeluaran/create', 'createPengeluaran')->name('pengeluaran.create')->middleware('permission:wh-ing.stock.release');
+        Route::post('/pengeluaran',     'storePengeluaran')->name('pengeluaran.store')->middleware('permission:wh-ing.stock.release');
+        Route::post('/keluar',          'prosesKeluar')->name('keluar')->middleware('permission:wh-ing.stock.release');
+        Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
-        Route::get('/{stock}',          'show')->name('show');
-        Route::get('/{stock}/edit',     'edit')->name('edit');
-        Route::put('/{stock}',          'update')->name('update');
-        Route::delete('/{stock}',       'destroy')->name('destroy');
+        Route::get('/{stock}',          'show')->name('show')->middleware('permission:wh-ing.stock.view');
+        Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
+        Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');
+        Route::delete('/{stock}',       'destroy')->name('destroy')->middleware('permission:wh-ing.stock.delete');
     });
 
     # Penerimaan Barang dari PO

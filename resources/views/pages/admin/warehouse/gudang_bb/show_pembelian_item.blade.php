@@ -166,11 +166,13 @@
                     <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali ke List
                     </a>
+                    @can('wh-ing.purchase.receive')
                     @if($canReceive)
                     <a href="{{ route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) }}" class="btn btn-primary">
                         <i class="fa fa-inbox"></i> Terima Barang
                     </a>
                     @endif
+                    @endcan
                 </div>
             </div>
         </div>

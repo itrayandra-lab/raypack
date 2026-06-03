@@ -541,7 +541,7 @@
                 @endif
                 
                 <!-- Gudang Bahan Baku -->
-                @if(auth()->user()->can('gudang-bb.view'))
+                @if(auth()->user()->can('wh-ing.purchase.view') || auth()->user()->can('wh-ing.stock.view') || auth()->user()->can('wh-ing.stock.release'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
