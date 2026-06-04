@@ -66,11 +66,13 @@
                         <tr>
                             <th>No</th>
                             <th>Nama Kemasan</th>
-                            <th>Material/Kategori</th>
+                            <th>Tipe Kemasan</th>
+                            <th>Material</th>
                             <th>Produk</th>
-                            <th>Supplier</th>
+                            <th>Item</th>
                             <th>Netto</th>
-                            <th>Tipe</th>
+                            <th>Satuan</th>
+                            <th>Supplier</th>
                             @canany(['edit packaging types', 'delete packaging types'])
                             <th>Aksi</th>
                             @endcanany
@@ -96,13 +98,15 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'package_name', name: 'package_name' },
+            { data: 'type_badge', name: 'type_badge' },
             { data: 'material_name', name: 'material_name' },
             { data: 'product_name', name: 'product_name' },
-            { data: 'supplier_name', name: 'supplier_name' },
+            { data: 'item', name: 'item' },
             { data: 'capacity_display', name: 'capacity_display' },
-            { data: 'type_badge', name: 'type_badge', orderable: false }
+            { data: 'uom.name', name: 'uom.name' },
+            { data: 'supplier_name', name: 'supplier_name' },
             @canany(['edit packaging types', 'delete packaging types'])
-            ,{ data: 'action', name: 'action', orderable: false, searchable: false }
+            { data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
         ]
     });

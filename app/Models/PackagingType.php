@@ -16,6 +16,7 @@ class PackagingType extends Model
         'material',
         'material_id',
         'product_id',
+        'item',
         'supplier_id',
         'netto',
         'uom_id',

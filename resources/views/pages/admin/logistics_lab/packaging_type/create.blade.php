@@ -53,7 +53,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Material/Kategori</label>
+                                <label>Material</label>
                                 <select name="material_id" class="form-control select2" id="material_id">
                                     <option value="">-- Pilih Material/Kategori --</option>
                                     @foreach($materials as $material)
@@ -84,7 +84,7 @@
                                     <option value="">-- Pilih Produk --</option>
                                     @foreach($products as $product)
                                         <option value="{{ $product->id }}" {{ old('product_id') == $product->id ? 'selected' : '' }}>
-                                            {{ $product->name }}
+                                            {{ $product->brand ? $product->brand->brand_name . ' ' : '' }}{{ $product->name }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -99,21 +99,13 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Supplier</label>
-                                <select name="supplier_id" class="form-control select2">
-                                    <option value="">-- Pilih Supplier --</option>
-                                    @foreach($suppliers as $supplier)
-                                        <option value="{{ $supplier->id }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
-                                            {{ $supplier->supplier_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('supplier_id')
+                                <label>Item</label>
+                                <input type="text" name="item" class="form-control" value="{{ old('item') }}" placeholder="Keterangan item tambahan (opsional)">
+                                @error('item')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
                             </div>
                         </div>
-
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Netto</label>
@@ -138,6 +130,22 @@
                                     @endforeach
                                 </select>
                                 @error('uom_id')
+                                    <span class="text-danger">{{ $message }}</span>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Supplier</label>
+                                <select name="supplier_id" class="form-control select2">
+                                    <option value="">-- Pilih Supplier --</option>
+                                    @foreach($suppliers as $supplier)
+                                        <option value="{{ $supplier->id }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
+                                            {{ $supplier->supplier_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('supplier_id')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
                             </div>
