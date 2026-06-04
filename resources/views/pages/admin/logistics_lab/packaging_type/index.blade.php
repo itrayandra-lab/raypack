@@ -103,7 +103,7 @@ $(document).ready(function() {
             { data: 'product_name', name: 'product_name' },
             { data: 'item', name: 'item' },
             { data: 'capacity_display', name: 'capacity_display' },
-            { data: 'uom.name', name: 'uom.name' },
+            { data: 'uom_name', name: 'uom_name' },
             { data: 'supplier_name', name: 'supplier_name' },
             @canany(['edit packaging types', 'delete packaging types'])
             { data: 'action', name: 'action', orderable: false, searchable: false }

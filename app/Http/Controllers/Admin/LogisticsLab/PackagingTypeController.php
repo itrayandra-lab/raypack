@@ -38,6 +38,9 @@ class PackagingTypeController extends Controller
                 ->addColumn('supplier_name', function($row) {
                     return $row->supplier ? $row->supplier->supplier_name : '-';
                 })
+                ->addColumn('uom_name', function($row) {
+                    return $row->uom ? $row->uom->name : '-';
+                })
                 ->addColumn('capacity_display', function($row) {
                     if ($row->netto && $row->uom) {
                         // Remove .00 from display
