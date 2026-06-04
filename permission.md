@@ -1,4 +1,4 @@
-PERMINTAAN PEMBELIAN
+PURCHASE REQUISITION
 
 1. view purchase requests — akses halaman utama
 2. view all purchase requests — lihat semua PR (bukan hanya milik sendiri)
@@ -9,7 +9,7 @@ PERMINTAAN PEMBELIAN
 7. approve purchase requests — approve/review item PR
 8. reject purchase requests — menolak PR (hanya di view show)
 
-PEMBELIAN
+PROCUREMENT
 
 1. view procurement orders — akses halaman utama, detail, search PR items
 2. create procurement orders — membuat PO baru
@@ -17,7 +17,7 @@ PEMBELIAN
 4. delete procurement orders — hapus PO (khusus status Draft)
 
 
-GUDANG BAHAN BAKU
+RAW MATERIAL WAREHOUSE
 
 1. wh-ing.purchase.view — lihat halaman pembelian (list PO & detail item)
 2. wh-ing.purchase.receive — menerima barang (tombol Terima Barang)
@@ -35,21 +35,15 @@ GUDANG BAHAN BAKU
 11. wh-ing.return.delete   — hapus retur barang
 
 
-GUDANG BAHAN PENGEMAS — PEMBELIAN
+PACKAGING WAREHOUSE
 
 1. wh-bk.purchase.view   — lihat daftar & detail pembelian
 2. wh-bk.purchase.receive — menerima barang (tombol Terima)
-
-GUDANG BAHAN PENGEMAS — STOK
 3. wh-bk.stock.view       — lihat daftar & detail stok
 4. wh-bk.stock.create     — tambah stok manual
 5. wh-bk.stock.edit       — edit data stok
 6. wh-bk.stock.delete     — hapus stok
-
-GUDANG BAHAN PENGEMAS — PENGELUARAN
 7. wh-bk.stock.release    — lihat & proses pengeluaran barang
-
-RETUR BARANG   
 8. wh-bk.return.view
 9. wh-bk.return.create
 10. wh-bk.return.delete
@@ -58,14 +52,14 @@ QUALITY CONTROL
 1. qc.view      — lihat antrian & riwayat QC
 2. qc.process   — proses QC (sampling, update status, upload COA)
 
-PPIC — CEK KEBUTUHAN BAHAN BAKU
+PPIC — MATERIAL CHECK
 
 1. ppic.material-check.view         — lihat daftar PO, detail sesi cek, riwayat cek
 2. ppic.material-check.create       — buat sesi cek kebutuhan baru
 3. ppic.material-check.manage       — update ingredient, refresh stok, buat PR, booking stok
 4. ppic.material-check.cancel-booking — batalkan alokasi/booking stok
 
-PPIC — REVISI FORMULASI
+PPIC — FORMULA REVISION
 
 1. ppic.formula-revision.view      — lihat daftar pengajuan revisi formulasi
 2. ppic.formula-revision.create    — ajukan revisi formulasi baru
@@ -73,7 +67,7 @@ PPIC — REVISI FORMULASI
 4. ppic.formula-revision.complete  — selesaikan revisi (R&D tautkan formula baru)
 5. ppic.formula-revision.reject    — tolak pengajuan revisi
 
-PPIC — PRODUKSI
+PPIC — PRODUCTION
 
 1. ppic.produksi.view              — lihat daftar produksi, detail produksi, cetak rencana & batch
 2. ppic.produksi.create            — buat rencana produksi baru
