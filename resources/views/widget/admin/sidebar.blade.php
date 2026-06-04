@@ -541,7 +541,7 @@
                 @endif
                 
                 <!-- Gudang Bahan Baku -->
-                @if(auth()->user()->can('wh-ing.purchase.view') || auth()->user()->can('wh-ing.stock.view') || auth()->user()->can('wh-ing.stock.release'))
+                @if(auth()->user()->can('wh-ing.purchase.view') || auth()->user()->can('wh-ing.stock.view') || auth()->user()->can('wh-ing.stock.release') || auth()->user()->can('wh-ing.return.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
@@ -573,7 +573,7 @@
                 @endif
 
                 <!-- Gudang Bahan Pengemas -->
-                @if(auth()->user()->can('gudang-bk.view'))
+                @if(auth()->user()->can('wh-bk.purchase.view') || auth()->user()->can('wh-bk.stock.view') || auth()->user()->can('wh-bk.stock.release') || auth()->user()->can('wh-bk.return.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
@@ -627,7 +627,7 @@
                 @endif
 
                 <!-- Quality Control -->
-                @if(auth()->user()->can('qc.view'))
+                @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['QC - Antrian', 'QC - Riwayat']) }}">
@@ -649,22 +649,28 @@
                 @endif
 
                 <!-- PPIC -->
+                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.formula-revision.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('ppic.material-check.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Cek Kebutuhan Bahan Baku') }}" href="{{ route('ppic.material-check.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Cek Kebutuhan BB
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.material-check.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
                                 <i class="mdi mdi-circle-small"></i> Riwayat Cek
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.formula-revision.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Revisi Formulasi
@@ -676,23 +682,29 @@
                                 @endif
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
+                @endcanany
 
                 <!-- Produksi -->
+                @canany(['ppic.produksi.view', 'ppic.produksi.create'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}">
                         <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('ppic.produksi.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}" href="{{ route('ppic.produksi.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
+                @endcanany
 
                 {{-- Report --}}
                 {{-- <li class="has_sub">

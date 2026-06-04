@@ -33,6 +33,7 @@ class PpicMaterialCheckController extends Controller
      */
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
         if ($request->ajax()) {
             $query = \App\Models\PurchaseOrder::with([
                 'customer',
@@ -157,6 +158,7 @@ class PpicMaterialCheckController extends Controller
      */
     public function create(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
         $poId = $request->query('po_id');
 
         if (!$poId) {
@@ -194,6 +196,7 @@ class PpicMaterialCheckController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
         // Validate input
         $validated = $request->validate([
             'po_item_id'     => 'required|exists:t_purchase_orders_items,id',
@@ -242,6 +245,7 @@ class PpicMaterialCheckController extends Controller
      */
     public function updateIngredient(Request $request, PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         $request->validate([
             'detail_id'           => 'required|exists:t_ppic_material_check_detail,id',
             'ingredient_master_id'=> 'required|exists:m_ingredient_master,id',
@@ -669,60 +673,21 @@ $stokGudang = Stock::where('status_qc', 'Release')
         $page = $request->page ?? 1;
         $perPage = 20;
         $selectedId = $request->selected_stock_id;
-        
+        $nextAfterId = $request->next_after;
+
         if (!$ingredientMasterId) {
             return response()->json(['results' => [], 'pagination' => ['more' => false]]);
         }
 
         $today = \Carbon\Carbon::today()->toDateString();
 
-        $selected = null;
-        if ($selectedId && !$search && $page <= 1) {
-            $selected = Stock::where('id', $selectedId)
-                ->where('status_qc', 'Release')
-                ->where('item_type', 'IngredientsTechnical')
-                ->with(['item', 'supplier', 'originalUom', 'convertedUom'])
-                ->first();
-        }
-        
-        $query = Stock::where('status_qc', 'Release')
-            ->where('item_type', 'IngredientsTechnical')
-            ->where(function ($q) use ($today) {
-                $q->whereNull('expiry_date')
-                  ->orWhere('expiry_date', '>=', $today);
-            })
-            ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
-                $q->where('ingredient_master_id', $ingredientMasterId);
-            })
-            ->with(['item', 'supplier', 'originalUom', 'convertedUom']);
-        
-        if ($selected) {
-            $query->where('id', '!=', $selected->id);
-        }
-        
-        // Search by batch number or item name
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('batch_number', 'like', "%{$search}%")
-                  ->orWhereHas('ingredientTechnical', function($itemQ) use ($search) {
-                      $itemQ->where('ingredient_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-        
-        // Order by newest first
-        $query->orderBy('date_in', 'desc')->orderBy('id', 'desc');
-        
-        // Paginate
-        $stocks = $query->paginate($perPage, ['*'], 'page', $page);
-        
         $mapStock = function($stock) {
             $itemName = $stock->item ? $stock->item->name : '';
             $expiry = $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '';
             $isEmpty = $stock->qty_available <= 0;
-            
+
             $qtyDisplay = rtrim(rtrim(number_format($stock->qty_available, 3), '0'), '.');
-            
+
             if ($stock->original_uom_id && $stock->converted_uom_id && $stock->originalUom && $stock->convertedUom) {
                 $convertedQty = rtrim(rtrim(number_format($stock->converted_qty ?? $stock->qty_available, 3), '0'), '.');
                 $originalQty = rtrim(rtrim(number_format($stock->original_qty ?? 0, 3), '0'), '.');
@@ -747,7 +712,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
                     $text .= ', Exp: ' . $expiry;
                 }
             }
-            
+
             return [
                 'id'            => $stock->id,
                 'text'          => $text,
@@ -758,6 +723,87 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 'is_empty'      => $isEmpty,
             ];
         };
+
+        $selected = null;
+        if ($selectedId && !$search && $page <= 1) {
+            $selected = Stock::where('id', $selectedId)
+                ->where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
+                ->with(['item', 'supplier', 'originalUom', 'convertedUom'])
+                ->first();
+        }
+
+        $baseQuery = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
+                $q->where('ingredient_master_id', $ingredientMasterId);
+            })
+            ->with(['item', 'supplier', 'originalUom', 'convertedUom']);
+
+        // Handle next_after: return single next FEFO batch
+        if ($nextAfterId && !$search) {
+            $cursor = Stock::find($nextAfterId);
+            if (!$cursor) {
+                return response()->json(['result' => null]);
+            }
+
+            $cursorExpiry = $cursor->expiry_date;
+            $cursorDateIn = $cursor->date_in;
+
+            if (!$cursorExpiry) {
+                return response()->json(['result' => null]);
+            }
+
+            $nextBatch = (clone $baseQuery)
+                ->where('qty_available', '>', 0)
+                ->where(function ($q) use ($cursorExpiry, $cursorDateIn, $nextAfterId) {
+                    $q->where('expiry_date', '>', $cursorExpiry)
+                      ->orWhere(function ($q2) use ($cursorExpiry, $cursorDateIn, $nextAfterId) {
+                          $q2->where('expiry_date', $cursorExpiry)
+                             ->where('date_in', '>', $cursorDateIn);
+                      })
+                      ->orWhere(function ($q3) use ($cursorExpiry, $cursorDateIn, $nextAfterId) {
+                          $q3->where('expiry_date', $cursorExpiry)
+                             ->where('date_in', $cursorDateIn)
+                             ->where('id', '>', $nextAfterId);
+                      });
+                })
+                ->orderBy('expiry_date', 'asc')
+                ->orderBy('date_in', 'asc')
+                ->orderBy('id', 'asc')
+                ->first();
+
+            return response()->json(['result' => $nextBatch ? $mapStock($nextBatch) : null]);
+        }
+
+        $query = clone $baseQuery;
+        
+        if ($selected) {
+            $query->where('id', '!=', $selected->id);
+        }
+        
+        // Search by batch number or item name
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('batch_number', 'like', "%{$search}%")
+                  ->orWhereHas('ingredientTechnical', function($itemQ) use ($search) {
+                      $itemQ->where('ingredient_name', 'like', "%{$search}%");
+                  });
+            });
+        }
+        
+        // FEFO order: nearest expiry first, then oldest receipt first
+        $query->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('expiry_date', 'asc')
+            ->orderBy('date_in', 'asc')
+            ->orderBy('id', 'asc');
+        
+        // Paginate
+        $stocks = $query->paginate($perPage, ['*'], 'page', $page);
         
         $results = collect([]);
         if ($selected) {
@@ -776,10 +822,50 @@ $stokGudang = Stock::where('status_qc', 'Release')
     }
 
     /**
+     * API: Get all batches for cascade (plain <select>, no pagination, no Select2)
+     */
+    public function getBatchesForCascade(Request $request)
+    {
+        $ingredientMasterId = $request->ingredient_master_id;
+
+        if (!$ingredientMasterId) {
+            return response()->json(['batches' => []]);
+        }
+
+        $today = \Carbon\Carbon::today()->toDateString();
+
+        $stocks = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where('qty_available', '>', 0)
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
+                $q->where('ingredient_master_id', $ingredientMasterId);
+            })
+            ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('expiry_date', 'asc')
+            ->orderBy('date_in', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $fmt = fn($val) => rtrim(rtrim(number_format((float)$val, 3, ',', '.'), '0'), ',');
+
+        return response()->json([
+            'batches' => $stocks->map(fn($s) => [
+                'id'            => $s->id,
+                'text'          => $s->batch_number . ' — Avail: ' . $fmt($s->qty_available) . ($s->expiry_date ? ', Exp: ' . $s->expiry_date->format('d/m/Y') : ''),
+                'qty_available' => $s->qty_available,
+            ]),
+        ]);
+    }
+
+    /**
      * Create a Purchase Request for a KURANG material.
      */
     public function createPurchaseRequest(Request $request, PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         $request->validate([
             'detail_id'     => 'required|exists:t_ppic_material_check_detail,id',
             'quantity'      => 'required|numeric|min:0.001',
@@ -870,6 +956,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
      */
     public function bulkCreatePurchaseRequest(Request $request, PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         $request->validate([
             'detail_ids'    => 'required|array|min:1',
             'detail_ids.*'  => 'required|exists:t_ppic_material_check_detail,id',
@@ -969,6 +1056,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
      */
     public function refreshStock(PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         try {
             $details = $check->details()->with(['ingredientMaster', 'stockReserve'])->get();
             $today   = \Carbon\Carbon::today()->toDateString();
@@ -1029,6 +1117,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
      */
     public function show(PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
         // Load relations — hanya yang benar-benar dipakai di view
         $check->load([
             'details.ingredientMaster',
@@ -1041,10 +1130,8 @@ $stokGudang = Stock::where('status_qc', 'Release')
             'poItem.uom',
             'formula',
             'uom',
+            'formulaRevisions',
         ]);
-
-        // Load all ingredient masters untuk dropdown modal revisi
-        $ingredientMasters = \App\Models\IngredientMaster::orderBy('name')->get(['id', 'name']);
 
         // ── Suppliers per detail: 1 query batch, bukan N query ──────────────
         $ingredientMasterIds = $check->details->pluck('ingredient_master_id')->unique()->filter()->values();
@@ -1118,7 +1205,10 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.show', compact('check', 'page', 'ingredientMasters', 'suppliersByDetail', 'sisaStokByDetail', 'batchInfoByDetail'));
+        // ── Info revisi formulasi ──────────────────────────────────────
+        $revisions = $check->formulaRevisions;
+
+        return view('pages.admin.ppic.material_check.show', compact('check', 'page', 'suppliersByDetail', 'sisaStokByDetail', 'batchInfoByDetail', 'revisions'));
     }
 
     /**
@@ -1128,12 +1218,14 @@ $stokGudang = Stock::where('status_qc', 'Release')
      */
     public function history(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
         if ($request->ajax()) {
             $query = PpicMaterialCheck::with([
                 'purchaseOrder.customer',
                 'poItem.product.brand',
                 'creator',
                 'details',
+                'formulaRevisions',
             ]);
 
             $user = Auth::user();
@@ -1240,6 +1332,11 @@ $stokGudang = Stock::where('status_qc', 'Release')
                     $html .= '</div>';
                     return $html;
                 })
+                ->addColumn('revision_info', function($check) {
+                    $count = $check->formulaRevisions->count();
+                    if ($count === 0) return '<span class="text-muted">—</span>';
+                    return '<span class="label label-warning" style="cursor:default;"><i class="fa fa-exchange"></i> ' . $count . ' Revisi</span>';
+                })
                 ->addColumn('created_info', function($check) {
                     $date = $check->created_at->format('d/m/Y H:i');
                     $user = $check->creator ? $check->creator->name : '-';
@@ -1280,7 +1377,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
                         }
                     });
                 })
-                ->rawColumns(['status_summary', 'booking_status', 'created_info', 'action'])
+                ->rawColumns(['status_summary', 'booking_status', 'revision_info', 'created_info', 'action'])
                 ->make(true);
         }
 
@@ -1294,6 +1391,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
      */
     public function bookingMulti(Request $request, PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         $request->validate([
             'detail_id'          => 'required|exists:t_ppic_material_check_detail,id',
             'batches'            => 'required|array|min:1',
@@ -1404,7 +1502,7 @@ return response()->json([
      */
     public function booking(Request $request, PpicMaterialCheck $check)
     {
-        
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         $validated = $request->validate([
             'detail_id'  => 'required|exists:t_ppic_material_check_detail,id',
             'stock_id'   => 'required|exists:t_stock,id',
@@ -1471,6 +1569,7 @@ return response()->json([
      */
     public function cancelBooking(Request $request, PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.material-check.cancel-booking'), 403);
         $validated = $request->validate([
             'detail_id' => 'required|exists:t_ppic_material_check_detail,id',
         ]);
@@ -1592,5 +1691,40 @@ return response()->json([
             return redirect()->route('ppic.material-check.show', $check->id)
                 ->with('error', 'Terjadi kesalahan saat pembatalan: ' . $e->getMessage());
         }
+    }
+
+    public function getIngredientMasters(Request $request)
+    {
+        $search = $request->search ?? '';
+        $page = $request->page ?? 1;
+        $perPage = 10;
+        $excludeId = $request->exclude_id;
+
+        $query = \App\Models\IngredientMaster::query();
+
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        $query->orderBy('name');
+
+        $total = $query->count();
+        $items = $query->skip(($page - 1) * $perPage)->take($perPage)->get();
+
+        $results = $items->map(fn($im) => [
+            'id'   => $im->id,
+            'text' => $im->name,
+        ]);
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => [
+                'more' => ($page * $perPage) < $total,
+            ],
+        ]);
     }
 }

@@ -20,6 +20,7 @@ class QcController extends Controller
      */
     public function antrian(Request $request)
     {
+        abort_unless(auth()->user()->can('qc.view'), 403);
         if ($request->ajax()) {
             $query = Stock::with(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'warehouse'])
                 ->whereIn('status_qc', ['Check QC', 'Karantina'])
@@ -74,9 +75,16 @@ class QcController extends Controller
                     $badge = $badgeMap[$stock->status_qc] ?? 'default';
                     return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
                 })
-                ->addColumn('action', function ($stock) {
-                    return '<a href="' . route('warehouse.qc.proses', $stock) . '" class="btn btn-xs btn-primary"><i class="fa fa-flask"></i> Proses QC</a>';
-                })
+            ->addColumn('action', function ($stock) {
+                $btn = '';
+                if (auth()->user()->can('qc.process')) {
+                    $btn .= '<a href="' . route('warehouse.qc.proses', $stock) . '" class="btn btn-xs btn-primary"><i class="fa fa-flask"></i> Proses QC</a>';
+                }
+                if (auth()->user()->can('qc.view')) {
+                    $btn .= ' <a href="' . route('warehouse.qc.riwayat') . '?search=' . $stock->batch_number . '" class="btn btn-xs btn-default" title="Lihat Riwayat"><i class="fa fa-history"></i></a>';
+                }
+                return $btn;
+            })
                 // Filter untuk pencarian bawaan DataTables (kolom "Cari:")
                 ->filterColumn('batch_number', function ($query, $keyword) {
                     $query->where('batch_number', 'like', "%{$keyword}%");
@@ -119,6 +127,7 @@ class QcController extends Controller
      */
     public function prosesQc(Stock $stock)
     {
+        abort_unless(auth()->user()->can('qc.process'), 403);
         $stock->load(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements']);
         
         // Ambil data sampling terakhir (jika ada)
@@ -140,6 +149,7 @@ class QcController extends Controller
      */
     public function updateQc(Request $request, Stock $stock)
     {
+        abort_unless(auth()->user()->can('qc.process'), 403);
         $request->validate([
             'status'           => 'required|in:Release,Tolak,Karantina',
             'qty_sampling'     => 'nullable|numeric|min:0',
@@ -229,6 +239,7 @@ class QcController extends Controller
      */
     public function riwayat(Request $request)
     {
+        abort_unless(auth()->user()->can('qc.view'), 403);
         if ($request->ajax()) {
             $query = Stock::with(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'warehouse', 'coa', 'movements'])
                 ->whereIn('status_qc', ['Release', 'Tolak'])

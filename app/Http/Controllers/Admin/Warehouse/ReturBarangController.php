@@ -24,6 +24,7 @@ class ReturBarangController extends Controller
      */
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.return.view'), 403);
         if ($request->ajax()) {
             $query = ReturBarang::with(['supplier', 'procurementOrder', 'dibuatOleh'])
                 // Hanya retur yang terkait PO dengan item INGREDIENT
@@ -64,6 +65,7 @@ class ReturBarangController extends Controller
      */
     public function create(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.return.create'), 403);
         // Ambil PO yang punya item INGREDIENT dan sudah pernah diterima (status Partial atau Received)
         $pos = ProcurementOrder::with(['supplier', 'items.uom'])
             ->whereIn('status', ['Partial', 'Received', 'Return'])
@@ -80,17 +82,19 @@ class ReturBarangController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-ing.return.create'), 403);
         $request->validate([
-            'procurement_order_id'              => 'required|exists:t_procurement_order,id',
-            'tanggal_retur'                     => 'required|date',
-            'no_invoice_retur'                  => 'nullable|string|max:100',
-            'alasan'                            => 'required|string',
-            'catatan'                           => 'nullable|string|max:500',
-            'items'                             => 'required|array|min:1',
-            'items.*.procurement_order_item_id' => 'required|exists:t_procurement_order_item,id',
-            'items.*.stock_id'                  => 'nullable|exists:t_stock,id',
-            'items.*.qty_retur'                 => 'nullable|numeric|min:0.001',
-            'items.*.alasan_item'               => 'nullable|string|max:500',
+            'procurement_order_id'                => 'required|exists:t_procurement_order,id',
+            'tanggal_retur'                       => 'required|date',
+            'no_invoice_retur'                    => 'nullable|string|max:100',
+            'alasan'                              => 'required|string',
+            'catatan'                             => 'nullable|string|max:500',
+            'items'                               => 'required|array|min:1',
+            'items.*.procurement_order_item_id'   => 'required|exists:t_procurement_order_item,id',
+            'items.*.stocks'                      => 'required|array|min:1',
+            'items.*.stocks.*.stock_id'           => 'nullable|exists:t_stock,id',
+            'items.*.stocks.*.qty_retur'          => 'nullable|numeric|min:0',
+            'items.*.alasan_item'                 => 'nullable|string|max:500',
         ]);
 
         $po = ProcurementOrder::findOrFail($request->procurement_order_id);
@@ -109,38 +113,46 @@ class ReturBarangController extends Controller
             ]);
 
             foreach ($request->items as $item) {
-                // Skip item yang tidak punya qty_retur (item di-uncheck)
-                if (empty($item['qty_retur'])) continue;
+                $totalQtyRetur = 0;
 
-                $returItem = ReturBarangItem::create([
-                    'retur_barang_id'          => $retur->id,
-                    'procurement_order_item_id'=> $item['procurement_order_item_id'],
-                    'stock_id'                 => $item['stock_id'] ?? null,
-                    'qty_retur'                => $item['qty_retur'],
-                    'alasan_item'              => $item['alasan_item'] ?? null,
-                ]);
+                foreach ($item['stocks'] as $stockEntry) {
+                    $qty = (float) ($stockEntry['qty_retur'] ?? 0);
+                    if ($qty <= 0) continue;
 
-                // Kurangi qty_received di PO item
-                $poItem = ProcurementOrderItem::find($item['procurement_order_item_id']);
-                if ($poItem) {
-                    $poItem->decrement('qty_received', $item['qty_retur']);
+                    $totalQtyRetur += $qty;
+
+                    ReturBarangItem::create([
+                        'retur_barang_id'          => $retur->id,
+                        'procurement_order_item_id'=> $item['procurement_order_item_id'],
+                        'stock_id'                 => !empty($stockEntry['stock_id']) ? $stockEntry['stock_id'] : null,
+                        'qty_retur'                => $qty,
+                        'alasan_item'              => $item['alasan_item'] ?? null,
+                    ]);
+
+                    // Kurangi stok jika stock_id ada
+                    if (!empty($stockEntry['stock_id'])) {
+                        $stock = Stock::find($stockEntry['stock_id']);
+                        if ($stock) {
+                            try {
+                                $this->stockService->returnStock(
+                                    $stock,
+                                    $qty,
+                                    $retur->nomor_retur,
+                                    $request->alasan . ($item['alasan_item'] ? ' | ' . $item['alasan_item'] : ''),
+                                    Auth::id()
+                                );
+                            } catch (\Exception $e) {
+                                throw new \Exception("Gagal mengurangi stok batch {$stock->batch_number}: " . $e->getMessage());
+                            }
+                        }
+                    }
                 }
 
-                // Kurangi stok jika stock_id ada
-                if (!empty($item['stock_id'])) {
-                    $stock = Stock::find($item['stock_id']);
-                    if ($stock) {
-                        try {
-                            $this->stockService->returnStock(
-                                $stock,
-                                (float) $item['qty_retur'],
-                                $retur->nomor_retur,
-                                $request->alasan . ($item['alasan_item'] ? ' | ' . $item['alasan_item'] : ''),
-                                Auth::id()
-                            );
-                        } catch (\Exception $e) {
-                            throw new \Exception("Gagal mengurangi stok batch {$stock->batch_number}: " . $e->getMessage());
-                        }
+                // Kurangi qty_received di PO item (total dari semua batch)
+                if ($totalQtyRetur > 0) {
+                    $poItem = ProcurementOrderItem::find($item['procurement_order_item_id']);
+                    if ($poItem) {
+                        $poItem->decrement('qty_received', $totalQtyRetur);
                     }
                 }
             }
@@ -180,7 +192,8 @@ class ReturBarangController extends Controller
      */
     public function show(ReturBarang $returBarang)
     {
-        $returBarang->load(['supplier', 'procurementOrder', 'dibuatOleh', 'items.procurementOrderItem.uom']);
+        abort_unless(auth()->user()->can('wh-ing.return.view'), 403);
+        $returBarang->load(['supplier', 'procurementOrder', 'dibuatOleh', 'items.procurementOrderItem.uom', 'items.stock']);
         $page = 'Detail Retur — ' . $returBarang->nomor_retur;
         return view('pages.admin.warehouse.retur_barang.show', compact('page', 'returBarang'));
     }
@@ -190,6 +203,7 @@ class ReturBarangController extends Controller
      */
     public function destroy(ReturBarang $returBarang)
     {
+        abort_unless(auth()->user()->can('wh-ing.return.delete'), 403);
         DB::beginTransaction();
         try {
             $po = $returBarang->procurementOrder;

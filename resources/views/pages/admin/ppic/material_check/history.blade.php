@@ -86,6 +86,7 @@
                                 <th>Overhead</th>
                                 <th>Status Bahan</th>
                                 <th>Booking</th>
+                                <th>Revisi</th>
                                 <th style="width: 100px;">Aksi</th>
                             </tr>
                         </thead>
@@ -127,6 +128,7 @@ $(document).ready(function () {
             { data: 'overhead_display', orderable: false, searchable: false },
             { data: 'status_summary', orderable: false, searchable: false },
             { data: 'booking_status', orderable: false, searchable: false },
+            { data: 'revision_info', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [[1, 'desc']], // Order by created_at descending

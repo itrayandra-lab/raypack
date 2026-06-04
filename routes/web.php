@@ -764,12 +764,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.retur-barang.',
         'controller' => ReturBarangController::class,
     ], function () {
-        Route::get('/',                     'index')->name('index');
-        Route::get('/create',               'create')->name('create');
-        Route::post('/',                    'store')->name('store');
+        Route::get('/',                     'index')->name('index')->middleware('permission:wh-ing.return.view');
+        Route::get('/create',               'create')->name('create')->middleware('permission:wh-ing.return.create');
+        Route::post('/',                    'store')->name('store')->middleware('permission:wh-ing.return.create');
         Route::get('/api/po-items',         'getPoItems')->name('po-items');
-        Route::get('/{returBarang}',        'show')->name('show');
-        Route::delete('/{returBarang}',     'destroy')->name('destroy');
+        Route::get('/{returBarang}',        'show')->name('show')->middleware('permission:wh-ing.return.view');
+        Route::delete('/{returBarang}',     'destroy')->name('destroy')->middleware('permission:wh-ing.return.delete');
     });
 
     # Warehouse Management — Gudang Bahan Pengemas
@@ -778,21 +778,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.gudang-bk.',
         'controller' => GudangBKController::class,
     ], function () {
-        Route::get('/pembelian',                    'pembelian')->name('pembelian');
-        Route::get('/pembelian/{id}',               'showPembelianItem')->name('show-pembelian');
+        Route::get('/pembelian',                    'pembelian')->name('pembelian')->middleware('permission:wh-bk.purchase.view');
+        Route::get('/pembelian/{itemId}',           'showPembelianItem')->name('show-pembelian')->middleware('permission:wh-bk.purchase.view');
         Route::get('/suppliers-by-packaging',       'getSuppliersByPackaging')->name('suppliers-by-packaging');
-        Route::get('/',                             'index')->name('index');
-        Route::get('/create',                       'create')->name('create');
-        Route::post('/',                            'store')->name('store');
-        Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran');
-        Route::get('/pengeluaran/create',           'createPengeluaran')->name('pengeluaran.create');
-        Route::post('/pengeluaran',                 'storePengeluaran')->name('pengeluaran.store');
-        Route::post('/keluar',                      'prosesKeluar')->name('keluar');
+        Route::get('/',                             'index')->name('index')->middleware('permission:wh-bk.stock.view');
+        Route::get('/create',                       'create')->name('create')->middleware('permission:wh-bk.stock.create');
+        Route::post('/',                            'store')->name('store')->middleware('permission:wh-bk.stock.create');
+        Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran')->middleware('permission:wh-bk.stock.release');
+        Route::get('/pengeluaran/create',           'createPengeluaran')->name('pengeluaran.create')->middleware('permission:wh-bk.stock.release');
+        Route::post('/pengeluaran',                 'storePengeluaran')->name('pengeluaran.store')->middleware('permission:wh-bk.stock.release');
+        Route::post('/keluar',                      'prosesKeluar')->name('keluar')->middleware('permission:wh-bk.stock.release');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
-        Route::get('/{stock}',                      'show')->name('show');
-        Route::get('/{stock}/edit',                 'edit')->name('edit');
-        Route::put('/{stock}',                      'update')->name('update');
-        Route::delete('/{stock}',                   'destroy')->name('destroy');
+        Route::get('/{stock}',                      'show')->name('show')->middleware('permission:wh-bk.stock.view');
+        Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');
+        Route::put('/{stock}',                      'update')->name('update')->middleware('permission:wh-bk.stock.edit');
+        Route::delete('/{stock}',                   'destroy')->name('destroy')->middleware('permission:wh-bk.stock.delete');
     });
 
     # Retur Barang Kemasan ke Supplier
@@ -801,12 +801,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.retur-barang-kemasan.',
         'controller' => ReturBarangKemasanController::class,
     ], function () {
-        Route::get('/',                     'index')->name('index');
-        Route::get('/create',               'create')->name('create');
-        Route::post('/',                    'store')->name('store');
-        Route::get('/api/po-items',         'getPoItems')->name('po-items');
-        Route::get('/{returBarang}',        'show')->name('show');
-        Route::delete('/{returBarang}',     'destroy')->name('destroy');
+    Route::get('/',                     'index')->name('index')->middleware('permission:wh-bk.return.view');
+    Route::get('/create',               'create')->name('create')->middleware('permission:wh-bk.return.create');
+    Route::post('/',                    'store')->name('store')->middleware('permission:wh-bk.return.create');
+    Route::get('/api/po-items',         'getPoItems')->name('po-items');
+    Route::get('/{returBarang}',        'show')->name('show')->middleware('permission:wh-bk.return.view');
+    Route::delete('/{returBarang}',     'destroy')->name('destroy')->middleware('permission:wh-bk.return.delete');
     });
 
     # Warehouse Management — Gudang Produk Jadi
@@ -832,10 +832,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.qc.',
         'controller' => QcController::class,
     ], function () {
-        Route::get('/antrian',          'antrian')->name('antrian');
-        Route::get('/proses/{stock}',   'prosesQc')->name('proses');
-        Route::post('/update/{stock}',  'updateQc')->name('update');
-        Route::get('/riwayat',          'riwayat')->name('riwayat');
+        Route::get('/antrian',          'antrian')->name('antrian')->middleware('permission:qc.view');
+        Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
+        Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
+        Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
     });
 
     # Warehouse Management — PPIC Booking
@@ -862,48 +862,50 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # PPIC Material Requirement Check
     Route::prefix('ppic')->name('ppic.')->group(function () {
         Route::prefix('material-check')->name('material-check.')->group(function () {
-            Route::get('/', [PpicMaterialCheckController::class, 'index'])->name('index');
-            Route::get('/history', [PpicMaterialCheckController::class, 'history'])->name('history');
-            Route::get('/create', [PpicMaterialCheckController::class, 'create'])->name('create');
+            Route::get('/', [PpicMaterialCheckController::class, 'index'])->name('index')->middleware('permission:ppic.material-check.view');
+            Route::get('/history', [PpicMaterialCheckController::class, 'history'])->name('history')->middleware('permission:ppic.material-check.view');
+            Route::get('/create', [PpicMaterialCheckController::class, 'create'])->name('create')->middleware('permission:ppic.material-check.create');
             Route::get('/get-batches', [PpicMaterialCheckController::class, 'getBatches'])->name('get-batches');
             Route::get('/get-stock-uom', [PpicMaterialCheckController::class, 'getStockUom'])->name('get-stock-uom');
+            Route::get('/get-batches-cascade', [PpicMaterialCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
+            Route::get('/get-ingredient-masters', [PpicMaterialCheckController::class, 'getIngredientMasters'])->name('get-ingredient-masters');
             Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
-            Route::post('/', [PpicMaterialCheckController::class, 'store'])->name('store');
+            Route::post('/', [PpicMaterialCheckController::class, 'store'])->name('store')->middleware('permission:ppic.material-check.create');
 
-            Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show');
-            Route::post('/{check}/refresh-stock', [PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock');
-            Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request');
-            Route::post('/{check}/bulk-purchase-request', [PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request');
-            Route::post('/{check}/update-ingredient', [PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient');
+            Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
+            Route::post('/{check}/refresh-stock', [PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/bulk-purchase-request', [PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/update-ingredient', [PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/rnd-approval', [PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
             Route::get('/{check}/get-suppliers', [PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
-            Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking');
-            Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi');
-            Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking');
+            Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
         });
 
         # Produksi
         Route::prefix('produksi')->name('produksi.')->group(function () {
-            Route::get('/', [ProduksiController::class, 'index'])->name('index');
-            Route::get('/create', [ProduksiController::class, 'create'])->name('create');
-            Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check');
-            Route::post('/', [ProduksiController::class, 'store'])->name('store');
-            Route::get('/item/{item}/show', [ProduksiController::class, 'showItem'])->name('show-item');
-            Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show');
-            Route::put('/item/{item}/update', [ProduksiController::class, 'updateItem'])->name('update-item');
-            Route::post('/{item}/update-rencana', [ProduksiController::class, 'updateRencana'])->name('update-rencana');
-            Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana');
-            Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
-            Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks');
+            Route::get('/', [ProduksiController::class, 'index'])->name('index')->middleware('permission:ppic.produksi.view');
+            Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('permission:ppic.produksi.create');
+            Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check')->middleware('permission:ppic.produksi.create');
+            Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
+            Route::get('/item/{item}/show', [ProduksiController::class, 'showItem'])->name('show-item')->middleware('permission:ppic.produksi.view');
+            Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show')->middleware('permission:ppic.produksi.view');
+            Route::put('/item/{item}/update', [ProduksiController::class, 'updateItem'])->name('update-item')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/update-rencana', [ProduksiController::class, 'updateRencana'])->name('update-rencana')->middleware('permission:ppic.produksi.update');
+            Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
         });
 
         # Revisi Formulasi
         Route::prefix('formula-revision')->name('formula-revision.')->group(function () {
-            Route::get('/', [PpicFormulaRevisionController::class, 'index'])->name('index');
-            Route::post('/', [PpicFormulaRevisionController::class, 'store'])->name('store');
-            Route::post('/{revision}/process', [PpicFormulaRevisionController::class, 'process'])->name('process');
-            Route::post('/{revision}/complete', [PpicFormulaRevisionController::class, 'complete'])->name('complete');
-            Route::post('/{revision}/reject', [PpicFormulaRevisionController::class, 'reject'])->name('reject');
+            Route::get('/', [PpicFormulaRevisionController::class, 'index'])->name('index')->middleware('permission:ppic.formula-revision.view');
+            Route::post('/', [PpicFormulaRevisionController::class, 'store'])->name('store')->middleware('permission:ppic.formula-revision.create');
+            Route::post('/{revision}/process', [PpicFormulaRevisionController::class, 'process'])->name('process')->middleware('permission:ppic.formula-revision.process');
+            Route::post('/{revision}/complete', [PpicFormulaRevisionController::class, 'complete'])->name('complete')->middleware('permission:ppic.formula-revision.complete');
+            Route::post('/{revision}/reject', [PpicFormulaRevisionController::class, 'reject'])->name('reject')->middleware('permission:ppic.formula-revision.reject');
         });
     });
 });

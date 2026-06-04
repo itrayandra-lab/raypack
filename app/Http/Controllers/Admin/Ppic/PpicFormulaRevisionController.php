@@ -22,6 +22,7 @@ class PpicFormulaRevisionController extends Controller
      */
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.formula-revision.view'), 403);
         $query = PpicFormulaRevision::with([
             'check.purchaseOrder',
             'formula',
@@ -54,6 +55,7 @@ class PpicFormulaRevisionController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.formula-revision.create'), 403);
         $request->validate([
             'check_id'       => 'required|exists:t_ppic_material_check,id',
             'alasan'         => 'required|string|min:10',
@@ -133,6 +135,7 @@ class PpicFormulaRevisionController extends Controller
      */
     public function process(PpicFormulaRevision $revision)
     {
+        abort_unless(auth()->user()->can('ppic.formula-revision.process'), 403);
         $revision->update([
             'status'       => 'in_progress',
             'processed_by' => Auth::id(),
@@ -163,6 +166,7 @@ class PpicFormulaRevisionController extends Controller
      */
     public function complete(Request $request, PpicFormulaRevision $revision)
     {
+        abort_unless(auth()->user()->can('ppic.formula-revision.complete'), 403);
         $request->validate([
             'new_formula_id' => 'required|exists:t_formula,id',
             'rnd_note'       => 'nullable|string',
@@ -204,6 +208,7 @@ class PpicFormulaRevisionController extends Controller
      */
     public function reject(Request $request, PpicFormulaRevision $revision)
     {
+        abort_unless(auth()->user()->can('ppic.formula-revision.reject'), 403);
         $request->validate([
             'rnd_note' => 'required|string|min:5',
         ]);

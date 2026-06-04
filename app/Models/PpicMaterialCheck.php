@@ -66,6 +66,11 @@ class PpicMaterialCheck extends Model
         return $this->hasMany(Production::class, 'check_id');
     }
 
+    public function formulaRevisions()
+    {
+        return $this->hasMany(PpicFormulaRevision::class, 'check_id');
+    }
+
     // ─── Accessors ────────────────────────────────────────────────────────────
 
     /**

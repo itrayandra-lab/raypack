@@ -19,6 +19,7 @@ class ProduksiController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         if ($request->ajax()) {
             $query = ProductionItem::query()->setEagerLoads([])
                 ->select([
@@ -212,6 +213,7 @@ class ProduksiController extends Controller
 
     public function create()
     {
+        abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
         $machines = ResourceMachine::where('status', 'Active')
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
@@ -227,11 +229,13 @@ class ProduksiController extends Controller
 
     public function createWithCheck(PpicMaterialCheck $check)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
         return redirect()->route('ppic.produksi.create');
     }
 
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
         $validated = $request->validate([
             'check_id' => 'required|exists:t_ppic_material_check,id',
             'po_id' => 'required|exists:t_purchase_orders,id',
@@ -289,6 +293,7 @@ class ProduksiController extends Controller
 
     public function show(Production $production)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $production->load([
             'check.purchaseOrder.customer',
             'check.poItem.product.brand',
@@ -308,6 +313,7 @@ class ProduksiController extends Controller
 
     public function showItem(ProductionItem $item)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $item->load([
             'production.check.purchaseOrder.customer',
             'production.check.poItem.product.brand',
@@ -331,6 +337,7 @@ class ProduksiController extends Controller
 
     public function apiChecks(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $search = $request->input('search');
 
         $query = PpicMaterialCheck::with([
@@ -399,6 +406,7 @@ class ProduksiController extends Controller
 
     public function updateItem(Request $request, ProductionItem $item)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
         $request->validate([
             'qty' => 'nullable|numeric|min:0',
             'production_date' => 'nullable|date',
@@ -420,6 +428,7 @@ class ProduksiController extends Controller
 
     public function updateRencana(Request $request, $id)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
         $request->validate([
             'production_date' => 'nullable|date',
             'status' => 'nullable|in:pending,planned,in_progress,completed,rejected',
@@ -438,6 +447,7 @@ class ProduksiController extends Controller
 
     public function printRencana(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $query = $this->buildPrintQuery($request);
         $items = $query->get();
         $user = Auth::user();
@@ -619,6 +629,7 @@ class ProduksiController extends Controller
 
     public function printBatch(Request $request)
     {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $query = $this->buildPrintQuery($request);
         $items = $query->get();
         $user = Auth::user();

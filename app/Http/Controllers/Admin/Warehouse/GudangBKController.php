@@ -42,6 +42,7 @@ class GudangBKController extends Controller
      */
     public function showPembelian($id)
     {
+        abort_unless(auth()->user()->can('wh-bk.purchase.view'), 403);
         $po = ProcurementOrder::with([
             'supplier',
             'items.uom',
@@ -80,6 +81,7 @@ class GudangBKController extends Controller
      */
     public function showPembelianItem($itemId)
     {
+        abort_unless(auth()->user()->can('wh-bk.purchase.view'), 403);
         $item = \App\Models\ProcurementOrderItem::with([
             'procurementOrder.supplier',
             'uom',
@@ -114,6 +116,7 @@ class GudangBKController extends Controller
      */
     public function pembelian(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-bk.purchase.view'), 403);
         if ($request->ajax()) {
             // Jika view_mode = items, tampilkan per item
             if ($request->view_mode === 'items') {
@@ -194,14 +197,18 @@ class GudangBKController extends Controller
                         
                         $btn = '';
                         if ($sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return'])) {
-                            $label = '<i class="fa fa-inbox"></i> Terima';
-                            $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                            $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                            $btn .= $label . '</a> ';
+                            if (auth()->user()->can('wh-bk.purchase.receive')) {
+                                $label = '<i class="fa fa-inbox"></i> Terima';
+                                $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
+                                $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs ' . $btnClass . '">';
+                                $btn .= $label . '</a> ';
+                            }
                         }
                         
-                        $btn .= '<a href="' . route('warehouse.gudang-bk.show-pembelian', $item->id) . '" class="btn btn-xs btn-info" title="Lihat Detail Item">';
-                        $btn .= '<i class="fa fa-eye"></i></a>';
+                        if (auth()->user()->can('wh-bk.purchase.view')) {
+                            $btn .= '<a href="' . route('warehouse.gudang-bk.show-pembelian', $item->id) . '" class="btn btn-xs btn-info" title="Lihat Detail Item">';
+                            $btn .= '<i class="fa fa-eye"></i></a>';
+                        }
                         
                         return $btn;
                     })
@@ -234,6 +241,7 @@ class GudangBKController extends Controller
      */
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         if ($request->ajax()) {
             $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Pengemas')
@@ -338,22 +346,30 @@ class GudangBKController extends Controller
                     $hasReserved = $stock->qty_reserved > 0;
                     $hasAvail    = $stock->qty_available > 0;
 
-                    $btn = '<a href="' . route('warehouse.gudang-bk.show', $stock) . '" class="btn btn-xs btn-info">';
-                    $btn .= '<i class="fa fa-eye"></i></a> ';
+                    $btn = '';
+                    
+                    if (auth()->user()->can('wh-bk.stock.view')) {
+                        $btn .= '<a href="' . route('warehouse.gudang-bk.show', $stock) . '" class="btn btn-xs btn-info">';
+                        $btn .= '<i class="fa fa-eye"></i></a> ';
+                    }
 
-                    $btn .= '<a href="' . route('warehouse.gudang-bk.edit', $stock) . '" class="btn btn-xs btn-warning">';
-                    $btn .= '<i class="fa fa-pencil"></i></a> ';
+                    if (auth()->user()->can('wh-bk.stock.edit')) {
+                        $btn .= '<a href="' . route('warehouse.gudang-bk.edit', $stock) . '" class="btn btn-xs btn-warning">';
+                        $btn .= '<i class="fa fa-pencil"></i></a> ';
+                    }
 
-                    if ($stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
-                        $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
-                        $btn .= 'data-stock-id="' . $stock->id . '" ';
-                        $btn .= 'data-batch="' . $stock->batch_number . '" ';
-                        $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
-                        $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
-                        $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
-                        $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
-                        $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
-                        $btn .= '<i class="fa fa-sign-out"></i></button>';
+                    if (auth()->user()->can('wh-bk.stock.release')) {
+                        if ($stock->status_qc === 'Release' && !$isExpired && ($hasAvail || $hasReserved)) {
+                            $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
+                            $btn .= 'data-stock-id="' . $stock->id . '" ';
+                            $btn .= 'data-batch="' . $stock->batch_number . '" ';
+                            $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
+                            $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
+                            $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
+                            $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
+                            $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
+                            $btn .= '<i class="fa fa-sign-out"></i></button>';
+                        }
                     }
 
                     return $btn;
@@ -373,6 +389,7 @@ class GudangBKController extends Controller
      */
     public function create()
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
         $packagingTypes = PackagingType::orderBy('package_name')->get();
         $uoms = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
@@ -387,6 +404,7 @@ class GudangBKController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
         $request->validate([
             'item_id'        => 'required|exists:m_packaging_type,id',
             'supplier_id'    => 'required|exists:m_supplier,id',
@@ -454,6 +472,7 @@ class GudangBKController extends Controller
      */
     public function edit(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.edit'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
@@ -471,6 +490,7 @@ class GudangBKController extends Controller
      */
     public function update(Request $request, Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.edit'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
         $request->validate([
@@ -534,6 +554,7 @@ class GudangBKController extends Controller
      */
     public function destroy(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.delete'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
         $batchNumber = $stock->batch_number;
@@ -559,6 +580,7 @@ class GudangBKController extends Controller
      */
     public function show(Stock $stock)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
         $stock->load(['packagingType', 'supplier', 'uom', 'warehouse', 'coa', 'originalUom', 'convertedUom']);
@@ -583,6 +605,7 @@ class GudangBKController extends Controller
      */
     public function pengeluaran(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
         if ($request->ajax()) {
             $query = \App\Models\StockMovement::with(['stock.packagingType', 'stock.supplier', 'stock.uom', 'creator'])
                 ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Pengemas'))
@@ -678,6 +701,7 @@ class GudangBKController extends Controller
      */
     public function prosesKeluar(Request $request)
     {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
         $request->validate([
             'mode'         => 'required|in:reserve,direct',
             'reference_no' => 'nullable|string|max:255',

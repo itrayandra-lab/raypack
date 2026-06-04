@@ -65,11 +65,13 @@
             </div>
             <div class="panel-body">
 
+                @can('wh-bk.return.create')
                 <div style="margin-bottom: 15px;">
                     <a href="{{ route('warehouse.retur-barang-kemasan.create') }}" class="btn btn-warning">
                         <i class="fa fa-undo"></i> Buat Retur Barang Kemasan
                     </a>
                 </div>
+                @endcan
 
                 <table id="retur-table" class="table table-bordered table-hover" style="width:100%">
                     <thead>

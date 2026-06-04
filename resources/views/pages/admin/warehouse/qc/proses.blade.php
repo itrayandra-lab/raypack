@@ -151,7 +151,7 @@
                         <label>Qty Sampling</label>
                         <div class="input-group">
                             <input type="number" name="qty_sampling" id="qty-sampling" class="form-control"
-                                   step="0.001" min="0"
+                                   step="1" min="0" onwheel="this.blur()"
                                    placeholder="Kosongkan jika tidak ada sampling">
                             <span class="input-group-btn">
                                 <select name="uom_sampling" id="uom-sampling" class="form-control" style="height: 34px; width: 80px; border-left: 1px solid #ccc;">

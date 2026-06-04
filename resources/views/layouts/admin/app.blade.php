@@ -119,7 +119,11 @@
             });
         });
     </script>
-    
+
+    <script>
+    $(document).on('wheel', 'input[type=number]', function () { $(this).blur(); });
+    </script>
+
     @stack('scripts')
 
 </body>

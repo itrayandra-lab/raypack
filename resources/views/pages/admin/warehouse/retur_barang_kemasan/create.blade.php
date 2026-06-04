@@ -22,6 +22,12 @@
 .info-box-po .info-item span { font-size: 14px; font-weight: 600; color: #222; }
 .table > tbody > tr > td { vertical-align: middle; }
 .item-row-disabled { background: #f9f9f9; opacity: 0.6; }
+.batch-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 3px 0; border-bottom: 1px dashed #eee; }
+.batch-row:last-child { border-bottom: none; margin-bottom: 0; }
+.batch-label { white-space: nowrap; font-size: 11px; flex-shrink: 0; }
+.batch-input { max-width: 120px; flex-shrink: 0; }
+.batch-input .form-control { height: 26px; padding: 2px 4px; font-size: 11px; }
+.batch-input .input-group-addon { padding: 2px 6px; font-size: 11px; }
 </style>
 @endpush
 
@@ -158,8 +164,8 @@
                                         <th width="30%">Nama Item</th>
                                         <th width="12%" class="text-center">Qty Diterima</th>
                                         <th width="10%" class="text-center">Satuan</th>
-                                        <th width="15%" class="text-center">Qty Retur <span class="text-danger">*</span></th>
-                                        <th width="28%">Alasan Spesifik Item</th>
+                                        <th width="30%">Stok Batch & Qty Retur <span class="text-danger">*</span></th>
+                                        <th width="15%">Alasan Spesifik Item</th>
                                     </tr>
                                 </thead>
                                 <tbody id="items-body"></tbody>
@@ -221,10 +227,45 @@ $(document).ready(function () {
             const tbody = $('#items-body').empty();
 
             res.items.forEach(function (item, idx) {
-                // Hilangkan trailing zeros
                 const qtyReceived = parseFloat(item.qty_received);
                 const qtyDisplay = qtyReceived % 1 === 0 ? qtyReceived.toFixed(0) : qtyReceived.toString().replace(/\.?0+$/, '');
-                const qtyValue = qtyReceived % 1 === 0 ? qtyReceived.toFixed(0) : qtyReceived.toString().replace(/0+$/, '');
+
+                let batchHtml = '';
+                if (item.stocks && item.stocks.length > 0) {
+                    batchHtml = '';
+                    item.stocks.forEach(function (s, si) {
+                        const batchQty = parseFloat(s.qty_total);
+                        const batchDisplay = batchQty % 1 === 0 ? batchQty.toFixed(0) : batchQty.toString().replace(/\.?0+$/, '');
+                        batchHtml += `
+                            <div class="batch-row">
+                                <small class="batch-label"><strong>${s.batch_number}</strong> (${batchDisplay} ${s.uom_symbol})</small>
+                                <div class="input-group input-group-sm batch-input">
+                                    <input type="number" name="items[${idx}][stocks][${si}][qty_retur]"
+                                        class="form-control text-right batch-qty"
+                                        min="0" step="0.001"
+                                        max="${batchDisplay}"
+                                        value="${batchDisplay}">
+                                    <input type="hidden" name="items[${idx}][stocks][${si}][stock_id]" value="${s.id}">
+                                    <span class="input-group-addon">${s.uom_symbol}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    const qtyValue = qtyReceived % 1 === 0 ? qtyReceived.toFixed(0) : qtyReceived.toString().replace(/0+$/, '');
+                    batchHtml = `
+                        <small class="text-muted">Belum masuk stok</small>
+                        <div class="input-group input-group-sm" style="max-width:130px; margin:4px auto 0;">
+                            <input type="number" name="items[${idx}][stocks][0][qty_retur]"
+                                class="form-control text-right"
+                                min="0.001" step="0.001"
+                                max="${item.qty_received}"
+                                value="${qtyValue}">
+                            <input type="hidden" name="items[${idx}][stocks][0][stock_id]" value="">
+                            <span class="input-group-addon">${item.uom_symbol}</span>
+                        </div>
+                    `;
+                }
 
                 tbody.append(`
                     <tr id="row-${idx}">
@@ -239,16 +280,7 @@ $(document).ready(function () {
                             <strong class="text-success">${qtyDisplay}</strong>
                         </td>
                         <td class="text-center text-muted">${item.uom_symbol}</td>
-                        <td class="text-center">
-                            <div class="input-group input-group-sm" style="max-width:130px; margin:0 auto;">
-                                <input type="number" name="items[${idx}][qty_retur]"
-                                    class="form-control text-right"
-                                    min="0.001" step="0.001"
-                                    max="${item.qty_received}"
-                                    value="${qtyValue}">
-                                <span class="input-group-addon">${item.uom_symbol}</span>
-                            </div>
-                        </td>
+                        <td class="text-center">${batchHtml}</td>
                         <td>
                             <input type="text" name="items[${idx}][alasan_item]"
                                 class="form-control input-sm"
@@ -278,14 +310,14 @@ $(document).ready(function () {
 
         if (isChecked) {
             row.removeClass('item-row-disabled');
-            row.find('input[type=number], input[type=text]').each(function () {
+            row.find('input[type=number], input[type=text], input[type=hidden]').each(function () {
                 if ($(this).data('saved-name')) {
                     $(this).attr('name', $(this).data('saved-name'));
                 }
             });
         } else {
             row.addClass('item-row-disabled');
-            row.find('input[type=number], input[type=text]').each(function () {
+            row.find('input[type=number], input[type=text], input[type=hidden]').each(function () {
                 $(this).data('saved-name', $(this).attr('name'));
                 $(this).removeAttr('name');
             });

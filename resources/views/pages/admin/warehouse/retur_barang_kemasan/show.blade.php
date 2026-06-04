@@ -78,6 +78,7 @@
                                 <th>Item</th>
                                 <th>Qty Retur</th>
                                 <th>Satuan</th>
+                                <th>Stok Batch</th>
                                 <th>Alasan Item</th>
                             </tr>
                         </thead>
@@ -88,6 +89,7 @@
                                 <td>{{ $item->procurementOrderItem?->item_name ?? '-' }}</td>
                                 <td class="text-right">{{ rtrim(rtrim(number_format($item->qty_retur, 4, '.', ''), '0'), '.') }}</td>
                                 <td>{{ $item->procurementOrderItem?->uom?->symbol ?? '-' }}</td>
+                                <td>{{ $item->stock ? $item->stock->batch_number . ' (' . rtrim(rtrim(number_format($item->stock->qty_total, 4, '.', ''), '0'), '.') . ')' : '-' }}</td>
                                 <td>{{ $item->alasan_item ?? '-' }}</td>
                             </tr>
                             @endforeach
@@ -99,6 +101,7 @@
                     <a href="{{ route('warehouse.retur-barang-kemasan.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
+                    @can('wh-bk.return.delete')
                     @if($returBarang->procurementOrder?->status !== 'Received')
                     <form action="{{ route('warehouse.retur-barang-kemasan.destroy', $returBarang->id) }}" method="POST" style="display:inline" id="form-delete">
                         @csrf
@@ -108,6 +111,7 @@
                         </button>
                     </form>
                     @endif
+                    @endcan
                 </div>
 
             </div>
@@ -121,7 +125,7 @@
 function confirmDelete() {
     Swal.fire({
         title: 'Hapus Retur Ini?',
-        html: 'Data retur akan dihapus dan <strong>qty_received PO akan dikembalikan</strong> ke kondisi sebelum retur.',
+        html: 'Data retur akan dihapus. <strong>qty_received PO & stok akan dikembalikan</strong> ke kondisi sebelum retur.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
