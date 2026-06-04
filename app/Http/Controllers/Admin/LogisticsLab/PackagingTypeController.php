@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PackagingType;
 use App\Models\PackagingMaster;
 use App\Models\Material;
+use App\Models\Supplier;
 use App\Services\PackagingTypeImportService;
 use Illuminate\Http\Request;
 use App\Models\Uom;
@@ -30,6 +31,9 @@ class PackagingTypeController extends Controller
                 })
                 ->addColumn('product_name', function($row) {
                     return $row->product ? $row->product->name : '-';
+                })
+                ->addColumn('item', function($row) {
+                    return $row->item ?: '-';
                 })
                 ->addColumn('supplier_name', function($row) {
                     return $row->supplier ? $row->supplier->supplier_name : '-';
@@ -101,8 +105,10 @@ class PackagingTypeController extends Controller
         $page = 'Tambah Kemasan';
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
-        $products = \App\Models\Product::orderBy('name')->get();
-        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
+        $suppliers = Supplier::whereHas('type', function ($query) {
+            $query->where('name', 'Kemasan');
+        })->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -117,8 +123,10 @@ class PackagingTypeController extends Controller
         $page = 'Edit Kemasan';
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
-        $products = \App\Models\Product::orderBy('name')->get();
-        $suppliers = \App\Models\Supplier::orderBy('supplier_name')->get();
+        $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
+        $suppliers = Supplier::whereHas('type', function ($query) {
+            $query->where('name', 'Kemasan');
+        })->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -134,11 +142,25 @@ class PackagingTypeController extends Controller
             'package_name' => 'required|string|max:255',
             'material_id' => 'nullable|exists:m_material,id',
             'product_id' => 'nullable|exists:m_products,id',
+            'item' => 'nullable|string|max:1000',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
             'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
         ]);
+
+        if ($request->filled('supplier_id')) {
+            $isPackagingSupplier = Supplier::whereKey($request->supplier_id)
+                ->whereHas('type', function ($query) {
+                    $query->where('name', 'Kemasan');
+                })->exists();
+
+            if (!$isPackagingSupplier) {
+                return back()->withErrors([
+                    'supplier_id' => 'Supplier harus bertipe Kemasan.'
+                ])->withInput();
+            }
+        }
 
         $data = $request->all();
         
@@ -175,11 +197,25 @@ class PackagingTypeController extends Controller
             'package_name' => 'required|string|max:255',
             'material_id' => 'nullable|exists:m_material,id',
             'product_id' => 'nullable|exists:m_products,id',
+            'item' => 'nullable|string|max:1000',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
             'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
         ]);
+
+        if ($request->filled('supplier_id')) {
+            $isPackagingSupplier = Supplier::whereKey($request->supplier_id)
+                ->whereHas('type', function ($query) {
+                    $query->where('name', 'Kemasan');
+                })->exists();
+
+            if (!$isPackagingSupplier) {
+                return back()->withErrors([
+                    'supplier_id' => 'Supplier harus bertipe Kemasan.'
+                ])->withInput();
+            }
+        }
 
         $data = $request->all();
         
