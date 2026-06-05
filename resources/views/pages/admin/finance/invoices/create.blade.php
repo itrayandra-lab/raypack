@@ -203,16 +203,17 @@
                                     @foreach($po->items as $idx => $item)
                                         @php
                                             $brand = $item->product->brand->brand_name ?? '';
-                                            $prodName = $item->product->name ?? '';
-                                            $noBpom = $item->product->no_bpom ?? '';
-                                            $label = $item->product ? trim($brand . ' ' . $prodName) : ($item->description ?? '-');
+                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
+                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
+                                                : $item->product->name;
+                                            $label = $item->product ? trim(strtoupper($brand) . ' ' . $prodName) : ($item->description ?? '-');
                                         @endphp
                                         <tr>
                                             <td>
                                                 <input type="hidden" name="items[{{ $idx }}][description]" value="{{ $label }}">
                                                 <input type="hidden" name="items[{{ $idx }}][netto]" value="{{ $item->netto ?? 0 }}">
                                                 <strong>{{ $label }}</strong>
-                                                @if($noBpom)<br><small class="text-muted"><i class="fa fa-certificate"></i> {{ $noBpom }}</small>@endif
+                                                @if($item->formula)<br><small class="text-muted"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>@endif
                                             </td>
                                             <td class="text-center">{{ $item->netto ? number_format($item->netto,2,',','.') : '-' }} @if($item->netto && $item->uom)<small class="text-muted">{{ $item->uom->symbol }}</small>@endif</td>
                                             <td class="text-right">{{ number_format($item->qty,0,',','.') }}</td>
@@ -407,14 +408,24 @@ $(document).ready(function() {
             if (res.items && res.items.length) {
                 res.items.forEach(function(item) {
                     var brand = (item.product && item.product.brand) ? item.product.brand.brand_name : '';
-                    var prodName = item.product ? (item.product.name||'') : '';
-                    var label = item.product ? (brand+' '+prodName).trim() : (item.description||'-');
+                    var prodName = '';
+                    if (item.product) {
+                        if (item.product.status == 'Proses BPOM' || !item.product.name) {
+                            prodName = (item.product.formulation ? item.product.formulation.product_name : '') || item.product.name || '-';
+                        } else {
+                            prodName = item.product.name;
+                        }
+                    }
+                    var label = item.product ? (brand.toUpperCase()+' '+prodName).trim() : (item.description||'-');
+                    var formulaNo = (item.formula && item.formula.formula_no) ? item.formula.formula_no : '';
                     var netto = parseFloat(item.netto)||0;
                     var uomSym = item.uom ? (item.uom.symbol||'') : '';
                     var qty = parseFloat(item.qty)||0;
                     var price = parseFloat(item.price_per_qty)||0;
                     var nettoCell = netto > 0 ? fmtNum(netto)+' <small class="text-muted">'+uomSym+'</small>' : '-';
-                    $('#items-body').append('<tr><td><input type="hidden" name="items['+rowIdx+'][description]" value="'+escHtml(label)+'"><input type="hidden" name="items['+rowIdx+'][netto]" value="'+netto+'"><strong>'+escHtml(label)+'</strong></td><td class="text-center">'+nettoCell+'</td><td class="text-right">'+fmtNum(qty)+'</td><td><input type="number" name="items['+rowIdx+'][qty]" class="form-control input-sm item-qty" value="'+qty+'" step="any" min="0" required></td><td><input type="number" name="items['+rowIdx+'][price]" class="form-control input-sm item-price" value="'+price+'" step="any" required></td><td><input type="text" class="form-control input-sm item-subtotal" readonly></td><td><button type="button" class="btn btn-danger btn-xs btn-remove-row"><i class="fa fa-trash"></i></button></td></tr>');
+                    var descHtml = '<strong>'+escHtml(label)+'</strong>';
+                    if (formulaNo) { descHtml += '<br><small class="text-muted"><i class="fa fa-flask"></i> '+escHtml(formulaNo)+'</small>'; }
+                    $('#items-body').append('<tr><td><input type="hidden" name="items['+rowIdx+'][description]" value="'+escHtml(label)+'"><input type="hidden" name="items['+rowIdx+'][netto]" value="'+netto+'">'+descHtml+'</td><td class="text-center">'+nettoCell+'</td><td class="text-right">'+fmtNum(qty)+'</td><td><input type="number" name="items['+rowIdx+'][qty]" class="form-control input-sm item-qty" value="'+qty+'" step="any" min="0" required></td><td><input type="number" name="items['+rowIdx+'][price]" class="form-control input-sm item-price" value="'+price+'" step="any" required></td><td><input type="text" class="form-control input-sm item-subtotal" readonly></td><td><button type="button" class="btn btn-danger btn-xs btn-remove-row"><i class="fa fa-trash"></i></button></td></tr>');
                     rowIdx++;
                 });
             }
