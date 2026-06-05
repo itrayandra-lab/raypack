@@ -30,7 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
              'api.key' => ApiKeyMiddleware::class,
              'cache.api' => \App\Http\Middleware\CacheApiResponse::class,
         ]);
-       $middleware->trustProxies(at: '*');
+        $middleware->trustProxies(at: '*');
+        $middleware->validateCsrfTokens(except: ['info']);
        $middleware->web(append: [
             SetLocale::class,
             LogSecurityEvents::class,
