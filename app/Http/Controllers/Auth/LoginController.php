@@ -28,7 +28,9 @@ class LoginController extends Controller
 
     public function login(Request $request)
     {
-        $this->ensureIsNotRateLimited($request);
+        if ($response = $this->ensureIsNotRateLimited($request)) {
+            return $response;
+        }
 
         $credentials = $request->validate(
             [
@@ -50,6 +52,8 @@ class LoginController extends Controller
 
         if (!$user) {
             RateLimiter::hit($this->throttleKey($request));
+            
+            $this->timedAuthenticate(null, $password);
             
             Log::channel('security')->warning('Login gagal - User tidak ditemukan', [
                 'login_field' => $loginField,
@@ -178,6 +182,16 @@ class LoginController extends Controller
         return null;
     }
 
+    protected function timedAuthenticate(?User $user, string $password): bool
+    {
+        if (!$user) {
+            Hash::check($password, Hash::make('fake_hash_for_timing_protection'));
+            return false;
+        }
+
+        return Hash::check($password, $user->password);
+    }
+
     protected function ensureIsNotRateLimited(Request $request)
     {
         $maxAttempts = 5;
@@ -269,7 +283,7 @@ class LoginController extends Controller
                 'timestamp' => now()->toDateTimeString(),
             ]);
             
-            return redirect('/')->with('error', 'Gagal login dengan Google: ' . $e->getMessage());
+            return redirect('/')->with('error', 'Gagal login dengan Google. Silakan coba lagi atau hubungi admin.');
         }
     }
 

@@ -8,6 +8,7 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\LogSecurityEvents;
 use App\Http\Middleware\ApiKeyMiddleware;
+use App\Http\Middleware\SecurityHeaders;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
        $middleware->web(append: [
             SetLocale::class,
             LogSecurityEvents::class,
+            SecurityHeaders::class,
        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

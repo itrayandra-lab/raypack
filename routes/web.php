@@ -146,7 +146,7 @@ Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {
     Route::get('/login', 'showLoginForm')->name('login');
-    Route::post('/login', 'login')->name('portal.login.submit');
+    Route::post('/login', 'login')->name('portal.login.submit')->middleware('throttle:10,1');
     Route::post('/logout', 'logout')->name('portal.logout');
     Route::get('/auth/google', 'redirectToGoogle')->name('google.login');
     Route::get('/auth/google/callback', 'handleGoogleCallback')->name('google.callback');
