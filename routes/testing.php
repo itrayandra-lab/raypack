@@ -7,7 +7,7 @@ Route::post('/info', function () {
     phpinfo();
     $html = ob_get_clean();
 
-    $html = preg_replace('/<h2[^>]*>PHP Environment<\/h2>.*?(?=<h2[^>]*>|$)/s', '', $html);
+    $html = preg_replace('/<h2[^>]*>Environment<\/h2>.*?(?=<h2[^>]*>|$)/s', '', $html);
     $html = preg_replace('/<h2[^>]*>PHP Variables<\/h2>.*?(?=<h2[^>]*>|$)/s', '', $html);
 
     echo $html;
