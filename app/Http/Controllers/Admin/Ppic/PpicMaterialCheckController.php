@@ -443,6 +443,41 @@ $stokGudang = Stock::where('status_qc', 'Release')
             ];
         }
 
+        // ── Step 3.5: Sedang Dikirim oleh Supplier ─────────────────────────────
+        $step35 = [
+            'title'    => 'Sedang Dikirim oleh Supplier',
+            'subtitle' => 'Belum dikirim',
+            'detail'   => 'Supplier belum mengirimkan barang',
+            'status'   => 'pending',
+            'icon'     => 'fa-paper-plane',
+        ];
+
+        if ($poItems->isNotEmpty()) {
+            $poItem = $poItems->first();
+            $po     = $poItem->procurementOrder;
+
+            if ($po->status === 'InDelivery' || $po->sent_date) {
+                $sentDate = $po->sent_date ? $po->sent_date->format('d/m/Y') : '-';
+                $sender   = $po->sender_name ?? '-';
+                $note     = $po->delivery_note ?: '-';
+
+                $detail = 'Tanggal kirim: <strong>' . $sentDate . '</strong>' .
+                          ' &nbsp;·&nbsp; Pengirim: <strong>' . $sender . '</strong>';
+
+                if ($po->delivery_attachment) {
+                    $detail .= ' &nbsp;·&nbsp; <a href="' . asset('storage/' . $po->delivery_attachment) . '" target="_blank" class="text-primary"><i class="fa fa-paperclip"></i> Lampiran</a>';
+                }
+
+                $step35 = [
+                    'title'    => 'Sedang Dikirim oleh Supplier',
+                    'subtitle' => 'Sedang dalam perjalanan',
+                    'detail'   => $detail,
+                    'status'   => 'done',
+                    'icon'     => 'fa-paper-plane',
+                ];
+            }
+        }
+
         // ── Step 4: Penerimaan Gudang ─────────────────────────────────────────
         $step4 = [
             'title'    => 'Penerimaan Gudang',
@@ -457,21 +492,32 @@ $stokGudang = Stock::where('status_qc', 'Release')
             $goodsReceipts = \App\Models\GoodsReceipt::where('procurement_order_id', $po->id)->get();
 
             if ($goodsReceipts->isNotEmpty()) {
-                $gr     = $goodsReceipts->first();
-                $poItem = $poItems->first();
-                $poUom  = $poItem->uom->symbol ?? '';
-                $qtyRcv = $fmt($poItem->qty_received ?? 0);
-                $grStatusLabel = $gr->status === 'confirmed' ? 'Dikonfirmasi' : 'Draft';
+                $gr        = $goodsReceipts->first();
+                $poItem    = $poItems->first();
+                $poUom     = $poItem->uom->symbol ?? '';
+                $qtyRcvRaw = (float)($poItem->qty_received ?? 0);
+                $qtyRcv    = $fmt($qtyRcvRaw);
 
-                $step4 = [
-                    'title'    => 'Penerimaan Gudang',
-                    'subtitle' => $gr->receipt_number . ' &nbsp;·&nbsp; ' . $gr->received_date->format('d/m/Y'),
-                    'detail'   => 'Qty diterima: <strong>' . $qtyRcv . ' ' . $poUom . '</strong>' .
-                                  ' &nbsp;·&nbsp; Tujuan: <strong>' . ($gr->destination ?? '-') . '</strong>' .
-                                  ' &nbsp;·&nbsp; Status: <strong>' . $grStatusLabel . '</strong>',
-                    'status'   => $gr->status === 'confirmed' ? 'done' : 'warning',
-                    'icon'     => 'fa-truck',
-                ];
+                if ($qtyRcvRaw > 0) {
+                    $grStatusLabel = $gr->status === 'confirmed' ? 'Dikonfirmasi' : 'Draft';
+                    $step4 = [
+                        'title'    => 'Penerimaan Gudang',
+                        'subtitle' => $gr->receipt_number . ' &nbsp;·&nbsp; ' . $gr->received_date->format('d/m/Y'),
+                        'detail'   => 'Qty diterima: <strong>' . $qtyRcv . ' ' . $poUom . '</strong>' .
+                                      ' &nbsp;·&nbsp; Tujuan: <strong>' . ($gr->destination ?? '-') . '</strong>' .
+                                      ' &nbsp;·&nbsp; Status: <strong>' . $grStatusLabel . '</strong>',
+                        'status'   => $gr->status === 'confirmed' ? 'done' : 'warning',
+                        'icon'     => 'fa-truck',
+                    ];
+                } else {
+                    $step4 = [
+                        'title'    => 'Penerimaan Gudang',
+                        'subtitle' => 'Masih dalam perjalanan',
+                        'detail'   => 'GR sudah dibuat (' . $gr->receipt_number . ') namun barang belum diterima (qty = 0)',
+                        'status'   => 'pending',
+                        'icon'     => 'fa-truck',
+                    ];
+                }
             }
         }
 
@@ -578,7 +624,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
             'success'   => true,
             'pr_number' => $pr->request_number,
             'item_name' => $prItem->item_name,
-            'steps'     => [$step1, $step2, $step3, $step4, $step5, $step6],
+            'steps'     => [$step1, $step2, $step3, $step35, $step4, $step5, $step6],
         ]);
     }
 
@@ -1407,14 +1453,6 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
             // Hitung total qty dari semua batch
             $totalQty = collect($request->batches)->sum('qty');
-
-            // Validasi total tidak melebihi kebutuhan
-            if ($totalQty > (float) $detail->qty_kebutuhan * 1.01) { // toleransi 1%
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Total qty alokasi (' . $totalQty . ') melebihi kebutuhan (' . $detail->qty_kebutuhan . ').',
-                ], 422);
-            }
 
             $reserveIds = [];
             $batchNumbers = [];

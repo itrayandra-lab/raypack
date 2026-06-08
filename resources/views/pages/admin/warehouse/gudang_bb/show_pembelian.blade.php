@@ -37,6 +37,7 @@
                                         $statusMap = [
                                             'Draft' => ['label' => 'Draft', 'color' => 'default'],
                                             'Sent' => ['label' => 'Dalam Pengiriman', 'color' => 'info'],
+                                            'InDelivery' => ['label' => 'Sedang Dikirim', 'color' => 'warning'],
                                             'Partial' => ['label' => 'Diterima Sebagian', 'color' => 'primary'],
                                             'Received' => ['label' => 'Diterima', 'color' => 'success'],
                                             'Return' => ['label' => 'Retur', 'color' => 'warning'],
@@ -248,7 +249,7 @@
                         <i class="fa fa-file-pdf-o"></i> Print PDF
                     </a>
                     @can('wh-ing.purchase.receive')
-                    @if($hasIngredientPending && in_array($po->status, ['Sent', 'Partial', 'Return']))
+                    @if($hasIngredientPending && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']))
                     <a href="{{ route('warehouse.penerimaan-po.create', ['po_id' => $po->id]) }}" class="btn btn-primary">
                         <i class="fa fa-inbox"></i> Terima Barang
                     </a>

@@ -82,13 +82,14 @@
                     <ul class="status-nav">
                         @php
                             $navItems = [
-                                ['status' => 'all',      'label' => 'Semua',              'icon' => 'fa-list',         'bg' => 'bg-gray'],
-                                ['status' => 'Draft',    'label' => 'Draft',              'icon' => 'fa-file-o',       'bg' => 'bg-gray-dark'],
-                                ['status' => 'Sent',     'label' => 'Dikirim ke Supplier', 'icon' => 'fa-paper-plane',  'bg' => 'bg-info'],
-                                ['status' => 'Partial',  'label' => 'Diterima Sebagian',  'icon' => 'fa-hourglass-half', 'bg' => 'bg-primary'],
-                                ['status' => 'Received', 'label' => 'Diterima',           'icon' => 'fa-check-circle', 'bg' => 'bg-success'],
-                                ['status' => 'Return',   'label' => 'Retur',              'icon' => 'fa-undo',         'bg' => 'bg-warning'],
-                                ['status' => 'Cancelled','label' => 'Dibatalkan',         'icon' => 'fa-ban',          'bg' => 'bg-danger'],
+                                ['status' => 'all',       'label' => 'Semua',              'icon' => 'fa-list',         'bg' => 'bg-gray'],
+                                ['status' => 'Draft',     'label' => 'Draft',              'icon' => 'fa-file-o',       'bg' => 'bg-gray-dark'],
+                                ['status' => 'Sent',      'label' => 'Dikirim ke Supplier', 'icon' => 'fa-paper-plane',  'bg' => 'bg-info'],
+                                ['status' => 'InDelivery','label' => 'Sedang Dikirim',      'icon' => 'fa-truck',        'bg' => 'bg-warning'],
+                                ['status' => 'Partial',   'label' => 'Diterima Sebagian',  'icon' => 'fa-hourglass-half','bg' => 'bg-primary'],
+                                ['status' => 'Received',  'label' => 'Diterima',           'icon' => 'fa-check-circle', 'bg' => 'bg-success'],
+                                ['status' => 'Return',    'label' => 'Retur',              'icon' => 'fa-undo',         'bg' => 'bg-warning'],
+                                ['status' => 'Cancelled', 'label' => 'Dibatalkan',         'icon' => 'fa-ban',          'bg' => 'bg-danger'],
                             ];
                         @endphp
                         @foreach($navItems as $nav)

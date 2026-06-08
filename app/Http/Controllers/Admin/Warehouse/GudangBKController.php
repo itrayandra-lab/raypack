@@ -97,7 +97,7 @@ class GudangBKController extends Controller
 
         // Cek apakah item masih ada sisa yang belum diterima
         $sisa = max(0, $item->quantity - $item->qty_received);
-        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return']);
+        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']);
 
         // Load stok yang sudah masuk untuk item ini
         $stocks = Stock::where('po_reference', $po->po_number)
@@ -122,7 +122,7 @@ class GudangBKController extends Controller
             if ($request->view_mode === 'items') {
                 $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'packagingType'])
                     ->whereHas('procurementOrder', function($q) use ($request) {
-                        $q->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']);
+                        $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
                         
                         if ($request->filled('supplier_id')) {
                             $q->where('supplier_id', $request->supplier_id);
@@ -196,7 +196,7 @@ class GudangBKController extends Controller
                         $sisa = max(0, $item->quantity - $item->qty_received);
                         
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return'])) {
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return'])) {
                             if (auth()->user()->can('wh-bk.purchase.receive')) {
                                 $label = '<i class="fa fa-inbox"></i> Terima';
                                 $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
@@ -219,16 +219,16 @@ class GudangBKController extends Controller
 
         // Status counts - hitung per item PACKAGING
         $baseQuery = fn() => \App\Models\ProcurementOrderItem::whereHas('procurementOrder', fn($q) => 
-            $q->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']))
+            $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']))
             ->where('item_type', 'PACKAGING');
 
         $counts = [
-            'all'      => $baseQuery()->count(),
-            'Sent'     => $baseQuery()->where('qty_received', 0)->count(),
-            'Partial'  => $baseQuery()->whereColumn('qty_received', '<', 'quantity')
+            'all'       => $baseQuery()->count(),
+            'Sent'      => $baseQuery()->where('qty_received', 0)->count(),
+            'Partial'   => $baseQuery()->whereColumn('qty_received', '<', 'quantity')
                             ->where('qty_received', '>', 0)->count(),
-            'Received' => $baseQuery()->whereColumn('qty_received', '>=', 'quantity')->count(),
-            'Return'   => $baseQuery()->whereHas('procurementOrder', fn($q) => $q->where('status', 'Return'))->count(),
+            'Received'  => $baseQuery()->whereColumn('qty_received', '>=', 'quantity')->count(),
+            'Return'    => $baseQuery()->whereHas('procurementOrder', fn($q) => $q->where('status', 'Return'))->count(),
         ];
 
         $suppliers = Supplier::orderBy('supplier_name')->get();

@@ -621,7 +621,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::middleware('permission:update formulation verification')->group(function () {
         Route::post('formulation-verification/update-status',       [FormulationVerificationController::class , 'updateStatus'])->name('formulation-verification.update-status');
         Route::post('formulation-verification/{id}/update-detail',  [FormulationVerificationController::class , 'updateDetail'])->name('formulation-verification.update-detail');
+        Route::post('formulation-verification/{id}/rollback',       [FormulationVerificationController::class , 'rollbackFormula'])->name('formulation-verification.rollback');
     });
+
+    Route::get('formulation-verification-search-formulas',          [FormulationVerificationController::class , 'searchFormulas'])->name('formulation-verification.search-formulas');
 
     # Monitoring
     Route::middleware('permission:monitoring formulas')->group(function () {

@@ -87,7 +87,7 @@ class PenerimaanDariPoController extends Controller
      */
     public function create(Request $request)
     {
-        $po = ProcurementOrder::with(['supplier', 'items.uom'])->findOrFail($request->po_id);
+        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster'])->findOrFail($request->po_id);
 
         // Jika ada item_id, filter hanya item tersebut
         if ($request->filled('item_id')) {
@@ -147,7 +147,7 @@ class PenerimaanDariPoController extends Controller
         }
         
         // Kategori item dari controller
-        $ingredientCategories = \App\Http\Controllers\Admin\Warehouse\GudangBBController::ITEM_CATEGORIES;
+        $ingredientCategories = form_types();
         $packagingCategories = \App\Http\Controllers\Admin\Warehouse\GudangBKController::ITEM_CATEGORIES;
         
         $page = 'Terima Barang — ' . $po->po_number;

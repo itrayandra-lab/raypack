@@ -233,7 +233,7 @@
                                     </tr>
                                     <tr>
                                         <td>Netto Produk</td>
-                                        <td><span id="prev-netto">{{ $poItem->netto }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
+                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
                                     </tr>
                                     <tr>
                                         <td>Overhead</td>

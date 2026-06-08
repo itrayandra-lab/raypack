@@ -94,4 +94,12 @@ class PurchaseOrderItem extends Model
     {
         return $this->belongsTo(\App\Models\Company::class, 'manufacture_id');
     }
+
+    /**
+     * Relasi ke log perubahan formula saat verifikasi.
+     */
+    public function verificationLogs()
+    {
+        return $this->hasMany(FormulaVerificationLog::class, 'purchase_order_item_id')->orderByDesc('id');
+    }
 }

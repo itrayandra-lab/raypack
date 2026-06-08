@@ -237,13 +237,14 @@ class ProcurementOrderController extends Controller
         }
 
         $counts = [
-            'all'      => ProcurementOrder::count(),
-            'Draft'    => ProcurementOrder::where('status', 'Draft')->count(),
-            'Sent'     => ProcurementOrder::where('status', 'Sent')->count(),
-            'Partial'  => ProcurementOrder::where('status', 'Partial')->count(),
-            'Received' => ProcurementOrder::where('status', 'Received')->count(),
-            'Return'   => ProcurementOrder::where('status', 'Return')->count(),
-            'Cancelled'=> ProcurementOrder::where('status', 'Cancelled')->count(),
+            'all'       => ProcurementOrder::count(),
+            'Draft'     => ProcurementOrder::where('status', 'Draft')->count(),
+            'Sent'      => ProcurementOrder::where('status', 'Sent')->count(),
+            'InDelivery'=> ProcurementOrder::where('status', 'InDelivery')->count(),
+            'Partial'   => ProcurementOrder::where('status', 'Partial')->count(),
+            'Received'  => ProcurementOrder::where('status', 'Received')->count(),
+            'Return'    => ProcurementOrder::where('status', 'Return')->count(),
+            'Cancelled' => ProcurementOrder::where('status', 'Cancelled')->count(),
         ];
 
         $suppliers = Supplier::orderBy('supplier_name')->get();
@@ -537,18 +538,19 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
 
-        $request->validate(['status' => 'required|in:Draft,Sent,Partial,Received,Return,Cancelled']);
+        $request->validate(['status' => 'required|in:Draft,Sent,InDelivery,Partial,Received,Return,Cancelled']);
 
         $from = $procurementOrder->status;
         $to   = $request->status;
 
         $allowed = [
-            'Draft'    => ['Sent', 'Cancelled'],
-            'Sent'     => ['Partial', 'Received', 'Cancelled'],
-            'Partial'  => ['Received', 'Return', 'Cancelled'],
-            'Received' => ['Return'],
-            'Return'   => [],
-            'Cancelled'=> [],
+            'Draft'     => ['Sent', 'Cancelled'],
+            'Sent'      => ['InDelivery', 'Cancelled'],
+            'InDelivery'=> ['Partial', 'Received', 'Cancelled'],
+            'Partial'   => ['Received', 'Return', 'Cancelled'],
+            'Received'  => ['Return'],
+            'Return'    => [],
+            'Cancelled' => [],
         ];
 
         if (!in_array($to, $allowed[$from] ?? [])) {
@@ -565,7 +567,8 @@ class ProcurementOrderController extends Controller
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
 
         $request->validate([
-            'received_date'        => 'required|date',
+            'sent_date'            => 'nullable|date',
+            'received_date'        => 'nullable|date',
             'delivery_note'        => 'nullable|string|max:255',
             'sender_name'          => 'nullable|string|max:255',
             'delivery_attachment'  => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
@@ -573,15 +576,15 @@ class ProcurementOrderController extends Controller
         ]);
 
         $data = [
-            'received_date'   => $request->received_date,
-            'delivery_note'   => $request->delivery_note,
-            'sender_name'     => $request->sender_name,
-            'delivery_notes'  => $request->delivery_notes,
+            'sent_date'      => $request->sent_date,
+            'received_date'  => $request->received_date,
+            'delivery_note'  => $request->delivery_note,
+            'sender_name'    => $request->sender_name,
+            'delivery_notes' => $request->delivery_notes,
         ];
 
         // Handle file upload
         if ($request->hasFile('delivery_attachment')) {
-            // Delete old file if exists
             if ($procurementOrder->delivery_attachment && \Storage::disk('public')->exists($procurementOrder->delivery_attachment)) {
                 \Storage::disk('public')->delete($procurementOrder->delivery_attachment);
             }

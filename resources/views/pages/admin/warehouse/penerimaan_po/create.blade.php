@@ -24,13 +24,18 @@
                 @endif
 
                 {{-- Info PO --}}
-                <div class="alert alert-{{ $po->status === 'Return' ? 'warning' : 'info' }}" style="margin-bottom:16px">
-                    <strong>Pesanan Pembelian:</strong> {{ $po->po_number }} &nbsp;|&nbsp;
-                    <strong>Supplier:</strong> {{ $po->supplier?->full_name ?? '-' }} &nbsp;|&nbsp;
-                    <strong>Tanggal PO:</strong> {{ $po->po_date->format('d/m/Y') }}
-                    @if($po->status === 'Return')
-                    &nbsp;|&nbsp; <span class="label label-warning"><i class="fa fa-undo"></i> Penerimaan Barang Pengganti dari Retur</span>
-                    @endif
+                <div class="alert alert-{{ $po->status === 'Return' ? 'warning' : 'info' }}" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+                    <div>
+                        <strong>Pesanan Pembelian:</strong> {{ $po->po_number }} &nbsp;|&nbsp;
+                        <strong>Supplier:</strong> {{ $po->supplier?->full_name ?? '-' }} &nbsp;|&nbsp;
+                        <strong>Tanggal PO:</strong> {{ $po->po_date->format('d/m/Y') }}
+                        @if($po->status === 'Return')
+                        &nbsp;|&nbsp; <span class="label label-warning"><i class="fa fa-undo"></i> Penerimaan Barang Pengganti dari Retur</span>
+                        @endif
+                    </div>
+                    <button type="button" class="btn btn-sm btn-default" data-toggle="modal" data-target="#modalDetailPO">
+                        <i class="fa fa-info-circle"></i> Detail Pesanan
+                    </button>
                 </div>
 
                 <form action="{{ route('warehouse.penerimaan-po.store') }}" method="POST" enctype="multipart/form-data">
@@ -112,7 +117,8 @@
                                             <option value="">-- Pilih Kategori --</option>
                                             @if($isIngredient)
                                                 @foreach($ingredientCategories as $cat)
-                                                    <option value="{{ $cat }}" {{ old("items.{$idx}.item_category") == $cat ? 'selected' : '' }}>
+                                                    @php $selectedCategory = old("items.{$idx}.item_category") ?: ($item->ingredientTechnical?->ingredientMaster?->dosage_form ?? ''); @endphp
+                                                    <option value="{{ $cat }}" {{ $selectedCategory == $cat ? 'selected' : '' }}>
                                                         {{ $cat }}
                                                     </option>
                                                 @endforeach
@@ -129,17 +135,17 @@
                                     <div class="row">
                                         <div class="col-sm-6">
                                             <div class="form-group">
-                                                <label>Qty per Kemasan <span class="text-danger">*</span></label>
+                                                <label>Qty per Item <span class="text-danger">*</span></label>
                                                 <div class="input-group">
                                                     <input type="number" name="items[{{ $idx }}][qty_per_kemasan]"
                                                         class="form-control qty-per-kemasan"
                                                         data-idx="{{ $idx }}"
-                                                        value="{{ old("items.{$idx}.qty_per_kemasan") }}"
+                                                        value="{{ old("items.{$idx}.qty_per_kemasan", $item->qty_sisa) }}"
                                                         min="0.001" step="0.001" required
                                                         placeholder="25">
                                                     <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
                                                 </div>
-                                                <small class="text-muted">Isi berapa {{ $item->uom?->symbol }} per drum/karung</small>
+                                                <small class="text-muted">Sisa: <strong>{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong></small>
                                             </div>
                                         </div>
                                         <div class="col-sm-6">
@@ -226,6 +232,84 @@
     </div>
 </div>
 @endsection
+
+{{-- Modal Detail PO --}}
+<div class="modal fade" id="modalDetailPO" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-file-text-o"></i> Detail Pesanan {{ $po->po_number }}</h4>
+            </div>
+            <div class="modal-body">
+                <table class="table table-condensed table-bordered" style="margin:0">
+                    <tr>
+                        <th width="35%">No. PO</th>
+                        <td><strong class="text-primary">{{ $po->po_number }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th>Supplier</th>
+                        <td>{{ $po->supplier?->full_name ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Tanggal PO</th>
+                        <td>{{ $po->po_date->format('d F Y') }}</td>
+                    </tr>
+                    <tr>
+                        <th>Status</th>
+                        <td>
+                            @php $sm = \App\Models\ProcurementOrder::$statusMap[$po->status] ?? ['label' => $po->status, 'color' => 'default']; @endphp
+                            <span class="badge badge-{{ $sm['color'] }}">{{ $sm['label'] }}</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Tanggal Kirim</th>
+                        <td>{{ $po->sent_date ? \Carbon\Carbon::parse($po->sent_date)->format('d F Y') : '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Tanggal Terima</th>
+                        <td>{{ $po->received_date ? \Carbon\Carbon::parse($po->received_date)->format('d F Y') : '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>No. Surat Jalan</th>
+                        <td>{{ $po->delivery_note ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Nama Pengirim</th>
+                        <td>{{ $po->sender_name ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Lampiran Surat Jalan</th>
+                        <td>
+                            @if($po->delivery_attachment)
+                                <a href="{{ asset('storage/' . $po->delivery_attachment) }}" target="_blank" class="btn btn-xs btn-info">
+                                    <i class="fa fa-file"></i> Lihat File
+                                </a>
+                            @else
+                                <span class="text-muted">-</span>
+                            @endif
+                        </td>
+                    </tr>
+                    @if($po->delivery_notes)
+                    <tr>
+                        <th>Catatan Pengiriman</th>
+                        <td>{{ $po->delivery_notes }}</td>
+                    </tr>
+                    @endif
+                    @if($po->note)
+                    <tr>
+                        <th>Catatan PO</th>
+                        <td>{{ $po->note }}</td>
+                    </tr>
+                    @endif
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

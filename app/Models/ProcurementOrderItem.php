@@ -49,6 +49,14 @@ class ProcurementOrderItem extends Model
     }
 
     /**
+     * Relationship ke IngredientsTechnical (item_id = m_ingredients_technical.id)
+     */
+    public function ingredientTechnical()
+    {
+        return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    /**
      * Relationship untuk IngredientMaster (ketika item_type = INGREDIENT)
      */
     public function ingredientMaster()

@@ -4,11 +4,17 @@
 @push('styles')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
-#items-table td, #items-table th { vertical-align: middle !important; }
+#items-table td, #items-table th { vertical-align: middle !important; white-space: nowrap; }
 #items-table input, #items-table select { font-size: 13px; }
+#items-table input[type=number]::-webkit-inner-spin-button,
+#items-table input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#items-table input[type=number] { -moz-appearance: textfield; }
 .select2-container { width: 100% !important; }
+#items-body .select2-container { min-width: 180px; }
+#items-body td:nth-child(4) .select2-container { min-width: 0; }
 #items-table td.col-foreign { background: #fffde7; }
 #items-table td.col-idr    { background: #e8f5e9; }
+#table-wrap { overflow-x: auto; }
 </style>
 @endpush
 
@@ -79,20 +85,21 @@
                     {{-- Tabel Item --}}   
                     <h4>Item Pembelian</h4>
 
+                    <div id="table-wrap">
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="10%">Tipe</th>
-                                <th width="20%">Nama Barang</th>
-                                <th width="6%">Qty</th>
-                                <th width="7%">Satuan</th>
-                                <th width="12%">Mata Uang / Kurs</th>
-                                <th width="9%" style="background:#fffde7">Harga Asing</th>
-                                <th width="9%" style="background:#e8f5e9">Harga IDR</th>
-                                <th width="8%">IDR Result</th>
-                                <th width="5%">Disc %</th>
-                                <th width="9%">Total</th>
-                                <th width="5%">
+                                <th style="width:110px">Tipe</th>
+                                <th>Nama Barang</th>
+                                <th style="width:120px">Qty</th>
+                                <th style="width:60px">Satuan</th>
+                                <th style="width:130px">Mata Uang / Kurs</th>
+                                <th style="width:130px;background:#fffde7">Harga Asing</th>
+                                <th style="width:130px;background:#e8f5e9">Harga IDR</th>
+                                <th style="width:130px">IDR Result</th>
+                                <th style="width:70px">Disc %</th>
+                                <th style="width:130px">Total</th>
+                                <th>
                                     <button type="button" class="btn btn-success btn-sm" id="add-row">
                                         <i class="fa fa-plus"></i>
                                     </button>
@@ -103,6 +110,7 @@
                             {{-- rows via JS --}}
                         </tbody>
                     </table>
+                    </div>
 
                     {{-- Summary --}}
                     <div class="row">
@@ -477,6 +485,17 @@ $(document).ready(function () {
                             '<br><small style="color:inherit;opacity:.8"><i class="fa fa-database"></i> MDM' + supHtml + '</small>' +
                         '</div>'
                     );
+                },
+                templateSelection: item => {
+                    if (!item.id) return item.text;
+                    const d = item.data || {};
+                    const typeMap = {
+                        'INGREDIENT': { label: 'BB', color: '#1a73e8', bg: '#e8f0fe' },
+                        'PACKAGING':  { label: 'Kemasan', color: '#2e7d32', bg: '#e8f5e9' },
+                    };
+                    const t = typeMap[d.item_type] || { label: '', color: '#555', bg: '#f5f5f5' };
+                    const badge = '<span style="background:' + t.bg + ';color:' + t.color + ';border:1px solid ' + t.color + ';border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:5px">' + t.label + '</span>';
+                    return $('<span>' + badge + item.text + '</span>');
                 }
             }).on('select2:select', function (e) {
                 const d = e.params.data.data;

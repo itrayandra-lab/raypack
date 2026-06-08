@@ -74,9 +74,10 @@
                         <thead>
                             <tr>
                                 <th width="3%">No</th>
-                                <th width="40%">Formula & Produk</th>
+                                <th width="14%">No PO</th>
+                                <th width="28%">Formula & Produk</th>
                                 <th width="12%">Status</th>
-                                <th width="25%">Keterangan</th>
+                                <th width="23%">Keterangan</th>
                                 <th width="20%">Aksi</th>
                             </tr>
                         </thead>
@@ -214,13 +215,14 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'item_info',   name: 'purchaseOrder.po_number', searchable: true },
+            { data: 'po_number',   name: 'purchaseOrder.po_number', searchable: true },
+            { data: 'item_info',   name: 'item_info', searchable: true },
             { data: 'status_info', name: 'status_verif', searchable: false },
             { data: 'notes_info',  name: 'notes', searchable: true },
             { data: 'action',      name: 'action', orderable: false, searchable: false }
         ],
         columnDefs: [
-            { targets: [1, 3], className: 'text-wrap' }
+            { targets: [2, 4], className: 'text-wrap' }
         ],
         order: [[1, 'desc']],
         pageLength: 5,

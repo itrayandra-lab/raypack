@@ -37,10 +37,10 @@
                     </a>
                     <div style="display:flex;gap:5px;">
                         <form action="{{ route('ppic.material-check.refresh-stock', $check->id) }}" method="POST"
-                            style="display:inline;">
+                            style="display:inline;" id="form-refresh-stock">
                             @csrf
-                            <button type="submit" class="btn btn-warning btn-sm"
-                                onclick="return confirm('Refresh data stok terkini?')">
+                            <button type="button" class="btn btn-warning btn-sm"
+                                style="color:#000 !important;" id="btn-refresh-stock">
                                 <i class="fa fa-refresh"></i> Refresh Stok
                             </button>
                         </form>
@@ -840,5 +840,60 @@
     </div>
 
 @endsection
+
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    $('#btn-refresh-stock').on('click', function() {
+        Swal.fire({
+            title: 'Refresh Stok?',
+            text: 'Data stok terkini akan diperbarui.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya, Refresh!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Memperbarui...',
+                    text: 'Mohon tunggu',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                $.ajax({
+                    url: '{{ route("ppic.material-check.refresh-stock", $check->id) }}',
+                    method: 'POST',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function(response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: response.message || 'Stok berhasil diperbarui',
+                            timer: 1500,
+                            showConfirmButton: true
+                        }).then(() => { location.reload(); });
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+@endpush
 
 @include('pages.admin.ppic.material_check.partials._scripts')

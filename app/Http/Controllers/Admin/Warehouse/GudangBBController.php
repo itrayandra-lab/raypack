@@ -21,15 +21,6 @@ class GudangBBController extends Controller
     /**
      * Sub-kategori item untuk Gudang Bahan Baku.
      */
-    public const ITEM_CATEGORIES = [
-        'Cairan',
-        'Padat',
-        'Setengah Padat',
-        'Parfum',
-        'Butiran',
-        'Serbuk',
-    ];
-
     public function __construct(private StockService $stockService) {}
 
     /**
@@ -96,7 +87,7 @@ class GudangBBController extends Controller
 
         // Cek apakah item masih ada sisa yang belum diterima
         $sisa = max(0, $item->quantity - $item->qty_received);
-        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return']);
+        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']);
 
         // Load stok yang sudah masuk untuk item ini
         $stocks = Stock::where('po_reference', $po->po_number)
@@ -121,7 +112,7 @@ class GudangBBController extends Controller
             if ($request->view_mode === 'items') {
                 $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'ingredientMaster'])
                     ->whereHas('procurementOrder', function($q) use ($request) {
-                        $q->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']);
+                        $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
                         
                         if ($request->filled('supplier_id')) {
                             $q->where('supplier_id', $request->supplier_id);
@@ -199,7 +190,7 @@ class GudangBBController extends Controller
                         $user = auth()->user();
                         
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
                             $label = '<i class="fa fa-inbox"></i> Terima';
                             $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
                             // Pass po_id dan item_id untuk penerimaan per item
@@ -231,7 +222,7 @@ class GudangBBController extends Controller
                     // "Diterima" = semua item INGREDIENT sudah penuh
                     $query->whereDoesntHave('items', fn($q) => $q->where('item_type', 'INGREDIENT')
                         ->whereColumn('qty_received', '<', 'quantity'))
-                        ->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']);
+                        ->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
                 } elseif ($request->status_filter === 'Partial') {
                     // "Sebagian" = ada item INGREDIENT yang belum penuh, status Partial
                     $query->where('status', 'Partial')
@@ -242,7 +233,7 @@ class GudangBBController extends Controller
                 }
             } else {
                 // Default: hanya tampilkan yang relevan untuk gudang
-                $query->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']);
+                $query->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
             }
 
             if ($request->filled('supplier_id')) {
@@ -267,6 +258,7 @@ class GudangBBController extends Controller
                     $warehouseStatusMap = [
                         'Draft'     => ['label' => 'Draft',                    'color' => 'default'],
                         'Sent'      => ['label' => 'Dalam Pengiriman',         'color' => 'info'],
+                        'InDelivery'=> ['label' => 'Sedang Dikirim',           'color' => 'warning'],
                         'Partial'   => ['label' => 'Diterima Sebagian',        'color' => 'primary'],
                         'Received'  => ['label' => 'Diterima',                 'color' => 'success'],
                         'Return'    => ['label' => 'Retur',                    'color' => 'warning'],
@@ -311,7 +303,7 @@ class GudangBBController extends Controller
 
                     $btn = '';
                     // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas
-                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
+                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
                         $label = $r->status === 'Return' ? '<i class="fa fa-inbox"></i> Terima Pengganti' : '<i class="fa fa-inbox"></i> Terima';
                         $btnClass = $r->status === 'Return' ? 'btn-warning' : 'btn-primary';
                         $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs ' . $btnClass . '">';
@@ -335,16 +327,16 @@ class GudangBBController extends Controller
 
         // Status counts - hitung per item INGREDIENT
         $baseQuery = fn() => \App\Models\ProcurementOrderItem::whereHas('procurementOrder', fn($q) => 
-            $q->whereIn('status', ['Sent', 'Partial', 'Received', 'Return']))
+            $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']))
             ->where('item_type', 'INGREDIENT');
 
         $counts = [
-            'all'      => $baseQuery()->count(),
-            'Sent'     => $baseQuery()->where('qty_received', 0)->count(),
-            'Partial'  => $baseQuery()->whereColumn('qty_received', '<', 'quantity')
+            'all'       => $baseQuery()->count(),
+            'Sent'      => $baseQuery()->where('qty_received', 0)->count(),
+            'Partial'   => $baseQuery()->whereColumn('qty_received', '<', 'quantity')
                             ->where('qty_received', '>', 0)->count(),
-            'Received' => $baseQuery()->whereColumn('qty_received', '>=', 'quantity')->count(),
-            'Return'   => $baseQuery()->whereHas('procurementOrder', fn($q) => $q->where('status', 'Return'))->count(),
+            'Received'  => $baseQuery()->whereColumn('qty_received', '>=', 'quantity')->count(),
+            'Return'    => $baseQuery()->whereHas('procurementOrder', fn($q) => $q->where('status', 'Return'))->count(),
         ];
 
         $suppliers = Supplier::orderBy('supplier_name')->get();
@@ -555,7 +547,7 @@ class GudangBBController extends Controller
             ->get();
             
         $warehouses = Warehouse::orderBy('wh_name')->get();
-        $itemCategories = self::ITEM_CATEGORIES;
+        $itemCategories = form_types();
         $page = 'Gudang Bahan Baku - Penerimaan';
 
         return view('pages.admin.warehouse.gudang_bb.create', compact('ingredientMasters', 'uoms', 'warehouses', 'itemCategories', 'page'));
@@ -646,7 +638,7 @@ class GudangBBController extends Controller
             ->get();
             
         $warehouses = Warehouse::orderBy('wh_name')->get();
-        $itemCategories = self::ITEM_CATEGORIES;
+        $itemCategories = form_types();
         $page = 'Gudang Bahan Baku - Edit Stok';
         
         return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page'));

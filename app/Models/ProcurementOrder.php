@@ -18,10 +18,12 @@ class ProcurementOrder extends Model
         'is_ppn', 'tax_rate',
         'status', 'payment_terms', 'delivery_address', 'note', 'created_by',
         'received_date', 'delivery_note', 'sender_name', 'delivery_attachment', 'delivery_notes',
+        'sent_date',
     ];
 
     protected $casts = [
         'po_date'              => 'date',
+        'sent_date'            => 'date',
         'is_ppn'               => 'boolean',
         'tax_rate'             => 'decimal:2',
         'subtotal'             => 'decimal:2',
@@ -32,12 +34,13 @@ class ProcurementOrder extends Model
     ];
 
     public static $statusMap = [
-        'Draft'     => ['label' => 'Draft',              'color' => 'default'],
-        'Sent'      => ['label' => 'Dikirim ke Supplier', 'color' => 'info'],
-        'Partial'   => ['label' => 'Diterima Sebagian',  'color' => 'primary'],
-        'Received'  => ['label' => 'Diterima',           'color' => 'success'],
-        'Return'    => ['label' => 'Retur',              'color' => 'warning'],
-        'Cancelled' => ['label' => 'Dibatalkan',         'color' => 'danger'],
+        'Draft'     => ['label' => 'Draft',                 'color' => 'default'],
+        'Sent'      => ['label' => 'Dikirim ke Supplier',   'color' => 'info'],
+        'InDelivery'=> ['label' => 'Sedang Dikirim',        'color' => 'warning'],
+        'Partial'   => ['label' => 'Diterima Sebagian',     'color' => 'primary'],
+        'Received'  => ['label' => 'Diterima',              'color' => 'success'],
+        'Return'    => ['label' => 'Retur',                 'color' => 'warning'],
+        'Cancelled' => ['label' => 'Dibatalkan',            'color' => 'danger'],
     ];
 
     public function supplier()

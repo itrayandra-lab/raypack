@@ -63,6 +63,10 @@
                             <div class="panel-body" style="padding:10px">
                                 <table class="table table-condensed" style="margin:0">
                                     <tr>
+                                        <th width="40%" class="text-muted">Tanggal Kirim</th>
+                                        <td>{{ $po->sent_date ? \Carbon\Carbon::parse($po->sent_date)->format('d F Y') : '-' }}</td>
+                                    </tr>
+                                    <tr>
                                         <th width="40%" class="text-muted">Tanggal Terima</th>
                                         <td>{{ $po->received_date ? \Carbon\Carbon::parse($po->received_date)->format('d F Y') : '-' }}</td>
                                     </tr>
@@ -260,12 +264,13 @@
                 @can('edit procurement orders')
                 @php
                     $nextStatuses = [
-                        'Draft'  => [['status' => 'Sent',      'label' => 'Kirim ke Supplier',   'color' => 'info'],
-                                     ['status' => 'Cancelled', 'label' => 'Batalkan PO',          'color' => 'danger']],
-                        'Sent'   => [['status' => 'Open',      'label' => 'Tandai Mulai Diterima','color' => 'primary'],
-                                     ['status' => 'Cancelled', 'label' => 'Batalkan PO',          'color' => 'danger']],
-                        'Open'   => [['status' => 'Closed',    'label' => 'Tandai Semua Diterima','color' => 'success'],
-                                     ['status' => 'Cancelled', 'label' => 'Batalkan PO',          'color' => 'danger']],
+                        'Draft'     => [['status' => 'Sent',      'label' => 'Kirim ke Supplier',    'color' => 'info'],
+                                        ['status' => 'Cancelled', 'label' => 'Batalkan PO',          'color' => 'danger']],
+                        'Sent'      => [],
+                        'InDelivery'=> [],
+                        'Partial'   => [['status' => 'Received',  'label' => 'Tandai Semua Diterima','color' => 'success'],
+                                        ['status' => 'Return',    'label' => 'Retur',                'color' => 'warning'],
+                                        ['status' => 'Cancelled', 'label' => 'Batalkan PO',          'color' => 'danger']],
                     ];
                     $actions = $nextStatuses[$po->status] ?? [];
                 @endphp
@@ -293,8 +298,12 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
-                        <label>Tanggal Terima <span class="text-danger">*</span></label>
-                        <input type="date" name="received_date" class="form-control" value="{{ $po->received_date }}" required>
+                        <label>Tanggal Kirim</label>
+                        <input type="date" name="sent_date" class="form-control" value="{{ $po->sent_date }}">
+                    </div>
+                    <div class="form-group">
+                        <label>Tanggal Terima</label>
+                        <input type="date" name="received_date" class="form-control" value="{{ $po->received_date }}">
                     </div>
                     <div class="form-group">
                         <label>No. Surat Jalan</label>

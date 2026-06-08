@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
+use App\Models\Formula;
+use App\Models\FormulaVerificationLog;
+use App\Models\Product;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -95,10 +98,23 @@ class FormulationVerificationController extends Controller
                     $productName = '-';
                     $brandName   = '';
                     $customerName = '';
+                    $fromRnd     = false;
+
+                    // Priority 1: product_id → product->name
+                    if ($row->product_id && $row->product) {
+                        $productName = $row->product->name ?? '-';
+                    }
 
                     if ($row->formula_id && $row->formula) {
                         $formulaNo   = $row->formula->formula_no;
-                        $productName = $row->formula->product_name ?? '-';
+
+                        // Priority 2: formula->product_name (tandai RND)
+                        if ($productName === '-') {
+                            $productName = $row->formula->product_name ?? '-';
+                            if ($row->formula->product_name) {
+                                $fromRnd = true;
+                            }
+                        }
 
                         $bpomProduct = DB::table('t_bpom_product')
                             ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
@@ -112,16 +128,14 @@ class FormulationVerificationController extends Controller
                         }
                     }
 
+                    // Priority 3: description
+                    if ($row->description && $productName === '-') {
+                        $productName = $row->description;
+                    }
+
                     // PO brand — berlaku untuk semua item (dengan atau tanpa formula)
                     if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
                         $brandName = $row->purchaseOrder->brand->brand_name;
-                    }
-
-                    if ($row->product_id && $row->product && $productName === '-') {
-                        $productName = $row->product->name ?? '-';
-                    }
-                    if ($row->description && $productName === '-') {
-                        $productName = $row->description;
                     }
 
                     if ($row->purchaseOrder && $row->purchaseOrder->customer) {
@@ -130,7 +144,11 @@ class FormulationVerificationController extends Controller
 
                     $html = '<div style="line-height:1.8;">';
                     $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
-                    $html .= '<small>' . $productName . '</small>';
+                    $html .= '<small>' . e($productName);
+                    if ($fromRnd) {
+                        $html .= ' <em><small class="text-muted">RND</small></em>';
+                    }
+                    $html .= '</small>';
                     if ($customerName) {
                         $html .= '<br><small class="text-muted"><i class="fa fa-building"></i> Customer: ' . $customerName . '</small>';
                     }
@@ -142,6 +160,9 @@ class FormulationVerificationController extends Controller
                     $html .= '</div>';
 
                     return $html;
+                })
+                ->addColumn('po_number', function($row) {
+                    return $row->purchaseOrder ? e($row->purchaseOrder->po_number) : '-';
                 })
                 ->addColumn('status_info', function($row) {
                     $html = '';
@@ -267,7 +288,10 @@ class FormulationVerificationController extends Controller
             'formula',
             'product',
             'uom',
-            'statusVerifAttribute'
+            'statusVerifAttribute',
+            'verificationLogs.oldFormula',
+            'verificationLogs.newFormula',
+            'verificationLogs.changedBy',
         ])->findOrFail($id);
 
         if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'FG') {
@@ -278,9 +302,74 @@ class FormulationVerificationController extends Controller
         return view('pages.admin.rnd.formulation_verification.show', compact('page', 'item'));
     }
 
+    public function searchFormulas(Request $request)
+    {
+        $search = $request->get('q', '');
+        $page = $request->get('page', 1);
+        $perPage = 10;
+
+        $query = Formula::where(function($q) use ($search) {
+                $q->where('formula_no', 'like', "%{$search}%")
+                  ->orWhere('product_name', 'like', "%{$search}%");
+            })
+            ->orderBy('created_at', 'desc');
+
+        $total = $query->count();
+        $formulas = $query->skip(($page - 1) * $perPage)->take($perPage)->get();
+
+        return response()->json([
+            'results' => $formulas->map(fn($f) => [
+                'id' => $f->id,
+                'text' => $f->formula_no . ' — ' . ($f->product_name ?: '-'),
+            ]),
+            'pagination' => ['more' => ($page * $perPage) < $total],
+        ]);
+    }
+
+    public function rollbackFormula(Request $request, $id)
+    {
+        if (!Auth::user()->can('update formulation verification')) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $request->validate(['log_id' => 'required|exists:t_formula_verification_log,id']);
+
+        $log = FormulaVerificationLog::findOrFail($request->log_id);
+        $item = PurchaseOrderItem::findOrFail($id);
+
+        DB::transaction(function () use ($log, $item) {
+            $oldFormulaId = $item->formula_id;
+
+            // Kembalikan PO item ke formula lama
+            $item->formula_id = $log->old_formula_id;
+            $item->save();
+
+            // Kembalikan product formulation_id
+            if ($log->product_id) {
+                Product::where('id', $log->product_id)
+                    ->update(['formulation_id' => $log->old_product_formulation_id]);
+            }
+
+            // Catat log rollback
+            FormulaVerificationLog::create([
+                'purchase_order_item_id'      => $item->id,
+                'old_formula_id'              => $oldFormulaId,
+                'new_formula_id'              => $log->old_formula_id,
+                'product_id'                  => $log->product_id,
+                'old_product_formulation_id'  => $log->new_product_formulation_id,
+                'new_product_formulation_id'  => $log->old_product_formulation_id,
+                'action'                      => 'rollback',
+                'status_verif'                => $item->status_verif,
+                'notes'                       => 'Rollback ke formula dari log #' . $log->id,
+                'changed_by'                  => Auth::id(),
+            ]);
+        });
+
+        return response()->json(['success' => true, 'message' => '✅ Formula berhasil di-rollback.']);
+    }
+
     public function updateDetail(Request $request, $id)
     {
-        // Check update permission
         if (!Auth::user()->can('update formulation verification')) {
             return response()->json([
                 'success' => false,
@@ -290,19 +379,63 @@ class FormulationVerificationController extends Controller
 
         $request->validate([
             'status_verif' => 'required|string',
-            'notes' => 'nullable|string'
+            'notes'        => 'nullable|string',
+            'formula_id'   => 'nullable|exists:t_formula,id',
         ]);
 
-        $item = PurchaseOrderItem::findOrFail($id);
-        
-        $item->update([
-            'status_verif' => $request->status_verif,
-            'notes' => $request->notes
-        ]);
+        $item = PurchaseOrderItem::with('product')->findOrFail($id);
+        $oldFormulaId = $item->formula_id;
+        $newFormulaId = $request->formula_id;
+
+        DB::transaction(function () use ($request, $item, $oldFormulaId, $newFormulaId) {
+            $item->update([
+                'status_verif' => $request->status_verif,
+                'notes'        => $request->notes,
+                'formula_id'   => $newFormulaId,
+            ]);
+
+            $productId = $item->product_id;
+            $oldProductFormulationId = null;
+            $newProductFormulationId = null;
+
+            // Update product formulation_id jika produk ditemukan
+            if ($productId && $item->product) {
+                $oldProductFormulationId = $item->product->formulation_id;
+                $newProductFormulationId = $newFormulaId;
+
+                if ($oldProductFormulationId != $newFormulaId) {
+                    Product::where('id', $productId)->update(['formulation_id' => $newFormulaId]);
+                }
+            }
+
+            // Tentukan action
+            $action = 'change';
+            if (is_null($oldFormulaId) && !is_null($newFormulaId)) {
+                $action = 'attach';
+            } elseif (!is_null($oldFormulaId) && is_null($newFormulaId)) {
+                $action = 'remove';
+            }
+
+            // Catat log jika formula berubah
+            if ($oldFormulaId != $newFormulaId) {
+                FormulaVerificationLog::create([
+                    'purchase_order_item_id'      => $item->id,
+                    'old_formula_id'              => $oldFormulaId,
+                    'new_formula_id'              => $newFormulaId,
+                    'product_id'                  => $productId,
+                    'old_product_formulation_id'  => $oldProductFormulationId,
+                    'new_product_formulation_id'  => $newProductFormulationId,
+                    'action'                      => $action,
+                    'status_verif'                => $request->status_verif,
+                    'notes'                       => $request->notes,
+                    'changed_by'                  => Auth::id(),
+                ]);
+            }
+        });
 
         return response()->json([
             'success' => true,
-            'message' => '✅ Status verifikasi berhasil diupdate'
+            'message' => '✅ Status verifikasi berhasil diupdate',
         ]);
     }
 

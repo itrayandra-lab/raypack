@@ -59,6 +59,14 @@
             </div>
         </div>
 
+        @if(($counts['InDelivery'] ?? 0) > 0)
+        <div class="alert alert-info" style="margin-bottom:16px">
+            <i class="fa fa-truck"></i>
+            <strong>Informasi:</strong>
+            Terdapat <strong>{{ $counts['InDelivery'] }}</strong> item barang yang sedang dikirim oleh supplier dan belum diterima.
+        </div>
+        @endif
+
         {{-- Card Daftar Pesanan Pembelian --}}
         <div class="panel panel-primary">
             <div class="panel-heading">
