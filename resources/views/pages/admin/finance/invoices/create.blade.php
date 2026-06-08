@@ -202,11 +202,14 @@
                                 @if($po)
                                     @foreach($po->items as $idx => $item)
                                         @php
-                                            $brand = $item->product->brand->brand_name ?? '';
-                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
-                                                : $item->product->name;
-                                            $label = $item->product ? trim(strtoupper($brand) . ' ' . $prodName) : ($item->description ?? '-');
+                                            $product = $item->product;
+                                            $brand = $product?->brand?->brand_name ?? '';
+                                            $prodName = $product
+                                                ? (($product->status == 'Proses BPOM' || empty($product->name))
+                                                    ? ($product->formulation->product_name ?? $product->name ?? '-')
+                                                    : $product->name)
+                                                : ($item->description ?? '-');
+                                            $label = $product ? trim(strtoupper($brand) . ' ' . $prodName) : ($item->description ?? '-');
                                         @endphp
                                         <tr>
                                             <td>

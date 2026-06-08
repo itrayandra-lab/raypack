@@ -27,6 +27,12 @@ class ProductController extends Controller
             $products = Product::with(['brand.customer', 'category', 'formulation.sampleRequest', 'formulation.bpomProducts', 'variants.uom'])
                 ->select('m_products.*')
                 ->orderBy('created_at', 'desc');
+
+            if ($request->filter === 'trashed') {
+                $products->onlyTrashed();
+            } elseif ($request->filter !== 'all') {
+                // default: only active (non-deleted)
+            }
             
             $this->applyCompanyFilter($products, $user);
 
@@ -106,25 +112,33 @@ class ProductController extends Controller
                 ->addColumn('action', function ($row) {
                 $actions = '<div style="display:inline-flex;gap:3px;">';
 
-                $actions .= '
-                        <a href="' . route('products.monitoring', $row->id) . '" class="btn btn-info btn-xs" title="Monitoring">
-                            <i class="fa fa-line-chart"></i>
-                        </a>';
+                if ($row->trashed()) {
+                    $actions .= '
+                            <button class="btn btn-success btn-xs restore-product" 
+                                data-id="' . $row->id . '" title="Restore">
+                                <i class="fa fa-undo"></i> Restore
+                            </button>';
+                } else {
+                    $actions .= '
+                            <a href="' . route('products.monitoring', $row->id) . '" class="btn btn-info btn-xs" title="Monitoring">
+                                <i class="fa fa-line-chart"></i>
+                            </a>';
 
-                $actions .= '
-                        <button class="btn btn-warning btn-xs edit-product" 
-                            data-id="' . $row->id . '" title="Edit">
-                            <i class="fa fa-edit"></i>
-                        </button>';
+                    $actions .= '
+                            <button class="btn btn-warning btn-xs edit-product" 
+                                data-id="' . $row->id . '" title="Edit">
+                                <i class="fa fa-edit"></i>
+                            </button>';
 
-                $actions .= '
-                        <form action="' . route('products.destroy', $row->id) . '" method="POST" style="display: inline;">
-                            ' . csrf_field() . '
-                            ' . method_field('DELETE') . '
-                            <button type="submit" class="btn btn-danger btn-xs delete-product" title="Hapus">
-                                <i class="fa fa-trash"></i>
-                            </button>
-                        </form>';
+                    $actions .= '
+                            <form action="' . route('products.destroy', $row->id) . '" method="POST" style="display: inline;">
+                                ' . csrf_field() . '
+                                ' . method_field('DELETE') . '
+                                <button type="submit" class="btn btn-danger btn-xs delete-product" title="Hapus">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </form>';
+                }
 
                 $actions .= '</div>';
 
@@ -447,6 +461,16 @@ class ProductController extends Controller
         $product->delete();
 
         return response()->json(['message' => 'Produk berhasil dihapus']);
+    }
+
+    public function restore($id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $product->restore();
+
+        $product->variants()->onlyTrashed()->restore();
+
+        return response()->json(['message' => 'Produk berhasil dipulihkan']);
     }
 
     public function searchFormulations(Request $request)
