@@ -266,9 +266,10 @@ $(document).ready(function() {
             let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
             productOptions += `<option value="${prod.id}" 
                 data-brand-id="${prod.brand_id}"
-                data-variants='${variantsJson}'
-                data-formula-id="${prod.formula_id || ''}"
-            >${prod.text}</option>`;
+                    data-variants='${variantsJson}'
+                    data-formula-id="${prod.formula_id || ''}"
+                    data-formula-text="${escHtml(prod.formula_text || '')}"
+                >${prod.text}</option>`;
         });
 
         let tr = `
@@ -475,7 +476,11 @@ $(document).ready(function() {
         
         nettoSelect.empty().append('<option value="">-</option>');
         row.find('.satuan-select').val('').trigger('change');
-        row.find('.formulasi-select').val('').trigger('change');
+        let formulaSelect = row.find('.formulasi-select');
+        if (formulaSelect.hasClass('select2-hidden-accessible')) {
+            formulaSelect.select2('destroy');
+        }
+        formulaSelect.empty().append('<option value="">Pilih Formulasi</option>');
 
         if (option.val() && !option.data('newTag')) {
             let variants = option.data('variants');
@@ -489,8 +494,14 @@ $(document).ready(function() {
                     nettoSelect.val(variants[0].netto).trigger('change');
                 }
             }
-            row.find('.formulasi-select').val(formulaId).trigger('change');
+            if (formulaId) {
+                let formulaText = option.data('formula-text');
+                if (formulaText) {
+                    formulaSelect.append(`<option value="${formulaId}" selected>${formulaText}</option>`);
+                }
+            }
         }
+        initFormulaSelect(formulaSelect);
     });
 
     $(document).on('change', '.netto-select', function() {
@@ -651,6 +662,7 @@ $(document).ready(function() {
                         data-brand-id="${prod.brand_id}"
                         data-variants='${variantsJson}'
                         data-formula-id="${prod.formula_id || ''}"
+                        data-formula-text="${escHtml(prod.formula_text || '')}"
                     >${prod.text}</option>`;
                 });
 

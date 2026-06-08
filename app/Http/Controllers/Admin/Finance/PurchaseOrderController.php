@@ -907,7 +907,8 @@ class PurchaseOrderController extends Controller
                         'uom_symbol' => $v->uom->symbol ?? ''
                     ];
                 }),
-                'formula_id' => $prod->formulation->id ?? null
+                'formula_id' => $prod->formulation->id ?? null,
+                'formula_text' => $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : ''
             ];
         });
 
@@ -955,7 +956,8 @@ class PurchaseOrderController extends Controller
                             'uom_symbol' => $v->uom->symbol ?? ''
                         ];
                     }),
-                    'formula_id' => $prod->formulation->id ?? null
+                    'formula_id' => $prod->formulation->id ?? null,
+                    'formula_text' => $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : ''
                 ];
             });
 
