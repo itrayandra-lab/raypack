@@ -375,7 +375,7 @@ class PurchaseOrderController extends Controller
         $routePrefix = $this->routePrefix;
 
         return view($this->viewPath . '.create', compact(
-            'customers', 'products', 'categories', 'page', 'brands', 'suppliers',
+            'customers', 'categories', 'page', 'brands', 'suppliers',
             'companyCode', 'nextSequence', 'generatedNumber', 'uoms', 'formulas', 
             'currencies', 'defaultCurrency', 'type', 'routePrefix'
         ));
@@ -871,21 +871,33 @@ class PurchaseOrderController extends Controller
     {
         $brandId = $request->get('brand_id');
         
-        $products = Product::with(['brand', 'variants.uom', 'formulation'])
+        $products = Product::with(['brand', 'variants.uom', 'formulation.bpomProducts'])
             ->when($brandId, function($q) use ($brandId) {
                 return $q->where('brand_id', $brandId);
             })
             ->get();
 
         $productsData = $products->map(function($prod) {
-            $productName = $prod->name;
-            if (($prod->status == 'Proses BPOM' || empty($productName)) && $prod->formulation) {
-                $productName = $prod->formulation->product_name ?? $productName;
+            $displayName = '-';
+
+            if ($prod->name) {
+                $displayName = $prod->name;
             }
-            
+
+            if ($displayName === '-' && $prod->formulation) {
+                $bpomProduct = $prod->formulation->bpomProducts->first();
+                if ($bpomProduct && $bpomProduct->product_name) {
+                    $displayName = $bpomProduct->product_name;
+                } elseif ($prod->formulation->product_name) {
+                    $displayName = $prod->formulation->product_name;
+                }
+            }
+
+            $bpomInfo = $prod->no_bpom ? ' (' . $prod->no_bpom . ')' : '';
+
             return [
                 'id' => $prod->id,
-                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $productName . ' ' . ($prod->no_bpom ?? '-'),
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $displayName . $bpomInfo,
                 'brand_id' => $prod->brand_id,
                 'variants' => $prod->variants->map(function($v) {
                     return [
@@ -900,6 +912,54 @@ class PurchaseOrderController extends Controller
         });
 
         return response()->json($productsData);
+    }
+
+    public function getProductsByCustomer(Request $request)
+    {
+        $customerId = $request->get('customer_id');
+
+        $brandIds = Brand::where('customer_id', $customerId)
+            ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
+            ->pluck('id');
+
+        $products = Product::with(['brand', 'variants.uom', 'formulation.bpomProducts'])
+            ->whereIn('brand_id', $brandIds)
+            ->get()
+            ->map(function($prod) {
+                $displayName = '-';
+
+                if ($prod->name) {
+                    $displayName = $prod->name;
+                }
+
+                if ($displayName === '-' && $prod->formulation) {
+                    $bpomProduct = $prod->formulation->bpomProducts->first();
+                    if ($bpomProduct && $bpomProduct->product_name) {
+                        $displayName = $bpomProduct->product_name;
+                    } elseif ($prod->formulation->product_name) {
+                        $displayName = $prod->formulation->product_name;
+                    }
+                }
+
+                $bpomInfo = $prod->no_bpom ? ' (' . $prod->no_bpom . ')' : '';
+
+                return [
+                    'id' => $prod->id,
+                    'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $displayName . $bpomInfo,
+                    'brand_id' => $prod->brand_id,
+                    'variants' => $prod->variants->map(function($v) {
+                        return [
+                            'id' => $v->id,
+                            'netto' => $v->netto,
+                            'uom_id' => $v->uom_id,
+                            'uom_symbol' => $v->uom->symbol ?? ''
+                        ];
+                    }),
+                    'formula_id' => $prod->formulation->id ?? null
+                ];
+            });
+
+        return response()->json($products);
     }
 
     public function searchFormulas(Request $request)

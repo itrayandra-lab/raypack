@@ -118,15 +118,6 @@
                                 <td>
                                     <select name="items[0][product_or_description]" class="form-control select2 product-select">
                                         <option value="">Select Product or Type Description</option>
-                                        @foreach($products as $prod)
-                                            <option value="{{ $prod->id }}" 
-                                                data-brand-id="{{ $prod->brand_id }}"
-                                                data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
-                                                data-formula-id="{{ $prod->formulation->id ?? '' }}"
-                                            >
-                                                {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
-                                            </option>
-                                        @endforeach
                                     </select>
                                 </td>
                                 <td class="col-netto">
@@ -257,94 +248,84 @@ $(document).ready(function() {
     let rowIdx = 1;
 
     $('.add-row').click(function() {
-        let brandId = $('select[name="brand_id"]').val();
+        let customerId = $('select[name="customer_id"]').val();
         
-        if (!brandId) {
-            alert('Please select a brand first');
+        if (!customerId) {
+            alert('Please select a customer first');
             return;
         }
-        
-        // Fetch products from server
-        $.ajax({
-            url: '{{ route("purchase-orders-in.get-products") }}',
-            method: 'GET',
-            data: { brand_id: brandId },
-            success: function(products) {
-                let productOptions = '<option value="">Select Product or Type Description</option>';
-                products.forEach(function(prod) {
-                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
-                    productOptions += `<option value="${prod.id}" 
-                        data-brand-id="${prod.brand_id}"
-                        data-variants='${variantsJson}'
-                        data-formula-id="${prod.formula_id || ''}"
-                    >${prod.text}</option>`;
-                });
-                
-                let tr = `
-                    <tr class="item-row">
-                        <td>
-                            <select name="items[${rowIdx}][product_or_description]" class="form-control product-select">
-                                ${productOptions}
-                            </select>
-                        </td>
-                        <td class="col-netto">
-                            <select name="items[${rowIdx}][netto]" class="form-control netto-select">
-                                <option value="">-</option>
-                            </select>
-                        </td>
-                        <td class="col-satuan">
-                            <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
-                                <option value="">-</option>
-                                @foreach($uoms as $uom)
-                                    <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
-                                @endforeach
-                            </select>
-                        </td>
-                        <td class="col-formulasi">
-                            <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select select2-formula" style="width: 100%;">
-                                <option value="">Pilih Formulasi</option>
-                            </select>
-                        </td>
-                        <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
-                        <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
-                        <td><input type="text" class="form-control subtotal-input" readonly></td>
-                        <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
-                    </tr>
-                `;
-                
-                $('#items-table tbody').append(tr);
-                
-                // Get the new row
-                let newRow = $('.item-row:last');
-                
-                // Initialize Select2 for product select
-                let productSelect = newRow.find('.product-select');
-                initProductSelect(productSelect);
-                
-                // Initialize Select2 for formula select
-                initFormulaSelect(newRow.find('.select2-formula'));
-                
-                // Initialize Select2 for other selects
-                newRow.find('.satuan-select').select2({
-                    placeholder: 'Select',
-                    allowClear: true
-                });
-                
-                // Bind price input events
-                let newPriceInput = newRow.find('.price-input');
-                newPriceInput.on('blur', function() {
-                    let val = parseCurrency($(this).val());
-                    $(this).val(formatCurrency(val));
-                    calculateTotals();
-                });
-                
-                toggleExtraColumns();
-                rowIdx++;
-            },
-            error: function() {
-                alert('Failed to load products');
-            }
+
+        let products = window.productsByCustomer;
+        if (!products || !products.length) {
+            alert('No products available for the selected customer');
+            return;
+        }
+
+        let productOptions = '<option value="">Select Product or Type Description</option>';
+        products.forEach(function(prod) {
+            let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
+            productOptions += `<option value="${prod.id}" 
+                data-brand-id="${prod.brand_id}"
+                data-variants='${variantsJson}'
+                data-formula-id="${prod.formula_id || ''}"
+            >${prod.text}</option>`;
         });
+
+        let tr = `
+            <tr class="item-row">
+                <td>
+                    <select name="items[${rowIdx}][product_or_description]" class="form-control product-select">
+                        ${productOptions}
+                    </select>
+                </td>
+                <td class="col-netto">
+                    <select name="items[${rowIdx}][netto]" class="form-control netto-select">
+                        <option value="">-</option>
+                    </select>
+                </td>
+                <td class="col-satuan">
+                    <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
+                        <option value="">-</option>
+                        @foreach($uoms as $uom)
+                            <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td class="col-formulasi">
+                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select select2-formula" style="width: 100%;">
+                        <option value="">Pilih Formulasi</option>
+                    </select>
+                </td>
+                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
+                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
+                <td><input type="text" class="form-control subtotal-input" readonly></td>
+                <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
+            </tr>
+        `;
+
+        $('#items-table tbody').append(tr);
+
+        let newRow = $('.item-row:last');
+
+        let productSelect = newRow.find('.product-select');
+        initProductSelect(productSelect);
+
+        initFormulaSelect(newRow.find('.select2-formula'));
+
+        newRow.find('.satuan-select').select2({
+            placeholder: 'Select',
+            allowClear: true
+        });
+
+        let newPriceInput = newRow.find('.price-input');
+        newPriceInput.on('blur', function() {
+            let val = parseCurrency($(this).val());
+            $(this).val(formatCurrency(val));
+            calculateTotals();
+        });
+
+        toggleExtraColumns();
+        rowIdx++;
     });
 
     // Remove filterProductsForRow function as it's no longer needed
@@ -641,6 +622,67 @@ $(document).ready(function() {
         });
     }
 
+    function fetchProductsByCustomer(customerId) {
+        if (!customerId) {
+            $('.product-select').each(function() {
+                let select = $(this);
+                let currentValue = select.val();
+                if (this.allOptions) {
+                    select.empty().append(this.allOptions.clone());
+                    if (currentValue) select.val(currentValue);
+                    if (select.hasClass('select2-hidden-accessible')) {
+                        select.trigger('change.select2');
+                    }
+                }
+            });
+            return;
+        }
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-products-by-customer") }}',
+            method: 'GET',
+            data: { customer_id: customerId },
+            success: function(products) {
+                window.productsByCustomer = products;
+                let options = '<option value="">Select Product or Type Description</option>';
+                products.forEach(function(prod) {
+                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
+                    options += `<option value="${prod.id}" 
+                        data-brand-id="${prod.brand_id}"
+                        data-variants='${variantsJson}'
+                        data-formula-id="${prod.formula_id || ''}"
+                    >${prod.text}</option>`;
+                });
+
+                $('.product-select').each(function() {
+                    let select = $(this);
+                    let currentValue = select.val();
+
+                    if (select.hasClass('select2-hidden-accessible')) {
+                        select.select2('destroy');
+                    }
+
+                    select.empty().append(options);
+
+                    select.select2({
+                        tags: true,
+                        placeholder: "Select Product or Type Description",
+                        allowClear: true,
+                        createTag: function (params) {
+                            var term = $.trim(params.term);
+                            if (term === '') return null;
+                            return { id: term, text: term, newTag: true };
+                        }
+                    });
+
+                    if (currentValue && select.find('option[value="' + currentValue + '"]').length) {
+                        select.val(currentValue).trigger('change');
+                    }
+                });
+            }
+        });
+    }
+
     function filterBrands() {
         // No longer filter brands by customer — brand selection drives customer filter
     }
@@ -691,8 +733,8 @@ $(document).ready(function() {
     }
 
     $('input[name="po_date"]').on('change input', checkSequenceUpdate);
-    $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); filterCustomersByBrand(); });
+    $('select[name="customer_id"]').on('change', function() { filterBrands(); fetchProductsByCustomer($(this).val()); });
+    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterCustomersByBrand(); });
     $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
 
     composePoNumber();
