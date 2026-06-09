@@ -894,4 +894,18 @@ class ProductController extends Controller
 
         return response()->json(['html' => $html]);
     }
+
+    public function getBpomByFormula(Request $request)
+    {
+        $formulaId = $request->get('formula_id');
+
+        $bpomProduct = DB::table('t_bpom_product')
+            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+            ->where('t_bpom_product.formula_id', $formulaId)
+            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+            ->first();
+
+        return response()->json($bpomProduct);
+    }
 }

@@ -217,6 +217,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('products/{product}/monitoring/{step}', [ProductController::class , 'monitoringDetail'])->name('products.monitoring-detail');
         Route::post('products-store-uom', [ProductController::class , 'storeUom'])->name('products.store-uom');
         Route::post('products/{product}/restore', [ProductController::class , 'restore'])->name('products.restore');
+        Route::get('products-get-bpom-by-formula', [ProductController::class , 'getBpomByFormula'])->name('products.get-bpom-by-formula');
 
         # Attribute Management
         Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
