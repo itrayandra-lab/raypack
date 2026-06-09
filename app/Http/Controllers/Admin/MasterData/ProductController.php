@@ -440,17 +440,17 @@ class ProductController extends Controller
 
         $product->update($data);
 
-        $product->variants()->delete();
+        DB::transaction(function () use ($product, $request) {
+            $product->variants()->forceDelete();
 
-        foreach ($request->variants as $variantData) {
-            if (!empty($variantData['netto']) && !empty($variantData['uom_id'])) {
+            foreach ($request->variants as $variantData) {
                 ProductVariant::create([
                     'product_id' => $product->id,
                     'netto' => $variantData['netto'],
                     'uom_id' => $variantData['uom_id']
                 ]);
             }
-        }
+        });
 
         return redirect()->route('products.index')->with('success', 'Produk berhasil diperbarui');
     }
