@@ -259,6 +259,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('products/{product}/monitoring', [ProductController::class , 'monitoring'])->name('products.monitoring');
     Route::get('products/{product}/monitoring/{step}', [ProductController::class , 'monitoringDetail'])->name('products.monitoring-detail');
     Route::post('products-store-uom', [ProductController::class , 'storeUom'])->name('products.store-uom');
+    Route::post('products/{product}/restore', [ProductController::class , 'restore'])->name('products.restore');
+    Route::get('products-get-bpom-by-formula', [ProductController::class , 'getBpomByFormula'])->name('products.get-bpom-by-formula');
 
     # Attribute Management
     Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
@@ -610,7 +612,35 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
             Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
         });
-    });
+
+        #PO
+        Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
+            Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
+            Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+            Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+            Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+            Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
+            Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
+            Route::get('{id}/pdf3',                 [PurchaseOrderPdfController::class, 'preview_3'])->name('pdf3');
+            Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
+            Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+            Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+            Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
+            Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+            // Signoffs
+            Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
+            Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
+
+            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+            Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
+            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+
+            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
+        });
 
     # Formulation Verification (RnD)
     Route::middleware('permission:view formulation verification')->group(function () {

@@ -43,7 +43,13 @@
                                                 </option>
                                             @endif
                                         </select>
-                                        <small class="text-muted">Pilih jika produk ini berdasarkan formulasi yang sudah ada</small>
+                                        <div id="bpom-info" style="display: none; margin-top: 5px;">
+                                            <small class="text-success">
+                                                <i class="fa fa-file-text-o"></i> Terdeteksi Nama BPOM: 
+                                                <span id="bpom-name-text" style="cursor: pointer;" title="Klik untuk isi ke nama produk"></span>
+                                                <i class="fa fa-hand-pointer-o" style="margin-left: 3px; color: #007bff;"></i>
+                                            </small>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -66,14 +72,10 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name">Nama Produk</label>
+                                        <label for="name">Nama Produk <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" id="name" name="name" 
-                                               value="{{ $product->name }}" placeholder="Masukkan nama produk lengkap">
-                                        @if($bpomName)
-                                            <small id="bpom-ref" class="text-success" style="display: {{ $product->name ? 'none' : 'block' }}; margin-top: 3px;">
-                                                <i class="fa fa-file-text-o"></i> Referensi: {{ $bpomName }}
-                                            </small>
-                                        @endif
+                                               value="{{ $product->name }}" placeholder="Masukkan nama produk lengkap" required>
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Isi dengan nama BPOM atau nama formulasi</small>
                                     </div>
                                 </div>
                             </div>
@@ -497,19 +499,38 @@ $(document).ready(function() {
     $('#formulation_id').on('select2:select', function (e) {
         const data = e.params.data;
         currentCustomerId = data.customer_id;
-        
-        if (!$('#name').val() && !$('#name').is(':disabled')) {
-            $('#name').val(data.product_name || '');
-        }
-        
+
         $('#brand_id').val(null).trigger('change');
         $('#createBrandBtn').toggle(!!currentCustomerId);
+
+        $.ajax({
+            url: '{{ route("products.get-bpom-by-formula") }}',
+            method: 'GET',
+            data: { formula_id: data.id },
+            success: function(res) {
+                if (res && res.product_name && res.brand_name) {
+                    var fullName = res.brand_name + ' ' + res.product_name;
+                    $('#bpom-name-text').text(fullName);
+                    $('#bpom-info').show();
+                } else {
+                    $('#bpom-info').hide();
+                }
+            }
+        });
     });
     
     $('#formulation_id').on('select2:clear', function (e) {
         currentCustomerId = null;
         $('#brand_id').val(null).trigger('change');
         $('#createBrandBtn').hide();
+        $('#bpom-info').hide();
+    });
+
+    $(document).on('click', '#bpom-name-text', function() {
+        var text = $(this).text().trim();
+        if (text) {
+            $('#name').val(text).trigger('input');
+        }
     });
     
     $('#createCategoryBtn').on('click', function() {
@@ -756,7 +777,6 @@ $(document).ready(function() {
             $('#category_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
             $('#pendaftar_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
             
-            $('#name').prop('disabled', true).val('').attr('required', false);
             $('#no_bpom').attr('required', false);
         } else {
             // Selesai BPOM
@@ -765,7 +785,7 @@ $(document).ready(function() {
             
             $('#formulation_id').attr('required', false);
             $('#no_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
-            $('#name').prop('disabled', false).attr('readonly', false).attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#name').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
         }
     }
 
@@ -780,7 +800,6 @@ $(document).ready(function() {
 
     $('#name').on('input', function() {
         $(this).val(toProperCase($(this).val()));
-        $('#bpom-ref').toggle($(this).val() === '');
     });
 
     $('#pendaftar_bpom').on('input', function() {
@@ -794,6 +813,22 @@ $(document).ready(function() {
     $('#brand_code').on('input', function() {
         $(this).val($(this).val().toUpperCase());
     });
+
+    var initialFormulaId = $('#formulation_id').val();
+    if (initialFormulaId) {
+        $.ajax({
+            url: '{{ route("products.get-bpom-by-formula") }}',
+            method: 'GET',
+            data: { formula_id: initialFormulaId },
+            success: function(res) {
+                if (res && res.product_name && res.brand_name) {
+                    var fullName = res.brand_name + ' ' + res.product_name;
+                    $('#bpom-name-text').text(fullName);
+                    $('#bpom-info').show();
+                }
+            }
+        });
+    }
 });
 </script>
 

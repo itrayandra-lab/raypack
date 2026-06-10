@@ -27,6 +27,12 @@ class ProductController extends Controller
             $products = Product::with(['brand.customer', 'category', 'formulation.sampleRequest', 'formulation.bpomProducts', 'variants.uom'])
                 ->select('m_products.*')
                 ->orderBy('created_at', 'desc');
+
+            if ($request->filter === 'trashed') {
+                $products->onlyTrashed();
+            } elseif ($request->filter !== 'all') {
+                // default: only active (non-deleted)
+            }
             
             $this->applyCompanyFilter($products, $user);
 
@@ -106,25 +112,33 @@ class ProductController extends Controller
                 ->addColumn('action', function ($row) {
                 $actions = '<div style="display:inline-flex;gap:3px;">';
 
-                $actions .= '
-                        <a href="' . route('products.monitoring', $row->id) . '" class="btn btn-info btn-xs" title="Monitoring">
-                            <i class="fa fa-line-chart"></i>
-                        </a>';
+                if ($row->trashed()) {
+                    $actions .= '
+                            <button class="btn btn-success btn-xs restore-product" 
+                                data-id="' . $row->id . '" title="Restore">
+                                <i class="fa fa-undo"></i> Restore
+                            </button>';
+                } else {
+                    $actions .= '
+                            <a href="' . route('products.monitoring', $row->id) . '" class="btn btn-info btn-xs" title="Monitoring">
+                                <i class="fa fa-line-chart"></i>
+                            </a>';
 
-                $actions .= '
-                        <button class="btn btn-warning btn-xs edit-product" 
-                            data-id="' . $row->id . '" title="Edit">
-                            <i class="fa fa-edit"></i>
-                        </button>';
+                    $actions .= '
+                            <button class="btn btn-warning btn-xs edit-product" 
+                                data-id="' . $row->id . '" title="Edit">
+                                <i class="fa fa-edit"></i>
+                            </button>';
 
-                $actions .= '
-                        <form action="' . route('products.destroy', $row->id) . '" method="POST" style="display: inline;">
-                            ' . csrf_field() . '
-                            ' . method_field('DELETE') . '
-                            <button type="submit" class="btn btn-danger btn-xs delete-product" title="Hapus">
-                                <i class="fa fa-trash"></i>
-                            </button>
-                        </form>';
+                    $actions .= '
+                            <form action="' . route('products.destroy', $row->id) . '" method="POST" style="display: inline;">
+                                ' . csrf_field() . '
+                                ' . method_field('DELETE') . '
+                                <button type="submit" class="btn btn-danger btn-xs delete-product" title="Hapus">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </form>';
+                }
 
                 $actions .= '</div>';
 
@@ -211,12 +225,7 @@ class ProductController extends Controller
                 'exists:t_formula,id'
             ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code',
-            'name' => [
-                Rule::requiredIf($request->status === 'Selesai BPOM'),
-                'nullable',
-                'string',
-                'max:255'
-            ],
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'pendaftar_bpom' => [
                 Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
@@ -390,12 +399,7 @@ class ProductController extends Controller
                 'exists:t_formula,id'
             ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code,' . $id,
-            'name' => [
-                Rule::requiredIf($request->status === 'Selesai BPOM'),
-                'nullable',
-                'string',
-                'max:255'
-            ],
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'pendaftar_bpom' => [
                 Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
@@ -426,17 +430,17 @@ class ProductController extends Controller
 
         $product->update($data);
 
-        $product->variants()->delete();
+        DB::transaction(function () use ($product, $request) {
+            $product->variants()->forceDelete();
 
-        foreach ($request->variants as $variantData) {
-            if (!empty($variantData['netto']) && !empty($variantData['uom_id'])) {
+            foreach ($request->variants as $variantData) {
                 ProductVariant::create([
                     'product_id' => $product->id,
                     'netto' => $variantData['netto'],
                     'uom_id' => $variantData['uom_id']
                 ]);
             }
-        }
+        });
 
         return redirect()->route('products.index')->with('success', 'Produk berhasil diperbarui');
     }
@@ -447,6 +451,16 @@ class ProductController extends Controller
         $product->delete();
 
         return response()->json(['message' => 'Produk berhasil dihapus']);
+    }
+
+    public function restore($id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $product->restore();
+
+        $product->variants()->onlyTrashed()->restore();
+
+        return response()->json(['message' => 'Produk berhasil dipulihkan']);
     }
 
     public function searchFormulations(Request $request)
@@ -869,5 +883,19 @@ class ProductController extends Controller
         }
 
         return response()->json(['html' => $html]);
+    }
+
+    public function getBpomByFormula(Request $request)
+    {
+        $formulaId = $request->get('formula_id');
+
+        $bpomProduct = DB::table('t_bpom_product')
+            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+            ->where('t_bpom_product.formula_id', $formulaId)
+            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+            ->first();
+
+        return response()->json($bpomProduct);
     }
 }

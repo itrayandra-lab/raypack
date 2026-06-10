@@ -389,6 +389,7 @@ class BpomController extends Controller
             }
             
             $brands = Brand::where('customer_id', $customerId)
+                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
                 ->orderBy('brand_name')
                 ->get();
 
