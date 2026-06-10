@@ -84,9 +84,18 @@ class ProductController extends Controller
                 ->addColumn('bpom_info', function ($row) {
                 $no_bpom = $row->no_bpom ?: '-';
                 $pendaftar = $row->pendaftar_bpom ?: '-';
+                $bpomName = null;
+                if ($row->formulation) {
+                    $bpomProduct = $row->formulation->bpomProducts->first();
+                    if ($bpomProduct && $bpomProduct->product_name) {
+                        $bpomName = $bpomProduct->product_name;
+                    }
+                }
+                $bpomNameHtml = $bpomName ? '<br><small class="text-muted"><i>Nama BPOM: ' . $bpomName . '</i></small>' : '';
                 return '
                         <div>
-                            <strong>' . $no_bpom . '</strong><br>
+                            <strong>' . $no_bpom . '</strong>
+                            ' . $bpomNameHtml . '<br>
                             <small class="text-muted">' . $pendaftar . '</small>
                         </div>
                     ';
