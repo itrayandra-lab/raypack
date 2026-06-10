@@ -39,20 +39,7 @@ class ProductController extends Controller
             return DataTables::of($products)
                 ->addIndexColumn()
                 ->addColumn('product_info', function ($row) {
-                $displayName = '-';
-
-                if ($row->formulation) {
-                    $bpomProduct = $row->formulation->bpomProducts->first();
-                    if ($bpomProduct && $bpomProduct->product_name) {
-                        $displayName = $bpomProduct->product_name;
-                    } elseif ($row->formulation->product_name) {
-                        $displayName = $row->formulation->product_name;
-                    }
-                }
-
-                if ($displayName === '-' && $row->name) {
-                    $displayName = $row->name;
-                }
+                $displayName = $row->name ?: '-';
 
                 $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
                 return '<a href="javascript:void(0)" class="view-product text-primary" 

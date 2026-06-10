@@ -65,7 +65,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name">Nama Produk <span class="text-danger">*</span></label>
+                                        <label for="name">Nama Produk </label> <span class="text-danger">*</span>
                                         <input type="text" class="form-control" id="name" name="name" 
                                                placeholder="Masukkan nama produk lengkap" required>
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Isi dengan nama BPOM atau nama formulasi</small>
