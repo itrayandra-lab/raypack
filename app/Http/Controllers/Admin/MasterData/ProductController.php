@@ -41,10 +41,23 @@ class ProductController extends Controller
                 ->addColumn('product_info', function ($row) {
                 $displayName = $row->name ?: '-';
 
+                $bpomName = null;
+                if ($row->formulation) {
+                    $bpomProduct = $row->formulation->bpomProducts->first();
+                    if ($bpomProduct && $bpomProduct->product_name) {
+                        $bpomName = $bpomProduct->product_name;
+                    }
+                }
+
+                $badge = '';
+                if ($bpomName && $row->name && $bpomName !== $row->name) {
+                    $badge = ' <span class="label label-warning" title="Nama produk berbeda dengan nama BPOM"><i class="fa fa-exclamation-triangle"></i></span>';
+                }
+
                 $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
                 return '<a href="javascript:void(0)" class="view-product text-primary" 
                                 data-id="' . $row->id . '" title="Lihat Detail">
-                                <strong>' . $displayName . '</strong>
+                                <strong>' . $displayName . '</strong>' . $badge . '
                             </a><br>
                             ' . $sku . '<small class="text-muted"><i class="fa fa-tag"></i> ' . ($row->category->category_name ?? '-') . '</small>';
             })
