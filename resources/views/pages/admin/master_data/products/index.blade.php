@@ -123,20 +123,31 @@ $(document).ready(function() {
             url: "{{ route('products.index') }}/" + id,
             method: 'GET',
             success: function(response) {
+                const bpomHtml = '<h5>BPOM</h5><table class="table table-bordered">' +
+                    '<tr><td><strong>Pendaftar BPOM</strong></td><td>' + (response.product.pendaftar_bpom || '-') + '</td></tr>' +
+                    '<tr><td><strong>No BPOM</strong></td><td>' + (response.product.no_bpom || '-') + '</td></tr>' +
+                    (response.bpom_name ? '<tr><td><strong>Nama BPOM</strong></td><td>' + response.bpom_name + '</td></tr>' : '') +
+                    '</table>';
+
+                const formulasiHtml = '<h5>Formulasi</h5><table class="table table-bordered">' +
+                    '<tr><td><strong>No Formulasi</strong></td><td>' + response.formulation_info.formula_no + '</td></tr>' +
+                    '<tr><td><strong>Nama Produk Formula</strong></td><td>' + response.formulation_info.product_name + '</td></tr>' +
+                    '<tr><td><strong>Status</strong></td><td><span class="badge badge-success">' + response.formulation_info.status + '</span></td></tr>' +
+                    '</table>';
+
                 let content = '<div class="row"><div class="col-md-6"><h5>Informasi Dasar</h5><table class="table table-bordered">' +
                     '<tr><td><strong>SKU Code</strong></td><td>' + (response.product.sku_code || '-') + '</td></tr>' +
                     '<tr><td><strong>Nama Produk</strong></td><td>' + response.product.name + '</td></tr>' +
                     '<tr><td><strong>Status</strong></td><td><span class="badge ' + response.product.status_color + '">' + response.product.status_label + '</span></td></tr>' +
-                    '<tr><td><strong>Pendaftar BPOM</strong></td><td>' + (response.product.pendaftar_bpom || '-') + '</td></tr>' +
-                    '<tr><td><strong>No BPOM</strong></td><td>' + (response.product.no_bpom || '-') + '</td></tr>' +
                     '<tr><td><strong>Deskripsi</strong></td><td>' + (response.product.description || '-') + '</td></tr>' +
                     '<tr><td><strong>Dibuat</strong></td><td>' + response.product.created_at + '</td></tr>' +
-                    '<tr><td><strong>Diupdate</strong></td><td>' + response.product.updated_at + '</td></tr></table></div>' +
-                    '<div class="col-md-6"><h5>Informasi Referensi</h5><table class="table table-bordered">' +
+                    '<tr><td><strong>Diupdate</strong></td><td>' + response.product.updated_at + '</td></tr></table>' +
+                    '<h5>Brand & Kategori</h5><table class="table table-bordered">' +
                     '<tr><td><strong>Brand</strong></td><td>' + response.brand_info.name + ' (' + response.brand_info.code + ')<br><small class="text-muted">' + response.brand_info.customer + '</small></td></tr>' +
                     '<tr><td><strong>Kategori</strong></td><td>' + response.category_info.name + ' (' + response.category_info.code + ')</td></tr>' +
-                    '<tr><td><strong>Formulasi</strong></td><td>' + response.formulation_info.formula_no + (response.bpom_name ? '<br><small class=\"text-success\"><i class=\"fa fa-file-text-o\"></i> ' + response.bpom_name + '</small>' : '') + '<br><small class="text-muted">' + response.formulation_info.product_name + '</small><br><span class="badge badge-success">' + response.formulation_info.status + '</span></td></tr>' +
-                    '</table></div></div><div class="row"><div class="col-md-12"><h5>Varian Ukuran</h5><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>No</th><th>Netto</th><th>Satuan</th><th>Display</th></tr></thead><tbody>';
+                    '</table></div>' +
+                    '<div class="col-md-6">' + bpomHtml + formulasiHtml + '</div></div>' +
+                    '<div class="row"><div class="col-md-12"><h5>Varian Ukuran</h5><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>No</th><th>Netto</th><th>Satuan</th><th>Display</th></tr></thead><tbody>';
                 if (response.variants.length > 0) {
                     response.variants.forEach(function(variant, index) {
                         content += '<tr><td>' + (index + 1) + '</td><td>' + variant.netto + '</td><td>' + variant.uom_name + ' (' + variant.uom_symbol + ')</td><td><span class="badge badge-info">' + variant.display_name + '</span></td></tr>';
