@@ -225,12 +225,7 @@ class ProductController extends Controller
                 'exists:t_formula,id'
             ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code',
-            'name' => [
-                Rule::requiredIf($request->status === 'Selesai BPOM'),
-                'nullable',
-                'string',
-                'max:255'
-            ],
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'pendaftar_bpom' => [
                 Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
@@ -404,12 +399,7 @@ class ProductController extends Controller
                 'exists:t_formula,id'
             ],
             'sku_code' => 'nullable|string|max:255|unique:m_products,sku_code,' . $id,
-            'name' => [
-                Rule::requiredIf($request->status === 'Selesai BPOM'),
-                'nullable',
-                'string',
-                'max:255'
-            ],
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'pendaftar_bpom' => [
                 Rule::requiredIf(fn() => in_array($request->status, ['Draft', 'Proses BPOM'])),
