@@ -920,6 +920,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/cancel-booking', [PpicPackagingCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.packaging-check.cancel-booking');
         });
 
+
         # Produksi
         Route::prefix('produksi')->name('produksi.')->group(function () {
             Route::get('/', [ProduksiController::class, 'index'])->name('index')->middleware('permission:ppic.produksi.view');
@@ -933,6 +934,30 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
+        });
+
+        # Invoices
+        Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
+            Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
+            Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
+            Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
+            Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
+            Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
+            Route::put('payment-logs/{id}',                  [InvoiceController::class, 'updatePaymentLog'])->name('update-payment-log');
+            Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
+            Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+            Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
+            Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
+            Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
+            Route::get('search/pos',                      [InvoiceController::class, 'searchPos'])->name('search-pos');
+            Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
+            Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
+            Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
+
+            Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
+        });
         });
 
         # Revisi Formulasi

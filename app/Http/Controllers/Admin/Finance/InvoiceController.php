@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\PaymentLog;
@@ -38,6 +39,7 @@ class InvoiceController extends Controller
             $data = Invoice::query()
                 ->leftJoin('t_purchase_orders', 't_invoices.po_id', '=', 't_purchase_orders.id')
                 ->leftJoin('m_supplier', 't_purchase_orders.supplier_id', '=', 'm_supplier.id')
+                ->leftJoin('m_customer', 't_purchase_orders.customer_id', '=', 'm_customer.id')
                 ->leftJoin('m_company', 't_invoices.company_id', '=', 'm_company.id')
                 ->leftJoin('m_bank_account', 't_invoices.bank_account_id', '=', 'm_bank_account.id')
                 ->leftJoin('m_bank', 'm_bank_account.bank_id', '=', 'm_bank.id')
@@ -46,6 +48,8 @@ class InvoiceController extends Controller
                     't_purchase_orders.po_number as po_number',
                     't_purchase_orders.po_date as po_date',
                     'm_supplier.supplier_name as supplier_name',
+                    'm_customer.nama_customer as customer_name',
+                    'm_customer.code_cust as customer_code',
                     'm_company.nama as company_nama',
                     'm_bank.bank_name as bank_name',
                     'm_bank_account.account_number as account_number',
@@ -69,6 +73,11 @@ class InvoiceController extends Controller
                     $supplier = $row->supplier_name ?? '-';
                     $bank = $row->bank_name ? $row->bank_name . ' - ' . $row->account_number : '-';
                     return '<div><strong>' . $supplier . '</strong></div><small class="text-muted">' . $bank . '</small>';
+                })
+                ->addColumn('col_customer', function ($row) {
+                    $customer = $row->customer_name ?? '-';
+                    $code = $row->customer_code ? '[' . $row->customer_code . ']' : '';
+                    return '<div><strong>' . $customer . '</strong></div><small class="text-muted">' . $code . '</small>';
                 })
                 ->addColumn('col_tagihan', function ($row) {
                     $subtotalItems = (float)($row->subtotal_items ?? 0);
@@ -159,7 +168,7 @@ class InvoiceController extends Controller
                     $actions .= '</ul></div>';
                     return $actions;
                 })
-                ->rawColumns(['col_tanggal', 'col_po', 'col_supplier', 'col_tagihan', 'col_status', 'action'])
+                ->rawColumns(['col_tanggal', 'col_po', 'col_supplier', 'col_customer', 'col_tagihan', 'col_status', 'action'])
                 ->make(true);
         }
 
@@ -179,8 +188,217 @@ class InvoiceController extends Controller
     {
         abort_unless(auth()->user()->can('view invoices'), 403);
 
-        $tglAwal  = $request->get('tgl_awal', date('Y-01-01'));
-        $tglAkhir = $request->get('tgl_akhir', date('Y-12-31'));
+        $format = $request->get('format', 'simple');
+
+        if ($format === 'simple') {
+            return $this->exportSimple($request);
+        }
+
+        return $this->exportFull($request);
+    }
+
+    protected function exportSimple(Request $request)
+    {
+        $tglAwal    = $request->get('tgl_awal', date('Y-01-01'));
+        $tglAkhir   = $request->get('tgl_akhir', date('Y-12-31'));
+        $noInvoice  = $request->get('no_invoice');
+        $noPo       = $request->get('no_po');
+        $customer   = $request->get('customer');
+
+        $invoices = Invoice::with([
+            'po.brand',
+            'po.customer',
+            'items',
+            'paymentLogs',
+        ])
+        ->whereBetween('t_invoices.created_at', [$tglAwal . ' 00:00:00', $tglAkhir . ' 23:59:59'])
+        ->when($noInvoice, fn($q) => $q->where('t_invoices.id', $noInvoice))
+        ->when($noPo, fn($q) => $q->where('t_invoices.po_id', $noPo))
+        ->when($customer, fn($q) => $q->whereHas('po', fn($pq) => $pq->where('customer_id', $customer)))
+        ->orderBy('t_invoices.created_at', 'desc')
+        ->get();
+
+        if ($invoices->isEmpty()) {
+            return back()->with('error', 'Tidak ada data invoice pada periode tersebut.');
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $hs = $spreadsheet->getActiveSheet();
+        $hs->setTitle('Invoice Detail');
+
+        $styles = [
+            'header' => [
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1F4E79']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cell' => [
+                'font' => ['size' => 10],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cellAlt' => [
+                'font' => ['size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F2F7FB']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cellRight' => [
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT, 'vertical' => Alignment::VERTICAL_TOP],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'currency' => ['numberFormat' => ['formatCode' => '#,##0']],
+            'summary' => [
+                'font' => ['bold' => true, 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryLabel' => [
+                'font' => ['bold' => true, 'size' => 11],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryCurrency' => [
+                'numberFormat' => ['formatCode' => '#,##0'],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+            ],
+        ];
+
+        $hdrCols = [
+            'No', 'PO ORDER NUMBER', 'INVOICE NUMBER', 'MONTH', 'INVOICE DATE',
+            'INVOICE DUE DATE', 'BRAND', 'CUSTOMOR', 'DESCRIPTION', 'NETTO',
+            'UNIT', 'QTY', 'PRICE', 'TOTAL', 'PPN',
+            'GRAND TOTAL', 'DP', 'PAID', 'KURANG BAYAR', 'KETERANGAN',
+        ];
+
+        foreach ($hdrCols as $i => $title) {
+            $col = Coordinate::stringFromColumnIndex($i + 1);
+            $hs->setCellValue($col . '1', $title);
+            $hs->getStyle($col . '1')->applyFromArray($styles['header']);
+        }
+
+        $hs->freezePane('A2');
+
+        $row = 2;
+        $no = 1;
+
+        foreach ($invoices as $inv) {
+            $brandName = optional(optional($inv->po)->brand)->brand_name ?? '-';
+            $custName  = optional(optional($inv->po)->customer)->nama_customer ?? '-';
+            $monthName = $inv->created_at ? $inv->created_at->format('F') : '-';
+            $invDate   = $inv->created_at ? $inv->created_at->format('d/m/Y') : '-';
+            $dueDate   = $inv->due_date ? $inv->due_date->format('d/m/Y') : '-';
+
+            $subtotalItems = (float) $inv->items->sum('subtotal');
+            $discountAmt   = (float) $inv->discount_amount;
+            $afterDiscount = $subtotalItems - $discountAmt;
+            $baseTagihan   = ($inv->type === 'PROFORMA' && (float) $inv->dp_amount > 0)
+                ? (float) $inv->dp_amount : $afterDiscount;
+            $ppnAmt = $inv->is_ppn ? $baseTagihan * (float) $inv->tax_rate_value / 100 : 0;
+
+            foreach ($inv->items as $i => $item) {
+                $useAlt = ($row % 2 == 0);
+                $data = [
+                    ($i === 0) ? $no++ : '',
+                    $inv->po->po_number ?? '-',
+                    $inv->invoice_no ?? '-',
+                    $monthName,
+                    $invDate,
+                    $dueDate,
+                    $brandName,
+                    $custName,
+                    $item->description ?? '-',
+                    (float) $item->netto,
+                    '',
+                    (float) $item->qty,
+                    (float) $item->price,
+                    (float) $item->subtotal,
+                    '', '', '', '', '', '',
+                ];
+
+                foreach ($data as $j => $val) {
+                    $col = Coordinate::stringFromColumnIndex($j + 1);
+                    $cell = $col . $row;
+                    $hs->setCellValue($cell, $val);
+                    $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
+                }
+
+                $row++;
+            }
+
+            // ── Summary section ──
+            $paymentInfo = [];
+            foreach ($inv->paymentLogs as $log) {
+                $paidDate = $log->created_at ? $log->created_at->format('d/m/Y') : '';
+                if ($log->verified_at) {
+                    $paymentInfo[] = 'LUNAS ' . $paidDate;
+                } else {
+                    $paymentInfo[] = 'DP ' . ($inv->dp_percentage ?? '') . '% ' . $paidDate;
+                }
+            }
+            $keterangan = !empty($paymentInfo) ? implode(', ', $paymentInfo) : '';
+
+            $totalQty = (float) $inv->items->sum('qty');
+
+            // Apply summary bg + border to all columns
+            for ($c = 1; $c <= count($hdrCols); $c++) {
+                $col = Coordinate::stringFromColumnIndex($c);
+                $hs->getStyle($col . $row)->applyFromArray($styles['summary']);
+            }
+
+            // Merge & label
+            $hs->mergeCells('B' . $row . ':K' . $row);
+            $hs->setCellValue('B' . $row, 'Total Keseluruhan');
+            $hs->getStyle('B' . $row)->applyFromArray($styles['summaryLabel']);
+
+            // Numeric values
+            $vals = [
+                12 => $totalQty,
+                14 => $subtotalItems,
+                15 => $ppnAmt,
+                16 => (float) $inv->grand_total,
+                17 => (float) $inv->dp_amount,
+                18 => (float) $inv->total_paid,
+                19 => (float) $inv->unpaid_balance,
+                20 => $keterangan,
+            ];
+            foreach ($vals as $colIdx => $val) {
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $cell = $col . $row;
+                $hs->setCellValue($cell, $val);
+                $hs->getStyle($cell)->applyFromArray($styles['summaryCurrency']);
+            }
+        }
+
+        // Auto-size
+        foreach (range(1, count($hdrCols)) as $ci) {
+            $hs->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        $hs->setAutoFilter('A1:' . Coordinate::stringFromColumnIndex(count($hdrCols)) . '1');
+
+        $writer = new Xlsx($spreadsheet);
+        $filename = $request->get('filename', 'invoices_simple_' . date('Ymd'));
+        $filename = str_replace(['/', '\\', ' ', '|'], '_', $filename);
+        $filename = preg_replace('/\.xlsx?$/i', '', $filename) . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer->save('php://output');
+        exit;
+    }
+
+    protected function exportFull(Request $request)
+    {
+        abort_unless(auth()->user()->can('view invoices'), 403);
+
+        $tglAwal    = $request->get('tgl_awal', date('Y-01-01'));
+        $tglAkhir   = $request->get('tgl_akhir', date('Y-12-31'));
+        $noInvoice  = $request->get('no_invoice');
+        $noPo       = $request->get('no_po');
+        $customer   = $request->get('customer');
 
         $invoices = Invoice::with([
             'po.supplier',
@@ -190,8 +408,11 @@ class InvoiceController extends Controller
             'items',
             'paymentLogs',
         ])
-        ->whereBetween('created_at', [$tglAwal . ' 00:00:00', $tglAkhir . ' 23:59:59'])
-        ->orderBy('created_at', 'desc')
+        ->whereBetween('t_invoices.created_at', [$tglAwal . ' 00:00:00', $tglAkhir . ' 23:59:59'])
+        ->when($noInvoice, fn($q) => $q->where('t_invoices.id', $noInvoice))
+        ->when($noPo, fn($q) => $q->where('t_invoices.po_id', $noPo))
+        ->when($customer, fn($q) => $q->whereHas('po', fn($pq) => $pq->where('customer_id', $customer)))
+        ->orderBy('t_invoices.created_at', 'desc')
         ->get();
 
         if ($invoices->isEmpty()) {
@@ -503,7 +724,9 @@ class InvoiceController extends Controller
         $spreadsheet->setActiveSheetIndex(0);
 
         $writer = new Xlsx($spreadsheet);
-        $filename = 'invoices_' . date('Ymd') . '.xlsx';
+        $rawName = $request->get('filename', 'invoices_full_' . date('Ymd'));
+        $filename = str_replace(['/', '\\', ' ', '|'], '_', $rawName);
+        $filename = preg_replace('/\.xlsx?$/i', '', $filename) . '.xlsx';
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -1394,5 +1617,50 @@ class InvoiceController extends Controller
         } catch (\Exception $e) {
             return null;
         }
+    }
+
+    public function searchInvoices(Request $request)
+    {
+        $q = $request->get('q', '');
+        $invoices = Invoice::where('invoice_no', 'like', "%{$q}%")
+            ->limit(20)
+            ->get(['id', 'invoice_no']);
+
+        $results = $invoices->map(fn($inv) => [
+            'id'   => $inv->id,
+            'text' => $inv->invoice_no,
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function searchPos(Request $request)
+    {
+        $q = $request->get('q', '');
+        $pos = PurchaseOrder::where('po_number', 'like', "%{$q}%")
+            ->limit(20)
+            ->get(['id', 'po_number']);
+
+        $results = $pos->map(fn($po) => [
+            'id'   => $po->id,
+            'text' => $po->po_number,
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function searchCustomers(Request $request)
+    {
+        $q = $request->get('q', '');
+        $customers = Customer::where('nama_customer', 'like', "%{$q}%")
+            ->limit(20)
+            ->get(['id', 'nama_customer', 'code_cust']);
+
+        $results = $customers->map(fn($c) => [
+            'id'   => $c->id,
+            'text' => $c->nama_customer . ($c->code_cust ? ' [' . $c->code_cust . ']' : ''),
+        ]);
+
+        return response()->json(['results' => $results]);
     }
 }

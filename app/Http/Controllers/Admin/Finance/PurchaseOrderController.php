@@ -930,7 +930,7 @@ class PurchaseOrderController extends Controller
         $results = $formulas->map(function($formula) {
             return [
                 'id' => $formula->id,
-                'text' => $formula->formula_no . ' - ' . $formula->product_name
+                'text' => $formula->formula_no . ' - ' . $formula->product_name . ' (  ' . ($formula->customer->full_name ?? '-') . ' )'
             ];
         });
 
