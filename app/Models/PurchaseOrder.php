@@ -70,7 +70,7 @@ class PurchaseOrder extends Model
 
     public function category()
     {
-        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'po_category');
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'po_category', 'code');
     }
 
     public function statusOrder()
@@ -121,5 +121,10 @@ class PurchaseOrder extends Model
     public function materialChecks()
     {
         return $this->hasMany(\App\Models\PpicMaterialCheck::class, 'po_id');
+    }
+
+    public function packagingChecks()
+    {
+        return $this->hasMany(\App\Models\PpicPackagingCheck::class, 'po_id');
     }
 }

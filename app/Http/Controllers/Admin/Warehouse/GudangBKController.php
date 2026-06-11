@@ -683,12 +683,14 @@ class GudangBKController extends Controller
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(fn($r) => [
-                'id'           => $r->id,
-                'qty'          => (float) $r->qty_number,
-                'reference_no' => $r->reference_no ?? '-',
-                'requester'    => $r->requester ? $r->requester->name : '-',
-                'created_at'   => $r->created_at->format('d/m/Y H:i'),
-                'keterangan'   => $r->keterangan ?? '',
+                'id'                => $r->id,
+                'qty'               => (float) $r->qty_number,
+                'reference_no'      => $r->reference_no ?? '-',
+                'referensi_product' => $r->referensi_product ?? '',
+                'product_name'      => $r->referensi_product ?: ($r->reference_no ?? '-'),
+                'requester'         => $r->requester ? $r->requester->name : '-',
+                'created_at'        => $r->created_at->format('d/m/Y H:i'),
+                'keterangan'        => $r->keterangan ?? '',
             ]);
 
         return response()->json($reserves);

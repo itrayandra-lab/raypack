@@ -204,14 +204,21 @@ class PurchaseOrderPdfController extends Controller
             // Product name
             $prodName = null;
             if ($item->product) {
-                $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                    ? ($item->product->formulation->product_name ?? $item->product->name)
-                    : $item->product->name;
+                $prodName = $item->product->name ?? '-';
                 if ($item->product->brand) {
                     $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }
             }
-            $desc = $prodName ?? $item->description ?? '-';
+            $desc = '';
+            if ($item->product) {
+                $prodName = $item->product->name ?? '-';
+                if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
+                $desc = $prodName;
+            }
+            if ($item->description) {
+                $desc = $item->description . ($desc ? ' - ' . $desc : '');
+            }
+            if (!$desc) $desc = '-';
 
             // No NA from Product via formulation_id
             $noNA = '';
@@ -588,14 +595,16 @@ class PurchaseOrderPdfController extends Controller
             \Fpdf::SetFillColor(248, 248, 248);
 
             if ($item) {
-                $prodName = null;
+                $prodName = '';
                 if ($item->product) {
-                    $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                        ? ($item->product->formulation->product_name ?? $item->product->name)
-                        : $item->product->name;
+                    $prodName = $item->product->name ?? '-';
                     if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }
-                $desc = $prodName ?? $item->description ?? '';
+                $desc = $item->description ?? '';
+                if ($prodName) {
+                    $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
+                }
+                if (!$desc) $desc = '-';
 
                 $noBpom = '';
                 if ($item->formula_id) {

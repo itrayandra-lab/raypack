@@ -55,7 +55,7 @@ class TrackingNotificationController extends Controller
             ])
             ->whereHas('purchaseOrder', function($q) {
                 $q->whereHas('category', function($cat) {
-                    $cat->where('code', 'LEGAL');
+                    $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
                 })
                 ->whereHas('statusOrder', function($status) {
                     $status->where('code', '!=', 'DRAFT_PO');
@@ -124,12 +124,17 @@ class TrackingNotificationController extends Controller
                         $brandName = $row->purchaseOrder->brand->brand_name;
                     }
                     
-                    // Product Name dari PO item: product > description
+                    // Product Name dari PO item: product_id > description, both = Desc - Product
                     if ($row->product_id && $row->product) {
-                        $prodName = ($row->product->status == 'Proses BPOM' || empty($row->product->name))
-                            ? ($row->formula->product_name ?? $row->product->name ?? '-')
-                            : $row->product->name;
-                        $productName = $prodName;
+                        $prodDisplay = $row->product->name ?? '-';
+                        if ($row->product->brand) {
+                            $prodDisplay = strtoupper($row->product->brand->brand_name) . ' ' . $prodDisplay;
+                        }
+                        if ($row->description) {
+                            $productName = $row->description . ' - ' . $prodDisplay;
+                        } else {
+                            $productName = $prodDisplay;
+                        }
                     } elseif ($row->description) {
                         $productName = $row->description;
                     }
@@ -277,8 +282,8 @@ class TrackingNotificationController extends Controller
             'statusNotifAttribute'
         ])->findOrFail($id);
 
-        if (!$item->purchaseOrder->category || $item->purchaseOrder->category->code !== 'LEGAL') {
-            abort(404, 'Item not found in Legal/Service category');
+        if (!$item->purchaseOrder->category || !in_array($item->purchaseOrder->category->code, ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'])) {
+            abort(404, 'Item not found in registration category');
         }
 
         $bpomData = null;

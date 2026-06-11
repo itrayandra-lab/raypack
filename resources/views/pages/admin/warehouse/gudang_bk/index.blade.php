@@ -154,6 +154,7 @@
             </div>
 
             <div class="modal-body">
+                {{-- Info stok --}}
                 <div class="row" style="margin-bottom:12px;">
                     <div class="col-md-4">
                         <small class="text-muted">Batch</small>
@@ -171,6 +172,7 @@
 
                 <hr style="margin:10px 0 14px;">
 
+                {{-- Toggle mode --}}
                 <div class="btn-group" style="margin-bottom:14px;" role="group">
                     <button type="button" class="btn btn-sm btn-primary" id="btn-modal-direct" onclick="setModalMode('direct')">
                         <i class="fa fa-cubes"></i> Langsung
@@ -217,7 +219,7 @@
                                     <th style="width:32px;">
                                         <input type="checkbox" id="check-all-reserves" title="Pilih semua">
                                     </th>
-                                    <th>Referensi Booking</th>
+                                    <th>Nama Produk</th>
                                     <th>Dibooking Oleh</th>
                                     <th>Qty Booking</th>
                                     <th style="width:130px;">Qty Keluar <span class="text-danger">*</span></th>
@@ -239,6 +241,7 @@
                     </div>
                 </div>
 
+                {{-- Alert hasil --}}
                 <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
 
                 <div class="form-group" style="margin-top:12px;">
@@ -262,7 +265,6 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    // Initialize Select2
     $('#filter-supplier').select2({
         placeholder: 'Pilih Supplier',
         allowClear: true,
@@ -302,7 +304,7 @@ $(document).ready(function () {
             { data: 'status_qc_display', name: 'status_qc' },
             { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[5, 'desc']], // Order by date_in descending
+        order: [[5, 'desc']],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
@@ -330,173 +332,212 @@ $(document).ready(function () {
     });
 
     $('#btn-reset').on('click', function () {
-        // Reset form inputs
         $('#filter-supplier').val('').trigger('change');
         $('#filter-source').val('');
         $('#filter-status-qc').val('');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
-        
-        // Reset filter variables
         filterSupplier = '';
         filterSource = '';
         filterStatusQc = '';
         filterDateFrom = '';
         filterDateTo = '';
-        
-        // Reload table
         table.ajax.reload();
     });
 
     // Handle modal pengeluaran
     $(document).on('click', '.btn-keluar', function () {
-        var btn = $(this);
-        $('#modal_stock_id').val(btn.data('stock-id'));
+        var btn          = $(this);
+        var stockId      = btn.data('stock-id');
+        var uom          = btn.data('uom');
+        var qtyAvail     = parseFloat(btn.data('qty')) || 0;
+        var qtyReserved  = parseFloat(btn.data('qty-reserved')) || 0;
+
+        $('#modal_stock_id').val(stockId);
         $('#modal_batch').text(btn.data('batch'));
         $('#modal_item').text(btn.data('item'));
-        $('#modal_qty_available').text(btn.data('qty') + ' ' + btn.data('uom'));
-
-        // Reset modal state
-        $('#modal_qty_direct').val('');
+        $('#modal_qty_available').text(btn.data('qty') + ' ' + uom);
+        $('#modal_qty_hint_direct').text('Maks: ' + btn.data('qty') + ' ' + uom);
+        $('#modal_qty_direct').val('').attr('max', qtyAvail);
         $('#modal_ref_direct').val('');
         $('#modal_notes').val('');
+        $('#reserve-tbody').empty();
+        $('#total-keluar-qty').text('0');
+        $('#total-booking-qty').text('-');
+        $('#reserve-list').hide();
+        $('#reserve-empty').hide();
+        $('#reserve-loading').hide();
         $('#keluar-alert').hide();
         $('#badge-reserve-count').hide();
+        $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
+        $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
 
-        setModalMode('direct');
+        if (qtyAvail <= 0 && qtyReserved > 0) {
+            $('#btn-modal-direct').prop('disabled', true).addClass('disabled');
+            setModalMode('reserve');
+        } else {
+            $('#btn-modal-direct').prop('disabled', false).removeClass('disabled');
+            setModalMode('direct');
+        }
 
-        // Load reserves count for badge
-        $.get("{{ route('warehouse.gudang-bk.api.reserves-by-stock') }}", { stock_id: btn.data('stock-id') }, function(data) {
+        $('#reserve-loading').show();
+        $.getJSON('{{ route("warehouse.gudang-bk.api.reserves-by-stock") }}', { stock_id: stockId }, function(data) {
+            $('#reserve-loading').hide();
             if (data.length > 0) {
                 $('#badge-reserve-count').text(data.length).show();
-            }
-        });
-
-        $('#modalKeluar').modal('show');
-    });
-});
-
-function setModalMode(mode) {
-    $('#modal_mode').val(mode);
-
-    if (mode === 'direct') {
-        $('#btn-modal-direct').removeClass('btn-default').addClass('btn-primary');
-        $('#btn-modal-reserve').removeClass('btn-primary').addClass('btn-default');
-        $('#section-modal-direct').show();
-        $('#section-modal-reserve').hide();
-    } else {
-        $('#btn-modal-reserve').removeClass('btn-default').addClass('btn-primary');
-        $('#btn-modal-direct').removeClass('btn-primary').addClass('btn-default');
-        $('#section-modal-direct').hide();
-        $('#section-modal-reserve').show();
-
-        var stockId = $('#modal_stock_id').val();
-        $('#reserve-loading').show();
-        $('#reserve-empty').hide();
-        $('#reserve-list').hide();
-
-        $.get("{{ route('warehouse.gudang-bk.api.reserves-by-stock') }}", { stock_id: stockId }, function(data) {
-            $('#reserve-loading').hide();
-            if (!data || data.length === 0) {
+                var totalBookingQty = 0;
+                var tbody = $('#reserve-tbody').empty();
+                $.each(data, function(i, r) {
+                    totalBookingQty += r.qty;
+                    tbody.append(
+                        '<tr data-reserve-id="' + r.id + '">' +
+                        '<td><input type="checkbox" class="check-reserve" value="' + r.id + '"></td>' +
+                        '<td>' + r.product_name + '<br><small class="text-muted">' + r.created_at + '</small></td>' +
+                        '<td>' + r.requester + '</td>' +
+                        '<td class="text-right">' + r.qty + '</td>' +
+                        '<td><input type="number" class="form-control input-sm qty-reserve-row" ' +
+                            'data-reserve-id="' + r.id + '" data-booking-qty="' + r.qty + '" ' +
+                            'step="0.001" min="0.001" ' +
+                            'value="' + r.qty + '" disabled style="width:110px;"></td>' +
+                        '</tr>'
+                    );
+                });
+                $('#total-booking-qty').text(totalBookingQty.toFixed(3).replace(/\.?0+$/, ''));
+                updateTotalKeluar();
+                $('#reserve-list').show();
+                $('#reserve-empty').hide();
+            } else {
                 $('#reserve-empty').show();
-                return;
+                $('#reserve-list').hide();
             }
-
-            var html = '';
-            var totalBooking = 0;
-            data.forEach(function(r) {
-                totalBooking += parseFloat(r.qty);
-                html += '<tr>' +
-                    '<td class="text-center"><input type="checkbox" class="check-reserve" data-id="' + r.id + '" checked></td>' +
-                    '<td>' + (r.reference_no || '-') + '</td>' +
-                    '<td>' + (r.requester || '-') + '</td>' +
-                    '<td class="text-right">' + r.qty + '</td>' +
-                    '<td><input type="number" class="form-control input-sm reserve-qty-input" data-id="' + r.id + '" value="' + r.qty + '" step="0.001" min="0.001"></td>' +
-                    '</tr>';
-            });
-            $('#reserve-tbody').html(html);
-            $('#total-booking-qty').text(totalBooking);
-            updateTotalKeluar();
-            $('#reserve-list').show();
         }).fail(function() {
             $('#reserve-loading').hide();
-            $('#reserve-empty').show();
         });
-    }
-}
-
-function updateTotalKeluar() {
-    var total = 0;
-    $('.check-reserve:checked').each(function() {
-        var id = $(this).data('id');
-        var qty = parseFloat($('.reserve-qty-input[data-id="' + id + '"]').val()) || 0;
-        total += qty;
     });
-    $('#total-keluar-qty').text(total.toFixed(3));
-}
 
-$(document).on('change', '.check-reserve, .reserve-qty-input', function() {
-    updateTotalKeluar();
-});
+    $(document).on('change', '#check-all-reserves', function() {
+        var checked = $(this).is(':checked');
+        $('.check-reserve').prop('checked', checked);
+        $('.qty-reserve-row').prop('disabled', !checked);
+        updateTotalKeluar();
+    });
 
-$('#check-all-reserves').on('change', function() {
-    $('.check-reserve').prop('checked', $(this).is(':checked'));
-    updateTotalKeluar();
-});
+    $(document).on('change', '.check-reserve', function() {
+        var $row = $(this).closest('tr');
+        $row.find('.qty-reserve-row').prop('disabled', !$(this).is(':checked'));
+        var total   = $('.check-reserve').length;
+        var checked = $('.check-reserve:checked').length;
+        $('#check-all-reserves').prop('indeterminate', checked > 0 && checked < total);
+        $('#check-all-reserves').prop('checked', checked === total);
+        updateTotalKeluar();
+    });
 
-$('#btn-submit-keluar').on('click', function() {
-    var mode     = $('#modal_mode').val();
-    var stockId  = $('#modal_stock_id').val();
-    var alertBox = $('#keluar-alert');
-    alertBox.hide();
+    $(document).on('input', '.qty-reserve-row', function() {
+        updateTotalKeluar();
+    });
 
-    var payload = { _token: "{{ csrf_token() }}", mode: mode, notes: $('#modal_notes').val() };
-
-    if (mode === 'direct') {
-        var qty = parseFloat($('#modal_qty_direct').val());
-        var ref = $('#modal_ref_direct').val().trim();
-        if (!qty || qty <= 0) {
-            alertBox.html('<div class="alert alert-danger">Qty keluar harus diisi.</div>').show();
-            return;
-        }
-        if (!ref) ref = 'LANGSUNG/' + stockId + '/' + Date.now();
-        payload.stock_id     = stockId;
-        payload.qty          = qty;
-        payload.reference_no = ref;
-    } else {
-        var ref = $('#modal_ref_reserve').val().trim();
-        if (!ref) ref = 'BOOKING/' + stockId + '/' + Date.now();
-        var reserves = [];
+    function updateTotalKeluar() {
+        var total = 0;
         $('.check-reserve:checked').each(function() {
-            var id  = $(this).data('id');
-            var qty = parseFloat($('.reserve-qty-input[data-id="' + id + '"]').val()) || 0;
-            if (qty > 0) reserves.push({ reserve_id: id, qty: qty });
+            total += parseFloat($(this).closest('tr').find('.qty-reserve-row').val()) || 0;
         });
-        if (reserves.length === 0) {
-            alertBox.html('<div class="alert alert-danger">Pilih minimal satu booking.</div>').show();
-            return;
-        }
-        payload.reference_no = ref;
-        payload.reserves     = reserves;
+        $('#total-keluar-qty').text(parseFloat(total.toFixed(3)).toString());
     }
 
-    var btn = $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
-
-    $.ajax({
-        url: "{{ route('warehouse.gudang-bk.keluar') }}",
-        type: 'POST',
-        data: payload,
-        success: function(res) {
-            $('#modalKeluar').modal('hide');
-            Swal.fire('Berhasil', res.message || 'Pengeluaran berhasil diproses.', 'success');
-            table.ajax.reload();
-        },
-        error: function(err) {
-            alertBox.html('<div class="alert alert-danger">' + (err.responseJSON?.message || 'Terjadi kesalahan.') + '</div>').show();
-        },
-        complete: function() {
-            btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+    window.setModalMode = function(mode) {
+        $('#modal_mode').val(mode);
+        if (mode === 'direct') {
+            $('#section-modal-direct').show();
+            $('#section-modal-reserve').hide();
+            $('#btn-modal-direct').addClass('btn-primary').removeClass('btn-default');
+            $('#btn-modal-reserve').removeClass('btn-primary').addClass('btn-default');
+        } else {
+            $('#section-modal-direct').hide();
+            $('#section-modal-reserve').show();
+            $('#btn-modal-direct').removeClass('btn-primary').addClass('btn-default');
+            $('#btn-modal-reserve').addClass('btn-primary').removeClass('btn-default');
         }
+        $('#keluar-alert').hide();
+    };
+
+    $('#btn-submit-keluar').on('click', function() {
+        var mode    = $('#modal_mode').val();
+        var stockId = $('#modal_stock_id').val();
+        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val() };
+
+        if (mode === 'direct') {
+            var qty = parseFloat($('#modal_qty_direct').val()) || 0;
+            var ref = $('#modal_ref_direct').val().trim();
+            if (qty <= 0) { showModalAlert('danger', 'Qty harus lebih dari 0.'); return; }
+            if (!ref) ref = 'LANGSUNG/' + stockId + '/' + Date.now();
+            payload.stock_id     = stockId;
+            payload.qty          = qty;
+            payload.reference_no = ref;
+        } else {
+            var ref = 'BOOKING/' + stockId + '/' + Date.now();
+
+            var selected = [];
+            $('.check-reserve:checked').each(function() {
+                var $row = $(this).closest('tr');
+                var qty  = parseFloat($row.find('.qty-reserve-row').val()) || 0;
+                if (qty > 0) selected.push({ reserve_id: $(this).val(), qty: qty });
+            });
+            if (selected.length === 0) { showModalAlert('danger', 'Pilih minimal 1 booking.'); return; }
+
+            payload.reference_no = ref;
+            $.each(selected, function(i, item) {
+                payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
+                payload['reserves[' + i + '][qty]']        = item.qty;
+            });
+        }
+
+        var $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+        $.ajax({
+            url: '{{ route("warehouse.gudang-bk.keluar") }}',
+            type: 'POST',
+            data: payload,
+            dataType: 'json',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function(res) {
+                if (res.success) {
+                    $('#modalKeluar').modal('hide');
+                    $('.panel-body .alert-success').remove();
+                    var alertHtml = '<div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>' + res.message + '</div>';
+                    $('.panel-body').prepend(alertHtml);
+                    table.ajax.reload(null, false);
+                } else {
+                    $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+                    showModalAlert('danger', res.message || 'Terjadi kesalahan.');
+                }
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+                var msg = 'Terjadi kesalahan.';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    else if (xhr.responseJSON.errors) {
+                        msg = $.map(xhr.responseJSON.errors, function(v) { return v[0]; }).join('<br>');
+                    }
+                }
+                showModalAlert('danger', msg);
+            }
+        });
+    });
+
+    function showModalAlert(type, msg) {
+        $('#keluar-alert').removeClass('alert-success alert-danger alert-warning')
+            .addClass('alert alert-' + type).html(msg).show();
+    }
+
+    $('#modalKeluar').on('hidden.bs.modal', function() {
+        $('#modal_qty_direct, #modal_ref_direct, #modal_notes').val('');
+        $('#reserve-tbody').empty();
+        $('#badge-reserve-count').hide();
+        $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
+        $('#keluar-alert').hide();
+        $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
     });
 });
 </script>

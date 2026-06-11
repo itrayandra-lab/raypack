@@ -19,6 +19,8 @@ class StockReserve extends Model
         'status',
         'reference_no',
         'keterangan',
+        'referensi_product',
+        'product_id',
     ];
 
     protected $casts = [

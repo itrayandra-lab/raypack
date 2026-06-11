@@ -51,8 +51,8 @@
                 <hr>
                 <h4>Items</h4>
                 @php
-                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG', 'BULK']);
-                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['SERVICE', 'LEGAL']);
+                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG']);
+                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG']);
                     
                     if (!function_exists('formatIndo')) {
                         function formatIndo($value) {
@@ -100,13 +100,22 @@
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                             @elseif($isService)
-                                <td>{{ $item->description }}</td>
+                                <td>
+                                    @if($item->product)
+                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $item->product->name ?? '-' }}</strong>
+                                        @if($item->description)
+                                            <br><small class="text-muted">{{ $item->description }}</small>
+                                        @endif
+                                    @else
+                                        {{ $item->description ?? '-' }}
+                                    @endif
+                                </td>
                                 <td>{{ formatIndo($item->qty) }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                             @else
                                 <td>
-                                    <strong>{{ $item->product ? $item->product->name : '-' }}</strong><br>
+                                    <strong>{{ $item->product ? ($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '-' }}</strong><br>
                                     <small class="text-muted">{{ $item->description }}</small>
                                 </td>
                                 <td>{{ formatIndo($item->qty) }}</td>

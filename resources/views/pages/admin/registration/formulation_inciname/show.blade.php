@@ -21,53 +21,71 @@
                             </h4>
                         </div>
                         <div id="collapseInfo" class="panel-collapse collapse" role="tabpanel" aria-labelledby="headingInfo">
-                            <div class="panel-body">
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <h4 class="text-primary" style="margin-top: 0;">Informasi Formula</h4>
-                                        <table class="table table-borderless table-condensed">
-                                            <tr>
-                                                <td width="20%"><strong>No. Formula</strong></td>
-                                                <td width="5%">:</td>
-                                                <td><strong class="text-primary">{{ $formula->formula_no }}</strong></td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Nama Produk</strong></td>
-                                                <td>:</td>
-                                                <td>{{ $formula->product_name ?? '-' }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Customer</strong></td>
-                                                <td>:</td>
-                                                <td>{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Brand Produk</strong></td>
-                                                <td>:</td>
-                                                <td>
-                                                    @if($bpomData)
-                                                        <i class="fa fa-tag text-muted"></i> {{ $bpomData['brand_name'] }}
-                                                    @else
-                                                        <span class="text-muted">-</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Penamaan BPOM</strong></td>
-                                                <td>:</td>
-                                                <td>
-                                                    @if($bpomData)
-                                                        <span class="text-success">
-                                                            <i class="fa fa-file-text-o"></i> {{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}
-                                                        </span>
-                                                    @else
-                                                        <span class="text-danger">
-                                                            <i class="fa fa-exclamation-circle"></i> Belum ada data penamaan
-                                                        </span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        </table>
+                                    <div class="panel-body">
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <h4 class="text-primary" style="margin-top: 0;">Informasi Formula</h4>
+                                                <table class="table table-borderless table-condensed">
+                                                    <tr>
+                                                        <td width="20%"><strong>No. Formula</strong></td>
+                                                        <td width="5%">:</td>
+                                                        <td><strong class="text-primary">{{ $formula->formula_no }}</strong></td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Nama RND</strong></td>
+                                                        <td>:</td>
+                                                        <td>{{ $formula->product_name ?? '-' }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Nama PO</strong></td>
+                                                        <td>:</td>
+                                                        <td>
+                                                            @php
+                                                                $prodDisplay = '';
+                                                                if ($poItem && $poItem->product) {
+                                                                    $prodDisplay = strtoupper($poItem->product->brand->brand_name ?? '') . ' ' . ($poItem->product->name ?? '-');
+                                                                    if ($poItem->description) {
+                                                                        $prodDisplay = $poItem->description . ' - ' . $prodDisplay;
+                                                                    }
+                                                                } elseif ($poItem && $poItem->description) {
+                                                                    $prodDisplay = $poItem->description;
+                                                                }
+                                                            @endphp
+                                                            {{ $prodDisplay ?: '-' }}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Nama BPOM</strong></td>
+                                                        <td>:</td>
+                                                        <td>
+                                                            @if($bpomData)
+                                                                <span class="text-success">
+                                                                    <i class="fa fa-file-text-o"></i> {{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}
+                                                                </span>
+                                                            @else
+                                                                <span class="text-danger">
+                                                                    <i class="fa fa-exclamation-circle"></i> Belum ada data penamaan
+                                                                </span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Customer</strong></td>
+                                                        <td>:</td>
+                                                        <td>{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Brand Produk</strong></td>
+                                                        <td>:</td>
+                                                        <td>
+                                                            @if($bpomData)
+                                                                <i class="fa fa-tag text-muted"></i> {{ $bpomData['brand_name'] }}
+                                                            @else
+                                                                <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                </table>
 
                                         @if($bpomData)
                                         <h4 class="text-primary" style="margin-top: 20px;">Detail Penamaan BPOM</h4>

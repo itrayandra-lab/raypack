@@ -42,14 +42,23 @@
                                                 case 'FG':
                                                     $categoryBadgeClass = 'badge-primary';
                                                     break;
-                                                case 'BULK':
+                                                case 'ADMIN':
                                                     $categoryBadgeClass = 'badge-info';
                                                     break;
-                                                case 'SERVICE':
+                                                case 'HKI':
                                                     $categoryBadgeClass = 'badge-warning';
                                                     break;
-                                                case 'LEGAL':
+                                                case 'UJI':
                                                     $categoryBadgeClass = 'badge-success';
+                                                    break;
+                                                case 'HALAL':
+                                                    $categoryBadgeClass = 'badge-info';
+                                                    break;
+                                                case 'REG':
+                                                    $categoryBadgeClass = 'badge-success';
+                                                    break;
+                                                case 'PACK':
+                                                    $categoryBadgeClass = 'badge-secondary';
                                                     break;
                                             }
                                         }
@@ -118,8 +127,8 @@
                 <hr>
                 <h4>Items</h4>
                 @php
-                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG', 'BULK']);
-                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['SERVICE', 'LEGAL']);
+                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG']);
+                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG']);
                     
                     if (!function_exists('formatIndo')) {
                         function formatIndo($value) {
@@ -161,20 +170,16 @@
                         @foreach($purchaseOrder->items as $index => $item)
                         <tr data-item-id="{{ $item->id }}">
                             <td class="text-center">{{ $index + 1 }}</td>
+                            @php
+                                $prodDisplay = $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '';
+                                $itemLabel = $item->description ? trim($item->description . ($prodDisplay ? ' - ' . $prodDisplay : '')) : $prodDisplay;
+                                if (!$itemLabel) $itemLabel = '-';
+                            @endphp
                             @if($isBulkOrFG)
                                 <td data-field="formula_id">
-                                    @if($item->product)
-                                        @php
-                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
-                                                : $item->product->name;
-                                        @endphp
-                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
-                                        @if($item->product->no_bpom)
-                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                        @endif
-                                    @else
-                                        <span class="text-muted">-</span>
+                                    <strong>{{ $itemLabel }}</strong>
+                                    @if($item->product && $item->product->no_bpom)
+                                        <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
                                     @endif
                                     @if($item->formula)
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
@@ -188,18 +193,7 @@
                                 @endcan
                             @elseif($isService)
                                 <td data-field="formula_id">
-                                    @if($item->product)
-                                        @php
-                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
-                                                : $item->product->name;
-                                        @endphp
-                                        {{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}
-                                    @elseif($item->description)
-                                        {{ $item->description }}
-                                    @else
-                                        <span class="text-muted">-</span>
-                                    @endif
+                                    <strong>{{ $itemLabel }}</strong>
                                     @if($item->formula)
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
@@ -211,20 +205,9 @@
                                 @endcan
                             @else
                                 <td>
-                                    @if($item->product)
-                                        @php
-                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
-                                                : $item->product->name;
-                                        @endphp
-                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
-                                        @if($item->product->no_bpom)
-                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                        @endif
-                                    @elseif($item->description)
-                                        <strong>{{ $item->description }}</strong>
-                                    @else
-                                        <span class="text-muted">-</span>
+                                    <strong>{{ $itemLabel }}</strong>
+                                    @if($item->product && $item->product->no_bpom)
+                                        <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
                                     @endif
                                     @if($item->formula)
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>

@@ -204,12 +204,10 @@
                                         @php
                                             $product = $item->product;
                                             $brand = $product?->brand?->brand_name ?? '';
-                                            $prodName = $product
-                                                ? (($product->status == 'Proses BPOM' || empty($product->name))
-                                                    ? ($product->formulation->product_name ?? $product->name ?? '-')
-                                                    : $product->name)
-                                                : ($item->description ?? '-');
-                                            $label = $product ? trim(strtoupper($brand) . ' ' . $prodName) : ($item->description ?? '-');
+                                            $prodName = $product ? ($product->name ?? '-') : '';
+                                            $descText = $item->description ?? '';
+                                            $label = trim(($descText ? $descText . ' - ' : '') . ($prodName ? strtoupper($brand) . ' ' . $prodName : ''));
+                                            if (!$label) $label = '-';
                                         @endphp
                                         <tr>
                                             <td>
@@ -411,15 +409,10 @@ $(document).ready(function() {
             if (res.items && res.items.length) {
                 res.items.forEach(function(item) {
                     var brand = (item.product && item.product.brand) ? item.product.brand.brand_name : '';
-                    var prodName = '';
-                    if (item.product) {
-                        if (item.product.status == 'Proses BPOM' || !item.product.name) {
-                            prodName = (item.product.formulation ? item.product.formulation.product_name : '') || item.product.name || '-';
-                        } else {
-                            prodName = item.product.name;
-                        }
-                    }
-                    var label = item.product ? (brand.toUpperCase()+' '+prodName).trim() : (item.description||'-');
+                    var prodName = (item.product && item.product.name) ? item.product.name : '';
+                    var descText = item.description || '';
+                    var label = ((descText ? descText + ' - ' : '') + (prodName ? brand.toUpperCase() + ' ' + prodName : '')).trim();
+                    if (!label) label = '-';
                     var formulaNo = (item.formula && item.formula.formula_no) ? item.formula.formula_no : '';
                     var netto = parseFloat(item.netto)||0;
                     var uomSym = item.uom ? (item.uom.symbol||'') : '';

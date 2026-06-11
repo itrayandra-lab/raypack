@@ -231,7 +231,7 @@
                                     <th style="width:32px;">
                                         <input type="checkbox" id="check-all-reserves" title="Pilih semua">
                                     </th>
-                                    <th>Referensi Booking</th>
+                                    <th>Nama Produk</th>
                                     <th>Dibooking Oleh</th>
                                     <th>Qty Booking</th>
                                     <th style="width:130px;">Qty Keluar <span class="text-danger">*</span></th>
@@ -413,7 +413,7 @@ $(document).ready(function () {
                     tbody.append(
                         '<tr data-reserve-id="' + r.id + '">' +
                         '<td><input type="checkbox" class="check-reserve" value="' + r.id + '"></td>' +
-                        '<td>' + r.reference_no + '<br><small class="text-muted">' + r.created_at + '</small></td>' +
+                        '<td>' + r.product_name + '<br><small class="text-muted">' + r.created_at + '</small></td>' +
                         '<td>' + r.requester + '</td>' +
                         '<td class="text-right">' + r.qty + '</td>' +
                         '<td><input type="number" class="form-control input-sm qty-reserve-row" ' +

@@ -21,8 +21,10 @@
                         <thead>
                             <tr>
                                 <th width="5%">No</th>
-                                <th width="75%">Formula & Produk</th>
-                                <th width="25%">Aksi</th>
+                                <th width="30%">Informasi Formula</th>
+                                <th width="25%">Nama Produk (PO)</th>
+                                <th width="30%">Penamaan BPOM</th>
+                                <th width="10%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -54,9 +56,11 @@ $(document).ready(function() {
             url: "{{ route('registration.formulation-inciname.index') }}"
         },
         columns: [
-            { data: 'DT_RowIndex',  name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'formula_info', name: 'formula_no', searchable: true },
-            { data: 'action',       name: 'action', orderable: false, searchable: false }
+            { data: 'DT_RowIndex',     name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'formula_info',    name: 'formula_info', searchable: true },
+            { data: 'nama_produk',     name: 'nama_produk', searchable: false },
+            { data: 'penamaan_bpom',   name: 'penamaan_bpom', searchable: true },
+            { data: 'action',          name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
         pageLength: 10,

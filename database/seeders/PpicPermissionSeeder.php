@@ -12,11 +12,16 @@ class PpicPermissionSeeder extends Seeder
     {
         // Define permissions and the roles they should be assigned to
         $permissionRoles = [
-            'ppic.material-check.view'         => ['PPIC', 'Admin'],
-            'ppic.material-check.create'        => ['PPIC'],
-            'ppic.material-check.booking'       => ['PPIC'],
-            'ppic.material-check.cancel-booking' => ['PPIC', 'Admin'],
-            'ppic.material-check.view-all'      => ['Admin'],
+            'ppic.material-check.view'            => ['PPIC', 'Admin'],
+            'ppic.material-check.create'           => ['PPIC'],
+            'ppic.material-check.booking'          => ['PPIC'],
+            'ppic.material-check.cancel-booking'    => ['PPIC', 'Admin'],
+            'ppic.material-check.view-all'         => ['Admin'],
+            'ppic.packaging-check.view'            => ['PPIC', 'Admin'],
+            'ppic.packaging-check.create'           => ['PPIC'],
+            'ppic.packaging-check.manage'           => ['PPIC'],
+            'ppic.packaging-check.cancel-booking'   => ['PPIC', 'Admin'],
+            'ppic.packaging-check.view-all'         => ['Admin'],
         ];
 
         // Create permissions

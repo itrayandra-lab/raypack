@@ -1,74 +1,68 @@
-PURCHASE REQUISITION
+# DAFTAR PERMISSION — ERP
 
-1. view purchase requests — akses halaman utama
-2. view all purchase requests — lihat semua PR (bukan hanya milik sendiri)
-3. create purchase requests — membuat PR baru
-4. edit purchase requests — mengedit PR
-5. edit purchase requests any status — edit PR di status tertentu
-6. delete purchase requests — menghapus PR
-7. approve purchase requests — approve/review item PR
-8. reject purchase requests — menolak PR (hanya di view show)
+## MONITORING R&D
+1. `monitoring formulas` — Akses ke menu Monitoring R&D (index & show)
+2. `view breakdown inciname percentages` — Visibilitas angka (Fungsi, Konversi, info kalkulasi) di tabel Breakdown INCINAME
 
-PROCUREMENT
+## PURCHASE REQUISITION
+3. `view purchase requests` — akses halaman utama
+4. `view all purchase requests` — lihat semua PR (bukan hanya milik sendiri)
+5. `create purchase requests` — membuat PR baru
+6. `edit purchase requests` — mengedit PR
+7. `edit purchase requests any status` — edit PR di status tertentu
+8. `delete purchase requests` — menghapus PR
+9. `approve purchase requests` — approve/review item PR
+10. `reject purchase requests` — menolak PR (hanya di view show)
 
-1. view procurement orders — akses halaman utama, detail, search PR items
-2. create procurement orders — membuat PO baru
-3. edit procurement orders — edit PO, ubah status PO (Draft → Sent → Open → Closed)
-4. delete procurement orders — hapus PO (khusus status Draft)
+## PROCUREMENT
+11. `view procurement orders` — akses halaman utama, detail, search PR items
+12. `create procurement orders` — membuat PO baru
+13. `edit procurement orders` — edit PO, ubah status PO (Draft → Sent → Open → Closed)
+14. `delete procurement orders` — hapus PO (khusus status Draft)
 
+## RAW MATERIAL WAREHOUSE
+15. `wh-ing.purchase.view` — lihat halaman pembelian (list PO & detail item)
+16. `wh-ing.purchase.receive` — menerima barang (tombol Terima Barang)
+17. `wh-ing.stock.view` — lihat daftar & detail stok
+18. `wh-ing.stock.create` — tambah stok manual (penerimaan manual)
+19. `wh-ing.stock.edit` — edit data stok
+20. `wh-ing.stock.delete` — hapus stok
+21. `wh-ing.stock.release` — lihat & proses pengeluaran barang (termasuk buat pengeluaran, proses keluar)
+22. `wh-ing.booking.cancel` — batalkan booking PPIC
+23. `wh-ing.return.view` — lihat daftar & detail retur
+24. `wh-ing.return.create` — buat retur barang
+25. `wh-ing.return.delete` — hapus retur barang
 
-RAW MATERIAL WAREHOUSE
+## PACKAGING WAREHOUSE
+26. `wh-bk.purchase.view` — lihat daftar & detail pembelian
+27. `wh-bk.purchase.receive` — menerima barang (tombol Terima)
+28. `wh-bk.stock.view` — lihat daftar & detail stok
+29. `wh-bk.stock.create` — tambah stok manual
+30. `wh-bk.stock.edit` — edit data stok
+31. `wh-bk.stock.delete` — hapus stok
+32. `wh-bk.stock.release` — lihat & proses pengeluaran barang
+33. `wh-bk.return.view`
+34. `wh-bk.return.create`
+35. `wh-bk.return.delete`
 
-1. wh-ing.purchase.view — lihat halaman pembelian (list PO & detail item)
-2. wh-ing.purchase.receive — menerima barang (tombol Terima Barang)
+## QUALITY CONTROL
+36. `qc.view` — lihat antrian & riwayat QC
+37. `qc.process` — proses QC (sampling, update status, upload COA)
 
-3. wh-ing.stock.view — lihat daftar & detail stok
-4. wh-ing.stock.create — tambah stok manual (penerimaan manual)
-5. wh-ing.stock.edit — edit data stok
-6. wh-ing.stock.delete — hapus stok
+## PPIC — MATERIAL CHECK
+38. `ppic.material-check.view` — lihat daftar PO, detail sesi cek, riwayat cek
+39. `ppic.material-check.create` — buat sesi cek kebutuhan baru
+40. `ppic.material-check.manage` — update ingredient, refresh stok, buat PR, booking stok
+41. `ppic.material-check.cancel-booking` — batalkan alokasi/booking stok
 
-7. wh-ing.stock.release — lihat & proses pengeluaran barang (termasuk buat pengeluaran, proses keluar)
-8. wh-ing.booking.cancel — batalkan booking PPIC
+## PPIC — FORMULA REVISION
+42. `ppic.formula-revision.view` — lihat daftar pengajuan revisi formulasi
+43. `ppic.formula-revision.create` — ajukan revisi formulasi baru
+44. `ppic.formula-revision.process` — proses revisi (R&D mulai kerjakan)
+45. `ppic.formula-revision.complete` — selesaikan revisi (R&D tautkan formula baru)
+46. `ppic.formula-revision.reject` — tolak pengajuan revisi
 
-9. wh-ing.return.view     — lihat daftar & detail retur
-10. wh-ing.return.create   — buat retur barang
-11. wh-ing.return.delete   — hapus retur barang
-
-
-PACKAGING WAREHOUSE
-
-1. wh-bk.purchase.view   — lihat daftar & detail pembelian
-2. wh-bk.purchase.receive — menerima barang (tombol Terima)
-3. wh-bk.stock.view       — lihat daftar & detail stok
-4. wh-bk.stock.create     — tambah stok manual
-5. wh-bk.stock.edit       — edit data stok
-6. wh-bk.stock.delete     — hapus stok
-7. wh-bk.stock.release    — lihat & proses pengeluaran barang
-8. wh-bk.return.view
-9. wh-bk.return.create
-10. wh-bk.return.delete
-
-QUALITY CONTROL
-1. qc.view      — lihat antrian & riwayat QC
-2. qc.process   — proses QC (sampling, update status, upload COA)
-
-PPIC — MATERIAL CHECK
-
-1. ppic.material-check.view         — lihat daftar PO, detail sesi cek, riwayat cek
-2. ppic.material-check.create       — buat sesi cek kebutuhan baru
-3. ppic.material-check.manage       — update ingredient, refresh stok, buat PR, booking stok
-4. ppic.material-check.cancel-booking — batalkan alokasi/booking stok
-
-PPIC — FORMULA REVISION
-
-1. ppic.formula-revision.view      — lihat daftar pengajuan revisi formulasi
-2. ppic.formula-revision.create    — ajukan revisi formulasi baru
-3. ppic.formula-revision.process   — proses revisi (R&D mulai kerjakan)
-4. ppic.formula-revision.complete  — selesaikan revisi (R&D tautkan formula baru)
-5. ppic.formula-revision.reject    — tolak pengajuan revisi
-
-PPIC — PRODUCTION
-
-1. ppic.produksi.view              — lihat daftar produksi, detail produksi, cetak rencana & batch
-2. ppic.produksi.create            — buat rencana produksi baru
-3. ppic.produksi.update            — edit item produksi, update rencana, ubah status
+## PPIC — PRODUCTION
+47. `ppic.produksi.view` — lihat daftar produksi, detail produksi, cetak rencana & batch
+48. `ppic.produksi.create` — buat rencana produksi baru
+49. `ppic.produksi.update` — edit item produksi, update rencana, ubah status

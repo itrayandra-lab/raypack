@@ -681,8 +681,10 @@
                                                                 <th width="8%">No</th>
                                                                 <th width="30%">Bahan Baku</th>
                                                                 <th width="30%">Inciname</th>
-                                                                <th width="20%">Fungsi</th>
+                                                                @can('view breakdown inciname percentages')
+                                                                <th width="15%">Fungsi</th>
                                                                 <th width="12%">Konversi</th>
+                                                                @endcan
                                                             </tr>
                                                         </thead>
                                                         <tbody id="breakdown-body">
@@ -704,57 +706,60 @@
                                                                             data-conversion="{{ $conversion }}">
                                                                             <td class="text-center">{{ $no++ }}</td>
                                                                             @if($inciIdx == 0)
-                                                                            <td rowspan="{{ $inciMaps->count() }}" style="vertical-align: middle;">
-                                                                                <small>{{ $ingredient->name }}</small>
-                                                                                <a href="#" 
-                                                                                   class="calculation-info-btn" 
-                                                                                   data-toggle="popover" 
-                                                                                   data-trigger="hover" 
-                                                                                   data-placement="right"
-                                                                                   data-html="true"
-                                                                                   data-content='
-                                                                                   <div style="min-width: 280px;">
-                                                                                       <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
-                                                                                           <i class="fa fa-calculator"></i> <strong style="font-size: 13px;">Perhitungan Konversi</strong>
-                                                                                       </div>
-                                                                                       <div style="background: #f8f9fa; padding: 12px; border-radius: 4px; margin-bottom: 10px;">
-                                                                                           <div style="margin-bottom: 8px;">
-                                                                                               <strong style="color: #667eea;">Bahan Baku:</strong><br>
-                                                                                               <span style="font-size: 13px;">{{ $ingredient->name }}</span>
-                                                                                           </div>
-                                                                                           <div style="margin-bottom: 8px;">
-                                                                                               <strong style="color: #667eea;">% Bahan dalam Formula:</strong><br>
-                                                                                               <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.') }}%</span>
-                                                                                           </div>
-                                                                                       </div>
-                                                                                       <div style="font-size: 12px; color: #495057; padding: 5px;">
-                                                                                           <strong style="display: block; margin-bottom: 8px; color: #333;">Rumus untuk setiap INCI:</strong>
-                                                                                           @foreach($inciMaps as $inciItem)
-                                                                                           @php
-                                                                                               $conv = ($detail->percentage / 100) * $inciItem->percentage_breakdown;
-                                                                                               $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
-                                                                                               $percentBahan = rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.');
-                                                                                               $percentInci = rtrim(rtrim(number_format($inciItem->percentage_breakdown, 6, '.', ''), '0'), '.');
-                                                                                           @endphp
-                                                                                           <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
-                                                                                               <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem->inci_name }}</div>
-                                                                                               <div style="font-family: monospace; background: #f0f0f0; padding: 8px; border-radius: 3px; margin-bottom: 5px;">
-                                                                                                   ({{ $percentBahan }}% ÷ 100) × {{ $percentInci }}%
-                                                                                               </div>
-                                                                                               <div style="text-align: right; font-weight: bold; color: #28a745;">
-                                                                                                   = {{ $convFormatted }}%
-                                                                                               </div>
-                                                                                           </div>
-                                                                                           @endforeach
-                                                                                       </div>
-                                                                                   </div>
-                                                                                   '
-                                                                                   style="cursor: pointer; margin-left: 5px;">
-                                                                                    <i class="fa fa-info-circle text-info" style="font-size: 14px;"></i>
-                                                                                </a>
+                                            <td rowspan="{{ $inciMaps->count() }}" style="vertical-align: middle;">
+                                                <small>{{ $ingredient->name }}</small>
+                                                @can('view breakdown inciname percentages')
+                                                <a href="#" 
+                                                   class="calculation-info-btn" 
+                                                   data-toggle="popover" 
+                                                   data-trigger="hover" 
+                                                   data-placement="right"
+                                                   data-html="true"
+                                                   data-content='
+                                                   <div style="min-width: 280px;">
+                                                       <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px;">
+                                                           <i class="fa fa-calculator"></i> <strong style="font-size: 13px;">Perhitungan Konversi</strong>
+                                                       </div>
+                                                       <div style="background: #f8f9fa; padding: 12px; border-radius: 4px; margin-bottom: 10px;">
+                                                           <div style="margin-bottom: 8px;">
+                                                               <strong style="color: #667eea;">Bahan Baku:</strong><br>
+                                                               <span style="font-size: 13px;">{{ $ingredient->name }}</span>
+                                                           </div>
+                                                           <div style="margin-bottom: 8px;">
+                                                               <strong style="color: #667eea;">% Bahan dalam Formula:</strong><br>
+                                                               <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.') }}%</span>
+                                                           </div>
+                                                       </div>
+                                                       <div style="font-size: 12px; color: #495057; padding: 5px;">
+                                                           <strong style="display: block; margin-bottom: 8px; color: #333;">Rumus untuk setiap INCI:</strong>
+                                                           @foreach($inciMaps as $inciItem)
+                                                           @php
+                                                               $conv = ($detail->percentage / 100) * $inciItem->percentage_breakdown;
+                                                               $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
+                                                               $percentBahan = rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.');
+                                                               $percentInci = rtrim(rtrim(number_format($inciItem->percentage_breakdown, 6, '.', ''), '0'), '.');
+                                                           @endphp
+                                                           <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
+                                                               <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem->inci_name }}</div>
+                                                               <div style="font-family: monospace; background: #f0f0f0; padding: 8px; border-radius: 3px; margin-bottom: 5px;">
+                                                                   ({{ $percentBahan }}% ÷ 100) × {{ $percentInci }}%
+                                                               </div>
+                                                               <div style="text-align: right; font-weight: bold; color: #28a745;">
+                                                                   = {{ $convFormatted }}%
+                                                               </div>
+                                                           </div>
+                                                           @endforeach
+                                                       </div>
+                                                   </div>
+                                                   '
+                                                   style="cursor: pointer; margin-left: 5px;">
+                                                    <i class="fa fa-info-circle text-info" style="font-size: 14px;"></i>
+                                                </a>
+                                                @endcan
                                                                             </td>
                                                                             @endif
                                                                             <td><small>{{ $inciMap->inci_name }}</small></td>
+                                                                            @can('view breakdown inciname percentages')
                                                                             <td><small>{{ $inciMap->ingredientFunction->function_name ?? '-' }}</small></td>
                                                                             <td class="text-right conversion-cell" style="vertical-align: middle; background-color: #e8f5e9;">
                                                                                 <small><strong class="text-success conversion-value">
@@ -763,11 +768,13 @@
                                                                                     @endphp%
                                                                                 </strong></small>
                                                                             </td>
+                                                                            @endcan
                                                                         </tr>
                                                                     @endforeach
                                                                 @endif
                                                             @endforeach
                                                         </tbody>
+                                                        @can('view breakdown inciname percentages')
                                                         <tfoot>
                                                             <tr class="bg-light">
                                                                 <td colspan="4" class="text-right"><strong>TOTAL KONVERSI</strong></td>
@@ -791,6 +798,7 @@
                                                                 </td>
                                                             </tr>
                                                         </tfoot>
+                                                        @endcan
                                                     </table>
                                                 </div>
                                             </div>

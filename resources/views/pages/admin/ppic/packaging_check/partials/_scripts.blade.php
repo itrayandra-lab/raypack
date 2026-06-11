@@ -1,0 +1,779 @@
+<script>
+$(document).ready(function() {
+    $('#btn-refresh-stock').on('click', function() {
+        Swal.fire({
+            title: 'Refresh Stok?',
+            text: 'Data stok terkini akan diperbarui.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya, Refresh!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Memperbarui...',
+                    text: 'Mohon tunggu',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                $.ajax({
+                    url: '{{ route("ppic.packaging-check.refresh-stock", $check->id) }}',
+                    method: 'POST',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function(response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: response.message || 'Stok berhasil diperbarui',
+                            timer: 1500,
+                            showConfirmButton: true
+                        }).then(() => { location.reload(); });
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire({ icon: 'error', title: 'Error', text: msg });
+                    }
+                });
+            }
+        });
+    });
+// ─── Utility ────────────────────────────────────────────────────────────
+function updateTotalAlokasi(detailId) {
+    var total = 0;
+    $('#batch-rows-' + detailId + ' .batch-qty').each(function() {
+        total += parseFloat($(this).val()) || 0;
+    });
+    var fmt = parseFloat(total.toFixed(3)).toString();
+    $('#total-alokasi-' + detailId).text(fmt);
+
+    var kebutuhan = parseFloat($('.form-alokasi[data-detail-id="' + detailId + '"]').data('qty-kebutuhan')) || 0;
+    var sisa = kebutuhan - total;
+    var statusDiv = $('#alokasi-status-' + detailId);
+
+    if (total === 0) {
+        statusDiv.hide();
+    } else if (sisa > 0) {
+        statusDiv.html('<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;margin:0;">' +
+            '<i class="fa fa-exclamation-triangle"></i> Masih kurang <strong>' + parseFloat(sisa.toFixed(3)).toString() + '</strong>.</div>');
+        statusDiv.show();
+    } else if (sisa < 0) {
+        statusDiv.html('<div class="alert alert-warning" style="padding:6px 10px;font-size:12px;margin:0;">' +
+            '<i class="fa fa-info-circle"></i> Melebihi kebutuhan (' + parseFloat(Math.abs(sisa).toFixed(3)).toString() + ').</div>');
+        statusDiv.show();
+    } else {
+        statusDiv.html('<div class="alert alert-success" style="padding:6px 10px;font-size:12px;margin:0;">' +
+            '<i class="fa fa-check"></i> Tepat sesuai kebutuhan.</div>');
+        statusDiv.show();
+    }
+}
+
+function getSisaKebutuhan(detailId) {
+    var kebutuhan = parseFloat($('.form-alokasi[data-detail-id="' + detailId + '"]').data('qty-kebutuhan')) || 0;
+    var total = 0;
+    $('#batch-rows-' + detailId + ' .batch-qty').each(function() {
+        total += parseFloat($(this).val()) || 0;
+    });
+    return Math.max(0, kebutuhan - total);
+}
+
+function reindexBatchRows(detailId) {
+    $('#batch-rows-' + detailId + ' .batch-row').each(function(idx) {
+        $(this).find('[name^="batches["]').each(function() {
+            var name = $(this).attr('name');
+            name = name.replace(/batches\[\d+\]/, 'batches[' + idx + ']');
+            $(this).attr('name', name);
+        });
+        $(this).find('.batch-select-ajax').attr('data-row-idx', idx);
+    });
+}
+
+function updateBatchHint($row, qtyAvail, qtyInput, uom) {
+    var hint = $row.find('.batch-qty-hint');
+    if (hint.length === 0) {
+        hint = $('<small class="batch-qty-hint text-muted" style="display:block;font-size:10px;"></small>');
+        $row.find('.batch-qty').closest('.form-group').append(hint);
+    }
+    if (qtyInput > qtyAvail) {
+        hint.html('<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Melebihi stok batch!</span>');
+    } else {
+        var sisa = qtyAvail - qtyInput;
+        hint.html('Sisa batch: ' + parseFloat(sisa.toFixed(3)).toString() + ' ' + uom);
+    }
+}
+
+// ─── Cascade ────────────────────────────────────────────────────────────
+function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uom, form) {
+    $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
+        packaging_type_id: packagingTypeId
+    }, function(allBatches) {
+        var sorted = allBatches.sort(function(a, b) {
+            if (a.expiry_date !== b.expiry_date) {
+                return a.expiry_date < b.expiry_date ? -1 : 1;
+            }
+            return a.id - b.id;
+        });
+
+        var idx = -1;
+        for (var i = 0; i < sorted.length; i++) {
+            if (sorted[i].id == afterStockId) {
+                idx = i;
+                break;
+            }
+        }
+        var nextBatch = sorted[idx + 1];
+        if (!nextBatch) {
+            if (kebutuhan > 0) {
+                var statusDiv = $('#alokasi-status-' + detailId);
+                statusDiv.html('<div class="alert alert-warning" style="padding:6px 10px;font-size:12px;margin:0;">' +
+                    '<i class="fa fa-info-circle"></i> Stok batch tidak mencukupi. Kekurangan: <strong>' + kebutuhan + '</strong> ' + uom +
+                    '. Ajukan pengadaan jika perlu.</div>');
+                statusDiv.show();
+            }
+            return;
+        }
+
+        var rowCount = $('#batch-rows-' + detailId + ' .batch-row').length;
+        var qtyAvail = parseFloat(nextBatch.qty_available) || 0;
+        var qtyToUse = Math.min(qtyAvail, kebutuhan);
+
+        var newRow = '' +
+            '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+            '<div class="row">' +
+            '<div class="col-md-7">' +
+            '<div class="form-group" style="margin-bottom:6px;">' +
+            '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+            '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-ajax" ' +
+            'data-detail-id="' + detailId + '" ' +
+            'data-packaging-type-id="' + packagingTypeId + '" ' +
+            'data-selected-stock-id="' + nextBatch.id + '" ' +
+            'data-row-idx="' + rowCount + '" required>' +
+            '<option value="' + nextBatch.id + '" selected>' +
+            nextBatch.batch_number + ' — Tersedia: ' +
+            (nextBatch.qty_available == Math.floor(nextBatch.qty_available)
+                ? nextBatch.qty_available.toLocaleString('id-ID')
+                : parseFloat(nextBatch.qty_available.toFixed(3)).toString().replace('.', ',')) +
+            ' | Exp: ' + (nextBatch.expiry_date ? new Date(nextBatch.expiry_date).toLocaleDateString('id-ID') : '-') +
+            '</option>' +
+            '</select>' +
+            '</div>' +
+            '</div>' +
+            '<div class="col-md-4">' +
+            '<div class="form-group" style="margin-bottom:6px;">' +
+            '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+            '<div class="input-group">' +
+            '<input type="number" name="batches[' + rowCount + '][qty]" class="form-control batch-qty" ' +
+            'data-detail-id="' + detailId + '" step="0.001" min="0.001" required placeholder="0" ' +
+            'value="' + qtyToUse + '">' +
+            '<span class="input-group-addon">' + uom + '</span>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+            '<div class="col-md-1" style="padding-top:22px;">' +
+            '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" title="Hapus baris">' +
+            '<i class="fa fa-times"></i>' +
+            '</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>';
+
+        $('#batch-rows-' + detailId).append(newRow);
+        reindexBatchRows(detailId);
+        updateTotalAlokasi(detailId);
+
+        var sisaSetelah = getSisaKebutuhan(detailId);
+        if (sisaSetelah > 0 && qtyToUse >= qtyAvail) {
+            cascadeNextBatch(detailId, packagingTypeId, nextBatch.id, sisaSetelah, uom, form);
+        }
+    });
+}
+
+// ─── Batch Select2 init ────────────────────────────────────────────────
+function initBatchSelect2($select, packagingTypeId, detailId, selectedStockId) {
+    $select.select2({
+        ajax: {
+            url: '{{ route("ppic.packaging-check.get-batches") }}',
+            dataType: 'json',
+            delay: 300,
+            data: function(params) {
+                return {
+                    q: params.term || '',
+                    p: params.page || 1,
+                    packaging_type_id: packagingTypeId,
+                    selected_stock_id: selectedStockId || ''
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: data.pagination
+                };
+            },
+            cache: true
+        },
+        minimumInputLength: 0,
+        placeholder: '-- Pilih Batch --',
+        allowClear: true,
+        templateResult: function(data) {
+            if (data.loading) return data.text;
+            var avail = parseFloat(data.qty_available) || 0;
+            if (avail <= 0) {
+                return $('<span><s>' + data.text + '</s> <span class="text-danger">(stok habis)</span></span>');
+            }
+            return data.text;
+        },
+        templateSelection: function(data) {
+            return data.text || '-- Pilih Batch --';
+        }
+    }).on('select2:selecting', function(e) {
+        var data = e.params.args.data;
+        var avail = parseFloat(data.qty_available) || 0;
+        if (avail <= 0) {
+            e.preventDefault();
+            Swal.fire({
+                icon: 'warning',
+                title: 'Stok Habis',
+                text: 'Batch ini tidak memiliki stok tersedia.'
+            });
+        }
+    }).on('select2:select', function(e) {
+        var data = e.params.data;
+        var $row = $(this).closest('.batch-row');
+        var qtyAvail = parseFloat(data.qty_available) || 0;
+        var qtyInput = parseFloat($row.find('.batch-qty').val()) || 0;
+        var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
+
+        if (qtyInput > qtyAvail) {
+            $row.find('.batch-qty').val(qtyAvail);
+            qtyInput = qtyAvail;
+        }
+
+        updateBatchHint($row, qtyAvail, qtyInput, uom);
+        updateTotalAlokasi(detailId);
+
+        var sisa = getSisaKebutuhan(detailId);
+        if (sisa > 0 && qtyInput >= qtyAvail && qtyAvail > 0) {
+            cascadeNextBatch(detailId, packagingTypeId, data.id, sisa, uom, $(this).closest('form'));
+        }
+    }).on('select2:clear', function() {
+        var $row = $(this).closest('.batch-row');
+        $row.find('.batch-qty').val('');
+        $row.find('.batch-qty-hint').remove();
+        updateTotalAlokasi(detailId);
+    });
+
+    if (selectedStockId) {
+        var preselected = $select.find('option[value="' + selectedStockId + '"]');
+        if (preselected.length) {
+            $select.val(selectedStockId).trigger('change');
+        }
+    }
+}
+
+// ─── Supplier select ────────────────────────────────────────────────────
+function loadSuppliers(packagingTypeId, $supSelect, selectedId) {
+    if (!packagingTypeId) {
+        $supSelect.html('<option value="">Tidak ada supplier</option>');
+        return;
+    }
+    $.getJSON('{{ route("ppic.packaging-check.get-suppliers") }}', {
+        packaging_type_id: packagingTypeId
+    }, function(data) {
+        $supSelect.empty();
+        $supSelect.append('<option value="">-- Pilih Supplier --</option>');
+        $.each(data, function(i, s) {
+            var selected = (selectedId && s.id == selectedId) ? 'selected' : '';
+            $supSelect.append('<option value="' + s.id + '" ' + selected + '>' + s.text + '</option>');
+        });
+    });
+}
+
+// ─── Event Handlers ─────────────────────────────────────────────────────
+
+// Batch qty change
+$(document).on('input change', '.batch-qty', function() {
+    var detailId = $(this).data('detail-id');
+    var $row = $(this).closest('.batch-row');
+    var $select = $row.find('.batch-select-ajax');
+    var qtyInput = parseFloat($(this).val()) || 0;
+
+    if ($select.select2('data') && $select.select2('data')[0]) {
+        var qtyAvail = parseFloat($select.select2('data')[0].qty_available) || 0;
+        var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
+        updateBatchHint($row, qtyAvail, qtyInput, uom);
+    }
+    updateTotalAlokasi(detailId);
+});
+
+// Add batch row
+$(document).on('click', '.btn-add-batch-row', function() {
+    var detailId = $(this).data('detail-id');
+    var packagingTypeId = $(this).data('packaging-type-id');
+    var rowCount = $('#batch-rows-' + detailId + ' .batch-row').length;
+    var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
+    var sisaKebutuhan = getSisaKebutuhan(detailId);
+
+    var newRow = '' +
+        '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+        '<div class="row">' +
+        '<div class="col-md-7">' +
+        '<div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+        '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-ajax" ' +
+        'data-detail-id="' + detailId + '" ' +
+        'data-packaging-type-id="' + packagingTypeId + '" ' +
+        'data-selected-stock-id="" ' +
+        'data-row-idx="' + rowCount + '" required>' +
+        '<option value="">-- Pilih Batch --</option>' +
+        '</select>' +
+        '</div>' +
+        '</div>' +
+        '<div class="col-md-4">' +
+        '<div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+        '<div class="input-group">' +
+        '<input type="number" name="batches[' + rowCount + '][qty]" class="form-control batch-qty" ' +
+        'data-detail-id="' + detailId + '" step="0.001" min="0.001" required placeholder="0" ' +
+        'value="' + sisaKebutuhan + '">' +
+        '<span class="input-group-addon">' + uom + '</span>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="col-md-1" style="padding-top:22px;">' +
+        '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" title="Hapus baris">' +
+        '<i class="fa fa-times"></i>' +
+        '</button>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+
+    $('#batch-rows-' + detailId).append(newRow);
+
+    var $newSelect = $('#batch-rows-' + detailId + ' .batch-row:last .batch-select-ajax');
+    initBatchSelect2($newSelect, packagingTypeId, detailId, '');
+
+    var removeBtns = $('#batch-rows-' + detailId + ' .btn-remove-batch-row');
+    removeBtns.prop('disabled', false);
+    updateTotalAlokasi(detailId);
+});
+
+// Remove batch row
+$(document).on('click', '.btn-remove-batch-row', function() {
+    var $row = $(this).closest('.batch-row');
+    var detailId = $row.find('.batch-select-ajax').data('detail-id');
+    $row.find('.batch-select-ajax').select2('destroy');
+    $row.remove();
+    var rows = $('#batch-rows-' + detailId + ' .batch-row');
+    if (rows.length <= 1) {
+        rows.find('.btn-remove-batch-row').prop('disabled', true);
+    }
+    reindexBatchRows(detailId);
+    updateTotalAlokasi(detailId);
+});
+
+// ─── FORM SUBMIT: Alokasi ──────────────────────────────────────────────
+$(document).on('submit', '.form-alokasi', function(e) {
+    e.preventDefault();
+    var $form = $(this);
+    var detailId = $form.data('detail-id');
+    var $submitBtn = $form.find('.btn-submit-alokasi');
+
+    var valid = true;
+    $form.find('.batch-select-ajax').each(function() {
+        if (!$(this).val()) {
+            valid = false;
+            $(this).closest('.form-group').addClass('has-error');
+        } else {
+            $(this).closest('.form-group').removeClass('has-error');
+        }
+    });
+
+    if (!valid) {
+        Swal.fire({ icon: 'warning', title: 'Lengkapi Data', text: 'Pilih batch untuk semua baris.' });
+        return;
+    }
+
+    $submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+    $.ajax({
+        url: $form.attr('action'),
+        method: 'POST',
+        data: $form.serialize(),
+        success: function(response) {
+            $submitBtn.prop('disabled', false).html('<i class="fa fa-bookmark"></i> Konfirmasi Booking');
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil',
+                html: response.message || 'Booking berhasil.',
+                timer: 2000,
+                showConfirmButton: true
+            }).then(function() {
+                location.reload();
+            });
+        },
+        error: function(xhr) {
+            $submitBtn.prop('disabled', false).html('<i class="fa fa-bookmark"></i> Konfirmasi Booking');
+            var msg = 'Terjadi kesalahan';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                msg = xhr.responseJSON.message;
+            }
+            Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+        }
+    });
+});
+
+// ─── MODAL ALOKASI: Show ────────────────────────────────────────────────
+$(document).on('shown.bs.modal', '[id^="modal-alokasi-"]', function() {
+    var $modal = $(this);
+    var detailId = $modal.find('.form-alokasi').data('detail-id');
+    var packagingTypeId = $modal.find('.batch-select-ajax').data('packaging-type-id');
+
+    $modal.find('.batch-select-ajax').each(function() {
+        var $select = $(this);
+        var selectedStockId = $select.data('selected-stock-id') || '';
+        if (!$select.data('select2-initialized')) {
+            initBatchSelect2($select, packagingTypeId, detailId, selectedStockId);
+            $select.data('select2-initialized', true);
+        }
+    });
+
+    var $firstSelect = $modal.find('.batch-select-ajax').first();
+    if ($firstSelect.length && !$firstSelect.val()) {
+        $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
+            packaging_type_id: packagingTypeId
+        }, function(batches) {
+            if (batches.length > 0) {
+                var firstBatch = batches[0];
+                var $option = new Option(
+                    firstBatch.batch_number + ' — Tersedia: ' +
+                    (firstBatch.qty_available == Math.floor(firstBatch.qty_available)
+                        ? firstBatch.qty_available.toLocaleString('id-ID')
+                        : parseFloat(firstBatch.qty_available.toFixed(3)).toString().replace('.', ',')) +
+                    ' | Exp: ' + (firstBatch.expiry_date ? new Date(firstBatch.expiry_date).toLocaleDateString('id-ID') : '-'),
+                    firstBatch.id, true, true
+                );
+                $firstSelect.append($option).trigger('change');
+
+                var kebutuhan = parseFloat($('.form-alokasi[data-detail-id="' + detailId + '"]').data('qty-kebutuhan')) || 0;
+                var qtyAvail = parseFloat(firstBatch.qty_available) || 0;
+                var qtyToUse = Math.min(qtyAvail, kebutuhan);
+                $firstSelect.closest('.batch-row').find('.batch-qty').val(qtyToUse);
+
+                var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
+                updateTotalAlokasi(detailId);
+
+                if (kebutuhan > qtyAvail) {
+                    cascadeNextBatch(detailId, packagingTypeId, firstBatch.id, kebutuhan - qtyAvail, uom, $('.form-alokasi'));
+                }
+            }
+        });
+    }
+});
+
+// ─── MODAL ALOKASI: Hidden ─────────────────────────────────────────────
+$(document).on('hidden.bs.modal', '[id^="modal-alokasi-"]', function() {
+    var $modal = $(this);
+    $modal.find('.batch-select-ajax').each(function() {
+        if ($(this).data('select2-initialized')) {
+            $(this).select2('destroy');
+            $(this).data('select2-initialized', false);
+        }
+    });
+    $modal.find('.batch-row:not(:first)').remove();
+    $modal.find('.batch-row:first .batch-qty').val('');
+    $modal.find('.batch-row:first .batch-select-ajax').val('').find('option:not(:first)').remove();
+    $modal.find('.btn-remove-batch-row').prop('disabled', true);
+    $modal.find('#alokasi-status-' + $modal.find('.form-alokasi').data('detail-id')).hide();
+    updateTotalAlokasi($modal.find('.form-alokasi').data('detail-id'));
+});
+
+// ─── CANCEL BOOKING ─────────────────────────────────────────────────────
+$(document).on('click', '.btn-batal-alokasi', function() {
+    var $btn = $(this);
+    var detailId = $btn.data('detail-id');
+    var checkId = $btn.data('check-id');
+    var url = $btn.data('url');
+
+    Swal.fire({
+        title: 'Batalkan Booking?',
+        text: 'Semua alokasi untuk bahan ini akan dibatalkan.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Ya, Batalkan!',
+        cancelButtonText: 'Batal'
+    }).then(function(result) {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: url,
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    detail_id: detailId
+                },
+                success: function(response) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message,
+                        timer: 1500,
+                        showConfirmButton: true
+                    }).then(function() {
+                        location.reload();
+                    });
+                },
+                error: function(xhr) {
+                    var msg = 'Gagal membatalkan booking';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    }
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+                }
+            });
+        }
+    });
+});
+
+// ─── FORM SUBMIT: Single PR ────────────────────────────────────────────
+$(document).on('submit', '.form-ajukan-pr', function(e) {
+    e.preventDefault();
+    var $form = $(this);
+    var $submitBtn = $form.find('.btn-submit-pr');
+
+    $submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengajukan...');
+
+    $.ajax({
+        url: $form.attr('action'),
+        method: 'POST',
+        data: $form.serialize(),
+        success: function(response) {
+            $submitBtn.prop('disabled', false).html('<i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing');
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil',
+                html: response.message,
+                timer: 3000,
+                showConfirmButton: true
+            }).then(function() {
+                location.reload();
+            });
+        },
+        error: function(xhr) {
+            $submitBtn.prop('disabled', false).html('<i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing');
+            var msg = 'Gagal mengajukan';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                msg = xhr.responseJSON.message;
+            }
+            Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+        }
+    });
+});
+
+// ─── BULK PR ───────────────────────────────────────────────────────────
+$(document).on('change', '#check-all', function() {
+    var checked = $(this).prop('checked');
+    $('.check-detail').each(function() {
+        $(this).prop('checked', checked);
+    });
+    updateBulkBar();
+});
+
+$(document).on('change', '.check-detail', function() {
+    updateBulkBar();
+    var total = $('.check-detail').length;
+    var checked = $('.check-detail:checked').length;
+    if (checked === total) {
+        $('#check-all').prop('checked', true).prop('indeterminate', false);
+    } else if (checked === 0) {
+        $('#check-all').prop('checked', false).prop('indeterminate', false);
+    } else {
+        $('#check-all').prop('indeterminate', true);
+    }
+});
+
+function updateBulkBar() {
+    var checked = $('.check-detail:checked').length;
+    if (checked > 0) {
+        $('#bulk-action-bar').show();
+        $('#selected-count').text(checked);
+    } else {
+        $('#bulk-action-bar').hide();
+    }
+}
+
+$(document).on('click', '#btn-bulk-ajukan', function() {
+    var items = [];
+    $('.check-detail:checked').each(function() {
+        items.push({
+            id: $(this).val(),
+            nama: $(this).data('nama'),
+            qty: $(this).data('qty'),
+            supplier: $(this).data('supplier'),
+            required_date: $(this).data('required-date')
+        });
+    });
+
+    if (items.length === 0) return;
+
+    $('#bulk-modal-subtitle').text('(' + items.length + ' item)');
+    var tbody = $('#bulk-items-tbody').empty();
+    $.each(items, function(i, item) {
+        tbody.append(
+            '<tr>' +
+            '<td>' + (i + 1) + '</td>' +
+            '<td>' + item.nama + '</td>' +
+            '<td>' + item.qty + '</td>' +
+            '<td>' + (item.supplier || '-') + '</td>' +
+            '</tr>'
+        );
+    });
+    $('#modal-bulk-ajukan').modal('show');
+});
+
+$(document).on('click', '#btn-submit-bulk-pr', function() {
+    var $btn = $(this);
+    var detailIds = [];
+    $('.check-detail:checked').each(function() {
+        detailIds.push($(this).val());
+    });
+
+    if (detailIds.length === 0) {
+        Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang akan diajukan.' });
+        return;
+    }
+
+    $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengajukan...');
+
+    $.ajax({
+        url: '{{ route("ppic.packaging-check.bulk-purchase-request", $check->id) }}',
+        method: 'POST',
+        data: {
+            _token: '{{ csrf_token() }}',
+            detail_ids: detailIds,
+            required_date: $('#bulk-required-date').val(),
+            note: $('#bulk-note').val()
+        },
+        success: function(response) {
+            $btn.prop('disabled', false).html('<i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing');
+            $('#modal-bulk-ajukan').modal('hide');
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil',
+                html: response.message,
+                timer: 3000,
+                showConfirmButton: true
+            }).then(function() {
+                location.reload();
+            });
+        },
+        error: function(xhr) {
+            $btn.prop('disabled', false).html('<i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing');
+            var msg = 'Gagal';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                msg = xhr.responseJSON.message;
+            }
+            Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+        }
+    });
+});
+
+// ─── SUPPLIER MODAL ────────────────────────────────────────────────────
+$(document).on('show.bs.modal', '[id^="modal-ubah-"]', function() {
+    var $modal = $(this);
+    var $select = $modal.find('select[name="supplier_id"]');
+    var packagingTypeId = $modal.find('input[name="packaging_type_id"]').val();
+    var currentSupplier = $select.data('current-supplier') || '';
+    loadSuppliers(packagingTypeId, $select, currentSupplier);
+});
+
+// ─── PR PROGRESS ───────────────────────────────────────────────────────
+$(document).on('click', '.btn-pr-progress', function() {
+    var prItemId = $(this).data('pr-item-id');
+    var nama = $(this).data('nama');
+
+    $('#pr-progress-item-name').text('— ' + nama);
+    $('#pr-progress-body').html(
+        '<div class="text-center" style="padding:30px;">' +
+        '<i class="fa fa-spinner fa-spin fa-2x text-muted"></i>' +
+        '<p class="text-muted" style="margin-top:10px;">Memuat data...</p>' +
+        '</div>'
+    );
+    $('#modal-pr-progress').modal('show');
+
+    $.ajax({
+        url: '{{ route("ppic.packaging-check.get-pr-progress") }}',
+        type: 'GET',
+        data: { pr_item_id: prItemId },
+        dataType: 'json',
+        success: function(response) {
+            if (!response.success) {
+                $('#pr-progress-body').html(
+                    '<div class="alert alert-danger">Gagal memuat data.</div>');
+                return;
+            }
+
+            var html = '<div class="pr-progress-tree">';
+
+            $.each(response.steps, function(i, step) {
+                var statusClass = step.status || 'pending';
+                html += '<div class="pr-progress-step ' + statusClass +
+                '">';
+                html += '<div class="pr-step-icon"><i class="fa ' + step
+                    .icon + '"></i></div>';
+                html += '<div class="pr-step-content">';
+                html += '<p class="step-title">' + step.title + '</p>';
+                html += '<p class="step-subtitle">' + step.subtitle +
+                '</p>';
+                html += '<p class="step-detail">' + step.detail + '</p>';
+
+                if (step.batches && step.batches.length > 0) {
+                    html += '<div class="pr-step-batches">';
+                    $.each(step.batches, function(j, batch) {
+                        var cls = batch.status.replace(' ', '-');
+                        html += '<span class="batch-item ' + cls +
+                            '">';
+                        html += '<strong>' + batch.batch +
+                            '</strong> — ' + batch.qty;
+                        if (batch.expiry !== '-') html +=
+                            ' &nbsp;·&nbsp; Kadaluarsa: ' + batch
+                            .expiry;
+                        html +=
+                            ' &nbsp;<span style="font-size:10px;font-weight:600;">' +
+                            (batch.label || batch.status) +
+                            '</span>';
+                        html += '</span>';
+                    });
+                    html += '</div>';
+                }
+
+                html += '</div></div>';
+            });
+
+            html += '</div>';
+            $('#pr-progress-body').html(html);
+        },
+        error: function() {
+            $('#pr-progress-body').html(
+                '<div class="alert alert-danger">Gagal memuat data progress.</div>'
+            );
+        }
+    });
+});
+
+// ─── BULK MODAL: reset on hidden ───────────────────────────────────────
+$('#modal-bulk-ajukan').on('hidden.bs.modal', function() {
+    $('#bulk-items-tbody').empty();
+});
+
+// Ensure all select2 elements have proper styling after modal close
+$(document).on('hidden.bs.modal', '.modal', function() {
+    $(this).find('.select2-container').remove();
+});
+});
+</script>

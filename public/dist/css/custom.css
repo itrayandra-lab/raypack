@@ -246,6 +246,25 @@
 #wrapper.enlarged .left.side-menu #sidebar-menu a.subdrop {
     color: #00a995 !important;
 }
+
+/* ===== SIDEBAR LABELS ===== */
+.sidebar-label {
+    padding: 12px 25px 4px 25px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    color: #b0bec5 !important;
+    list-style: none !important;
+    cursor: default !important;
+}
+#wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > ul .sidebar-label {
+    padding: 12px 20px 4px 20px !important;
+    font-size: 10px !important;
+}
+#sidebar-menu ul ul .sidebar-label {
+    padding: 12px 25px 4px 65px !important;
+}
 .panel-primary > .panel-heading {
     background-color: #00a995 !important;
     border-radius: 5px 5px 0 0 !important;

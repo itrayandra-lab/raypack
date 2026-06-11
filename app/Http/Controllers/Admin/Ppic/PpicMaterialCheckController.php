@@ -13,6 +13,7 @@ use App\Services\StockService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class PpicMaterialCheckController extends Controller
@@ -1389,9 +1390,29 @@ $stokGudang = Stock::where('status_qc', 'Release')
                     return '<strong>' . $date . '</strong><br><small class="text-muted">' . $user . '</small>';
                 })
                 ->addColumn('action', function($check) {
-                    return '<a href="' . route('ppic.material-check.show', $check->id) . '" class="btn btn-info btn-xs">
+                    $bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                    $hasBooking = $bookingCount > 0;
+
+                    $btn = '<a href="' . route('ppic.material-check.show', $check->id) . '" class="btn btn-info btn-xs">
                                 <i class="fa fa-eye"></i> Detail
                             </a>';
+                    $btn .= ' <button type="button" class="btn btn-warning btn-xs btn-edit-check"
+                                data-check-id="' . $check->id . '"
+                                data-edit-url="' . route('ppic.material-check.edit', $check->id) . '"
+                                data-booking-count="' . $bookingCount . '"
+                                data-has-booking="' . ($hasBooking ? '1' : '0') . '"
+                                title="' . ($hasBooking ? $bookingCount . ' bahan sudah dibooking' : 'Edit sesi cek') . '">
+                                <i class="fa fa-edit"></i>
+                            </button>';
+                    $btn .= ' <button type="button" class="btn btn-danger btn-xs btn-delete-check"
+                                data-check-id="' . $check->id . '"
+                                data-delete-url="' . route('ppic.material-check.destroy', $check->id) . '"
+                                data-booking-count="' . $bookingCount . '"
+                                data-has-booking="' . ($hasBooking ? '1' : '0') . '"
+                                title="' . ($hasBooking ? $bookingCount . ' bahan sudah dibooking' : 'Hapus sesi cek') . '">
+                                <i class="fa fa-trash"></i>
+                            </button>';
+                    return $btn;
                 })
                 ->filterColumn('po_number_display', function($query, $keyword) {
                     $query->whereHas('purchaseOrder', function($q) use ($keyword) {
@@ -1429,6 +1450,164 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
         $page = 'PPIC - Riwayat Cek';
         return view('pages.admin.ppic.material_check.history', compact('page'));
+    }
+
+    /**
+     * Show edit form for a material check (only if no bookings exist).
+     */
+    public function edit(PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+
+        $check->load([
+            'details.ingredientMaster',
+            'purchaseOrder.customer',
+            'poItem.product.brand',
+            'poItem.uom',
+            'formula',
+            'uom',
+        ]);
+
+        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
+        if ($hasBooking) {
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+        }
+
+        // Ambil sesi cek lain untuk PO yang sama (untuk accordion existing checks)
+        $existingChecks = PpicMaterialCheck::with(['details', 'creator'])
+            ->where('po_id', $check->po_id)
+            ->where('id', '!=', $check->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $po      = $check->purchaseOrder;
+        $poItem  = $check->poItem;
+        $formula = $check->formula;
+
+        $page = 'PPIC - Edit Cek Kebutuhan Bahan Baku';
+        return view('pages.admin.ppic.material_check.edit', compact('check', 'page', 'po', 'poItem', 'formula', 'existingChecks'));
+    }
+
+    /**
+     * Update a material check (re-run calculation, only if no bookings exist).
+     */
+    public function update(Request $request, PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+
+        $check->load('details');
+
+        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
+        if ($hasBooking) {
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+        }
+
+        $validated = $request->validate([
+            'qty_produksi'   => 'required|numeric|min:0.001',
+            'overhead_type'  => 'in:Persentase,Nominal,None',
+            'overhead_value' => 'numeric|min:0',
+            'notes'          => 'nullable|string|max:1000',
+        ]);
+
+        if ($validated['overhead_type'] === 'Persentase') {
+            if ($validated['overhead_value'] < 0 || $validated['overhead_value'] > 100) {
+                return redirect()->back()->withInput()->with('error', 'Nilai overhead persentase harus antara 0 dan 100.');
+            }
+        }
+
+        try {
+            $poItem = $check->poItem;
+            if (!$poItem) {
+                throw new \RuntimeException('PO Item tidak ditemukan.');
+            }
+
+            $nettoProduk   = (float) $poItem->netto;
+            $totalProduksi = $this->service->calculateTotalProduksi(
+                (float) $validated['qty_produksi'],
+                $nettoProduk,
+                $validated['overhead_type'] ?? 'None',
+                (float) ($validated['overhead_value'] ?? 0)
+            );
+
+            $formula = $this->service->fetchFormula((int) $poItem->formula_id);
+            $materialNeeds = $this->service->calculateMaterialNeeds($formula->details, $totalProduksi);
+            $materialNeeds = $this->service->checkStockAvailability($materialNeeds);
+
+            DB::transaction(function () use ($check, $validated, $totalProduksi, $materialNeeds, $nettoProduk) {
+                $check->update([
+                    'qty_produksi'   => (float) $validated['qty_produksi'],
+                    'netto_produk'   => $nettoProduk,
+                    'overhead_type'  => $validated['overhead_type'] ?? 'None',
+                    'overhead_value' => (float) ($validated['overhead_value'] ?? 0),
+                    'total_produksi' => $totalProduksi,
+                    'notes'          => $validated['notes'] ?? null,
+                ]);
+
+                $check->details()->delete();
+
+                foreach ($materialNeeds as $need) {
+                    PpicMaterialCheckDetail::create([
+                        'check_id'             => $check->id,
+                        'ingredient_master_id' => $need['ingredient_master_id'],
+                        'formula_detail_id'    => $need['formula_detail_id'],
+                        'percentage'           => $need['percentage'],
+                        'qty_kebutuhan'        => $need['qty_kebutuhan'],
+                        'status_ketersediaan'  => $need['status_ketersediaan'],
+                        'selisih_kekurangan'   => $need['selisih_kekurangan'],
+                    ]);
+                }
+            });
+
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('success', 'Data pengecekan berhasil diperbarui.');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Delete a material check (only if no bookings exist).
+     */
+    public function destroy(PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+
+        $check->load('details');
+        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
+
+        if ($hasBooking) {
+            if (request()->expectsJson() || request()->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.'], 422);
+            }
+
+            return redirect()->route('ppic.material-check.show', $check->id)
+                ->with('error', 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+        }
+
+        try {
+            DB::transaction(function () use ($check) {
+                $check->details()->delete();
+                $check->formulaRevisions()->delete();
+                $check->delete();
+            });
+
+            if (request()->expectsJson() || request()->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Sesi pengecekan berhasil dihapus.']);
+            }
+
+            return redirect()->route('ppic.material-check.history')
+                ->with('success', 'Sesi pengecekan berhasil dihapus.');
+        } catch (\Exception $e) {
+            if (request()->expectsJson() || request()->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Gagal menghapus sesi: ' . $e->getMessage()], 422);
+            }
+
+            return redirect()->route('ppic.material-check.history')
+                ->with('error', 'Gagal menghapus sesi: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -1471,6 +1650,13 @@ $stokGudang = Stock::where('status_qc', 'Release')
                         $keterangan,
                         $userId
                     );
+
+                    if ($check->poItem && $check->poItem->product) {
+                        $reserve->update([
+                            'referensi_product' => $check->poItem->product->name,
+                            'product_id'        => $check->poItem->product->id,
+                        ]);
+                    }
 
                     $reserveIds[]    = $reserve->id;
                     $batchNumbers[]  = $stock->batch_number;
@@ -1560,6 +1746,13 @@ return response()->json([
                 $validated['keterangan'] ?? '',
                 $userId
             );
+
+            if ($check->poItem && $check->poItem->product) {
+                $reserve->update([
+                    'referensi_product' => $check->poItem->product->name,
+                    'product_id'        => $check->poItem->product->id,
+                ]);
+            }
 
 // Update detail: simpan reserve ID dan tandai CUKUP
              $detail->update([

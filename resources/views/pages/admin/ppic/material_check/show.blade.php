@@ -304,16 +304,25 @@
                                             @endif
                                         </td>
                                         <td style="white-space:nowrap;">
-                                            <button type="button" class="btn btn-default btn-xs" data-toggle="modal"
-                                                data-target="#modal-ubah-{{ $detail->id }}" title="Ubah Supplier">
-                                                <i class="fa fa-truck"></i> Supplier
-                                            </button>
+                                            @php $reserveConsumed = $detail->stockReserve && $detail->stockReserve->status !== 'Pending'; @endphp
+                                            @if (!$reserveConsumed)
+                                                <button type="button" class="btn btn-default btn-xs" data-toggle="modal"
+                                                    data-target="#modal-ubah-{{ $detail->id }}" title="Ubah Supplier">
+                                                    <i class="fa fa-truck"></i> Supplier
+                                                </button>
+                                            @endif
 
                                             @if ($bisaAlokasi)
                                                 @if ($detail->stock_reserve_id)
-                                                    <span class="label label-info" style="margin-left:2px;">
-                                                        <i class="fa fa-check"></i> Sudah Dibooking
-                                                    </span>
+                                                    @if ($reserveConsumed)
+                                                        <span class="label label-success" style="margin-left:2px;">
+                                                            <i class="fa fa-check-circle"></i> Sudah Diturunkan
+                                                        </span>
+                                                    @else
+                                                        <span class="label label-info" style="margin-left:2px;">
+                                                            <i class="fa fa-check"></i> Sudah Dibooking
+                                                        </span>
+                                                    @endif
                                                     @if (isset($batchInfoByDetail[$detail->id]) && $batchInfoByDetail[$detail->id])
                                                         <br><small class="text-primary"
                                                             style="font-size:10px;margin-left:2px;">
@@ -321,13 +330,15 @@
                                                             {{ $batchInfoByDetail[$detail->id] }}
                                                         </small>
                                                     @endif
-                                                    <button type="button" class="btn btn-danger btn-xs btn-batal-alokasi"
-                                                        style="margin-left:2px;" title="Batalkan Booking"
-                                                        data-detail-id="{{ $detail->id }}"
-                                                        data-check-id="{{ $check->id }}"
-                                                        data-url="{{ route('ppic.material-check.cancel-booking', $check->id) }}">
-                                                        <i class="fa fa-times"></i>
-                                                    </button>
+                                                    @if (!$reserveConsumed)
+                                                        <button type="button" class="btn btn-danger btn-xs btn-batal-alokasi"
+                                                            style="margin-left:2px;" title="Batalkan Booking"
+                                                            data-detail-id="{{ $detail->id }}"
+                                                            data-check-id="{{ $check->id }}"
+                                                            data-url="{{ route('ppic.material-check.cancel-booking', $check->id) }}">
+                                                            <i class="fa fa-times"></i>
+                                                        </button>
+                                                    @endif
                                                 @else
                                                     <button type="button" class="btn btn-success btn-xs"
                                                         data-toggle="modal"

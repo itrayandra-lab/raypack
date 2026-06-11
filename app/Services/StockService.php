@@ -395,18 +395,20 @@ StockMovement::create([
             $finalNotes  = implode(' ', array_filter([$notes, $partialNote])) ?: null;
 
             StockMovement::create([
-                'stock_id'         => $locked->id,
-                'transaction_date' => now()->toDateString(),
-                'batch_number'     => $locked->batch_number,
-                'movement_type'    => 'Keluar',
-                'qty_change'       => -$qty,
-                'original_uom_id'  => $originalUomId,
-                'converted_uom_id' => $convertedUomId,
-                'original_qty'     => $originalQty,
-                'converted_qty'    => $qty,
-                'reference_no'     => $referenceNo,
-                'notes'            => $finalNotes,
-                'created_by'       => $userId,
+                'stock_id'          => $locked->id,
+                'transaction_date'  => now()->toDateString(),
+                'batch_number'      => $locked->batch_number,
+                'movement_type'     => 'Keluar',
+                'qty_change'        => -$qty,
+                'original_uom_id'   => $originalUomId,
+                'converted_uom_id'  => $convertedUomId,
+                'original_qty'      => $originalQty,
+                'converted_qty'     => $qty,
+                'reference_no'      => $referenceNo,
+                'referensi_product' => $reserve->referensi_product,
+                'product_id'        => $reserve->product_id,
+                'notes'             => $finalNotes,
+                'created_by'        => $userId,
             ]);
 
             $reserve->status = 'Consumed';

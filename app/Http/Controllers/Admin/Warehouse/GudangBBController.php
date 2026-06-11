@@ -923,7 +923,7 @@ class GudangBBController extends Controller
             return response()->json([]);
         }
 
-        $reserves = StockReserve::with('requester')
+        $reserves = StockReserve::with(['requester', 'stock.item'])
             ->where('stock_id', $stockId)
             ->where('status', 'Pending')
             ->orderBy('created_at', 'desc')
@@ -932,6 +932,7 @@ class GudangBBController extends Controller
                 'id'           => $r->id,
                 'qty'          => (float) $r->qty_number,
                 'reference_no' => $r->reference_no ?? '-',
+                'product_name' => $r->referensi_product ?: ($r->reference_no ?? '-'),
                 'requester'    => $r->requester ? $r->requester->name : '-',
                 'created_at'   => $r->created_at->format('d/m/Y H:i'),
                 'keterangan'   => $r->keterangan ?? '',

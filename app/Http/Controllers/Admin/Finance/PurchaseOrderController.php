@@ -325,11 +325,11 @@ class PurchaseOrderController extends Controller
 
         $categories = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'SLS_CATEGORY');
-        })->get();
+        })->where('is_active', 1)->get();
 
         $currencies = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
-        })->get();
+        })->where('is_active', 1)->get();
         
         $defaultCurrency = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
@@ -390,7 +390,7 @@ class PurchaseOrderController extends Controller
             'customer_id' => 'required|exists:m_customer,id',
             'brand_id' => 'nullable|exists:m_brand,id',
             'supplier_id' => 'required|exists:m_supplier,id',
-            'po_category' => 'required|exists:m_attribute,id',
+            'po_category' => 'required|exists:m_attribute,code',
             'currency_id' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
             'items.*.qty' => 'required|numeric|min:0.01',
@@ -454,25 +454,13 @@ class PurchaseOrderController extends Controller
             ]);
 
             foreach ($request->items as $item) {
-                $productOrDesc = $item['product_or_description'] ?? null;
-                $productId = null;
-                $description = null;
-
-                if ($productOrDesc) {
-                    if (is_numeric($productOrDesc)) {
-                        $productId = $productOrDesc;
-                    } else {
-                        $description = $productOrDesc;
-                    }
-                }
-
                 PurchaseOrderItem::create([
                     'purchase_orders_id' => $po->id, 
-                    'product_id' => $productId,
+                    'product_id' => $item['product_id'] ?? null,
+                    'description' => $item['description'] ?? null,
                     'netto' => $parseNumber($item['netto'] ?? 0),
                     'uom_id' => $item['uom_id'] ?? null,
                     'formula_id' => $item['formula_id'] ?? null,
-                    'description' => $description,
                     'qty' => (float)$item['qty'],
                     'price_per_qty' => $parseNumber($item['price_per_qty']),
                     'currency_rate' => $request->currency_rate ?? 1,
@@ -595,10 +583,10 @@ class PurchaseOrderController extends Controller
         $formulas = Formula::all();
         $categories = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'SLS_CATEGORY');
-        })->get();
+        })->where('is_active', 1)->get();
         $currencies = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'CURRENCY');
-        })->get();
+        })->where('is_active', 1)->get();
         $brands = Brand::with(['customer', 'customers'])->get();
         $suppliers = Supplier::all();
         
@@ -644,7 +632,7 @@ class PurchaseOrderController extends Controller
                 'customer_id' => (int)$request->customer_id,
                 'brand_id'    => $request->brand_id ? (int)$request->brand_id : null,
                 'supplier_id' => $request->supplier_id ? (int)$request->supplier_id : null,
-                'po_category' => (int)$request->po_category,
+                'po_category' => $request->po_category,
                 'currency_id' => $request->currency_id ? (int)$request->currency_id : null,
                 'subtotal'    => round((float)$subtotal, 2),
                 'tax_status'  => $request->tax_status == 'yes' ? 1 : 0,
@@ -680,20 +668,11 @@ class PurchaseOrderController extends Controller
             $processedItemIds = []; // Track item IDs yang masih ada di request
 
             foreach ($request->items as $itemInput) {
-                $productOrDesc = $itemInput['product_or_description'] ?? null;
-                $productId = null; $description = null;
-                if ($productOrDesc) {
-                    if (is_numeric($productOrDesc)) {
-                        $prod = Product::find($productOrDesc);
-                        $productId   = $prod?->id;
-                        $description = in_array($catCode, ['FG', 'BULK']) ? null : ($prod?->name);
-                    } else {
-                        $description = $productOrDesc;
-                    }
-                }
+                $productId   = $itemInput['product_id'] ?? null;
+                $description = $itemInput['description'] ?? null;
 
                 $newItemData = [
-                    'product_id'    => $productId,
+                    'product_id'    => $productId ? (int)$productId : null,
                     'netto'         => ($itemInput['netto'] && (float)$itemInput['netto'] > 0) ? round((float)$itemInput['netto'], 3) : null,
                     'uom_id'        => $itemInput['uom_id'] ? (int)$itemInput['uom_id'] : null,
                     'formula_id'    => $itemInput['formula_id'] ? (int)$itemInput['formula_id'] : null,
@@ -871,33 +850,16 @@ class PurchaseOrderController extends Controller
     {
         $brandId = $request->get('brand_id');
         
-        $products = Product::with(['brand', 'variants.uom', 'formulation.bpomProducts'])
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])
             ->when($brandId, function($q) use ($brandId) {
                 return $q->where('brand_id', $brandId);
             })
             ->get();
 
         $productsData = $products->map(function($prod) {
-            $displayName = '-';
-
-            if ($prod->name) {
-                $displayName = $prod->name;
-            }
-
-            if ($displayName === '-' && $prod->formulation) {
-                $bpomProduct = $prod->formulation->bpomProducts->first();
-                if ($bpomProduct && $bpomProduct->product_name) {
-                    $displayName = $bpomProduct->product_name;
-                } elseif ($prod->formulation->product_name) {
-                    $displayName = $prod->formulation->product_name;
-                }
-            }
-
-            $bpomInfo = $prod->no_bpom ? ' (' . $prod->no_bpom . ')' : '';
-
             return [
                 'id' => $prod->id,
-                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $displayName . $bpomInfo,
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . ($prod->name ?: '-'),
                 'brand_id' => $prod->brand_id,
                 'variants' => $prod->variants->map(function($v) {
                     return [
@@ -923,30 +885,13 @@ class PurchaseOrderController extends Controller
             ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
             ->pluck('id');
 
-        $products = Product::with(['brand', 'variants.uom', 'formulation.bpomProducts'])
+        $products = Product::with(['brand', 'variants.uom', 'formulation'])
             ->whereIn('brand_id', $brandIds)
             ->get()
             ->map(function($prod) {
-                $displayName = '-';
-
-                if ($prod->name) {
-                    $displayName = $prod->name;
-                }
-
-                if ($displayName === '-' && $prod->formulation) {
-                    $bpomProduct = $prod->formulation->bpomProducts->first();
-                    if ($bpomProduct && $bpomProduct->product_name) {
-                        $displayName = $bpomProduct->product_name;
-                    } elseif ($prod->formulation->product_name) {
-                        $displayName = $prod->formulation->product_name;
-                    }
-                }
-
-                $bpomInfo = $prod->no_bpom ? ' (' . $prod->no_bpom . ')' : '';
-
                 return [
                     'id' => $prod->id,
-                    'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . $displayName . $bpomInfo,
+                    'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . ($prod->name ?: '-'),
                     'brand_id' => $prod->brand_id,
                     'variants' => $prod->variants->map(function($v) {
                         return [

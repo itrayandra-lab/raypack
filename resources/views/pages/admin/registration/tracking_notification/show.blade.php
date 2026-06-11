@@ -56,34 +56,27 @@
                                 <td><strong>Nama Produk</strong></td>
                                 <td>:</td>
                                 <td>
-                                    @if($item->product)
-                                        @php
-                                            $prodName = ($item->product->status == 'Proses BPOM' || empty($item->product->name))
-                                                ? ($item->product->formulation->product_name ?? $item->product->name ?? '-')
-                                                : $item->product->name;
-                                        @endphp
-                                        <strong>{{ strtoupper($item->product->brand->brand_name ?? '') }} {{ $prodName }}</strong>
-                                        @if($item->product->no_bpom)
+                                    @php
+                                        $prodDisplay = '';
+                                        if ($item->product) {
+                                            $prodDisplay = strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-');
+                                            if ($item->description) {
+                                                $prodDisplay = $item->description . ' - ' . $prodDisplay;
+                                            }
+                                        } elseif ($item->description) {
+                                            $prodDisplay = $item->description;
+                                        }
+                                    @endphp
+                                    @if($prodDisplay)
+                                        <strong>{{ $prodDisplay }}</strong>
+                                        @if($item->product && $item->product->no_bpom)
                                             <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
                                         @endif
-                                    @elseif($item->description)
-                                        <strong>{{ $item->description }}</strong>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
                                     @if($item->formula)
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><strong>Brand Produk</strong></td>
-                                <td>:</td>
-                                <td>
-                                    @if($bpomData)
-                                        <i class="fa fa-tag text-muted"></i> {{ $bpomData['brand_name'] }}
-                                    @else
-                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
                             </tr>

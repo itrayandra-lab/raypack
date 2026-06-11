@@ -229,10 +229,10 @@
                 @endif
 
                 <!-- Surat Jalan -->
-                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view bpom') || auth()->user()->can('view product approvals') || auth()->user()->can('view delivery monitoring') || auth()->user()->can('view prototype requests'))
+                @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view delivery monitoring'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel', 'ACC Sampel & BPOM', 'Permintaan Prototype']) }}">
+                        class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel']) }}">
                         <i class="fa fa-truck"></i> <span>Surat Jalan</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -251,22 +251,6 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view product approvals')
-                        <li>
-                            <a class="{{ isActive($page, 'Product Approval') }}" href="{{ route('product-approvals.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Product Approval
-                            </a>
-                        </li>
-                        @endcan
-                                
-                        @can('view bpom')
-                        <li>
-                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
-                                <i class="mdi mdi-circle-small"></i> ACC & BPOM
-                            </a>
-                        </li>
-                        @endcan
-                        
                         @can('view delivery monitoring')
                         <li>
                             <a class="{{ isActive($page, 'Monitor Surat Jalan Sampel') }}" href="{{ route('delivery-note.monitor.index') }}">
@@ -274,10 +258,37 @@
                             </a>
                         </li>
                         @endcan
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Regulasi -->
+                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM']) }}">
+                        <i class="fa fa-gavel"></i> <span>Regulasi</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
                         @can('view prototype requests')
                         <li>
                             <a class="{{ isActive($page, 'Permintaan Prototype') }}" href="{{ route('prototype-requests.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Request Prototype
+                                <i class="mdi mdi-circle-small"></i> Pengajuan Prototipe
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view product approvals')
+                        <li>
+                            <a class="{{ isActive($page, 'Product Approval') }}" href="{{ route('product-approvals.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Product Approval
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view bpom')
+                        <li>
+                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Perizinan BPOM
                             </a>
                         </li>
                         @endcan
@@ -649,13 +660,14 @@
                 @endif
 
                 <!-- PPIC -->
-                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.formula-revision.view'])
+                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage', 'ppic.formula-revision.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Revisi Formulasi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        <li class="sidebar-label">Pengecekan</li>
                         @can('ppic.material-check.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Cek Kebutuhan Bahan Baku') }}" href="{{ route('ppic.material-check.index') }}">
@@ -663,13 +675,29 @@
                             </a>
                         </li>
                         @endcan
-                        @can('ppic.material-check.view')
+                        @can('ppic.packaging-check.view')
                         <li>
-                            <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
-                                <i class="mdi mdi-circle-small"></i> Riwayat Cek
+                            <a class="{{ isActive($page, 'PPIC - Cek Kebutuhan Kemasan') }}" href="{{ route('ppic.packaging-check.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Cek Kebutuhan Kemasan
                             </a>
                         </li>
                         @endcan
+                        <li class="sidebar-label">Riwayat</li>
+                        @can('ppic.material-check.view')
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Riwayat Cek') }}" href="{{ route('ppic.material-check.history') }}">
+                                <i class="mdi mdi-circle-small"></i> Riwayat Cek Bahan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('ppic.packaging-check.view')
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Riwayat Cek Kemasan') }}" href="{{ route('ppic.packaging-check.history') }}">
+                                <i class="mdi mdi-circle-small"></i> Riwayat Cek Kemasan
+                            </a>
+                        </li>
+                        @endcan
+                        <li class="sidebar-label">Lainnya</li>
                         @can('ppic.formula-revision.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">

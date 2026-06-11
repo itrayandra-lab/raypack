@@ -149,7 +149,7 @@
                                 <td class="{{ $mv->qty_change >= 0 ? 'text-success' : 'text-danger' }}">
                                     {{ $mv->qty_change >= 0 ? '+' : '' }}{{ fmt_qty($mv->qty_change) }}
                                 </td>
-                                <td>{{ $mv->reference_no ?? '-' }}</td>
+                                <td>{{ $mv->referensi_product ?? $mv->reference_no ?? '-' }}</td>
                                 <td>{{ $mv->notes ?? '-' }}</td>
                             </tr>
                             @empty
@@ -186,7 +186,7 @@
                             <tr>
                                 <td>{{ optional($reserve->requester)->name ?? '-' }}</td>
                                 <td>{{ fmt_qty($reserve->qty_number) }}</td>
-                                <td>{{ $reserve->reference_no ?? '-' }}</td>
+                                <td>{{ $reserve->referensi_product ?? $reserve->reference_no ?? '-' }}</td>
                                 <td>{{ $reserve->keterangan ?? '-' }}</td>
                                 <td>{{ $reserve->created_at->format('d/m/Y H:i') }}</td>
                             </tr>

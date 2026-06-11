@@ -15,11 +15,13 @@ class FormulationIncinameController extends Controller
         if ($request->ajax()) {
             $query = Formula::query()
                 ->select('t_formula.*')
-                ->with(['customer'])
+                ->with(['customer', 'purchaseOrderItems.product.brand', 'purchaseOrderItems' => function($q) {
+                    $q->orderBy('id')->limit(1);
+                }])
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_formula.customer_id')
                 ->whereHas('purchaseOrderItems.purchaseOrder', function($q) {
                     $q->whereHas('category', function($cat) {
-                        $cat->where('code', 'LEGAL');
+                        $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
                     })
                     ->whereHas('statusOrder', function($status) {
                         $status->where('code', '!=', 'DRAFT_PO');
@@ -55,36 +57,63 @@ class FormulationIncinameController extends Controller
                     $html = '<div style="line-height: 1.8;">';
                     $html .= '<strong class="text-primary">' . $row->formula_no . '</strong><br>';
                     $html .= '<small>' . ($row->product_name ?? '-') . '</small>';
-                    
+
                     if ($row->customer) {
-                        $html .= '<br><small class="text-muted"><i class="fa fa-building"></i> Customer: ' . $row->customer->full_name . '</small>';
+                        $html .= '<br><small class="text-muted"><i class="fa fa-building"></i> ' . $row->customer->full_name . '</small>';
                     }
-                    
+
                     $bpomProduct = DB::table('t_bpom_product')
                         ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
                         ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
                         ->where('t_bpom_product.formula_id', $row->id)
                         ->select('t_bpom_product.product_name', 'm_brand.brand_name')
                         ->first();
-                    
+
                     if ($bpomProduct) {
-                        $brandName = $bpomProduct->brand_name;
-                        $fullBpomName = $brandName . ' ' . $bpomProduct->product_name;
-                        
-                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
-                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan: ' . $fullBpomName . '</small>';
-                    } else {
-                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan: Belum ada data penamaan</small>';
+                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> ' . $bpomProduct->brand_name . '</small>';
                     }
-                    
+
                     $html .= '</div>';
                     return $html;
+                })
+                ->addColumn('nama_rnd', function($row) {
+                    return '<small>' . ($row->product_name ?? '-') . '</small>';
+                })
+                ->addColumn('nama_produk', function($row) {
+                    $item = $row->purchaseOrderItems->first();
+                    if (!$item) return '<small class="text-muted">-</small>';
+
+                    $prodDisplay = '';
+                    if ($item->product) {
+                        $prodDisplay = strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-');
+                        if ($item->description) {
+                            $prodDisplay = $item->description . ' - ' . $prodDisplay;
+                        }
+                    } elseif ($item->description) {
+                        $prodDisplay = $item->description;
+                    }
+                    if (!$prodDisplay) $prodDisplay = '-';
+
+                    return '<small>' . $prodDisplay . '</small>';
+                })
+                ->addColumn('penamaan_bpom', function($row) {
+                    $bpomProduct = DB::table('t_bpom_product')
+                        ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+                        ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+                        ->where('t_bpom_product.formula_id', $row->id)
+                        ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+                        ->first();
+
+                    if ($bpomProduct) {
+                        return '<small class="text-success">' . $bpomProduct->brand_name . ' ' . $bpomProduct->product_name . '</small>';
+                    }
+                    return '<small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data</small>';
                 })
                 ->addColumn('status_info', function($row) {
                     $item = $row->purchaseOrderItems()
                         ->whereHas('purchaseOrder', function($q) {
                             $q->whereHas('category', function($cat) {
-                                $cat->where('code', 'LEGAL');
+                                $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
                             });
                         })
                         ->with('statusNotifAttribute')
@@ -138,12 +167,26 @@ class FormulationIncinameController extends Controller
                     $query->where(function($q) use ($keyword) {
                         $q->where('t_formula.formula_no', 'like', "%{$keyword}%")
                           ->orWhere('t_formula.product_name', 'like', "%{$keyword}%")
-                          ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
-                          ->orWhere('m_brand.brand_name', 'like', "%{$keyword}%")
-                          ->orWhere('t_bpom_product.product_name', 'like', "%{$keyword}%");
+                          ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%");
                     });
                 })
-                ->rawColumns(['formula_info', 'status_info', 'action'])
+                ->filterColumn('nama_rnd', function($query, $keyword) {$query->where(function($q) use ($keyword) { $q->where('t_formula.product_name', 'like', "%{$keyword}%"); });})
+                ->filterColumn('penamaan_bpom', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->whereExists(function($sub) use ($keyword) {
+                            $sub->select(\DB::raw(1))
+                                ->from('t_bpom_product')
+                                ->join('t_bpom', 't_bpom.id', '=', 't_bpom_product.bpom_id')
+                                ->join('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+                                ->whereColumn('t_bpom_product.formula_id', 't_formula.id')
+                                ->where(function($b) use ($keyword) {
+                                    $b->where('m_brand.brand_name', 'like', "%{$keyword}%")
+                                      ->orWhere('t_bpom_product.product_name', 'like', "%{$keyword}%");
+                                });
+                        });
+                    });
+                })
+                ->rawColumns(['formula_info', 'nama_produk', 'penamaan_bpom', 'status_info', 'action'])
                 ->make(true);
         }
 
@@ -157,11 +200,14 @@ class FormulationIncinameController extends Controller
 
         $formula = Formula::with([
             'customer', 
+            'purchaseOrderItems.product.brand',
             'purchaseOrderItems.purchaseOrder',
             'details.ingredientMaster.inciMaps.ingredientFunction', 
             'details.supplier',
             'details.function'
         ])->findOrFail($id);
+
+        $poItem = $formula->purchaseOrderItems->first();
 
         $bpomData = null;
         $bpomProduct = $formula->bpomProducts()
@@ -260,7 +306,7 @@ class FormulationIncinameController extends Controller
         }
 
         $page = 'Detail Formulasi - ' . $formula->formula_no;
-        return view('pages.admin.registration.formulation_inciname.show', compact('page', 'formula', 'bpomData', 'ingredients', 'type'));
+        return view('pages.admin.registration.formulation_inciname.show', compact('page', 'formula', 'bpomData', 'ingredients', 'type', 'poItem'));
     }
 
     public function print(Request $request, $id)

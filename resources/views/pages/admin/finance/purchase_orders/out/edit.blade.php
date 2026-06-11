@@ -69,7 +69,7 @@
                                 <select name="po_category" class="form-control select2" required>
                                     <option value="">Select Category</option>
                                     @foreach($categories as $cat)
-                                        <option value="{{ $cat->id }}" data-code="{{ $cat->code }}" {{ $purchaseOrder->po_category == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
+                                        <option value="{{ $cat->code }}" {{ $purchaseOrder->po_category == $cat->code ? 'selected' : '' }}>{{ $cat->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -121,22 +121,23 @@
                     <table class="table table-bordered" id="items-table">
                         <thead>
                             <tr>
-                                <th width="20%">Product / Description</th>
-                                <th width="10%" class="col-netto">Netto</th>
-                                <th width="10%" class="col-satuan">Satuan</th>
-                                <th width="15%" class="col-formulasi">Formulasi</th>
-                                <th width="10%">Qty</th>
-                                <th width="15%">Price</th>
-                                <th width="15%">Total</th>
-                                <th width="5%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
+                                <th width="18%">Product <span class="text-danger">*</span></th>
+                                <th width="15%" class="col-deskripsi">Deskripsi</th>
+                                <th width="8%" class="col-netto">Netto</th>
+                                <th width="8%" class="col-satuan">Satuan</th>
+                                <th width="17%" class="col-formulasi">Formulasi</th>
+                                <th width="7%">Qty</th>
+                                <th width="10%">Price</th>
+                                <th width="10%">Total</th>
+                                <th width="7%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($purchaseOrder->items as $index => $item)
                             <tr class="item-row">
                                 <td>
-                                    <select name="items[{{ $index }}][product_or_description]" class="form-control select2 product-select">
-                                        <option value="">Select Product or Type Description</option>
+                                    <select name="items[{{ $index }}][product_id]" class="form-control select2 product-select">
+                                        <option value="">Select Product</option>
                                         @foreach($products as $prod)
                                             <option value="{{ $prod->id }}" 
                                                 data-brand-id="{{ $prod->brand_id }}"
@@ -146,10 +147,10 @@
                                                 {{ $prod->brand->brand_name ?? 'No Brand' }} {{ $prod->name }} {{ $prod->no_bpom ?? '-' }}
                                             </option>
                                         @endforeach
-                                        @if(!$item->product_id && $item->description)
-                                            <option value="{{ $item->description }}" selected>{{ $item->description }}</option>
-                                        @endif
                                     </select>
+                                </td>
+                                <td class="col-deskripsi">
+                                    <textarea name="items[{{ $index }}][description]" class="form-control description-input" placeholder="Type description..." style="display:none;">{{ $item->description }}</textarea>
                                 </td>
                                 <td class="col-netto">
                                     <select name="items[{{ $index }}][netto]" class="form-control netto-select">
@@ -185,8 +186,8 @@
                                         @endforeach
                                     </select>
                                 </td>
-                                <td><input type="number" name="items[{{ $index }}][qty]" class="form-control qty-input" value="{{ $item->qty }}" min="1" required></td>
-                                <td><input type="text" name="items[{{ $index }}][price_per_qty]" class="form-control price-input" value="{{ number_format($item->price_per_qty, 2, ',', '.') }}" required></td>
+                                <td><input type="number" name="items[{{ $index }}][qty]" class="form-control qty-input" value="{{ $item->qty }}" min="1"></td>
+                                <td><input type="text" name="items[{{ $index }}][price_per_qty]" class="form-control price-input" value="{{ number_format($item->price_per_qty, 2, ',', '.') }}"></td>
                                 <td><input type="text" class="form-control subtotal-input" value="{{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}" readonly></td>
                                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
                             </tr>
@@ -253,14 +254,9 @@ $(document).ready(function() {
 
     function initProductSelect(selector) {
         $(selector).select2({
-            tags: true,
-            placeholder: "Select Product or Type Description",
+            placeholder: "Select Product",
             allowClear: true,
-            createTag: function (params) {
-                var term = $.trim(params.term);
-                if (term === '') return null;
-                return { id: term, text: term, newTag: true };
-            }
+            width: '100%'
         });
     }
 
@@ -272,8 +268,8 @@ $(document).ready(function() {
         let tr = `
             <tr class="item-row">
                 <td>
-                    <select name="items[${rowIdx}][product_or_description]" class="form-control select2 product-select">
-                        <option value="">Select Product or Type Description</option>
+                    <select name="items[${rowIdx}][product_id]" class="form-control select2 product-select">
+                        <option value="">Select Product</option>
                         @foreach($products as $prod)
                             <option value="{{ $prod->id }}" 
                                 data-brand-id="{{ $prod->brand_id }}"
@@ -284,6 +280,9 @@ $(document).ready(function() {
                             </option>
                         @endforeach
                     </select>
+                </td>
+                <td class="col-deskripsi">
+                    <textarea name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Type description..." style="display:none;"></textarea>
                 </td>
                 <td class="col-netto">
                     <select name="items[${rowIdx}][netto]" class="form-control netto-select">
@@ -306,8 +305,8 @@ $(document).ready(function() {
                         @endforeach
                     </select>
                 </td>
-                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1" required></td>
-                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0" required></td>
+                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
+                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0"></td>
                 <td><input type="text" class="form-control subtotal-input" readonly></td>
                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
             </tr>
@@ -325,6 +324,7 @@ $(document).ready(function() {
         $('.select2:not(.product-select)').select2();
         filterProducts();
         toggleExtraColumns();
+        toggleItemFields();
         rowIdx++;
     });
 
@@ -387,7 +387,7 @@ $(document).ready(function() {
         let brandOption = $('select[name="brand_id"] option:selected');
         let categoryOption = $('select[name="po_category"] option:selected');
         let brandCode = brandOption.data('code') || 'XXX';
-        let categoryCode = categoryOption.data('code') || 'XXX';
+        let categoryCode = categoryOption.val() || 'XXX';
         if (poDate) {
             let dateObj = new Date(poDate);
             let month = dateObj.getMonth() + 1;
@@ -405,7 +405,7 @@ $(document).ready(function() {
         nettoSelect.empty().append('<option value="">-</option>');
         row.find('.satuan-select').val('').trigger('change');
         row.find('.formulasi-select').val('').trigger('change');
-        if (option.val() && !option.data('newTag')) {
+        if (option.val()) {
             let variants = option.data('variants');
             let formulaId = option.data('formula-id');
             if (variants && variants.length > 0) {
@@ -426,14 +426,45 @@ $(document).ready(function() {
     });
 
     function toggleExtraColumns() {
-        let categoryCode = $('select[name="po_category"] option:selected').data('code');
-        if (categoryCode === 'LEGAL') $('.col-netto, .col-satuan, .col-formulasi').hide();
-        else if (categoryCode === 'PACK') { $('.col-netto, .col-satuan').show(); $('.col-formulasi').hide(); }
-        else $('.col-netto, .col-satuan, .col-formulasi').show();
+        let categoryCode = $('select[name="po_category"]').val();
+        if (['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
+            $('.col-netto, .col-satuan').hide();
+            $('.col-formulasi').show();
+        } else if (categoryCode === 'PACK') {
+            $('.col-netto, .col-satuan').show();
+            $('.col-formulasi').hide();
+        } else {
+            $('.col-netto, .col-satuan, .col-formulasi').show();
+        }
+    }
+
+    function toggleItemFields() {
+        let categoryCode = $('select[name="po_category"]').val();
+        $('.item-row').each(function() {
+            let productSelect = $(this).find('.product-select');
+            let descInput = $(this).find('.description-input');
+
+            if (categoryCode === 'FG') {
+                productSelect.prop('required', true);
+                descInput.hide().prop('required', false);
+            } else if (['ADMIN', 'HKI'].includes(categoryCode)) {
+                productSelect.prop('required', false);
+                descInput.show().prop('required', true);
+            } else if (categoryCode === 'UJI') {
+                productSelect.prop('required', true);
+                descInput.show().prop('required', true);
+            } else if (['HALAL', 'REG'].includes(categoryCode)) {
+                productSelect.prop('required', true);
+                descInput.show().prop('required', false);
+            } else {
+                productSelect.prop('required', false);
+                descInput.hide().prop('required', false);
+            }
+        });
     }
 
     function filterSuppliers() {
-        let categoryCode = $('select[name="po_category"] option:selected').data('code');
+        let categoryCode = $('select[name="po_category"]').val();
         let supplierSelect = $('select[name="supplier_id"]');
         let currentSupplierId = supplierSelect.val();
         if (!categoryCode) return;
@@ -445,7 +476,7 @@ $(document).ready(function() {
             if (option.val() === "") { supplierSelect.append(option); return; }
             let isVisible = false;
             if (categoryCode === 'PACK') isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
-            else if (['FG', 'BULK', 'LEGAL'].includes(categoryCode)) isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
+            else if (['FG', 'ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
             else isVisible = true;
             if (isVisible) {
                 if (option.val() == currentSupplierId) option.attr('selected', 'selected');
@@ -517,11 +548,12 @@ $(document).ready(function() {
         fetchRate();
     });
     $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); });
-    $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); });
+    $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); toggleItemFields(); });
 
 
     filterSuppliers();
     toggleExtraColumns();
+    toggleItemFields();
     filterProducts();
 });
 </script>

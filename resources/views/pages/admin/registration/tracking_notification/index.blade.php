@@ -12,10 +12,10 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <div class="alert alert-info">
-                    <i class="fa fa-info-circle"></i>
-                    <strong>Informasi:</strong> Halaman ini menampilkan Sales Order kategori LEGAL (Service) yang sedang dalam proses. Klik tombol Detail untuk melihat dan mengubah status notifikasi.
-                </div>
+                    <div class="alert alert-info">
+                        <i class="fa fa-info-circle"></i>
+                        <strong>Informasi:</strong> Halaman ini menampilkan item yang sedang dalam proses notifikasi. Klik tombol Detail untuk melihat dan mengubah status.
+                    </div>
 
                 <div class="row mb-4">
                     <div class="col-md-12">

@@ -19,6 +19,8 @@ class StockMovement extends Model
         'original_qty',
         'converted_qty',
         'reference_no',
+        'referensi_product',
+        'product_id',
         'notes',
         'created_by',
     ];
