@@ -10,7 +10,6 @@
         "codedge/laravel-fpdf": "^1.12",
         "fakerphp/faker": "^1.24",
         "laravel/framework": "^11.0",
-        "laravel/reverb": "^1.10",
         "laravel/sanctum": "^4.0",
         "laravel/scout": "^10.13",
         "laravel/socialite": "^5.23",

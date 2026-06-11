@@ -134,53 +134,6 @@
     <script>
     $(function () {
         initNotifSound();
-
-        @auth
-        console.log('[Notif] initNotifSound ready, user_id = {{ auth()->id() }}');
-        var currentUserId = {{ auth()->id() }};
-
-        if (typeof Echo !== 'undefined') {
-            console.log('[Notif] Echo found, subscribing channels...');
-
-            Echo.private('notifications.user.' + currentUserId)
-                .listen('.NotificationBroadcast', function (e) {
-                    console.log('[Notif] RECEIVED user channel', e);
-                    showNotification({
-                        title: e.title,
-                        message: e.message,
-                        type: e.type || 'info',
-                        redirect_url: e.redirect_url,
-                    });
-                });
-
-            var divisionId = {{ auth()->user()->employee->division_id ?? 'null' }};
-            if (divisionId) {
-                Echo.private('notifications.division.' + divisionId)
-                    .listen('.NotificationBroadcast', function (e) {
-                        console.log('[Notif] RECEIVED division channel', e);
-                        showNotification({
-                            title: e.title,
-                            message: e.message,
-                            type: e.type || 'info',
-                            redirect_url: e.redirect_url,
-                        });
-                    });
-            }
-
-            Echo.channel('notifications.global')
-                .listen('.NotificationBroadcast', function (e) {
-                    console.log('[Notif] RECEIVED global channel', e);
-                    showNotification({
-                        title: e.title,
-                        message: e.message,
-                        type: e.type || 'info',
-                        redirect_url: e.redirect_url,
-                    });
-                });
-        } else {
-            console.warn('[Notif] Echo not found');
-        }
-        @endauth
     });
     </script>
 
