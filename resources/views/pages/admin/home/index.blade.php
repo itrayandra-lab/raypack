@@ -166,6 +166,10 @@
                         </div>
                     @endcan
                 </div>
+                <hr style="margin:10px 0;">
+                <button type="button" id="test-notif-btn" class="btn btn-sm btn-info btn-block">
+                    <i class="fa fa-paper-plane"></i> Test Notifikasi Realtime
+                </button>
             </div>
         </div>
     </div>
@@ -355,6 +359,29 @@
                     title: '{{ __("dashboard.error") }}',
                     text: '{{ __("dashboard.load_failed") }}'
                 });
+            }
+        });
+    });
+
+    $('#test-notif-btn').on('click', function () {
+        var btn = $(this);
+        console.log('[Notif] Test button clicked, sending broadcast...');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengirim...');
+
+        $.ajax({
+            url: '{{ route("notifications.test-broadcast") }}',
+            type: 'POST',
+            data: { _token: '{{ csrf_token() }}' },
+            success: function (res) {
+                if (res.success) {
+                    console.log('[Notif] Broadcast response:', res);
+                }
+            },
+            error: function (xhr) {
+                console.error('[Notif] Broadcast failed:', xhr.responseJSON || xhr.statusText);
+            },
+            complete: function () {
+                btn.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> Test Notifikasi Realtime');
             }
         });
     });

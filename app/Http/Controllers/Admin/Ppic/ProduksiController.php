@@ -254,7 +254,7 @@ class ProduksiController extends Controller
             'items' => 'required|array|min:1',
             'items.*.batch_no' => 'required|string',
             'items.*.qty' => 'required|numeric|min:0',
-            'items.*.production_date' => 'required|date',
+            'items.*.production_date' => 'nullable|date',
             'items.*.expired_date' => 'nullable|date',
         ]);
 
@@ -280,7 +280,7 @@ class ProduksiController extends Controller
                 'qty_produced' => 0,
                 'qty_rejected' => 0,
                 'uom_id' => $validated['uom_id'],
-                'production_date' => $item['production_date'] ?? $validated['production_date'],
+                'production_date' => $item['production_date'] ?? null,
                 'expired_date' => $item['expired_date'] ?? null,
                 'machine_id' => $validated['machine_id'],
                 'status' => 'pending',
@@ -341,7 +341,7 @@ class ProduksiController extends Controller
         $search = $request->input('search');
 
         $query = PpicMaterialCheck::with([
-            'purchaseOrder', 'poItem.product.brand', 'formula', 'uom',
+            'purchaseOrder', 'poItem.product.brand', 'formula', 'uom', 'details',
         ])
         ->withCount('details as total_details')
         ->withCount(['details as cukup_details' => function ($q) {
@@ -374,6 +374,25 @@ class ProduksiController extends Controller
             $po = $c->purchaseOrder->po_number ?? 'PO#' . $c->po_id;
             $qty = rtrim(rtrim(number_format($remaining, 3, '.', ''), '0'), '.');
 
+            $cukup = $c->details->where('status_ketersediaan', 'CUKUP')->count();
+            $kurang = $c->details->where('status_ketersediaan', 'KURANG')->count();
+            $booking = $c->details->whereNotNull('stock_reserve_id')->count();
+
+            $packagingCheck = \App\Models\PpicPackagingCheck::with('details')
+                ->where('po_item_id', $c->po_item_id)
+                ->latest()
+                ->first();
+            $pckCukup = 0;
+            $pckKurang = 0;
+            $pckBooking = 0;
+            $pckCheckId = null;
+            if ($packagingCheck) {
+                $pckCukup = $packagingCheck->details->where('status_ketersediaan', 'CUKUP')->count();
+                $pckKurang = $packagingCheck->details->where('status_ketersediaan', 'KURANG')->count();
+                $pckBooking = $packagingCheck->details->whereNotNull('stock_reserve_id')->count();
+                $pckCheckId = $packagingCheck->id;
+            }
+
             return [
                 'id' => $c->id,
                 'text' => "{$po} ({$qty})",
@@ -393,6 +412,13 @@ class ProduksiController extends Controller
                 'formula_id' => $c->formula_id,
                 'overhead_type' => $c->overhead_type,
                 'overhead_value' => (float) $c->overhead_value,
+                'bb_cukup' => $cukup,
+                'bb_kurang' => $kurang,
+                'bb_booking' => $booking,
+                'pck_cukup' => $pckCukup,
+                'pck_kurang' => $pckKurang,
+                'pck_booking' => $pckBooking,
+                'pck_check_id' => $pckCheckId,
             ];
         })->values();
 

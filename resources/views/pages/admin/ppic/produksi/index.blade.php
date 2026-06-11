@@ -199,11 +199,11 @@
 @push('styles')
 <style>
 .tgl-produksi-input, .status-select { min-width: 100px; }
-td.td-status-pending { background: #e8e8e8 !important; }
-td.td-status-planned { background: #d4eaf7 !important; }
-td.td-status-in_progress { background: #fdf5ce !important; }
-td.td-status-completed { background: #d4f0d4 !important; }
-td.td-status-rejected { background: #f5d4d4 !important; }
+td.td-status-pending { background: #f0f0f0 !important; }
+td.td-status-planned { background: #d9edf7 !important; }
+td.td-status-in_progress { background: #fcf8e3 !important; }
+td.td-status-completed { background: #dff0d8 !important; }
+td.td-status-rejected { background: #f2dede !important; }
 .status-pending { background: #f0f0f0; color: #666 !important; font-weight: 700 !important; }
 .status-planned { background: #d9edf7; color: #31708f !important; font-weight: 700 !important; }
 .status-in_progress { background: #fcf8e3; color: #8a6d3b !important; font-weight: 700 !important; }
@@ -256,15 +256,15 @@ $(document).ready(function () {
             { data: 'batch_info', name: 'batch_info' },
             { data: 'netto_qty', name: 'netto_qty', orderable: false, searchable: false },
             { data: 'estimasi', name: 'estimasi', orderable: false, searchable: false },
-            { data: 'tgl_produksi', name: 'tgl_produksi', orderable: true, searchable: false,
+            { data: 'tgl_produksi', name: 'tgl_produksi', orderable: true, searchable: false },
+            { data: 'status', orderable: false,
               createdCell: function (td, cellData) {
                   if (cellData) {
-                      var m = cellData.match(/status-(\w+)/);
+                      var m = cellData.match(/status-(pending|planned|in_progress|completed|rejected)/);
                       if (m) $(td).addClass('td-status-' + m[1]);
                   }
               }
             },
-            { data: 'status', orderable: false },
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [],
@@ -285,15 +285,25 @@ $(document).ready(function () {
         }
     });
 
-    function updateRencana(id, data) {
+    function updateRencana(el, id, data) {
+        var $parent = el.parent();
+        var $icon = $parent.find('.update-icon');
+        if (!$icon.length) {
+            $icon = $('<span class="update-icon" style="margin-left:5px;font-size:13px;"></span>');
+            $parent.append($icon);
+        }
+        $icon.html('<i class="fa fa-spinner fa-spin" style="color:#999;"></i>');
+
         $.ajax({
             url: '{{ route("ppic.produksi.update-rencana", ":id") }}'.replace(':id', id),
             method: 'POST',
             data: $.extend({ _token: '{{ csrf_token() }}' }, data),
             success: function () {
-                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Data berhasil diperbarui.', timer: 1500, showConfirmButton: false });
+                $icon.html('<i class="fa fa-check" style="color:#27ae60;"></i>');
+                setTimeout(function () { $icon.fadeOut(300, function () { $(this).remove(); }); }, 1500);
             },
             error: function (xhr) {
+                $icon.remove();
                 const msg = xhr.responseJSON?.message || 'Terjadi kesalahan.';
                 Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
             }
@@ -310,14 +320,15 @@ $(document).ready(function () {
     $(document).on('change', '.tgl-produksi-input', function () {
         const id = $(this).data('id');
         const val = $(this).val();
-        updateRencana(id, { production_date: val });
+        updateRencana($(this), id, { production_date: val });
     });
 
     $(document).on('change', '.status-select', function () {
         const id = $(this).data('id');
         const val = $(this).val();
         $(this).removeClass('status-pending status-planned status-in_progress status-completed status-rejected').addClass('status-' + val);
-        updateRencana(id, { status: val });
+        $(this).closest('td').removeClass('td-status-pending td-status-planned td-status-in_progress td-status-completed td-status-rejected').addClass('td-status-' + val);
+        updateRencana($(this), id, { status: val });
     });
 
     // Edit Item Modal

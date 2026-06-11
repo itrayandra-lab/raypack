@@ -160,6 +160,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('notifications/clear-all', [HomeController::class , 'clearAllNotifications'])->name('notifications.clear-all');
     Route::delete('notifications/delete-all', [HomeController::class , 'deleteAllNotifications'])->name('notifications.delete-all');
     Route::get('notifications/load-more', [HomeController::class , 'loadMoreNotifications'])->name('notifications.load-more');
+    Route::post('notifications/test-broadcast', [HomeController::class , 'testBroadcast'])->name('notifications.test-broadcast');
 
     Route::get('test-topbar', function () {
         return view('test_topbar');
