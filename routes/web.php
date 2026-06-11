@@ -665,6 +665,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
             Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
             Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
+            Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
+            Route::get('search/pos',                      [InvoiceController::class, 'searchPos'])->name('search-pos');
+            Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
             Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
             Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
 

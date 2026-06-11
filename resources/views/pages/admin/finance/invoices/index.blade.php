@@ -26,6 +26,7 @@
                                 <th>Status</th>
                                 <th>Purchase Order</th>
                                 <th>Supplier</th>
+                                <th>Customer</th>
                                 <th>Rincian Tagihan</th>
                                 <th>Aksi</th>
                             </tr>
@@ -143,15 +144,67 @@
             </div>
             <form action="{{ route('invoices.export-excel') }}" method="GET" target="_blank">
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label>Tanggal Awal <span class="text-danger">*</span></label>
-                        <input type="date" name="tgl_awal" class="form-control"
-                               value="{{ date('Y-01-01') }}" required>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Tanggal Awal <span class="text-danger">*</span></label>
+                                <input type="date" name="tgl_awal" class="form-control"
+                                       value="{{ date('Y-01-01') }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Tanggal Akhir <span class="text-danger">*</span></label>
+                                <input type="date" name="tgl_akhir" class="form-control"
+                                       value="{{ date('Y-12-31') }}" required>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
-                        <label>Tanggal Akhir <span class="text-danger">*</span></label>
-                        <input type="date" name="tgl_akhir" class="form-control"
-                               value="{{ date('Y-12-31') }}" required>
+                        <label>Filter Opsional</label>
+                        <div class="btn-group btn-group-justified" data-toggle="buttons">
+                            <label class="btn btn-default active">
+                                <input type="radio" name="filter_type" value="" checked> Semua
+                            </label>
+                            <label class="btn btn-default">
+                                <input type="radio" name="filter_type" value="invoice"> No Invoice
+                            </label>
+                            <label class="btn btn-default">
+                                <input type="radio" name="filter_type" value="po"> No PO
+                            </label>
+                            <label class="btn btn-default">
+                                <input type="radio" name="filter_type" value="customer"> Customer
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="filter-field-container">
+                        <div id="filter-none" class="text-muted" style="padding:6px 0">
+                            <small>Tampilkan semua invoice tanpa filter tambahan.</small>
+                        </div>
+                        <div id="filter-invoice" style="display:none">
+                            <select name="no_invoice" class="form-control select2-export-invoice" style="width:100%"></select>
+                        </div>
+                        <div id="filter-po" style="display:none">
+                            <select name="no_po" class="form-control select2-export-po" style="width:100%"></select>
+                        </div>
+                        <div id="filter-customer" style="display:none">
+                            <select name="customer" class="form-control select2-export-customer" style="width:100%"></select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Format Export</label>
+                        <div class="btn-group btn-group-justified">
+                            <label class="btn btn-success" id="btn-format-simple">
+                                <input type="radio" name="format" value="simple" checked> Simple
+                            </label>
+                            <label class="btn btn-default" id="btn-format-full">
+                                <input type="radio" name="format" value="full"> Full Data
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Nama File</label>
+                        <input type="text" name="filename" class="form-control" id="export-filename" placeholder="Nama file...">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -190,6 +243,7 @@
                 {data: 'col_status',   name: 't_invoices.type', orderable: false, searchable: false},
                 {data: 'col_po',       name: 't_purchase_orders.po_number', orderable: false, searchable: true},
                 {data: 'col_supplier', name: 'm_supplier.supplier_name', orderable: false, searchable: true},
+                {data: 'col_customer', name: 'm_customer.nama_customer', orderable: false, searchable: true},
                 {data: 'col_tagihan',  name: 't_invoices.grand_total', orderable: false, searchable: false},
                 {data: 'action',       name: 'action', orderable: false, searchable: false, width: '80px'}
             ]
@@ -343,6 +397,73 @@
                         }
                     });
                 }
+            });
+        });
+
+        // ── Export modal Select2 + filter toggle ──
+        function initExportSelect(selector, url) {
+            if ($(selector).data('select2')) $(selector).select2('destroy');
+            $(selector).select2({
+                dropdownParent: $('#modalExportExcel'),
+                placeholder: 'Ketik untuk mencari...',
+                allowClear: true,
+                minimumInputLength: 1,
+                ajax: {
+                    url: url,
+                    dataType: 'json',
+                    delay: 250,
+                    data: function(params) { return { q: params.term }; },
+                    processResults: function(data) { return { results: data.results }; },
+                    cache: true
+                }
+            });
+        }
+
+        $('#modalExportExcel').on('shown.bs.modal', function() {
+            initExportSelect('.select2-export-invoice', "{{ route('invoices.search-invoices') }}");
+            initExportSelect('.select2-export-po', "{{ route('invoices.search-pos') }}");
+            initExportSelect('.select2-export-customer', "{{ route('invoices.search-customers') }}");
+
+            // Clear values when modal opens
+            $('.select2-export-invoice, .select2-export-po, .select2-export-customer').val(null).trigger('change');
+            $('input[name="filter_type"][value=""]').trigger('click');
+            $('input[name="format"][value="simple"]').prop('checked', true).trigger('change');
+        });
+
+        $('input[name="filter_type"]').on('change', function() {
+            var val = $(this).val();
+            $('#filter-field-container > div').hide();
+            if (!val) {
+                $('#filter-none').show();
+            } else {
+                $('#filter-' + val).show();
+            }
+        });
+
+        function updateExportFilename() {
+            var format = $('input[name="format"]:checked').val() || 'simple';
+            var prefix = format === 'simple' ? 'Invoice_Simple' : 'Invoice_Full';
+            var tglAwal = $('input[name="tgl_awal"]').val() || '';
+            var tglAkhir = $('input[name="tgl_akhir"]').val() || '';
+            var filename = prefix;
+            if (tglAwal) filename += '_' + tglAwal;
+            if (tglAkhir) filename += '_' + tglAkhir;
+            $('#export-filename').val(filename);
+        }
+
+        $('input[name="format"]').on('change', function() {
+            $('#btn-format-simple, #btn-format-full').removeClass('btn-success').addClass('btn-default');
+            $('#btn-format-' + $(this).val()).removeClass('btn-default').addClass('btn-success');
+            updateExportFilename();
+        });
+
+        $('input[name="tgl_awal"], input[name="tgl_akhir"]').on('change', function() {
+            updateExportFilename();
+        });
+
+        $('#modalExportExcel').on('hidden.bs.modal', function() {
+            $('.select2-export-invoice, .select2-export-po, .select2-export-customer').each(function() {
+                if ($(this).data('select2')) $(this).select2('destroy');
             });
         });
     });
