@@ -24,6 +24,7 @@
 
     <!-- Vite Assets -->
     @vite(['resources/css/styles.css', 'resources/js/app.js'])
+    
      
     <!-- Additional Styles -->
     @stack('styles')
@@ -140,5 +141,4 @@
     @stack('scripts')
 
 </body>
-
 </html>

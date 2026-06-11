@@ -1,41 +1,13 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-# Auth
-use App\Http\Controllers\Auth\LoginController;
-
-# General
-use App\Http\Controllers\LanguageController;
-use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\VerificationController;
-
-# Client
-use App\Http\Controllers\Client\InterfaceController;
-
-# Public
-use App\Http\Controllers\Public\InvoiceUploadController;
-
-# Admin — General
-use App\Http\Controllers\Admin\HomeController;
-use App\Http\Controllers\Admin\RolePermissionController;
-use App\Http\Controllers\Admin\UploadImageEditor;
-use App\Http\Controllers\Admin\UserController;
-
-# Admin — AI
+use App\Events\MessageSent;
 use App\Http\Controllers\Admin\AI\CustomAiController;
-
-# Admin — CRM
 use App\Http\Controllers\Admin\CRM\BrandController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
-
-# Admin — Delivery Note
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
-
-# Admin — Finance
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
 use App\Http\Controllers\Admin\Finance\PoChangeRequestController;
@@ -44,8 +16,7 @@ use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
-
-# Admin — Logistics & Lab
+use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientInciMapController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientMasterController;
@@ -57,12 +28,8 @@ use App\Http\Controllers\Admin\LogisticsLab\ResourceMachineController;
 use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
-
-# Admin — Marketing
 use App\Http\Controllers\Admin\Marketing\BpomController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
-
-# Admin — Master Data
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
 use App\Http\Controllers\Admin\MasterData\BankAccountController;
@@ -72,33 +39,19 @@ use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
-
-# Admin — Messaging
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
-
-# Admin — PPIC
 use App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController;
 use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 use App\Http\Controllers\Admin\Ppic\PpicPackagingCheckController;
 use App\Http\Controllers\Admin\Ppic\ProduksiController;
-
-# Admin — Pre-Development
 use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
-
-# Admin — Purchasing
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderPdfController;
 use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
-
-# Admin — Registration
 use App\Http\Controllers\Admin\Registration\FormulationIncinameController;
 use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
-
-# Admin — Report
 use App\Http\Controllers\Admin\Report\SampleRequestReportController;
-
-# Admin — RnD
 use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
@@ -110,8 +63,9 @@ use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
-
-# Admin — Warehouse
+use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\UploadImageEditor;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\Warehouse\GudangBBController;
 use App\Http\Controllers\Admin\Warehouse\GudangBKController;
 use App\Http\Controllers\Admin\Warehouse\GudangPJController;
@@ -122,6 +76,17 @@ use App\Http\Controllers\Admin\Warehouse\ReturBarangController;
 use App\Http\Controllers\Admin\Warehouse\ReturBarangKemasanController;
 use App\Http\Controllers\Admin\Warehouse\StockMovementController;
 use App\Http\Controllers\Admin\Warehouse\StokAwalController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Client\InterfaceController;
+use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\InvoiceUploadController;
+use App\Http\Controllers\VerificationController;
+use Illuminate\Support\Facades\Route;
+
+
+
+
 
 Route::get('/', [LoginController::class , 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class , 'pending']);
