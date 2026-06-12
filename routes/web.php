@@ -617,6 +617,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
             Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
             Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::get('export/excel',       [PurchaseOrderController::class , 'exportExcel'])->name('export-excel');
+            Route::get('search/pos',         [PurchaseOrderController::class , 'searchPo'])->name('search-pos');
+            Route::get('search/customers',   [PurchaseOrderController::class , 'searchCustomers'])->name('search-customers');
             Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
 
             // Signoffs

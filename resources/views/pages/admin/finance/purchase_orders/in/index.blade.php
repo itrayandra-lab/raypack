@@ -206,6 +206,9 @@
                     <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
+                    <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#modalExportExcel">
+                        <i class="fa fa-file-excel-o"></i> Export Excel
+                    </button>
                 </div>
                 @endcan
 
@@ -356,6 +359,138 @@
     transition: transform 0.3s ease;
 }
 </style>
+@endpush
+
+<!-- Modal Export Excel -->
+<div id="modalExportExcel" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-file-excel-o text-success"></i> Export Excel Purchase Order</h4>
+            </div>
+            <form action="{{ route('purchase-orders-in.export-excel') }}" method="GET" target="_blank">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Filter Opsional</label>
+                        <div class="btn-group btn-group-justified" data-toggle="buttons">
+                            <label class="btn btn-default active">
+                                <input type="radio" name="filter_type" value="" checked> Semua
+                            </label>
+                            <label class="btn btn-default">
+                                <input type="radio" name="filter_type" value="po"> No PO
+                            </label>
+                            <label class="btn btn-default">
+                                <input type="radio" name="filter_type" value="customer"> Customer
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="filter-field-container">
+                        <div id="filter-none" class="text-muted" style="padding:6px 0">
+                            <small>Tampilkan semua PO tanpa filter tambahan.</small>
+                        </div>
+                        <div id="filter-po" style="display:none">
+                            <label>No PO</label>
+                            <select name="po_number_filter" class="form-control select2-export-po" style="width:100%"></select>
+                        </div>
+                        <div id="filter-customer" style="display:none">
+                            <label>Customer</label>
+                            <select name="customer_filter" class="form-control select2-export-customer" style="width:100%"></select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>PO Date Dari</label>
+                                <input type="date" name="po_date_from" class="form-control" value="{{ date('Y-01-01') }}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>PO Date Sampai</label>
+                                <input type="date" name="po_date_to" class="form-control" value="{{ date('Y-12-31') }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fa fa-download"></i> Download Excel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    // Toggle filter fields
+    $('input[name="filter_type"]').on('change', function() {
+        var val = $(this).val();
+        $('#filter-field-container > div').hide();
+        if (val === '') {
+            $('#filter-none').show();
+        } else if (val === 'po') {
+            $('#filter-po').show();
+        } else if (val === 'customer') {
+            $('#filter-customer').show();
+        }
+    });
+
+    // Initialize Select2 AJAX on modal open, destroy on close
+    $('#modalExportExcel').on('shown.bs.modal', function() {
+        $('.select2-export-po').select2({
+            dropdownParent: $('#modalExportExcel'),
+            placeholder: 'Cari No PO...',
+            minimumInputLength: 1,
+            allowClear: true,
+            ajax: {
+                url: '{{ route("purchase-orders-in.search-pos") }}',
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    return { q: params.term };
+                },
+                processResults: function(data) {
+                    return { results: data.results };
+                },
+                cache: true
+            }
+        });
+
+        $('.select2-export-customer').select2({
+            dropdownParent: $('#modalExportExcel'),
+            placeholder: 'Cari Customer...',
+            minimumInputLength: 1,
+            allowClear: true,
+            ajax: {
+                url: '{{ route("purchase-orders-in.search-customers") }}',
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    return { q: params.term };
+                },
+                processResults: function(data) {
+                    return { results: data.results };
+                },
+                cache: true
+            }
+        });
+    });
+
+    $('#modalExportExcel').on('hidden.bs.modal', function() {
+        if ($('.select2-export-po').data('select2')) {
+            $('.select2-export-po').select2('destroy');
+        }
+        if ($('.select2-export-customer').data('select2')) {
+            $('.select2-export-customer').select2('destroy');
+        }
+    });
+});
+</script>
 @endpush
 
 @push('scripts')
