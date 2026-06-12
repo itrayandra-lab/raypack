@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Models\Division;
+use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\PurchaseOrderItem;
@@ -38,6 +40,7 @@ class PpicMaterialCheckController extends Controller
         if ($request->ajax()) {
             $query = \App\Models\PurchaseOrder::with([
                 'customer',
+                'items.formula',
                 'items.product.brand',
                 'items.uom',
                 'statusOrder',
@@ -97,6 +100,21 @@ class PpicMaterialCheckController extends Controller
                     }
                     return $html;
                 })
+                ->addColumn('verification_status', function($po) {
+                    $html = '';
+                    foreach ($po->items as $item) {
+                        $formulaNo = $item->formula ? $item->formula->formula_no : '-';
+                        $isVerified = $item->status_verif === 'VERIFIED_FORM';
+                        $badge = $isVerified
+                            ? '<span class="label label-success">Terverifikasi</span>'
+                            : '<span class="label label-warning">Verifikasi RND</span>';
+                        $html .= '<div style="margin-bottom:8px">';
+                        $html .= '<small class="text-muted">' . e($formulaNo) . '</small><br>';
+                        $html .= $badge;
+                        $html .= '</div>';
+                    }
+                    return $html ?: '<span class="text-muted">-</span>';
+                })
                 ->addColumn('status', function($po) {
                     $checks = $po->materialChecks;
                     if ($checks && $checks->isNotEmpty()) {
@@ -124,6 +142,17 @@ class PpicMaterialCheckController extends Controller
                     return '<span class="text-muted" style="font-size:11px;">—</span>';
                 })
                 ->addColumn('action', function($po) {
+                    $allVerified = $po->items->every(fn($i) => $i->status_verif === 'VERIFIED_FORM');
+                    if (!$allVerified) {
+                        return '<div style="white-space:nowrap;">
+                                    <button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
+                                        <i class="fa fa-bell"></i> Ingatkan RND
+                                    </button>
+                                    <button type="button" class="btn btn-default btn-xs" onclick="cekBbAI(' . $po->id . ')" title="Cek BB pakai AI" style="margin-left:2px;">
+                                        <i class="fa fa-magic"></i> Cek BB
+                                    </button>
+                                </div>';
+                    }
                     return '<a href="' . route('ppic.material-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs">
                                 <i class="fa fa-search"></i> Cek Kebutuhan
                             </a>';
@@ -143,7 +172,7 @@ class PpicMaterialCheckController extends Controller
                         }
                     });
                 })
-                ->rawColumns(['items_info', 'status', 'action'])
+                ->rawColumns(['items_info', 'verification_status', 'status', 'action'])
                 ->make(true);
         }
 
@@ -179,6 +208,13 @@ class PpicMaterialCheckController extends Controller
         $poItem  = $po->items->first();
         $formula = $poItem ? $poItem->formula : null;
 
+        // Cek apakah verifikasi formulasi sudah selesai
+        if ($poItem && $poItem->status_verif !== 'VERIFIED_FORM') {
+            return redirect()->route('ppic.material-check.index')
+                ->with('remind_po_id', $poId)
+                ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
+        }
+
         // Ambil sesi cek yang sudah ada untuk PO ini (untuk peringatan duplikasi)
         $existingChecks = PpicMaterialCheck::with(['creator', 'details', 'uom'])
             ->where('po_id', $poId)
@@ -188,6 +224,29 @@ class PpicMaterialCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
         return view('pages.admin.ppic.material_check.create', compact('po', 'poItem', 'formula', 'page', 'existingChecks'));
+    }
+
+    public function remindRnd(Request $request)
+    {
+        $request->validate(['po_id' => 'required|exists:t_purchase_orders,id']);
+
+        $po = \App\Models\PurchaseOrder::findOrFail($request->po_id);
+        $rndDiv = Division::where('code_div', 'RND')->first();
+
+        if (!$rndDiv) {
+            return response()->json(['success' => false, 'message' => 'Divisi RND tidak ditemukan.'], 404);
+        }
+
+        Notification::create([
+            'title'          => "Pengingat Verifikasi Formulasi",
+            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$po->po_number}",
+            'type'           => 'warning',
+            'redirect_url'   => route('formulation-verification.index'),
+            'from_user_id'   => Auth::id(),
+            'to_division_id' => $rndDiv->id,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Notifikasi berhasil dikirim ke RND.']);
     }
 
     /**
@@ -220,6 +279,13 @@ class PpicMaterialCheckController extends Controller
 
         try {
             $poItem = PurchaseOrderItem::findOrFail($validated['po_item_id']);
+
+            if ($poItem->status_verif !== 'VERIFIED_FORM') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
+            }
+
             $userId = Auth::id();
 
             $check = $this->service->runCheck(
@@ -972,6 +1038,19 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 $detail->update(['pr_item_id' => $prItem->id]);
             });
 
+            // Notify Purchasing division
+            $purDiv = \App\Models\Division::where('code_div', 'PUR')->first();
+            if ($purDiv) {
+                \App\Models\Notification::create([
+                    'title'          => 'Pengajuan Pembelian (PR) oleh PPIC',
+                    'message'        => Auth::user()->name . ' mengajukan pembelian <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Qty: ' . number_format((float) $request->quantity, 2) . ', No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('purchase-requests.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $purDiv->id,
+                ]);
+            }
+
             // Return JSON response untuk AJAX
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
@@ -1081,6 +1160,20 @@ $stokGudang = Stock::where('status_qc', 'Release')
                     $createdCount++;
                 }
             });
+
+            // Notify Purchasing division
+            $purDiv = \App\Models\Division::where('code_div', 'PUR')->first();
+            if ($purDiv) {
+                $itemNames = $details->pluck('ingredientMaster.name')->filter()->implode(', ');
+                \App\Models\Notification::create([
+                    'title'          => 'Pengajuan Pembelian Massal (PR) oleh PPIC',
+                    'message'        => Auth::user()->name . ' mengajukan pembelian massal <strong>' . $createdCount . ' item</strong> (' . $itemNames . ') untuk PO ' . $check->purchaseOrder->po_number . ' (No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('purchase-requests.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $purDiv->id,
+                ]);
+            }
 
             return response()->json([
                 'success'       => true,
@@ -1673,6 +1766,20 @@ $detail->update([
 
              $totalQty = collect($request->batches)->sum('qty');
                 }
+
+                // Notify Warehouse division
+                $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+                if ($whsDiv) {
+                    $productName = $check->poItem?->product?->name ?? $detail->ingredientMaster?->name ?? '-';
+                    \App\Models\Notification::create([
+                        'title'          => 'Booking Bahan Baku oleh PPIC',
+                        'message'        => Auth::user()->name . ' melakukan booking bahan baku <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . $productName . ', Qty: ' . number_format($totalQty, 2) . ', Batch: ' . implode(', ', $batchNumbers) . '). Silakan lakukan penurunan stok.',
+                        'type'           => 'info',
+                        'redirect_url'   => route('warehouse.gudang-bb.index'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $whsDiv->id,
+                    ]);
+                }
             });
 
 if ($request->expectsJson() || $request->ajax()) {
@@ -1760,6 +1867,20 @@ return response()->json([
                  'status_ketersediaan' => 'CUKUP',
                  'selisih_kekurangan'  => 0,
              ]);
+
+             // Notify Warehouse division
+             $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+             if ($whsDiv) {
+                 $productName = $check->poItem?->product?->name ?? $detail->ingredientMaster?->name ?? '-';
+                 \App\Models\Notification::create([
+                     'title'          => 'Booking Bahan Baku oleh PPIC',
+                     'message'        => Auth::user()->name . ' melakukan booking bahan baku <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . $productName . ', Qty: ' . number_format((float) $validated['qty'], 2) . ', Batch: ' . $stock->batch_number . '). Silakan lakukan penurunan stok.',
+                     'type'           => 'info',
+                     'redirect_url'   => route('warehouse.gudang-bb.index'),
+                     'from_user_id'   => Auth::id(),
+                     'to_division_id' => $whsDiv->id,
+                 ]);
+             }
 
              if ($request->expectsJson() || $request->ajax()) {
                  $detail->refresh();
@@ -1873,6 +1994,20 @@ return response()->json([
                     $this->stockService->cancelBooking($reserve, $user->id);
                 }
             });
+
+            // Notify Warehouse division
+            $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+            if ($whsDiv) {
+                $productName = $check->poItem?->product?->name ?? $detail->ingredientMaster?->name ?? '-';
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Booking Bahan Baku oleh PPIC',
+                    'message'        => Auth::user()->name . ' membatalkan booking bahan baku <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . $productName . ', Qty: ' . number_format($totalQtyCancelled, 2) . ', Batch: ' . implode(', ', $cancelledBatches) . '). Stok dikembalikan ke gudang.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('warehouse.gudang-bb.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $whsDiv->id,
+                ]);
+            }
 
             // ── Hitung ulang stok gudang setelah semua reserve dibatalkan ───────
             $today      = \Carbon\Carbon::today()->toDateString();

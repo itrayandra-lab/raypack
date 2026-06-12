@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
+use App\Models\Division;
 use App\Models\Formula;
 use App\Models\FormulaVerificationLog;
+use App\Models\Notification;
 use App\Models\Product;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
@@ -268,6 +270,26 @@ class FormulationVerificationController extends Controller
         $item->status_verif = $request->status_verif;
         $item->save();
 
+        $po = $item->purchaseOrder;
+        $prdDiv = Division::where('code_div', 'PRD')->first();
+        if ($prdDiv && $po) {
+            $poType = $po->type == 'in' ? 'Internal' : 'Eksternal';
+            $statusLabel = [
+                'VERIFIED_FORM'   => 'Terverifikasi',
+                'PENDING_FORM'    => 'Tertunda',
+                'CANCELED_FORM'   => 'Dibatalkan',
+            ][$request->status_verif] ?? $request->status_verif;
+
+            Notification::create([
+                'title'          => "Verifikasi Formulasi PO {$poType} {$statusLabel}",
+                'message'        => "Status verifikasi formulasi PO {$poType} #{$po->po_number} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
+                'type'           => $request->status_verif === 'VERIFIED_FORM' ? 'success' : 'info',
+                'redirect_url'   => route('ppic.material-check.index'),
+                'from_user_id'   => Auth::id(),
+                'to_division_id' => $prdDiv->id,
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Status berhasil diupdate'
@@ -432,6 +454,27 @@ class FormulationVerificationController extends Controller
                 ]);
             }
         });
+
+        // Notify PRD division
+        $po = $item->purchaseOrder;
+        $prdDiv = Division::where('code_div', 'PRD')->first();
+        if ($prdDiv && $po) {
+            $poType = $po->type == 'in' ? 'Internal' : 'Eksternal';
+            $statusLabel = [
+                'VERIFIED_FORM'   => 'Terverifikasi',
+                'PENDING_FORM'    => 'Tertunda',
+                'CANCELED_FORM'   => 'Dibatalkan',
+            ][$request->status_verif] ?? $request->status_verif;
+
+            Notification::create([
+                'title'          => "Verifikasi Formulasi PO {$poType} {$statusLabel}",
+                'message'        => "Status verifikasi formulasi PO {$poType} #{$po->po_number} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
+                'type'           => $request->status_verif === 'VERIFIED_FORM' ? 'success' : 'info',
+                'redirect_url'   => route('ppic.material-check.index'),
+                'from_user_id'   => Auth::id(),
+                'to_division_id' => $prdDiv->id,
+            ]);
+        }
 
         return response()->json([
             'success' => true,

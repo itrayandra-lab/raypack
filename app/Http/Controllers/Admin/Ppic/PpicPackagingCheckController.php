@@ -33,6 +33,7 @@ class PpicPackagingCheckController extends Controller
         if ($request->ajax()) {
             $query = \App\Models\PurchaseOrder::with([
                 'customer',
+                'items.formula',
                 'items.product.brand',
                 'items.uom',
                 'statusOrder',
@@ -91,6 +92,21 @@ class PpicPackagingCheckController extends Controller
                     }
                     return $html;
                 })
+                ->addColumn('verification_status', function($po) {
+                    $html = '';
+                    foreach ($po->items as $item) {
+                        $formulaNo = $item->formula ? $item->formula->formula_no : '-';
+                        $isVerified = $item->status_verif === 'VERIFIED_FORM';
+                        $badge = $isVerified
+                            ? '<span class="label label-success">Terverifikasi</span>'
+                            : '<span class="label label-warning">Verifikasi RND</span>';
+                        $html .= '<div style="margin-bottom:8px">';
+                        $html .= '<small class="text-muted">' . e($formulaNo) . '</small><br>';
+                        $html .= $badge;
+                        $html .= '</div>';
+                    }
+                    return $html ?: '<span class="text-muted">-</span>';
+                })
                 ->addColumn('status', function($po) {
                     $checks = $po->packagingChecks;
                     if ($checks && $checks->isNotEmpty()) {
@@ -118,6 +134,17 @@ class PpicPackagingCheckController extends Controller
                     return '<span class="text-muted" style="font-size:11px;">—</span>';
                 })
                 ->addColumn('action', function($po) {
+                    $allVerified = $po->items->every(fn($i) => $i->status_verif === 'VERIFIED_FORM');
+                    if (!$allVerified) {
+                        return '<div style="white-space:nowrap;">
+                                    <button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
+                                        <i class="fa fa-bell"></i> Ingatkan RND
+                                    </button>
+                                    <button type="button" class="btn btn-default btn-xs" onclick="cekBbAI(' . $po->id . ')" title="Cek BB pakai AI" style="margin-left:2px;">
+                                        <i class="fa fa-magic"></i> Cek BB
+                                    </button>
+                                </div>';
+                    }
                     return '<a href="' . route('ppic.packaging-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs">
                                 <i class="fa fa-search"></i> Cek Kemasan
                             </a>';
@@ -135,7 +162,7 @@ class PpicPackagingCheckController extends Controller
                         }
                     });
                 })
-                ->rawColumns(['items_info', 'status', 'action'])
+                ->rawColumns(['items_info', 'verification_status', 'status', 'action'])
                 ->make(true);
         }
 
@@ -163,6 +190,12 @@ class PpicPackagingCheckController extends Controller
         $poItem  = $po->items->first();
         $formula = $poItem ? $poItem->formula : null;
 
+        if ($poItem && $poItem->status_verif !== 'VERIFIED_FORM') {
+            return redirect()->route('ppic.packaging-check.index')
+                ->with('remind_po_id', $poId)
+                ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
+        }
+
         $existingChecks = PpicPackagingCheck::with(['creator', 'details', 'uom'])
             ->where('po_id', $poId)
             ->orderByDesc('created_at')
@@ -186,6 +219,12 @@ class PpicPackagingCheckController extends Controller
         try {
             $poItem = PurchaseOrderItem::with('product.brand', 'formula', 'uom')
                 ->findOrFail($validated['po_item_id']);
+
+            if ($poItem->status_verif !== 'VERIFIED_FORM') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
+            }
 
             $check = $this->service->runCheck(
                 $poItem,

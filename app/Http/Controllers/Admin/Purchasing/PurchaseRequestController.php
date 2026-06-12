@@ -555,6 +555,19 @@ class PurchaseRequestController extends Controller
             'approved_at'   => now(),
         ]);
 
+        // Notify PR requester
+        $pr = $item->purchaseRequest;
+        if ($pr && $pr->requester_id && $pr->requester_id !== auth()->id()) {
+            \App\Models\Notification::create([
+                'title'        => 'Item PR Telah Direview',
+                'message'      => Auth::user()->name . ' mereview item <strong>' . ($item->item_name ?? '-') . '</strong> pada PR ' . $pr->request_number . ' dengan status <strong>' . $request->item_status . '</strong>.',
+                'type'         => $request->item_status === 'Rejected' ? 'danger' : 'info',
+                'redirect_url' => route('purchase-requests.index'),
+                'from_user_id' => Auth::id(),
+                'to_user_id'   => $pr->requester_id,
+            ]);
+        }
+
         return response()->json(['success' => true, 'message' => 'Review item berhasil disimpan.']);
     }
 
@@ -570,6 +583,7 @@ class PurchaseRequestController extends Controller
             'items.*.approval_note'=> 'nullable|string|max:500',
         ]);
 
+        $reviewedItems = [];
         foreach ($request->items as $itemData) {
             $item = $purchaseRequest->items()->findOrFail($itemData['id']);
             $item->update([
@@ -580,6 +594,19 @@ class PurchaseRequestController extends Controller
                 'approval_note' => $itemData['approval_note'] ?? null,
                 'approved_by'   => auth()->id(),
                 'approved_at'   => now(),
+            ]);
+            $reviewedItems[] = $item->item_name . ' (' . $itemData['item_status'] . ')';
+        }
+
+        // Notify PR requester
+        if ($purchaseRequest->requester_id && $purchaseRequest->requester_id !== auth()->id()) {
+            \App\Models\Notification::create([
+                'title'        => 'PR Telah Direview',
+                'message'      => Auth::user()->name . ' mereview <strong>' . count($request->items) . ' item</strong> pada PR ' . $purchaseRequest->request_number . ': ' . implode(', ', $reviewedItems) . '.',
+                'type'         => 'info',
+                'redirect_url' => route('purchase-requests.index'),
+                'from_user_id' => Auth::id(),
+                'to_user_id'   => $purchaseRequest->requester_id,
             ]);
         }
 

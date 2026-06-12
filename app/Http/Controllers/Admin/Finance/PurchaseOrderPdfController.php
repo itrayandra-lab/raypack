@@ -31,10 +31,11 @@ class PurchaseOrderPdfController extends Controller
         $customer = $po->customer ?? null;
         $company  = $po->poSource ?? null;
 
-        $fmt   = fn($n) => 'Rp. ' . number_format($n, 0, ',', '.');
-        $blue  = [0, 84, 166];
-        $white = [255, 255, 255];
+        $fmt        = fn($n) => 'Rp. ' . number_format($n, 0, ',', '.');
+        $blue       = [0, 84, 166];
+        $white      = [255, 255, 255];
         $pw = 210; $lm = 15; $rm = 15; $printW = $pw - $lm - $rm;
+        $showPrices = auth()->user()->can('view purchase order prices');
 
         \Fpdf::AddPage('P', 'A4');
         \Fpdf::SetMargins($lm, $lm, $rm);
@@ -172,10 +173,16 @@ class PurchaseOrderPdfController extends Controller
 
         $cNo    = 8;
         $cNetto = 22;
-        $cHarga = 28;
-        $cSub   = 30;
         $cNoNA  = 28;
-        $cDesc  = $printW - $cNo - $cNetto - $cHarga - $cSub - $cNoNA;
+        if ($showPrices) {
+            $cHarga = 28;
+            $cSub   = 30;
+            $cDesc  = $printW - $cNo - $cNetto - $cHarga - $cSub - $cNoNA;
+        } else {
+            $cHarga = 0;
+            $cSub   = 0;
+            $cDesc  = $printW - $cNo - $cNetto - $cNoNA;
+        }
 
         // Table header
         \Fpdf::SetFillColor(...$blue);
@@ -188,9 +195,11 @@ class PurchaseOrderPdfController extends Controller
             [$cDesc, 'Nama Produk', 'L'],
             [$cNoNA, 'No NA',       'C'],
             [$cNetto,'Netto',       'C'],
-            [$cHarga,'Harga',       'R'],
-            [$cSub,  'Sub Total',   'R'],
         ];
+        if ($showPrices) {
+            $headers[] = [$cHarga,'Harga',     'R'];
+            $headers[] = [$cSub,  'Sub Total', 'R'];
+        }
         foreach ($headers as $h) {
             \Fpdf::Cell($h[0], 6, $h[1], 1, 0, $h[2], true);
         }
@@ -233,9 +242,6 @@ class PurchaseOrderPdfController extends Controller
                 : '-';
 
             $satuan   = $item->uom?->symbol ?? '-';
-            $harga    = $fmt($item->price_per_qty);
-            $subtotal = $item->qty * $item->price_per_qty;
-            $subFmt   = $fmt($subtotal);
 
             // Alternating row background
             $fill = ($rowNum % 2 === 0);
@@ -272,57 +278,66 @@ class PurchaseOrderPdfController extends Controller
             \Fpdf::SetXY($x + $cNo + $cDesc, $y);
             \Fpdf::Cell($cNoNA, $rowH, $noNA,   1, 0, 'C');
             \Fpdf::Cell($cNetto,$rowH, $netto,  1, 0, 'C');
-            \Fpdf::Cell($cHarga,$rowH, $harga,  1, 0, 'R');
-            \Fpdf::Cell($cSub,  $rowH, $subFmt, 1, 1, 'R');
+            if ($showPrices) {
+                $harga    = $fmt($item->price_per_qty);
+                $subtotal = $item->qty * $item->price_per_qty;
+                $subFmt   = $fmt($subtotal);
+                \Fpdf::Cell($cHarga,$rowH, $harga,  1, 0, 'R');
+                \Fpdf::Cell($cSub,  $rowH, $subFmt, 1, 1, 'R');
+            } else {
+                \Fpdf::Ln();
+            }
 
             \Fpdf::SetXY($x, $y + $rowH);
             $rowNum++;
         }
 
         // ── SUMMARY (bottom right) ───────────────────────────────
-        \Fpdf::Ln(3);
-        $sumY  = \Fpdf::GetY();
-        $sumW  = 80;
-        $sumX  = $lm + $printW - $sumW;
-        $lbSW  = 35;
-        $valSW = $sumW - $lbSW;
+        if ($showPrices) {
+            \Fpdf::Ln(3);
+            $sumY  = \Fpdf::GetY();
+            $sumW  = 80;
+            $sumX  = $lm + $printW - $sumW;
+            $lbSW  = 35;
+            $valSW = $sumW - $lbSW;
 
-        $taxAmt = $po->tax_status ? ($po->tax ?? ($po->subtotal * 0.11)) : 0;
+            $taxAmt = $po->tax_status ? ($po->tax ?? ($po->subtotal * 0.11)) : 0;
 
-        $summaryRows = [
-            ['Total',      $fmt($po->subtotal),    false],
-            ['Disc',       '-',                    false],
-        ];
-        if ($po->tax_status) {
-            $summaryRows[] = ['PPN (11%)', $fmt($taxAmt), false];
-        }
-        $summaryRows[] = ['Grand Total', $fmt($po->grand_total), true];
-
-        \Fpdf::SetDrawColor(0, 0, 0);
-        \Fpdf::SetLineWidth(0.2);
-        foreach ($summaryRows as $sr) {
-            \Fpdf::SetXY($sumX, $sumY);
-            if ($sr[2]) {
-                \Fpdf::SetFillColor(...$blue);
-                \Fpdf::SetTextColor(...$white);
-                \Fpdf::SetFont('Arial', 'B', 8);
-                \Fpdf::Cell($lbSW,  6, $sr[0], 1, 0, 'L', true);
-                \Fpdf::Cell($valSW, 6, $sr[1], 1, 1, 'R', true);
-            } else {
-                \Fpdf::SetFillColor(245, 245, 245);
-                \Fpdf::SetTextColor(0, 0, 0);
-                \Fpdf::SetFont('Arial', '', 8);
-                \Fpdf::Cell($lbSW,  5, $sr[0], 1, 0, 'L', true);
-                \Fpdf::Cell($valSW, 5, $sr[1], 1, 1, 'R', true);
+            $summaryRows = [
+                ['Total',      $fmt($po->subtotal),    false],
+                ['Disc',       '-',                    false],
+            ];
+            if ($po->tax_status) {
+                $summaryRows[] = ['PPN (11%)', $fmt($taxAmt), false];
             }
-            $sumY = \Fpdf::GetY();
-        }
+            $summaryRows[] = ['Grand Total', $fmt($po->grand_total), true];
 
-        // Terbilang
-        \Fpdf::SetXY($lm, $sumY + 2);
-        \Fpdf::SetFont('Arial', 'I', 7);
-        \Fpdf::SetTextColor(60, 60, 60);
-        \Fpdf::Cell($printW, 5, 'Terbilang: ' . ucfirst($this->terbilang((int) round($po->grand_total))) . ' Rupiah', 0, 1, 'L');
+            \Fpdf::SetDrawColor(0, 0, 0);
+            \Fpdf::SetLineWidth(0.2);
+            foreach ($summaryRows as $sr) {
+                \Fpdf::SetXY($sumX, $sumY);
+                if ($sr[2]) {
+                    \Fpdf::SetFillColor(...$blue);
+                    \Fpdf::SetTextColor(...$white);
+                    \Fpdf::SetFont('Arial', 'B', 8);
+                    \Fpdf::Cell($lbSW,  6, $sr[0], 1, 0, 'L', true);
+                    \Fpdf::Cell($valSW, 6, $sr[1], 1, 1, 'R', true);
+                } else {
+                    \Fpdf::SetFillColor(245, 245, 245);
+                    \Fpdf::SetTextColor(0, 0, 0);
+                    \Fpdf::SetFont('Arial', '', 8);
+                    \Fpdf::Cell($lbSW,  5, $sr[0], 1, 0, 'L', true);
+                    \Fpdf::Cell($valSW, 5, $sr[1], 1, 1, 'R', true);
+                }
+                $sumY = \Fpdf::GetY();
+            }
+
+            // Terbilang
+            \Fpdf::SetXY($lm, $sumY + 2);
+            \Fpdf::SetFont('Arial', 'I', 7);
+            \Fpdf::SetTextColor(60, 60, 60);
+            \Fpdf::Cell($printW, 5, 'Terbilang: ' . ucfirst($this->terbilang((int) round($po->grand_total))) . ' Rupiah', 0, 1, 'L');
+        }
 
         // ── FOOTER: Two signature columns ───────────────────────
         $footY  = \Fpdf::GetY() + 10;
@@ -488,6 +503,7 @@ class PurchaseOrderPdfController extends Controller
             if (file_exists($companyLogo)) $logoPath = $companyLogo;
         }
 
+        $showPrices = auth()->user()->can('view purchase order prices');
         $blue   = [0, 84, 166];
         $dgray  = [80, 80, 80];
         $lgray  = [220, 220, 220];
@@ -564,22 +580,33 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetY($afterHeaderY);
 
         $cNo   = 10;
-        $cDesc = $printW - 10 - 20 - 35 - 20 - 25 - 30;
         $cNetto= 20;
         $cForm = 35;
         $cQty  = 20;
-        $cHarga= 25;
-        $cSub  = 30;
+        if ($showPrices) {
+            $cHarga= 25;
+            $cSub  = 30;
+            $cDesc = $printW - 10 - 20 - 35 - 20 - 25 - 30;
+        } else {
+            $cHarga= 0;
+            $cSub  = 0;
+            $cDesc = $printW - 10 - 20 - 35 - 20;
+        }
 
         \Fpdf::SetFillColor(50, 50, 50);
         \Fpdf::SetTextColor(...$white);
         \Fpdf::SetFont('Arial', 'B', 7);
         \Fpdf::SetDrawColor(180, 180, 180);
         \Fpdf::SetLineWidth(0.2);
-        foreach ([
+        $headerCols = [
             [$cNo, 'No', 'C'], [$cDesc, 'Deskripsi', 'L'], [$cNetto, 'Netto', 'C'],
-            [$cForm, 'No Formulasi', 'C'], [$cQty, 'Qty', 'C'], [$cHarga, 'Harga', 'C'], [$cSub, 'Sub Total', 'C']
-        ] as $h) {
+            [$cForm, 'No Formulasi', 'C'], [$cQty, 'Qty', 'C'],
+        ];
+        if ($showPrices) {
+            $headerCols[] = [$cHarga, 'Harga', 'C'];
+            $headerCols[] = [$cSub, 'Sub Total', 'C'];
+        }
+        foreach ($headerCols as $h) {
             \Fpdf::Cell($h[0], 6, $h[1], 1, 0, $h[2], true);
         }
         \Fpdf::Ln();
@@ -618,8 +645,6 @@ class PurchaseOrderPdfController extends Controller
                     : '-';
                 $formulaNo = $item->formula ? $item->formula->formula_no : '';
                 $qty       = number_format($item->qty, 0, ',', '.');
-                $harga     = 'Rp. ' . number_format($item->price_per_qty, 0, '.', '.');
-                $sub       = 'Rp. ' . number_format($item->qty * $item->price_per_qty, 0, '.', '.');
 
                 $charsPerLine = max(1, (int)floor($cDesc / 1.8));
                 $lines = max(1, ceil(strlen($desc) / $charsPerLine));
@@ -644,8 +669,14 @@ class PurchaseOrderPdfController extends Controller
                 \Fpdf::Cell($cNetto, $rowH, $netto,     1, 0, 'C');
                 \Fpdf::Cell($cForm,  $rowH, $formulaNo, 1, 0, 'C');
                 \Fpdf::Cell($cQty,   $rowH, $qty,       1, 0, 'C');
-                \Fpdf::Cell($cHarga, $rowH, $harga,     1, 0, 'R');
-                \Fpdf::Cell($cSub,   $rowH, $sub,       1, 1, 'R');
+                if ($showPrices) {
+                    $harga     = 'Rp. ' . number_format($item->price_per_qty, 0, '.', '.');
+                    $sub       = 'Rp. ' . number_format($item->qty * $item->price_per_qty, 0, '.', '.');
+                    \Fpdf::Cell($cHarga, $rowH, $harga, 1, 0, 'R');
+                    \Fpdf::Cell($cSub,   $rowH, $sub,   1, 1, 'R');
+                } else {
+                    \Fpdf::Ln();
+                }
 
                 \Fpdf::SetXY($x, $y + $rowH);
             } else {
@@ -654,8 +685,12 @@ class PurchaseOrderPdfController extends Controller
                 \Fpdf::Cell($cNetto,5, '', 1, 0, 'C', $fill);
                 \Fpdf::Cell($cForm, 5, '', 1, 0, 'C', $fill);
                 \Fpdf::Cell($cQty,  5, '', 1, 0, 'C', $fill);
-                \Fpdf::Cell($cHarga,5, '', 1, 0, 'R', $fill);
-                \Fpdf::Cell($cSub,  5, '', 1, 1, 'R', $fill);
+                if ($showPrices) {
+                    \Fpdf::Cell($cHarga,5, '', 1, 0, 'R', $fill);
+                    \Fpdf::Cell($cSub,  5, '', 1, 1, 'R', $fill);
+                } else {
+                    \Fpdf::Ln();
+                }
             }
         }
 
@@ -676,31 +711,33 @@ class PurchaseOrderPdfController extends Controller
         \Fpdf::SetFillColor(220, 230, 220);
         \Fpdf::Cell($noteW, $noteH, '', 1, 0, 'L', true);
 
-        $taxAmt = $po->tax_status ? $po->tax : 0;
-        $sumRows = [
-            ['Total',        'Rp. ' . number_format($po->subtotal, 0, '.', '.'),    false],
-            ['PPN / VAT 11%','Rp.  ' . number_format($taxAmt, 0, '.', '.'),         false],
-            ['Ongkir',       '',                                                    false],
-            ['GRAND TOTAL',  'Rp. ' . number_format($po->grand_total, 0, '.', '.'), true],
-        ];
-
         $sy = $noteY;
-        foreach ($sumRows as $sr) {
-            \Fpdf::SetXY($totalX, $sy);
-            if ($sr[2]) {
-                \Fpdf::SetFillColor(50, 50, 50);
-                \Fpdf::SetTextColor(...$white);
-                \Fpdf::SetFont('Arial', 'B', 8);
-                \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
-                \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
-            } else {
-                \Fpdf::SetFillColor(240, 240, 240);
-                \Fpdf::SetTextColor(0, 0, 0);
-                \Fpdf::SetFont('Arial', '', 8);
-                \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
-                \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
+        if ($showPrices) {
+            $taxAmt = $po->tax_status ? $po->tax : 0;
+            $sumRows = [
+                ['Total',        'Rp. ' . number_format($po->subtotal, 0, '.', '.'),    false],
+                ['PPN / VAT 11%','Rp.  ' . number_format($taxAmt, 0, '.', '.'),         false],
+                ['Ongkir',       '',                                                    false],
+                ['GRAND TOTAL',  'Rp. ' . number_format($po->grand_total, 0, '.', '.'), true],
+            ];
+
+            foreach ($sumRows as $sr) {
+                \Fpdf::SetXY($totalX, $sy);
+                if ($sr[2]) {
+                    \Fpdf::SetFillColor(50, 50, 50);
+                    \Fpdf::SetTextColor(...$white);
+                    \Fpdf::SetFont('Arial', 'B', 8);
+                    \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
+                    \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
+                } else {
+                    \Fpdf::SetFillColor(240, 240, 240);
+                    \Fpdf::SetTextColor(0, 0, 0);
+                    \Fpdf::SetFont('Arial', '', 8);
+                    \Fpdf::Cell($totalW / 2, 6, $sr[0], 1, 0, 'L', true);
+                    \Fpdf::Cell($totalW / 2, 6, $sr[1], 1, 1, 'R', true);
+                }
+                $sy += 6;
             }
-            $sy += 6;
         }
 
         $footY  = max(\Fpdf::GetY(), $noteY + $noteH + 5) + 18;

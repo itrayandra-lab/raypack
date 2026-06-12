@@ -907,4 +907,36 @@ class ProductController extends Controller
 
         return response()->json($bpomProduct);
     }
+
+    public function quickStore(Request $request)
+    {
+        $request->validate([
+            'name'       => 'required|string|max:255',
+            'brand_id'   => 'required|exists:m_brand,id',
+            'category_id'=> 'required|exists:m_product_category,id',
+            'netto'      => 'required|numeric|min:0',
+            'uom_id'     => 'required|exists:m_uom,id',
+        ]);
+
+        $product = Product::create([
+            'brand_id'    => $request->brand_id,
+            'category_id' => $request->category_id,
+            'name'        => ucwords(strtolower($request->name)),
+            'status'      => 'active',
+        ]);
+
+        ProductVariant::create([
+            'product_id' => $product->id,
+            'netto'      => $request->netto,
+            'uom_id'     => $request->uom_id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'product' => [
+                'id'   => $product->id,
+                'text' => $product->name,
+            ]
+        ]);
+    }
 }

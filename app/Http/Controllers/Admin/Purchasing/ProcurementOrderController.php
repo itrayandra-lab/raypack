@@ -595,7 +595,24 @@ class ProcurementOrderController extends Controller
             $data['delivery_attachment'] = $path;
         }
 
+        $oldSentDate = $procurementOrder->getOriginal('sent_date');
         $procurementOrder->update($data);
+
+        // Notify Warehouse if sent_date is set/changed
+        if ($request->filled('sent_date') && $request->sent_date !== $oldSentDate) {
+            $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+            if ($whsDiv) {
+                $supplierName = $procurementOrder->supplier?->supplier_name ?? '-';
+                \App\Models\Notification::create([
+                    'title'          => 'Barang Akan Datang',
+                    'message'        => Auth::user()->name . ' mengupdate tanggal kirim untuk PO <strong>' . ($procurementOrder->po_number ?? '-') . '</strong> dari supplier <strong>' . $supplierName . '</strong>. Barang akan dikirim pada <strong>' . \Carbon\Carbon::parse($request->sent_date)->format('d F Y') . '</strong>. Estimasi sampai: ' . ($request->received_date ? \Carbon\Carbon::parse($request->received_date)->format('d F Y') : '-') . '.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('procurement-orders.show', $procurementOrder->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $whsDiv->id,
+                ]);
+            }
+        }
 
         return response()->json(['message' => 'Info pengiriman berhasil diupdate.']);
     }

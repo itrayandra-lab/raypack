@@ -7,8 +7,10 @@ use App\Models\BpomProduct;
 use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductApproval;
+use App\Models\Notification;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -425,6 +427,30 @@ class TrackingNotificationController extends Controller
                     }
                 }
             }
+        }
+
+        // Notify PO creator
+        $po = $item->purchaseOrder;
+        if ($po && $po->created_by) {
+            $statusLabel = [
+                'SUBMITTED_REG'     => 'Proses Notif',
+                'APPROVED_REG'      => 'Diterima',
+                'REJECTED_REG'      => 'Ditolak',
+                'REFORMULATION_REG' => 'Reformulasi',
+                'INCINAME_REG'      => 'Inciname',
+                'PENDING_REG'       => 'Menunggu',
+            ][$request->status_notif] ?? $request->status_notif;
+
+            $poType = $po->type == 'in' ? 'Internal' : 'Eksternal';
+
+            Notification::create([
+                'title'        => "Tracking Notifikasi PO {$poType} Diupdate",
+                'message'      => "Status notifikasi item PO {$poType} #{$po->po_number} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
+                'type'         => 'info',
+                'redirect_url' => route('registration.tracking-notification.show', $item->id),
+                'from_user_id' => Auth::id(),
+                'to_user_id'   => $po->created_by,
+            ]);
         }
 
         return response()->json([

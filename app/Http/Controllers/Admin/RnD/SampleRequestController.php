@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Material;
 use App\Models\PackagingType;
 use App\Models\ProductCategory;
+use App\Models\Notification;
 use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Models\User;
@@ -429,6 +430,33 @@ class SampleRequestController extends Controller
             'status' => $request->status,
             'note_rnd' => $request->note_rnd,
             'updated_by' => $user->id
+        ]);
+
+        $notifType = match($request->status) {
+            'release' => 'success',
+            'reject'  => 'danger',
+            'hold'    => 'warning',
+            default   => 'info'
+        };
+
+        $statusLabel = match($request->status) {
+            'release' => 'disetujui',
+            'reject'  => 'ditolak',
+            'hold'    => 'ditahan (hold)',
+            default   => $request->status
+        };
+
+        $notifMsg = $request->status === 'hold' && $request->note_rnd
+            ? $request->note_rnd
+            : "Sample Request #{$sampleRequest->id} telah {$statusLabel} oleh {$user->name}";
+
+        Notification::create([
+            'title'          => "Sample Request {$statusLabel}",
+            'message'        => $notifMsg,
+            'type'           => $notifType,
+            'redirect_url'   => route('marketing.sample-requests.show', $sampleRequest->id),
+            'from_user_id'   => $user->id,
+            'to_user_id'     => $sampleRequest->created_by,
         ]);
 
         $statusText = match($request->status) {

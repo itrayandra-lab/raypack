@@ -1,6 +1,5 @@
 <?php
 
-use App\Events\MessageSent;
 use App\Http\Controllers\Admin\AI\CustomAiController;
 use App\Http\Controllers\Admin\CRM\BrandController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
@@ -228,6 +227,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('products-store-uom', [ProductController::class , 'storeUom'])->name('products.store-uom');
     Route::post('products/{product}/restore', [ProductController::class , 'restore'])->name('products.restore');
     Route::get('products-get-bpom-by-formula', [ProductController::class , 'getBpomByFormula'])->name('products.get-bpom-by-formula');
+    Route::post('products-quick-store', [ProductController::class , 'quickStore'])->name('products.quick-store');
 
     # Attribute Management
     Route::resource('attribute-groups', AttributeGroupController::class)->middleware('permission:view attribute groups');
@@ -640,6 +640,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
         Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
         Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+        Route::get('search-products',           [PurchaseOrderController::class , 'searchProducts'])->name('search-products');
         Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
         Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
         Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
@@ -881,6 +882,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+
+            Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
         });
 
         # PPIC Packaging Check

@@ -10,6 +10,7 @@ use App\Models\Formula;
 use App\Models\MasterData\Attribute;
 use App\Models\Notification;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -72,6 +73,11 @@ class PurchaseOrderController extends Controller
                 }
             } elseif ($activeCompanyId) {
                 $data->where('po_source', $activeCompanyId);
+            }
+
+            // PRD division only sees FG category POs
+            if ($user->division_code === 'PRD') {
+                $data->where('t_purchase_orders.po_category', 'FG');
             }
 
             // Advanced search filters
@@ -150,12 +156,28 @@ class PurchaseOrderController extends Controller
                     $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
                     $isDone = $row->statusOrder?->code == 'DONE_PO';
                     $isCanceled = in_array($row->statusOrder?->code, ['CANCELED_PO', 'CANCEL_PO']);
-
-                    // Edit/Cancel/Hapus hanya boleh di: Draft, Pending, Confirmed, Canceled
-                    // dan tidak ada pending change request
                     $canModify = ($isDraft || $isPending || $isConfirmed || $isCanceled) && !$hasPendingCR;
-                    // Edit boleh di semua status
-                    $canEdit = $user->can($editPerm);
+                    $canEdit   = $user->can($editPerm);
+
+                    // PRD division: simplified actions
+                    if ($user->division_code === 'PRD') {
+                        $actions = '<div class="btn-group">
+                                        <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                                            <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-right">';
+
+                        if ($user->can($viewPerm)) {
+                            $actions .= '<li><a href="' . route($this->routePrefix . '.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                        }
+
+                        if ($isConfirmed) {
+                            $actions .= '<li><a href="#" onclick="prosesVerifikasi(' . $row->id . ')"><i class="fa fa-check"></i> Proses Verifikasi</a></li>';
+                        }
+
+                        $actions .= '</ul></div>';
+                        return $actions;
+                    }
 
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
@@ -234,6 +256,11 @@ class PurchaseOrderController extends Controller
         } elseif ($activeCompanyId === 'all' && !$user->hasRole(['Super Admin', 'IT Raycorp'])) {
             $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
             if (!empty($userCompanies)) $baseQuery->whereIn('po_source', $userCompanies);
+        }
+
+        // PRD division only sees FG category POs
+        if ($user->division_code === 'PRD') {
+            $baseQuery->where('po_category', 'FG');
         }
 
         $counts = [
@@ -353,6 +380,7 @@ class PurchaseOrderController extends Controller
         $brands = Brand::with(['customer', 'customers'])->get();
         
         $suppliers = Supplier::all();
+        $productCategories = ProductCategory::all();
 
         $monthRoman = $this->getRomanMonth(date('n'));
         $year = date('Y');
@@ -377,7 +405,8 @@ class PurchaseOrderController extends Controller
         return view($this->viewPath . '.create', compact(
             'customers', 'categories', 'page', 'brands', 'suppliers',
             'companyCode', 'nextSequence', 'generatedNumber', 'uoms', 'formulas', 
-            'currencies', 'defaultCurrency', 'type', 'routePrefix'
+            'currencies', 'defaultCurrency', 'type', 'routePrefix',
+            'productCategories'
         ));
     }  
 
@@ -909,6 +938,59 @@ class PurchaseOrderController extends Controller
         return response()->json($products);
     }
 
+    public function searchProducts(Request $request)
+    {
+        $search = $request->get('q', '');
+        $customerId = $request->get('customer_id');
+        $page = $request->get('page', 1);
+        $perPage = 20;
+
+        $query = Product::with(['brand', 'variants.uom', 'formulation']);
+
+        if ($customerId) {
+            $brandIds = Brand::where('customer_id', $customerId)
+                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
+                ->pluck('id');
+            $query->whereIn('brand_id', $brandIds);
+        }
+
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhereHas('brand', fn($b) => $b->where('brand_name', 'like', "%{$search}%"))
+                  ->orWhereHas('formulation', fn($f) => $f->where('product_name', 'like', "%{$search}%")
+                      ->orWhere('formula_no', 'like', "%{$search}%"));
+            });
+        }
+
+        $total = $query->count();
+        $products = $query->orderBy('name')
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage)
+            ->get();
+
+        $results = $products->map(function($prod) {
+            return [
+                'id' => $prod->id,
+                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . ($prod->name ?: '-'),
+                'brand_id' => $prod->brand_id,
+                'variants' => $prod->variants->map(fn($v) => [
+                    'id' => $v->id,
+                    'netto' => $v->netto,
+                    'uom_id' => $v->uom_id,
+                    'uom_symbol' => $v->uom->symbol ?? ''
+                ]),
+                'formula_id' => $prod->formulation->id ?? null,
+                'formula_text' => $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : ''
+            ];
+        });
+
+        return response()->json([
+            'results' => $results,
+            'pagination' => ['more' => ($page * $perPage) < $total]
+        ]);
+    }
+
     public function searchFormulas(Request $request)
     {
         $search = $request->get('q', '');
@@ -957,59 +1039,60 @@ class PurchaseOrderController extends Controller
 
         if ($statusConfirm) {
             $po->update(['status_order_id' => $statusConfirm->id]);
-            
-            // Send notification to PO creator
-            $poType = $po->type == 'in' ? 'Internal' : 'Eksternal';
+
+            $poType      = $po->type == 'in' ? 'Internal' : 'Eksternal';
+            $categoryCode = $po->category?->code;
+
+            // Notify PO creator
             if ($po->created_by) {
                 Notification::create([
-                    'title' => "PO {$poType} Dikonfirmasi",
-                    'message' => "Purchase Order {$poType} Anda #{$po->po_number} telah dikonfirmasi oleh " . Auth::user()->name,
-                    'type' => 'success',
+                    'title'        => "PO {$poType} Dikonfirmasi",
+                    'message'      => "Purchase Order {$poType} Anda #{$po->po_number} telah dikonfirmasi oleh " . Auth::user()->name,
+                    'type'         => 'success',
                     'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
                     'from_user_id' => Auth::id(),
-                    'to_user_id' => $po->created_by,
+                    'to_user_id'   => $po->created_by,
                 ]);
             }
-            
-            // Send notification to Administration division
-            $administrationDiv = Division::where('code_div', 'ADM')->first();
-            if ($administrationDiv) {
-                Notification::create([
-                    'title' => "PO {$poType} Siap Diproses",
-                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan siap untuk diproses",
-                    'type' => 'info',
-                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
-                    'from_user_id' => Auth::id(),
-                    'to_division_id' => $administrationDiv->id,
-                ]);
+
+            // Notify division based on category
+            if ($categoryCode === 'FG') {
+                $prdDiv = Division::where('code_div', 'PRD')->first();
+                if ($prdDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Dikonfirmasi",
+                        'message'        => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan perlu diproses",
+                        'type'           => 'info',
+                        'redirect_url'   => route('purchase-orders-' . $po->type . '.show', $po->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $prdDiv->id,
+                    ]);
+                }
+                $admDiv = Division::where('code_div', 'ADM')->first();
+                if ($admDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Dikonfirmasi",
+                        'message'        => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan siap diproses",
+                        'type'           => 'info',
+                        'redirect_url'   => route('purchase-orders-' . $po->type . '.show', $po->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $admDiv->id,
+                    ]);
+                }
+            } elseif (in_array($categoryCode, ['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'])) {
+                $regDiv = Division::where('code_div', 'REG')->first();
+                if ($regDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Dikonfirmasi",
+                        'message'        => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi, mohon segera lakukan proses registrasi",
+                        'type'           => 'info',
+                        'redirect_url'   => route('purchase-orders-' . $po->type . '.show', $po->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $regDiv->id,
+                    ]);
+                }
             }
-            
-            // Send notification to RND division
-            $rndDiv = Division::where('code_div', 'RND')->first();
-            if ($rndDiv) {
-                Notification::create([
-                    'title' => "PO {$poType} Dikonfirmasi",
-                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi dan perlu ditinjau",
-                    'type' => 'info',
-                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
-                    'from_user_id' => Auth::id(),
-                    'to_division_id' => $rndDiv->id,
-                ]);
-            }
-            
-            // Send notification to REG (Registration) division
-            $regDiv = Division::where('code_div', 'REG')->first();
-            if ($regDiv) {
-                Notification::create([
-                    'title' => "PO {$poType} Dikonfirmasi",
-                    'message' => "Purchase Order {$poType} #{$po->po_number} telah dikonfirmasi untuk proses registrasi",
-                    'type' => 'info',
-                    'redirect_url' => route('purchase-orders-' . $po->type . '.show', $po->id),
-                    'from_user_id' => Auth::id(),
-                    'to_division_id' => $regDiv->id,
-                ]);
-            }
-            
+
             return redirect()->back()->with('success', 'Purchase Order confirmed successfully.');
         }
 
@@ -1026,6 +1109,19 @@ class PurchaseOrderController extends Controller
 
         if ($statusPending) {
             $salesOrder->update(['status_order_id' => $statusPending->id]);
+
+            $poType = $salesOrder->type == 'in' ? 'Internal' : 'Eksternal';
+            if ($salesOrder->created_by) {
+                Notification::create([
+                    'title'        => "PO {$poType} Ditunda",
+                    'message'      => "Purchase Order {$poType} Anda #{$salesOrder->po_number} telah ditunda oleh " . Auth::user()->name,
+                    'type'         => 'warning',
+                    'redirect_url' => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $salesOrder->created_by,
+                ]);
+            }
+
             return redirect()->back()->with('success', 'Sales Order set to pending.');
         }
 
@@ -1042,6 +1138,33 @@ class PurchaseOrderController extends Controller
 
         if ($statusProcess) {
             $salesOrder->update(['status_order_id' => $statusProcess->id]);
+
+            $poType = $salesOrder->type == 'in' ? 'Internal' : 'Eksternal';
+
+            if ($salesOrder->created_by) {
+                Notification::create([
+                    'title'        => "PO {$poType} Diproses",
+                    'message'      => "Purchase Order {$poType} Anda #{$salesOrder->po_number} sedang diproses oleh " . Auth::user()->name,
+                    'type'         => 'info',
+                    'redirect_url' => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $salesOrder->created_by,
+                ]);
+            }
+
+            // Notify RND division for formulasi verification
+            $rndDiv = Division::where('code_div', 'RND')->first();
+            if ($rndDiv) {
+                Notification::create([
+                    'title'          => "PO {$poType} Memerlukan Verifikasi Formulasi",
+                    'message'        => "Purchase Order {$poType} #{$salesOrder->po_number} sedang dalam proses verifikasi formulasi oleh " . Auth::user()->name,
+                    'type'           => 'info',
+                    'redirect_url'   => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $rndDiv->id,
+                ]);
+            }
+
             return redirect()->back()->with('success', 'Sales Order is now in process.');
         }
 
@@ -1090,6 +1213,60 @@ class PurchaseOrderController extends Controller
 
         if ($statusCanceled) {
             $salesOrder->update(['status_order_id' => $statusCanceled->id]);
+
+            $poType       = $salesOrder->type == 'in' ? 'Internal' : 'Eksternal';
+            $categoryCode = $salesOrder->category?->code;
+
+            // Notify PO creator
+            if ($salesOrder->created_by) {
+                Notification::create([
+                    'title'        => "PO {$poType} Ditolak",
+                    'message'      => "Purchase Order {$poType} Anda #{$salesOrder->po_number} telah ditolak oleh " . Auth::user()->name,
+                    'type'         => 'danger',
+                    'redirect_url' => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $salesOrder->created_by,
+                ]);
+            }
+
+            // Notify division based on category
+            if ($categoryCode === 'FG') {
+                $prdDiv = Division::where('code_div', 'PRD')->first();
+                if ($prdDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Ditolak",
+                        'message'        => "Purchase Order {$poType} #{$salesOrder->po_number} telah ditolak",
+                        'type'           => 'danger',
+                        'redirect_url'   => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $prdDiv->id,
+                    ]);
+                }
+                $admDiv = Division::where('code_div', 'ADM')->first();
+                if ($admDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Ditolak",
+                        'message'        => "Purchase Order {$poType} #{$salesOrder->po_number} telah ditolak",
+                        'type'           => 'danger',
+                        'redirect_url'   => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $admDiv->id,
+                    ]);
+                }
+            } elseif (in_array($categoryCode, ['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'])) {
+                $regDiv = Division::where('code_div', 'REG')->first();
+                if ($regDiv) {
+                    Notification::create([
+                        'title'          => "PO {$poType} Ditolak",
+                        'message'        => "Purchase Order {$poType} #{$salesOrder->po_number} telah ditolak",
+                        'type'           => 'danger',
+                        'redirect_url'   => route('purchase-orders-' . $salesOrder->type . '.show', $salesOrder->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $regDiv->id,
+                    ]);
+                }
+            }
+
             return redirect()->back()->with('success', 'Sales Order rejected/canceled.');
         }
 

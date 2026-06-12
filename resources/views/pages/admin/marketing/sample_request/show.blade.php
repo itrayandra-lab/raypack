@@ -526,6 +526,21 @@ $(document).ready(function() {
     var SEND_URL     = '{{ route("messaging.context.send") }}';
     var DEL_URL      = '{{ url("portal/messaging/context/messages") }}';
     var replyToId    = null;
+    var conversationId = null;
+    var echoChannel = null;
+
+    function subscribeToConversation() {
+        if (!window.Echo || !conversationId) return;
+        if (echoChannel) {
+            echoChannel.stopListening('.message.sent');
+        }
+        echoChannel = Echo.private('conversation.' + conversationId);
+        echoChannel.listen('.message.sent', function(e) {
+            loadMessages();
+            var $chatBox = $('#chat-box');
+            $chatBox.scrollTop($chatBox[0].scrollHeight);
+        });
+    }
 
     function escHtml(str) { return $('<div>').text(str || '').html(); }
 
@@ -589,7 +604,10 @@ $(document).ready(function() {
             .done(function(res) {
                 $('#chat-loading').hide();
                 renderMessages(res.messages);
-                
+                if (res.conversation_id && !conversationId) {
+                    conversationId = res.conversation_id;
+                    subscribeToConversation();
+                }
             })
             .fail(function() { $('#chat-loading').html('<span class="text-danger">Gagal memuat pesan.</span>'); });
     }
@@ -601,7 +619,7 @@ $(document).ready(function() {
         if (replyToId) payload.reply_to_id = replyToId;
         $('#chat-send').prop('disabled', true);
         $.post(SEND_URL, payload)
-            .done(function() { $('#chat-input').val(''); cancelReply(); loadMessages(); })
+            .done(function() { $('#chat-input').val(''); cancelReply(); })
             .fail(function(xhr) { alert(xhr.responseJSON?.message || 'Gagal mengirim'); })
             .always(function() { $('#chat-send').prop('disabled', false); });
     }
@@ -658,7 +676,6 @@ $('#chat-send').on('click', sendMessage);
         $btn.popover('show');
     });
     loadMessages();
-    setInterval(loadMessages, 15000);
 
     var READS_URL = '{{ url("portal/messaging/context/messages") }}';
     var fsReplyToId = null;
@@ -695,7 +712,6 @@ $('#chat-send').on('click', sendMessage);
                 $('#chat-input-fs').val('');
                 fsReplyToId = null;
                 $('#reply-preview-fs').hide();
-                loadMessages();
                 setTimeout(function() {
                     $('#chat-messages-fs').html($('#chat-messages').html());
                     var $fs = $('#chat-box-fs');

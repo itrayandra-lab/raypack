@@ -10,8 +10,10 @@ use App\Models\Company;
 use App\Models\Employee;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
+use App\Models\Notification;
 use App\Models\ProductCategory;
 use App\Models\Uom;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -444,6 +446,21 @@ class FormulaController extends Controller
 
             DB::commit();
 
+            if ($request->sample_request_id) {
+                $sr = SampleRequest::find($request->sample_request_id);
+                if ($sr && $sr->created_by && $sr->created_by !== $user->id) {
+                    Notification::create([
+                        'title'          => 'Formulasi Mulai Dibuat',
+                        'message'        => 'Formulasi ' . $formula->formula_no . ' telah dibuat oleh ' . $user->name .
+                                             ' untuk Sample Request #' . $sr->id,
+                        'type'           => 'success',
+                        'redirect_url'   => route('marketing.sample-requests.show', $sr->id),
+                        'from_user_id'   => $user->id,
+                        'to_user_id'     => $sr->created_by,
+                    ]);
+                }
+            }
+
             return redirect()->route('formulas.edit', $formula->id)
                 ->with('success', 'Formulasi berhasil dibuat. Silakan tambahkan komposisi bahan.');
 
@@ -502,6 +519,7 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('edit formulas'), 403);
 
+        $user = Auth::user();
         $formula = Formula::findOrFail($id);
 
         $currentStatus = $formula->status;
@@ -583,6 +601,11 @@ class FormulaController extends Controller
                     'updated_by' => Auth::id()
                 ]);
             }
+            elseif ($field === 'status' && $value !== $formula->status) {
+                $oldStatus = $formula->status;
+                $formula->update(['status' => $value, 'updated_by' => Auth::id()]);
+                $this->notifyFormulaStatusChange($formula, $oldStatus, $value, $user);
+            }
             else {
                 $formula->update([$field => $value, 'updated_by' => Auth::id()]);
             }
@@ -654,6 +677,8 @@ class FormulaController extends Controller
 
         $statusMessage = '';
         if ($currentStatus !== $newStatus) {
+            $this->notifyFormulaStatusChange($formula, $currentStatus, $newStatus, $user);
+
             $statusLabels = [
                 'draft' => 'Draft',
                 'checking' => 'Checking',
@@ -669,6 +694,57 @@ class FormulaController extends Controller
 
         return redirect()->route('formulas.show', $formula->id)
             ->with('success', 'Formulasi berhasil diperbarui.' . $statusMessage);
+    }
+
+    private function notifyFormulaStatusChange($formula, $oldStatus, $newStatus, $user): void
+    {
+        $statusLabel = match($newStatus) {
+            'checking' => 'Checking',
+            'release'  => 'Release',
+            'draft'    => 'Draft',
+            default    => $newStatus
+        };
+
+        $oldLabel = match($oldStatus) {
+            'draft'    => 'Draft',
+            'checking' => 'Checking',
+            'release'  => 'Release',
+            default    => $oldStatus
+        };
+
+        if ($formula->sample_request_id) {
+            $sr = SampleRequest::find($formula->sample_request_id);
+            if ($sr && $sr->created_by && $sr->created_by !== $user->id) {
+                Notification::create([
+                    'title'          => "Formulasi {$statusLabel}",
+                    'message'        => "Formulasi {$formula->formula_no} berubah dari {$oldLabel} ke {$statusLabel} oleh {$user->name}" .
+                                         " untuk Sample Request #{$sr->id}",
+                    'type'           => $newStatus === 'release' ? 'success' : 'info',
+                    'redirect_url'   => route('marketing.sample-requests.show', $sr->id),
+                    'from_user_id'   => $user->id,
+                    'to_user_id'     => $sr->created_by,
+                ]);
+            }
+        }
+
+        $rndUsers = User::whereHas('employee.division', function ($q) {
+            $q->whereIn('code_div', ['RND', 'R&D']);
+        })->where('id', '!=', $user->id)->get();
+
+        $contextLabel = $formula->sample_request_id
+            ? " Sample Request #{$formula->sample_request_id}"
+            : '';
+
+        foreach ($rndUsers as $rndUser) {
+            Notification::create([
+                'title'          => "Formulasi {$statusLabel}",
+                'message'        => "Formulasi {$formula->formula_no} berubah dari {$oldLabel} ke {$statusLabel} oleh {$user->name}" . $contextLabel,
+                'type'           => $newStatus === 'release' ? 'success' : 'info',
+                'redirect_url'   => route('formulas.edit', $formula->id),
+                'from_user_id'   => $user->id,
+                'to_user_id'     => $rndUser->id,
+            ]);
+        }
     }
 
     public function destroy($id)

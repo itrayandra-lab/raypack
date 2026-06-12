@@ -500,6 +500,34 @@ $(document).ready(function() {
     });
 });
 
+function prosesVerifikasi(id) {
+    Swal.fire({
+        title: 'Proses Verifikasi Formulasi',
+        html: 'Proses ini akan dikirim ke divisi <strong>RND</strong> untuk verifikasi formulasi.<br><br>Anda akan mendapat notifikasi jika sudah selesai diverifikasi.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Ya, Proses',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: "{{ url('/portal/purchase-orders-in') }}/" + id + "/process",
+                type: 'POST',
+                data: { _token: "{{ csrf_token() }}" },
+                success: function(response) {
+                    $('#po-table').DataTable().ajax.reload();
+                    Swal.fire('Berhasil', 'Purchase Order sedang diproses untuk verifikasi formulasi.', 'success');
+                },
+                error: function(xhr) {
+                    Swal.fire('Error', xhr.responseJSON?.message || 'Something went wrong', 'error');
+                }
+            });
+        }
+    });
+}
+
 function cancelPO(id) {
     Swal.fire({
         title: 'Cancel Purchase Order?',

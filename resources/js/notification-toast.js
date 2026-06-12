@@ -4,6 +4,20 @@ window.initNotifSound = function () {
     try {
         notifSound = new Audio('/assets/sound/notif.mp3');
         notifSound.volume = 0.5;
+
+        var unlock = function () {
+            if (!notifSound) return;
+            notifSound.play().then(function () {
+                notifSound.pause();
+                notifSound.currentTime = 0;
+            }).catch(function () {});
+            document.removeEventListener('click', unlock);
+            document.removeEventListener('touchstart', unlock);
+            document.removeEventListener('keydown', unlock);
+        };
+        document.addEventListener('click', unlock);
+        document.addEventListener('touchstart', unlock);
+        document.addEventListener('keydown', unlock);
     } catch (e) {}
 };
 

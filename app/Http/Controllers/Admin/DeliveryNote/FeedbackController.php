@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\Division;
 use App\Models\FeedbackRevision;
 use App\Models\Formula;
+use App\Models\Notification;
 use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
 use Illuminate\Http\Request;
@@ -367,6 +369,48 @@ class FeedbackController extends Controller
             'feedback_date'  => now(),
             'feedback_by'    => auth()->id(),
         ]);
+
+        $userDivision = $user->employee->division->code_div ?? null;
+        $statusLabel = match($request->status) {
+            'received'  => 'Diterima',
+            'revision'  => 'Revisi',
+            'cancelled' => 'Ditolak',
+            default     => $request->status
+        };
+
+        $item->load('formula.sampleRequest', 'delivery');
+        $formulaNo = $item->formula->formula_no ?? '-';
+        $sjNo = $item->delivery->sj_no ?? '-';
+        $latestNote = $request->filled('feedback_notes') ? $request->feedback_notes : null;
+
+        if ($userDivision && !in_array($userDivision, ['RND', 'R&D'])) {
+            $rndUsers = \App\Models\User::whereHas('employee.division', function ($q) {
+                $q->whereIn('code_div', ['RND', 'R&D']);
+            })->get();
+
+            foreach ($rndUsers as $rndUser) {
+                Notification::create([
+                    'title'          => $latestNote ? $latestNote : "Feedback {$statusLabel}",
+                    'message'        => "{$formulaNo} — {$user->name}",
+                    'type'           => $request->status === 'received' ? 'success' : ($request->status === 'cancelled' ? 'danger' : 'warning'),
+                    'redirect_url'   => route('delivery-note.feedback.show', $item->delivery_id),
+                    'from_user_id'   => $user->id,
+                    'to_user_id'     => $rndUser->id,
+                ]);
+            }
+        } elseif (in_array($userDivision, ['RND', 'R&D'])) {
+            $srCreator = $item->formula->sampleRequest?->created_by;
+            if ($srCreator && $srCreator !== $user->id) {
+                Notification::create([
+                    'title'          => $latestNote ? $latestNote : "Feedback {$statusLabel}",
+                    'message'        => "{$formulaNo} — {$user->name}",
+                    'type'           => $request->status === 'received' ? 'success' : ($request->status === 'cancelled' ? 'danger' : 'warning'),
+                    'redirect_url'   => route('delivery-note.feedback.show', $item->delivery_id),
+                    'from_user_id'   => $user->id,
+                    'to_user_id'     => $srCreator,
+                ]);
+            }
+        }
 
         return response()->json([
             'success' => true,

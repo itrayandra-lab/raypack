@@ -97,6 +97,19 @@
     var DEL_URL      = '{{ url("portal/messaging/context/messages") }}';
     var replyToId    = null;
     var fsReplyToId  = null;
+    var conversationId = null;
+    var echoChannel = null;
+
+    function subscribeToConversation() {
+        if (!window.Echo || !conversationId) return;
+        if (echoChannel) echoChannel.stopListening('.message.sent');
+        echoChannel = Echo.private('conversation.' + conversationId);
+        echoChannel.listen('.message.sent', function(e) {
+            loadMessages();
+            var $chatBox = $('#chat-box-' + UID);
+            $chatBox.scrollTop($chatBox[0].scrollHeight);
+        });
+    }
 
     function esc(str) { return $('<div>').text(str || '').html(); }
 
@@ -152,6 +165,10 @@
             .done(function(res) {
                 $('#chat-loading-' + UID).hide();
                 renderMessages(res.messages, 'chat-messages-' + UID);
+                if (res.conversation_id && !conversationId) {
+                    conversationId = res.conversation_id;
+                    subscribeToConversation();
+                }
             })
             .fail(function() {
                 $('#chat-loading-' + UID).html('<span class="text-danger">Gagal memuat.</span>');
@@ -168,7 +185,6 @@
                 $('#' + inputId).val('');
                 $('#' + previewId).hide();
                 replyToId = null; fsReplyToId = null;
-                loadMessages();
                 setTimeout(function() {
                     $('#chat-messages-fs-' + UID).html($('#chat-messages-' + UID).html());
                     var $fs = $('#chat-box-fs-' + UID);
@@ -261,7 +277,6 @@
     });
 
     loadMessages();
-    setInterval(loadMessages, 15000);
 })();
 </script>
 @endpush

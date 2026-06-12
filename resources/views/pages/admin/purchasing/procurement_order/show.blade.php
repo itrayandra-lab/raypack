@@ -55,8 +55,8 @@
                             <div class="panel-heading" style="padding:8px 12px;background:#f5f5f5">
                                 <strong><i class="fa fa-truck"></i> Info Pengiriman</strong>
                                 @can('edit procurement orders')
-                                <button type="button" class="btn btn-xs btn-primary pull-right" id="btnUpdateDelivery">
-                                    <i class="fa fa-pencil"></i> Update
+                                <button type="button" class="btn btn-sm btn-warning pull-right" id="btnUpdateDelivery" style="font-weight:bold">
+                                    <i class="fa fa-pencil"></i> Update Info Pengiriman
                                 </button>
                                 @endcan
                             </div>
@@ -67,7 +67,7 @@
                                         <td>{{ $po->sent_date ? \Carbon\Carbon::parse($po->sent_date)->format('d F Y') : '-' }}</td>
                                     </tr>
                                     <tr>
-                                        <th width="40%" class="text-muted">Tanggal Terima</th>
+                                        <th width="40%" class="text-muted">Tanggal Estimasi Sampai</th>
                                         <td>{{ $po->received_date ? \Carbon\Carbon::parse($po->received_date)->format('d F Y') : '-' }}</td>
                                     </tr>
                                     <tr>
@@ -302,7 +302,7 @@
                         <input type="date" name="sent_date" class="form-control" value="{{ $po->sent_date }}">
                     </div>
                     <div class="form-group">
-                        <label>Tanggal Terima</label>
+                        <label>Tanggal Estimasi Sampai</label>
                         <input type="date" name="received_date" class="form-control" value="{{ $po->received_date }}">
                     </div>
                     <div class="form-group">

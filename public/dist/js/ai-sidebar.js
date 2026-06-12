@@ -373,4 +373,15 @@ document.addEventListener('DOMContentLoaded', function () {
             aiSendBtn.disabled = true;
         }
     });
+
+    // Expose functions globally for external triggers
+    window.openAiSidebar = openAiSidebar;
+    window.sendAiMessage = function (text) {
+        aiPromptInput.value = text;
+        aiPromptInput.style.height = 'auto';
+        aiPromptInput.style.height = Math.min(aiPromptInput.scrollHeight, 160) + 'px';
+        aiSendBtn.classList.add('active');
+        aiSendBtn.disabled = false;
+        sendMessage();
+    };
 });

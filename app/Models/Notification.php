@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\NotificationBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
 
@@ -23,6 +24,13 @@ class Notification extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime'
     ];
+
+    protected static function booted()
+    {
+        static::created(function ($notification) {
+            broadcast(new NotificationBroadcast($notification));
+        });
+    }
 
     public function fromUser()
     {

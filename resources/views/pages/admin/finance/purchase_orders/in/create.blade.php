@@ -123,6 +123,9 @@
                                     <select name="items[0][product_id]" class="form-control select2 product-select">
                                         <option value="">Select Product</option>
                                     </select>
+                                    <div class="text-muted" style="font-size:11px;margin-top:2px;line-height:1.2;">
+                                        Belum ada produk? <a href="javascript:void(0)" class="btn-tambah-produk-cepat" style="color:#27ae60;font-weight:600;">buat disini</a>
+                                    </div>
                                 </td>
                                 <td class="col-netto">
                                     <select name="items[0][netto]" class="form-control netto-select">
@@ -183,6 +186,68 @@
     </div>
 </div>
 
+{{-- Modal Tambah Produk Cepat --}}
+<div class="modal fade" id="modalTambahProduk" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-plus-circle"></i> Tambah Produk Baru</h4>
+                <small class="text-muted">Isian cepat — data produk minimal. Untuk isian lengkap (BPOM, SKU, dll), <a href="{{ route('products.create') }}" target="_blank" style="color:#27ae60;font-weight:600;">buat di halaman produk <i class="fa fa-external-link"></i></a></small>
+            </div>
+            <div class="modal-body">
+                <form id="formTambahProduk">
+                    @csrf
+                    <div class="form-group">
+                        <label>Nama Produk <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Brand <span class="text-danger">*</span></label>
+                        <select name="brand_id" class="form-control select2-modal" required>
+                            <option value="">Pilih Brand</option>
+                            @foreach($brands as $brand)
+                                <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori <span class="text-danger">*</span></label>
+                        <select name="category_id" class="form-control select2-modal" required>
+                            <option value="">Pilih Kategori</option>
+                            @foreach($productCategories as $cat)
+                                <option value="{{ $cat->id }}">{{ $cat->category_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Netto <span class="text-danger">*</span></label>
+                                <input type="number" name="netto" class="form-control" step="0.01" min="0" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Satuan <span class="text-danger">*</span></label>
+                                <select name="uom_id" class="form-control select2-modal" required>
+                                    <option value="">Pilih Satuan</option>
+                                    @foreach($uoms as $uom)
+                                        <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnSimpanProdukCepat"><i class="fa fa-save"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -217,9 +282,37 @@ $(document).ready(function() {
 
     function initProductSelect(selector) {
         $(selector).select2({
-            placeholder: "Select Product",
+            placeholder: "Cari produk...",
             allowClear: true,
-            width: '100%'
+            width: '100%',
+            minimumInputLength: 0,
+            ajax: {
+                url: '{{ route("purchase-orders-in.search-products") }}',
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    return {
+                        q: params.term,
+                        customer_id: $('select[name="customer_id"]').val(),
+                        page: params.page || 1
+                    };
+                },
+                processResults: function(data, params) {
+                    return {
+                        results: data.results,
+                        pagination: data.pagination
+                    };
+                },
+                cache: true
+            }
+        });
+
+        // Langsung fetch saat dropdown dibuka (tanpa ngetik)
+        $(selector).on('select2:open', function() {
+            var $search = $(this).data('select2').dropdown.$search;
+            if ($search && !$search.val()) {
+                $search.trigger('input');
+            }
         });
     }
     
@@ -262,23 +355,6 @@ $(document).ready(function() {
             return;
         }
 
-        let products = window.productsByCustomer;
-        if (!products || !products.length) {
-            alert('No products available for the selected customer');
-            return;
-        }
-
-        let productOptions = '<option value="">Select Product</option>';
-        products.forEach(function(prod) {
-            let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
-            productOptions += `<option value="${prod.id}" 
-                data-brand-id="${prod.brand_id}"
-                    data-variants='${variantsJson}'
-                    data-formula-id="${prod.formula_id || ''}"
-                    data-formula-text="${escHtml(prod.formula_text || '')}"
-                >${prod.text}</option>`;
-        });
-
         let tr = `
             <tr class="item-row">
                 <td class="col-deskripsi">
@@ -286,8 +362,11 @@ $(document).ready(function() {
                 </td>
                 <td>
                     <select name="items[${rowIdx}][product_id]" class="form-control product-select">
-                        ${productOptions}
+                        <option value="">Select Product</option>
                     </select>
+                    <div class="text-muted" style="font-size:11px;margin-top:2px;line-height:1.2;">
+                        Belum ada produk? <a href="javascript:void(0)" class="btn-tambah-produk-cepat" style="color:#27ae60;font-weight:600;">buat disini</a>
+                    </div>
                 </td>
                 <td class="col-netto">
                     <select name="items[${rowIdx}][netto]" class="form-control netto-select">
@@ -336,6 +415,9 @@ $(document).ready(function() {
         });
 
         toggleExtraColumns();
+        if ($('select[name="po_category"]').val() === 'FG') {
+            newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
+        }
         rowIdx++;
     });
 
@@ -479,39 +561,37 @@ $(document).ready(function() {
         }
     }
 
-    $(document).on('change', '.product-select', function() {
-        let option = $(this).find('option:selected');
-        let row = $(this).closest('tr');
-        let nettoSelect = row.find('.netto-select');
-        
+    $(document).on('select2:select', '.product-select', function(e) {
+        var data = e.params.data;
+        var row = $(this).closest('tr');
+        var nettoSelect = row.find('.netto-select');
+
         nettoSelect.empty().append('<option value="">-</option>');
         row.find('.satuan-select').val('').trigger('change');
-        let formulaSelect = row.find('.formulasi-select');
+        var formulaSelect = row.find('.formulasi-select');
         if (formulaSelect.hasClass('select2-hidden-accessible')) {
             formulaSelect.select2('destroy');
         }
         formulaSelect.empty().append('<option value="">Pilih Formulasi</option>');
 
-        if (option.val()) {
-            let variants = option.data('variants');
-            let formulaId = option.data('formula-id');
-            
-            if (variants && variants.length > 0) {
-                variants.forEach(v => {
-                    nettoSelect.append(`<option value="${v.netto}" data-uom-id="${v.uom_id}">${formatNetto(v.netto)}</option>`);
-                });
-                if (variants.length === 1) {
-                    nettoSelect.val(variants[0].netto).trigger('change');
-                }
-            }
-            if (formulaId) {
-                let formulaText = option.data('formula-text');
-                if (formulaText) {
-                    formulaSelect.append(`<option value="${formulaId}" selected>${formulaText}</option>`);
-                }
+        var variants = data.variants || [];
+        if (variants.length > 0) {
+            variants.forEach(function(v) {
+                nettoSelect.append('<option value="' + v.netto + '" data-uom-id="' + v.uom_id + '">' + formatNetto(v.netto) + '</option>');
+            });
+            if (variants.length === 1) {
+                nettoSelect.val(variants[0].netto).trigger('change');
             }
         }
+        if (data.formula_id) {
+            formulaSelect.append('<option value="' + data.formula_id + '" selected>' + escHtml(data.formula_text || '') + '</option>');
+        }
         initFormulaSelect(formulaSelect);
+    });
+
+    // Fallback for programmatic changes (non-AJAX selects)
+    $(document).on('change', '.product-select', function() {
+        // handled by select2:select above
     });
 
     $(document).on('change', '.netto-select', function() {
@@ -537,6 +617,11 @@ $(document).ready(function() {
     function toggleItemFields() {
         let categoryCode = $('select[name="po_category"]').val();
         $('.col-deskripsi').show();
+        $('.description-input').prop('readonly', false).css('background', '');
+
+        if (categoryCode === 'FG') {
+            $('.description-input').prop('readonly', true).css('background', '#eee');
+        }
 
         if (['ADMIN', 'HKI'].includes(categoryCode)) {
             $('.product-required').hide();
@@ -604,114 +689,14 @@ $(document).ready(function() {
     }
 
     function filterProducts() {
-        let brandId = $('select[name="brand_id"]').val();
-        $('.product-select').each(function() {
-            let select = $(this);
-            
-            // IMPORTANT: Save current value BEFORE any manipulation
-            let currentValue = select.val();
-            
-            // Store all options on first run for this specific select
-            if (!this.allOptions) {
-                this.allOptions = select.find('option').clone();
-            }
-
-            // Clear and rebuild
-            select.empty();
-            
-            this.allOptions.each(function() {
-                let option = $(this).clone();
-                let productBrandId = option.data('brand-id');
-                let optionValue = option.val();
-                
-                // Show option if:
-                // 1. It's empty option, OR
-                // 2. No brand selected yet, OR
-                // 3. Product brand matches selected brand, OR
-                // 4. This is the currently selected value (keep it visible)
-                let shouldShow = (
-                    optionValue === "" || 
-                    !brandId || 
-                    productBrandId == brandId || 
-                    optionValue == currentValue
-                );
-                
-                if (shouldShow) {
-                    if (optionValue == currentValue && currentValue !== "") {
-                        option.prop('selected', true);
-                    }
-                    select.append(option);
-                }
-            });
-            
-            if (currentValue) {
-                select.val(currentValue);
-            }
-            
-            if (select.hasClass('select2-hidden-accessible')) {
-                select.trigger('change.select2');
-            }
-        });
+        // Product search is now AJAX-based — no need to filter options
     }
 
     function fetchProductsByCustomer(customerId) {
-        if (!customerId) {
-            $('.product-select').each(function() {
-                let select = $(this);
-                let currentValue = select.val();
-                if (this.allOptions) {
-                    select.empty().append(this.allOptions.clone());
-                    if (currentValue) select.val(currentValue);
-                    if (select.hasClass('select2-hidden-accessible')) {
-                        select.trigger('change.select2');
-                    }
-                }
-            });
-            return;
-        }
-
-        $.ajax({
-            url: '{{ route("purchase-orders-in.get-products-by-customer") }}',
-            method: 'GET',
-            data: { customer_id: customerId },
-            success: function(products) {
-                window.productsByCustomer = products;
-                let options = '<option value="">Select Product</option>';
-                products.forEach(function(prod) {
-                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
-                    options += `<option value="${prod.id}" 
-                        data-brand-id="${prod.brand_id}"
-                        data-variants='${variantsJson}'
-                        data-formula-id="${prod.formula_id || ''}"
-                        data-formula-text="${escHtml(prod.formula_text || '')}"
-                    >${prod.text}</option>`;
-                });
-
-                $('.product-select').each(function() {
-                    let select = $(this);
-                    let currentValue = select.val();
-
-                    if (select.hasClass('select2-hidden-accessible')) {
-                        select.select2('destroy');
-                    }
-
-                    select.empty().append(options);
-
-                    select.select2({
-                        tags: true,
-                        placeholder: "Select Product or Type Description",
-                        allowClear: true,
-                        createTag: function (params) {
-                            var term = $.trim(params.term);
-                            if (term === '') return null;
-                            return { id: term, text: term, newTag: true };
-                        }
-                    });
-
-                    if (currentValue && select.find('option[value="' + currentValue + '"]').length) {
-                        select.val(currentValue).trigger('change');
-                    }
-                });
+        // Clear product selections when customer changes (AJAX Select2 handles search)
+        $('.product-select').each(function() {
+            if ($(this).val()) {
+                $(this).val(null).trigger('change');
             }
         });
     }
@@ -767,8 +752,57 @@ $(document).ready(function() {
 
     $('input[name="po_date"]').on('change input', checkSequenceUpdate);
     $('select[name="customer_id"]').on('change', function() { filterBrands(); fetchProductsByCustomer($(this).val()); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterCustomersByBrand(); });
+    $('select[name="brand_id"]').on('change', function() {
+        if ($(this).closest('#modalTambahProduk').length) return;
+        composePoNumber(); filterCustomersByBrand();
+    });
     $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); toggleItemFields(); });
+
+    // Tambah Produk Baru — buka modal
+    $(document).on('click', '.btn-tambah-produk-cepat', function() {
+        var $select = $(this).closest('td').find('.product-select');
+        $('#modalTambahProduk').data('target-select', $select).modal('show');
+    });
+
+    // Simpan produk dari modal
+    $('#btnSimpanProdukCepat').on('click', function() {
+        var form = $('#formTambahProduk');
+        var data = form.serialize();
+
+        $.post('{{ route("products.quick-store") }}', data)
+            .done(function(res) {
+                if (res.success) {
+                    var $select = $('#modalTambahProduk').data('target-select');
+
+                    // Destroy Select2 dulu, tambah option, re-init AJAX
+                    if ($select.hasClass('select2-hidden-accessible')) {
+                        $select.select2('destroy');
+                    }
+                    $select.append(new Option(res.product.text, res.product.id));
+                    $select.val(res.product.id);
+                    initProductSelect($select);
+
+                    $('#modalTambahProduk').modal('hide');
+                    form[0].reset();
+                }
+            })
+            .fail(function(xhr) {
+                var msg = xhr.responseJSON?.message || 'Gagal menyimpan produk';
+                Swal.fire({ icon: 'error', title: 'Error', text: msg });
+            });
+    });
+
+    // Init Select2 di modal + pre-select brand dari header PO
+    $('#modalTambahProduk').on('shown.bs.modal', function() {
+        $(this).find('.select2-modal').select2({ dropdownParent: $(this), width: '100%' });
+        var brandId = $('select[name="brand_id"]').val();
+        if (brandId) {
+            $(this).find('select[name="brand_id"]').val(brandId).trigger('change');
+        }
+    });
+    $('#modalTambahProduk').on('hidden.bs.modal', function() {
+        $('#formTambahProduk')[0].reset();
+    });
 
     composePoNumber();
     filterSuppliers();

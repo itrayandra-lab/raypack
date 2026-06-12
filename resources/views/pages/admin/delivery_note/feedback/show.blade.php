@@ -71,22 +71,45 @@
                                 </td>
                                 <td>
                                     @if($item->feedback_notes)
-                                        <small>{{ Str::limit($item->feedback_notes, 60) }}</small>
+                                        @php $notes = json_decode($item->feedback_notes, true) ?? []; @endphp
+                                        @if(is_array($notes) && count($notes) > 0)
+                                            <ul style="margin:0;padding-left:16px;font-size:12px;">
+                                                @foreach($notes as $note)
+                                                    <li style="margin-bottom:4px;">
+                                                        <span>{{ $note['note'] ?? '' }}</span>
+                                                        <br><small class="text-muted">— {{ $note['name'] ?? 'User #'.($note['by'] ?? '') }}, {{ \Carbon\Carbon::parse($note['at'] ?? '')->format('d/m H:i') }}</small>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @if($item->status_item === 'pending')
-                                        <button type="button" class="btn btn-primary btn-xs btn-feedback" data-item-id="{{ $item->id }}" data-formula="{{ $item->formula->formula_no ?? '-' }}">
-                                            <i class="fa fa-edit"></i> Beri Feedback
+                                    @php
+                                        $canEditFeedback = $item->status_item === 'pending'
+                                            ? auth()->user()->can('create sample feedback')
+                                            : auth()->user()->can('edit sample feedback');
+                                    @endphp
+                                    @if($canEditFeedback)
+                                        @php
+                                            $notesJson = htmlspecialchars($item->feedback_notes ?? '[]', ENT_QUOTES);
+                                        @endphp
+                                        <button type="button" class="btn btn-primary btn-xs btn-feedback"
+                                            data-item-id="{{ $item->id }}"
+                                            data-formula="{{ $item->formula->formula_no ?? '-' }}"
+                                            data-status="{{ $item->status_item }}"
+                                            data-notes='{{ $notesJson }}'>
+                                            <i class="fa fa-edit"></i>
+                                            {{ $item->status_item === 'pending' ? 'Beri Feedback' : 'Edit Feedback' }}
                                         </button>
+                                    @elseif($item->feedbackBy)
+                                        <small class="text-muted">{{ $item->feedbackBy->name }}</small>
                                     @else
-                                        @if($item->feedbackBy)
-                                            <small class="text-muted">{{ $item->feedbackBy->name }}</small>
-                                        @else
-                                            -
-                                        @endif
+                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
                             </tr>
@@ -105,24 +128,6 @@
                     </a>
                 </div>
 
-                {{-- Komentar per item --}}
-                @foreach($delivery->items as $item)
-                <div class="panel panel-default" style="margin-top:20px;">
-                    <div class="panel-heading" style="background:#f0f4f8;padding:8px 14px;">
-                        <strong><i class="fa fa-flask text-primary"></i> {{ $item->formula->formula_no ?? '-' }}</strong>
-                        — {{ $item->formula->product_name ?? '-' }}
-                        <span class="badge {{ $item->status_color }} pull-right">{{ $item->status_label }}</span>
-                    </div>
-                    <div class="panel-body" style="padding:12px;">
-                        @include('widget.contextual_chat', [
-                            'chatContextType' => 'App\\Models\\SampleDeliveryItem',
-                            'chatContextId'   => $item->id,
-                            'chatTitle'       => 'Komentar Feedback',
-                            'chatHeight'      => '300px',
-                        ])
-                    </div>
-                </div>
-                @endforeach
             </div>
         </div>
     </div>
@@ -186,10 +191,12 @@ $(document).ready(function() {
     $('.btn-feedback').on('click', function() {
         const itemId = $(this).data('item-id');
         const formula = $(this).data('formula');
+        const status = $(this).data('status');
+        const notes = $(this).data('notes');
         
         $('#item-id').val(itemId);
         $('#modal-formula').text(formula);
-        $('#status').val('');
+        $('#status').val(status && status !== 'pending' ? status : '');
         $('#feedback_notes').val('');
         $('#feedbackModal').modal('show');
     });
@@ -250,6 +257,7 @@ $(document).ready(function() {
             }
         });
     });
+
 });
 </script>
 @endpush

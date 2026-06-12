@@ -8,6 +8,8 @@
     <!-- Meta Tags -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="user-id" content="{{ auth()->id() }}">
+    <meta name="division-id" content="{{ auth()->user()->employee->division_id ?? '' }}">
     <!-- Stylesheets -->
     <link href="{{ asset('dist/css/bootstrap.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('dist/css/icons.css') }}" rel="stylesheet" type="text/css">
@@ -133,8 +135,78 @@
     </script>
 
     <script>
+    function escHtml(str) {
+        if (!str) return '';
+        return $('<span>').text(str).html();
+    }
+
+    function handleRealTimeNotif(e) {
+        window.showNotification({
+            title: e.title,
+            message: e.message,
+            type: e.type || 'info',
+            redirect_url: e.redirect_url,
+            sound: true
+        });
+
+        var badge = $('#notif-badge');
+        var count = parseInt(badge.text()) || 0;
+        count++;
+        badge.text(count).show();
+
+        var headerBadge = $('#notif-badge-header');
+        var headerCount = parseInt(headerBadge.text()) || 0;
+        headerCount++;
+        headerBadge.text(headerCount).show();
+
+        var list = $('.list-group').first();
+        var emptyItem = list.find('a:contains("Tidak ada")');
+        if (emptyItem.length) emptyItem.remove();
+
+        var item = '<a href="' + (e.redirect_url || 'javascript:void(0);') + '" ' +
+            'class="list-group-item notification-item" data-id="' + e.id + '">' +
+            '<div class="media">' +
+            '<div class="media-heading">' +
+            '<strong>' + escHtml(e.title) + '</strong>' +
+            (e.from_user_name ? '<br><small class="text-muted">dari ' + escHtml(e.from_user_name) + '</small>' : '') +
+            '</div>' +
+            '<p class="m-0"><small>' + escHtml((e.message || '').substring(0, 80)) + '</small></p>' +
+            '<small class="text-muted">' + (e.time_ago || 'Baru saja') + '</small>' +
+            '</div></a>';
+
+        list.prepend(item);
+
+        if ($('#notifications-container').length) {
+            var dashEmpty = $('#notifications-container').find('.text-center:has(.fa-inbox)');
+            if (dashEmpty.length) {
+                $('#notifications-container').empty();
+            }
+            var dashBadge = $('.panel-heading .badge-light');
+            if (dashBadge.length) {
+                var dashCount = parseInt(dashBadge.text()) || 0;
+                dashBadge.text(dashCount + 1 + ' New');
+            }
+        }
+    }
+
     $(function () {
         initNotifSound();
+
+        var userId = $('meta[name="user-id"]').attr('content');
+        var divisionId = $('meta[name="division-id"]').attr('content');
+
+        if (window.Echo && userId) {
+            Echo.private('notification.user.' + userId)
+                .listen('.notification.created', handleRealTimeNotif);
+
+            if (divisionId) {
+                Echo.private('notification.division.' + divisionId)
+                    .listen('.notification.created', handleRealTimeNotif);
+            }
+
+            Echo.private('notification.global')
+                .listen('.notification.created', handleRealTimeNotif);
+        }
     });
     </script>
 

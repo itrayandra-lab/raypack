@@ -10,6 +10,8 @@ use App\Models\Customer;
 use App\Models\Material;
 use App\Models\PackagingType;
 use App\Models\ProductCategory;
+use App\Models\Division;
+use App\Models\Notification;
 use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Traits\MasterAttributeTrait;
@@ -520,6 +522,18 @@ class SampleRequestController extends Controller
             'status' => 'pending',
             'updated_by' => $user->id
         ]);
+
+        $rndDiv = Division::where('code_div', 'RND')->first();
+        if ($rndDiv) {
+            Notification::create([
+                'title'          => 'Sample Request Baru untuk Review',
+                'message'        => $user->name . ' mengirim Sample Request #' . $sampleRequest->id . ' untuk direview',
+                'type'           => 'info',
+                'redirect_url'   => route('rnd.sample-requests.show', $sampleRequest->id),
+                'from_user_id'   => $user->id,
+                'to_division_id' => $rndDiv->id,
+            ]);
+        }
 
         return response()->json(['message' => __('page.sample_msg_submit_success')]);
     }

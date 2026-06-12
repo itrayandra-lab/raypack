@@ -732,24 +732,50 @@ class DeliveryNoteController extends Controller
             'status' => 'required|in:draft,sent'
         ]);
 
-        $delivery = SampleDelivery::findOrFail($id);
+        $delivery = SampleDelivery::with(['sender.user', 'items.formula.sampleRequest'])->findOrFail($id);
         $oldStatus = $delivery->status_delivery;
         $newStatus = $request->status;
         
         $delivery->update(['status_delivery' => $newStatus]);
 
         if ($oldStatus === 'draft' && $newStatus === 'sent') {
+            $user = auth()->user();
+            $baseNotif = [
+                'title'        => 'Surat Jalan Baru Terkirim',
+                'message'      => 'Surat jalan ' . $delivery->sj_no . ' telah dikirim oleh ' . $user->name,
+                'type'         => 'info',
+                'redirect_url' => route('delivery-note.feedback.show', $delivery->id),
+                'from_user_id' => $user->id,
+            ];
+
             $marketingDivision = Division::where('code_div','MKT')->first();
-            
             if ($marketingDivision) {
-                Notification::create([
-                    'title' => 'Surat Jalan Baru Terkirim',
-                    'message' => 'Surat jalan ' . $delivery->sj_no . ' telah dikirim oleh ' . auth()->user()->name . ' dari divisi RND. Silakan cek dan berikan feedback.',
-                    'type' => 'info',
-                    'redirect_url' => route('delivery-note.feedback.show', $delivery->id),
-                    'from_user_id' => auth()->id(),
+                Notification::create($baseNotif + [
+                    'message'        => $baseNotif['message'] . '. Silakan cek dan berikan feedback.',
                     'to_division_id' => $marketingDivision->id,
                 ]);
+            }
+
+            if ($delivery->sender && $delivery->sender->user) {
+                Notification::create($baseNotif + [
+                    'message'    => $baseNotif['message'] . ' atas nama ' . ($delivery->sender->user->name ?? $delivery->sender->name),
+                    'to_user_id' => $delivery->sender->user->id,
+                ]);
+            }
+
+            $sampleRequestCreatorIds = [];
+            foreach ($delivery->items as $item) {
+                if ($item->formula && $item->formula->sampleRequest && $item->formula->sampleRequest->created_by) {
+                    $sampleRequestCreatorIds[$item->formula->sampleRequest->created_by] = true;
+                }
+            }
+            foreach (array_keys($sampleRequestCreatorIds) as $srCreatorId) {
+                if ((int) $srCreatorId !== (int) $user->id) {
+                    Notification::create($baseNotif + [
+                        'message'    => $baseNotif['message'] . ' untuk Sample Request anda',
+                        'to_user_id' => $srCreatorId,
+                    ]);
+                }
             }
         }
 

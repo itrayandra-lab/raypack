@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Admin\Messaging;
 
+use App\Events\MessageSentBroadcast;
 use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\ConversationParticipant;
 use App\Models\Message;
 use App\Models\MessageRead;
+use App\Models\Notification;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ContextualMessageController extends Controller
 {
@@ -105,6 +109,10 @@ class ContextualMessageController extends Controller
 
         $conv->touch();
 
+        broadcast(new MessageSentBroadcast($message));
+
+        $this->notifyOtherParticipants($conv->id, $request->body, $request->context_type, $request->context_id);
+
         $message->load(['sender:id,name', 'replyTo:id,body,sender_id', 'replyTo.sender:id,name']);
 
         return response()->json([
@@ -191,5 +199,47 @@ class ContextualMessageController extends Controller
                 ['read_at' => now()]
             );
         }
+    }
+
+    private function notifyOtherParticipants(int $convId, string $body, string $contextType, int $contextId): void
+    {
+        $otherIds = ConversationParticipant::where('conversation_id', $convId)
+            ->where('participant_type', 'user')
+            ->where('participant_id', '!=', Auth::id())
+            ->pluck('participant_id');
+
+        if ($otherIds->isEmpty()) return;
+
+        $users = User::with('employee.division')->whereIn('id', $otherIds)->get();
+
+        foreach ($users as $user) {
+            Notification::create([
+                'title'          => 'Pesan baru di Diskusi',
+                'message'        => Auth::user()->name . ': ' . Str::limit($body, 100),
+                'type'           => 'info',
+                'redirect_url'   => $this->contextRedirectUrl($contextType, $contextId, $user),
+                'from_user_id'   => Auth::id(),
+                'to_user_id'     => $user->id,
+            ]);
+        }
+    }
+
+    private function contextRedirectUrl(string $contextType, int $contextId, ?User $user = null): ?string
+    {
+        if ($contextType === 'App\Models\SampleRequest') {
+            if ($user && $user->employee && $user->employee->division) {
+                $code = $user->employee->division->code_div;
+                if (in_array($code, ['RND', 'R&D'])) {
+                    return route('rnd.sample-requests.show', $contextId) . '#diskusi';
+                }
+            }
+            return route('marketing.sample-requests.show', $contextId) . '#diskusi';
+        }
+
+        if ($contextType === 'App\Models\SampleDeliveryItem') {
+            return route('delivery-note.feedback.show', $contextId) . '#komentar';
+        }
+
+        return null;
     }
 }

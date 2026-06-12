@@ -146,15 +146,15 @@
                                     <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
                                 </svg>
                             </span>
-                            @if($unreadCount > 0)
-                                <span class="badge badge-xs badge-danger">{{ $unreadCount }}</span>
-                            @endif
+                                <span class="badge badge-xs badge-danger" id="notif-badge" style="{{ $unreadCount > 0 ? '' : 'display:none' }}">{{ $unreadCount }}</span>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-lg">
                             <li class="text-center notifi-title">
                                 Notifikasi 
                                 @if($unreadCount > 0)
-                                    <span class="badge badge-xs badge-success">{{ $unreadCount }}</span>
+                                    <span class="badge badge-xs badge-success" id="notif-badge-header">{{ $unreadCount }}</span>
+                                @else
+                                    <span class="badge badge-xs badge-success" id="notif-badge-header" style="display:none">0</span>
                                 @endif
                             </li>
                             <li class="list-group" style="max-height: 400px; overflow-y: auto;">
