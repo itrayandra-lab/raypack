@@ -21,6 +21,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Yajra\DataTables\Facades\DataTables;
 
 class PurchaseOrderController extends Controller
@@ -1288,5 +1294,189 @@ class PurchaseOrderController extends Controller
         $po->update(['status_order_id' => $statusCanceled->id]);
 
         return response()->json(['success' => true, 'message' => 'Purchase Order berhasil di-cancel.']);
+    }
+
+    public function searchPo(Request $request)
+    {
+        $q = $request->get('q', '');
+        $pos = PurchaseOrder::where('type', $this->type)
+            ->where('po_number', 'like', "%{$q}%")
+            ->limit(20)
+            ->get(['id', 'po_number']);
+
+        $results = $pos->map(fn($po) => [
+            'id'   => $po->id,
+            'text' => $po->po_number,
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function searchCustomers(Request $request)
+    {
+        $q = $request->get('q', '');
+        $customers = Customer::where('nama_customer', 'like', "%{$q}%")
+            ->limit(20)
+            ->get(['id', 'nama_customer', 'code_cust']);
+
+        $results = $customers->map(fn($c) => [
+            'id'   => $c->id,
+            'text' => $c->nama_customer . ($c->code_cust ? ' [' . $c->code_cust . ']' : ''),
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $filterType  = $request->get('filter_type');
+        $poDateFrom  = $request->get('po_date_from', date('Y-01-01'));
+        $poDateTo    = $request->get('po_date_to', date('Y-12-31'));
+        $poId        = $request->get('po_number_filter');
+        $customerId  = $request->get('customer_filter');
+
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
+
+        $pos = PurchaseOrder::with([
+            'items.product',
+            'items.uom',
+            'customer',
+            'brand',
+            'category',
+            'statusOrder',
+        ])
+        ->whereBetween('po_date', [$poDateFrom, $poDateTo])
+        ->when($poId, fn($q) => $q->where('id', $poId))
+        ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
+        ->when($activeCompanyId && $activeCompanyId !== 'all', fn($q) => $q->where('po_source', $activeCompanyId))
+        ->orderBy('po_date', 'desc')
+        ->get();
+
+        if ($pos->isEmpty()) {
+            return back()->with('error', 'Tidak ada data PO pada periode tersebut.');
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $hs = $spreadsheet->getActiveSheet();
+        $hs->setTitle('Purchase Order');
+
+        $styles = [
+            'header' => [
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1F4E79']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cell' => [
+                'font' => ['size' => 10],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cellAlt' => [
+                'font' => ['size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F2F7FB']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cellRight' => [
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'currency' => ['numberFormat' => ['formatCode' => '#,##0']],
+            'summary' => [
+                'font' => ['bold' => true, 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryLabel' => [
+                'font' => ['bold' => true, 'size' => 11],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryNumber' => [
+                'numberFormat' => ['formatCode' => '#,##0'],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+            ],
+        ];
+
+        $hdrCols = [
+            'No', 'PO NUMBER', 'PRODUK / DESKRIPSI', 'PO DATE', 'CUSTOMER', 'BRAND',
+            'CATEGORY', 'STATUS',
+            'NETTO', 'UOM', 'QTY', 'PRICE', 'SUBTOTAL',
+        ];
+
+        foreach ($hdrCols as $i => $title) {
+            $col = Coordinate::stringFromColumnIndex($i + 1);
+            $hs->setCellValue($col . '1', $title);
+            $hs->getStyle($col . '1')->applyFromArray($styles['header']);
+        }
+
+        $hs->freezePane('A2');
+
+        $row = 2;
+        $no = 1;
+
+        foreach ($pos as $po) {
+            $catName = optional($po->category)->name ?? '-';
+            $statusName = optional($po->statusOrder)->name ?? '-';
+            $custName = optional($po->customer)->nama_customer ?? '-';
+            $brandName = optional($po->brand)->brand_name ?? '-';
+            $poDate = $po->po_date ? $po->po_date->format('d/m/Y') : '-';
+
+            foreach ($po->items as $i => $item) {
+                $useAlt = ($row % 2 == 0);
+                $prodName = optional($item->product)->nama_produk;
+                $desc = $prodName ?? $item->description ?? '-';
+                $uomName = optional($item->uom)->name ?? '-';
+
+                $data = [
+                    ($i === 0) ? $no++ : '',
+                    $po->po_number ?? '-',
+                    $desc,
+                    $poDate,
+                    $custName,
+                    $brandName,
+                    $catName,
+                    $statusName,
+                    (float) $item->netto,
+                    $uomName,
+                    (int) $item->qty,
+                    (float) $item->price_per_qty,
+                    (float) $item->price_per_qty * (int) $item->qty,
+                ];
+
+                foreach ($data as $j => $val) {
+                    $col = Coordinate::stringFromColumnIndex($j + 1);
+                    $cell = $col . $row;
+                    $hs->setCellValue($cell, $val);
+                    $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
+                }
+
+                // Right-align numeric columns (netto, qty, price, subtotal)
+                foreach ([9, 11, 12, 13] as $ci) {
+                    $col = Coordinate::stringFromColumnIndex($ci);
+                    $hs->getStyle($col . $row)->applyFromArray($styles['cellRight']);
+                }
+
+                $row++;
+            }
+        }
+
+        // Auto-size
+        foreach (range(1, count($hdrCols)) as $ci) {
+            $hs->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        $hs->setAutoFilter('A1:' . Coordinate::stringFromColumnIndex(count($hdrCols)) . '1');
+
+        $writer = new Xlsx($spreadsheet);
+        $filename = 'purchase_orders_' . date('Ymd') . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer->save('php://output');
+        exit;
     }
 }

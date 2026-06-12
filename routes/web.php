@@ -479,6 +479,67 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/{id}',          [MonitorController::class , 'show'])->name('show');
         });
 
+        # PO Change Requests (edit dengan approval)
+        Route::prefix('po-change-requests')->name('po-change-requests.')->group(function () {
+            Route::get  ('/',               [PoChangeRequestController::class, 'index'])  ->name('index');
+            Route::post ('/',               [PoChangeRequestController::class, 'store'])  ->name('store');
+            Route::post ('/approve-all',    [PoChangeRequestController::class, 'approveAll'])->name('approve-all');
+            Route::get  ('/{id}',           [PoChangeRequestController::class, 'show'])   ->name('show');
+            Route::post ('/{id}/approve',   [PoChangeRequestController::class, 'approve'])->name('approve');
+            Route::post ('/{id}/reject',    [PoChangeRequestController::class, 'reject']) ->name('reject');
+        });
+
+        #PO
+        Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
+            Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
+            Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+            Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+            Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+            Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
+            Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
+
+            Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
+            Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+            Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+            Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
+            Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::get('export/excel',       [PurchaseOrderController::class , 'exportExcel'])->name('export-excel');
+            Route::get('search/pos',         [PurchaseOrderController::class , 'searchPo'])->name('search-pos');
+            Route::get('search/customers',   [PurchaseOrderController::class , 'searchCustomers'])->name('search-customers');
+            Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+            // Signoffs
+            Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
+            Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
+
+            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+            Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
+            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+
+            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
+        });
+
+        Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
+            Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+            Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+            Route::get('generate-number',       [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+
+            Route::post('{id}/confirm',         [PurchaseOrderController::class , 'confirm'])->name('confirm');
+            Route::post('{id}/set-pending',     [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+            Route::post('{id}/process',         [PurchaseOrderController::class , 'processOrder'])->name('process');
+            Route::post('{id}/complete',        [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+            Route::post('{id}/send',            [PurchaseOrderController::class , 'send'])->name('send');
+            Route::post('{id}/reject',          [PurchaseOrderController::class , 'reject'])->name('reject');
+            Route::post('{id}/cancel',          [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+            Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
+            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+
+            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders out');
+        });
         # Invoices
         Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
             Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
