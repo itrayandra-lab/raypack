@@ -1213,6 +1213,9 @@ class PurchaseOrderController extends Controller
         $poId        = $request->get('po_number_filter');
         $customerId  = $request->get('customer_filter');
 
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
+
         $pos = PurchaseOrder::with([
             'items.product',
             'items.uom',
@@ -1224,6 +1227,7 @@ class PurchaseOrderController extends Controller
         ->whereBetween('po_date', [$poDateFrom, $poDateTo])
         ->when($poId, fn($q) => $q->where('id', $poId))
         ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
+        ->when($activeCompanyId && $activeCompanyId !== 'all', fn($q) => $q->where('po_source', $activeCompanyId))
         ->orderBy('po_date', 'desc')
         ->get();
 
