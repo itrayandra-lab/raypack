@@ -28,6 +28,48 @@
 @endpush
 
 @section('content')
+
+{{-- Modal Quick Update Pengiriman --}}
+<div class="modal fade" id="modalDeliveryQuick" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formDeliveryQuick" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="po_id" id="dq_po_id">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-truck text-warning"></i> Update Pengiriman — <span id="dq_po_number" style="color:#1a73e8"></span></h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Tanggal Kirim <span class="text-danger">*</span></label>
+                        <input type="date" name="sent_date" id="dq_sent_date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tanggal Estimasi Sampai</label>
+                        <input type="date" name="received_date" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>No. Surat Jalan</label>
+                        <input type="text" name="delivery_note" class="form-control" placeholder="SJ/001/2026">
+                    </div>
+                    <div class="form-group">
+                        <label>Nama Pengirim</label>
+                        <input type="text" name="sender_name" class="form-control" placeholder="Nama kurir/pengirim">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning" id="btnDeliveryQuickSubmit">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
 <div class="row">
     <div class="col-md-12">
         {{-- Filter Card --}}
@@ -189,6 +231,57 @@ $(document).ready(function () {
             }
         });
     };
+
+    // Handle tombol "Sedang di Antar" — buka modal quick delivery
+    $(document).on('click', '.btn-delivery-quick', function() {
+        const id = $(this).data('id');
+        const po = $(this).data('po');
+        $('#dq_po_id').val(id);
+        $('#dq_po_number').text(po);
+        $('#dq_sent_date').val(new Date().toISOString().split('T')[0]);
+        $('#modalDeliveryQuick').modal('show');
+    });
+
+    // Submit quick delivery form — update status ke InDelivery + simpan info pengiriman
+    $('#formDeliveryQuick').on('submit', function(e) {
+        e.preventDefault();
+        const id = $('#dq_po_id').val();
+        const formData = new FormData(this);
+        const $btn = $('#btnDeliveryQuickSubmit');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        // Step 1: update status ke InDelivery
+        $.ajax({
+            url: "{{ url('portal/procurement-orders') }}/" + id + "/status",
+            type: 'PATCH',
+            data: { _token: "{{ csrf_token() }}", status: 'InDelivery' }
+        })
+        .done(function() {
+            // Step 2: simpan info pengiriman
+            $.ajax({
+                url: "{{ url('portal/procurement-orders') }}/" + id + "/delivery",
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(res) {
+                    $('#modalDeliveryQuick').modal('hide');
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Status: Sedang Dikirim', timer: 1500, showConfirmButton: false });
+                    table.ajax.reload();
+                },
+                error: function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal simpan info pengiriman', 'error');
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+                }
+            });
+        })
+        .fail(function(xhr) {
+            Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal ubah status', 'error');
+            $btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+        });
+    });
 
     // Handle tombol "Kirim ke Supplier"
     $(document).on('click', '.btn-send-po', function() {

@@ -1,34 +1,23 @@
-let notifSound = null;
+let notifAudio = null;
 
 window.initNotifSound = function () {
     try {
-        notifSound = new Audio('/assets/sound/notif.mp3');
-        notifSound.volume = 0.5;
-
-        var unlock = function () {
-            if (!notifSound) return;
-            notifSound.play().then(function () {
-                notifSound.pause();
-                notifSound.currentTime = 0;
-            }).catch(function () {});
-            document.removeEventListener('click', unlock);
-            document.removeEventListener('touchstart', unlock);
-            document.removeEventListener('keydown', unlock);
-        };
-        document.addEventListener('click', unlock);
-        document.addEventListener('touchstart', unlock);
-        document.addEventListener('keydown', unlock);
+        notifAudio = new Audio('/assets/sound/notif.mp3');
+        notifAudio.volume = 0.5;
+        notifAudio.load();
     } catch (e) {}
 };
 
 function playNotifSound() {
     try {
-        if (!notifSound) {
-            notifSound = new Audio('/assets/sound/notif.mp3');
-            notifSound.volume = 0.5;
+        var audio = notifAudio;
+        if (!audio) {
+            audio = new Audio('/assets/sound/notif.mp3');
+            audio.volume = 0.5;
         }
-        notifSound.currentTime = 0;
-        notifSound.play().catch(function () {});
+        audio.currentTime = 0;
+        var p = audio.play();
+        if (p) p.catch(function () {});
     } catch (e) {}
 }
 

@@ -84,9 +84,6 @@ use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
 
-
-
-
 Route::get('/', [LoginController::class , 'showLoginForm']);
 Route::get('/pending', [InterfaceController::class , 'pending']);
 
@@ -477,92 +474,93 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/list',          [MonitorController::class , 'index'])->name('index');
                 Route::get('/status-counts', [MonitorController::class , 'getStatusCounts'])->name('status-counts');
                 Route::get('/{id}',          [MonitorController::class , 'show'])->name('show');
+            });
         });
 
-        # PO Change Requests (edit dengan approval)
-        Route::prefix('po-change-requests')->name('po-change-requests.')->group(function () {
-            Route::get  ('/',               [PoChangeRequestController::class, 'index'])  ->name('index');
-            Route::post ('/',               [PoChangeRequestController::class, 'store'])  ->name('store');
-            Route::post ('/approve-all',    [PoChangeRequestController::class, 'approveAll'])->name('approve-all');
-            Route::get  ('/{id}',           [PoChangeRequestController::class, 'show'])   ->name('show');
-            Route::post ('/{id}/approve',   [PoChangeRequestController::class, 'approve'])->name('approve');
-            Route::post ('/{id}/reject',    [PoChangeRequestController::class, 'reject']) ->name('reject');
-        });
-
-        #PO
-        Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
-            Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
-            Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
-            Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
-            Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
-            Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
-            Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
-            Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
-
-            Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
-            Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
-            Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-            Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
-            Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
-            Route::get('export/excel',       [PurchaseOrderController::class , 'exportExcel'])->name('export-excel');
-            Route::get('search/pos',         [PurchaseOrderController::class , 'searchPo'])->name('search-pos');
-            Route::get('search/customers',   [PurchaseOrderController::class , 'searchCustomers'])->name('search-customers');
-            Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
-
-            // Signoffs
-            Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
-            Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
-
-            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
-            Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
-            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
-
-            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
-        });
-
-        Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
-            Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
-            Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
-            Route::get('generate-number',       [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
-
-            Route::post('{id}/confirm',         [PurchaseOrderController::class , 'confirm'])->name('confirm');
-            Route::post('{id}/set-pending',     [PurchaseOrderController::class , 'setPending'])->name('set-pending');
-            Route::post('{id}/process',         [PurchaseOrderController::class , 'processOrder'])->name('process');
-            Route::post('{id}/complete',        [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-            Route::post('{id}/send',            [PurchaseOrderController::class , 'send'])->name('send');
-            Route::post('{id}/reject',          [PurchaseOrderController::class , 'reject'])->name('reject');
-            Route::post('{id}/cancel',          [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
-
-            Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
-            Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
-            Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
-
-            Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders out');
-        });
-        # Invoices
-        Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
-            Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
-            Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
-            Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
-            Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
-            Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
-            Route::put('payment-logs/{id}',                  [InvoiceController::class, 'updatePaymentLog'])->name('update-payment-log');
-            Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
-            Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
-            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-            Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-            Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
-            Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
-            Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
-            Route::get('search/pos',                      [InvoiceController::class, 'searchPos'])->name('search-pos');
-            Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
-            Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
-            Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
-
-            Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
-        });
     });
+
+    # PO Change Requests (edit dengan approval)
+    Route::prefix('po-change-requests')->name('po-change-requests.')->group(function () {
+        Route::get  ('/',               [PoChangeRequestController::class, 'index'])  ->name('index');
+        Route::post ('/',               [PoChangeRequestController::class, 'store'])  ->name('store');
+        Route::post ('/approve-all',    [PoChangeRequestController::class, 'approveAll'])->name('approve-all');
+        Route::get  ('/{id}',           [PoChangeRequestController::class, 'show'])   ->name('show');
+        Route::post ('/{id}/approve',   [PoChangeRequestController::class, 'approve'])->name('approve');
+        Route::post ('/{id}/reject',    [PoChangeRequestController::class, 'reject']) ->name('reject');
+    });
+
+    #PO
+    Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
+        Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+        Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
+        Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+        Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+        Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+        Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
+        Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
+
+        Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
+        Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+        Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
+        Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+        Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
+        Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
+        Route::get('export/excel',       [PurchaseOrderController::class , 'exportExcel'])->name('export-excel');
+        Route::get('search/pos',         [PurchaseOrderController::class , 'searchPo'])->name('search-pos');
+        Route::get('search/customers',   [PurchaseOrderController::class , 'searchCustomers'])->name('search-customers');
+        Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+        // Signoffs
+        Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
+        Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
+
+        Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+        Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
+        Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+
+        Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
+    });
+
+    Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
+        Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
+        Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+        Route::get('generate-number',       [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
+
+        Route::post('{id}/confirm',         [PurchaseOrderController::class , 'confirm'])->name('confirm');
+        Route::post('{id}/set-pending',     [PurchaseOrderController::class , 'setPending'])->name('set-pending');
+        Route::post('{id}/process',         [PurchaseOrderController::class , 'processOrder'])->name('process');
+        Route::post('{id}/complete',        [PurchaseOrderController::class , 'completeOrder'])->name('complete');
+        Route::post('{id}/send',            [PurchaseOrderController::class , 'send'])->name('send');
+        Route::post('{id}/reject',          [PurchaseOrderController::class , 'reject'])->name('reject');
+        Route::post('{id}/cancel',          [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+
+        Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
+        Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
+        Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
+
+        Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders out');
+    });
+    # Invoices
+    Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
+        Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
+        Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
+        Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
+        Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
+        Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
+        Route::put('payment-logs/{id}',                  [InvoiceController::class, 'updatePaymentLog'])->name('update-payment-log');
+        Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
+        Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
+        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
+        Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
+        Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
+        Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
+        Route::get('search/pos',                      [InvoiceController::class, 'searchPos'])->name('search-pos');
+        Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
+        Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
+        Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
+
+        Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
     });
 
     # Marketing Routes

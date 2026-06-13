@@ -208,6 +208,13 @@ class ProcurementOrderController extends Controller
                         $html .= '<i class="fa fa-paper-plane"></i> Kirim ke Supplier';
                         $html .= '</button>';
                     }
+
+                    // Tombol "Sedang di Antar" untuk status Sent (kirim + update delivery sekaligus)
+                    if ($r->status === 'Sent' && $user->can('edit procurement orders')) {
+                        $html .= '<button type="button" class="btn btn-warning btn-sm btn-delivery-quick" data-id="' . $r->id . '" data-po="' . e($r->po_number) . '" style="margin-right:5px">';
+                        $html .= '<i class="fa fa-truck"></i> Antar';
+                        $html .= '</button>';
+                    }
                     
                     // Tombol Aksi (dropdown)
                     $html .= '<div class="btn-group">';
@@ -559,6 +566,22 @@ class ProcurementOrderController extends Controller
 
         $procurementOrder->update(['status' => $to]);
 
+        // Notify Warehouse when PO is sent to supplier
+        if ($to === 'Sent') {
+            $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+            if ($whsDiv) {
+                $supplierName = $procurementOrder->supplier?->supplier_name ?? '-';
+                \App\Models\Notification::create([
+                    'title'          => 'PO Dikirim ke Supplier',
+                    'message'        => Auth::user()->name . ' mengirim PO <strong>' . ($procurementOrder->po_number ?? '-') . '</strong> ke supplier <strong>' . $supplierName . '</strong>. Barang akan segera dalam proses pengiriman.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('warehouse.gudang-bb.pembelian'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $whsDiv->id,
+                ]);
+            }
+        }
+
         return response()->json(['message' => 'Status berhasil diubah.', 'status' => $to]);
     }
 
@@ -607,7 +630,7 @@ class ProcurementOrderController extends Controller
                     'title'          => 'Barang Akan Datang',
                     'message'        => Auth::user()->name . ' mengupdate tanggal kirim untuk PO <strong>' . ($procurementOrder->po_number ?? '-') . '</strong> dari supplier <strong>' . $supplierName . '</strong>. Barang akan dikirim pada <strong>' . \Carbon\Carbon::parse($request->sent_date)->format('d F Y') . '</strong>. Estimasi sampai: ' . ($request->received_date ? \Carbon\Carbon::parse($request->received_date)->format('d F Y') : '-') . '.',
                     'type'           => 'info',
-                    'redirect_url'   => route('procurement-orders.show', $procurementOrder->id),
+                    'redirect_url'   => route('warehouse.gudang-bb.pembelian'),
                     'from_user_id'   => Auth::id(),
                     'to_division_id' => $whsDiv->id,
                 ]);
