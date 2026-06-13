@@ -1227,7 +1227,18 @@ class PurchaseOrderController extends Controller
         ->whereBetween('po_date', [$poDateFrom, $poDateTo])
         ->when($poId, fn($q) => $q->where('id', $poId))
         ->when($customerId, fn($q) => $q->where('customer_id', $customerId))
-        ->when($activeCompanyId && $activeCompanyId !== 'all', fn($q) => $q->where('po_source', $activeCompanyId))
+        ->when($activeCompanyId, function ($q) use ($activeCompanyId, $user) {
+            if ($activeCompanyId === 'all') {
+                if (!$user->hasRole(['Super Admin', 'IT Raycorp'])) {
+                    $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+                    if (!empty($userCompanies)) {
+                        $q->whereIn('po_source', $userCompanies);
+                    }
+                }
+            } else {
+                $q->where('po_source', $activeCompanyId);
+            }
+        })
         ->orderBy('po_date', 'desc')
         ->get();
 
@@ -1303,7 +1314,7 @@ class PurchaseOrderController extends Controller
 
             foreach ($po->items as $i => $item) {
                 $useAlt = ($row % 2 == 0);
-                $prodName = optional($item->product)->nama_produk;
+                $prodName = optional($item->product)->name;
                 $desc = $prodName ?? $item->description ?? '-';
                 $uomName = optional($item->uom)->name ?? '-';
 

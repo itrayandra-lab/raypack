@@ -286,14 +286,14 @@
                         </div>
                     </div>
                     <div class="form-group" id="filter-field-container">
-                        <div id="filter-none" class="text-muted" style="padding:6px 0">
+                        <div id="export-filter-none" class="text-muted" style="padding:6px 0">
                             <small>Tampilkan semua PO tanpa filter tambahan.</small>
                         </div>
-                        <div id="filter-po" style="display:none">
+                        <div id="export-filter-po" style="display:none">
                             <label>No PO</label>
                             <select name="po_number_filter" class="form-control select2-export-po" style="width:100%"></select>
                         </div>
-                        <div id="filter-customer" style="display:none">
+                        <div id="export-filter-customer" style="display:none">
                             <label>Customer</label>
                             <select name="customer_filter" class="form-control select2-export-customer" style="width:100%"></select>
                         </div>
@@ -427,60 +427,62 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    // Toggle filter fields
-    $('input[name="filter_type"]').on('change', function() {
-        var val = $(this).val();
+    // Toggle filter fields + lazy init Select2
+    var exportFilterInit = {};
+
+    $('.btn-group[data-toggle="buttons"] label').on('click', function() {
+        var val = $(this).find('input').val();
+        showExportFilter(val);
+    });
+
+    showExportFilter('');
+
+    function showExportFilter(val) {
         $('#filter-field-container > div').hide();
         if (val === '') {
-            $('#filter-none').show();
+            $('#export-filter-none').show();
         } else if (val === 'po') {
-            $('#filter-po').show();
+            $('#export-filter-po').show();
+            if (!exportFilterInit.po) {
+                $('.select2-export-po').select2({
+                    dropdownParent: $('#modalExportExcel'),
+                    placeholder: 'Cari No PO...',
+                    minimumInputLength: 1,
+                    allowClear: true,
+                    ajax: {
+                        url: '{{ route("purchase-orders-in.search-pos") }}',
+                        dataType: 'json',
+                        delay: 300,
+                        data: function(params) { return { q: params.term }; },
+                        processResults: function(data) { return { results: data.results }; },
+                        cache: true
+                    }
+                });
+                exportFilterInit.po = true;
+            }
         } else if (val === 'customer') {
-            $('#filter-customer').show();
+            $('#export-filter-customer').show();
+            if (!exportFilterInit.customer) {
+                $('.select2-export-customer').select2({
+                    dropdownParent: $('#modalExportExcel'),
+                    placeholder: 'Cari Customer...',
+                    minimumInputLength: 1,
+                    allowClear: true,
+                    ajax: {
+                        url: '{{ route("purchase-orders-in.search-customers") }}',
+                        dataType: 'json',
+                        delay: 300,
+                        data: function(params) { return { q: params.term }; },
+                        processResults: function(data) { return { results: data.results }; },
+                        cache: true
+                    }
+                });
+                exportFilterInit.customer = true;
+            }
         }
-    });
+    }
 
-    // Initialize Select2 AJAX on modal open, destroy on close
-    $('#modalExportExcel').on('shown.bs.modal', function() {
-        $('.select2-export-po').select2({
-            dropdownParent: $('#modalExportExcel'),
-            placeholder: 'Cari No PO...',
-            minimumInputLength: 1,
-            allowClear: true,
-            ajax: {
-                url: '{{ route("purchase-orders-in.search-pos") }}',
-                dataType: 'json',
-                delay: 300,
-                data: function(params) {
-                    return { q: params.term };
-                },
-                processResults: function(data) {
-                    return { results: data.results };
-                },
-                cache: true
-            }
-        });
-
-        $('.select2-export-customer').select2({
-            dropdownParent: $('#modalExportExcel'),
-            placeholder: 'Cari Customer...',
-            minimumInputLength: 1,
-            allowClear: true,
-            ajax: {
-                url: '{{ route("purchase-orders-in.search-customers") }}',
-                dataType: 'json',
-                delay: 300,
-                data: function(params) {
-                    return { q: params.term };
-                },
-                processResults: function(data) {
-                    return { results: data.results };
-                },
-                cache: true
-            }
-        });
-    });
-
+    // Destroy Select2 on modal close
     $('#modalExportExcel').on('hidden.bs.modal', function() {
         if ($('.select2-export-po').data('select2')) {
             $('.select2-export-po').select2('destroy');
@@ -488,7 +490,11 @@ $(document).ready(function() {
         if ($('.select2-export-customer').data('select2')) {
             $('.select2-export-customer').select2('destroy');
         }
+        exportFilterInit = {};
     });
+
+    
+
 });
 </script>
 @endpush
