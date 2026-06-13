@@ -105,10 +105,6 @@
                             <td>{{ $po->category->name }}</td>
                         </tr>
                         @endif
-                        <tr>
-                            <th><i class="fa fa-money"></i> Grand Total</th>
-                            <td><strong>Rp. {{ number_format($po->grand_total, 0, ',', '.') }}</strong></td>
-                        </tr>
                     </table>
 
                     @if($po->items->count())
@@ -119,8 +115,6 @@
                                 <th width="5%">No</th>
                                 <th>Produk / Deskripsi</th>
                                 <th width="10%">Qty</th>
-                                <th width="20%">Harga</th>
-                                <th width="20%">Sub Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -135,8 +129,6 @@
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td>{{ $prodName }}</td>
                                 <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}</td>
-                                <td class="text-right">Rp. {{ number_format($item->price_per_qty, 0, ',', '.') }}</td>
-                                <td class="text-right">Rp. {{ number_format($item->qty * $item->price_per_qty, 0, ',', '.') }}</td>
                             </tr>
                             @endforeach
                         </tbody>
