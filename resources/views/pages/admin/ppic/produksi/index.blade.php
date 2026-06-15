@@ -38,6 +38,7 @@
                     <ul class="dropdown-menu dropdown-menu-right">
                         <li><a href="javascript:void(0)" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</a></li>
                         <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Batch</a></li>
+                        <li><a href="javascript:void(0)" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</a></li>
                     </ul>
                 </div>
             </div>
@@ -185,6 +186,29 @@
                         <option value="completed">Selesai</option>
                         <option value="rejected">Ditolak</option>
                     </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal Keterangan --}}
+<div class="modal fade" id="modalKeterangan" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form id="formKeterangan" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Keterangan Produksi</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Keterangan</label>
+                    <textarea name="notes" id="keterangan_notes" class="form-control" rows="5" maxlength="1000" placeholder="Masukkan keterangan..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -380,6 +404,56 @@ $(document).ready(function () {
         });
     });
 
+    // Keterangan: Read more / Read less
+    $(document).on('click', '.toggle-keterangan', function () {
+        var $wrap = $(this).closest('.keterangan-wrap');
+        var $short = $wrap.find('.keterangan-short');
+        var $full = $wrap.find('.keterangan-full');
+        if ($full.is(':hidden')) {
+            $short.hide();
+            $full.show();
+            $(this).text('Read less');
+        } else {
+            $full.hide();
+            $short.show();
+            $(this).text('Read more');
+        }
+    });
+
+    // Keterangan: Modal Add/Edit
+    var keteranganItemId = null;
+    $(document).on('click', '.btn-add-keterangan, .btn-edit-keterangan', function () {
+        keteranganItemId = $(this).data('id');
+        var notes = $(this).data('notes') || '';
+        $('#keterangan_notes').val(notes);
+        $('#modalKeterangan').modal('show');
+    });
+
+    $('#formKeterangan').on('submit', function (e) {
+        e.preventDefault();
+        var btn = $(this).find('[type="submit"]');
+        btn.prop('disabled', true).text('Menyimpan...');
+
+        $.ajax({
+            url: '{{ route("ppic.produksi.update-notes", ":id") }}'.replace(':id', keteranganItemId),
+            method: 'POST',
+            data: $(this).serialize(),
+            success: function (res) {
+                if (res.success) {
+                    $('#modalKeterangan').modal('hide');
+                    table.ajax.reload();
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                }
+            },
+            error: function (xhr) {
+                var msg = 'Terjadi kesalahan.';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+            },
+            complete: function () { btn.prop('disabled', false).text('Simpan'); }
+        });
+    });
+
     // Print Filter
     function enablePrintBtn() {
         var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || $('#print_batch').val();
@@ -412,6 +486,15 @@ $(document).ready(function () {
 
     $('#print-batch').on('click', function () {
         var url = '{{ route("ppic.produksi.print-batch") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-catatan-pengolahan-batch').on('click', function () {
+        var url = '{{ route("ppic.produksi.print-catatan-pengolahan-batch") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
             + '&status=' + encodeURIComponent($('#print_status').val())

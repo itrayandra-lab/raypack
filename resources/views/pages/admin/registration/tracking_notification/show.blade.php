@@ -8,6 +8,14 @@
                 <h3 class="panel-title">
                     <i class="fa fa-bell"></i> {{ $page }}
                 </h3>
+                <div style="float:right;margin-top:-24px">
+                    @php
+                        $catColors = ['LEGAL' => 'info', 'HKI' => 'success', 'ADMIN' => 'warning', 'UJI' => 'primary', 'HALAL' => 'success', 'REG' => 'default'];
+                        $catCode = $item->purchaseOrder?->category?->code ?? '-';
+                        $catColor = $catColors[$catCode] ?? 'default';
+                    @endphp
+                    <span class="label label-{{ $catColor }}" style="font-size:13px;padding:5px 12px">{{ $catCode }}</span>
+                </div>
             </div>
             <div class="panel-body">
                 <div class="row">

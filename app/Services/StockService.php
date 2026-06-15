@@ -25,7 +25,7 @@ class StockService
      * Expected $data keys:
      *   prefix, item_type, item_id, supplier_id, warehouse_id, warehouses_category,
      *   item_category, uom_id, uom_name (string, e.g. 'kg'), date_in, expiry_date,
-     *   qty_input (float, in user-facing unit), jumlah_kemasan (int, default 1),
+     *   qty_list (array of floats, each = qty per package in user-facing unit),
      *   po_reference (optional), note (optional),
      *   coa_file_path (optional), converted_uom_id (optional)
      *
@@ -34,15 +34,19 @@ class StockService
     public function receiveStock(array $data, int $userId): array
     {
         return DB::transaction(function () use ($data, $userId) {
-            $prefix        = $data['prefix'];
-            $dateIn        = Carbon::parse($data['date_in']);
-            $uomName       = $data['uom_name'] ?? 'gr';
-            $qtyInput      = (float) ($data['qty_input'] ?? 0);
-            $jumlahKemasan = (int) ($data['jumlah_kemasan'] ?? 1);
+            $prefix   = $data['prefix'];
+            $dateIn   = Carbon::parse($data['date_in']);
+            $uomName  = $data['uom_name'] ?? 'gr';
+            $qtyList  = $data['qty_list'] ?? [];
 
-            // Convert to lowest unit (kg → gram, L → ml)
-            // User inputs 50 kg → store as 50000 gram
-            $qtyTotal = $this->unitConverter->toLowest($qtyInput, $uomName);
+            // Backward compatibility: single qty_input + jumlah_kemasan
+            if (empty($qtyList) && isset($data['qty_input'])) {
+                $qtyInput      = (float) ($data['qty_input'] ?? 0);
+                $jumlahKemasan = (int) ($data['jumlah_kemasan'] ?? 1);
+                $qtyList       = array_fill(0, $jumlahKemasan, $qtyInput);
+            }
+
+            $jumlahKemasan = count($qtyList);
 
             // Jika tidak ada converted_uom_id (satuan sudah terkecil), gunakan uom_id yang sama
             $convertedUomId = $data['converted_uom_id'] ?? $data['uom_id'];
@@ -51,7 +55,12 @@ class StockService
             $batchCodes = $this->batchCodeGenerator->generate($prefix, $jumlahKemasan, $dateIn);
 
             $stocks = [];
-            foreach ($batchCodes as $batchNumber) {
+            foreach ($batchCodes as $idx => $batchNumber) {
+                $qtyInput = (float) ($qtyList[$idx] ?? 0);
+
+                // Convert to lowest unit (kg → gram, L → ml)
+                $qtyTotal = $this->unitConverter->toLowest($qtyInput, $uomName);
+
                 $stock = Stock::create([
                     'batch_number'        => $batchNumber,
                     'item_type'           => $data['item_type'] ?? null,

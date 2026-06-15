@@ -97,7 +97,7 @@
                         <div class="panel-heading" style="background:#f5f5f5; padding:10px 15px">
                             <strong style="font-size:14px">#{{ $loop->iteration }}. {{ $item->item_name }}</strong>
                             <span class="pull-right text-muted" style="font-size:12px">
-                                Sisa: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
+                                Sisa: <strong class="text-primary sisa-value">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                             </span>
                         </div>
                         <div class="panel-body" style="padding:15px">
@@ -133,22 +133,7 @@
                                     </div>
 
                                     <div class="row">
-                                        <div class="col-sm-6">
-                                            <div class="form-group">
-                                                <label>Qty per Item <span class="text-danger">*</span></label>
-                                                <div class="input-group">
-                                                    <input type="number" name="items[{{ $idx }}][qty_per_kemasan]"
-                                                        class="form-control qty-per-kemasan"
-                                                        data-idx="{{ $idx }}"
-                                                        value="{{ old("items.{$idx}.qty_per_kemasan", $item->qty_sisa) }}"
-                                                        min="0.001" step="0.001" required
-                                                        placeholder="25">
-                                                    <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
-                                                </div>
-                                                <small class="text-muted">Sisa: <strong>{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong></small>
-                                            </div>
-                                        </div>
-                                        <div class="col-sm-6">
+                                        <div class="col-sm-12">
                                             <div class="form-group">
                                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
                                                 <input type="number" name="items[{{ $idx }}][jumlah_kemasan]"
@@ -160,6 +145,10 @@
                                                 <small class="text-muted">Isi berapa drum/karung yang diterima</small>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <div id="kemasan-list-{{ $idx }}" class="kemasan-list" data-idx="{{ $idx }}">
+                                        {{-- JS akan generate input per kemasan di sini --}}
                                     </div>
 
                                     <div class="form-group">
@@ -189,10 +178,10 @@
                                                 readonly
                                                 placeholder="0"
                                                 style="background:#f5f5f5; font-weight:bold; font-size:15px">
-                                            <span class="input-group-addon">{{ $item->uom?->symbol }}</span>
+                                            <span class="input-group-addon" id="qty-total-uom-{{ $idx }}">{{ $item->uom?->symbol }}</span>
                                         </div>
                                         <small class="text-muted">
-                                            Max: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
+                                            Sisa: <strong class="text-primary">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                                         </small>
                                     </div>
 
@@ -315,27 +304,114 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function() {
-    // Kalkulasi total qty saat qty per kemasan atau jumlah kemasan berubah
-    function calculateTotal(idx) {
-        const qtyPerKemasan = parseFloat($('.qty-per-kemasan[data-idx="' + idx + '"]').val()) || 0;
-        const jumlahKemasan = parseInt($('.jumlah-kemasan[data-idx="' + idx + '"]').val()) || 0;
-        const total = qtyPerKemasan * jumlahKemasan;
+    // Generate input per kemasan
+    function renderKemasan(idx, jumlah) {
+        const $list = $('#kemasan-list-' + idx);
+        const uomSymbol = $('#qty-total-uom-' + idx).text();
+        const sisa = getSisa(idx);
 
-        // Hilangkan trailing zero: 4.500 → 4.5, 1000.000 → 1000
-        const formatted = total > 0 ? parseFloat(total.toFixed(3)).toString() : '';
+        let html = '<div class="row" style="margin-bottom:8px;font-weight:800;color:#d35400;padding:8px 15px;border-bottom:3px solid #f39c12;border-left:4px solid #e67e22;background:#fff8f0;border-radius:4px">' +
+            '<div class="col-sm-12"><i class="fa fa-cubes" style="margin-right:6px"></i><strong>Daftar Kemasan</strong></div></div>';
+
+        for (var i = 1; i <= jumlah; i++) {
+            var lastItem = (i === jumlah);
+            var borderLeft = lastItem ? '4px solid #27ae60;background:#f0faf4' : '1px solid #ddd';
+            var extraLabel = lastItem ? ' <small class="text-muted">(otomatis)</small>' : '';
+            html += '<div class="row" style="margin-bottom:4px;align-items:center;padding:4px 15px;border-left:' + borderLeft + '">' +
+                '<div class="col-xs-4"><strong>Kemasan ' + i + '</strong>' + extraLabel + '</div>' +
+                '<div class="col-xs-8"><div class="input-group">' +
+                '<input type="number" name="items[' + idx + '][kemasan][' + (i - 1) + '][qty]" ' +
+                'class="form-control qty-kemasan" data-idx="' + idx + '" ' +
+                'data-kemasan="' + i + '" data-jumlah="' + jumlah + '" data-last="' + (lastItem ? '1' : '0') + '" ' +
+                'min="0.001" step="0.001" required placeholder="0" style="font-weight:bold">' +
+                '<span class="input-group-addon">' + uomSymbol + '</span></div></div></div>';
+        }
+
+        $list.html(html);
+
+        // Auto-distribute equally
+        if (jumlah > 0 && sisa > 0) {
+            var defaultQty = parseFloat((sisa / jumlah).toFixed(3));
+            var sum = 0;
+            $('.qty-kemasan[data-idx="' + idx + '"]').not('[data-last="1"]').each(function() {
+                $(this).val(defaultQty);
+                sum += defaultQty;
+            });
+            // Last = remainder
+            var lastQty = parseFloat((sisa - sum).toFixed(3));
+            if (lastQty < 0.001) lastQty = 0.001;
+            $('.qty-kemasan[data-idx="' + idx + '"][data-last="1"]').val(lastQty);
+            calculateTotal(idx);
+        }
+    }
+
+    function getSisa(idx) {
+        var sisaText = $('.panel[data-idx="' + idx + '"]').find('.sisa-value').text().trim();
+        // Format: "33.333 kg" — ambil angka pertama
+        var parts = sisaText.split(' ');
+        return parseFloat(parts[0]) || 0;
+    }
+
+    // Hitung total semua kemasan
+    function calculateTotal(idx) {
+        var total = 0;
+        $('.qty-kemasan[data-idx="' + idx + '"]').each(function() {
+            total += parseFloat($(this).val()) || 0;
+        });
+        var formatted = total > 0 ? parseFloat(total.toFixed(3)).toString() : '';
         $('#qty-total-' + idx).val(formatted);
     }
 
-    // Event listener untuk semua input qty per kemasan dan jumlah kemasan
-    $('.qty-per-kemasan, .jumlah-kemasan').on('input change', function() {
+    // Recalculate last kemasan when any non-last changes
+    function recalcLast(idx) {
+        var sisa = getSisa(idx);
+        var sum = 0;
+        $('.qty-kemasan[data-idx="' + idx + '"]').not('[data-last="1"]').each(function() {
+            sum += parseFloat($(this).val()) || 0;
+        });
+        var lastQty = parseFloat((sisa - sum).toFixed(3));
+        if (lastQty < 0) lastQty = 0;
+        if (lastQty > 0 && lastQty < 0.001) lastQty = 0.001;
+        var $last = $('.qty-kemasan[data-idx="' + idx + '"][data-last="1"]');
+        if ($last.length) {
+            $last.val(lastQty > 0 ? lastQty : '');
+            $last.css('color', lastQty <= 0 ? '#e74c3c' : '');
+        }
+        calculateTotal(idx);
+    }
+
+    // Event: jumlah kemasan berubah
+    $('.jumlah-kemasan').on('input change', function() {
+        const idx = $(this).data('idx');
+        const jumlah = parseInt($(this).val()) || 0;
+        renderKemasan(idx, Math.max(1, jumlah));
+    });
+
+    // Delegated: user edit qty kemasan
+    $(document).on('input', '.qty-kemasan', function() {
+        const $input = $(this);
+        const idx = $input.data('idx');
+        const isLast = $input.data('last') == '1';
+
+        if (isLast) {
+            calculateTotal(idx);
+        } else {
+            recalcLast(idx);
+        }
+    });
+
+    $(document).on('change', '.qty-kemasan', function() {
         const idx = $(this).data('idx');
         calculateTotal(idx);
     });
 
-    // Kalkulasi awal untuk semua item
-    $('.qty-per-kemasan').each(function() {
+    // Inisialisasi awal
+    $('.jumlah-kemasan').each(function() {
         const idx = $(this).data('idx');
-        calculateTotal(idx);
+        const jumlah = parseInt($(this).val()) || 1;
+        const $panel = $(this).closest('.panel');
+        if ($panel.length) $panel.attr('data-idx', idx);
+        renderKemasan(idx, Math.max(1, jumlah));
     });
 
     // Form Submit dengan konfirmasi jika ada field kosong

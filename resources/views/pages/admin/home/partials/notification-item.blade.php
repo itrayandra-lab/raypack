@@ -9,7 +9,7 @@
             <strong>{{ $notification->fromUser ? $notification->fromUser->name : 'System' }}</strong>
             <span class="inbox-badge {{ $notification->badge_class }} text-white">{{ ucfirst($notification->type) }}</span>
             <p class="m-b-0 text-muted" style="font-size: 13px;">
-                {{ $notification->message }}
+                {!! $notification->message !!}
             </p>
         </div>
         <div class="col-xs-2 text-right">

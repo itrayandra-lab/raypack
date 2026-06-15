@@ -212,6 +212,11 @@
                                 </a>
                                 <span style="color: #999; font-size: 12px; margin-left: 8px;">(upload baru akan mengganti)</span>
                             </div>
+                        @else
+                            <div style="background: #f9f9f9; border-left: 3px solid #ccc; padding: 10px 12px; margin-bottom: 10px; color: #999;">
+                                <i class="fa fa-file-o" style="margin-right: 6px;"></i>
+                                <strong>COA:</strong> Belum ada COA yang diupload
+                            </div>
                         @endif
                         
                         <input type="file" name="coa_file" id="coa-file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">

@@ -114,12 +114,25 @@
                     </div>
                 </div>
 
+                <div style="margin-bottom: 10px;">
+                    <label style="font-weight:600;display:block;margin-bottom:4px;">Filter Kategori</label>
+                    <select id="category-filter" class="form-control" style="width:200px;display:inline-block">
+                        <option value="all">Semua Kategori</option>
+                        <option value="LEGAL">LEGAL</option>
+                        <option value="HKI">HKI</option>
+                        <option value="ADMIN">ADMIN</option>
+                        <option value="UJI">UJI</option>
+                        <option value="HALAL">HALAL</option>
+                        <option value="REG">REG</option>
+                    </select>
+                </div>
                 <div style="margin-bottom: 100px;">
                     <table id="tracking-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                         <thead>
                             <tr>
                                 <th width="5%">No</th>
-                                <th width="50%">Formula & Produk</th>
+                                <th width="40%">Formula & Produk</th>
+                                <th width="10%">Kategori</th>
                                 <th width="25%">Status</th>
                                 <th width="20%">Aksi</th>
                             </tr>
@@ -217,6 +230,7 @@
 <script>
 $(document).ready(function() {
     let currentStatus = 'all';
+    let currentCategory = 'all';
     
     const table = $('#tracking-table').DataTable({
         processing: true,
@@ -225,11 +239,13 @@ $(document).ready(function() {
             url: "{{ route('registration.tracking-notification.index') }}",
             data: function(d) {
                 d.status = currentStatus;
+                d.category = currentCategory;
             }
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'formula_info', name: 'formula.formula_no', searchable: true },
+            { data: 'category_info', name: 'purchaseOrder.category.code', searchable: true },
             { data: 'status_info', name: 'status_notif', searchable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
@@ -243,6 +259,11 @@ $(document).ready(function() {
         currentStatus = $(this).data('status');
         $('.status-filter').removeClass('active');
         $(this).addClass('active');
+        table.ajax.reload();
+    });
+
+    $('#category-filter').on('change', function() {
+        currentCategory = $(this).val();
         table.ajax.reload();
     });
 

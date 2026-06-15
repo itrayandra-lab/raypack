@@ -20,6 +20,7 @@ class ProductionItem extends Model
         'expired_date',
         'machine_id',
         'status',
+        'notes',
     ];
 
     public function production()

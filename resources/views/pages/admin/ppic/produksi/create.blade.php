@@ -143,15 +143,6 @@
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="form-group">
-                                <label>Catatan</label>
-                                <textarea name="notes" id="notes" class="form-control" rows="2">{{ old('notes') }}</textarea>
-                            </div>
-                        </div>
-                    </div>
-
                     {{-- Hidden fields --}}
                     <input type="hidden" name="check_id" id="check_id" value="">
                     <input type="hidden" id="overhead_type_hidden" value="">
@@ -235,6 +226,7 @@ $(document).ready(function () {
     });
 
     var currentCheckData = null;
+    var _recommendingMachine = false;
 
     function fmt(v) {
         var n = parseFloat(v);
@@ -337,7 +329,7 @@ $(document).ready(function () {
         calculateTotal();
     });
 
-    $('#machine_id').on('change', function () { if ($('#qty_production').val()) calculateTotal(); });
+    $('#machine_id').on('change', function () { if ($('#qty_production').val() && !_recommendingMachine) calculateTotal(); });
     $('#qty_production').on('input', function () { calculateTotal(); });
     $('#netto_display').on('input', function () { calculateTotal(); });
 
@@ -401,10 +393,44 @@ $(document).ready(function () {
         });
     });
 
+    function recommendMachine(totalKg) {
+        var bestId = null;
+        var bestCap = 0;
+        var bestLot = Infinity;
+
+        $('#machine_id option').each(function () {
+            var cap = parseFloat($(this).data('cap')) || 0;
+            if (cap <= 0) return;
+            var lot = Math.ceil(totalKg / cap);
+
+            // prefer machine with smallest cap that fits in 1 lot
+            // else pick machine with fewest lots
+            if (lot === 1) {
+                if (bestLot > 1 || cap < bestCap || bestCap === 0) {
+                    bestId = $(this).val();
+                    bestCap = cap;
+                    bestLot = 1;
+                }
+            } else if (bestLot > 1 && lot < bestLot) {
+                bestId = $(this).val();
+                bestCap = cap;
+                bestLot = lot;
+            } else if (bestLot > 1 && lot === bestLot && cap < bestCap) {
+                bestId = $(this).val();
+                bestCap = cap;
+            }
+        });
+
+        if (bestId) {
+            _recommendingMachine = true;
+            $('#machine_id').val(bestId).trigger('change');
+            _recommendingMachine = false;
+        }
+    }
+
     function calculateTotal() {
         var qtyProd = parseFloat($('#qty_production').val()) || 0;
         var netto = parseFloat($('#netto').val()) || 0;
-        var cap = parseFloat($('#machine_id option:selected').data('cap')) || 0;
 
         var totalBase = qtyProd * netto;
         var ohType = $('#overhead_type_hidden').val();
@@ -416,6 +442,10 @@ $(document).ready(function () {
             totalProd = totalBase * (1 + ohValue / 100);
         }
         var totalKg = totalProd * kgFactor;
+
+        recommendMachine(totalKg);
+
+        var cap = parseFloat($('#machine_id option:selected').data('cap')) || 0;
 
         $('#total_production_display').val(fmt(totalProd));
         $('#total_production_hidden').val(totalProd);

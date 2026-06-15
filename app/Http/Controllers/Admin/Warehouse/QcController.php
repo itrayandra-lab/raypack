@@ -209,6 +209,23 @@ class QcController extends Controller
                 );
             }
 
+            // Notify Product Development (PRD) about QC result
+            $itemName = $stock->item_type === 'PackagingType'
+                ? ($stock->packagingType?->package_name ?? '-')
+                : ($stock->ingredientTechnical?->ingredient_name ?? '-');
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $statusLabel = $request->status;
+                \App\Models\Notification::create([
+                    'title'          => 'Hasil QC — ' . $statusLabel,
+                    'message'        => 'Bahan Baku <strong>' . $itemName . '</strong> (batch: ' . $stock->batch_number . ') telah selesai QC dengan status <strong>' . $statusLabel . '</strong>.',
+                    'type'           => $request->status === 'Release' ? 'success' : ($request->status === 'Tolak' ? 'danger' : 'warning'),
+                    'redirect_url'   => null,
+                    'from_user_id'   => $userId,
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
             // Return JSON untuk AJAX
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([

@@ -126,7 +126,27 @@ class ProduksiController extends Controller
                 ->addColumn('tgl_produksi', function($pi) {
                     $date = $pi->production_date;
                     $dateVal = $date ? date('Y-m-d', strtotime($date)) : '';
-                    return '<input type="date" class="form-control input-sm tgl-produksi-input status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
+                    $html = '<input type="date" class="form-control input-sm tgl-produksi-input status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
+
+                    $notes = e($pi->notes ?? '');
+                    $id = $pi->id;
+                    if (empty($notes)) {
+                        $html .= '<div style="margin-top:4px;"><button type="button" class="btn btn-xs btn-default btn-add-keterangan" data-id="' . $id . '"><i class="fa fa-plus"></i> Keterangan</button></div>';
+                    } elseif (strlen($notes) > 50) {
+                        $short = e(substr($pi->notes, 0, 50)) . '...';
+                        $html .= '<div class="keterangan-wrap" style="margin-top:4px;font-size:11px;line-height:1.3;">'
+                            . '<span class="keterangan-short">' . $short . '</span>'
+                            . '<span class="keterangan-full" style="display:none">' . $notes . '</span>'
+                            . ' <a href="javascript:void(0)" class="toggle-keterangan" style="font-size:10px">Read more</a>'
+                            . ' <button type="button" class="btn btn-xs btn-link btn-edit-keterangan" data-id="' . $id . '" data-notes="' . e($notes) . '" style="padding:0;margin-left:2px;vertical-align:baseline"><i class="fa fa-pencil"></i></button>'
+                            . '</div>';
+                    } else {
+                        $html .= '<div style="margin-top:4px;font-size:11px;line-height:1.3;">' . $notes
+                            . ' <button type="button" class="btn btn-xs btn-link btn-edit-keterangan" data-id="' . $id . '" data-notes="' . e($notes) . '" style="padding:0;margin-left:2px;vertical-align:baseline"><i class="fa fa-pencil"></i></button>'
+                            . '</div>';
+                    }
+
+                    return $html;
                 })
                 ->addColumn('netto_qty', function($pi) use ($fmtQty) {
                     $uomSymbol = $pi->uom_symbol ?? 'gr';
@@ -471,6 +491,18 @@ class ProduksiController extends Controller
         return response()->json(['success' => true, 'message' => 'Rencana produksi berhasil diperbarui.']);
     }
 
+    public function updateNotes(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate(['notes' => 'nullable|string|max:1000']);
+
+        $item = ProductionItem::findOrFail($id);
+        $item->notes = $request->notes;
+        $item->save();
+
+        return response()->json(['success' => true, 'message' => 'Keterangan berhasil disimpan.']);
+    }
+
     public function printRencana(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -478,8 +510,8 @@ class ProduksiController extends Controller
         $items = $query->get();
         $user = Auth::user();
 
-        $pageW = 210;
-        $pageH = 297;
+        $pageW = 297;
+        $pageH = 210;
         $margin = 8;
         $fmtDateId = function($date) {
             if (!$date) return '-';
@@ -488,7 +520,7 @@ class ProduksiController extends Controller
             return date('d', $t) . ' ' . $months[(int)date('m', $t) - 1] . ' ' . date('Y', $t);
         };
 
-        Fpdf::AddPage('P', 'A4');
+        Fpdf::AddPage('L', 'A4');
         Fpdf::SetMargins($margin, $margin, $margin);
         Fpdf::SetAutoPageBreak(true, 15);
         Fpdf::AliasNbPages();
@@ -534,8 +566,8 @@ class ProduksiController extends Controller
         Fpdf::Ln(2);
 
         // Table
-        $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi'];
-        $w = [6, 26, 60, 22, 22, 28, 30];
+        $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi', 'Keterangan'];
+        $w = [8, 32, 65, 28, 28, 32, 32, 56];
         $tableX = $margin;
         $tableW = array_sum($w);
 
@@ -572,7 +604,7 @@ class ProduksiController extends Controller
                 // Bottom line before page break
                 $bottomY = Fpdf::GetY();
                 Fpdf::Line($tableX, $bottomY, $tableX + $tableW, $bottomY);
-                Fpdf::AddPage('P', 'A4');
+                Fpdf::AddPage('L', 'A4');
                 // Top line on new page
                 $newTopY = Fpdf::GetY();
                 Fpdf::Line($tableX, $newTopY, $tableX + $tableW, $newTopY);
@@ -596,7 +628,7 @@ class ProduksiController extends Controller
             $product = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
             $qtyInUom = (float)$pi->qty / $kgFactor;
             $nettoVal = (float)($pi->production_netto ?? 0);
-            $estimasi = ($nettoVal > 0) ? $fmt($qtyInUom / $nettoVal) . ' pcs' : '-';
+            $estimasi = ($nettoVal > 0) ? number_format(round($qtyInUom / $nettoVal), 0, ',', '.') . ' pcs' : '-';
 
             Fpdf::SetFont('Arial', '', 7);
             $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
@@ -610,22 +642,61 @@ class ProduksiController extends Controller
                 $fmt($qtyInUom) . ' ' . $uom,
                 $estimasi,
                 $pi->production_date ? $fmtDateId($pi->production_date) : '-',
+                $pi->production_notes ?? $pi->notes ?? '-',
             ];
 
-            Fpdf::SetX($tableX);
-            $rh = 6;
-            foreach ($row as $j => $v) {
+            Fpdf::SetTextColor(0, 0, 0);
+            Fpdf::SetFont('Arial', '', 7);
+            $lineH = 3.8;
+            $ketText = strval($row[7]);
+
+            $rowY = Fpdf::GetY();
+            $minRowH = 6;
+
+            // Cells 0-6: draw with minimum height + fill
+            $cellX = $tableX;
+            for ($j = 0; $j <= 6; $j++) {
                 $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                 $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
-                Fpdf::Cell($w[$j], $rh, $pad . $v, 0, 0, $align, true);
+                $textY = $rowY + ($minRowH - $lineH) / 2;
+                Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
+                Fpdf::SetXY($cellX, $textY);
+                Fpdf::Cell($w[$j], $minRowH, $pad . $row[$j], 0, 0, $align, true);
+                $cellX += $w[$j];
             }
-            Fpdf::Ln();
+
+            // Keterangan: MultiCell with fill (auto-wrap, actual Y advance)
+            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
+            Fpdf::SetXY($cellX + 1, $rowY + 1);
+            Fpdf::MultiCell($w[7] - 1, $lineH, '  ' . $ketText, 0, 'L', true);
+
+            $actualEndY = Fpdf::GetY();
+            $actualRowH = $actualEndY - $rowY;
+
+            // If keterangan taller than minRowH, fill background gap below cells 0-6
+            if ($actualRowH > $minRowH) {
+                $extraH = $actualRowH - $minRowH;
+                Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
+                $gapX = $tableX;
+                for ($j = 0; $j <= 6; $j++) {
+                    Fpdf::Rect($gapX, $rowY + $minRowH, $w[$j], $extraH, 'F');
+                    $gapX += $w[$j];
+                }
+            }
+
+            Fpdf::SetY($actualEndY);
         }
 
         // Bottom line
         $bottomY = Fpdf::GetY();
         Fpdf::Line($tableX, $bottomY, $tableX + $tableW, $bottomY);
-        Fpdf::Ln(3);
+
+        // Page break check: ensure enough room for signature
+        if (Fpdf::GetY() > $pageH - 55) {
+            Fpdf::AddPage('L', 'A4');
+        } else {
+            Fpdf::Ln(3);
+        }
 
         // Signature
         Fpdf::Ln(5);
@@ -1003,6 +1074,135 @@ class ProduksiController extends Controller
         }
 
         Fpdf::Output('I', 'Cetak_Batch_' . date('Ymd') . '.pdf');
+        exit;
+    }
+
+    public function printCatatanPengolahanBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $m = 10;
+        $pw = 210;
+        $cw = $pw - $m * 2;
+
+        Fpdf::AddPage('P', 'A4');
+        Fpdf::SetMargins($m, $m, $m);
+        Fpdf::SetAutoPageBreak(true, 10);
+        Fpdf::AliasNbPages();
+
+        $y0 = Fpdf::GetY();
+
+        // === ROW 1: 3-cell header ===
+        $h1 = 32;
+        // Left cell (50mm)
+        $lw = 50;
+        Fpdf::SetLineWidth(0.4);
+        Fpdf::Rect($m, $y0, $lw, $h1);
+        $logoPath = public_path('assets/logo.png');
+        if (file_exists($logoPath)) {
+            Fpdf::Image($logoPath, $m + 2, $y0 + 2, 18, 18);
+        }
+        Fpdf::SetTextColor(0, 70, 180);
+        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetXY($m + 1, $y0 + 22);
+        Fpdf::Cell($lw - 2, 4, 'Lunaray Cahya Abadi', 0, 1, 'C');
+
+        // Center cell (90mm)
+        $tw = 90;
+        $cx = $m + $lw;
+        Fpdf::SetTextColor(0, 0, 0);
+        Fpdf::SetLineWidth(0.4);
+        Fpdf::Rect($cx, $y0, $tw, $h1);
+        Fpdf::SetFont('Arial', 'B', 17);
+        Fpdf::SetXY($cx, $y0 + 4);
+        Fpdf::Cell($tw, 9, 'LAMPIRAN', 0, 1, 'C');
+        Fpdf::SetFont('Arial', '', 10);
+        Fpdf::SetX($cx);
+        Fpdf::Cell($tw, 6, 'Catatan Pengolahan Batch', 0, 1, 'C');
+
+        // Right cell (50mm)
+        $rw = $cw - $lw - $tw;
+        $rx = $cx + $tw;
+        Fpdf::SetTextColor(0, 0, 0);
+        Fpdf::SetLineWidth(0.4);
+        Fpdf::Rect($rx, $y0, $rw, $h1);
+        Fpdf::SetFont('Arial', '', 7);
+        Fpdf::SetXY($rx + 1, $y0 + 3);
+        Fpdf::Cell($rw - 2, 4.5, 'Halaman 1 dari {nb}', 0, 1, 'L');
+        Fpdf::SetX($rx + 1);
+        Fpdf::Cell($rw - 2, 4.5, 'Nomor:', 0, 1, 'L');
+        Fpdf::SetX($rx + 1);
+        Fpdf::Cell($rw - 2, 4.5, 'Lamp.PD.144.1.R3', 0, 1, 'L');
+
+        // === ROW 2: Full-width red bar (Departemen | Produksi) ===
+        Fpdf::SetY($y0 + $h1);
+        $y1 = Fpdf::GetY();
+        $rh = 8;
+        $deptW = $cw / 2;
+        Fpdf::SetFillColor(255, 0, 0);
+        Fpdf::Rect($m, $y1, $cw, $rh, 'F');
+        Fpdf::SetTextColor(255, 255, 255);
+        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetXY($m, $y1);
+        Fpdf::Cell($deptW, $rh, '  Departemen', 0, 0, 'L');
+        Fpdf::Cell($deptW, $rh, 'Produksi', 0, 0, 'L');
+
+        // === ROW 3-5: 4-column block ===
+        Fpdf::SetY($y1 + $rh);
+        $y2 = Fpdf::GetY();
+        $col4 = $cw / 4;
+        $roles = ['Disusun Oleh', 'Diperiksa Oleh', 'Disetujui Oleh', 'Mengganti Nomor'];
+
+        // Row 3: Roles (grey bg)
+        Fpdf::SetTextColor(0, 0, 0);
+        Fpdf::SetFont('Arial', 'B', 7);
+        Fpdf::SetFillColor(230, 230, 230);
+        $y3 = Fpdf::GetY();
+        Fpdf::SetX($m);
+        for ($i = 0; $i < 4; $i++) {
+            Fpdf::Cell($col4, 7, '  ' . $roles[$i], 1, 0, 'L', true);
+        }
+        Fpdf::Ln();
+
+        // Row 4: empty cells
+        $y4 = Fpdf::GetY();
+        Fpdf::SetFont('Arial', '', 7);
+        Fpdf::SetX($m);
+        for ($i = 0; $i < 4; $i++) {
+            Fpdf::Cell($col4, 16, '', 1, 0, 'C');
+        }
+        Fpdf::Ln();
+
+        // Row 5: Tanggal row (draw borders first)
+        $row5y = Fpdf::GetY();
+        Fpdf::SetX($m);
+        for ($i = 0; $i < 4; $i++) {
+            Fpdf::Cell($col4, 14, '', 1, 0, 'C');
+        }
+        Fpdf::Ln();
+
+        // Labels inside row 5
+        $dateStr = '10 Oktober 2024';
+        for ($i = 0; $i < 4; $i++) {
+            $x5 = $m + $i * $col4;
+            if ($i < 3) {
+                Fpdf::SetFont('Arial', 'B', 7);
+                Fpdf::SetXY($x5, $row5y + 1);
+                Fpdf::Cell($col4, 5, '  Tanggal', 0, 0, 'L');
+                Fpdf::SetFont('Arial', '', 7);
+                Fpdf::SetXY($x5, $row5y + 7);
+                Fpdf::Cell($col4, 5, '  ' . $dateStr, 0, 0, 'L');
+            } else {
+                Fpdf::SetFont('Arial', 'B', 7);
+                Fpdf::SetXY($x5, $row5y + 1);
+                Fpdf::Cell($col4, 5, '  Tanggal', 0, 0, 'L');
+                Fpdf::SetFont('Arial', '', 6);
+                Fpdf::SetXY($x5, $row5y + 7);
+                Fpdf::Cell($col4, 5, '  Lamp.PD.144.1.R2', 0, 0, 'L');
+            }
+        }
+
+        Fpdf::Output('I', 'Lampiran_Catatan_Pengolahan_Batch.pdf');
         exit;
     }
 

@@ -76,6 +76,12 @@ class TrackingNotificationController extends Controller
                 }
             }
 
+            if ($request->has('category') && $request->category !== 'all') {
+                $query->whereHas('purchaseOrder.category', function($q) use ($request) {
+                    $q->where('code', $request->category);
+                });
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->filter(function ($query) use ($request) {
@@ -159,6 +165,20 @@ class TrackingNotificationController extends Controller
                     $html .= '</div>';
                     return $html;
                 })
+                ->addColumn('category_info', function($row) {
+                    $cat = $row->purchaseOrder?->category;
+                    if (!$cat) return '-';
+                    $colors = [
+                        'LEGAL' => 'info',
+                        'HKI'   => 'success',
+                        'ADMIN' => 'warning',
+                        'UJI'   => 'primary',
+                        'HALAL' => 'success',
+                        'REG'   => 'default',
+                    ];
+                    $color = $colors[$cat->code] ?? 'default';
+                    return '<span class="label label-' . $color . '">' . $cat->code . '</span>';
+                })
                 ->addColumn('status_info', function($row) {
                     $html = '';
                     
@@ -217,7 +237,7 @@ class TrackingNotificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['formula_info', 'status_info', 'action'])
+                ->rawColumns(['formula_info', 'category_info', 'status_info', 'action'])
                 ->make(true);
         }
 
@@ -232,7 +252,7 @@ class TrackingNotificationController extends Controller
     {
         $items = PurchaseOrderItem::whereHas('purchaseOrder', function($q) {
             $q->whereHas('category', function($cat) {
-                $cat->where('code', 'LEGAL');
+                $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
             })
             ->whereHas('statusOrder', function($status) {
                 $status->where('code', '!=', 'DRAFT_PO');

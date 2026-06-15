@@ -174,8 +174,8 @@ class PenerimaanDariPoController extends Controller
             'items.*.item_id'                   => 'required|integer',
             'items.*.item_name'                 => 'required|string',
             'items.*.item_category'             => 'required|string',
-            'items.*.qty_per_kemasan'           => 'required|numeric|min:0.001',
-            'items.*.jumlah_kemasan'            => 'required|integer|min:1',
+            'items.*.kemasan'                   => 'required|array|min:1',
+            'items.*.kemasan.*.qty'             => 'required|numeric|min:0.001',
             'items.*.qty_total'                 => 'required|numeric|min:0.001',
             'items.*.uom_id'                    => 'required|exists:m_uom,id',
             'items.*.uom_symbol'                => 'required|string',
@@ -183,6 +183,10 @@ class PenerimaanDariPoController extends Controller
             'items.*.coa_file'                  => 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240',
             'items.*.notes'                     => 'nullable|string|max:500',
         ], [
+            'items.*.kemasan.required' => 'Daftar kemasan wajib diisi.',
+            'items.*.kemasan.min' => 'Minimal 1 kemasan.',
+            'items.*.kemasan.*.qty.required' => 'Qty per kemasan wajib diisi.',
+            'items.*.kemasan.*.qty.min' => 'Qty per kemasan minimal 0.001.',
             'items.*.coa_file.mimes' => 'File COA harus berupa PDF, JPG, JPEG, atau PNG',
             'items.*.coa_file.max' => 'File COA maksimal 10MB',
         ]);
@@ -296,6 +300,14 @@ class PenerimaanDariPoController extends Controller
                     }
                 }
                 
+                // Ekstrak daftar qty per kemasan
+                $kemasanList = $itemData['kemasan'] ?? [];
+                $qtyList = array_map(fn($k) => (float)($k['qty'] ?? 0), $kemasanList);
+                $qtyList = array_filter($qtyList, fn($q) => $q > 0);
+                if (empty($qtyList)) {
+                    throw new \Exception("Qty kemasan untuk item '{$itemData['item_name']}' tidak valid.");
+                }
+
                 $stocks = $stockService->receiveStock([
                     'prefix'              => $prefix,
                     'item_type'           => $modelType,
@@ -308,8 +320,7 @@ class PenerimaanDariPoController extends Controller
                     'uom_name'            => $itemData['uom_symbol'],
                     'date_in'             => $request->date_in,
                     'expiry_date'         => $itemData['expired_date'] ?? null,
-                    'qty_input'           => (float)$itemData['qty_per_kemasan'],
-                    'jumlah_kemasan'      => (int)$itemData['jumlah_kemasan'],
+                    'qty_list'            => $qtyList,
                     'po_reference'        => $po->po_number,
                     'note'                => $itemData['notes'] ?? null,
                     'coa_file_path'       => $coaPath,
@@ -349,8 +360,38 @@ class PenerimaanDariPoController extends Controller
                 $po->update(['status' => 'Partial']);
             }
 
+            // Notify Purchasing division (PUR) that goods have been received
+            $purDiv = \App\Models\Division::where('code_div', 'PUR')->first();
+            if ($purDiv) {
+                $supplierName = $po->supplier?->supplier_name ?? '-';
+                $totalItems = count($request->items);
+                \App\Models\Notification::create([
+                    'title'          => 'Barang Diterima',
+                    'message'        => Auth::user()->name . ' telah menerima <strong>' . $totalItems . ' item</strong> dari PO <strong>' . ($po->po_number ?? '-') . '</strong> supplier <strong>' . $supplierName . '</strong>.',
+                    'type'           => 'success',
+                    'redirect_url'   => url('portal/procurement-orders'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $purDiv->id,
+                ]);
+            }
+
+            // Notify Quality Control division (QC) for incoming stock
+            $qcDiv = \App\Models\Division::where('code_div', 'QC')->first();
+            if ($qcDiv) {
+                $supplierName = $po->supplier?->supplier_name ?? '-';
+                $totalItems = count($request->items);
+                \App\Models\Notification::create([
+                    'title'          => 'Stok Baru — Perlu QC',
+                    'message'        => 'Stok baru telah diterima dari PO <strong>' . ($po->po_number ?? '-') . '</strong> supplier <strong>' . $supplierName . '</strong>. Silakan lakukan pengecekan QC.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('warehouse.qc.antrian'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $qcDiv->id,
+                ]);
+            }
+
             DB::commit();
-            
+
             // Determine redirect based on item type
             $firstItemType = $request->items[0]['item_type'] ?? 'INGREDIENT';
             $redirectRoute = $firstItemType === 'PACKAGING' 
