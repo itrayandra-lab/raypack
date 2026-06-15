@@ -395,6 +395,7 @@ class FormulaController extends Controller
             'notes' => 'nullable|string'
         ]);
 
+
         $uom = Uom::where('symbol', $request->unit)->first();
         $uomId = $uom ? $uom->id : null;
 
