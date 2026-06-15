@@ -114,7 +114,8 @@
                             <tr>
                                 <th width="5%">No</th>
                                 <th>Produk / Deskripsi</th>
-                                <th width="10%">Qty</th>
+                                <th width="10%">Netto</th>
+                                <th width="8%">Qty</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -128,14 +129,8 @@
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td>{{ $prodName }}</td>
-                                <td class="text-center">
-                                    @php $uomSymbol = strtolower($item->uom?->symbol ?? ''); @endphp
-                                    @if(in_array($uomSymbol, ['ml', 'g', 'kg', 'l']))
-                                        {{ $item->netto ? number_format($item->netto, 2, ',', '.') : number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}
-                                    @else
-                                        {{ number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}
-                                    @endif
-                                </td>
+                                <td class="text-center">{{ $item->netto ? number_format($item->netto, 2, ',', '.') : '-' }} {{ $item->uom?->symbol }}</td>
+                                <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }}</td>
                             </tr>
                             @endforeach
                         </tbody>
