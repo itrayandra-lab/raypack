@@ -129,7 +129,7 @@
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td>{{ $prodName }}</td>
-                                <td class="text-center">{{ $item->netto ? number_format($item->netto, 2, ',', '.') : '-' }} {{ $item->uom?->symbol }}</td>
+                                <td class="text-center">{{ $item->netto ? rtrim(rtrim(number_format($item->netto, 3, ',', '.'), '0'), ',') : '-' }} {{ $item->uom?->symbol }}</td>
                                 <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }}</td>
                             </tr>
                             @endforeach
