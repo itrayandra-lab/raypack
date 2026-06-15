@@ -128,7 +128,14 @@
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td>{{ $prodName }}</td>
-                                <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}</td>
+                                <td class="text-center">
+                                    @php $uomSymbol = strtolower($item->uom?->symbol ?? ''); @endphp
+                                    @if(in_array($uomSymbol, ['ml', 'g', 'kg', 'l']))
+                                        {{ $item->netto ? number_format($item->netto, 2, ',', '.') : number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}
+                                    @else
+                                        {{ number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}
+                                    @endif
+                                </td>
                             </tr>
                             @endforeach
                         </tbody>
