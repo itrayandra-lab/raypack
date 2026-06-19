@@ -101,11 +101,17 @@
                             <label><input type="radio" name="target" value="division"> My Division (ID: {{ $divisionId ?? '-' }})</label>
                         </div>
                         <div class="radio">
+                            <label><input type="radio" name="target" value="user1"> User ID 1</label>
+                        </div>
+                        <div class="radio">
                             <label><input type="radio" name="target" value="global"> Global (all users)</label>
                         </div>
                     </div>
                     <button type="button" class="btn btn-success" id="btn-send">
                         <i class="fa fa-paper-plane"></i> Send & Broadcast
+                    </button>
+                    <button type="button" class="btn btn-info" id="btn-send-user1" style="margin-left:5px;">
+                        <i class="fa fa-user"></i> Kirim ke User ID 1
                     </button>
                 </div>
 
@@ -214,6 +220,29 @@ $(document).ready(function() {
             });
     }
 
+    // Send to User ID 1
+    $('#btn-send-user1').on('click', function() {
+        var data = {
+            _token: '{{ csrf_token() }}',
+            title: 'Pemberitahuan Sistem',
+            type: 'info',
+            message: 'Halo! Ini adalah notifikasi uji coba dari halaman testing. Sistem berjalan dengan baik.',
+            to_user_id: 1
+        };
+
+        log('Mengirim notifikasi ke User ID 1...', 'warn');
+
+        $.post('{{ route("notifications.test-broadcast") }}', data)
+            .done(function(res) {
+                if (res.success) {
+                    log('Notifikasi terkirim ke User ID 1! ID: ' + res.notification.id, 'success');
+                }
+            })
+            .fail(function(xhr) {
+                log('Error: ' + (xhr.responseJSON?.message || xhr.statusText), 'error');
+            });
+    });
+
     // Send test notification
     $('#btn-send').on('click', function() {
         var title = $('#notif-title').val();
@@ -230,6 +259,8 @@ $(document).ready(function() {
 
         if (target === 'me') {
             data.to_user_id = userId;
+        } else if (target === 'user1') {
+            data.to_user_id = 1;
         } else if (target === 'division') {
             data.to_division_id = divisionId;
         }
