@@ -70,7 +70,7 @@ class PurchaseOrder extends Model
 
     public function category()
     {
-        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'po_category', 'code');
+        return $this->belongsTo(\App\Models\MasterData\Attribute::class, 'po_category');
     }
 
     public function statusOrder()

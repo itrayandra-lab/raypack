@@ -83,7 +83,8 @@ class PurchaseOrderController extends Controller
 
             // PRD division only sees FG category POs
             if ($user->division_code === 'PRD') {
-                $data->where('t_purchase_orders.po_category', 'FG');
+                $fgCategoryId = \App\Models\MasterData\Attribute::where('code', 'FG')->value('id');
+                $data->where('t_purchase_orders.po_category', $fgCategoryId);
             }
 
             // Advanced search filters
@@ -266,7 +267,8 @@ class PurchaseOrderController extends Controller
 
         // PRD division only sees FG category POs
         if ($user->division_code === 'PRD') {
-            $baseQuery->where('po_category', 'FG');
+            $fgCategoryId = \App\Models\MasterData\Attribute::where('code', 'FG')->value('id');
+            $baseQuery->where('po_category', $fgCategoryId);
         }
 
         $counts = [
@@ -468,6 +470,8 @@ class PurchaseOrderController extends Controller
 
             $grandTotal = $subtotal + $taxAmount;
 
+            $categoryId = Attribute::where('code', $request->po_category)->value('id');
+
             $po = PurchaseOrder::create([
                 'po_number' => $request->po_number,
                 'order_number' => $request->order_number ?? substr($request->po_number, 0, 3), 
@@ -477,7 +481,7 @@ class PurchaseOrderController extends Controller
                 'po_source' => $poSource,
                 'brand_id' => $request->brand_id,
                 'supplier_id' => $request->supplier_id,
-                'po_category' => $request->po_category,
+                'po_category' => $categoryId,
                 'status_order_id' => $statusDraft->id ?? null,
                 'is_locked' => 0,
                 'subtotal' => $subtotal,
@@ -667,7 +671,7 @@ class PurchaseOrderController extends Controller
                 'customer_id' => (int)$request->customer_id,
                 'brand_id'    => $request->brand_id ? (int)$request->brand_id : null,
                 'supplier_id' => $request->supplier_id ? (int)$request->supplier_id : null,
-                'po_category' => $request->po_category,
+                'po_category' => Attribute::where('code', $request->po_category)->value('id'),
                 'currency_id' => $request->currency_id ? (int)$request->currency_id : null,
                 'subtotal'    => round((float)$subtotal, 2),
                 'tax_status'  => $request->tax_status == 'yes' ? 1 : 0,
@@ -857,11 +861,13 @@ class PurchaseOrderController extends Controller
     public function generateNumber(Request $request)
     {
         $poDate = $request->get('po_date');
-        $poCategory = $request->get('po_category');
+        $poCategoryCode = $request->get('po_category');
         
-        if (!$poDate || !$poCategory) {
+        if (!$poDate || !$poCategoryCode) {
             return response()->json(['error' => 'Missing parameters'], 400);
         }
+
+        $poCategory = \App\Models\MasterData\Attribute::where('code', $poCategoryCode)->value('id');
 
         $date = Carbon::parse($poDate);
         $year = $date->year;

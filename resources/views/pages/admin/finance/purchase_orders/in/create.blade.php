@@ -220,6 +220,12 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label>No Formulasi</label>
+                        <select name="formulation_id" class="form-control select2-formulation-modal">
+                            <option value="">-- Tanpa Formulasi --</option>
+                        </select>
+                    </div>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
@@ -767,6 +773,44 @@ $(document).ready(function() {
     // Simpan produk dari modal
     $('#btnSimpanProdukCepat').on('click', function() {
         var form = $('#formTambahProduk');
+        var name = form.find('input[name="name"]').val().trim();
+        var brandId = form.find('select[name="brand_id"]').val();
+
+        if (!name) {
+            Swal.fire('Error', 'Nama produk harus diisi', 'error');
+            return;
+        }
+
+        // Check existing products first
+        $.get('{{ route("products.search-existing") }}', { name: name, brand_id: brandId })
+            .done(function(existing) {
+                if (existing && existing.length > 0) {
+                    var list = existing.map(function(p) {
+                        return '<li><strong>' + escHtml(p.name) + '</strong> (Brand: ' + escHtml(p.brand_name) + ')</li>';
+                    }).join('');
+
+                    Swal.fire({
+                        title: 'Produk Mirip Ditemukan!',
+                        html: 'Produk dengan nama mirip sudah ada:<br><ul style=\"text-align:left;margin-top:10px;\">' + list + '</ul><br>Apakah tetap ingin membuat produk baru?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Tetap Buat',
+                        cancelButtonText: 'Batal'
+                    }).then(function(result) {
+                        if (result.isConfirmed) {
+                            saveQuickProduct(form);
+                        }
+                    });
+                } else {
+                    saveQuickProduct(form);
+                }
+            })
+            .fail(function() {
+                saveQuickProduct(form);
+            });
+    });
+
+    function saveQuickProduct(form) {
         var data = form.serialize();
 
         $.post('{{ route("products.quick-store") }}', data)
@@ -774,7 +818,6 @@ $(document).ready(function() {
                 if (res.success) {
                     var $select = $('#modalTambahProduk').data('target-select');
 
-                    // Destroy Select2 dulu, tambah option, re-init AJAX
                     if ($select.hasClass('select2-hidden-accessible')) {
                         $select.select2('destroy');
                     }
@@ -790,11 +833,33 @@ $(document).ready(function() {
                 var msg = xhr.responseJSON?.message || 'Gagal menyimpan produk';
                 Swal.fire({ icon: 'error', title: 'Error', text: msg });
             });
-    });
+    }
+
+    function initFormulationSelect(selector, dropdownParent) {
+        $(selector).select2({
+            placeholder: '-- Tanpa Formulasi --',
+            allowClear: true,
+            dropdownParent: dropdownParent,
+            ajax: {
+                url: '{{ route("products.search-formulations") }}',
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return { q: params.term };
+                },
+                processResults: function (data) {
+                    return { results: data.results || [] };
+                },
+                cache: true
+            },
+            minimumInputLength: 0
+        });
+    }
 
     // Init Select2 di modal + pre-select brand dari header PO
     $('#modalTambahProduk').on('shown.bs.modal', function() {
         $(this).find('.select2-modal').select2({ dropdownParent: $(this), width: '100%' });
+        initFormulationSelect('.select2-formulation-modal', $(this));
         var brandId = $('select[name="brand_id"]').val();
         if (brandId) {
             $(this).find('select[name="brand_id"]').val(brandId).trigger('change');

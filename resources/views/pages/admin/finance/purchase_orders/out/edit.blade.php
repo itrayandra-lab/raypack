@@ -69,7 +69,7 @@
                                 <select name="po_category" class="form-control select2" required>
                                     <option value="">Select Category</option>
                                     @foreach($categories as $cat)
-                                        <option value="{{ $cat->code }}" {{ $purchaseOrder->po_category == $cat->code ? 'selected' : '' }}>{{ $cat->name }}</option>
+                                        <option value="{{ $cat->code }}" {{ $purchaseOrder->po_category == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
                                     @endforeach
                                 </select>
                             </div>

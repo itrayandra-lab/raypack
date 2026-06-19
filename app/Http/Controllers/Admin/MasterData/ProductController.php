@@ -908,21 +908,54 @@ class ProductController extends Controller
         return response()->json($bpomProduct);
     }
 
+    public function searchExisting(Request $request)
+    {
+        $name = trim($request->get('name', ''));
+        $brandId = $request->get('brand_id');
+
+        if (!$name) {
+            return response()->json([]);
+        }
+
+        $query = Product::where(function ($q) use ($name) {
+            $q->where('name', 'like', "%{$name}%")
+              ->orWhereRaw('SOUNDEX(name) = SOUNDEX(?)', [$name]);
+        });
+
+        if ($brandId) {
+            $query->where('brand_id', $brandId);
+        }
+
+        $products = $query->limit(10)->get(['id', 'name', 'brand_id']);
+
+        $results = $products->map(function ($p) {
+            return [
+                'id'         => $p->id,
+                'name'       => $p->name,
+                'brand_name' => $p->brand->brand_name ?? '-',
+            ];
+        });
+
+        return response()->json($results);
+    }
+
     public function quickStore(Request $request)
     {
         $request->validate([
-            'name'       => 'required|string|max:255',
-            'brand_id'   => 'required|exists:m_brand,id',
-            'category_id'=> 'required|exists:m_product_category,id',
-            'netto'      => 'required|numeric|min:0',
-            'uom_id'     => 'required|exists:m_uom,id',
+            'name'            => 'required|string|max:255',
+            'brand_id'        => 'required|exists:m_brand,id',
+            'category_id'     => 'required|exists:m_product_category,id',
+            'netto'           => 'required|numeric|min:0',
+            'uom_id'          => 'required|exists:m_uom,id',
+            'formulation_id'  => 'nullable|exists:t_formula,id',
         ]);
 
         $product = Product::create([
-            'brand_id'    => $request->brand_id,
-            'category_id' => $request->category_id,
-            'name'        => ucwords(strtolower($request->name)),
-            'status'      => 'active',
+            'brand_id'       => $request->brand_id,
+            'category_id'    => $request->category_id,
+            'formulation_id' => $request->formulation_id,
+            'name'           => ucwords(strtolower($request->name)),
+            'status'         => 'active',
         ]);
 
         ProductVariant::create([
