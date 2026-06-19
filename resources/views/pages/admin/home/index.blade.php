@@ -78,6 +78,35 @@
 @endpush
 
 @section('content')
+
+{{-- Update notification banner (hidden, triggered via JS once per session) --}}
+<div id="update-banner" style="display:none;">
+    <div class="alert alert-success alert-dismissible" role="alert" style="border-left: 4px solid #28a745; border-radius: 4px;">
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+        <h4><i class="fa fa-check-circle"></i> Sistem Telah Diperbarui</h4>
+        <p style="margin-bottom:5px;">Halo! Sistem ERP telah mendapatkan pembaruan signifikan. Berikut fitur-fitur terbaru yang tersedia untuk Anda:</p>
+        <div class="row" style="margin-top:10px;">
+            <div class="col-md-6">
+                <ul style="padding-left:20px;margin-bottom:5px;">
+                    <li><i class="fa fa-bell text-success"></i> Notifikasi real-time dengan suara</li>
+                    <li><i class="fa fa-desktop text-primary"></i> UI interaktif & terstruktur</li>
+                    <li><i class="fa fa-database text-info"></i> Data lebih terstruktur & rapi</li>
+                    <li><i class="fa fa-industry text-warning"></i> Modul PPIC (Perencanaan Produksi)</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <ul style="padding-left:20px;margin-bottom:5px;">
+                    <li><i class="fa fa-warehouse text-secondary"></i> Modul Gudang (BB, BK, PJ)</li>
+                    <li><i class="fa fa-flask text-purple"></i> Modul QC / R&D</li>
+                    <li><i class="fa fa-shopping-cart text-danger"></i> Modul Purchasing & Request</li>
+                    <li><i class="fa fa-wrench text-muted"></i> Perbaikan & peningkatan lainnya</li>
+                </ul>
+            </div>
+        </div>
+        <p style="margin-top:8px;margin-bottom:0;"><em>Silakan jelajahi setiap menu untuk merasakan pengalaman baru. Selamat bekerja! &#128522;</em></p>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-md-3">
         <div class="panel panel-default">
@@ -359,5 +388,44 @@
             }
         });
     });
+
+    // ── Welcome update alert (once per browser session) ──
+    (function() {
+        if (!sessionStorage.getItem('sytem_update_shown')) {
+            sessionStorage.setItem('sytem_update_shown', '1');
+
+            // Also show inline banner as a soft reminder
+            var banner = $('#update-banner').show();
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Sistem Telah Diperbarui!',
+                html: '<div style="text-align:left;font-size:14px;line-height:1.7;">' +
+                    'Halo! Sistem ERP telah mendapatkan pembaruan signifikan. ' +
+                    'Berikut fitur-fitur terbaru yang tersedia untuk Anda:' +
+                    '<div style="display:flex;flex-wrap:wrap;margin-top:12px;">' +
+                    '<div style="flex:1;min-width:200px;">' +
+                    '<ul style="list-style:none;padding:0;">' +
+                    '<li>&#128276; Notifikasi <strong>real-time</strong> dengan suara</li>' +
+                    '<li>&#128187; UI <strong>interaktif</strong> & terstruktur</li>' +
+                    '<li>&#128451; Data lebih <strong>terstruktur</strong> & rapi</li>' +
+                    '<li>&#127981; Modul <strong>PPIC</strong> (Perencanaan Produksi)</li>' +
+                    '</ul></div>' +
+                    '<div style="flex:1;min-width:200px;">' +
+                    '<ul style="list-style:none;padding:0;">' +
+                    '<li>&#128230; Modul <strong>Gudang</strong> (BB, BK, PJ)</li>' +
+                    '<li>&#129514; Modul <strong>QC / R&D</strong></li>' +
+                    '<li>&#128722; Modul <strong>Purchasing</strong> & Request</li>' +
+                    '<li>&#128295; Perbaikan & peningkatan lainnya</li>' +
+                    '</ul></div></div>' +
+                    '<hr style="margin:12px 0;">' +
+                    '<em style="color:#6c757d;">Silakan jelajahi setiap menu untuk merasakan pengalaman baru. Selamat bekerja! &#128522;</em>' +
+                    '</div>',
+                confirmButtonText: '<i class="fa fa-rocket"></i> Mulai Jelajahi',
+                confirmButtonColor: '#28a745',
+                allowOutsideClick: false,
+            });
+        }
+    })();
 </script>
 @endpush
