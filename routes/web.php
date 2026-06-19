@@ -772,6 +772,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
+        Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
         Route::get('/{stock}',          'show')->name('show')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
         Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');

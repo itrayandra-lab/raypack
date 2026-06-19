@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Warehouse;
 
+use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
 use App\Models\IngredientsTechnical;
 use App\Models\ProcurementOrder;
@@ -554,6 +555,21 @@ class GudangBBController extends Controller
     }
 
     /**
+     * Preview batch numbers (AJAX).
+     */
+    public function previewBatch(Request $request)
+    {
+        $prefix      = 'BB';
+        $jumlahKemasan = (int) $request->input('jumlah_kemasan', 1);
+        $dateIn      = $request->filled('date_in') ? Carbon::parse($request->date_in) : now();
+
+        $generator = app(BatchCodeGenerator::class);
+        $batchNumbers = $generator->generate($prefix, $jumlahKemasan, $dateIn);
+
+        return response()->json(['batch_numbers' => $batchNumbers]);
+    }
+
+    /**
      * Simpan penerimaan baru ke Gudang Bahan Baku.
      */
     public function store(Request $request)
@@ -593,8 +609,17 @@ class GudangBBController extends Controller
             $coaPath = \App\Helpers\FileHelper::saveFile($file, 'stock/coa', 'coa_' . time());
         }
 
+        $batchNumbers = null;
+        if ($request->filled('batch_numbers') && is_array($request->batch_numbers)) {
+            $batchNumbers = $request->batch_numbers;
+        }
+        $batchQtyList = null;
+        if ($request->filled('batch_qty_list') && is_array($request->batch_qty_list)) {
+            $batchQtyList = $request->batch_qty_list;
+        }
+
         try {
-            $stocks = $this->stockService->receiveStock([
+            $data = [
                 'prefix'              => 'BB',
                 'item_type'           => 'IngredientsTechnical',
                 'item_id'             => $request->item_id,
@@ -606,13 +631,23 @@ class GudangBBController extends Controller
                 'uom_name'            => $uomSymbol,
                 'date_in'             => $request->date_in,
                 'expiry_date'         => $request->expiry_date,
-                'qty_input'           => $request->qty_input,
-                'jumlah_kemasan'      => (int) $request->jumlah_kemasan,
                 'po_reference'        => $request->po_reference,
                 'note'                => $request->note,
                 'coa_file_path'       => $coaPath,
                 'converted_uom_id'    => $convertedUomId,
-            ], $userId);
+            ];
+
+            if ($batchNumbers) {
+                $data['batch_numbers'] = $batchNumbers;
+            }
+            if ($batchQtyList) {
+                $data['qty_list'] = $batchQtyList;
+            } else {
+                $data['qty_input'] = $request->qty_input;
+                $data['jumlah_kemasan'] = (int) $request->jumlah_kemasan;
+            }
+
+            $stocks = $this->stockService->receiveStock($data, $userId);
 
             return redirect()->route('warehouse.gudang-bb.index')
                 ->with('success', 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.');

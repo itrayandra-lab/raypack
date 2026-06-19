@@ -144,12 +144,35 @@
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('jumlah_kemasan') ? 'has-error' : '' }}">
                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
-                                <input type="number" name="jumlah_kemasan" class="form-control"
+                                <input type="number" name="jumlah_kemasan" id="jumlah_kemasan" class="form-control"
                                        value="{{ old('jumlah_kemasan', 1) }}" min="1" required>
-                                <span class="help-block text-muted">
-                                    Jika &gt; 1, setiap kemasan mendapat huruf unik (A, B, C, ...)
-                                </span>
                                 @error('jumlah_kemasan')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Batch List (editable) --}}
+                    <div id="batch-list-wrapper" class="row">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <strong><i class="fa fa-list"></i> Daftar Batch</strong>
+                                    <span id="batch-list-note" class="text-muted pull-right" style="font-size:12px;">
+                                        <i class="fa fa-pencil"></i> Batch number dapat diedit langsung
+                                    </span>
+                                </div>
+                                <div class="panel-body" style="max-height:300px;overflow-y:auto;">
+                                    <table class="table table-bordered table-striped table-condensed" id="batch-table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:50px;">#</th>
+                                                <th>Batch Number</th>
+                                                <th>Qty per Kemasan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -282,6 +305,60 @@ $(document).ready(function () {
         var technicalId = selectedOption.data('technical-id');
         $('#item_id').val(technicalId || '');
     });
+
+    // ---- Batch List (auto-load, editable) ----
+    function loadBatchList() {
+        var jumlahKemasan = parseInt($('#jumlah_kemasan').val()) || 1;
+        var dateIn = $('input[name="date_in"]').val();
+
+        if (jumlahKemasan < 1) return;
+
+        $.post('{{ route("warehouse.gudang-bb.preview-batch") }}', {
+            _token: '{{ csrf_token() }}',
+            jumlah_kemasan: jumlahKemasan,
+            date_in: dateIn
+        })
+        .done(function (res) {
+            renderBatchList(res.batch_numbers);
+        });
+    }
+
+    function renderBatchList(batchNumbers) {
+        var qty = parseFloat($('#qty_input').val()) || 0;
+        var $tbody = $('#batch-table tbody').empty();
+
+        $.each(batchNumbers, function (i, bn) {
+            var idx = i + 1;
+            var row = $('<tr>').append(
+                $('<td>').text(idx),
+                $('<td>').append(
+                    $('<input>', {
+                        type: 'text',
+                        name: 'batch_numbers[]',
+                        class: 'form-control input-sm batch-number-input',
+                        value: bn,
+                        style: 'width:200px;'
+                    })
+                ),
+                $('<td>').append(
+                    $('<input>', {
+                        type: 'number',
+                        name: 'batch_qty_list[]',
+                        class: 'form-control input-sm batch-qty-input',
+                        value: qty,
+                        step: '0.001',
+                        min: '0.001',
+                        style: 'width:150px;'
+                    })
+                )
+            );
+            $tbody.append(row);
+        });
+    }
+
+    // Load batch list on page load and when jumlah_kemasan/qty/uom changes
+    loadBatchList();
+    $('#jumlah_kemasan, #qty_input, #uom_id').on('change', loadBatchList);
 });
 </script>
 @endpush

@@ -51,8 +51,13 @@ class StockService
             // Jika tidak ada converted_uom_id (satuan sudah terkecil), gunakan uom_id yang sama
             $convertedUomId = $data['converted_uom_id'] ?? $data['uom_id'];
 
-            // Generate ALL batch codes at once — same seq number, different letters (001A, 001B, 001C)
-            $batchCodes = $this->batchCodeGenerator->generate($prefix, $jumlahKemasan, $dateIn);
+            // Use custom batch numbers if provided, otherwise auto-generate
+            if (!empty($data['batch_numbers']) && count($data['batch_numbers']) === $jumlahKemasan) {
+                $batchCodes = $data['batch_numbers'];
+            } else {
+                // Generate ALL batch codes at once — same seq number, different letters (001A, 001B, 001C)
+                $batchCodes = $this->batchCodeGenerator->generate($prefix, $jumlahKemasan, $dateIn);
+            }
 
             $stocks = [];
             foreach ($batchCodes as $idx => $batchNumber) {
