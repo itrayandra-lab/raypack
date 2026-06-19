@@ -58,7 +58,8 @@ class HomeController extends Controller
     {
         $user = Auth::user();
         $divisionId = $user->employee ? $user->employee->division_id : null;
-        return view('pages.admin.home.notification_test', compact('user', 'divisionId'));
+        $page = 'Notification Test';
+        return view('pages.admin.home.notification_test', compact('user', 'divisionId', 'page'));
     }
 
     public function testBroadcast(Request $request)
