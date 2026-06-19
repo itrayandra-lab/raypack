@@ -114,7 +114,8 @@
                             <tr>
                                 <th width="5%">No</th>
                                 <th>Produk / Deskripsi</th>
-                                <th width="10%">Qty</th>
+                                <th width="10%">Netto</th>
+                                <th width="8%">Qty</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -128,7 +129,8 @@
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td>{{ $prodName }}</td>
-                                <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }} {{ $item->uom?->symbol }}</td>
+                                <td class="text-center">{{ $item->netto ? rtrim(rtrim(number_format($item->netto, 3, ',', '.'), '0'), ',') : '-' }} {{ $item->uom?->symbol }}</td>
+                                <td class="text-center">{{ number_format($item->qty, 0, ',', '.') }}</td>
                             </tr>
                             @endforeach
                         </tbody>
