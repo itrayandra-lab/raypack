@@ -106,11 +106,11 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
-                                <label>Qty per Kemasan <span class="text-danger">*</span></label>
+                                <label>Total Qty <span class="text-danger">*</span></label>
                                 <input type="number" name="qty_input" id="qty_input" class="form-control"
                                        value="{{ old('qty_input') }}" step="0.001" min="0.001"
-                                       placeholder="Contoh: 1.5" required>
-                                <span class="help-block text-muted">Qty dalam satuan asli (kg, L, dll)</span>
+                                       placeholder="Contoh: 10000" required>
+                                <span class="help-block text-muted">Total qty, akan dibagi otomatis per kemasan</span>
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
@@ -324,7 +324,9 @@ $(document).ready(function () {
     }
 
     function renderBatchList(batchNumbers) {
-        var qty = parseFloat($('#qty_input').val()) || 0;
+        var totalQty = parseFloat($('#qty_input').val()) || 0;
+        var jumlah = batchNumbers.length;
+        var qtyPerBatch = jumlah > 0 ? totalQty / jumlah : 0;
         var $tbody = $('#batch-table tbody').empty();
 
         $.each(batchNumbers, function (i, bn) {
@@ -345,7 +347,7 @@ $(document).ready(function () {
                         type: 'number',
                         name: 'batch_qty_list[]',
                         class: 'form-control input-sm batch-qty-input',
-                        value: qty,
+                        value: qtyPerBatch,
                         step: '0.001',
                         min: '0.001',
                         style: 'width:150px;'

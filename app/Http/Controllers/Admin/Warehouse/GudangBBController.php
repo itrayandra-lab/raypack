@@ -643,7 +643,9 @@ class GudangBBController extends Controller
             if ($batchQtyList) {
                 $data['qty_list'] = $batchQtyList;
             } else {
-                $data['qty_input'] = $request->qty_input;
+                // qty_input is Total Qty — divide by jumlah_kemasan
+                $perBatch = (float) $request->qty_input / max((int) $request->jumlah_kemasan, 1);
+                $data['qty_input'] = $perBatch;
                 $data['jumlah_kemasan'] = (int) $request->jumlah_kemasan;
             }
 
