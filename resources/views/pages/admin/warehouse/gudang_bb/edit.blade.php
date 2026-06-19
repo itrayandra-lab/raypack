@@ -14,6 +14,17 @@
                     @csrf
                     @method('PUT')
 
+                    {{-- Row 0: Batch Number (editable) --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Batch Number <span class="text-danger">*</span></label>
+                                <input type="text" name="batch_number" class="form-control"
+                                       value="{{ $stock->batch_number }}" required>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
                     <div class="row">
                         <div class="col-md-4">
@@ -88,36 +99,27 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Info Qty (read-only, tidak bisa diedit) --}}
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
-                                <i class="fa fa-info-circle"></i>
-                                <strong>Qty tidak dapat diubah di sini.</strong>
-                                Perubahan qty hanya bisa dilakukan melalui <strong>Pengeluaran Stok</strong> atau <strong>Penerimaan PO</strong>.
-                            </div>
-                        </div>
-                    </div>
+                    {{-- Row 3: Qty fields (bisa diedit) --}}
                     <div class="row">
                         <div class="col-md-3">
                             <div class="form-group">
-                                <label>Qty Total</label>
-                                <input type="text" class="form-control" readonly
-                                       value="{{ number_format($stock->qty_total, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                                <label>Qty Total <span class="text-danger">*</span></label>
+                                <input type="number" name="qty_total" class="form-control"
+                                       value="{{ $stock->getRawOriginal('qty_total') + 0 }}" step="0.001" min="0" required>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Qty Tersedia</label>
-                                <input type="text" class="form-control" readonly
-                                       value="{{ number_format($stock->qty_available, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                                <input type="number" name="qty_available" class="form-control"
+                                       value="{{ $stock->getRawOriginal('qty_available') + 0 }}" step="0.001" min="0">
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Qty Reserved (Booking)</label>
-                                <input type="text" class="form-control" readonly
-                                       value="{{ number_format($stock->qty_reserved, 3) }} {{ $stock->uom ? $stock->uom->symbol : '' }}">
+                                <input type="number" name="qty_reserved" class="form-control"
+                                       value="{{ $stock->getRawOriginal('qty_reserved') + 0 }}" step="0.001" min="0">
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -162,6 +164,48 @@
                     </div>
 
                     <hr>
+
+                    {{-- Sibling Batches --}}
+                    @if($siblingStocks && $siblingStocks->count() > 1)
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <strong><i class="fa fa-cubes"></i> Batch dalam grup ini</strong>
+                        </div>
+                        <div class="panel-body" style="max-height:250px;overflow-y:auto;">
+                            <table class="table table-bordered table-condensed table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Batch Number</th>
+                                        <th>Qty Total</th>
+                                        <th>Qty Tersedia</th>
+                                        <th>Status QC</th>
+                                        <th>#</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($siblingStocks as $sib)
+                                    <tr class="{{ $sib->id === $stock->id ? 'info' : '' }}">
+                                        <td>{{ $sib->batch_number }}</td>
+                                        <td>{{ fmt_qty($sib->qty_total) }} {{ uom_lowest_label($sib->uom) }}</td>
+                                        <td>{{ fmt_qty($sib->qty_available) }}</td>
+                                        <td>{{ $sib->status_qc }}</td>
+                                        <td>
+                                            @if($sib->id !== $stock->id)
+                                            <a href="{{ route('warehouse.gudang-bb.edit', $sib) }}" class="btn btn-xs btn-default">
+                                                <i class="fa fa-pencil"></i>
+                                            </a>
+                                            @else
+                                            <span class="label label-info">Sedang diedit</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    @endif
+
                     <button type="submit" class="btn btn-primary" id="btn-submit">
                         <i class="fa fa-save"></i> Simpan Perubahan
                     </button>

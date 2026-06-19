@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Warehouse;
 
+use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
 use App\Models\PackagingType;
 use App\Models\ProcurementOrder;
@@ -400,6 +401,21 @@ class GudangBKController extends Controller
     }
 
     /**
+     * Preview batch numbers (AJAX).
+     */
+    public function previewBatch(Request $request)
+    {
+        $prefix      = 'BK';
+        $jumlahKemasan = (int) $request->input('jumlah_kemasan', 1);
+        $dateIn      = $request->filled('date_in') ? Carbon::parse($request->date_in) : now();
+
+        $generator = app(BatchCodeGenerator::class);
+        $batchNumbers = $generator->generate($prefix, $jumlahKemasan, $dateIn);
+
+        return response()->json(['batch_numbers' => $batchNumbers]);
+    }
+
+    /**
      * Simpan penerimaan baru ke Gudang Bahan Pengemas.
      */
     public function store(Request $request)
@@ -412,8 +428,6 @@ class GudangBKController extends Controller
             'uom_id'         => 'required|exists:m_uom,id',
             'date_in'        => 'required|date',
             'expiry_date'    => 'nullable|date|after_or_equal:date_in',
-            'qty_input'      => 'required|numeric|min:0.001',
-            'jumlah_kemasan' => 'required|integer|min:1',
             'item_category'  => 'required|string',
             'coa_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
@@ -439,8 +453,17 @@ class GudangBKController extends Controller
             $coaPath = \App\Helpers\FileHelper::saveFile($file, 'stock/coa', 'coa_' . time());
         }
 
+        $batchNumbers = null;
+        if ($request->filled('batch_numbers') && is_array($request->batch_numbers)) {
+            $batchNumbers = $request->batch_numbers;
+        }
+        $batchQtyList = null;
+        if ($request->filled('batch_qty_list') && is_array($request->batch_qty_list)) {
+            $batchQtyList = $request->batch_qty_list;
+        }
+
         try {
-            $stocks = $this->stockService->receiveStock([
+            $data = [
                 'prefix'              => 'BK',
                 'item_type'           => 'PackagingType',
                 'item_id'             => $request->item_id,
@@ -452,13 +475,24 @@ class GudangBKController extends Controller
                 'uom_name'            => $uomSymbol,
                 'date_in'             => $request->date_in,
                 'expiry_date'         => $request->expiry_date,
-                'qty_input'           => $request->qty_input,
-                'jumlah_kemasan'      => (int) $request->jumlah_kemasan,
                 'po_reference'        => $request->po_reference,
                 'note'                => $request->note,
                 'coa_file_path'       => $coaPath,
                 'converted_uom_id'    => $convertedUomId,
-            ], $userId);
+            ];
+
+            if ($batchNumbers) {
+                $data['batch_numbers'] = $batchNumbers;
+            }
+            if ($batchQtyList) {
+                $data['qty_list'] = $batchQtyList;
+            } else {
+                $perBatch = (float) $request->qty_input / max((int) $request->jumlah_kemasan, 1);
+                $data['qty_input'] = $perBatch;
+                $data['jumlah_kemasan'] = (int) $request->jumlah_kemasan;
+            }
+
+            $stocks = $this->stockService->receiveStock($data, $userId);
 
             return redirect()->route('warehouse.gudang-bk.index')
                 ->with('success', 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.');
@@ -481,8 +515,16 @@ class GudangBKController extends Controller
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
         $page = 'Gudang Bahan Pengemas - Edit Stok';
+
+        $batchPrefix = preg_replace('/[A-Z]+$/', '', $stock->batch_number);
+        $siblingStocks = Stock::where('warehouses_category', 'Gudang Bahan Pengemas')
+            ->where('item_id', $stock->item_id)
+            ->where('supplier_id', $stock->supplier_id)
+            ->where('batch_number', 'like', $batchPrefix . '%')
+            ->orderBy('batch_number')
+            ->get();
         
-        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
     }
 
     /**
@@ -497,25 +539,32 @@ class GudangBKController extends Controller
             'item_id'       => 'required|exists:m_packaging_type,id',
             'supplier_id'   => 'required|exists:m_supplier,id',
             'warehouse_id'  => 'required|exists:m_warehouse,id',
+            'batch_number'  => 'required|string|max:50',
             'date_in'       => 'required|date',
             'expiry_date'   => 'nullable|date',
             'item_category' => 'required|string',
+            'qty_total'     => 'required|numeric|min:0',
+            'qty_available' => 'nullable|numeric|min:0',
+            'qty_reserved'  => 'nullable|numeric|min:0',
             'po_reference'  => 'nullable|string|max:100',
             'note'          => 'nullable|string',
             'coa_file'      => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        // Update stock — qty tidak diubah dari form edit
         $stock->update([
-            'item_id'      => $request->item_id,
-            'supplier_id'  => $request->supplier_id,
-            'warehouse_id' => $request->warehouse_id,
-            'date_in'      => $request->date_in,
-            'expiry_date'  => $request->expiry_date ?: null,
-            'item_category'=> $request->item_category,
-            'po_reference' => $request->po_reference,
-            'note'         => $request->note,
-            'last_updated' => now(),
+            'batch_number'  => $request->batch_number,
+            'item_id'       => $request->item_id,
+            'supplier_id'   => $request->supplier_id,
+            'warehouse_id'  => $request->warehouse_id,
+            'date_in'       => $request->date_in,
+            'expiry_date'   => $request->expiry_date ?: null,
+            'item_category' => $request->item_category,
+            'qty_total'     => $request->qty_total,
+            'qty_available' => $request->qty_available ?? 0,
+            'qty_reserved'  => $request->qty_reserved ?? 0,
+            'po_reference'  => $request->po_reference,
+            'note'          => $request->note,
+            'last_updated'  => now(),
         ]);
 
         // Handle COA file upload

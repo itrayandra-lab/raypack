@@ -677,8 +677,17 @@ class GudangBBController extends Controller
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = form_types();
         $page = 'Gudang Bahan Baku - Edit Stok';
+
+        // Sibling batches in the same group (same sequence prefix, e.g. BB0626-001)
+        $batchPrefix = preg_replace('/[A-Z]+$/', '', $stock->batch_number);
+        $siblingStocks = Stock::where('warehouses_category', 'Gudang Bahan Baku')
+            ->where('item_id', $stock->item_id)
+            ->where('supplier_id', $stock->supplier_id)
+            ->where('batch_number', 'like', $batchPrefix . '%')
+            ->orderBy('batch_number')
+            ->get();
         
-        return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
     }
 
     /**
@@ -693,26 +702,32 @@ class GudangBBController extends Controller
             'item_id'         => 'required|exists:m_ingredients_technical,id',
             'supplier_id'     => 'required|exists:m_supplier,id',
             'warehouse_id'    => 'required|exists:m_warehouse,id',
+            'batch_number'    => 'required|string|max:50',
             'date_in'         => 'required|date',
             'expiry_date'     => 'nullable|date',
             'item_category'   => 'required|string',
+            'qty_total'       => 'required|numeric|min:0',
+            'qty_available'   => 'nullable|numeric|min:0',
+            'qty_reserved'    => 'nullable|numeric|min:0',
             'po_reference'    => 'nullable|string|max:100',
             'note'            => 'nullable|string',
             'coa_file'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        // Update stock — qty fields TIDAK diubah di sini
-        // Qty hanya berubah via prosesKeluar / directRelease / penerimaan PO
         $stock->update([
-            'item_id'      => $request->item_id,
-            'supplier_id'  => $request->supplier_id,
-            'warehouse_id' => $request->warehouse_id,
-            'date_in'      => $request->date_in,
-            'expiry_date'  => $request->expiry_date ?: null,
-            'item_category'=> $request->item_category,
-            'po_reference' => $request->po_reference,
-            'note'         => $request->note,
-            'last_updated' => now(),
+            'batch_number'  => $request->batch_number,
+            'item_id'       => $request->item_id,
+            'supplier_id'   => $request->supplier_id,
+            'warehouse_id'  => $request->warehouse_id,
+            'date_in'       => $request->date_in,
+            'expiry_date'   => $request->expiry_date ?: null,
+            'item_category' => $request->item_category,
+            'qty_total'     => $request->qty_total,
+            'qty_available' => $request->qty_available ?? 0,
+            'qty_reserved'  => $request->qty_reserved ?? 0,
+            'po_reference'  => $request->po_reference,
+            'note'          => $request->note,
+            'last_updated'  => now(),
         ]);
 
         // Handle COA file upload

@@ -101,15 +101,15 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Qty per Kemasan | Satuan | Qty Converted (Sistem) --}}
+                    {{-- Row 3: Total Qty | Satuan | Qty Converted (Sistem) --}}
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
-                                <label>Qty per Kemasan <span class="text-danger">*</span></label>
+                                <label>Total Qty <span class="text-danger">*</span></label>
                                 <input type="number" name="qty_input" id="qty_input" class="form-control"
                                        value="{{ old('qty_input') }}" step="0.001" min="0.001"
-                                       placeholder="Contoh: 1000" required>
-                                <span class="help-block text-muted">Qty dalam satuan asli (pcs, box, dll)</span>
+                                       placeholder="Contoh: 10000" required>
+                                <span class="help-block text-muted">Total qty, akan dibagi otomatis per kemasan</span>
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
@@ -143,12 +143,35 @@
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('jumlah_kemasan') ? 'has-error' : '' }}">
                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
-                                <input type="number" name="jumlah_kemasan" class="form-control"
+                                <input type="number" name="jumlah_kemasan" id="jumlah_kemasan" class="form-control"
                                        value="{{ old('jumlah_kemasan', 1) }}" min="1" required>
-                                <span class="help-block text-muted">
-                                    Jika &gt; 1, setiap kemasan mendapat huruf unik (A, B, C, ...)
-                                </span>
                                 @error('jumlah_kemasan')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Batch List (editable) --}}
+                    <div id="batch-list-wrapper" class="row">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <strong><i class="fa fa-list"></i> Daftar Batch</strong>
+                                    <span class="text-muted pull-right" style="font-size:12px;">
+                                        <i class="fa fa-pencil"></i> Batch number dapat diedit langsung
+                                    </span>
+                                </div>
+                                <div class="panel-body" style="max-height:300px;overflow-y:auto;">
+                                    <table class="table table-bordered table-striped table-condensed" id="batch-table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:50px;">#</th>
+                                                <th>Batch Number</th>
+                                                <th>Qty per Kemasan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -213,7 +236,7 @@
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
 
-    // Auto-calculate converted qty (untuk kemasan tidak ada konversi, jadi sama)
+    // Auto-calculate converted qty
     function updateConvertedQty() {
         const qty = parseFloat($('#qty_input').val()) || 0;
         $('#converted_qty_display').val(qty > 0 ? qty.toFixed(3) : '');
@@ -253,6 +276,62 @@ $(document).ready(function () {
                 $supplierSelect.empty().append('<option value="">-- Gagal memuat supplier --</option>');
             });
     });
+
+    // ---- Batch List (auto-load, editable) ----
+    function loadBatchList() {
+        var jumlahKemasan = parseInt($('#jumlah_kemasan').val()) || 1;
+        var dateIn = $('input[name="date_in"]').val();
+
+        if (jumlahKemasan < 1) return;
+
+        $.post('{{ route("warehouse.gudang-bk.preview-batch") }}', {
+            _token: '{{ csrf_token() }}',
+            jumlah_kemasan: jumlahKemasan,
+            date_in: dateIn
+        })
+        .done(function (res) {
+            renderBatchList(res.batch_numbers);
+        });
+    }
+
+    function renderBatchList(batchNumbers) {
+        var totalQty = parseFloat($('#qty_input').val()) || 0;
+        var jumlah = batchNumbers.length;
+        var qtyPerBatch = jumlah > 0 ? totalQty / jumlah : 0;
+        var $tbody = $('#batch-table tbody').empty();
+
+        $.each(batchNumbers, function (i, bn) {
+            var idx = i + 1;
+            var row = $('<tr>').append(
+                $('<td>').text(idx),
+                $('<td>').append(
+                    $('<input>', {
+                        type: 'text',
+                        name: 'batch_numbers[]',
+                        class: 'form-control input-sm batch-number-input',
+                        value: bn,
+                        style: 'width:200px;'
+                    })
+                ),
+                $('<td>').append(
+                    $('<input>', {
+                        type: 'number',
+                        name: 'batch_qty_list[]',
+                        class: 'form-control input-sm batch-qty-input',
+                        value: qtyPerBatch,
+                        step: '0.001',
+                        min: '0.001',
+                        style: 'width:150px;'
+                    })
+                )
+            );
+            $tbody.append(row);
+        });
+    }
+
+    // Load batch list on page load and when jumlah_kemasan/qty/uom changes
+    loadBatchList();
+    $('#jumlah_kemasan, #qty_input, #uom_id').on('change', loadBatchList);
 });
 </script>
 @endpush

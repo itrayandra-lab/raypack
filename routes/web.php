@@ -812,6 +812,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/pembelian',                    'pembelian')->name('pembelian')->middleware('permission:wh-bk.purchase.view');
         Route::get('/pembelian/{itemId}',           'showPembelianItem')->name('show-pembelian')->middleware('permission:wh-bk.purchase.view');
         Route::get('/suppliers-by-packaging',       'getSuppliersByPackaging')->name('suppliers-by-packaging');
+        Route::post('/api/preview-batch',           'previewBatch')->name('preview-batch');
         Route::get('/',                             'index')->name('index')->middleware('permission:wh-bk.stock.view');
         Route::get('/create',                       'create')->name('create')->middleware('permission:wh-bk.stock.create');
         Route::post('/',                            'store')->name('store')->middleware('permission:wh-bk.stock.create');
