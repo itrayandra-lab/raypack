@@ -39,6 +39,7 @@ use App\Http\Controllers\Admin\MasterData\EmployeeController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
+use App\Http\Controllers\Admin\Ppic\KopBatchRecordController;
 use App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController;
 use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 use App\Http\Controllers\Admin\Ppic\PpicPackagingCheckController;
@@ -494,6 +495,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
         Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
         Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
+        Route::get('search-products',          [PurchaseOrderController::class , 'searchProducts'])->name('search-products');
         Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
         Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
         Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
@@ -692,35 +694,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get  ('/{id}',           [PoChangeRequestController::class, 'show'])   ->name('show');
         Route::post ('/{id}/approve',   [PoChangeRequestController::class, 'approve'])->name('approve');
         Route::post ('/{id}/reject',    [PoChangeRequestController::class, 'reject']) ->name('reject');
-    });
-
-    # PO
-    Route::group(['prefix' => 'purchase-orders-in', 'as' => 'purchase-orders-in.'], function () {
-        Route::get('get-products',              [PurchaseOrderController::class , 'getProducts'])->name('get-products');
-        Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
-        Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
-        Route::get('search-products',           [PurchaseOrderController::class , 'searchProducts'])->name('search-products');
-        Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
-        Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
-        Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
-        Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
-
-        Route::post('{id}/confirm',     [PurchaseOrderController::class , 'confirm'])->name('confirm');
-        Route::post('{id}/set-pending', [PurchaseOrderController::class , 'setPending'])->name('set-pending');
-        Route::post('{id}/process',     [PurchaseOrderController::class , 'processOrder'])->name('process');
-        Route::post('{id}/complete',    [PurchaseOrderController::class , 'completeOrder'])->name('complete');
-        Route::post('{id}/send',        [PurchaseOrderController::class , 'send'])->name('send');
-        Route::post('{id}/reject',      [PurchaseOrderController::class , 'reject'])->name('reject');
-        Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
-
-        Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');
-        Route::get('{poId}/generate-customer-link',         [PoSignoffController::class, 'generateCustomerLink'])->name('generate-customer-link');
-
-        Route::post('requests/store',       [PurchaseOrderRequestController::class , 'storeRequest'])->name('requests.store');
-        Route::post('{id}/approve-finance', [PurchaseOrderRequestController::class , 'approveFinance'])->name('approve-finance');
-        Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
-
-        Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
     });
 
     Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
@@ -996,6 +969,13 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{revision}/complete', [PpicFormulaRevisionController::class, 'complete'])->name('complete')->middleware('permission:ppic.formula-revision.complete');
             Route::post('/{revision}/reject', [PpicFormulaRevisionController::class, 'reject'])->name('reject')->middleware('permission:ppic.formula-revision.reject');
         });
+    });
+
+    # Quality Control
+    Route::prefix('qc')->name('qc.')->group(function () {
+        Route::resource('kop-batch-records', KopBatchRecordController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->middleware('permission:view kop-batch-record');
     });
 
     # Invoices

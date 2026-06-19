@@ -49,9 +49,7 @@ class FormulaSpecificationController extends Controller
                 }
             }
 
-            $formulas = $query->get();
-
-            return DataTables::of($formulas)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('formula_info', function ($row) {
                 $customer = $row->customer ? $row->customer->nama_customer : '-';
@@ -141,30 +139,47 @@ class FormulaSpecificationController extends Controller
 
                 return $actions;
             })
+                ->filterColumn('formula_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('t_formula.formula_no', 'like', "%{$keyword}%")
+                          ->orWhere('t_formula.product_name', 'like', "%{$keyword}%")
+                          ->orWhereHas('customer', function ($cq) use ($keyword) {
+                              $cq->where('nama_customer', 'like', "%{$keyword}%");
+                          });
+                    });
+                })
+                ->filterColumn('team_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->whereHas('formulator', function ($fq) use ($keyword) {
+                            $fq->where('name', 'like', "%{$keyword}%");
+                        })->orWhereHas('operator', function ($oq) use ($keyword) {
+                            $oq->where('name', 'like', "%{$keyword}%");
+                        });
+                    });
+                })
+                ->filterColumn('specification_status', function ($query, $keyword) {
+                    $query->whereHas('specification', function ($sq) use ($keyword) {
+                        $sq->where('status', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('notes', function ($query, $keyword) {
+                    $query->whereHas('specification', function ($sq) use ($keyword) {
+                        $sq->where('note', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('created_date', function ($query, $keyword) {
+                    $query->where('t_formula.created_at', 'like', "%{$keyword}%");
+                })
                 ->rawColumns(['formula_info', 'team_info', 'specification_status', 'physical_params', 'notes', 'action'])
                 ->make(true);
         }
 
-        $releasedFormulas = Formula::where('status', 'release');
-        $totalCount = $releasedFormulas->count();
-
+        $totalCount = Formula::where('status', 'release')->count();
         $statusOptions = FormulaSpecification::getStatusOptions();
-        $stats = [
-            'total_count' => $totalCount,
-            'no_specification_count' => $releasedFormulas->clone()->whereDoesntHave('specification')->count(),
-        ];
-
-        foreach ($statusOptions as $code => $label) {
-            $key = strtolower($code) . '_count';
-            $stats[$key] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
-                $q->whereRaw('UPPER(status) = ?', [strtoupper($code)]);
-            })->count();
-        }
-
         $statusCounts = $this->getStatusCountsData();
 
         $page = 'Spesifikasi Formulasi';
-        return view('pages.admin.rnd.formula_specification.index', compact('page', 'stats', 'statusCounts', 'totalCount', 'statusOptions'));
+        return view('pages.admin.rnd.formula_specification.index', compact('page', 'statusCounts', 'totalCount', 'statusOptions'));
     }
 
     public function getStatusCounts()
@@ -182,16 +197,24 @@ class FormulaSpecificationController extends Controller
 
     private function getStatusCountsData()
     {
-        $releasedFormulas = Formula::where('status', 'release');
-        $statusOptions = FormulaSpecification::getStatusOptions();
-        $counts = [
-            'no_specification' => $releasedFormulas->clone()->whereDoesntHave('specification')->count()
-        ];
+        $counts = DB::table('t_formula')
+            ->leftJoin('t_formula_specification', 't_formula.id', '=', 't_formula_specification.formula_id')
+            ->where('t_formula.status', 'release')
+            ->selectRaw("CASE WHEN t_formula_specification.id IS NULL THEN 'no_specification' ELSE LOWER(t_formula_specification.status) END as status_group")
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('status_group')
+            ->pluck('total', 'status_group')
+            ->toArray();
 
+        $statusOptions = FormulaSpecification::getStatusOptions();
         foreach ($statusOptions as $code => $label) {
-            $counts[strtolower($code)] = $releasedFormulas->clone()->whereHas('specification', function ($q) use ($code) {
-                $q->whereRaw('UPPER(status) = ?', [strtoupper($code)]);
-            })->count();
+            $key = strtolower($code);
+            if (!isset($counts[$key])) {
+                $counts[$key] = 0;
+            }
+        }
+        if (!isset($counts['no_specification'])) {
+            $counts['no_specification'] = 0;
         }
 
         return $counts;

@@ -1081,129 +1081,35 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $m = 10;
-        $pw = 210;
-        $cw = $pw - $m * 2;
+        $kop = \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->latest()->first();
 
-        Fpdf::AddPage('P', 'A4');
-        Fpdf::SetMargins($m, $m, $m);
-        Fpdf::SetAutoPageBreak(true, 10);
-        Fpdf::AliasNbPages();
+        $preparedBySignature = $kop && $kop->preparedBy?->employee?->signature
+            ? asset($kop->preparedBy->employee->signature) : null;
+        $reviewedBySignature = $kop && $kop->reviewedBy?->employee?->signature
+            ? asset($kop->reviewedBy->employee->signature) : null;
+        $approvedBySignature = $kop && $kop->approvedBy?->employee?->signature
+            ? asset($kop->approvedBy->employee->signature) : null;
 
-        $y0 = Fpdf::GetY();
-
-        // === ROW 1: 3-cell header ===
-        $h1 = 32;
-        // Left cell (50mm)
-        $lw = 50;
-        Fpdf::SetLineWidth(0.4);
-        Fpdf::Rect($m, $y0, $lw, $h1);
-        $logoPath = public_path('assets/logo.png');
-        if (file_exists($logoPath)) {
-            Fpdf::Image($logoPath, $m + 2, $y0 + 2, 18, 18);
-        }
-        Fpdf::SetTextColor(0, 70, 180);
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::SetXY($m + 1, $y0 + 22);
-        Fpdf::Cell($lw - 2, 4, 'Lunaray Cahya Abadi', 0, 1, 'C');
-
-        // Center cell (90mm)
-        $tw = 90;
-        $cx = $m + $lw;
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetLineWidth(0.4);
-        Fpdf::Rect($cx, $y0, $tw, $h1);
-        Fpdf::SetFont('Arial', 'B', 17);
-        Fpdf::SetXY($cx, $y0 + 4);
-        Fpdf::Cell($tw, 9, 'LAMPIRAN', 0, 1, 'C');
-        Fpdf::SetFont('Arial', '', 10);
-        Fpdf::SetX($cx);
-        Fpdf::Cell($tw, 6, 'Catatan Pengolahan Batch', 0, 1, 'C');
-
-        // Right cell (50mm)
-        $rw = $cw - $lw - $tw;
-        $rx = $cx + $tw;
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetLineWidth(0.4);
-        Fpdf::Rect($rx, $y0, $rw, $h1);
-        Fpdf::SetFont('Arial', '', 7);
-        Fpdf::SetXY($rx + 1, $y0 + 3);
-        Fpdf::Cell($rw - 2, 4.5, 'Halaman 1 dari {nb}', 0, 1, 'L');
-        Fpdf::SetX($rx + 1);
-        Fpdf::Cell($rw - 2, 4.5, 'Nomor:', 0, 1, 'L');
-        Fpdf::SetX($rx + 1);
-        Fpdf::Cell($rw - 2, 4.5, 'Lamp.PD.144.1.R3', 0, 1, 'L');
-
-        // === ROW 2: Full-width red bar (Departemen | Produksi) ===
-        Fpdf::SetY($y0 + $h1);
-        $y1 = Fpdf::GetY();
-        $rh = 8;
-        $deptW = $cw / 2;
-        Fpdf::SetFillColor(255, 0, 0);
-        Fpdf::Rect($m, $y1, $cw, $rh, 'F');
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::SetXY($m, $y1);
-        Fpdf::Cell($deptW, $rh, '  Departemen', 0, 0, 'L');
-        Fpdf::Cell($deptW, $rh, 'Produksi', 0, 0, 'L');
-
-        // === ROW 3-5: 4-column block ===
-        Fpdf::SetY($y1 + $rh);
-        $y2 = Fpdf::GetY();
-        $col4 = $cw / 4;
-        $roles = ['Disusun Oleh', 'Diperiksa Oleh', 'Disetujui Oleh', 'Mengganti Nomor'];
-
-        // Row 3: Roles (grey bg)
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor(230, 230, 230);
-        $y3 = Fpdf::GetY();
-        Fpdf::SetX($m);
-        for ($i = 0; $i < 4; $i++) {
-            Fpdf::Cell($col4, 7, '  ' . $roles[$i], 1, 0, 'L', true);
-        }
-        Fpdf::Ln();
-
-        // Row 4: empty cells
-        $y4 = Fpdf::GetY();
-        Fpdf::SetFont('Arial', '', 7);
-        Fpdf::SetX($m);
-        for ($i = 0; $i < 4; $i++) {
-            Fpdf::Cell($col4, 16, '', 1, 0, 'C');
-        }
-        Fpdf::Ln();
-
-        // Row 5: Tanggal row (draw borders first)
-        $row5y = Fpdf::GetY();
-        Fpdf::SetX($m);
-        for ($i = 0; $i < 4; $i++) {
-            Fpdf::Cell($col4, 14, '', 1, 0, 'C');
-        }
-        Fpdf::Ln();
-
-        // Labels inside row 5
-        $dateStr = '10 Oktober 2024';
-        for ($i = 0; $i < 4; $i++) {
-            $x5 = $m + $i * $col4;
-            if ($i < 3) {
-                Fpdf::SetFont('Arial', 'B', 7);
-                Fpdf::SetXY($x5, $row5y + 1);
-                Fpdf::Cell($col4, 5, '  Tanggal', 0, 0, 'L');
-                Fpdf::SetFont('Arial', '', 7);
-                Fpdf::SetXY($x5, $row5y + 7);
-                Fpdf::Cell($col4, 5, '  ' . $dateStr, 0, 0, 'L');
-            } else {
-                Fpdf::SetFont('Arial', 'B', 7);
-                Fpdf::SetXY($x5, $row5y + 1);
-                Fpdf::Cell($col4, 5, '  Tanggal', 0, 0, 'L');
-                Fpdf::SetFont('Arial', '', 6);
-                Fpdf::SetXY($x5, $row5y + 7);
-                Fpdf::Cell($col4, 5, '  Lamp.PD.144.1.R2', 0, 0, 'L');
-            }
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = \App\Models\ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.check.details.ingredientMaster',
+                'production.check.details.supplier',
+                'production.check.details.formulaDetail.formula',
+                'production.check.details.stockReserve.stock',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
         }
 
-        Fpdf::Output('I', 'Lampiran_Catatan_Pengolahan_Batch.pdf');
-        exit;
+        return view('pages.admin.ppic.produksi.print-catatan-pengolahan-batch', compact(
+            'kop', 'preparedBySignature', 'reviewedBySignature', 'approvedBySignature', 'item'
+        ));
     }
 
     protected function buildPrintQuery(Request $request)

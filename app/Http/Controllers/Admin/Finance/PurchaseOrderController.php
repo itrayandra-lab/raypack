@@ -695,7 +695,7 @@ class PurchaseOrderController extends Controller
             }
 
             // ── Diff items ───────────────────────────────────────────────────
-            $category = Attribute::find($request->po_category);
+            $category = Attribute::where('code', $request->po_category)->first();
             $catCode  = $category?->code ?? 'XXX';
 
             $existingItems = $purchaseOrder->items->keyBy('id');

@@ -638,13 +638,14 @@
                 @endif
 
                 <!-- Quality Control -->
-                @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process'))
+                @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process') || auth()->user()->can('view kop-batch-record'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Antrian', 'QC - Riwayat']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Antrian', 'QC - Riwayat', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        <li class="sidebar-label">Pengecekan</li>
                         <li>
                             <a class="{{ isActive($page, 'QC - Antrian') }}" href="{{ route('warehouse.qc.antrian') }}">
                                 <i class="mdi mdi-circle-small"></i> Antrian QC
@@ -655,6 +656,14 @@
                                 <i class="mdi mdi-circle-small"></i> Riwayat QC
                             </a>
                         </li>
+                        <li class="sidebar-label">Dokumen</li>
+                        @can('view kop-batch-record')
+                        <li>
+                            <a class="{{ isActive($page, 'Kop Batch Record') }}" href="{{ route('qc.kop-batch-records.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kop Batch Record
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
                 @endif
