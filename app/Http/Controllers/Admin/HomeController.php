@@ -54,44 +54,6 @@ class HomeController extends Controller
         ]);
     }
 
-    public function notificationTest()
-    {
-        $user = Auth::user();
-        $divisionId = $user->employee ? $user->employee->division_id : null;
-        $page = 'Notification Test';
-        return view('pages.admin.home.notification_test', compact('user', 'divisionId', 'page'));
-    }
-
-    public function testBroadcast(Request $request)
-    {
-        $user = Auth::user();
-
-        $notification = Notification::create([
-            'title'         => $request->title ?? 'Test Notifikasi',
-            'message'       => $request->message ?? 'Ini adalah notifikasi uji coba real-time. Jika Anda melihat ini, Reverb berjalan dengan baik!',
-            'type'          => $request->type ?? 'info',
-            'redirect_url'  => $request->redirect_url ?? route('admin.dashboard'),
-            'from_user_id'  => $user->id,
-            'to_user_id'    => $request->to_user_id,
-            'to_division_id'=> $request->to_division_id,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Notifikasi berhasil dikirim!',
-            'notification' => [
-                'id'      => $notification->id,
-                'title'   => $notification->title,
-                'message' => $notification->message,
-            ],
-            'broadcast_channels' => [
-                'user'     => $notification->to_user_id ? 'notification.user.' . $notification->to_user_id : null,
-                'division' => $notification->to_division_id ? 'notification.division.' . $notification->to_division_id : null,
-                'global'   => (!$notification->to_user_id && !$notification->to_division_id) ? 'notification.global' : null,
-            ]
-        ]);
-    }
-
     public function loadMoreNotifications()
     {
         $user = Auth::user();

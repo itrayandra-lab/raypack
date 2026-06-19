@@ -124,9 +124,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('notifications/load-more', [HomeController::class , 'loadMoreNotifications'])->name('notifications.load-more');
     Route::post('notifications/test-broadcast', [HomeController::class , 'testBroadcast'])->name('notifications.test-broadcast');
 
-    Route::get('notification-test', [HomeController::class , 'notificationTest'])->name('notifications.test');
-    Route::post('notifications/test-broadcast', [HomeController::class , 'testBroadcast'])->name('notifications.test-broadcast');
-
     Route::get('test-topbar', function () {
         return view('test_topbar');
     });
