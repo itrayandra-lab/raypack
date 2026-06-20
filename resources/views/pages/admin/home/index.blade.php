@@ -360,46 +360,6 @@
         });
     });
 
-    // ── Welcome update alert (once per browser session) ──
-    (function() {
-        if (!sessionStorage.getItem('sytem_update_shown')) {
-            sessionStorage.setItem('sytem_update_shown', '1');
 
-            Swal.fire({
-                icon: 'success',
-                title: 'Pembaruan Sistem ERP Telah Tersedia',
-                width: 700,
-                html: '<div style="text-align:left;font-size:14px;line-height:1.8;">' +
-                    'Kami dengan senang hati menginformasikan bahwa Sistem ERP telah mendapatkan pembaruan besar ' +
-                    'untuk meningkatkan produktivitas, efisiensi operasional, dan pengalaman pengguna.' +
-                    '<br><br>' +
-                    '<strong style="font-size:15px;">Fitur & Peningkatan Terbaru:</strong>' +
-                    '<div style="display:flex;flex-wrap:wrap;margin-top:8px;">' +
-                    '<div style="flex:1;min-width:240px;">' +
-                    '<ul style="list-style:none;padding:0;">' +
-                    '<li style="padding:3px 0;"><i class="fa fa-bell text-success" style="width:20px;"></i> Notifikasi real-time dilengkapi suara untuk respons yang lebih cepat</li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-desktop text-primary" style="width:20px;"></i> Tampilan antarmuka (UI) yang lebih modern, interaktif, dan terstruktur</li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-database text-info" style="width:20px;"></i> Pengelolaan data terpusat</li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-industry text-warning" style="width:20px;"></i> Modul <strong>PPIC (Production Planning & Inventory Control)</strong> yang lebih lengkap</li>' +
-                    '</ul></div>' +
-                    '<div style="flex:1;min-width:240px;">' +
-                    '<ul style="list-style:none;padding:0;">' +
-                    '<li style="padding:3px 0;"><i class="fa fa-warehouse text-secondary" style="width:20px;"></i> Modul <strong>Gudang</strong> untuk pengelolaan Bahan Baku (BB), Barang Kemas (BK), dan Produk Jadi (PJ)</li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-flask" style="width:20px;color:#9b59b6;"></i> Modul <strong>Quality Control (QC) & Verifikasi Formulasi Research & Development (R&D)</strong></li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-shopping-cart text-danger" style="width:20px;"></i> Modul <strong>Purchasing & Request Management</strong></li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-shield" style="width:20px;color:#6c757d;"></i> Peningkatan keamanan sistem dan kontrol akses pengguna</li>' +
-                    '<li style="padding:3px 0;"><i class="fa fa-wrench text-muted" style="width:20px;"></i> Berbagai perbaikan bug, optimasi performa, dan peningkatan stabilitas sistem</li>' +
-                    '</ul></div></div>' +
-                    '<hr style="margin:12px 0;">' +
-                    '<em style="color:#6c757d;">Kami terus berkomitmen menghadirkan sistem yang lebih andal untuk mendukung proses bisnis perusahaan secara optimal.</em>' +
-                    '<br>' +
-                    '<em style="color:#6c757d;">Terima kasih atas kepercayaan dan dukungan Anda.</em>' +
-                    '</div>',
-                confirmButtonText: '<i class="fa fa-rocket"></i> Mulai Jelajahi',
-                confirmButtonColor: '#28a745',
-                allowOutsideClick: false,
-            });
-        }
-    })();
 </script>
 @endpush
