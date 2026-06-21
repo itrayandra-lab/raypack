@@ -45,6 +45,7 @@ class User extends Authenticatable
     public function companies()
     {
         return $this->belongsToMany(Company::class, 't_access_company')
+            ->select('m_company.*')
             ->withPivot('is_primary')
             ->withTimestamps();
     }
@@ -52,6 +53,7 @@ class User extends Authenticatable
     public function primaryCompany()
     {
         return $this->belongsToMany(Company::class, 't_access_company')
+            ->select('m_company.*')
             ->wherePivot('is_primary', true)
             ->withPivot('is_primary')
             ->withTimestamps();
@@ -60,6 +62,7 @@ class User extends Authenticatable
     public function activeCompanies()
     {
         return $this->belongsToMany(Company::class, 't_access_company')
+            ->select('m_company.*')
             ->withPivot('is_primary')
             ->withTimestamps();
     }
