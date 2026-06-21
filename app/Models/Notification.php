@@ -120,24 +120,12 @@ class Notification extends Model
 
     public function getTimeAgoAttribute()
     {
-        $diff = Carbon::now()->diffInMinutes($this->created_at);
-        
-        if ($diff < 1) {
-            return 'Baru saja';
-        } elseif ($diff < 60) {
-            return $diff . ' menit lalu';
-        } elseif ($diff < 1440) {
-            $hours = floor($diff / 60);
-            return $hours . ' jam lalu';
-        } elseif ($diff < 2880) {
-            return 'Kemarin';
-        } else {
-            $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            $tgl = $this->created_at->format('d');
-            $bln = $bulan[$this->created_at->format('n') - 1];
-            $thn = $this->created_at->format('Y');
-            return "$tgl $bln $thn";
-        }
+        $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $tgl = $this->created_at->format('d');
+        $bln = $bulan[$this->created_at->format('n') - 1];
+        $thn = $this->created_at->format('Y');
+        $jam = $this->created_at->format('H:i');
+        return "$tgl $bln $thn, $jam";
     }
 
     public function getInitialsAttribute()
