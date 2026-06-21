@@ -19,6 +19,8 @@ class Product extends Model
         'description',
         'pendaftar_bpom',
         'no_bpom',
+        'no_halal',
+        'no_kemenkes',
         'status'
     ];
 
@@ -40,6 +42,16 @@ class Product extends Model
     public function variants()
     {
         return $this->hasMany(ProductVariant::class);
+    }
+
+    public function productHistories()
+    {
+        return $this->hasMany(ProductHistory::class, 'product_id');
+    }
+
+    public function legalHistories()
+    {
+        return $this->hasMany(LegalHistory::class, 'product_id');
     }
 
     public function getStatusLabelAttribute()

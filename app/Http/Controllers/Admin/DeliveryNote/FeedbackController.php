@@ -12,6 +12,7 @@ use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
@@ -430,30 +431,31 @@ class FeedbackController extends Controller
             $activeCompanyId = $user->getActiveCompanyId();
         }
         
-        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
-        
         if ($activeCompanyId === 'all') {
-            if (!$isExcludedRole) {
-                $userCompanies = $user->companies()->get();
-                $companyCodes = $userCompanies->pluck('code')->filter()->toArray();
-                
-                if (!empty($companyCodes)) {
-                    $query->where(function($q) use ($companyCodes) {
-                        foreach ($companyCodes as $code) {
-                            $q->orWhereHas('formula.sampleRequest', function($srq) use ($code) {
-                                $srq->whereRaw('LEFT(no_request, 3) = ?', [$code]);
-                            });
-                        }
-                    });
-                }
-            }
+            return $query;
         } elseif ($activeCompanyId) {
             $company = \App\Models\Company::find($activeCompanyId);
-            if ($company && $company->code) {
-                $query->whereHas('formula.sampleRequest', function($srq) use ($company) {
-                    $srq->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+            
+            $checkQuery = \App\Models\SampleDeliveryItem::select(DB::raw(1))
+                ->whereHas('delivery', function($q) {
+                    $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
+                })
+                ->whereHas('formula', function($f) use ($activeCompanyId) {
+                    $f->where('sales_id', $activeCompanyId);
                 });
-            }
+            $hasSales = $checkQuery->exists();
+
+            $query->where(function($q) use ($company, $activeCompanyId, $hasSales) {
+                if ($hasSales) {
+                    $q->whereHas('formula', function($f) use ($activeCompanyId) {
+                        $f->where('sales_id', $activeCompanyId);
+                    });
+                } elseif ($company && $company->code) {
+                    $q->whereHas('formula.sampleRequest', function($srq) use ($company) {
+                        $srq->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    });
+                }
+            });
         }
         
         return $query;

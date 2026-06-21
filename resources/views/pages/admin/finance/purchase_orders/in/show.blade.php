@@ -177,7 +177,7 @@
                             @endphp
                             @if($isBulkOrFG)
                                 <td data-field="formula_id">
-                                    <strong>{{ $itemLabel }}</strong>
+                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
                                     @if($item->product && $item->product->no_bpom)
                                         <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
                                     @endif
@@ -193,7 +193,7 @@
                                 @endcan
                             @elseif($isService)
                                 <td data-field="formula_id">
-                                    <strong>{{ $itemLabel }}</strong>
+                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
                                     @if($item->formula)
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
@@ -204,8 +204,8 @@
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                                 @endcan
                             @else
-                                <td>
-                                    <strong>{{ $itemLabel }}</strong>
+                                <td data-field="formula_id">
+                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
                                     @if($item->product && $item->product->no_bpom)
                                         <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
                                     @endif
@@ -213,12 +213,12 @@
                                         <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
                                     @endif
                                 </td>
-                                <td>{{ formatIndo($item->qty) }}</td>
+                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
                                 @can('view purchase order prices')
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
                                 <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
                                 @endcan
-                                <td>{{ $item->notes }}</td>
+                                <td data-field="notes">{{ $item->notes }}</td>
                             @endif
                         </tr>
                         @endforeach
@@ -731,6 +731,10 @@
                         var productName = parts[1] || '';
                         displayVal = (productName ? '<strong style="color:#27ae60;">' + productName + '</strong><br>' : '')
                             + '<small class="text-info" style="color:#27ae60 !important;font-weight:700;"><i class="fa fa-flask"></i> ' + formulaNo + '</small>';
+                    } else if (d.field_name === 'description') {
+                        var origHtml = $td.data('original-html');
+                        var productPart = origHtml.includes(' - ') ? origHtml.substring(origHtml.indexOf(' - ')) : '';
+                        displayVal = '<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>' + productPart;
                     } else {
                         displayVal = '<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>';
                     }

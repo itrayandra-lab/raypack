@@ -16,7 +16,7 @@ return [
     'delivery_note' => 'Delivery Note',
     'sample_feedback' => 'Sample Feedback',
     'po_in_list' => 'PO In List',
-    'po_out_list' => 'PO Out List',
+    'po_out_list' => 'Purchasing',
     
     // Buttons
     'clear_all' => 'Clear All',

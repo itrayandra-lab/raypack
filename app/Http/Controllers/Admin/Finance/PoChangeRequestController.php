@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notification;
 use App\Models\PoChangeRequest;
 use App\Models\PoChangeRequestDetail;
 use App\Models\PurchaseOrder;
@@ -102,6 +103,20 @@ class PoChangeRequestController extends Controller
                 return response()->json(['success' => false, 'message' => 'Tidak ada perubahan yang terdeteksi.'], 422);
             }
 
+            // Notifikasi ke Finance
+            $financeDiv = \App\Models\Division::where('code_div', 'FIN')->first();
+            if ($financeDiv) {
+                $poType = $po->type === 'out' ? 'Eksternal' : 'Internal';
+                Notification::create([
+                    'title'          => "Perubahan PO {$poType} #{$po->po_number}",
+                    'message'        => Auth::user()->name . " mengajukan perubahan pada PO {$poType} #{$po->po_number} — menunggu persetujuan",
+                    'type'           => 'info',
+                    'redirect_url'   => route('purchase-orders-' . $po->type . '.show', $po->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $financeDiv->id,
+                ]);
+            }
+
             DB::commit();
             return response()->json([
                 'success' => true,
@@ -175,6 +190,18 @@ class PoChangeRequestController extends Controller
 
             $cr->apply();
 
+            if ($cr->requested_by) {
+                $poType = $cr->purchaseOrder?->type ?? 'in';
+                Notification::create([
+                    'title'        => 'Perubahan PO Disetujui',
+                    'message'      => 'Perubahan pada PO #' . $cr->purchaseOrder?->po_number . ' telah disetujui oleh ' . Auth::user()->name,
+                    'type'         => 'success',
+                    'redirect_url' => route('purchase-orders-' . $poType . '.show', $cr->purchase_order_id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $cr->requested_by,
+                ]);
+            }
+
             DB::commit();
             return response()->json(['success' => true, 'message' => 'Perubahan disetujui dan diterapkan.']);
         } catch (\Exception $e) {
@@ -219,6 +246,18 @@ class PoChangeRequestController extends Controller
                     'reviewer_notes' => $request->notes,
                 ]);
                 $cr->apply();
+
+                if ($cr->requested_by) {
+                    $poType = $cr->purchaseOrder?->type ?? 'in';
+                    Notification::create([
+                        'title'        => 'Perubahan PO Disetujui',
+                        'message'      => 'Perubahan pada PO #' . $cr->purchaseOrder?->po_number . ' telah disetujui oleh ' . Auth::user()->name,
+                        'type'         => 'success',
+                        'redirect_url' => route('purchase-orders-' . $poType . '.show', $cr->purchase_order_id),
+                        'from_user_id' => Auth::id(),
+                        'to_user_id'   => $cr->requested_by,
+                    ]);
+                }
             }
 
             DB::commit();
@@ -255,6 +294,18 @@ class PoChangeRequestController extends Controller
             ]);
 
             $cr->revert();
+
+            if ($cr->requested_by) {
+                $poType = $cr->purchaseOrder?->type ?? 'in';
+                Notification::create([
+                    'title'        => 'Perubahan PO Ditolak',
+                    'message'      => 'Perubahan pada PO #' . $cr->purchaseOrder?->po_number . ' ditolak oleh ' . Auth::user()->name . ($request->notes ? ': ' . $request->notes : ''),
+                    'type'         => 'error',
+                    'redirect_url' => route('purchase-orders-' . $poType . '.show', $cr->purchase_order_id),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $cr->requested_by,
+                ]);
+            }
 
             DB::commit();
             return response()->json(['success' => true, 'message' => 'Perubahan ditolak.']);

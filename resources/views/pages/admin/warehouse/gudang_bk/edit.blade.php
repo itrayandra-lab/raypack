@@ -112,7 +112,7 @@
                                 <label>Qty Tersedia</label>
                                 <input type="number" name="qty_available" class="form-control"
                                        value="{{ $stock->getRawOriginal('qty_available') + 0 }}" step="0.001" min="0">
-
+                            </div>
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">

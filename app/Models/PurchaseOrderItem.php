@@ -102,4 +102,12 @@ class PurchaseOrderItem extends Model
     {
         return $this->hasMany(FormulaVerificationLog::class, 'purchase_order_item_id')->orderByDesc('id');
     }
+
+    /**
+     * Relasi ke riwayat legal (no_bpom, no_halal, no_kemenkes).
+     */
+    public function legalHistories()
+    {
+        return $this->hasMany(LegalHistory::class, 'purchase_order_item_id')->orderByDesc('id');
+    }
 }

@@ -140,11 +140,12 @@
                             $unreadCount = $unreadNotifications->count();
                         @endphp
                         <a href="#" data-target="#" class="dropdown-toggle waves-effect waves-light" data-toggle="dropdown" aria-expanded="true">
-                            <span class="icon-btn">
+                            <span class="icon-btn" style="position:relative;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
                                     <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
                                 </svg>
+                                <span id="echo-status-dot" class="echo-status-dot" title="Realtime Terhubung"></span>
                             </span>
                                 <span class="badge badge-xs badge-danger" id="notif-badge" style="{{ $unreadCount > 0 ? '' : 'display:none' }}">{{ $unreadCount }}</span>
                         </a>
@@ -430,3 +431,30 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+
+<style>
+.echo-status-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.echo-status-dot.connected {
+    background: #22c55e;
+    border: 2px solid #fff;
+    box-shadow: 0 0 4px rgba(34,197,94,0.6);
+    animation: echo-blink 1.5s ease-in-out infinite;
+}
+.echo-status-dot.disconnected {
+    background: #ef4444;
+    border: 2px solid #fff;
+    box-shadow: 0 0 4px rgba(239,68,68,0.6);
+}
+@keyframes echo-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+</style>

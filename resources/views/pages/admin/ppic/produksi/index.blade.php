@@ -37,7 +37,7 @@
                     <button type="button" id="btn-print-pdf" class="btn btn-danger btn-sm dropdown-toggle" style="height:30px;" disabled data-toggle="dropdown"><i class="fa fa-file-pdf-o"></i> Print PDF <span class="caret"></span></button>
                     <ul class="dropdown-menu dropdown-menu-right">
                         <li><a href="javascript:void(0)" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</a></li>
-                        <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Batch</a></li>
+                        <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</a></li>
                         <li><a href="javascript:void(0)" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</a></li>
                     </ul>
                 </div>
@@ -164,7 +164,7 @@
                     <label>Tanggal Produksi</label>
                     <input type="date" name="production_date" id="edit_production_date" class="form-control">
                 </div>
-                <div class="form-group">
+                <div class="form-group" style="display:none;">
                     <label>Expired Date</label>
                     <input type="date" name="expired_date" id="edit_expired_date" class="form-control">
                 </div>

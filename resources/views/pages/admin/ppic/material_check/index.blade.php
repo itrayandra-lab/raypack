@@ -28,9 +28,6 @@
                                     <i class="fa fa-bell"></i> Ingatkan RND
                                 </button>
                             </form>
-                            <button type="button" class="btn btn-default btn-sm" onclick="cekBbAI({{ session('remind_po_id') }})">
-                                <i class="fa fa-magic"></i> Cek BB (AI)
-                            </button>
                         @endif
                     </div>
                 @endif
@@ -78,17 +75,6 @@ function remindRnd(btn) {
             Swal.fire('Error', xhr.responseJSON?.message || 'Gagal mengirim notifikasi', 'error');
         }
     });
-}
-
-function cekBbAI(poId) {
-    if (typeof window.openAiSidebar === 'function') {
-        window.openAiSidebar();
-        setTimeout(function () {
-            window.sendAiMessage('Cek kebutuhan bahan baku untuk PO #' + poId + ' yang masih menunggu verifikasi formulasi. Produk apa saja yang dibutuhkan?');
-        }, 300);
-    } else {
-        Swal.fire('Info', 'AI Assistant tidak tersedia.', 'info');
-    }
 }
 
 function ingatkanRnd(poId) {

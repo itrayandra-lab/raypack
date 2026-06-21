@@ -59,6 +59,14 @@
                 </div>
                 @endcan
 
+                @can('approve purchase requests')
+                <div style="margin-bottom:12px">
+                    <button type="button" id="review-selected-btn" class="btn btn-warning btn-sm" style="display:none">
+                        <i class="fa fa-check-square-o"></i> Review Terpilih (<span id="selected-count">0</span>)
+                    </button>
+                </div>
+                @endcan
+
                 {{-- Info untuk Approver --}}
                 @can('approve purchase requests')
                 <div class="alert alert-info" style="margin-bottom: 15px; border-left: 4px solid #3498db;">
@@ -73,12 +81,12 @@
                 <table id="pr-table" class="table table-striped table-bordered dt-responsive" style="width:100%">
                     <thead>
                         <tr>
-                            <th width="4%">#</th>
+                            <th width="4%"><input type="checkbox" id="select-all"></th>
                             <th width="20%">Info Permintaan</th>
-                            <th width="34%">Nama Barang</th>
+                            <th width="32%">Nama Barang</th>
                             <th width="14%">Qty</th>
-                            <th width="16%">Status Item</th>
-                            <th width="12%">Aksi</th>
+                            <th width="15%">Status Item</th>
+                            <th width="11%">Aksi</th>
                         </tr>
                     </thead>
                 </table>
@@ -168,7 +176,7 @@
 {{-- Modal Review Item --}}
 @can('approve purchase requests')
 <div class="modal fade" id="reviewModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
@@ -177,7 +185,38 @@
             <form id="review-form">
                 @csrf
                 <input type="hidden" id="review-item-id">
+                <input type="hidden" id="review-item-ids" name="item_ids" value="">
                 <div class="modal-body">
+                    {{-- Loading --}}
+                    <div id="review-loading" style="display:none; text-align:center; padding:30px">
+                        <i class="fa fa-spinner fa-spin fa-2x text-primary"></i>
+                        <p class="text-muted" style="margin-top:10px">Memuat data item...</p>
+                    </div>
+
+                    {{-- List item untuk batch review --}}
+                    <div id="review-item-list" style="display:none">
+                        <div class="alert alert-info" id="review-multi-info" style="margin-bottom:12px">
+                            <i class="fa fa-info-circle"></i> <span id="review-multi-count"></span>
+                        </div>
+                        <div style="max-height:260px; overflow-y:auto; margin-bottom:16px; border:1px solid #e0e0e0; border-radius:4px">
+                            <table class="table table-condensed table-striped" style="margin-bottom:0">
+                                <thead>
+                                    <tr>
+                                        <th width="4%"><input type="checkbox" id="select-all-review" checked></th>
+                                        <th width="3%">#</th>
+                                        <th width="15%">No. PR</th>
+                                        <th width="25%">Nama Barang</th>
+                                        <th width="23%">Supplier</th>
+                                        <th width="12%">Qty</th>
+                                        <th width="8%">Satuan</th>
+                                        <th width="10%">Tgl Dibutuhkan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="review-item-list-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="form-group">
                         <label>Status <span class="text-danger">*</span></label>
                         <select name="item_status" id="review-status" class="form-control" required>
@@ -203,7 +242,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Review</button>
+                    <button type="submit" class="btn btn-primary" id="review-submit-btn"><i class="fa fa-save"></i> Simpan Review</button>
                 </div>
             </form>
         </div>
@@ -235,6 +274,7 @@
 .status-label { font-size: 10px; color: #888; font-weight: 600; text-transform: uppercase; line-height: 1; margin-bottom: 4px; }
 .status-count { font-size: 18px; font-weight: 700; color: #333; line-height: 1; }
 .status-link.active .status-label { color: #337ab7; }
+#review-item-list table thead th { position: sticky; top: 0; background: #f5f5f5; z-index: 1; }
 </style>
 @endpush
 
@@ -258,7 +298,7 @@ $(document).ready(function () {
             data: function (d) { d.status = currentStatus; }
         },
         columns: [
-            { data: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'checkbox', orderable: false, searchable: false },
             { data: 'pr_info', orderable: false },
             { data: 'item_info', orderable: false },
             { data: 'qty_info', orderable: false, searchable: false },
@@ -426,9 +466,160 @@ $(document).ready(function () {
         });
     });
 
-    // Modal review
+    // Helper untuk escape HTML
+    function e(str) {
+        return $('<div>').text(str).html();
+    }
+
+    // ============================================================
+    // CHECKBOX SELECT ALL (hanya Pending) & REVIEW SELECTED
+    // ============================================================
+    const selectedItems = new Set();
+
+    function updateSelectedButton() {
+        const count = selectedItems.size;
+        $('#selected-count').text(count);
+        $('#review-selected-btn').toggle(count > 0);
+    }
+
+    // Sync visible checkboxes with selectedItems set on draw
+    function syncCheckboxes() {
+        $('.item-checkbox').each(function () {
+            const id = $(this).val();
+            $(this).prop('checked', selectedItems.has(id));
+        });
+        // Update #select-all state: checked if all visible pending checkboxes are checked
+        const visible = $('.item-checkbox').length;
+        const checked = $('.item-checkbox:checked').length;
+        $('#select-all').prop('checked', visible > 0 && visible === checked);
+    }
+
+    // Handle individual checkbox changes (delegated because table redraws)
+    $(document).on('change', '.item-checkbox', function () {
+        const id = $(this).val();
+        if ($(this).is(':checked')) {
+            selectedItems.add(id);
+        } else {
+            selectedItems.delete(id);
+            $('#select-all').prop('checked', false);
+        }
+        updateSelectedButton();
+    });
+
+    // Select all / deselect all — fetch ALL pending IDs from server (cross-page)
+    $('#select-all').on('change', function () {
+        if (currentStatus !== 'all' && currentStatus !== 'Pending') {
+            $(this).prop('checked', false);
+            return;
+        }
+        const isChecked = $(this).is(':checked');
+        if (isChecked) {
+            const $cb = $(this);
+            $cb.prop('disabled', true).after(' <i class="fa fa-spinner fa-spin text-primary" id="select-all-spinner"></i>');
+            $.get("{{ route('purchase-requests.pending-ids') }}", function (res) {
+                res.ids.forEach(function (id) {
+                    selectedItems.add(String(id));
+                });
+                $('.item-checkbox').prop('checked', true);
+                updateSelectedButton();
+            }).always(function () {
+                $cb.prop('disabled', false);
+                $('#select-all-spinner').remove();
+            });
+        } else {
+            selectedItems.clear();
+            $('.item-checkbox').prop('checked', false);
+            updateSelectedButton();
+        }
+    });
+
+    // On table draw: sync checkboxes, keep selectedItems intact (cross-page selection)
+    table.on('draw', function () {
+        syncCheckboxes();
+    });
+
+    // Review selected button — fetch item details and show list
+    $('#review-selected-btn').on('click', function () {
+        const ids = Array.from(selectedItems);
+        const $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memuat...');
+
+        $('#review-item-ids').val(JSON.stringify(ids));
+        $('#review-item-id').val('');
+        $('#modal-item-name').text(ids.length + ' item terpilih');
+        $('#review-status').val('');
+        $('#review-qty-approved').val('');
+        $('#review-qty-requested').text('-');
+        $('#review-qty-max').text('-');
+        $('#qty-approved-group').hide();
+        $('#review-note').val('');
+
+        // Show loading, hide list
+        $('#review-loading').show();
+        $('#review-item-list').hide();
+        $('#reviewModal').modal('show');
+
+        // Fetch item details
+        $.get("{{ route('purchase-requests.selected-items-detail') }}", { item_ids: ids }, function (res) {
+            const tbody = $('#review-item-list-body');
+            tbody.empty();
+            const suppliers = res.suppliers || [];
+            res.items.forEach(function (item, i) {
+                let supplierOpts = '<option value="">-- Pilih Supplier --</option>';
+                suppliers.forEach(function (s) {
+                    const sel = String(s.id) === String(item.supplier_id) ? ' selected' : '';
+                    supplierOpts += '<option value="' + s.id + '"' + sel + '>' + e(s.text) + '</option>';
+                });
+                tbody.append(
+                    '<tr data-item-id="' + item.id + '">' +
+                        '<td><input type="checkbox" class="review-item-cb" checked value="' + item.id + '"></td>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td>' + item.request_number + '</td>' +
+                        '<td><strong>' + e(item.item_name) + '</strong><br><small class="text-muted">' + item.item_type_label + '</small></td>' +
+                        '<td><select class="form-control input-sm review-supplier" data-item-id="' + item.id + '">' + supplierOpts + '</select></td>' +
+                        '<td><input type="number" class="form-control input-sm review-qty" value="' + item.quantity + '" min="0.0001" step="any" style="width:100px"></td>' +
+                        '<td>' + item.uom_symbol + '</td>' +
+                        '<td>' + item.required_date + '</td>' +
+                    '</tr>'
+                );
+            });
+            // Init Select2 on supplier dropdowns
+            $('.review-supplier').select2({
+                placeholder: '-- Pilih Supplier --',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#reviewModal'),
+            });
+            $('#review-multi-count').text(ids.length + ' item akan direview dengan status yang sama.');
+            $('#review-loading').hide();
+            $('#review-item-list').show();
+        }).fail(function () {
+            $('#review-loading').hide();
+            $('#review-item-list').hide();
+            Swal.fire('Error', 'Gagal memuat detail item.', 'error');
+        }).always(function () {
+            $btn.prop('disabled', false).html('<i class="fa fa-check-square-o"></i> Review Terpilih (' + ids.length + ')');
+        });
+    });
+
+    // Select all / deselect all in modal review list
+    $(document).on('change', '#select-all-review', function () {
+        $('.review-item-cb').prop('checked', $(this).is(':checked'));
+    });
+
+    $(document).on('change', '.review-item-cb', function () {
+        const visible = $('.review-item-cb').length;
+        const checked = $('.review-item-cb:checked').length;
+        $('#select-all-review').prop('checked', visible > 0 && visible === checked);
+    });
+
+    // Modal review - single item
     $(document).on('click', '.btn-review', function () {
         const btn = $(this);
+        $('#review-item-ids').val('');
+        $('#review-multi-info').hide();
+        $('#review-item-list').hide();
+        $('#review-loading').hide();
         $('#review-item-id').val(btn.data('id'));
         $('#modal-item-name').text(btn.data('name'));
         $('#review-status').val(btn.data('status') || '');
@@ -449,23 +640,58 @@ $(document).ready(function () {
 
     $('#review-form').on('submit', function (e) {
         e.preventDefault();
-        const id  = $('#review-item-id').val();
-        const btn = $(this).find('button[type="submit"]');
+        const btn = $('#review-submit-btn');
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
+        const isBatch = $('#review-item-list').is(':visible');
+        let url, data;
+
+        if (isBatch) {
+            // Batch review — collect per-item data from modal table
+            const items = [];
+            $('#review-item-list-body tr').each(function () {
+                const $cb = $(this).find('.review-item-cb');
+                if (!$cb.is(':checked')) return;
+                const itemData = {
+                    id: $cb.val(),
+                };
+                const supplierVal = $(this).find('.review-supplier').val();
+                if (supplierVal) itemData.supplier_id = supplierVal;
+                const qtyVal = $(this).find('.review-qty').val();
+                if (qtyVal) itemData.quantity = qtyVal;
+                items.push(itemData);
+            });
+            url = "{{ route('purchase-requests.review-selected') }}";
+            data = {
+                _token: "{{ csrf_token() }}",
+                items: items,
+                item_status: $('#review-status').val(),
+                qty_approved: $('#review-qty-approved').val(),
+                approval_note: $('#review-note').val(),
+            };
+        } else {
+            // Single item review
+            const id = $('#review-item-id').val();
+            url = "{{ url('portal/purchase-requests/review-item') }}/" + id;
+            data = $(this).serialize();
+        }
+
         $.ajax({
-            url: "{{ url('portal/purchase-requests/review-item') }}/" + id,
+            url: url,
             type: 'POST',
-            data: $(this).serialize(),
+            data: data,
             success: function (res) {
                 btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Review');
                 $('#reviewModal').modal('hide');
+                selectedItems.clear();
+                updateSelectedButton();
                 Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false })
                     .then(() => table.ajax.reload());
             },
             error: function (xhr) {
                 btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Review');
-                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+                const msg = xhr.responseJSON?.message || 'Terjadi kesalahan';
+                Swal.fire('Error', msg, 'error');
             }
         });
     });

@@ -23,7 +23,7 @@
             </div>
             <div class="panel-body">
                 <div class="row">
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Supplier</label>
                             <select id="filter-supplier" class="form-control select2" style="width:100%">
@@ -34,7 +34,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Sumber</label>
                             <select id="filter-source" class="form-control">
@@ -44,7 +44,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Status QC</label>
                             <select id="filter-status-qc" class="form-control">
@@ -55,19 +55,39 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Kondisi Stok</label>
+                            <select id="filter-stock-condition" class="form-control">
+                                <option value="">Semua Kondisi</option>
+                                <option value="ready">Stok Ready</option>
+                                <option value="reserved">Ada Booking</option>
+                                <option value="habis">Stok Habis</option>
+                                <option value="menipis">Stok Menipis</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="row" style="margin-top:6px">
+                    <div class="col-md-2" id="filter-stock-threshold-wrap" style="display:none">
+                        <div class="form-group">
+                            <label>Kurang dari</label>
+                            <input type="number" id="filter-stock-threshold" class="form-control" value="10" min="1" placeholder="Qty">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Dari Tanggal</label>
                             <input type="date" id="filter-date-from" class="form-control">
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Sampai Tanggal</label>
                             <input type="date" id="filter-date-to" class="form-control">
                         </div>
                     </div>
-                    <div class="col-md-1">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>&nbsp;</label>
                             <button type="button" id="btn-filter" class="btn btn-primary btn-block">
@@ -75,7 +95,7 @@
                             </button>
                         </div>
                     </div>
-                    <div class="col-md-1">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>&nbsp;</label>
                             <button type="button" id="btn-reset" class="btn btn-default btn-block">
@@ -274,8 +294,15 @@ $(document).ready(function () {
     let filterSupplier = '';
     let filterSource = '';
     let filterStatusQc = '';
+    let filterStockCondition = '';
+    let filterStockThreshold = '';
     let filterDateFrom = '';
     let filterDateTo = '';
+
+    // Toggle threshold input when "Stok Menipis" selected
+    $('#filter-stock-condition').on('change', function () {
+        $('#filter-stock-threshold-wrap').toggle($(this).val() === 'menipis');
+    });
 
     const table = $('#stock-table').DataTable({
         processing: true,
@@ -283,11 +310,13 @@ $(document).ready(function () {
         ajax: {
             url: "{{ route('warehouse.gudang-bk.index') }}",
             data: function (d) {
-                d.supplier_id = filterSupplier;
-                d.source = filterSource;
-                d.status_qc = filterStatusQc;
-                d.date_from = filterDateFrom;
-                d.date_to = filterDateTo;
+                d.supplier_id      = filterSupplier;
+                d.source           = filterSource;
+                d.status_qc        = filterStatusQc;
+                d.stock_condition  = filterStockCondition;
+                d.stock_threshold  = filterStockThreshold;
+                d.date_from        = filterDateFrom;
+                d.date_to          = filterDateTo;
             }
         },
         columns: [
@@ -323,11 +352,13 @@ $(document).ready(function () {
     });
 
     $('#btn-filter').on('click', function () {
-        filterSupplier = $('#filter-supplier').val();
-        filterSource = $('#filter-source').val();
-        filterStatusQc = $('#filter-status-qc').val();
-        filterDateFrom = $('#filter-date-from').val();
-        filterDateTo = $('#filter-date-to').val();
+        filterSupplier       = $('#filter-supplier').val();
+        filterSource         = $('#filter-source').val();
+        filterStatusQc       = $('#filter-status-qc').val();
+        filterStockCondition = $('#filter-stock-condition').val();
+        filterStockThreshold = $('#filter-stock-threshold').val();
+        filterDateFrom       = $('#filter-date-from').val();
+        filterDateTo         = $('#filter-date-to').val();
         table.ajax.reload();
     });
 
@@ -335,13 +366,17 @@ $(document).ready(function () {
         $('#filter-supplier').val('').trigger('change');
         $('#filter-source').val('');
         $('#filter-status-qc').val('');
+        $('#filter-stock-condition').val('').trigger('change');
+        $('#filter-stock-threshold').val('10');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
-        filterSupplier = '';
-        filterSource = '';
-        filterStatusQc = '';
-        filterDateFrom = '';
-        filterDateTo = '';
+        filterSupplier       = '';
+        filterSource         = '';
+        filterStatusQc       = '';
+        filterStockCondition = '';
+        filterStockThreshold = '';
+        filterDateFrom       = '';
+        filterDateTo         = '';
         table.ajax.reload();
     });
 

@@ -152,10 +152,10 @@
                             </a>
                         </div>
                     @endcan
-
-                    @can('view purchase orders out')
+                    
+                    @can('view procurement orders')
                         <div class="col-xs-6" style="margin-bottom: 10px;">
-                            <a href="{{ route('purchase-orders-out.index') }}" style="text-decoration: none;">
+                            <a href="{{ route('procurement-orders.index') }}" style="text-decoration: none;">
                                 <div class="quick-action-card">
                                     <div class="quick-action-icon text-primary">
                                         <i class="fa fa-arrow-circle-up"></i>

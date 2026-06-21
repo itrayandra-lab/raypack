@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin\Registration;
 use App\Http\Controllers\Controller;
 use App\Models\BpomProduct;
 use App\Models\Company;
+use App\Models\LegalHistory;
 use App\Models\Product;
 use App\Models\ProductApproval;
+use App\Models\ProductHistory;
 use App\Models\Notification;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
@@ -352,6 +354,20 @@ class TrackingNotificationController extends Controller
             $productApproval = ProductApproval::where('formula_id', $item->formula_id)->first();
             if ($productApproval && $productApproval->manufacture_id) {
                 $manufacture = Company::find($productApproval->manufacture_id);
+                $item->manufacture_id = $productApproval->manufacture_id;
+            }
+        }
+
+        // Pre-fill from product if PO item fields are empty
+        if ($item->product) {
+            if (!$item->na_number && $item->product->no_bpom) {
+                $item->na_number = $item->product->no_bpom;
+            }
+            if (!$item->no_halal && $item->product->no_halal) {
+                $item->no_halal = $item->product->no_halal;
+            }
+            if (!$item->no_kemenkes && $item->product->no_kemenkes) {
+                $item->no_kemenkes = $item->product->no_kemenkes;
             }
         }
 
@@ -392,6 +408,8 @@ class TrackingNotificationController extends Controller
 
         $company = $request->manufacture_id ? Company::find($request->manufacture_id) : null;
         
+        $product = null;
+
         if ($item->formula_id) {
             $bpomProduct = BpomProduct::where('formula_id', $item->formula_id)->first();
             $bpomProductName = $bpomProduct ? $bpomProduct->product_name : null;
@@ -418,6 +436,14 @@ class TrackingNotificationController extends Controller
                     $updateData['no_bpom'] = $request->na_number;
                 }
                 
+                if ($request->no_halal && (!$product->no_halal || $product->no_halal != $request->no_halal)) {
+                    $updateData['no_halal'] = $request->no_halal;
+                }
+                
+                if ($request->no_kemenkes && (!$product->no_kemenkes || $product->no_kemenkes != $request->no_kemenkes)) {
+                    $updateData['no_kemenkes'] = $request->no_kemenkes;
+                }
+                
                 if ($company && (!$product->pendaftar_bpom || $product->pendaftar_bpom != $company->nama)) {
                     $updateData['pendaftar_bpom'] = $company->nama;
                 }
@@ -435,11 +461,13 @@ class TrackingNotificationController extends Controller
                     $brand = $item->purchaseOrder->brand;
                     
                     if ($brand) {
-                        Product::create([
+                        $product = Product::create([
                             'brand_id' => $brand->id,
                             'formulation_id' => $item->formula_id,
                             'name' => $bpomProductName, 
                             'no_bpom' => $request->na_number,
+                            'no_halal' => $request->no_halal,
+                            'no_kemenkes' => $request->no_kemenkes,
                             'pendaftar_bpom' => $company ? $company->nama : null,
                             'status' => 'Selesai BPOM'
                         ]);
@@ -448,6 +476,35 @@ class TrackingNotificationController extends Controller
                 }
             }
         }
+
+        // Save product history (backend only)
+        if ($product) {
+            ProductHistory::create([
+                'product_id'   => $product->id,
+                'no_bpom'      => $product->no_bpom,
+                'no_halal'     => $product->no_halal,
+                'no_kemenkes'  => $product->no_kemenkes,
+                'status'       => $product->status,
+                'pendaftar_bpom' => $product->pendaftar_bpom,
+                'name'         => $product->name,
+                'changed_by'   => Auth::id(),
+                'notes'        => $request->notes,
+            ]);
+        }
+
+        // Save legal history
+        LegalHistory::create([
+            'purchase_order_item_id' => $item->id,
+            'product_id'             => $product ? $product->id : null,
+            'no_bpom'                => $request->na_number,
+            'no_halal'               => $request->no_halal,
+            'no_kemenkes'            => $request->no_kemenkes,
+            'status_notif'           => $request->status_notif,
+            'manufacture_id'         => $request->manufacture_id ?: null,
+            'manufacture_name'       => $company ? $company->nama : null,
+            'notes'                  => $request->notes,
+            'changed_by'             => Auth::id(),
+        ]);
 
         // Notify PO creator
         $po = $item->purchaseOrder;

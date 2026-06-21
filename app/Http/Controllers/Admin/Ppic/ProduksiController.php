@@ -238,13 +238,8 @@ class ProduksiController extends Controller
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
-        $yearMonth = date('ym');
-        $lastBatch = ProductionItem::where('batch_no', 'like', $yearMonth . '%')
-            ->orderBy('id', 'desc')->first();
-        $batchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
-
         $page = 'PPIC - Rencana Produksi';
-        return view('pages.admin.ppic.produksi.create', compact('page', 'machines', 'yearMonth', 'batchSeq'));
+        return view('pages.admin.ppic.produksi.create', compact('page', 'machines'));
     }
 
     public function createWithCheck(PpicMaterialCheck $check)
@@ -268,12 +263,13 @@ class ProduksiController extends Controller
             'qty_production' => 'required|numeric|min:0',
             'total_production' => 'required|numeric|min:0',
             'total_lot' => 'required|numeric|min:0',
-            'machine_id' => 'required|exists:m_resource_machine,id',
+            'machine_id' => 'nullable|exists:m_resource_machine,id',
             'warehouse_id' => 'nullable|exists:m_warehouse,id',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.batch_no' => 'required|string',
             'items.*.qty' => 'required|numeric|min:0',
+            'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.production_date' => 'nullable|date',
             'items.*.expired_date' => 'nullable|date',
         ]);
@@ -302,7 +298,7 @@ class ProduksiController extends Controller
                 'uom_id' => $validated['uom_id'],
                 'production_date' => $item['production_date'] ?? null,
                 'expired_date' => $item['expired_date'] ?? null,
-                'machine_id' => $validated['machine_id'],
+                'machine_id' => $item['machine_id'],
                 'status' => 'pending',
             ]);
         }
@@ -413,6 +409,11 @@ class ProduksiController extends Controller
                 $pckCheckId = $packagingCheck->id;
             }
 
+            $yearMonth = date('ym');
+            $lastBatch = \App\Models\ProductionItem::where('batch_no', 'like', $yearMonth . '%')
+                ->orderBy('id', 'desc')->first();
+            $prodBatchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
+
             return [
                 'id' => $c->id,
                 'text' => "{$po} ({$qty})",
@@ -439,6 +440,7 @@ class ProduksiController extends Controller
                 'pck_kurang' => $pckKurang,
                 'pck_booking' => $pckBooking,
                 'pck_check_id' => $pckCheckId,
+                'batch_seq' => $prodBatchSeq,
             ];
         })->values();
 
@@ -506,13 +508,15 @@ class ProduksiController extends Controller
     public function printRencana(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
         $query = $this->buildPrintQuery($request);
         $items = $query->get();
-        $user = Auth::user();
+        $user  = Auth::user();
 
-        $pageW = 297;
-        $pageH = 210;
+        $pageW  = 297;
+        $pageH  = 210;
         $margin = 8;
+
         $fmtDateId = function($date) {
             if (!$date) return '-';
             $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -520,30 +524,36 @@ class ProduksiController extends Controller
             return date('d', $t) . ' ' . $months[(int)date('m', $t) - 1] . ' ' . date('Y', $t);
         };
 
+        $fmtNum = function($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) return number_format($v, 0, ',', '.');
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
         Fpdf::AddPage('L', 'A4');
         Fpdf::SetMargins($margin, $margin, $margin);
         Fpdf::SetAutoPageBreak(true, 15);
         Fpdf::AliasNbPages();
 
-        // Watermark
         $wmPath = public_path('assets/watermak.png');
         if (file_exists($wmPath)) {
             $wmW = 80; $wmH = 50;
             Fpdf::Image($wmPath, ($pageW - $wmW) / 2, ($pageH - $wmH) / 2, $wmW, $wmH);
         }
 
-        // Header: Logo + Company + Title
         $startY = Fpdf::GetY();
         $logoPath = public_path('assets/logo.png');
         if (file_exists($logoPath)) {
             Fpdf::Image($logoPath, $margin, $startY, 30);
         }
+
         Fpdf::SetFont('Arial', 'B', 10);
         Fpdf::SetXY(42, $startY + 1);
         Fpdf::Cell(80, 5, 'Lunaray Beauty Factory', 0, 1, 'L');
+        
         Fpdf::SetFont('Arial', '', 6);
         Fpdf::SetX(42);
-        Fpdf::MultiCell(80, 2.5, 'Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217', 0, 'L');
+        Fpdf::MultiCell(80, 2.5, "Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih,\nKabupaten Bandung, Jawa Barat 40217", 0, 'L');
         Fpdf::SetX(42);
         Fpdf::Cell(80, 2.5, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
         $yKiri = Fpdf::GetY();
@@ -557,168 +567,154 @@ class ProduksiController extends Controller
         Fpdf::SetFont('Arial', '', 8);
         Fpdf::Cell(0, 4, 'Periode: ' . $periode, 0, 1, 'R');
         $yKanan = Fpdf::GetY();
-        Fpdf::SetY(max($yKiri, $yKanan));
-        Fpdf::Ln(2);
 
-        // Line
+        Fpdf::SetY(max($yKiri, $yKanan) + 2);
+
         Fpdf::SetLineWidth(0.5);
         Fpdf::Line($margin, Fpdf::GetY(), $pageW - $margin, Fpdf::GetY());
-        Fpdf::Ln(2);
+        Fpdf::Ln(4);
 
-        // Table
         $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi', 'Keterangan'];
-        $w = [8, 32, 65, 28, 28, 32, 32, 56];
+        $w      = [8, 32, 65, 28, 28, 32, 32, 56];
         $tableX = $margin;
         $tableW = array_sum($w);
-
-        // Outer top line
-        Fpdf::SetLineWidth(0.3);
-        $topY = Fpdf::GetY();
-        Fpdf::Line($tableX, $topY, $tableX + $tableW, $topY);
-
-        // Header
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::SetFillColor(230, 230, 230);
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetX($tableX);
-        foreach ($header as $i => $h) {
-            $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
-            Fpdf::Cell($w[$i], 8, ($align === 'L' ? '  ' : '') . $h, 0, 0, $align, true);
+        
+        $colX = [$tableX];
+        foreach ($w as $width) {
+            $colX[] = end($colX) + $width;
         }
-        Fpdf::Ln();
 
-        // Line below header
-        $headerBottomY = Fpdf::GetY();
-        Fpdf::Line($tableX, $headerBottomY, $tableX + $tableW, $headerBottomY);
-
-        Fpdf::SetTextColor(0, 0, 0);
-
-        $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        $drawCellBorders = function($x, $y, $width, $height) {
+            Fpdf::Line($x + $width, $y, $x + $width, $y + $height);
+            Fpdf::Line($x, $y + $height, $x + $width, $y + $height);
         };
 
+        $printTableHeader = function() use ($header, $w, $colX, $tableX, $tableW, $drawCellBorders) {
+            Fpdf::SetFont('Arial', 'B', 8);
+            Fpdf::SetFillColor(230, 230, 230);
+            Fpdf::SetTextColor(0, 0, 0);
+            
+            $y = Fpdf::GetY();
+            $h = 10;
+
+            Fpdf::SetX($tableX);
+            
+            foreach ($header as $i => $title) {
+                $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
+                $pad   = ($align === 'L') ? '  ' : '';
+                Fpdf::Cell($w[$i], $h, $pad . $title, 0, 0, $align, true);
+            }
+            
+            Fpdf::SetLineWidth(0.2);
+            Fpdf::Line($tableX, $y, $tableX + $tableW, $y);
+            Fpdf::Line($tableX, $y, $tableX, $y + $h);
+            
+            foreach ($header as $i => $title) {
+                $drawCellBorders($colX[$i], $y, $w[$i], $h);
+            }
+            
+            Fpdf::SetY($y + $h);
+        };
+
+        $printTableHeader();
+
+        Fpdf::SetTextColor(0, 0, 0);
         foreach ($items as $i => $pi) {
-            if (Fpdf::GetY() > $pageH - 55) {
-                // Bottom line before page break
-                $bottomY = Fpdf::GetY();
-                Fpdf::Line($tableX, $bottomY, $tableX + $tableW, $bottomY);
+            if (Fpdf::GetY() > $pageH - 35) {
                 Fpdf::AddPage('L', 'A4');
-                // Top line on new page
-                $newTopY = Fpdf::GetY();
-                Fpdf::Line($tableX, $newTopY, $tableX + $tableW, $newTopY);
-                // Repeat header on new page
-                Fpdf::SetFont('Arial', 'B', 8);
-                Fpdf::SetFillColor(230, 230, 230);
-                Fpdf::SetTextColor(0, 0, 0);
-                Fpdf::SetX($tableX);
-                foreach ($header as $j => $h) {
-                    $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                    Fpdf::Cell($w[$j], 8, ($align === 'L' ? '  ' : '') . $h, 0, 0, $align, true);
-                }
-                Fpdf::Ln();
-                $headerBottomY = Fpdf::GetY();
-                Fpdf::Line($tableX, $headerBottomY, $tableX + $tableW, $headerBottomY);
-                Fpdf::SetTextColor(0, 0, 0);
+                $printTableHeader();
             }
 
-            $uom = $pi->uom_symbol ?? 'gr';
+            $uom      = $pi->uom_symbol ?? 'gr';
             $kgFactor = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
-            $product = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
+            $product  = trim(($pi->brand_name ?? '') . ' ' . ($pi->product_name ?? '-'));
             $qtyInUom = (float)$pi->qty / $kgFactor;
             $nettoVal = (float)($pi->production_netto ?? 0);
             $estimasi = ($nettoVal > 0) ? number_format(round($qtyInUom / $nettoVal), 0, ',', '.') . ' pcs' : '-';
 
-            Fpdf::SetFont('Arial', '', 7);
-            $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
-            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-
-            $row = [
+            $rowData = [
                 $i + 1,
                 $pi->batch_no,
                 $product,
-                $pi->production_netto ? $fmt($pi->production_netto) . ' ' . $uom : '-',
-                $fmt($qtyInUom) . ' ' . $uom,
+                $pi->production_netto ? $fmtNum($pi->production_netto) . ' ' . $uom : '-',
+                $fmtNum($qtyInUom) . ' ' . $uom,
                 $estimasi,
                 $pi->production_date ? $fmtDateId($pi->production_date) : '-',
                 $pi->production_notes ?? $pi->notes ?? '-',
             ];
 
-            Fpdf::SetTextColor(0, 0, 0);
+            $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
+            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
             Fpdf::SetFont('Arial', '', 7);
-            $lineH = 3.8;
-            $ketText = strval($row[7]);
 
-            $rowY = Fpdf::GetY();
-            $minRowH = 6;
+            $rowY     = Fpdf::GetY();
+            $lineH    = 4.5;
+            $minRowH  = 8;
+            $colCount = count($header);
 
-            // Cells 0-6: draw with minimum height + fill
-            $cellX = $tableX;
             for ($j = 0; $j <= 6; $j++) {
                 $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
+                $pad   = ($align === 'L' && $j !== 0) ? '  ' : '';
                 $textY = $rowY + ($minRowH - $lineH) / 2;
-                Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-                Fpdf::SetXY($cellX, $textY);
-                Fpdf::Cell($w[$j], $minRowH, $pad . $row[$j], 0, 0, $align, true);
-                $cellX += $w[$j];
+                
+                Fpdf::SetXY($colX[$j], $textY);
+                Fpdf::Rect($colX[$j], $rowY, $w[$j], $minRowH, 'F'); 
+                Fpdf::Cell($w[$j], $minRowH, $pad . $rowData[$j], 0, 0, $align, false);
             }
 
-            // Keterangan: MultiCell with fill (auto-wrap, actual Y advance)
-            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-            Fpdf::SetXY($cellX + 1, $rowY + 1);
-            Fpdf::MultiCell($w[7] - 1, $lineH, '  ' . $ketText, 0, 'L', true);
+            Fpdf::Rect($colX[7], $rowY, $w[7], $minRowH, 'F');
+            Fpdf::SetXY($colX[7] + 1, $rowY + 1);
+            Fpdf::MultiCell($w[7] - 2, $lineH, $rowData[7], 0, 'L', false);
 
             $actualEndY = Fpdf::GetY();
+            if ($actualEndY < $rowY + $minRowH) {
+                $actualEndY = $rowY + $minRowH;
+            }
             $actualRowH = $actualEndY - $rowY;
 
-            // If keterangan taller than minRowH, fill background gap below cells 0-6
             if ($actualRowH > $minRowH) {
-                $extraH = $actualRowH - $minRowH;
                 Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-                $gapX = $tableX;
-                for ($j = 0; $j <= 6; $j++) {
-                    Fpdf::Rect($gapX, $rowY + $minRowH, $w[$j], $extraH, 'F');
-                    $gapX += $w[$j];
+                for ($j = 0; $j < $colCount; $j++) {
+                    Fpdf::Rect($colX[$j], $rowY + $minRowH, $w[$j], $actualRowH - $minRowH, 'F');
                 }
+            }
+
+            Fpdf::Line($tableX, $rowY, $tableX, $actualEndY);
+            for ($j = 0; $j < $colCount; $j++) {
+                $drawCellBorders($colX[$j], $rowY, $w[$j], $actualRowH);
             }
 
             Fpdf::SetY($actualEndY);
         }
 
-        // Bottom line
-        $bottomY = Fpdf::GetY();
-        Fpdf::Line($tableX, $bottomY, $tableX + $tableW, $bottomY);
-
-        // Page break check: ensure enough room for signature
-        if (Fpdf::GetY() > $pageH - 55) {
+        if (Fpdf::GetY() > $pageH - 45) {
             Fpdf::AddPage('L', 'A4');
         } else {
-            Fpdf::Ln(3);
+            Fpdf::Ln(8);
         }
 
-        // Signature
-        Fpdf::Ln(5);
-        $signX = $pageW - $margin - 80;
+        $signX  = $pageW - $margin - 80;
+        $name   = $user->name ?? $user->username ?? '( _______________ )';
+        $divisi = $user->division_name ?? 'PPIC';
+
         Fpdf::SetX($signX);
         Fpdf::SetFont('Arial', '', 10);
-        Fpdf::Cell(80, 6, 'Dibuat Oleh,', 0, 1, 'C');
+        Fpdf::Cell(80, 5, 'Dibuat Oleh,', 0, 1, 'C');
+        
         Fpdf::Ln(15);
-        $name = $user->name ?? $user->username ?? '( _______________ )';
-        $divisi = $user->division_name ?? 'PPIC';
-        $lineW = 80;
-        $lineX = $signX;
+        
         $lineY = Fpdf::GetY();
         Fpdf::SetLineWidth(0.5);
-        Fpdf::Line($lineX, $lineY, $lineX + $lineW, $lineY);
-        Fpdf::Ln(2);
+        Fpdf::Line($signX, $lineY, $signX + 80, $lineY);
+        Fpdf::Ln(1);
+
         Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', '', 10);
-        Fpdf::Cell(80, 6, $name, 0, 1, 'C');
+        Fpdf::SetFont('Arial', 'B', 10);
+        Fpdf::Cell(80, 5, $name, 0, 1, 'C');
+        
         Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', 'I', 10);
-        Fpdf::Cell(80, 6, $divisi, 0, 1, 'C');
+        Fpdf::SetFont('Arial', 'I', 9);
+        Fpdf::Cell(80, 5, $divisi, 0, 1, 'C');
 
         Fpdf::Output('I', 'Rencana_Produksi_' . date('Ymd') . '.pdf');
         exit;
@@ -731,9 +727,12 @@ class ProduksiController extends Controller
         $items = $query->get();
         $user = Auth::user();
 
+        $kop = \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee'
+        ])->where('is_active', true)->latest()->first();
+
         $items->load([
             'production.formula.specification.packagingType',
-            'production.formula.procedures',
             'production.check.poItem.uom',
             'production.check.details.ingredientMaster',
             'production.check.details.supplier',
@@ -767,7 +766,6 @@ class ProduksiController extends Controller
             $prod = $pi->production;
             $formula = $prod->formula ?? null;
             $spec = $formula?->specification;
-            $procedures = $formula?->procedures ?? collect();
             $check = $prod?->check;
             $details = $check?->details ?? collect();
             $poItem = $check?->poItem;
@@ -803,7 +801,7 @@ class ProduksiController extends Controller
             Fpdf::SetY($startY);
             Fpdf::SetX(105);
             Fpdf::SetFont('Arial', 'B', 12);
-            Fpdf::Cell(0, 7, 'CATATAN BATCH', 0, 1, 'R');
+            Fpdf::Cell(0, 7, 'PENIMBANGAN BATCH', 0, 1, 'R');
             if ($request->filled('date_start') || $request->filled('date_end')) {
                 Fpdf::SetX(105);
                 Fpdf::SetFont('Arial', '', 8);
@@ -1013,28 +1011,6 @@ class ProduksiController extends Controller
             $botY = Fpdf::GetY();
             Fpdf::Line($margin, $botY, $margin + $tw, $botY);
             Fpdf::Ln(4);
-
-            // === PROCEDURE SECTION ===
-            if (Fpdf::GetY() > $pageH - 40) {
-                Fpdf::AddPage('P', 'A4');
-            }
-
-            if ($procedures->count() > 0) {
-                Fpdf::SetFont('Arial', 'B', 9);
-                Fpdf::Cell(0, 6, 'Prosedur Pembuatan:', 0, 1, 'L');
-                Fpdf::Ln(1);
-
-                foreach ($procedures as $proc) {
-                    if (Fpdf::GetY() > $pageH - 20) {
-                        Fpdf::AddPage('P', 'A4');
-                    }
-                    Fpdf::SetFont('Arial', '', 7.5);
-                    Fpdf::MultiCell($colW, 4, ($proc->step_no . '. ' . $proc->description) ?? '-', 0, 'L');
-                    Fpdf::Ln(1);
-                }
-            }
-
-            Fpdf::Ln(3);
         }
 
         // Signature
@@ -1044,6 +1020,16 @@ class ProduksiController extends Controller
             $scw = ($pageW - $margin * 2) / 3;
             $sy = Fpdf::GetY();
 
+            $preparedName = $kop?->preparedBy?->employee?->name ?? $kop?->preparedBy?->name ?? $user->name;
+            $reviewedName = $kop?->reviewedBy?->employee?->name ?? $kop?->reviewedBy?->name ?? 'Apt. Rina Susanti, S.Si';
+            $approvedName = $kop?->approvedBy?->employee?->name ?? $kop?->approvedBy?->name ?? 'Ir. AB Adikusumah, M.M';
+            $names = [$preparedName, $reviewedName, $approvedName];
+
+            $preparedSig = $kop?->preparedBy?->employee?->signature;
+            $reviewedSig = $kop?->reviewedBy?->employee?->signature;
+            $approvedSig = $kop?->approvedBy?->employee?->signature;
+            $sigs = [$preparedSig, $reviewedSig, $approvedSig];
+
             // Row 1: titles
             $titles = ['Diajukan oleh:', 'Diperiksa oleh:', 'Disetujui oleh:'];
             Fpdf::SetFont('Arial', '', 10);
@@ -1051,26 +1037,38 @@ class ProduksiController extends Controller
                 Fpdf::SetXY($margin + $ti * $scw, $sy);
                 Fpdf::Cell($scw, 6, $t, 0, 0, 'C');
             }
-            Fpdf::Ln(18);
+
+            // Signature images (between titles and line)
+            $sigY = $sy + 7;
+            $sigH = 10;
+            foreach ($sigs as $si => $sig) {
+                if ($sig) {
+                    $sigPath = \Storage::disk('public')->path(preg_replace('#^storage/#', '', $sig));
+                    if (file_exists($sigPath)) {
+                        $imgW = 25;
+                        $imgX = $margin + $si * $scw + ($scw - $imgW) / 2;
+                        Fpdf::Image($sigPath, $imgX, $sigY, $imgW, $sigH);
+                    }
+                }
+            }
 
             // Row 2: lines
-            $ly = Fpdf::GetY();
+            $ly = $sy + 19;
             Fpdf::SetLineWidth(0.5);
             foreach ($titles as $ti => $t) {
                 $lx = $margin + $ti * $scw;
                 Fpdf::Line($lx + 5, $ly, $lx + $scw - 5, $ly);
             }
-            Fpdf::Ln(3);
 
             // Row 3: names
-            $userName = ucwords(strtolower(trim($user->name ?? $user->username ?? '')));
-            $names = [$userName, 'Apt. Rina Susanti, S.Si', 'Ir. AB Adikusumah, M.M'];
-            $ny = Fpdf::GetY();
+            $ny = $ly + 7;
             Fpdf::SetFont('Arial', '', 10);
             foreach ($names as $ni => $n) {
                 Fpdf::SetXY($margin + $ni * $scw, $ny);
                 Fpdf::Cell($scw, 6, $n, 0, 0, 'C');
             }
+
+            Fpdf::SetY($ny + 6);
         }
 
         Fpdf::Output('I', 'Cetak_Batch_' . date('Ymd') . '.pdf');
@@ -1085,12 +1083,9 @@ class ProduksiController extends Controller
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
         ])->where('is_active', true)->latest()->first();
 
-        $preparedBySignature = $kop && $kop->preparedBy?->employee?->signature
-            ? asset($kop->preparedBy->employee->signature) : null;
-        $reviewedBySignature = $kop && $kop->reviewedBy?->employee?->signature
-            ? asset($kop->reviewedBy->employee->signature) : null;
-        $approvedBySignature = $kop && $kop->approvedBy?->employee?->signature
-            ? asset($kop->approvedBy->employee->signature) : null;
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $batchNo = $request->query('batch');
         $item = null;
@@ -1099,6 +1094,7 @@ class ProduksiController extends Controller
                 'production.product.brand',
                 'production.formula.specification.packagingType',
                 'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
                 'production.check.details.ingredientMaster',
                 'production.check.details.supplier',
                 'production.check.details.formulaDetail.formula',
@@ -1107,9 +1103,10 @@ class ProduksiController extends Controller
             ])->where('batch_no', $batchNo)->first();
         }
 
-        return view('pages.admin.ppic.produksi.print-catatan-pengolahan-batch', compact(
-            'kop', 'preparedBySignature', 'reviewedBySignature', 'approvedBySignature', 'item'
-        ));
+        $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdf(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+        $pdf->build();
     }
 
     protected function buildPrintQuery(Request $request)
@@ -1162,6 +1159,65 @@ class ProduksiController extends Controller
             ->when($request->filled('date_end'), fn($q) => $q->where('pi.production_date', '<=', $request->date_end))
             ->when($request->filled('status'), fn($q) => $q->where('pi.status', $request->status))
             ->when($request->filled('batch'), fn($q) => $q->where('pi.batch_no', 'like', '%' . $request->batch . '%'));
+    }
+
+    public function calculateBatches(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
+
+        $validated = $request->validate([
+            'product_id' => 'required|exists:m_products,id',
+            'qty_production' => 'required|numeric|min:0',
+            'netto' => 'required|numeric',
+            'machine_id' => 'required|exists:m_resource_machine,id',
+            'uom' => 'nullable|string',
+            'overhead_type' => 'nullable|string',
+            'overhead_value' => 'nullable|numeric',
+        ]);
+
+        $machine = ResourceMachine::findOrFail($validated['machine_id']);
+        $cap = (float) $machine->max_cap_kg;
+
+        $kgFactor = in_array($validated['uom'], ['kg', 'L']) ? 1 : 0.001;
+
+        $totalBase = $validated['qty_production'] * $validated['netto'];
+        $totalProd = $totalBase;
+        if ($validated['overhead_type'] === 'Nominal') {
+            $totalProd = $totalBase + (float) ($validated['overhead_value'] ?? 0);
+        } elseif ($validated['overhead_type'] === 'Persentase') {
+            $totalProd = $totalBase * (1 + (float) ($validated['overhead_value'] ?? 0) / 100);
+        }
+        $totalKg = $totalProd * $kgFactor;
+
+        $totalLot = $cap > 0 ? max(1, (int) ceil($totalKg / $cap)) : 1;
+
+        $yearMonth = date('ym');
+        $lastBatch = ProductionItem::where('batch_no', 'like', $yearMonth . '%')
+            ->orderBy('id', 'desc')->first();
+        $batchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
+
+        $items = [];
+        $used = 0;
+        for ($i = 1; $i <= $totalLot; $i++) {
+            $seqPad = str_pad($batchSeq + $i - 1, 3, '0', STR_PAD_LEFT);
+            $batchNo = $yearMonth . ' ' . $seqPad;
+
+            $qtyKg = ($cap > 0 && $i < $totalLot) ? min($cap, $totalKg - $used) : ($totalKg - $used);
+            $used += $qtyKg;
+
+            $items[] = [
+                'index' => $i,
+                'batch_no' => $batchNo,
+                'qty_kg' => round($qtyKg, 3),
+            ];
+        }
+
+        return response()->json([
+            'total_production' => $totalProd,
+            'total_kg' => $totalKg,
+            'total_lot' => $totalLot,
+            'items' => $items,
+        ]);
     }
 
     protected function generateProductionNo(): string

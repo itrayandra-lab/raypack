@@ -36,9 +36,9 @@
 </head>
 
 
-<body class="widescreen fixed-left-void" style="background: rgb(239, 239, 239);">
+<body class="widescreen fixed-left" style="background: rgb(239, 239, 239);">
 
-    <div id="wrapper" class="forced enlarged">
+    <div id="wrapper" class="forced">
         @include('widget.admin.topbar')
         @include('widget.admin.sidebar')
         <div class="content-page">
@@ -189,8 +189,24 @@
         }
     }
 
+    function updateEchoStatusDot() {
+        var $dot = $('#echo-status-dot');
+        if (!window.Echo || !Echo.connector) {
+            $dot.removeClass('connected disconnected').attr('title', 'Realtime tidak tersedia');
+            return;
+        }
+        var state = Echo.connector.pusher.connection.state;
+        if (state === 'connected') {
+            $dot.removeClass('disconnected').addClass('connected').attr('title', 'Realtime Terhubung');
+        } else {
+            $dot.removeClass('connected').addClass('disconnected').attr('title', 'Realtime ' + state);
+        }
+    }
+
     $(function () {
-        initNotifSound();
+        if (typeof window.initNotifSound === 'function') {
+            initNotifSound();
+        }
 
         var userId = $('meta[name="user-id"]').attr('content');
         var divisionId = $('meta[name="division-id"]').attr('content');
@@ -207,6 +223,33 @@
             Echo.private('notification.global')
                 .listen('.notification.created', handleRealTimeNotif);
         }
+
+        // Monitor Echo/Pusher connection state
+        if (window.Echo && Echo.connector) {
+            Echo.connector.pusher.connection.bind('state_change', function(states) {
+                updateEchoStatusDot();
+            });
+        }
+        updateEchoStatusDot();
+
+        // Sidebar state persistence
+        if (localStorage.getItem('sidebar_state') === 'collapsed') {
+            $('#wrapper').addClass('enlarged');
+            $('body').removeClass('fixed-left').addClass('fixed-left-void');
+            $('.left ul').removeAttr('style');
+            toggle_slimscroll('.slimscrollleft');
+            var $icons = $('.menu-toggle-icon');
+            if ($icons.length) {
+                $icons[0].style.display = '';
+                $icons[1].style.display = 'none';
+            }
+            $(window).trigger('resize');
+        }
+        $('.open-left').on('click', function() {
+            setTimeout(function() {
+                localStorage.setItem('sidebar_state', $('#wrapper').hasClass('enlarged') ? 'collapsed' : 'expanded');
+            }, 0);
+        });
     });
     </script>
 

@@ -132,7 +132,7 @@
                 @foreach($data->sortBy('step_no') as $proc)
                 <tr>
                     <td class="text-center"><span class="badge badge-primary">{{ $proc->step_no }}</span></td>
-                    <td>{{ $proc->procedure_text }}</td>
+                    <td>{{ $proc->description }}</td>
                 </tr>
                 @endforeach
             </tbody>

@@ -143,19 +143,17 @@ class PpicMaterialCheckController extends Controller
                 })
                 ->addColumn('action', function($po) {
                     $allVerified = $po->items->every(fn($i) => $i->status_verif === 'VERIFIED_FORM');
+                    $btn = '<div style="white-space:nowrap;">';
                     if (!$allVerified) {
-                        return '<div style="white-space:nowrap;">
-                                    <button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
-                                        <i class="fa fa-bell"></i> Ingatkan RND
-                                    </button>
-                                    <button type="button" class="btn btn-default btn-xs" onclick="cekBbAI(' . $po->id . ')" title="Cek BB pakai AI" style="margin-left:2px;">
-                                        <i class="fa fa-magic"></i> Cek BB
-                                    </button>
-                                </div>';
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
+                                    <i class="fa fa-bell"></i> Ingatkan RND
+                                </button>';
                     }
-                    return '<a href="' . route('ppic.material-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs">
+                    $btn .= '<a href="' . route('ppic.material-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs" style="margin-left:2px;">
                                 <i class="fa fa-search"></i> Cek Kebutuhan
                             </a>';
+                    $btn .= '</div>';
+                    return $btn;
                 })
                 ->filterColumn('po_number_display', function($query, $keyword) {
                     $query->where('po_number', 'like', "%{$keyword}%");
@@ -207,13 +205,6 @@ class PpicMaterialCheckController extends Controller
         // Ambil item pertama (satu PO satu item untuk PPIC)
         $poItem  = $po->items->first();
         $formula = $poItem ? $poItem->formula : null;
-
-        // Cek apakah verifikasi formulasi sudah selesai
-        if ($poItem && $poItem->status_verif !== 'VERIFIED_FORM') {
-            return redirect()->route('ppic.material-check.index')
-                ->with('remind_po_id', $poId)
-                ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
-        }
 
         // Ambil sesi cek yang sudah ada untuk PO ini (untuk peringatan duplikasi)
         $existingChecks = PpicMaterialCheck::with(['creator', 'details', 'uom'])
@@ -279,12 +270,6 @@ class PpicMaterialCheckController extends Controller
 
         try {
             $poItem = PurchaseOrderItem::findOrFail($validated['po_item_id']);
-
-            if ($poItem->status_verif !== 'VERIFIED_FORM') {
-                return redirect()->back()
-                    ->withInput()
-                    ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
-            }
 
             $userId = Auth::id();
 
@@ -909,8 +894,9 @@ $stokGudang = Stock::where('status_qc', 'Release')
             });
         }
         
-        // FEFO order: nearest expiry first, then oldest receipt first
-        $query->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
+        // Order: smallest qty first, then nearest expiry first (FEFO)
+        $query->orderBy('qty_available', 'asc')
+            ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('expiry_date', 'asc')
             ->orderBy('date_in', 'asc')
             ->orderBy('id', 'asc');
@@ -956,6 +942,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
             ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
                 $q->where('ingredient_master_id', $ingredientMasterId);
             })
+            ->orderBy('qty_available', 'asc')
             ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('expiry_date', 'asc')
             ->orderBy('date_in', 'asc')

@@ -124,6 +124,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('notifications/load-more', [HomeController::class , 'loadMoreNotifications'])->name('notifications.load-more');
     Route::post('notifications/test-broadcast', [HomeController::class , 'testBroadcast'])->name('notifications.test-broadcast');
 
+    Route::get('testing-notification', [\App\Http\Controllers\Admin\TestingNotificationController::class, 'index'])->name('testing-notification.index');
+    Route::post('testing-notification/send', [\App\Http\Controllers\Admin\TestingNotificationController::class, 'send'])->name('testing-notification.send');
+
     Route::get('test-topbar', function () {
         return view('test_topbar');
     });
@@ -290,9 +293,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Purchasing - Purchase Request
     Route::get('purchase-requests/status-counts', [PurchaseRequestController::class, 'getStatusCounts'])->name('purchase-requests.status-counts')->middleware('permission:view purchase requests');
     Route::get('purchase-requests/search-items', [PurchaseRequestController::class, 'searchItems'])->name('purchase-requests.search-items')->middleware('permission:view purchase requests');
+    Route::get('purchase-requests/pending-ids', [PurchaseRequestController::class, 'getPendingItemIds'])->name('purchase-requests.pending-ids')->middleware('permission:approve purchase requests');
+    Route::get('purchase-requests/selected-items-detail', [PurchaseRequestController::class, 'getSelectedItemDetails'])->name('purchase-requests.selected-items-detail')->middleware('permission:approve purchase requests');
     Route::get('purchase-requests/{purchase_request}/items-detail', [PurchaseRequestController::class, 'itemsDetail'])->name('purchase-requests.items-detail')->middleware('permission:view purchase requests');
     Route::post('purchase-requests/{purchase_request}/review-items', [PurchaseRequestController::class, 'reviewItems'])->name('purchase-requests.review-items')->middleware('permission:approve purchase requests');
     Route::post('purchase-requests/review-item/{item}', [PurchaseRequestController::class, 'reviewSingleItem'])->name('purchase-requests.review-single-item')->middleware('permission:approve purchase requests');
+    Route::post('purchase-requests/review-selected', [PurchaseRequestController::class, 'reviewSelectedItems'])->name('purchase-requests.review-selected')->middleware('permission:approve purchase requests');
     Route::put('purchase-requests/item/{item}', [PurchaseRequestController::class, 'updateItem'])->name('purchase-requests.update-item')->middleware('permission:edit purchase requests');
     Route::delete('purchase-requests/item/{item}', [PurchaseRequestController::class, 'destroyItem'])->name('purchase-requests.destroy-item')->middleware('permission:delete purchase requests');
     Route::resource('purchase-requests', PurchaseRequestController::class)->middleware('permission:view purchase requests');
@@ -953,6 +959,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('permission:ppic.produksi.create');
             Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check')->middleware('permission:ppic.produksi.create');
             Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
+            Route::post('/calculate-batches', [ProduksiController::class, 'calculateBatches'])->name('calculate-batches')->middleware('permission:ppic.produksi.create');
             Route::get('/item/{item}/show', [ProduksiController::class, 'showItem'])->name('show-item')->middleware('permission:ppic.produksi.view');
             Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show')->middleware('permission:ppic.produksi.view');
             Route::put('/item/{item}/update', [ProduksiController::class, 'updateItem'])->name('update-item')->middleware('permission:ppic.produksi.update');

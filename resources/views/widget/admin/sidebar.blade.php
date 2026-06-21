@@ -28,12 +28,12 @@
                 </li>
                 @endcan
 
-                <!-- Master Data Perusahaan -->
+                <!-- HR & Struktur -->
                 @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['companies', 'divisions', 'employees']) }}">
-                        <i class="fa fa-building"></i> <span>Master Perusahaan</span> <span class="pull-right"><i
+                        <i class="fa fa-building"></i> <span>HR &amp; Struktur</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -62,12 +62,12 @@
                 </li>
                 @endif
 
-                <!-- Master Data Attribute -->
+                <!-- Atribut & Klasifikasi -->
                 @if(auth()->user()->can('view attribute groups') || auth()->user()->can('view attributes'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Master Attribute Group', 'Master Attribute']) }}">
-                        <i class="fa fa-tags"></i> <span>Master Data</span> <span class="pull-right"><i
+                        <i class="fa fa-tags"></i> <span>Atribut &amp; Klasifikasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -85,6 +85,111 @@
                             </a>
                         </li>
                         @endif
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Basis Data -->
+                @if(auth()->user()->can('view ingredient master') || auth()->user()->can('view ingredient functions') || auth()->user()->can('view ingredients technical') || auth()->user()->can('view suppliers') || auth()->user()->can('view ingredient inci map') || auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Master Bahan Global', 'Fungsi Bahan', 'Bahan Teknis', 'Supplier', 'INCINAME', 'Master Kemasan', 'Kemasan', 'Gudang', 'Mesin Produksi']) }}">
+                        <i class="fa fa-database"></i> <span>Basis Data</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        @if(auth()->user()->can('view ingredient master') || auth()->user()->can('view ingredient functions') || auth()->user()->can('view ingredients technical') || auth()->user()->can('view suppliers'))
+                        <li class="sidebar-label">Bahan</li>
+                        @endif
+                        @can('view ingredient master')
+                        <li>
+                            <a class="{{ isActive($page, 'Master Bahan Global') }}" href="{{ route('ingredient-master.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Master Bahan Global
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view ingredient functions')
+                        <li>
+                            <a class="{{ isActive($page, 'Fungsi Bahan') }}" href="{{ route('ingredient-functions.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Fungsi Bahan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view ingredients technical')
+                        <li>
+                            <a class="{{ isActive($page, 'Bahan Teknis') }}" href="{{ route('ingredients-technical.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Bahan Teknis
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view suppliers')
+                        <li>
+                            <a class="{{ isActive($page, 'Supplier') }}" href="{{ route('suppliers.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Supplier
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view packaging types')
+                        <li class="sidebar-label">Kemasan</li>
+                        @endcan
+                        @can('view packaging types')
+                        <li>
+                            <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-master.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Master Kemasan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view packaging types')
+                        <li>
+                            <a class="{{ isActive($page, 'Kemasan') }}" href="{{ route('packaging-types.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kemasan
+                            </a>
+                        </li>
+                        @endcan
+                        @if(auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
+                        <li class="sidebar-label">Logistik</li>
+                        @endif
+                        @can('view warehouses')
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang') }}" href="{{ route('warehouses.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view resource machines')
+                        <li>
+                            <a class="{{ isActive($page, 'Mesin Produksi') }}" href="{{ route('resource-machines.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Mesin Produksi
+                            </a>
+                        </li>
+                        @endcan
+                    </ul>
+                </li>
+                @endif
+
+                <!-- Data Produk -->
+                @if(auth()->user()->can('view product categories') || auth()->user()->can('view products'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Kategori Produk', 'Produk']) }}">
+                        <i class="fa fa-cube"></i> <span>Data Produk</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        @can('view product categories')
+                        <li>
+                            <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kategori Produk
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view products')
+                        <li>
+                            <a class="{{ isActive($page, 'Produk') }}" href="{{ route('products.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Produk
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
                 @endif
@@ -289,102 +394,6 @@
                         <li>
                             <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Perizinan BPOM
-                            </a>
-                        </li>
-                        @endcan
-                    </ul>
-                </li>
-                @endif
-
-                <!-- Master Bahan & Supplier -->
-                @if(auth()->user()->can('view ingredient master') || auth()->user()->can('view ingredient functions') || auth()->user()->can('view ingredients technical') || auth()->user()->can('view suppliers') || auth()->user()->can('view ingredient inci map'))
-                <li class="has_sub">
-                    <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Master Bahan Global', 'Fungsi Bahan', 'Bahan Teknis', 'Supplier', 'INCINAME']) }}">
-                        <i class="fa fa-cubes"></i> <span>Master Bahan</span> <span class="pull-right"><i
-                                class="mdi mdi-plus"></i></span>
-                    </a>
-                    <ul class="list-unstyled">
-                        @can('view ingredient master')
-                        <li>
-                            <a class="{{ isActive($page, 'Master Bahan Global') }}" href="{{ route('ingredient-master.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Master Bahan Global
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view ingredient functions')
-                        <li>
-                            <a class="{{ isActive($page, 'Fungsi Bahan') }}" href="{{ route('ingredient-functions.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Fungsi Bahan
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view ingredients technical')
-                        <li>
-                            <a class="{{ isActive($page, 'Bahan Teknis') }}" href="{{ route('ingredients-technical.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Bahan Teknis
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view suppliers')
-                        <li>
-                            <a class="{{ isActive($page, 'Supplier') }}" href="{{ route('suppliers.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Supplier
-                            </a>
-                        </li>
-                        @endcan
-                    </ul>
-                </li>
-                @endif
-
-                <!-- Master Produksi & Logistik -->
-                @if(auth()->user()->can('view products') || auth()->user()->can('view product categories') || auth()->user()->can('view packaging types') || auth()->user()->can('view warehouses') || auth()->user()->can('view resource machines'))
-                <li class="has_sub">
-                    <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Master Kemasan', 'Kemasan', 'Kategori Produk', 'Produk', 'Gudang', 'Mesin Produksi']) }}">
-                        <i class="fa fa-industry"></i> <span>Master Produksi</span> <span class="pull-right"><i
-                                class="mdi mdi-plus"></i></span>
-                    </a>
-                    <ul class="list-unstyled">
-                        @can('view packaging types')
-                        <li>
-                            <a class="{{ isActive($page, 'Master Kemasan') }}" href="{{ route('packaging-master.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Master Kemasan
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view packaging types')
-                        <li>
-                            <a class="{{ isActive($page, 'Kemasan') }}" href="{{ route('packaging-types.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Kemasan
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view product categories')
-                        <li>
-                            <a class="{{ isActive($page, 'Kategori Produk') }}" href="{{ route('product-categories.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Kategori Produk
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view products')
-                        <li>
-                            <a class="{{ isActive($page, 'Produk') }}" href="{{ route('products.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Produk
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view warehouses')
-                        <li>
-                            <a class="{{ isActive($page, 'Gudang') }}" href="{{ route('warehouses.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Gudang
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view resource machines')
-                        <li>
-                            <a class="{{ isActive($page, 'Mesin Produksi') }}" href="{{ route('resource-machines.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Mesin Produksi
                             </a>
                         </li>
                         @endcan

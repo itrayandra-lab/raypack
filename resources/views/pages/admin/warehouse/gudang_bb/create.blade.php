@@ -107,8 +107,8 @@
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
                                 <label>Total Qty <span class="text-danger">*</span></label>
-                                <input type="number" name="qty_input" id="qty_input" class="form-control"
-                                       value="{{ old('qty_input') }}" step="0.001" min="0.001"
+                                <input type="text" name="qty_input" id="qty_input" class="form-control"
+                                       value="{{ old('qty_input') }}" inputmode="decimal"
                                        placeholder="Contoh: 10000" required>
                                 <span class="help-block text-muted">Total qty, akan dibagi otomatis per kemasan</span>
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
@@ -177,6 +177,32 @@
                         </div>
                     </div>
 
+                    {{-- Row: Status QC --}}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group {{ $errors->has('status_qc') ? 'has-error' : '' }}">
+                                <label>Status QC <span class="text-danger">*</span></label>
+                                <div>
+                                    <div class="radio radio-inline">
+                                        <input type="radio" name="status_qc" value="Check QC" id="status_qc_check"
+                                            {{ old('status_qc', 'Check QC') === 'Check QC' ? 'checked' : '' }}>
+                                        <label for="status_qc_check">
+                                            <i class="fa fa-flask text-warning"></i> Check QC
+                                        </label>
+                                    </div>
+                                    <div class="radio radio-inline">
+                                        <input type="radio" name="status_qc" value="Release" id="status_qc_release"
+                                            {{ old('status_qc') === 'Release' ? 'checked' : '' }}>
+                                        <label for="status_qc_release">
+                                            <i class="fa fa-check-circle text-success"></i> Release (Langsung Lolos QC)
+                                        </label>
+                                    </div>
+                                </div>
+                                @error('status_qc')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Row 4: Referensi PO | Upload COA | Catatan --}}
                     <div class="row">
                         <div class="col-md-4">
@@ -240,6 +266,26 @@
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
 
+    // Normalize numeric input: comma → dot, strip thousand separators
+    function normalizeNumericInput($el) {
+        var val = $el.val();
+        if (typeof val !== 'string') return;
+        // Replace comma with dot
+        var normalized = val.replace(/,/g, '.');
+        // If multiple dots, keep only the last one (remove thousand separators)
+        var parts = normalized.split('.');
+        if (parts.length > 2) {
+            normalized = parts.slice(0, -1).join('') + '.' + parts[parts.length - 1];
+        }
+        if (normalized !== val) {
+            $el.val(normalized);
+        }
+    }
+
+    $('#qty_input').on('input', function () {
+        normalizeNumericInput($(this));
+    });
+
     // Conversion factors
     const conversionFactors = {
         'kg': 1000,  // kg to gram
@@ -249,15 +295,35 @@ $(document).ready(function () {
         'pcs': 1     // pcs to pcs
     };
 
+    // Get decimal places from a number string
+    function getDecimalPlaces(str) {
+        var dot = str.indexOf('.');
+        return dot === -1 ? 0 : str.length - dot - 1;
+    }
+
     // Auto-calculate converted qty when qty or uom changes
     function updateConvertedQty() {
-        const qty = parseFloat($('#qty_input').val()) || 0;
-        const selectedOption = $('#uom_id option:selected');
-        const symbol = selectedOption.data('symbol');
-        const factor = conversionFactors[symbol] || 1;
+        normalizeNumericInput($('#qty_input'));
+        const raw      = $('#qty_input').val();
+        const qty      = parseFloat(raw) || 0;
+        const symbol   = $('#uom_id option:selected').data('symbol');
+        const factor   = conversionFactors[symbol] || 1;
         const convertedQty = qty * factor;
-        
-        $('#converted_qty_display').val(convertedQty > 0 ? convertedQty.toFixed(3) : '');
+        const decimals = getDecimalPlaces(raw);
+
+        if (convertedQty <= 0) {
+            $('#converted_qty_display').val('');
+            return;
+        }
+
+        if (factor === 1) {
+            // Same unit (gr/ml) — preserve user's exact formatting
+            $('#converted_qty_display').val(raw.replace(/,/g, '.'));
+        } else {
+            // Converted (kg→gr, L→ml) — show as integer if round, else use input decimals
+            var display = convertedQty.toFixed(Math.max(decimals, 0));
+            $('#converted_qty_display').val(parseFloat(display));
+        }
     }
 
     $('#qty_input, #uom_id').on('change keyup', updateConvertedQty);
@@ -306,8 +372,70 @@ $(document).ready(function () {
         $('#item_id').val(technicalId || '');
     });
 
+    // Live normalize for batch qty inputs (delegated, since rows are dynamic)
+    $('#batch-table').on('input', '.batch-qty-input', function () {
+        normalizeNumericInput($(this));
+    });
+
+    // AJAX form submission with loading button
+    $('form').on('submit', function (e) {
+        e.preventDefault();
+
+        // Normalize numeric inputs
+        normalizeNumericInput($('#qty_input'));
+        $('input[name="batch_qty_list[]"]').each(function () {
+            normalizeNumericInput($(this));
+        });
+
+        var $form = $(this);
+        var $btn = $form.find('button[type="submit"]');
+        var originalHtml = $btn.html();
+
+        // Remove existing error alerts
+        $form.find('.alert-danger').remove();
+        $form.find('.has-error').removeClass('has-error');
+        $form.find('.help-block.text-danger').remove();
+
+        // Show loading
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $form.attr('action'),
+            method: 'POST',
+            data: new FormData($form[0]),
+            processData: false,
+            contentType: false,
+            dataType: 'json',
+            success: function (res) {
+                if (res.redirect) {
+                    window.location.href = res.redirect;
+                }
+            },
+            error: function (xhr) {
+                $btn.prop('disabled', false).html(originalHtml);
+
+                if (xhr.status === 422) {
+                    var errors = xhr.responseJSON.errors;
+                    var list = '<ul class="mb-0">';
+                    $.each(errors, function (field, msgs) {
+                        list += '<li>' + msgs[0] + '</li>';
+                        var $input = $form.find('[name="' + field + '"]');
+                        $input.closest('.form-group').addClass('has-error');
+                        $input.after('<span class="help-block text-danger">' + msgs[0] + '</span>');
+                    });
+                    list += '</ul>';
+                    $form.prepend('<div class="alert alert-danger">' + list + '</div>');
+                } else {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan server.';
+                    $form.prepend('<div class="alert alert-danger">' + msg + '</div>');
+                }
+            }
+        });
+    });
+
     // ---- Batch List (auto-load, editable) ----
     function loadBatchList() {
+        normalizeNumericInput($('#qty_input'));
         var jumlahKemasan = parseInt($('#jumlah_kemasan').val()) || 1;
         var dateIn = $('input[name="date_in"]').val();
 
@@ -324,9 +452,10 @@ $(document).ready(function () {
     }
 
     function renderBatchList(batchNumbers) {
-        var totalQty = parseFloat($('#qty_input').val()) || 0;
+        var rawInput = $('#qty_input').val().replace(/,/g, '.');
+        var totalQty = parseFloat(rawInput) || 0;
         var jumlah = batchNumbers.length;
-        var qtyPerBatch = jumlah > 0 ? totalQty / jumlah : 0;
+        var qtyPerBatch = jumlah > 0 ? parseFloat((totalQty / jumlah).toFixed(3)) : 0;
         var $tbody = $('#batch-table tbody').empty();
 
         $.each(batchNumbers, function (i, bn) {
@@ -344,12 +473,11 @@ $(document).ready(function () {
                 ),
                 $('<td>').append(
                     $('<input>', {
-                        type: 'number',
+                        type: 'text',
                         name: 'batch_qty_list[]',
                         class: 'form-control input-sm batch-qty-input',
                         value: qtyPerBatch,
-                        step: '0.001',
-                        min: '0.001',
+                        inputmode: 'decimal',
                         style: 'width:150px;'
                     })
                 )
@@ -360,7 +488,7 @@ $(document).ready(function () {
 
     // Load batch list on page load and when jumlah_kemasan/qty/uom changes
     loadBatchList();
-    $('#jumlah_kemasan, #qty_input, #uom_id').on('change', loadBatchList);
+    $('#jumlah_kemasan, #qty_input, #uom_id').on('change input', loadBatchList);
 });
 </script>
 @endpush

@@ -135,19 +135,17 @@ class PpicPackagingCheckController extends Controller
                 })
                 ->addColumn('action', function($po) {
                     $allVerified = $po->items->every(fn($i) => $i->status_verif === 'VERIFIED_FORM');
+                    $btn = '<div style="white-space:nowrap;">';
                     if (!$allVerified) {
-                        return '<div style="white-space:nowrap;">
-                                    <button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
-                                        <i class="fa fa-bell"></i> Ingatkan RND
-                                    </button>
-                                    <button type="button" class="btn btn-default btn-xs" onclick="cekBbAI(' . $po->id . ')" title="Cek BB pakai AI" style="margin-left:2px;">
-                                        <i class="fa fa-magic"></i> Cek BB
-                                    </button>
-                                </div>';
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
+                                    <i class="fa fa-bell"></i> Ingatkan RND
+                                </button>';
                     }
-                    return '<a href="' . route('ppic.packaging-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs">
-                                <i class="fa fa-search"></i> Cek Kemasan
+                    $btn .= '<a href="' . route('ppic.packaging-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs" style="margin-left:2px;">
+                                <i class="fa fa-search"></i> Cek Kebutuhan
                             </a>';
+                    $btn .= '</div>';
+                    return $btn;
                 })
                 ->filterColumn('po_number_display', function($query, $keyword) {
                     $query->where('po_number', 'like', "%{$keyword}%");
@@ -190,12 +188,6 @@ class PpicPackagingCheckController extends Controller
         $poItem  = $po->items->first();
         $formula = $poItem ? $poItem->formula : null;
 
-        if ($poItem && $poItem->status_verif !== 'VERIFIED_FORM') {
-            return redirect()->route('ppic.packaging-check.index')
-                ->with('remind_po_id', $poId)
-                ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
-        }
-
         $existingChecks = PpicPackagingCheck::with(['creator', 'details', 'uom'])
             ->where('po_id', $poId)
             ->orderByDesc('created_at')
@@ -219,12 +211,6 @@ class PpicPackagingCheckController extends Controller
         try {
             $poItem = PurchaseOrderItem::with('product.brand', 'formula', 'uom')
                 ->findOrFail($validated['po_item_id']);
-
-            if ($poItem->status_verif !== 'VERIFIED_FORM') {
-                return redirect()->back()
-                    ->withInput()
-                    ->with('error', 'Verifikasi formulasi PO ini belum selesai. Harap tunggu hingga RND menyelesaikan verifikasi.');
-            }
 
             $check = $this->service->runCheck(
                 $poItem,
@@ -1049,11 +1035,15 @@ class PpicPackagingCheckController extends Controller
 
         if ($nextAfter) {
             $query->where('id', '>', (int) $nextAfter)
+                  ->orderBy('qty_available', 'asc')
+                  ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
                   ->orderBy('expiry_date', 'asc')
                   ->orderBy('date_in', 'asc')
                   ->orderBy('id', 'asc');
         } else {
-            $query->orderBy('expiry_date', 'asc')
+            $query->orderBy('qty_available', 'asc')
+                  ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
+                  ->orderBy('expiry_date', 'asc')
                   ->orderBy('date_in', 'asc')
                   ->orderBy('id', 'asc');
         }
@@ -1109,12 +1099,21 @@ class PpicPackagingCheckController extends Controller
             })
             ->where('item_id', $ptId)
             ->where('qty_available', '>', 0)
+            ->orderBy('qty_available', 'asc')
+            ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('expiry_date', 'asc')
             ->orderBy('date_in', 'asc')
             ->orderBy('id', 'asc')
-            ->get(['id', 'batch_number', 'qty_available', 'expiry_date']);
+            ->get();
 
-        return response()->json($stocks);
+        return response()->json(
+            $stocks->map(fn($s) => [
+                'id'            => $s->id,
+                'batch_number'  => $s->batch_number,
+                'qty_available' => (float) $s->qty_available,
+                'expiry_date'   => $s->expiry_date,
+            ])
+        );
     }
 
     public function getStockUom(Request $request)
@@ -1138,19 +1137,28 @@ class PpicPackagingCheckController extends Controller
     public function getSuppliers(Request $request)
     {
         $ptId = $request->packaging_type_id;
-        if (!$ptId) {
-            return response()->json([]);
+        $search = $request->q;
+        $selectedId = $request->selected_id;
+
+        $query = \App\Models\Supplier::query();
+
+        if ($selectedId) {
+            $query->where('id', $selectedId);
+        } elseif ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('supplier_name', 'like', "%{$search}%")
+                  ->orWhere('supplier_code', 'like', "%{$search}%");
+            });
         }
 
-        $pt = \App\Models\PackagingType::with('supplier')->find($ptId);
-        if (!$pt || !$pt->supplier) {
-            return response()->json([]);
-        }
+        $suppliers = $query->limit(20)->get();
 
-        return response()->json([[
-            'id'   => $pt->supplier->id,
-            'text' => $pt->supplier->full_name ?? $pt->supplier->supplier_name,
-        ]]);
+        return response()->json(
+            $suppliers->map(fn($s) => [
+                'id'   => $s->id,
+                'text' => $s->full_name ?? $s->supplier_name,
+            ])
+        );
     }
 
     public function getPrProgress(Request $request)

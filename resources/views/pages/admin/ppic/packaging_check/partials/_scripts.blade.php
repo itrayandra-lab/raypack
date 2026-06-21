@@ -107,27 +107,45 @@ function updateBatchHint($row, qtyAvail, qtyInput, uom) {
     }
 }
 
+// ─── Helper: format qty for display ────────────────────────────────────
+function fmtBatchQty(val) {
+    val = parseFloat(val) || 0;
+    if (val == Math.floor(val)) return val.toLocaleString('id-ID');
+    return parseFloat(val.toFixed(3)).toString().replace('.', ',');
+}
+
+// ─── Helper: format cascade batch text ─────────────────────────────────
+function batchOptionText(b) {
+    var avail = fmtBatchQty(b.qty_available);
+    var exp = b.expiry_date ? new Date(b.expiry_date).toLocaleDateString('id-ID') : '-';
+    return b.batch_number + ' — Tersedia: ' + avail + ' | Exp: ' + exp;
+}
+
 // ─── Cascade ────────────────────────────────────────────────────────────
 function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uom, form) {
     $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
         packaging_type_id: packagingTypeId
     }, function(allBatches) {
         var sorted = allBatches.sort(function(a, b) {
+            var qa = parseFloat(a.qty_available) || 0;
+            var qb = parseFloat(b.qty_available) || 0;
+            if (qa !== qb) return qa - qb;
             if (a.expiry_date !== b.expiry_date) {
+                if (!a.expiry_date) return 1;
+                if (!b.expiry_date) return -1;
                 return a.expiry_date < b.expiry_date ? -1 : 1;
             }
             return a.id - b.id;
         });
 
-        var idx = -1;
+        var nextIdx = -1;
         for (var i = 0; i < sorted.length; i++) {
             if (sorted[i].id == afterStockId) {
-                idx = i;
+                nextIdx = i + 1;
                 break;
             }
         }
-        var nextBatch = sorted[idx + 1];
-        if (!nextBatch) {
+        if (nextIdx < 0 || nextIdx >= sorted.length) {
             if (kebutuhan > 0) {
                 var statusDiv = $('#alokasi-status-' + detailId);
                 statusDiv.html('<div class="alert alert-warning" style="padding:6px 10px;font-size:12px;margin:0;">' +
@@ -138,9 +156,17 @@ function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uo
             return;
         }
 
+        var nextBatch = sorted[nextIdx];
         var rowCount = $('#batch-rows-' + detailId + ' .batch-row').length;
         var qtyAvail = parseFloat(nextBatch.qty_available) || 0;
         var qtyToUse = Math.min(qtyAvail, kebutuhan);
+
+        var optionsHtml = '';
+        for (var j = 0; j < sorted.length; j++) {
+            var b = sorted[j];
+            var sel = parseInt(b.id) === parseInt(nextBatch.id) ? ' selected' : '';
+            optionsHtml += '<option value="' + b.id + '"' + sel + '>' + batchOptionText(b) + '</option>';
+        }
 
         var newRow = '' +
             '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
@@ -148,18 +174,11 @@ function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uo
             '<div class="col-md-7">' +
             '<div class="form-group" style="margin-bottom:6px;">' +
             '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
-            '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-ajax" ' +
+            '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-cascade" ' +
             'data-detail-id="' + detailId + '" ' +
             'data-packaging-type-id="' + packagingTypeId + '" ' +
-            'data-selected-stock-id="' + nextBatch.id + '" ' +
             'data-row-idx="' + rowCount + '" required>' +
-            '<option value="' + nextBatch.id + '" selected>' +
-            nextBatch.batch_number + ' — Tersedia: ' +
-            (nextBatch.qty_available == Math.floor(nextBatch.qty_available)
-                ? nextBatch.qty_available.toLocaleString('id-ID')
-                : parseFloat(nextBatch.qty_available.toFixed(3)).toString().replace('.', ',')) +
-            ' | Exp: ' + (nextBatch.expiry_date ? new Date(nextBatch.expiry_date).toLocaleDateString('id-ID') : '-') +
-            '</option>' +
+            optionsHtml +
             '</select>' +
             '</div>' +
             '</div>' +
@@ -183,6 +202,20 @@ function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uo
             '</div>';
 
         $('#batch-rows-' + detailId).append(newRow);
+
+        // Init non-AJAX Select2 for cascade row
+        var $newSelect = $('#batch-rows-' + detailId + ' .batch-row:last .batch-select-cascade');
+        if ($newSelect.data('select2')) $newSelect.select2('destroy');
+        $newSelect.select2({
+            placeholder: '-- Pilih Batch --',
+            allowClear: true,
+            dropdownParent: form.closest('.modal')
+        });
+
+        // Attach data-qty-available for hint
+        $newSelect.closest('.batch-row').find('.batch-qty').data('qty-avail', qtyAvail);
+
+        $('#batch-rows-' + detailId + ' .btn-remove-batch-row').prop('disabled', false);
         reindexBatchRows(detailId);
         updateTotalAlokasi(detailId);
 
@@ -195,6 +228,7 @@ function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uo
 
 // ─── Batch Select2 init ────────────────────────────────────────────────
 function initBatchSelect2($select, packagingTypeId, detailId, selectedStockId) {
+    if ($select.data('select2')) $select.select2('destroy');
     $select.select2({
         ajax: {
             url: '{{ route("ppic.packaging-check.get-batches") }}',
@@ -293,6 +327,17 @@ function loadSuppliers(packagingTypeId, $supSelect, selectedId) {
     });
 }
 
+// ─── Initialize Select2 on page load (like material check) ────────────
+$('.batch-select-ajax').each(function() {
+    var $select = $(this);
+    var packagingTypeId = $select.data('packaging-type-id');
+    var detailId = $select.data('detail-id');
+    var selectedStockId = $select.data('selected-stock-id') || '';
+    if (packagingTypeId) {
+        initBatchSelect2($select, packagingTypeId, detailId, selectedStockId);
+    }
+});
+
 // ─── Event Handlers ─────────────────────────────────────────────────────
 
 // Batch qty change
@@ -301,11 +346,18 @@ $(document).on('input change', '.batch-qty', function() {
     var $row = $(this).closest('.batch-row');
     var $select = $row.find('.batch-select-ajax');
     var qtyInput = parseFloat($(this).val()) || 0;
+    var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
 
-    if ($select.select2('data') && $select.select2('data')[0]) {
+    // AJAX Select2: get qty from selected data
+    if ($select.length && $select.select2('data') && $select.select2('data')[0]) {
         var qtyAvail = parseFloat($select.select2('data')[0].qty_available) || 0;
-        var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
         updateBatchHint($row, qtyAvail, qtyInput, uom);
+    } else {
+        // Cascade Select2: get qty from data-qty-avail
+        var qtyAvail = parseFloat($(this).data('qty-avail')) || 0;
+        if (qtyAvail > 0) {
+            updateBatchHint($row, qtyAvail, qtyInput, uom);
+        }
     }
     updateTotalAlokasi(detailId);
 });
@@ -365,8 +417,9 @@ $(document).on('click', '.btn-add-batch-row', function() {
 // Remove batch row
 $(document).on('click', '.btn-remove-batch-row', function() {
     var $row = $(this).closest('.batch-row');
-    var detailId = $row.find('.batch-select-ajax').data('detail-id');
-    $row.find('.batch-select-ajax').select2('destroy');
+    var $select = $row.find('.batch-select-ajax, .batch-select-cascade');
+    var detailId = $select.data('detail-id') || $row.find('.batch-qty').data('detail-id');
+    if ($select.data('select2')) $select.select2('destroy');
     $row.remove();
     var rows = $('#batch-rows-' + detailId + ' .batch-row');
     if (rows.length <= 1) {
@@ -430,63 +483,71 @@ $(document).on('submit', '.form-alokasi', function(e) {
 // ─── MODAL ALOKASI: Show ────────────────────────────────────────────────
 $(document).on('shown.bs.modal', '[id^="modal-alokasi-"]', function() {
     var $modal = $(this);
-    var detailId = $modal.find('.form-alokasi').data('detail-id');
-    var packagingTypeId = $modal.find('.batch-select-ajax').data('packaging-type-id');
+    var $form = $modal.find('.form-alokasi');
+    var detailId = $form.data('detail-id');
+    var packagingTypeId = $modal.find('.batch-select-ajax, .batch-select-cascade').first().data('packaging-type-id');
+    var kebutuhan = parseFloat($form.data('qty-kebutuhan')) || 0;
+    var uom = $form.data('uom') || '';
+    var $firstRow = $modal.find('.batch-row:first');
+    var $firstSelect = $firstRow.find('.batch-select-ajax, .batch-select-cascade').first();
 
-    $modal.find('.batch-select-ajax').each(function() {
-        var $select = $(this);
-        var selectedStockId = $select.data('selected-stock-id') || '';
-        if (!$select.data('select2-initialized')) {
-            initBatchSelect2($select, packagingTypeId, detailId, selectedStockId);
-            $select.data('select2-initialized', true);
+    // Fetch all batches via cascade endpoint
+    $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
+        packaging_type_id: packagingTypeId
+    }, function(allBatches) {
+        if (!allBatches || allBatches.length === 0) {
+            // No cascade data — re-init AJAX Select2 for manual search
+            if ($firstSelect.data('select2')) $firstSelect.select2('destroy');
+            initBatchSelect2($firstSelect, packagingTypeId, detailId, '');
+            return;
+        }
+
+        // Destroy AJAX Select2, will re-init with pre-populated options
+        if ($firstSelect.data('select2')) $firstSelect.select2('destroy');
+
+        var firstBatch = allBatches[0];
+
+        // Build all options
+        var optionsHtml = '';
+        for (var j = 0; j < allBatches.length; j++) {
+            var b = allBatches[j];
+            var sel = parseInt(b.id) === parseInt(firstBatch.id) ? ' selected' : '';
+            optionsHtml += '<option value="' + b.id + '"' + sel + '>' + batchOptionText(b) + '</option>';
+        }
+        $firstSelect.html(optionsHtml);
+
+        // Re-init Select2 non-AJAX (searchable via pre-populated options)
+        $firstSelect.select2({
+            placeholder: '-- Pilih Batch --',
+            allowClear: true,
+            dropdownParent: $modal
+        });
+
+        // Auto-fill qty
+        var qtyAvail = parseFloat(firstBatch.qty_available) || 0;
+        var qtyToUse = Math.min(qtyAvail, kebutuhan);
+        $firstRow.find('.batch-qty').val(qtyToUse > 0 ? qtyToUse : '');
+
+        updateTotalAlokasi(detailId);
+
+        if (kebutuhan > qtyAvail && qtyAvail > 0) {
+            cascadeNextBatch(detailId, packagingTypeId, firstBatch.id, kebutuhan - qtyAvail, uom, $form);
         }
     });
-
-    var $firstSelect = $modal.find('.batch-select-ajax').first();
-    if ($firstSelect.length && !$firstSelect.val()) {
-        $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
-            packaging_type_id: packagingTypeId
-        }, function(batches) {
-            if (batches.length > 0) {
-                var firstBatch = batches[0];
-                var $option = new Option(
-                    firstBatch.batch_number + ' — Tersedia: ' +
-                    (firstBatch.qty_available == Math.floor(firstBatch.qty_available)
-                        ? firstBatch.qty_available.toLocaleString('id-ID')
-                        : parseFloat(firstBatch.qty_available.toFixed(3)).toString().replace('.', ',')) +
-                    ' | Exp: ' + (firstBatch.expiry_date ? new Date(firstBatch.expiry_date).toLocaleDateString('id-ID') : '-'),
-                    firstBatch.id, true, true
-                );
-                $firstSelect.append($option).trigger('change');
-
-                var kebutuhan = parseFloat($('.form-alokasi[data-detail-id="' + detailId + '"]').data('qty-kebutuhan')) || 0;
-                var qtyAvail = parseFloat(firstBatch.qty_available) || 0;
-                var qtyToUse = Math.min(qtyAvail, kebutuhan);
-                $firstSelect.closest('.batch-row').find('.batch-qty').val(qtyToUse);
-
-                var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
-                updateTotalAlokasi(detailId);
-
-                if (kebutuhan > qtyAvail) {
-                    cascadeNextBatch(detailId, packagingTypeId, firstBatch.id, kebutuhan - qtyAvail, uom, $('.form-alokasi'));
-                }
-            }
-        });
-    }
 });
 
 // ─── MODAL ALOKASI: Hidden ─────────────────────────────────────────────
 $(document).on('hidden.bs.modal', '[id^="modal-alokasi-"]', function() {
     var $modal = $(this);
-    $modal.find('.batch-select-ajax').each(function() {
-        if ($(this).data('select2-initialized')) {
-            $(this).select2('destroy');
-            $(this).data('select2-initialized', false);
-        }
+    var $rows = $modal.find('.batch-row');
+    $rows.not(':first').find('select').each(function() {
+        if ($(this).data('select2')) $(this).select2('destroy');
     });
-    $modal.find('.batch-row:not(:first)').remove();
-    $modal.find('.batch-row:first .batch-qty').val('');
-    $modal.find('.batch-row:first .batch-select-ajax').val('').find('option:not(:first)').remove();
+    $rows.not(':first').remove();
+    var $firstSelect = $rows.first().find('.batch-select-ajax, .batch-select-cascade');
+    if ($firstSelect.data('select2')) $firstSelect.select2('destroy');
+    $firstSelect.val('').find('option:not(:first)').remove();
+    $rows.first().find('.batch-qty').val('');
     $modal.find('.btn-remove-batch-row').prop('disabled', true);
     $modal.find('#alokasi-status-' + $modal.find('.form-alokasi').data('detail-id')).hide();
     updateTotalAlokasi($modal.find('.form-alokasi').data('detail-id'));
@@ -689,7 +750,62 @@ $(document).on('show.bs.modal', '[id^="modal-ubah-"]', function() {
     var $select = $modal.find('select[name="supplier_id"]');
     var packagingTypeId = $modal.find('input[name="packaging_type_id"]').val();
     var currentSupplier = $select.data('current-supplier') || '';
-    loadSuppliers(packagingTypeId, $select, currentSupplier);
+
+    $select.select2({
+        dropdownParent: $modal,
+        placeholder: '-- Cari Supplier --',
+        allowClear: true,
+        width: '100%',
+        ajax: {
+            url: '{{ route("ppic.packaging-check.get-suppliers") }}',
+            dataType: 'json',
+            delay: 300,
+            data: function(params) {
+                return {
+                    q: params.term || '',
+                    packaging_type_id: packagingTypeId
+                };
+            },
+            processResults: function(data) {
+                return { results: data };
+            },
+            cache: true
+        },
+        minimumInputLength: 0,
+        templateResult: function(data) {
+            if (data.loading) return data.text;
+            return data.text;
+        },
+        templateSelection: function(data) {
+            return data.text || '-- Cari Supplier --';
+        }
+    });
+
+    if (currentSupplier) {
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.get-suppliers") }}',
+            dataType: 'json',
+            data: {
+                q: '',
+                packaging_type_id: packagingTypeId,
+                selected_id: currentSupplier
+            },
+            success: function(data) {
+                var selected = data.find(function(s) { return s.id == currentSupplier; });
+                if (selected) {
+                    var $option = new Option(selected.text, selected.id, true, true);
+                    $select.append($option).trigger('change');
+                }
+            }
+        });
+    }
+});
+
+$(document).on('hidden.bs.modal', '[id^="modal-ubah-"]', function() {
+    var $select = $(this).find('select[name="supplier_id"]');
+    if ($select.data('select2')) {
+        $select.select2('destroy');
+    }
 });
 
 // ─── PR PROGRESS ───────────────────────────────────────────────────────
@@ -771,9 +887,5 @@ $('#modal-bulk-ajukan').on('hidden.bs.modal', function() {
     $('#bulk-items-tbody').empty();
 });
 
-// Ensure all select2 elements have proper styling after modal close
-$(document).on('hidden.bs.modal', '.modal', function() {
-    $(this).find('.select2-container').remove();
-});
 });
 </script>

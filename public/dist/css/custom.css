@@ -216,47 +216,19 @@
     color: #8a9aa8 !important;
 }
 
-/* ===== ENLARGED SIDEBAR (COLLAPSED) HOVER ===== */
-#wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > a {
-    background: #ffffff !important;
-    box-shadow: 2px 0 15px rgba(0,0,0,0.06) !important;
-}
-#wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > ul {
-    box-shadow: 4px 8px 25px rgba(0,0,0,0.1) !important;
-    border: 1px solid #f0f2f5 !important;
-    border-radius: 0 8px 8px 0 !important;
-}
-#wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > ul a {
-    background: #ffffff !important;
-    color: #5a6a7a !important;
-    padding: 11px 20px !important;
-}
-#wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > ul a:hover {
-    background: #f8f9fb !important;
-    color: #00a995 !important;
-}
-#wrapper.enlarged .left.side-menu #sidebar-menu ul ul li.active a {
-    color: #00a995 !important;
-    font-weight: 700 !important;
-    background: #fff !important;
-    border-radius: 0 !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-}
-#wrapper.enlarged .left.side-menu #sidebar-menu a.subdrop {
-    color: #00a995 !important;
-}
-
 /* ===== SIDEBAR LABELS ===== */
 .sidebar-label {
-    padding: 12px 25px 4px 25px !important;
+    padding: 10px 25px 6px 25px !important;
     font-size: 10px !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
     letter-spacing: 1px !important;
-    color: #b0bec5 !important;
+    color: #78909c !important;
     list-style: none !important;
     cursor: default !important;
+    background: #f7f7f7 !important;
+    margin: 4px 0 !important;
+    border-radius: 0 !important;
 }
 #wrapper.enlarged .left.side-menu #sidebar-menu ul > li:hover > ul .sidebar-label {
     padding: 12px 20px 4px 20px !important;

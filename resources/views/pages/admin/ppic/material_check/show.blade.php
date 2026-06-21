@@ -44,8 +44,8 @@
                                 <i class="fa fa-refresh"></i> Refresh Stok
                             </button>
                         </form>
-                        <button type="button" class="btn btn-info btn-sm" data-toggle="modal"
-                            data-target="#modal-revisi-formulasi">
+                        <button type="button" class="btn btn-info btn-sm" disabled
+                            title="Fitur belum tersedia">
                             <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
                         </button>
                     </div>

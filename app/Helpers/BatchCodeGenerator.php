@@ -25,7 +25,8 @@ class BatchCodeGenerator
         // Find the last sequence number used this month for this prefix
         $pattern = $prefix . $mmyy . '-%';
 
-        $lastBatch = Stock::where('batch_number', 'LIKE', $pattern)
+        $lastBatch = Stock::withTrashed()
+            ->where('batch_number', 'LIKE', $pattern)
             ->orderByRaw('CAST(SUBSTRING(batch_number, ?, 3) AS UNSIGNED) DESC', [strlen($prefix . $mmyy) + 2])
             ->value('batch_number');
 
@@ -47,8 +48,8 @@ class BatchCodeGenerator
             $letter = $jumlahKemasan === 1 ? '' : $this->indexToLetters($i);
             $candidate = $prefix . $mmyy . '-' . str_pad($seq, 3, '0', STR_PAD_LEFT) . $letter;
 
-            // Ensure uniqueness: if code already exists in DB, increment seq and retry
-            while (Stock::where('batch_number', $candidate)->exists()) {
+            // Ensure uniqueness: if code already exists in DB (including trashed), increment seq and retry
+            while (Stock::withTrashed()->where('batch_number', $candidate)->exists()) {
                 $seq++;
                 $candidate = $prefix . $mmyy . '-' . str_pad($seq, 3, '0', STR_PAD_LEFT) . $letter;
             }

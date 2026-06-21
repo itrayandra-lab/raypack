@@ -60,6 +60,7 @@ class StockService
             }
 
             $stocks = [];
+            $statusQc = $data['status_qc'] ?? 'Check QC';
             foreach ($batchCodes as $idx => $batchNumber) {
                 $qtyInput = (float) ($qtyList[$idx] ?? 0);
 
@@ -84,9 +85,9 @@ class StockService
                                                 ? Carbon::parse($data['expiry_date'])->toDateString()
                                                 : null,
                     'qty_total'           => $qtyTotal,
-                    'qty_available'       => 0,
+                    'qty_available'       => $statusQc === 'Release' ? $qtyTotal : 0,
                     'qty_reserved'        => 0,
-                    'status_qc'           => 'Check QC',
+                    'status_qc'           => $statusQc,
                     'po_reference'        => $data['po_reference'] ?? null,
                     'note'                => $data['note'] ?? null,
                     'last_updated'        => now(),

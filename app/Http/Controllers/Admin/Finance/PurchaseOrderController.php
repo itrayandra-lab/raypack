@@ -818,7 +818,19 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            // ── Tidak lock PO, edit bebas masuk antrian CR ──────────────────
+            // ── Notifikasi ke Finance ──────────────────────────────────────
+            $financeDiv = Division::where('code_div', 'FIN')->first();
+            if ($financeDiv) {
+                $poType = $purchaseOrder->type === 'out' ? 'Eksternal' : 'Internal';
+                Notification::create([
+                    'title'          => "Perubahan PO {$poType} #{$purchaseOrder->po_number}",
+                    'message'        => Auth::user()->name . " mengajukan perubahan pada PO {$poType} #{$purchaseOrder->po_number} — menunggu persetujuan",
+                    'type'           => 'info',
+                    'redirect_url'   => route('purchase-orders-' . $purchaseOrder->type . '.show', $purchaseOrder->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $financeDiv->id,
+                ]);
+            }
 
             DB::commit();
 

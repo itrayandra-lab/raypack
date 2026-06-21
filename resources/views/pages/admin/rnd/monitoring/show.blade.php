@@ -830,7 +830,7 @@
                                                                 <td class="text-center">
                                                                     <span class="badge badge-primary">{{ $procedure->step_no }}</span>
                                                                 </td>
-                                                                <td>{{ $procedure->procedure_text }}</td>
+                                                                <td>{{ $procedure->description }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </tbody>

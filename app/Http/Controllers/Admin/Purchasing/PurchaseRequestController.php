@@ -47,6 +47,12 @@ class PurchaseRequestController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->addColumn('checkbox', function ($row) {
+                    if ($row->item_status === 'Pending') {
+                        return '<input type="checkbox" class="item-checkbox" value="' . $row->id . '">';
+                    }
+                    return '';
+                })
                 ->filter(function ($q) use ($request) {
                     if ($request->filled('search') && $request->search['value'] !== '') {
                         $s = $request->search['value'];
@@ -292,7 +298,7 @@ class PurchaseRequestController extends Controller
 
                     return $btn ?: '<span class="text-muted">-</span>';
                 })
-                ->rawColumns(['pr_info', 'item_info', 'qty_info', 'status_badge', 'action'])
+                ->rawColumns(['checkbox', 'pr_info', 'item_info', 'qty_info', 'status_badge', 'action'])
                 ->make(true);
         }
 
@@ -659,6 +665,126 @@ class PurchaseRequestController extends Controller
         }
 
         return response()->json(['results' => []]);
+    }
+
+    public function reviewSelectedItems(Request $request)
+    {
+        abort_unless(auth()->user()->can('approve purchase requests'), 403);
+
+        $request->validate([
+            'items'              => 'required|array',
+            'items.*.id'         => 'required|exists:t_purchase_request_item,id',
+            'items.*.supplier_id' => 'nullable|exists:m_supplier,id',
+            'items.*.quantity'   => 'nullable|numeric|min:0.0001',
+            'item_status'        => 'required|in:Approved,Partial,Rejected,Hold,Pending',
+            'qty_approved'       => 'nullable|numeric|min:0',
+            'approval_note'      => 'nullable|string|max:500',
+        ]);
+
+        $canEdit = auth()->user()->can('edit purchase requests');
+        $ids = collect($request->items)->pluck('id');
+        $items = PurchaseRequestItem::with('purchaseRequest.requester')
+            ->whereIn('id', $ids)
+            ->get();
+
+        foreach ($items as $item) {
+            $itemData = collect($request->items)->firstWhere('id', (string) $item->id);
+
+            $update = [
+                'item_status'   => $request->item_status,
+                'qty_approved'  => in_array($request->item_status, ['Approved', 'Partial'])
+                                    ? ($request->qty_approved ?? $item->quantity)
+                                    : null,
+                'approval_note' => $request->approval_note,
+                'approved_by'   => auth()->id(),
+                'approved_at'   => now(),
+            ];
+
+            // Update supplier & quantity if user has edit permission and data provided
+            if ($canEdit && $itemData) {
+                if (!empty($itemData['supplier_id'])) {
+                    $update['supplier_id'] = $itemData['supplier_id'];
+                }
+                if (!empty($itemData['quantity'])) {
+                    $update['quantity'] = $itemData['quantity'];
+                }
+            }
+
+            $item->update($update);
+
+            // Notify each item's PR requester
+            $pr = $item->purchaseRequest;
+            if ($pr && $pr->requester_id && $pr->requester_id !== auth()->id()) {
+                \App\Models\Notification::create([
+                    'title'        => 'Item PR Telah Direview',
+                    'message'      => Auth::user()->name . ' mereview item <strong>' . ($item->item_name ?? '-') . '</strong> pada PR ' . $pr->request_number . ' dengan status <strong>' . $request->item_status . '</strong>.',
+                    'type'         => $request->item_status === 'Rejected' ? 'danger' : 'info',
+                    'redirect_url' => route('purchase-requests.index'),
+                    'from_user_id' => Auth::id(),
+                    'to_user_id'   => $pr->requester_id,
+                ]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => count($items) . ' item berhasil direview dengan status ' . $request->item_status . '.',
+        ]);
+    }
+
+    public function getSelectedItemDetails(Request $request)
+    {
+        abort_unless(auth()->user()->can('approve purchase requests'), 403);
+
+        $request->validate([
+            'item_ids'   => 'required|array',
+            'item_ids.*' => 'exists:t_purchase_request_item,id',
+        ]);
+
+        $items = PurchaseRequestItem::with(['uom', 'supplier', 'purchaseRequest.requester'])
+            ->whereIn('id', $request->item_ids)
+            ->get()
+            ->map(fn($item) => [
+                'id'               => $item->id,
+                'item_name'        => $item->item_name,
+                'item_type_label'  => match ($item->item_type) {
+                    'INGREDIENT' => 'Bahan Baku',
+                    'PACKAGING'  => 'Kemasan',
+                    'OTHER'      => 'Lainnya',
+                    default      => $item->item_type,
+                },
+                'supplier_name'    => $item->supplier
+                    ? ($item->supplier->prefix
+                        ? $item->supplier->prefix . ' ' . $item->supplier->supplier_name
+                        : $item->supplier->supplier_name)
+                    : '-',
+                'supplier_id'      => $item->supplier_id,
+                'quantity'         => rtrim(rtrim(number_format($item->quantity, 4, '.', ''), '0'), '.'),
+                'uom_symbol'       => $item->uom?->symbol ?? '-',
+                'required_date'    => $item->required_date ? $item->required_date->format('d/m/Y') : '-',
+                'item_status'      => $item->item_status ?? 'Pending',
+                'request_number'   => $item->purchaseRequest?->request_number ?? '-',
+            ]);
+
+        $suppliers = \App\Models\Supplier::orderBy('supplier_name')
+            ->get(['id', 'prefix', 'supplier_name'])
+            ->map(fn($s) => [
+                'id'   => $s->id,
+                'text' => $s->prefix ? $s->prefix . ' ' . $s->supplier_name : $s->supplier_name,
+            ]);
+
+        return response()->json(['items' => $items, 'suppliers' => $suppliers]);
+    }
+
+    public function getPendingItemIds()
+    {
+        abort_unless(auth()->user()->can('approve purchase requests'), 403);
+
+        $ids = $this->baseItemQuery()
+            ->where('item_status', 'Pending')
+            ->pluck('t_purchase_request_item.id');
+
+        return response()->json(['ids' => $ids]);
     }
 
     public function getStatusCounts()

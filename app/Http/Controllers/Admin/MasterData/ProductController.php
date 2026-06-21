@@ -50,9 +50,6 @@ class ProductController extends Controller
                 }
 
                 $badge = '';
-                if ($bpomName && $row->name && $bpomName !== $row->name) {
-                    $badge = ' <span class="label label-warning" title="Nama produk berbeda dengan nama BPOM"><i class="fa fa-exclamation-triangle"></i></span>';
-                }
 
                 $sku = $row->sku_code ? '<span class="badge badge-secondary">' . $row->sku_code . '</span> ' : '';
                 return '<a href="javascript:void(0)" class="view-product text-primary" 
@@ -307,6 +304,8 @@ class ProductController extends Controller
                 'description' => $product->description,
                 'pendaftar_bpom' => $product->pendaftar_bpom,
                 'no_bpom' => $product->no_bpom,
+                'no_halal' => $product->no_halal,
+                'no_kemenkes' => $product->no_kemenkes,
                 'status' => $product->status,
                 'status_label' => $product->status_label,
                 'status_color' => $product->status_color,

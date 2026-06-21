@@ -496,7 +496,7 @@ $(document).ready(function() {
             data: { formula_id: data.id },
             success: function(res) {
                 if (res && res.product_name && res.brand_name) {
-                    var fullName = res.brand_name + ' ' + res.product_name;
+                    var fullName = res.product_name;
                     $('#bpom-name-text').text(fullName);
                     $('#bpom-info').show();
                 } else {

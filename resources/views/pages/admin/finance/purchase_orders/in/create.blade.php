@@ -117,7 +117,7 @@
                         <tbody>
                             <tr class="item-row">
                                 <td class="col-deskripsi">
-                                    <input type="text" name="items[0][description]" class="form-control description-input" placeholder="Type description...">
+                                    <input type="text" name="items[0][description]" class="form-control description-input" placeholder="HKI">
                                 </td>
                                 <td>
                                     <select name="items[0][product_id]" class="form-control select2 product-select">
@@ -364,7 +364,7 @@ $(document).ready(function() {
         let tr = `
             <tr class="item-row">
                 <td class="col-deskripsi">
-                    <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Type description...">
+                    <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="HKI">
                 </td>
                 <td>
                     <select name="items[${rowIdx}][product_id]" class="form-control product-select">

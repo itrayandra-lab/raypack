@@ -314,32 +314,23 @@
             <th style="width: 12%;">Paraf<br>Operator</th>
             <th style="width: 13%;">Paraf QC</th>
         </tr>
+        @forelse($item?->production?->formula?->procedures ?? [] as $proc)
         <tr>
-            <td class="center">#N/A</td>
-            <td></td>
+            <td class="center">{{ $proc->step_no }}</td>
+            <td>{{ $proc->description }}</td>
             <td>T =<br>t =<br>v =</td>
             <td></td>
             <td></td>
         </tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =</td><td></td><td></td></tr>
-    </table>
-
-    <table class="data-table">
+        @empty
         <tr>
-            <td style="width: 5%;"></td>
-            <td style="width: 55%;"></td>
-            <td style="width: 15%;">v =</td>
-            <td style="width: 12%;"></td>
-            <td style="width: 13%;"></td>
+            <td class="center">-</td>
+            <td>Tidak ada prosedur</td>
+            <td>T =<br>t =<br>v =</td>
+            <td></td>
+            <td></td>
         </tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
-        <tr><td></td><td></td><td>T =<br>t =<br>v =</td><td></td><td></td></tr>
+        @endforelse
     </table>
 
     <div class="section-title">6. &nbsp; Pelulusan dan Pengawasan Mutu</div>
@@ -351,16 +342,23 @@
             <th style="width: 20%;">Hasil</th>
             <th style="width: 15%;">Ket</th>
         </tr>
-        <tr><td class="center">1</td><td>Bentuk</td><td>krim</td><td></td><td></td></tr>
-        <tr><td class="center">2</td><td>Warna</td><td>putih</td><td></td><td></td></tr>
-        <tr><td class="center">3</td><td>Homogenitas</td><td>homogen</td><td></td><td></td></tr>
-        <tr><td class="center">4</td><td>Viscosity</td><td>130000-230000<br>mPa.s</td><td></td><td></td></tr>
-        <tr><td class="center">5</td><td>Waktu Viscosity</td><td></td><td></td><td></td></tr>
-        <tr><td class="center">6</td><td>pH</td><td>6-7</td><td></td><td></td></tr>
-        <tr><td class="center">7</td><td>Berat jenis (g/mL)</td><td></td><td></td><td></td></tr>
-        <tr><td class="center">8</td><td>Rotor visco/rpm</td><td>R4, 1,5 rpm</td><td></td><td></td></tr>
-        <tr><td class="center">9</td><td>Torq/Angle</td><td>&gt;10%</td><td></td><td></td></tr>
-        <tr><td class="center">10</td><td>Bau</td><td>khas bb</td><td></td><td></td></tr>
+        @php
+            $specs = [
+                ['Bentuk', $spec?->form_types],
+                ['Warna', $spec?->color],
+                ['Homogenitas', $spec?->homogeneity],
+                ['Viscosity', $spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor . ' mPa.s' : ''],
+                ['Waktu Viscosity', $spec?->viscosity_time_standard],
+                ['pH', $spec?->ph_standard],
+                ['Berat jenis (g/mL)', $spec?->density_standard],
+                ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : '') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
+                ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : ''],
+                ['Bau', $spec?->odor],
+            ];
+        @endphp
+        @foreach($specs as $i => $s)
+        <tr><td class="center">{{ $i + 1 }}</td><td>{{ $s[0] }}</td><td>{{ $s[1] }}</td><td></td><td></td></tr>
+        @endforeach
     </table>
 
     <div class="section-title">7. &nbsp; Rekonsiliasi</div>

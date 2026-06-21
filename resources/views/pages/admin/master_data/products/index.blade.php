@@ -126,6 +126,8 @@ $(document).ready(function() {
                 const bpomHtml = '<h5>BPOM</h5><table class="table table-bordered">' +
                     '<tr><td><strong>Pendaftar BPOM</strong></td><td>' + (response.product.pendaftar_bpom || '-') + '</td></tr>' +
                     '<tr><td><strong>No BPOM</strong></td><td>' + (response.product.no_bpom || '-') + '</td></tr>' +
+                    '<tr><td><strong>No Halal</strong></td><td>' + (response.product.no_halal || '-') + '</td></tr>' +
+                    '<tr><td><strong>No Kemenkes</strong></td><td>' + (response.product.no_kemenkes || '-') + '</td></tr>' +
                     (response.bpom_name ? '<tr><td><strong>Nama BPOM</strong></td><td>' + response.bpom_name + '</td></tr>' : '') +
                     '</table>';
 

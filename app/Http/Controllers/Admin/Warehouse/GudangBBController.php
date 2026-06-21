@@ -397,6 +397,12 @@ class GudangBBController extends Controller
                         // qty_reserved > 0 (ada yang dibooking PPIC)
                         $query->where('qty_reserved', '>', 0);
                         break;
+                    case 'menipis':
+                        // Stok menipis: tersedia tapi di bawah threshold
+                        $threshold = $request->filled('stock_threshold') ? (float) $request->stock_threshold : 10;
+                        $query->where('qty_available', '>', 0)
+                              ->where('qty_available', '<', $threshold);
+                        break;
                 }
             }
 
@@ -575,6 +581,25 @@ class GudangBBController extends Controller
     public function store(Request $request)
     {
         abort_unless(auth()->user()->can('wh-ing.stock.create'), 403);
+
+        // Sanitize numeric: comma → dot, strip thousand separators (keep last dot)
+        $sanitizeNumber = function ($value) {
+            $value = str_replace(',', '.', $value);
+            $parts = explode('.', $value);
+            if (count($parts) > 2) {
+                $last = array_pop($parts);
+                $value = implode('', $parts) . '.' . $last;
+            }
+            return $value;
+        };
+        if ($request->has('qty_input')) {
+            $request->merge(['qty_input' => $sanitizeNumber($request->qty_input)]);
+        }
+        if ($request->has('batch_qty_list') && is_array($request->batch_qty_list)) {
+            $sanitized = array_map($sanitizeNumber, $request->batch_qty_list);
+            $request->merge(['batch_qty_list' => $sanitized]);
+        }
+
         $request->validate([
             'item_id'        => 'required|exists:m_ingredients_technical,id',
             'supplier_id'    => 'required|exists:m_supplier,id',
@@ -585,6 +610,7 @@ class GudangBBController extends Controller
             'qty_input'      => 'required|numeric|min:0.001',
             'jumlah_kemasan' => 'required|integer|min:1',
             'item_category'  => 'required|string',
+            'status_qc'      => 'nullable|in:Check QC,Release',
             'coa_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
@@ -635,6 +661,7 @@ class GudangBBController extends Controller
                 'note'                => $request->note,
                 'coa_file_path'       => $coaPath,
                 'converted_uom_id'    => $convertedUomId,
+                'status_qc'           => $request->status_qc ?? 'Check QC',
             ];
 
             if ($batchNumbers) {
@@ -651,9 +678,21 @@ class GudangBBController extends Controller
 
             $stocks = $this->stockService->receiveStock($data, $userId);
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success'  => true,
+                    'message'  => 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.',
+                    'redirect' => route('warehouse.gudang-bb.index'),
+                ]);
+            }
+
             return redirect()->route('warehouse.gudang-bb.index')
                 ->with('success', 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.');
         } catch (\Exception $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Gagal menyimpan: ' . $e->getMessage()], 500);
+            }
+
             return back()->withInput()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
         }
     }
