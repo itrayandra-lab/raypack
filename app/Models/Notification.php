@@ -123,16 +123,20 @@ class Notification extends Model
         $diff = Carbon::now()->diffInMinutes($this->created_at);
         
         if ($diff < 1) {
-            return 'Just now';
+            return 'Baru saja';
         } elseif ($diff < 60) {
-            return $diff . ' min ago';
+            return $diff . ' menit lalu';
         } elseif ($diff < 1440) {
             $hours = floor($diff / 60);
-            return $hours . ' hour' . ($hours > 1 ? 's' : '') . ' ago';
+            return $hours . ' jam lalu';
         } elseif ($diff < 2880) {
-            return 'Yesterday';
+            return 'Kemarin';
         } else {
-            return $this->created_at->format('d M Y');
+            $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            $tgl = $this->created_at->format('d');
+            $bln = $bulan[$this->created_at->format('n') - 1];
+            $thn = $this->created_at->format('Y');
+            return "$tgl $bln $thn";
         }
     }
 
