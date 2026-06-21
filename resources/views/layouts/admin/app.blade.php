@@ -48,6 +48,16 @@
                     @yield('content')
                 </div>
             </div>
+            <footer class="footer">
+                <div class="row">
+                    <div class="col-sm-6">
+                        <strong>AI ERP</strong> - v2.0.0 &copy; {{ date('Y') }} PT Lunaray Beauty Factory. All rights reserved.
+                    </div>
+                    <div class="col-sm-6 text-right">
+                        <span class="text-muted">Powered By AI Employee</span>
+                    </div>
+                </div>
+            </footer>
         </div>
         @include('widget.admin.right-sidebar')
         

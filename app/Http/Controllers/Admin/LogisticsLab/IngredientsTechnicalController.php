@@ -16,7 +16,7 @@ class IngredientsTechnicalController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier'])->get();
+            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier']);
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
