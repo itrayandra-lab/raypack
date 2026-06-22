@@ -243,13 +243,29 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Ln();
 
         $this->SetFont('Arial', '', 7);
-        $this->SetX($m);
+        $nameW = $colP[1] - 2;
+        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
+        $dataH = max(7, $nbLines * 3 + 2);
+
+        $x0 = $m;
+        $y0 = $this->GetY();
         $pData = [$productSku, $displayProductName, $batchNo, $batchSize, $formType, $packaging, 'Mulai: ..........', 'Selesai: ..........'];
+
         foreach ($pData as $j => $pd) {
-            $a = in_array($j, [0, 2, 4]) ? 'C' : 'L';
-            $this->Cell($colP[$j], 7, $pd, 1, 0, $a);
+            $w = $colP[$j];
+            if ($j === 1) {
+                $this->Rect($x0, $y0, $w, $dataH);
+                $this->SetXY($x0 + 1, $y0 + 1);
+                $this->MultiCell($nameW, 3, $pd, 0, 'L');
+            } else {
+                $a = in_array($j, [0, 2, 4]) ? 'C' : 'L';
+                $this->Rect($x0, $y0, $w, $dataH);
+                $this->SetXY($x0, $y0 + ($dataH - 5) / 2);
+                $this->Cell($w, 5, $pd, 0, 0, $a);
+            }
+            $x0 += $w;
         }
-        $this->Ln(10);
+        $this->SetY($y0 + $dataH + 2);
 
         $this->SetTextColor(0, 0, 0);
         $this->SetFillColor(255, 255, 255);
