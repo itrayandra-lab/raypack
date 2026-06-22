@@ -15,12 +15,15 @@ class PaymentLog extends Model
         'invoice_id',
         'amount_paid',
         'evidence_file',
+        'notes',
         'verified_at',
+        'created_at',
     ];
 
     protected $casts = [
         'amount_paid' => 'decimal:2',
         'verified_at' => 'datetime',
+        'created_at'  => 'datetime',
     ];
 
     public function invoice()

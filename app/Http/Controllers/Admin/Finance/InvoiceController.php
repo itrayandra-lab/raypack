@@ -1428,17 +1428,24 @@ class InvoiceController extends Controller
         $invoice = Invoice::findOrFail($id);
         
         $request->validate([
-            'amount_paid' => 'required|numeric|min:1',
+            'amount_paid'   => 'required|numeric|min:1',
+            'payment_date'  => 'nullable|date',
             'evidence_file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
         $path = $request->file('evidence_file')->store('payment_proofs', 'public');
 
-        PaymentLog::create([
-            'invoice_id' => $invoice->id,
-            'amount_paid' => $request->amount_paid,
+        $data = [
+            'invoice_id'    => $invoice->id,
+            'amount_paid'   => $request->amount_paid,
             'evidence_file' => $path,
-        ]);
+            'notes'         => $request->notes,
+        ];
+        if ($request->filled('payment_date')) {
+            $data['created_at'] = $request->payment_date;
+        }
+
+        PaymentLog::create($data);
 
         return response()->json(['success' => true, 'message' => 'Bukti pembayaran berhasil diunggah. Menunggu verifikasi.']);
     }
@@ -1461,10 +1468,17 @@ class InvoiceController extends Controller
 
         $request->validate([
             'amount_paid'   => 'required|numeric|min:1',
+            'payment_date'  => 'nullable|date',
             'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
-        $data = ['amount_paid' => $request->amount_paid];
+        $data = [
+            'amount_paid' => $request->amount_paid,
+            'notes'       => $request->notes,
+        ];
+        if ($request->filled('payment_date')) {
+            $data['created_at'] = $request->payment_date;
+        }
 
         // Jika ada file baru, simpan dan hapus yang lama
         if ($request->hasFile('evidence_file')) {
@@ -1486,11 +1500,6 @@ class InvoiceController extends Controller
     public function deletePaymentLog($logId)
     {
         $log = PaymentLog::with('invoice')->findOrFail($logId);
-
-        // Tidak bisa hapus yang sudah verified
-        if ($log->verified_at) {
-            return response()->json(['success' => false, 'message' => 'Pembayaran yang sudah diverifikasi tidak dapat dihapus.'], 422);
-        }
 
         DB::transaction(function () use ($log) {
             if ($log->evidence_file && \Storage::disk('public')->exists($log->evidence_file)) {

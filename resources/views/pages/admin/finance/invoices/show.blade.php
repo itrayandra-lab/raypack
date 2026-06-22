@@ -246,12 +246,16 @@
                     @forelse ($invoice->paymentLogs as $log)
                     <li class="list-group-item">
                         <div class="pull-right" style="display:flex;gap:4px;align-items:center;">
-                            {{-- Tombol edit selalu tampil --}}
+                            <button class="btn btn-xs btn-danger btn-delete-payment" data-id="{{ $log->id }}" title="Hapus">
+                                <i class="fa fa-trash"></i>
+                            </button>
                             <button class="btn btn-xs btn-info btn-edit-payment"
                                 data-id="{{ $log->id }}"
                                 data-amount="{{ $log->amount_paid }}"
                                 data-file="{{ $log->evidence_file ? Storage::url($log->evidence_file) : '' }}"
                                 data-verified="{{ $log->verified_at ? '1' : '0' }}"
+                                data-created="{{ $log->created_at->format('Y-m-d\TH:i') }}"
+                                data-notes="{{ $log->notes }}"
                                 title="Edit">
                                 <i class="fa fa-pencil"></i>
                             </button>
@@ -259,15 +263,15 @@
                                 <span class="label label-success"><i class="fa fa-check"></i> Verified</span>
                             @else
                                 <button class="btn btn-xs btn-warning btn-verify" data-id="{{ $log->id }}">Verify</button>
-                                <button class="btn btn-xs btn-danger btn-delete-payment" data-id="{{ $log->id }}" title="Hapus">
-                                    <i class="fa fa-trash"></i>
-                                </button>
                             @endif
                         </div>
                         <strong>Rp {{ number_format($log->amount_paid, 0, ',', '.') }}</strong><br>
                         <small class="text-muted">{{ $log->created_at->format('d/m/Y H:i') }}</small>
                         @if($log->verified_at)
                             <br><small class="text-success"><i class="fa fa-check-circle"></i> Diverifikasi: {{ $log->verified_at->format('d/m/Y H:i') }}</small>
+                        @endif
+                        @if($log->notes)
+                            <br><small class="text-muted"><i class="fa fa-comment-o"></i> {{ $log->notes }}</small>
                         @endif
                         <br>
                         @if($log->evidence_file)
@@ -353,6 +357,10 @@
                         Pembayaran ini sudah <strong>Verified</strong>. Mengubah nominal akan memperbarui saldo invoice secara otomatis.
                     </div>
                     <div class="form-group">
+                        <label>Tanggal Pembayaran</label>
+                        <input type="datetime-local" name="payment_date" id="edit-payment-date" class="form-control">
+                    </div>
+                    <div class="form-group">
                         <label>Nominal Pembayaran <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-addon">Rp</span>
@@ -362,6 +370,10 @@
                     <div class="form-group">
                         <label>File Bukti Baru <small class="text-muted">(kosongkan jika tidak ingin mengganti)</small></label>
                         <input type="file" name="evidence_file" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <textarea name="notes" id="edit-notes" class="form-control" rows="2"></textarea>
                     </div>
                     <div id="edit-current-file" style="display:none;margin-top:8px;">
                         <label class="text-muted" style="font-size:12px;">File saat ini:</label><br>
@@ -393,12 +405,20 @@
                 @csrf
                 <div class="modal-body">
                     <div class="form-group">
+                        <label>Tanggal Pembayaran</label>
+                        <input type="datetime-local" name="payment_date" class="form-control" value="{{ date('Y-m-d\TH:i') }}">
+                    </div>
+                    <div class="form-group">
                         <label>Nominal Pembayaran <span class="text-danger">*</span></label>
                         <input type="number" name="amount_paid" class="form-control" value="{{ $invoice->unpaid_balance }}" required>
                     </div>
                     <div class="form-group">
                         <label>File Bukti (JPG/PNG/PDF) <span class="text-danger">*</span></label>
                         <input type="file" name="evidence_file" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <textarea name="notes" class="form-control" rows="2"></textarea>
                     </div>
                     <hr style="margin: 12px 0;">
                     <div style="background:#f5faff;border:1px solid #d0e7ff;border-radius:6px;padding:12px 14px;">
@@ -507,9 +527,12 @@
             var amount   = $(this).data('amount');
             var file     = $(this).data('file');
             var verified = $(this).data('verified');
+            var created  = $(this).data('created');
 
             $('#edit-payment-id').val(id);
             $('#edit-amount-paid').val(parseFloat(amount).toFixed(0));
+            $('#edit-payment-date').val(created || '');
+            $('#edit-notes').val($(this).data('notes') || '');
 
             // Tampilkan warning jika sudah verified
             var $warning = $('#edit-verified-warning');
@@ -563,7 +586,7 @@
             var id = $(this).data('id');
             Swal.fire({
                 title: 'Hapus Pembayaran?',
-                text: 'Data pembayaran yang belum diverifikasi akan dihapus.',
+                text: 'Data pembayaran akan dihapus.',
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',

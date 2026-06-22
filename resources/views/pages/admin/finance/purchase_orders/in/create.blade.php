@@ -629,7 +629,7 @@ $(document).ready(function() {
             $('.description-input').prop('readonly', true).css('background', '#eee');
         }
 
-        if (['ADMIN', 'HKI'].includes(categoryCode)) {
+        if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG'].includes(categoryCode)) {
             $('.product-required').hide();
         } else {
             $('.product-required').show();

@@ -371,31 +371,75 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '4.  Penimbangan', 0, 1, 'L');
         $this->Ln(2);
 
-        $timbangCols = [7, 7, 50, 24, 24, 24, 28, 30];
+        $timbangCols = [7, 7, 67, 20, 20, 20, 27, 13, 13];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
-        $tHeaders = ['No.', 'Fase', 'Nama Bahan Baku', 'No. Batch', 'Jumlah Dibutuhkan', 'Jumlah Ditimbang', 'Paraf Operator', 'Paraf QC'];
         $headerY = $this->GetY();
+        $headerH = 8;
+
+        // Gambar semua border header sekaligus dengan Rect (fill + border)
         $xCurr = $margin;
-        for ($j = 0; $j < 4; $j++) {
-            $this->SetXY($xCurr, $headerY);
-            $this->Cell($timbangCols[$j], 8, $tHeaders[$j], 1, 0, 'C', true);
-            $xCurr += $timbangCols[$j];
+        foreach ($timbangCols as $cw) {
+            $this->Rect($xCurr, $headerY, $cw, $headerH, 'FD');
+            $xCurr += $cw;
         }
-        // Kolom 4: Jumlah (baris 1) + Dibutuhkan (baris 2)
-        $this->SetXY($xCurr, $headerY);
-        $this->Cell($timbangCols[4], 8, '', 1, 0, 'C', true);
+
+        // Tulis teks per kolom
+        $xCurr = $margin;
+
+        // Kolom 0: No.
+        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
+        $this->Cell($timbangCols[0], 5, 'No.', 0, 0, 'C');
+        $xCurr += $timbangCols[0];
+
+        // Kolom 1: Fase
+        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
+        $this->Cell($timbangCols[1], 5, 'Fase', 0, 0, 'C');
+        $xCurr += $timbangCols[1];
+
+        // Kolom 2: Nama Bahan Baku
+        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
+        $this->Cell($timbangCols[2], 5, 'Nama Bahan Baku', 0, 0, 'C');
+        $xCurr += $timbangCols[2];
+
+        // Kolom 3: No. Batch
+        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
+        $this->Cell($timbangCols[3], 5, 'No. Batch', 0, 0, 'C');
+        $xCurr += $timbangCols[3];
+
+        // Kolom 4: Jumlah / Dibutuhkan (gr) — 2 baris teks
         $this->SetXY($xCurr, $headerY + 1);
-        $this->Cell($timbangCols[4], 3, 'Jumlah', 0, 0, 'C', true);
+        $this->Cell($timbangCols[4], 3, 'Jumlah', 0, 0, 'C');
         $this->SetXY($xCurr, $headerY + 4);
-        $this->Cell($timbangCols[4], 3, 'Dibutuhkan (gr)', 0, 0, 'C', true);
+        $this->Cell($timbangCols[4], 3, 'Dibutuhkan (gr)', 0, 0, 'C');
         $xCurr += $timbangCols[4];
-        for ($j = 5; $j < 8; $j++) {
-            $this->SetXY($xCurr, $headerY);
-            $this->Cell($timbangCols[$j], 8, $tHeaders[$j], 1, 0, 'C', true);
-            $xCurr += $timbangCols[$j];
-        }
-        $this->Ln();
+
+        // Kolom 5: Jumlah / Ditimbang — 2 baris teks
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[5], 3, 'Jumlah', 0, 0, 'C');
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[5], 3, 'Ditimbang', 0, 0, 'C');
+        $xCurr += $timbangCols[5];
+
+        // Kolom 6: Keterangan
+        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
+        $this->Cell($timbangCols[6], 5, 'Keterangan', 0, 0, 'C');
+        $xCurr += $timbangCols[6];
+
+        // Kolom 7: Paraf / Operator — 2 baris teks
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[7], 3, 'Paraf', 0, 0, 'C');
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[7], 3, 'Operator', 0, 0, 'C');
+        $xCurr += $timbangCols[7];
+
+        // Kolom 8: Paraf / QC — 2 baris teks
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[8], 3, 'Paraf', 0, 0, 'C');
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[8], 3, 'QC', 0, 0, 'C');
+
+        $this->SetY($headerY + $headerH);
 
         $rh = 7;
 
@@ -442,16 +486,20 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             $this->Cell($timbangCols[4], 5, $fmt($cd->qty_kebutuhan), 0, 0, 'C');
             $xCurr += $timbangCols[4];
 
-            // Jumlah Ditimbang
+            // Jml Ditimbang
             $this->Rect($xCurr, $y0, $timbangCols[5], $rowH);
             $xCurr += $timbangCols[5];
 
-            // Paraf Operator
+            // Keterangan
             $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
             $xCurr += $timbangCols[6];
 
-            // Paraf QC
+            // Paraf Operator
             $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
+            $xCurr += $timbangCols[7];
+
+            // Paraf QC
+            $this->Rect($xCurr, $y0, $timbangCols[8], $rowH);
 
             $this->SetY($y0 + $rowH);
         }
