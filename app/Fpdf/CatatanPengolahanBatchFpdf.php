@@ -30,6 +30,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         if ($this->page == 1) return;
 
         $this->drawKopTable();
+        $this->Ln(3);
     }
 
     public function Footer()
@@ -219,16 +220,16 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $brandName = $item?->production?->product?->brand?->brand_name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $batchSize = $item ? $item->qty . ' ' . ($item->uom->symbol ?? 'gr') : '';
+        $batchSize = $item ? $item->qty . ' gr' : '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
         $formulaNo = $item?->production?->formula?->formula_no ?? '';
-        $productCodePrefix = $productName ? strtolower(substr(explode(' ', trim($productName))[0], 0, 3)) : '';
+        $productCodePrefix = $productName ? ucfirst(substr(explode(' ', trim($productName))[0], 0, 3)) : '';
         $formulaSeq = $formulaNo ? explode('/', $formulaNo)[1] ?? '' : '';
         $productSku = $productCodePrefix . $formulaSeq;
 
-        $this->SetY($this->GetY() + 12);
+        $this->SetY($this->GetY() + 8);
         $colP = [20, 48, 18, 22, 20, 18, 24, 24];
 
         $this->SetFont('Arial', 'B', 7);
@@ -245,7 +246,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
         $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 3 + 2);
+        $dataH = max(7, $nbLines * 2.5 + 1);
 
         $x0 = $m;
         $y0 = $this->GetY();
@@ -256,16 +257,16 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             if ($j === 1) {
                 $this->Rect($x0, $y0, $w, $dataH);
                 $this->SetXY($x0 + 1, $y0 + 1);
-                $this->MultiCell($nameW, 3, $pd, 0, 'L');
+                $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
             } else {
-                $a = in_array($j, [0, 2, 4]) ? 'C' : 'L';
+                $a = in_array($j, [0, 2, 3, 4]) ? 'C' : 'L';
                 $this->Rect($x0, $y0, $w, $dataH);
                 $this->SetXY($x0, $y0 + ($dataH - 5) / 2);
                 $this->Cell($w, 5, $pd, 0, 0, $a);
             }
             $x0 += $w;
         }
-        $this->SetY($y0 + $dataH + 2);
+        $this->SetY($y0 + $dataH + 8);
 
         $this->SetTextColor(0, 0, 0);
         $this->SetFillColor(255, 255, 255);
@@ -282,7 +283,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $formulaDetails = $formula?->details ?? collect();
         $procedures = $formula?->procedures ?? collect();
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
-        $batchSize = $item ? $item->qty . ' ' . $uomSymbol : '150000 gr';
+        $batchSize = $item ? $item->qty . ' gr' : '150000 gr';
 
         $pageW = $this->pageW;
         $margin = $this->margin;
@@ -373,42 +374,86 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $timbangCols = [7, 7, 50, 24, 24, 24, 28, 30];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
-        $this->SetX($margin);
         $tHeaders = ['No.', 'Fase', 'Nama Bahan Baku', 'No. Batch', 'Jumlah Dibutuhkan', 'Jumlah Ditimbang', 'Paraf Operator', 'Paraf QC'];
-        foreach ($tHeaders as $j => $th) {
-            $this->Cell($timbangCols[$j], 8, $th, 1, 0, 'C', true);
+        $headerY = $this->GetY();
+        $xCurr = $margin;
+        for ($j = 0; $j < 4; $j++) {
+            $this->SetXY($xCurr, $headerY);
+            $this->Cell($timbangCols[$j], 8, $tHeaders[$j], 1, 0, 'C', true);
+            $xCurr += $timbangCols[$j];
+        }
+        // Kolom 4: Jumlah (baris 1) + Dibutuhkan (baris 2)
+        $this->SetXY($xCurr, $headerY);
+        $this->Cell($timbangCols[4], 8, '', 1, 0, 'C', true);
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[4], 3, 'Jumlah', 0, 0, 'C', true);
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[4], 3, 'Dibutuhkan (gr)', 0, 0, 'C', true);
+        $xCurr += $timbangCols[4];
+        for ($j = 5; $j < 8; $j++) {
+            $this->SetXY($xCurr, $headerY);
+            $this->Cell($timbangCols[$j], 8, $tHeaders[$j], 1, 0, 'C', true);
+            $xCurr += $timbangCols[$j];
         }
         $this->Ln();
 
-        $rh = 6;
-        $this->SetX($margin);
-        $this->Cell($timbangCols[0], $rh, '', 1);
-        $this->Cell($timbangCols[1], $rh, '', 1);
-        $this->Cell($timbangCols[2], $rh, '', 1);
-        $this->Cell($timbangCols[3], $rh, '', 1);
-        $this->SetFont('Arial', 'B', 7);
-        $this->Cell($timbangCols[4], $rh, $uomSymbol, 1, 0, 'C');
-        $this->SetFont('Arial', '', 7);
-        $this->Cell($timbangCols[5], $rh, '', 1);
-        $this->Cell($timbangCols[6], $rh, '', 1);
-        $this->Cell($timbangCols[7], $rh, '', 1);
-        $this->Ln();
+        $rh = 7;
 
         $this->SetFont('Arial', '', 7);
         $i = 0;
         foreach ($checkDetails as $cd) {
             $i++;
-            $this->checkPageBreak(10);
-            $this->SetX($margin);
-            $this->Cell($timbangCols[0], $rh, $i, 1, 0, 'C');
-            $this->Cell($timbangCols[1], $rh, $cd->formulaDetail?->phase ?? '-', 1, 0, 'C');
-            $this->Cell($timbangCols[2], $rh, ' ' . ($cd->ingredientMaster?->name ?? '-'), 1, 0, 'L');
-            $this->Cell($timbangCols[3], $rh, $cd->stockReserve?->stock?->batch_number ?? '', 1, 0, 'C');
-            $this->Cell($timbangCols[4], $rh, $fmt($cd->qty_kebutuhan), 1, 0, 'C');
-            $this->Cell($timbangCols[5], $rh, '', 1);
-            $this->Cell($timbangCols[6], $rh, '', 1);
-            $this->Cell($timbangCols[7], $rh, '', 1);
-            $this->Ln();
+            $ingName = ' ' . ($cd->ingredientMaster?->name ?? '-');
+            $nameW = $timbangCols[2] - 2;
+            $nbLines = max(1, ceil($this->GetStringWidth($ingName) / $nameW));
+            $rowH = max($rh, $nbLines * 2.5 + 1);
+
+            $this->checkPageBreak($rowH + 3);
+            $y0 = $this->GetY();
+            $xCurr = $margin;
+
+            // No.
+            $this->Rect($xCurr, $y0, $timbangCols[0], $rowH);
+            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Cell($timbangCols[0], 5, $i, 0, 0, 'C');
+            $xCurr += $timbangCols[0];
+
+            // Fase
+            $this->Rect($xCurr, $y0, $timbangCols[1], $rowH);
+            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Cell($timbangCols[1], 5, $cd->formulaDetail?->phase ?? '-', 0, 0, 'C');
+            $xCurr += $timbangCols[1];
+
+            // Nama Bahan Baku (wrap)
+            $this->Rect($xCurr, $y0, $timbangCols[2], $rowH);
+            $this->SetXY($xCurr + 1, $y0 + 1);
+            $this->MultiCell($nameW, 2.5, $ingName, 0, 'L');
+            $xCurr += $timbangCols[2];
+
+            // No. Batch
+            $this->Rect($xCurr, $y0, $timbangCols[3], $rowH);
+            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Cell($timbangCols[3], 5, $cd->stockReserve?->stock?->batch_number ?? '', 0, 0, 'C');
+            $xCurr += $timbangCols[3];
+
+            // Dibutuhkan (gr)
+            $this->Rect($xCurr, $y0, $timbangCols[4], $rowH);
+            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Cell($timbangCols[4], 5, $fmt($cd->qty_kebutuhan), 0, 0, 'C');
+            $xCurr += $timbangCols[4];
+
+            // Jumlah Ditimbang
+            $this->Rect($xCurr, $y0, $timbangCols[5], $rowH);
+            $xCurr += $timbangCols[5];
+
+            // Paraf Operator
+            $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
+            $xCurr += $timbangCols[6];
+
+            // Paraf QC
+            $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
+
+            $this->SetY($y0 + $rowH);
         }
 
         // 5. Prosedur Pengolahan
@@ -433,7 +478,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         foreach ($procedures as $proc) {
             $descW = $procCols[1] - 2;
             $nbLines = max(1, ceil($this->GetStringWidth($proc->description) / $descW));
-            $rowH = max(8, $nbLines * $lineH + 2);
+            $rowH = max(12, $nbLines * $lineH + 2);
 
             $this->checkPageBreak($rowH + 3);
 
@@ -449,11 +494,11 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             $this->SetXY($xDesc + 1, $y0 + 1);
             $this->MultiCell($descW, $lineH, $proc->description, 0, 'L');
 
-            // Hasil
+            // Hasil (3 baris: T=, t=, v=)
             $xHasil = $xDesc + $procCols[1];
             $this->Rect($xHasil, $y0, $procCols[2], $rowH);
-            $this->SetXY($xHasil + 1, $y0 + ($rowH - 4) / 2);
-            $this->Cell($procCols[2] - 2, 4, 'T=        t=        v=', 0, 0, 'L');
+            $this->SetXY($xHasil + 2, $y0 + 1);
+            $this->MultiCell($procCols[2] - 4, 3, "T=\nt=\nv=", 0, 'L');
 
             // Paraf Operator
             $this->SetXY($xHasil + $procCols[2], $y0);
@@ -532,7 +577,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Ln();
 
         $this->SetX($m);
-        $this->Cell($rekonCols[0], 6, 'Hasil nyata : ................ ' . $uomSymbol, 1, 0, 'L');
+        $this->Cell($rekonCols[0], 6, 'Hasil nyata : ................ gr', 1, 0, 'L');
         $this->SetX($m + $rekonCols[0] + $rekonCols[1] + $rekonCols[2]);
         $this->Ln();
 
@@ -585,7 +630,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
     protected function checkPageBreak($h)
     {
-        if ($this->GetY() > $this->pageH - $h) {
+        if ($this->GetY() > $this->pageH - $this->bMargin - $h) {
             $this->AddPage('P', 'A4');
         }
     }
