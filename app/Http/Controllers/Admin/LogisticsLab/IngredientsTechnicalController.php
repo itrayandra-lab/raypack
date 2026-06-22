@@ -20,6 +20,22 @@ class IngredientsTechnicalController extends Controller
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
+                ->filterColumn('master_name', function($query, $keyword) {
+                    $query->whereHas('ingredientMaster', function($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('function_names', function($query, $keyword) {
+                    $query->whereHas('ingredientMaster.functions', function($q) use ($keyword) {
+                        $q->where('function_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('supplier_name', function($query, $keyword) {
+                    $query->whereHas('supplier', function($q) use ($keyword) {
+                        $q->where('supplier_name', 'like', "%{$keyword}%")
+                          ->orWhere('prefix', 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('ingredient_code', function($row) {
                     return $row->ingredient_code;
                 })

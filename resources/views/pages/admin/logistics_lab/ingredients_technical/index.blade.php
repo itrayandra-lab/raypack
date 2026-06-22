@@ -99,10 +99,10 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'ingredient_code', name: 'ingredient_code' },
-            { data: 'master_name', name: 'master_name', orderable: false, searchable: false },
+            { data: 'master_name', name: 'master_name', orderable: false },
             { data: 'cas_number', name: 'cas_number', orderable: false, searchable: false },
-            { data: 'function_names', name: 'function_names', orderable: false, searchable: false },
-            { data: 'supplier_name', name: 'supplier_name', orderable: false, searchable: false },
+            { data: 'function_names', name: 'function_names', orderable: false },
+            { data: 'supplier_name', name: 'supplier_name', orderable: false },
             { data: 'halal_status', name: 'halal_status', orderable: false, searchable: false },
             { data: 'type_stock', name: 'type_stock', orderable: false, searchable: false }
             @canany(['edit ingredients technical', 'delete ingredients technical'])
