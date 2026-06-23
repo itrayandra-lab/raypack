@@ -1416,6 +1416,9 @@ class FormulaController extends Controller
 
         DB::beginTransaction();
         try {
+            // Hapus semua komposisi lama, replace dengan komposisi dari formula sumber
+            $targetFormula->details()->delete();
+
             $importedCount = 0;
             
             foreach ($sourceFormula->details as $sourceDetail) {
@@ -1446,7 +1449,7 @@ class FormulaController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "{$importedCount} bahan berhasil diimport dari {$sourceFormula->formula_no}"
+                'message' => "{$importedCount} bahan berhasil direplace dari {$sourceFormula->formula_no}"
             ]);
 
         } catch (\Exception $e) {

@@ -1260,7 +1260,7 @@ $(document).ready(function() {
         
         Swal.fire({
             title: 'Import Komposisi?',
-            html: `Anda akan mengimport <strong>${selectedFormulaData.details.length} bahan</strong> dari formula <strong>${selectedFormulaData.formula_no}</strong>.<br><br>Bahan akan ditambahkan ke komposisi yang sudah ada.`,
+            html: `Anda akan mengimport <strong>${selectedFormulaData.details.length} bahan</strong> dari formula <strong>${selectedFormulaData.formula_no}</strong>.<br><br>Semua komposisi existing akan <strong>direplace</strong> dengan komposisi dari formula ini.`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Ya, Import',
