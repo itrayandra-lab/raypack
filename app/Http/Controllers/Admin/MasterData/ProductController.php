@@ -318,8 +318,8 @@ class ProductController extends Controller
                 'customer' => $product->brand->customer->nama_customer ?? '-'
             ],
             'category_info' => [
-                'name' => $product->category->category_name,
-                'code' => $product->category->code_cat
+                'name' => $product->category->category_name ?? '-',
+                'code' => $product->category->code_cat ?? '-'
             ],
             'formulation_info' => [
                 'formula_no' => $product->formulation->formula_no ?? '-',
@@ -330,8 +330,8 @@ class ProductController extends Controller
             return [
                     'id' => $variant->id,
                     'netto' => $variant->formatted_netto,
-                    'uom_name' => $variant->uom->name,
-                    'uom_symbol' => $variant->uom->symbol,
+                    'uom_name' => $variant->uom->name ?? '-',
+                    'uom_symbol' => $variant->uom->symbol ?? '-',
                     'display_name' => $variant->display_name
                 ];
         }),

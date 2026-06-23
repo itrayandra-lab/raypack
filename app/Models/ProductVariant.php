@@ -32,11 +32,14 @@ class ProductVariant extends Model
 
     public function getDisplayNameAttribute()
     {
-        return $this->formatted_netto . ' ' . $this->uom->symbol;
+        return trim($this->formatted_netto . ' ' . ($this->uom->symbol ?? ''));
     }
 
     public function getFormattedNettoAttribute()
     {
+        if ($this->netto === null) {
+            return '';
+        }
         return rtrim(rtrim(number_format($this->netto, 3, '.', ''), '0'), '.');
     }
 }

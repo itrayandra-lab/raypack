@@ -59,9 +59,9 @@
                                     <div class="form-group">
                                         <label for="brand_id">Brand</label>
                                         <select class="form-control select2-brand" id="brand_id" name="brand_id">
-                                            <option value="{{ $product->brand_id }}" selected>
-                                                {{ $product->brand->brand_name }}
-                                            </option>
+                                                <option value="{{ $product->brand_id }}" selected>
+                                                    {{ $product->brand->brand_name ?? '' }}
+                                                </option>
                                         </select>
                                         <div>
                                             <a href="javascript:void(0)" id="createBrandBtn" class="text-primary" style="font-size: 12px;">
@@ -166,15 +166,15 @@
                                         </tr>
                                     </thead>
                                     <tbody id="variants-container">
-                                        @foreach($product->variants as $index => $variant)
+                                        @forelse($product->variants as $index => $variant)
                                         <tr class="variant-entry" data-index="{{ $index }}">
                                             <td>
                                                 <input type="number" step="0.001" class="form-control" 
-                                                       name="variants[{{ $index }}][netto]" value="{{ $variant->formatted_netto }}" placeholder="Contoh: 50" required>
+                                                       name="variants[{{ $index }}][netto]" value="{{ $variant->netto ?? '' }}" placeholder="Contoh: 50" required>
                                             </td>
                                             <td>
                                                 <select class="form-control select2-uom" name="variants[{{ $index }}][uom_id]" required>
-                                                    <option value="{{ $variant->uom_id }}" selected>{{ $variant->uom->name }} ({{ $variant->uom->symbol }})</option>
+                                                    <option value="{{ $variant->uom_id }}" selected>{{ $variant->uom->name ?? '' }} ({{ $variant->uom->symbol ?? '' }})</option>
                                                 </select>
                                                 <div style="margin-top: 5px;">
                                                     <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
@@ -194,7 +194,29 @@
                                                 @endif
                                             </td>
                                         </tr>
-                                        @endforeach
+                                        @empty
+                                        <tr class="variant-entry" data-index="0">
+                                            <td>
+                                                <input type="number" step="0.001" class="form-control" 
+                                                       name="variants[0][netto]" value="" placeholder="Contoh: 50" required>
+                                            </td>
+                                            <td>
+                                                <select class="form-control select2-uom" name="variants[0][uom_id]" required>
+                                                    <option value="">-- Pilih Satuan --</option>
+                                                </select>
+                                                <div style="margin-top: 5px;">
+                                                    <a href="javascript:void(0)" class="create-uom-btn text-primary" style="font-size: 12px;">
+                                                        <i class="fa fa-plus-circle"></i> Tambah baru
+                                                    </a>
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-success btn-sm add-variant-btn">
+                                                    <i class="fa fa-plus"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        @endforelse
                                     </tbody>
                                 </table>
                             </div>
@@ -392,8 +414,8 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    let variantIndex = {{ count($product->variants) }};
-    let currentCustomerId = {{ $product->formulation->customer_id ?? 'null' }};
+    let variantIndex = {{ max(count($product->variants), 1) }};
+    let currentCustomerId = {{ optional($product->formulation)->customer_id ?? 'null' }};
     
     $.ajaxSetup({
         headers: {
