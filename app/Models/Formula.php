@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Models\Company;
 
 class Formula extends Model
@@ -131,9 +132,10 @@ class Formula extends Model
     {
         $lastTrial = self::where('sample_request_id', $this->sample_request_id)
             ->where('sequence_no', $this->sequence_no)
-            ->max('trial_no');
+            ->selectRaw('COALESCE(MAX(CAST(trial_no AS UNSIGNED)), 0) as max_trial')
+            ->value('max_trial');
 
-        $lastTrialNumeric = is_numeric($lastTrial) ? (int)$lastTrial : (int)filter_var($lastTrial, FILTER_SANITIZE_NUMBER_INT);
+        $lastTrialNumeric = (int)$lastTrial;
         $nextTrialNo = $lastTrialNumeric + 1;
         $trialPadded = str_pad($nextTrialNo, 3, '0', STR_PAD_LEFT);
 
