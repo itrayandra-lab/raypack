@@ -38,93 +38,80 @@ class PpicMaterialCheckController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
         if ($request->ajax()) {
-            $query = \App\Models\PurchaseOrder::with([
-                'customer',
-                'items.formula',
-                'items.product.brand',
-                'items.uom',
-                'statusOrder',
-                'category',
+            $query = \App\Models\PurchaseOrderItem::with([
+                'purchaseOrder.customer',
+                'product.brand',
+                'formula',
+                'uom',
                 'materialChecks.details',
             ])
-            ->whereHas('category', function ($q) {
+            ->whereHas('purchaseOrder.category', function ($q) {
                 $q->where('code', 'LIKE', '%FG%')
                   ->orWhere('name', 'LIKE', '%Finish Good%');
             })
-            ->whereHas('statusOrder', function ($q) {
+            ->whereHas('purchaseOrder.statusOrder', function ($q) {
                 $q->where('code', 'PROCESS_PO');
             })
-            ->orderByDesc('po_date');
+            ->orderByDesc(
+                \App\Models\PurchaseOrder::select('po_date')
+                    ->whereColumn('id', 't_purchase_orders_items.purchase_orders_id')
+                    ->limit(1)
+            );
 
-            // Filter pencarian dari DataTables
             if ($request->filled('search') && $request->search['value'] != '') {
                 $searchValue = $request->search['value'];
                 $query->where(function($q) use ($searchValue) {
-                    $q->where('po_number', 'like', "%{$searchValue}%")
-                      ->orWhereHas('customer', function($cust) use ($searchValue) {
-                          $cust->where('nama_customer', 'like', "%{$searchValue}%");
-                      })
-                      ->orWhereHas('items.product', function($prod) use ($searchValue) {
-                          $prod->where('name', 'like', "%{$searchValue}%");
-                      })
-                      ->orWhereHas('items.product.brand', function($brand) use ($searchValue) {
-                          $brand->where('brand_name', 'like', "%{$searchValue}%");
-                      });
+                    $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
+                        $po->where('po_number', 'like', "%{$searchValue}%");
+                    })
+                    ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
+                        $cust->where('nama_customer', 'like', "%{$searchValue}%");
+                    })
+                    ->orWhereHas('product', function($prod) use ($searchValue) {
+                        $prod->where('name', 'like', "%{$searchValue}%");
+                    })
+                    ->orWhereHas('product.brand', function($brand) use ($searchValue) {
+                        $brand->where('brand_name', 'like', "%{$searchValue}%");
+                    });
                 });
             }
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('po_number_display', fn($po) => $po->po_number ?? '-')
-                ->addColumn('po_date_display', fn($po) => $po->po_date ? \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') : '-')
-                ->addColumn('customer_name', fn($po) => $po->customer ? $po->customer->nama_customer : '-')
-                ->addColumn('items_info', function($po) {
-                    $html = '';
-                    foreach($po->items as $item) {
-                        $brandName = $item->product && $item->product->brand ? $item->product->brand->brand_name : null;
-                        $productName = $item->product ? $item->product->name : '-';
-                        $display = $brandName ? $brandName . ' ' . $productName : $productName;
-                        
-                        $qty = number_format($item->qty, 0, ',', '.');
-                        
-                        $netto = (float) $item->netto;
-                        $nettoFormatted = $netto == floor($netto)
-                            ? number_format($netto, 0, ',', '.')
-                            : rtrim(number_format($netto, 3, ',', '.'), '0');
-                        $satuan = $item->uom ? $item->uom->symbol : '';
-                        
-                        $html .= '<div style="margin-bottom:8px">';
-                        $html .= '<strong>' . $display . '</strong><br>';
-                        $html .= '<small class="text-muted">Qty: ' . $qty . ' | Netto: ' . $nettoFormatted . ' ' . $satuan . '</small>';
-                        $html .= '</div>';
-                    }
-                    return $html;
+                ->addColumn('informasi_po', function($item) {
+                    $po = $item->purchaseOrder;
+                    $noPo = $po ? $po->po_number : '-';
+                    $tglPo = $po && $po->po_date ? \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') : '-';
+                    return '<div><strong>No PO:</strong> ' . e($noPo) . '</div><div><strong>Tgl PO:</strong> ' . $tglPo . '</div>';
                 })
-                ->addColumn('verification_status', function($po) {
-                    $html = '';
-                    foreach ($po->items as $item) {
-                        $formulaNo = $item->formula ? $item->formula->formula_no : '-';
-                        $isVerified = $item->status_verif === 'VERIFIED_FORM';
-                        $badge = $isVerified
-                            ? '<span class="label label-success">Terverifikasi</span>'
-                            : '<span class="label label-warning">Verifikasi RND</span>';
-                        $html .= '<div style="margin-bottom:8px">';
-                        $html .= '<small class="text-muted">' . e($formulaNo) . '</small><br>';
-                        $html .= $badge;
-                        $html .= '</div>';
-                    }
-                    return $html ?: '<span class="text-muted">-</span>';
+                ->addColumn('produk', function($item) {
+                    $brandName = $item->product && $item->product->brand ? $item->product->brand->brand_name : null;
+                    $productName = $item->product ? $item->product->name : '-';
+                    $display = $brandName ? $brandName . ' ' . $productName : $productName;
+
+                    $qty = number_format($item->qty, 0, ',', '.');
+                    $netto = (float) $item->netto;
+                    $nettoFormatted = $netto == floor($netto)
+                        ? number_format($netto, 0, ',', '.')
+                        : rtrim(number_format($netto, 3, ',', '.'), '0');
+                    $satuan = $item->uom ? $item->uom->symbol : '';
+
+                    return '<strong>' . e($display) . '</strong><br><small class="text-muted">Qty: ' . $qty . ' | Netto: ' . $nettoFormatted . ' ' . e($satuan) . '</small>';
                 })
-                ->addColumn('status', function($po) {
-                    $checks = $po->materialChecks;
+                ->addColumn('status_formulasi', function($item) {
+                    $formulaNo = $item->formula ? $item->formula->formula_no : '-';
+                    $isVerified = $item->status_verif === 'VERIFIED_FORM';
+                    $badge = $isVerified
+                        ? '<span class="label label-success">Terverifikasi</span>'
+                        : '<span class="label label-warning">Verifikasi RND</span>';
+                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge;
+                })
+                ->addColumn('cek_bahan', function($item) {
+                    $checks = $item->materialChecks;
                     if ($checks && $checks->isNotEmpty()) {
-                        $count       = $checks->count();
-                        $totalCukup  = 0;
-                        $totalKurang = 0;
-                        foreach ($checks as $c) {
-                            $totalCukup  += $c->details->where('status_ketersediaan', 'CUKUP')->count();
-                            $totalKurang += $c->details->where('status_ketersediaan', 'KURANG')->count();
-                        }
+                        $count = $checks->count();
+                        $totalCukup = $checks->sum(fn($c) => $c->details->where('status_ketersediaan', 'CUKUP')->count());
+                        $totalKurang = $checks->sum(fn($c) => $c->details->where('status_ketersediaan', 'KURANG')->count());
 
                         if ($totalKurang === 0 && $totalCukup > 0) {
                             $statusText = '<span style="color:#3c763d;">semua cukup</span>';
@@ -141,36 +128,27 @@ class PpicMaterialCheckController extends Controller
 
                     return '<span class="text-muted" style="font-size:11px;">—</span>';
                 })
-                ->addColumn('action', function($po) {
-                    $allVerified = $po->items->every(fn($i) => $i->status_verif === 'VERIFIED_FORM');
+                ->addColumn('action', function($item) {
+                    $isVerified = $item->status_verif === 'VERIFIED_FORM';
+                    $poId = $item->purchaseOrder ? $item->purchaseOrder->id : null;
                     $btn = '<div style="white-space:nowrap;">';
-                    if (!$allVerified) {
-                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $po->id . ')" title="Ingatkan RND">
+                    if (!$isVerified && $poId) {
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $poId . ')" title="Ingatkan RND">
                                     <i class="fa fa-bell"></i> Ingatkan RND
                                 </button>';
                     }
-                    $btn .= '<a href="' . route('ppic.material-check.create', ['po_id' => $po->id]) . '" class="btn btn-primary btn-xs" style="margin-left:2px;">
+                    $btn .= '<a href="' . route('ppic.material-check.create', ['po_item_id' => $item->id]) . '" class="btn btn-primary btn-xs" style="margin-left:2px;">
                                 <i class="fa fa-search"></i> Cek Kebutuhan
                             </a>';
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->filterColumn('po_number_display', function($query, $keyword) {
-                    $query->where('po_number', 'like', "%{$keyword}%");
-                })
-                ->filterColumn('po_date_display', function($query, $keyword) {
-                    // Support pencarian format tanggal Indonesia (dd/mm/yyyy) atau format database (yyyy-mm-dd)
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('po_date', 'like', "%{$keyword}%");
-                        
-                        // Jika format dd/mm/yyyy, convert ke yyyy-mm-dd
-                        if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $keyword, $matches)) {
-                            $dbDate = $matches[3] . '-' . $matches[2] . '-' . $matches[1];
-                            $q->orWhere('po_date', 'like', "%{$dbDate}%");
-                        }
+                ->filterColumn('informasi_po', function($query, $keyword) {
+                    $query->whereHas('purchaseOrder', function($po) use ($keyword) {
+                        $po->where('po_number', 'like', "%{$keyword}%");
                     });
                 })
-                ->rawColumns(['items_info', 'verification_status', 'status', 'action'])
+                ->rawColumns(['informasi_po', 'produk', 'status_formulasi', 'cek_bahan', 'action'])
                 ->make(true);
         }
 
@@ -179,36 +157,34 @@ class PpicMaterialCheckController extends Controller
     }
 
     /**
-     * 5.2: Display form to input qty produksi and overhead for a selected PO.
+     * 5.2: Display form to input qty produksi and overhead for a selected PO item.
      *
-     * Query param: po_id
+     * Query param: po_item_id
      * Requirements: 1.3, 1.5, 1.6, 2.1, 2.2
      */
     public function create(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
-        $poId = $request->query('po_id');
+        $poItemId = $request->query('po_item_id');
 
-        if (!$poId) {
+        if (!$poItemId) {
             return redirect()->route('ppic.material-check.index')
-                ->with('error', 'PO tidak ditemukan.');
+                ->with('error', 'Item PO tidak ditemukan.');
         }
 
-        // Load PO with items, formula, customer
-        $po = \App\Models\PurchaseOrder::with([
-            'items.product.brand',
-            'items.formula.details.ingredientMaster',
-            'items.uom',
-            'customer',
-        ])->findOrFail($poId);
+        $poItem = \App\Models\PurchaseOrderItem::with([
+            'purchaseOrder.customer',
+            'product.brand',
+            'formula.details.ingredientMaster',
+            'uom',
+        ])->findOrFail($poItemId);
 
-        // Ambil item pertama (satu PO satu item untuk PPIC)
-        $poItem  = $po->items->first();
-        $formula = $poItem ? $poItem->formula : null;
+        $po      = $poItem->purchaseOrder;
+        $formula = $poItem->formula;
 
-        // Ambil sesi cek yang sudah ada untuk PO ini (untuk peringatan duplikasi)
+        // Ambil sesi cek yang sudah ada untuk item PO ini (untuk peringatan duplikasi)
         $existingChecks = PpicMaterialCheck::with(['creator', 'details', 'uom'])
-            ->where('po_id', $poId)
+            ->where('po_item_id', $poItemId)
             ->orderByDesc('created_at')
             ->get();
 

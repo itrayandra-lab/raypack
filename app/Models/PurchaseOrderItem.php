@@ -96,6 +96,14 @@ class PurchaseOrderItem extends Model
     }
 
     /**
+     * Relasi ke PpicMaterialCheck (cek bahan baku per item PO).
+     */
+    public function materialChecks()
+    {
+        return $this->hasMany(\App\Models\PpicMaterialCheck::class, 'po_item_id');
+    }
+
+    /**
      * Relasi ke log perubahan formula saat verifikasi.
      */
     public function verificationLogs()

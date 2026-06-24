@@ -33,7 +33,7 @@
                 @endif
 
                 <div class="alert alert-info" style="margin-bottom: 16px;">
-                    <i class="fa fa-info-circle"></i> Menampilkan PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
+                    <i class="fa fa-info-circle"></i> Menampilkan item produk PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
                 </div>
 
                 <div class="table-responsive">
@@ -41,13 +41,11 @@
                         <thead>
                             <tr>
                                 <th style="width: 40px;">#</th>
-                                <th>Nomor PO</th>
-                                <th>Tanggal PO</th>
-                                <th>Nama Customer</th>
-                                <th>Produk & Detail</th>
-                                <th>Verifikasi Formulasi</th>
+                                <th>Informasi PO</th>
+                                <th>Produk</th>
+                                <th>Status Formulasi</th>
                                 <th>Cek Bahan</th>
-                                <th style="width: 130px;">Aksi</th>
+                                <th style="width: 160px;">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -116,19 +114,17 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'po_number_display', name: 'po_number', searchable: false },
-            { data: 'po_date_display', name: 'po_date', searchable: false },
-            { data: 'customer_name', name: 'customer.nama_customer', searchable: false },
-            { data: 'items_info', orderable: false, searchable: false },
-            { data: 'verification_status', orderable: false, searchable: false },
-            { data: 'status', orderable: false, searchable: false },
+            { data: 'informasi_po', name: 'informasi_po', orderable: false, searchable: false },
+            { data: 'produk', orderable: false, searchable: false },
+            { data: 'status_formulasi', orderable: false, searchable: false },
+            { data: 'cek_bahan', orderable: false, searchable: false },
             { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[2, 'desc']], // Order by po_date descending
+        order: [[0, 'asc']],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
-            zeroRecords: "Tidak ada data PO Finish Good status Proses",
+            zeroRecords: "Tidak ada data item produk PO Finish Good status Proses",
             info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
             infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
             infoFiltered: "(disaring dari _MAX_ total data)",
