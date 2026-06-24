@@ -339,9 +339,15 @@ class FormulaController extends Controller
         }
 
         $sequentialNoPadded = str_pad($sequentialNo, 4, '0', STR_PAD_LEFT);
-        $trialNo = 1; 
+        $trialNo = 1;
         $trialNoPadded = str_pad($trialNo, 3, '0', STR_PAD_LEFT);
         $generatedFormulaNo = "LCA/{$sequentialNoPadded}/{$trialNoPadded}/{$currentDate}";
+
+        while (Formula::where('formula_no', $generatedFormulaNo)->exists()) {
+            $trialNo++;
+            $trialNoPadded = str_pad($trialNo, 3, '0', STR_PAD_LEFT);
+            $generatedFormulaNo = "LCA/{$sequentialNoPadded}/{$trialNoPadded}/{$currentDate}";
+        }
 
         $page = 'Buat Formulasi dari Sample Request';
         $customers = Customer::all();
