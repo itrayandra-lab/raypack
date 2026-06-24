@@ -19,7 +19,7 @@ class CacheApiResponse
             return $next($request);
         }
 
-        $cacheKey = 'api_cache_' . md5($request->fullUrl());
+        $cacheKey = 'api_cache_new' . md5($request->fullUrl());
 
         $cached = Cache::get($cacheKey);
         if ($cached !== null) {
