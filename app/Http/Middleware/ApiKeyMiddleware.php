@@ -9,7 +9,7 @@ class ApiKeyMiddleware
 {
     public function handle(Request $request, Closure $next)
     {
-        $apiKey = $request->header('X-API-Key');
+        $apiKey = $request->header('X-API-Key') ?? $request->query('key');
         
         if (!$apiKey || $apiKey !== config('app.api_access_key')) {
             return response()->json([
