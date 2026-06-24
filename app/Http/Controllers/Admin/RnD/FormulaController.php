@@ -435,7 +435,7 @@ class FormulaController extends Controller
 
             $formula = Formula::create([
                 'formula_no' => $formulaNumbers['formula_no'],
-                'trial_no' => $request->trial_no,
+                'trial_no' => $formulaNumbers['trial_no'],
                 'sequence_no' => $formulaNumbers['sequence_no'],
                 'trial_date' => $request->trial_date,
                 'sample_request_id' => $request->sample_request_id,

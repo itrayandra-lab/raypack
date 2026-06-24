@@ -119,12 +119,21 @@ class Formula extends Model
             ->count() + 1;
 
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
-        $trialFormatted = $trialNo ? str_pad($trialNo, 3, '0', STR_PAD_LEFT) : '001';
+        $trialCounter = $trialNo ? (int)$trialNo : 1;
+        $trialFormatted = str_pad($trialCounter, 3, '0', STR_PAD_LEFT);
+
+        $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+
+        while (self::where('formula_no', $formulaNo)->exists()) {
+            $trialCounter++;
+            $trialFormatted = str_pad($trialCounter, 3, '0', STR_PAD_LEFT);
+            $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+        }
 
         return [
-            'formula_no' => "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}",
+            'formula_no' => $formulaNo,
             'sequence_no' => $monthlyCount,
-            'trial_no' => $trialNo ?: '1'
+            'trial_no' => (string)$trialCounter
         ];
     }
 
