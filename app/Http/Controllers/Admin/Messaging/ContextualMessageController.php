@@ -109,7 +109,11 @@ class ContextualMessageController extends Controller
 
         $conv->touch();
 
-        broadcast(new MessageSentBroadcast($message));
+        try {
+            broadcast(new MessageSentBroadcast($message));
+        } catch (\Throwable $e) {
+            \Log::warning('Broadcast message skipped: ' . $e->getMessage());
+        }
 
         $this->notifyOtherParticipants($conv->id, $request->body, $request->context_type, $request->context_id);
 
