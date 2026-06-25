@@ -848,16 +848,28 @@ class ProduksiController extends Controller
                 if (Fpdf::GetY() > $pageH - 40) {
                     Fpdf::AddPage('P', 'A4');
                 }
+                $yRow = Fpdf::GetY();
+                $yAfterLeft = $yRow;
+
                 // Left column
                 if (isset($left[$r])) {
                     Fpdf::SetFont('Arial', 'B', 9);
                     Fpdf::Cell($labelW, $lineH, $left[$r][0], 0, 0, 'L');
                     Fpdf::SetFont('Arial', '', 9);
-                    Fpdf::Cell($midX - $margin - $labelW, $lineH, ':  ' . $left[$r][1], 0, 0, 'L');
+                    $leftVal = ':  ' . $left[$r][1];
+                    $leftAvailW = $midX - $margin - $labelW;
+                    if ($r === 0) {
+                        Fpdf::MultiCell($leftAvailW, $lineH, $leftVal, 0, 'L');
+                        $yAfterLeft = Fpdf::GetY();
+                    } else {
+                        Fpdf::Cell($leftAvailW, $lineH, $leftVal, 0, 0, 'L');
+                    }
                 } else {
                     Fpdf::Cell($midX - $margin, $lineH, '', 0, 0, 'L');
                 }
-                // Right column
+
+                // Right column — draw at same Y as left row start
+                Fpdf::SetXY($midX, $yRow);
                 if (isset($right[$r])) {
                     Fpdf::SetFont('Arial', 'B', 9);
                     Fpdf::Cell($labelW, $lineH, $right[$r][0], 0, 0, 'L');
@@ -866,6 +878,8 @@ class ProduksiController extends Controller
                 } else {
                     Fpdf::Cell(0, $lineH, '', 0, 1, 'L');
                 }
+
+                Fpdf::SetY(max($yAfterLeft, Fpdf::GetY()));
             }
 
             Fpdf::Ln(3);
