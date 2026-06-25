@@ -28,7 +28,11 @@ class Notification extends Model
     protected static function booted()
     {
         static::created(function ($notification) {
-            broadcast(new NotificationBroadcast($notification));
+            try {
+                broadcast(new NotificationBroadcast($notification));
+            } catch (\Throwable $e) {
+                \Log::warning('Broadcast notification skipped: ' . $e->getMessage());
+            }
         });
     }
 
