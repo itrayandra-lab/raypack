@@ -239,7 +239,7 @@ class MaterialRequirementService
                 'overhead_type'  => $overheadType,
                 'overhead_value' => $overheadValue,
                 'total_produksi' => $totalProduksi,
-                'uom_id'         => $poItem->uom_id,
+                'uom_id'         => 3,
                 'created_by'     => $userId,
             ]);
 

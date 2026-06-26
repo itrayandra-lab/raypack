@@ -233,7 +233,7 @@
                                     </tr>
                                     <tr>
                                         <td>Netto Produk</td>
-                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
+                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> gr</td>
                                     </tr>
                                     <tr>
                                         <td>Overhead</td>
@@ -241,7 +241,7 @@
                                     </tr>
                                     <tr>
                                         <th>Total Produksi</th>
-                                        <th><span id="prev-total" class="text-primary" style="font-size:16px;">0</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</th>
+                                        <th><span id="prev-total" class="text-primary" style="font-size:16px;">0</span> gr</th>
                                     </tr>
                                 </table>
                             </div>
@@ -321,7 +321,7 @@ function updateOverheadUnit() {
         $('#overhead-unit-label').text('%');
         $('#overhead_value').attr('max', 100);
     } else if (type === 'Nominal') {
-        $('#overhead-unit-label').text('{{ $poItem->uom ? $poItem->uom->symbol : "pcs" }}');
+        $('#overhead-unit-label').text('gr');
         $('#overhead_value').removeAttr('max');
     } else {
         $('#overhead-unit-label').text('-');
