@@ -104,6 +104,28 @@
                                 <span>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</span>
                             </div>
                             <div class="info-item">
+                                <strong>Expired Date:</strong>
+                                <span>
+                                    @if($stock->expiry_date)
+                                        @php
+                                            $expired = \Carbon\Carbon::parse($stock->expiry_date);
+                                            $now = \Carbon\Carbon::today();
+                                            $diffDays = $now->diffInDays($expired, false);
+                                        @endphp
+                                        {{ $expired->format('d/m/Y') }}
+                                        @if($diffDays < 0)
+                                            <span class="label label-danger">Expired</span>
+                                        @elseif($diffDays <= 30)
+                                            <span class="label label-warning">{{ $diffDays }} hari lagi</span>
+                                        @else
+                                            <span class="label label-success">Aktif</span>
+                                        @endif
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </span>
+                            </div>
+                            <div class="info-item">
                                 <strong>Status QC:</strong>
                                 <span>
                                     @php

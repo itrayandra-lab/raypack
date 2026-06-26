@@ -867,7 +867,8 @@ class ProductApprovalController extends Controller
 
                     $q->orWhereHas('formula', function ($fq) use ($company) {
                         $fq->where('sales_id', $company->id);
-                    })->orWhereHas('formula.sampleRequest', function ($srq) use ($company) {
+                    });
+                    $q->orWhereHas('formula.sampleRequest', function ($srq) use ($company) {
                         $srq->where('no_request', 'like', $company->code . '%');
                     });
                 }

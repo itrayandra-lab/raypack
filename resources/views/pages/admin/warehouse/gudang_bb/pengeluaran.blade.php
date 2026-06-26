@@ -109,15 +109,14 @@
                         <thead>
                             <tr>
                                 <th width="5%">#</th>
-                                <th>Tanggal Transaksi</th>
-                                <th>Batch Number</th>
-                                <th>Item</th>
-                                <th>Supplier</th>
-                                <th>Qty Keluar</th>
-                                <th>Referensi</th>
-                                <th>Diproses Oleh</th>
-                                <th>Waktu Proses</th>
+                                <th width="10%">Tanggal Keluar</th>
+                                <th width="10%">Batch Number</th>
+                                <th width="30%">Bahan Baku</th>
+                                <th width="10%">Qty Keluar</th>
+                                <th width="15%">Referensi</th>
+                                <th width="15%">Oprator</th>
                                 <th>Catatan</th>
+                                <th width="8%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -160,15 +159,14 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'transaction_date_display', name: 'transaction_date' },
+            { data: 'tanggal_keluar', name: 'transaction_date' },
             { data: 'batch_number_display', name: 'batch_number' },
-            { data: 'item_name', name: 'stock.item.ingredient_name' },
-            { data: 'supplier_name', name: 'stock.supplier.supplier_name' },
+            { data: 'bahan_baku', name: 'stock.item.ingredient_name' },
             { data: 'qty_out_display', orderable: false, searchable: false },
             { data: 'reference_no_display', name: 'reference_no' },
-            { data: 'creator_name', name: 'creator.name' },
-            { data: 'created_at_display', name: 'created_at' },
+            { data: 'oprator', name: 'creator.name' },
             { data: 'notes_display', name: 'notes' },
+            { data: 'action', orderable: false, searchable: false, className: 'text-center' },
         ],
         order: [[1, 'desc']], // Order by transaction_date descending
         language: {
@@ -211,6 +209,45 @@ $(document).ready(function () {
         
         // Reload table
         table.ajax.reload();
+    });
+
+    // Delete pengeluaran
+    $(document).on('click', '.btn-delete-pengeluaran', function(e) {
+        e.preventDefault();
+        var id    = $(this).data('id');
+        var batch = $(this).data('batch');
+        Swal.fire({
+            title: 'Hapus Pengeluaran?',
+            text: 'Stok "' + batch + '" akan dikembalikan. Lanjutkan?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dd4b39',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("warehouse.gudang-bb.pengeluaran.destroy", "") }}/' + id,
+                    type: 'POST',
+                    data: { _token: '{{ csrf_token() }}', _method: 'DELETE' },
+                    dataType: 'json',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire('Berhasil', res.message, 'success');
+                            table.ajax.reload(null, false);
+                        } else {
+                            Swal.fire('Gagal', res.message || 'Terjadi kesalahan.', 'error');
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire('Gagal', msg, 'error');
+                    }
+                });
+            }
+        });
     });
 });
 </script>

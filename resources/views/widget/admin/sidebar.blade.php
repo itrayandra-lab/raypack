@@ -737,7 +737,7 @@
                 @canany(['ppic.produksi.view', 'ppic.produksi.create'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan']) }}">
                         <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -745,6 +745,11 @@
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}" href="{{ route('ppic.produksi.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Produksi
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Penimbangan') }}" href="{{ route('ppic.produksi.penimbangan') }}">
+                                <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
                         </li>
                         @endcan

@@ -115,14 +115,13 @@
                     <table id="produksi-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
-                                <th style="width: 30px;">#</th>
-                                <th style="width: 180px;">Info PO</th>
-                                <th>Produk</th>
-                                <th>Batch</th>
-                                <th>Netto & Qty</th>
-                                <th>Estimasi Produk</th>
-                                <th style="width: 140px;">Tgl Produksi</th>
-                                <th style="width: 120px;">Status</th>
+                                <th style="width: 30px;">No</th>
+                                <th style="width: 180px;">Informasi PO</th>
+                                <th>Informasi Produk</th>
+                                <th>Setup Produksi</th>
+                                <th style="width: 80px;">Jumlah Produksi</th>
+                                <th style="width: 50px;">Jadwal Produksi</th>
+                                <th style="width: 80px;">Status Produksi</th>
                                 <th style="width: 80px;">Aksi</th>
                             </tr>
                         </thead>
@@ -277,11 +276,10 @@ $(document).ready(function () {
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'info_po', name: 'info_po', orderable: false, searchable: true },
             { data: 'product_info', name: 'product_info' },
-            { data: 'batch_info', name: 'batch_info' },
-            { data: 'netto_qty', name: 'netto_qty', orderable: false, searchable: false },
-            { data: 'estimasi', name: 'estimasi', orderable: false, searchable: false },
-            { data: 'tgl_produksi', name: 'tgl_produksi', orderable: true, searchable: false },
-            { data: 'status', orderable: false,
+            { data: 'setup_produksi', name: 'setup_produksi', orderable: false, searchable: true },
+            { data: 'jumlah_produksi', orderable: false, searchable: false },
+            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false },
+            { data: 'status_produksi', orderable: false,
               createdCell: function (td, cellData) {
                   if (cellData) {
                       var m = cellData.match(/status-(pending|planned|in_progress|completed|rejected)/);
