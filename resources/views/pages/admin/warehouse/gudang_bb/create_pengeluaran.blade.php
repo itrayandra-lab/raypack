@@ -79,7 +79,7 @@
                             </div>
                         @else
                         <div class="row">
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <div class="form-group">
                                     <label>Pilih Booking PPIC <span class="text-danger">*</span></label>
                                     <select name="reserve_id" id="reserve-select" class="form-control select2-reserve" style="width:100%">
@@ -108,7 +108,14 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Tanggal <span class="text-danger">*</span></label>
+                                    <input type="date" name="transaction_date" class="form-control"
+                                           value="{{ old('transaction_date', date('Y-m-d')) }}">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
                                 <div class="form-group">
                                     <label>Nomor Referensi <span class="text-danger">*</span></label>
                                     <input type="text" name="reference_no" id="ref-reserve" class="form-control"
@@ -116,7 +123,7 @@
                                            placeholder="Nomor SPK / WO" required>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-2">
                                 <div class="form-group">
                                     <label>Keterangan</label>
                                     <input type="text" name="notes" class="form-control"

@@ -775,6 +775,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran')->middleware('permission:wh-ing.stock.release');
         Route::get('/pengeluaran/create', 'createPengeluaran')->name('pengeluaran.create')->middleware('permission:wh-ing.stock.release');
         Route::post('/pengeluaran',     'storePengeluaran')->name('pengeluaran.store')->middleware('permission:wh-ing.stock.release');
+        Route::get('/pengeluaran/{movement}/edit', 'editPengeluaran')->name('pengeluaran.edit')->middleware('permission:wh-ing.stock.release');
+        Route::put('/pengeluaran/{movement}', 'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-ing.stock.release');
+        Route::delete('/pengeluaran/{movement}', 'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-ing.stock.release');
         Route::post('/keluar',          'prosesKeluar')->name('keluar')->middleware('permission:wh-ing.stock.release');
         Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');

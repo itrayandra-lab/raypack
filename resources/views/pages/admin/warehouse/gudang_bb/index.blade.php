@@ -265,9 +265,20 @@
                 {{-- Alert hasil --}}
                 <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
 
-                <div class="form-group" style="margin-top:12px;">
-                    <label>Catatan <small class="text-muted">(opsional)</small></label>
-                    <textarea id="modal_notes" class="form-control" rows="2" placeholder="Catatan pengeluaran..."></textarea>
+                <div class="row" style="margin-top:12px;">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Tanggal <span class="text-danger">*</span></label>
+                            <input type="date" id="modal_transaction_date" class="form-control"
+                                   value="{{ date('Y-m-d') }}">
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Catatan <small class="text-muted">(opsional)</small></label>
+                            <textarea id="modal_notes" class="form-control" rows="2" placeholder="Catatan pengeluaran..."></textarea>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -508,7 +519,7 @@ $(document).ready(function () {
     $('#btn-submit-keluar').on('click', function() {
         var mode    = $('#modal_mode').val();
         var stockId = $('#modal_stock_id').val();
-        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val() };
+        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val(), transaction_date: $('#modal_transaction_date').val() };
 
         if (mode === 'direct') {
             var qty = parseFloat($('#modal_qty_direct').val()) || 0;
@@ -580,6 +591,7 @@ $(document).ready(function () {
     // Reset modal saat ditutup
     $('#modalKeluar').on('hidden.bs.modal', function() {
         $('#modal_qty_direct, #modal_ref_direct, #modal_notes').val('');
+        $('#modal_transaction_date').val('{{ date('Y-m-d') }}');
         $('#reserve-tbody').empty();
         $('#badge-reserve-count').hide();
         $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
