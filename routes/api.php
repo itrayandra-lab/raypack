@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\FormulationController;
 use App\Http\Controllers\Api\FormulaSpecificationController;
 use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\PurchaseOrderController;
+use App\Http\Controllers\Api\FormulationVerificationController as ApiFormulationVerificationController;
 use App\Http\Controllers\Api\SampleRequestController;
 use App\Http\Controllers\Api\UserController;
 
@@ -37,6 +38,10 @@ Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:100,1', 'cache
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index']);
     Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
     Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
+
+    # Formulation Verification
+    Route::get('/formulation-verifications', [ApiFormulationVerificationController::class, 'index']);
+    Route::get('/formulation-verifications/{id}', [ApiFormulationVerificationController::class, 'show']);
 
     # Procedures
     Route::get('/procedures', [ProcedureController::class, 'index']);
