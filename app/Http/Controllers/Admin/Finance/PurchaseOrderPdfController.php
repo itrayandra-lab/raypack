@@ -581,8 +581,8 @@ class PurchaseOrderPdfController extends Controller
 
         $cNo   = 10;
         $cNetto= 20;
-        $cForm = 35;
-        $cQty  = 20;
+        $cForm = 30;
+        $cQty  = 15;
         if ($showPrices) {
             $cHarga= 25;
             $cSub  = 30;
@@ -647,8 +647,12 @@ class PurchaseOrderPdfController extends Controller
                 $qty       = number_format($item->qty, 0, ',', '.');
 
                 $charsPerLine = max(1, (int)floor($cDesc / 1.8));
-                $lines = max(1, ceil(strlen($desc) / $charsPerLine));
-                $rowH  = max(5, $lines * 4 + 1);
+                $segments = explode("\n", $desc);
+                $lines = 0;
+                foreach ($segments as $seg) {
+                    $lines += max(1, ceil(strlen($seg) / $charsPerLine));
+                }
+                $rowH  = max(5, $lines * 4 + 2);
 
                 $x = \Fpdf::GetX();
                 $y = \Fpdf::GetY();
