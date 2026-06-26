@@ -233,7 +233,7 @@
                                     </tr>
                                     <tr>
                                         <td>Netto Produk</td>
-                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> gr</td>
+                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
                                     </tr>
                                     <tr>
                                         <td>Overhead</td>
@@ -301,7 +301,7 @@ function updatePreview() {
         overheadDesc = overheadVal + '%';
     } else if (overheadType === 'Nominal') {
         total        = base + overheadVal;
-        overheadDesc = overheadVal.toFixed(3);
+        overheadDesc = formatNum(overheadVal);
     }
 
     $('#prev-qty').text(formatNum(qty));
