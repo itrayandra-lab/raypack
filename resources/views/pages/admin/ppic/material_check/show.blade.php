@@ -79,7 +79,7 @@
                         </tr>
                         <tr>
                             <th>Qty Produksi</th>
-                            <td>{{ fmtNum($check->qty_produksi) }} unit</td>
+                            <td>{{ fmtNum($check->qty_produksi) }} pcs</td>
                             <th>Overhead</th>
                             <td>
                                 @if ($check->overhead_type === 'None' || $check->overhead_value == 0)

@@ -49,7 +49,7 @@
                                     ? number_format($qtyVal, 0, ',', '.')
                                     : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
                             @endphp
-                            <strong>{{ $qtyFmt }}</strong> unit
+                            <strong>{{ $qtyFmt }}</strong> pcs
                         </td>
                     </tr>
                     <tr>
@@ -107,7 +107,7 @@
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;' : '' }}font-size:13px;">
                         <div>
                             <span class="text-muted" style="margin-right:8px;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                            <strong>{{ $fmtQty($ec->qty_produksi) }} unit</strong>
+                            <strong>{{ $fmtQty($ec->qty_produksi) }} pcs</strong>
                             <span class="text-muted" style="margin:0 4px;">·</span>
                             {{ $ec->creator ? $ec->creator->name : '-' }}
                         </div>
@@ -174,7 +174,7 @@
                                     @error('qty_produksi')
                                         <span class="help-block">{{ $message }}</span>
                                     @enderror
-                                    <small class="text-muted">Qty PO: {{ $qtyFmt }} unit</small>
+                                    <small class="text-muted">Qty PO: {{ $qtyFmt }} pcs</small>
                                 </div>
                             </div>
                             <div class="col-md-3">
@@ -229,7 +229,7 @@
                                 <table class="table table-condensed" style="margin-bottom:0;">
                                     <tr>
                                         <td width="40%">Qty Produksi</td>
-                                        <td><span id="prev-qty">0</span> unit</td>
+                                        <td><span id="prev-qty">0</span> pcs</td>
                                     </tr>
                                     <tr>
                                         <td>Netto Produk</td>
@@ -321,7 +321,7 @@ function updateOverheadUnit() {
         $('#overhead-unit-label').text('%');
         $('#overhead_value').attr('max', 100);
     } else if (type === 'Nominal') {
-        $('#overhead-unit-label').text('{{ $poItem->uom ? $poItem->uom->symbol : "unit" }}');
+        $('#overhead-unit-label').text('{{ $poItem->uom ? $poItem->uom->symbol : "pcs" }}');
         $('#overhead_value').removeAttr('max');
     } else {
         $('#overhead-unit-label').text('-');
@@ -339,7 +339,7 @@ $(document).ready(function () {
     $('#form-cek').on('submit', function (e) {
         var qty = parseFloat($('#qty_produksi').val()) || 0;
         if (qty > QTY_PO) {
-            if (!confirm('Qty produksi (' + formatNum(qty) + ') melebihi qty PO (' + formatNum(QTY_PO) + ' unit). Apakah Anda yakin ingin melanjutkan?')) {
+            if (!confirm('Qty produksi (' + formatNum(qty) + ') melebihi qty PO (' + formatNum(QTY_PO) + ' pcs). Apakah Anda yakin ingin melanjutkan?')) {
                 e.preventDefault();
             }
         }
