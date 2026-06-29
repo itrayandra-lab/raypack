@@ -530,8 +530,6 @@ $(document).ready(function () {
             payload.qty          = qty;
             payload.reference_no = ref;
         } else {
-            var ref = 'BOOKING/' + stockId + '/' + Date.now();
-
             var selected = [];
             $('.check-reserve:checked').each(function() {
                 var $row = $(this).closest('tr');
@@ -540,7 +538,7 @@ $(document).ready(function () {
             });
             if (selected.length === 0) { showModalAlert('danger', 'Pilih minimal 1 booking.'); return; }
 
-            payload.reference_no = ref;
+            payload.reference_no = '';
             $.each(selected, function(i, item) {
                 payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
                 payload['reserves[' + i + '][qty]']        = item.qty;

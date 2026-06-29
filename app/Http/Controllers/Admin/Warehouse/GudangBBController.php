@@ -930,13 +930,13 @@ class GudangBBController extends Controller
                 ->addColumn('action', function($movement) {
                     $editUrl = route('warehouse.gudang-bb.pengeluaran.edit', $movement);
                     $btn = '<div class="btn-group">';
-                    $btn .= '<button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                    $btn .= 'Aksi <span class="caret"></span></button>';
+                    $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    $btn .= '<i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-pencil text-warning"></i> Edit</a></li>';
+                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
                     $btn .= '<li role="separator" class="divider"></li>';
                     $btn .= '<li><a href="#" class="text-danger btn-delete-pengeluaran" data-id="' . $movement->id . '" data-batch="' . e($movement->batch_number ?? '-') . '">';
-                    $btn .= '<i class="fa fa-trash"></i> Delete</a></li>';
+                    $btn .= '<i class="fa fa-trash text-danger"></i> Hapus</a></li>';
                     $btn .= '</ul></div>';
                     return $btn;
                 })
@@ -1002,10 +1002,11 @@ class GudangBBController extends Controller
         try {
             if ($request->mode === 'reserve') {
                 $reserve = StockReserve::findOrFail($request->reserve_id);
+                $ref = $reserve->reference_no ?? '';
                 $this->stockService->releaseStock(
                     $reserve,
                     (float) $request->qty,
-                    $request->reference_no,
+                    $request->reference_no ?: $ref,
                     $userId,
                     $request->notes,
                     $transactionDate
@@ -1144,6 +1145,19 @@ class GudangBBController extends Controller
             $stock->last_updated   = now();
             $stock->save();
 
+            if ($movement->stock_reserve_id) {
+                $reserve = StockReserve::lockForUpdate()->find($movement->stock_reserve_id);
+                if ($reserve && $reserve->status === 'Consumed') {
+                    $reserve->status = 'Pending';
+
+                    $stock->qty_reserved += $reserve->qty_number;
+                    $stock->qty_available -= $reserve->qty_number;
+                    $stock->save();
+
+                    $reserve->save();
+                }
+            }
+
             $movement->delete();
         });
 
@@ -1215,10 +1229,11 @@ class GudangBBController extends Controller
                 \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes, $transactionDate) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
+                        $ref = $reserve->reference_no ?? '';
                         $this->stockService->releaseStock(
                             $reserve,
                             (float) $item['qty'],
-                            $request->reference_no,
+                            $ref,
                             $userId,
                             $notes,
                             $transactionDate

@@ -509,8 +509,6 @@ $(document).ready(function () {
             payload.qty          = qty;
             payload.reference_no = ref;
         } else {
-            var ref = 'BOOKING/' + stockId + '/' + Date.now();
-
             var selected = [];
             $('.check-reserve:checked').each(function() {
                 var $row = $(this).closest('tr');

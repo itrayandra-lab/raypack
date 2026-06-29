@@ -423,6 +423,7 @@ StockMovement::create([
                 'reference_no'      => $referenceNo,
                 'referensi_product' => $reserve->referensi_product,
                 'product_id'        => $reserve->product_id,
+                'stock_reserve_id'  => $reserve->id,
                 'notes'             => $finalNotes,
                 'created_by'        => $userId,
             ]);

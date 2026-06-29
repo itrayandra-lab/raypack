@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PackagingType;
 use App\Models\ProcurementOrder;
 use App\Models\Stock;
+use App\Models\StockMovement;
 use App\Models\StockReserve;
 use App\Models\Supplier;
 use App\Models\Uom;
@@ -15,6 +16,7 @@ use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class GudangBKController extends Controller
@@ -759,8 +761,21 @@ class GudangBKController extends Controller
                 ->addColumn('transaction_date_display', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
                 ->addColumn('created_at_display',       fn($m) => $m->created_at ? $m->created_at->format('d/m/Y H:i') : '-')
                 ->addColumn('creator_name',             fn($m) => optional($m->creator)->name ?? '-')
-                ->addColumn('notes_display',            fn($m) => $m->notes ?? '-')
-                ->rawColumns([])
+            ->addColumn('notes_display',            fn($m) => $m->notes ?? '-')
+            ->addColumn('action', function($m) {
+                $editUrl = route('warehouse.gudang-bk.pengeluaran.edit', $m);
+                $btn = '<div class="btn-group">';
+                $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                $btn .= '<i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
+                $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
+                $btn .= '<li role="separator" class="divider"></li>';
+                $btn .= '<li><a href="#" class="text-danger btn-delete-pengeluaran" data-id="' . $m->id . '" data-batch="' . e($m->batch_number ?? '-') . '">';
+                $btn .= '<i class="fa fa-trash text-danger"></i> Hapus</a></li>';
+                $btn .= '</ul></div>';
+                return $btn;
+            })
+            ->rawColumns(['item_name', 'action'])
                 ->make(true);
         }
 
@@ -827,10 +842,11 @@ class GudangBKController extends Controller
                 \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
+                        $ref = $reserve->reference_no ?? '';
                         $this->stockService->releaseStock(
                             $reserve,
                             (float) $item['qty'],
-                            $request->reference_no,
+                            $ref,
                             $userId,
                             $notes
                         );
@@ -883,5 +899,112 @@ class GudangBKController extends Controller
         ]];
 
         return response()->json($suppliers);
+    }
+
+    public function editPengeluaran(StockMovement $movement)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
+        abort_if($movement->movement_type !== 'Keluar', 404);
+        abort_unless($movement->stock && $movement->stock->warehouses_category === 'Gudang Bahan Pengemas', 404);
+
+        $movement->load(['stock.packagingType', 'stock.supplier', 'stock.uom', 'creator']);
+        $page = 'Gudang Bahan Pengemas - Edit Pengeluaran';
+
+        return view('pages.admin.warehouse.gudang_bk.edit_pengeluaran', compact('movement', 'page'));
+    }
+
+    public function updatePengeluaran(Request $request, StockMovement $movement)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
+        abort_if($movement->movement_type !== 'Keluar', 404);
+        abort_unless($movement->stock && $movement->stock->warehouses_category === 'Gudang Bahan Pengemas', 404);
+
+        $request->validate([
+            'qty'              => 'required|numeric|min:0.001',
+            'transaction_date' => 'required|date',
+            'reference_no'     => 'nullable|string|max:255',
+            'notes'            => 'nullable|string',
+        ]);
+
+        DB::transaction(function () use ($request, $movement) {
+            $newQty = (float) $request->qty;
+            $oldQty = abs($movement->converted_qty);
+            $diff   = $newQty - $oldQty;
+
+            $stock = Stock::lockForUpdate()->findOrFail($movement->stock_id);
+
+            if ($stock->expiry_date && Carbon::parse($stock->expiry_date)->isPast()) {
+                throw new \Exception('Stok sudah kadaluwarsa, tidak dapat mengubah pengeluaran.');
+            }
+
+            if ($diff != 0) {
+                if ($diff > 0 && $diff > $stock->qty_available) {
+                    throw new \Exception(
+                        "Stok tersedia tidak mencukupi. Dibutuhkan tambahan {$diff} " . uom_lowest_label($stock->uom) . ", tersedia {$stock->qty_available}."
+                    );
+                }
+
+                $stock->qty_available -= $diff;
+                $stock->qty_total     -= $diff;
+                $stock->last_updated   = now();
+                $stock->save();
+
+                $movement->update([
+                    'qty_change'    => -$newQty,
+                    'converted_qty' => $newQty,
+                ]);
+            }
+
+            $movement->update([
+                'transaction_date' => $request->transaction_date,
+                'reference_no'     => $request->reference_no,
+                'notes'            => $request->notes,
+            ]);
+        });
+
+        return redirect()->route('warehouse.gudang-bk.pengeluaran')
+            ->with('success', 'Data pengeluaran bahan pengemas berhasil diperbarui.');
+    }
+
+    public function destroyPengeluaran(StockMovement $movement)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
+        abort_if($movement->movement_type !== 'Keluar', 404);
+        abort_unless($movement->stock && $movement->stock->warehouses_category === 'Gudang Bahan Pengemas', 404);
+
+        DB::transaction(function () use ($movement) {
+            $stock = Stock::lockForUpdate()->findOrFail($movement->stock_id);
+            $qty   = abs($movement->converted_qty);
+
+            $stock->qty_available += $qty;
+            $stock->qty_total     += $qty;
+            $stock->last_updated   = now();
+            $stock->save();
+
+            if ($movement->stock_reserve_id) {
+                $reserve = StockReserve::lockForUpdate()->find($movement->stock_reserve_id);
+                if ($reserve && $reserve->status === 'Consumed') {
+                    $reserve->status = 'Pending';
+
+                    $stock->qty_reserved += $reserve->qty_number;
+                    $stock->qty_available -= $reserve->qty_number;
+                    $stock->save();
+
+                    $reserve->save();
+                }
+            }
+
+            $movement->delete();
+        });
+
+        if (request()->expectsJson() || request()->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data pengeluaran berhasil dihapus dan stok dikembalikan.'
+            ]);
+        }
+
+        return redirect()->route('warehouse.gudang-bk.pengeluaran')
+            ->with('success', 'Data pengeluaran berhasil dihapus dan stok dikembalikan.');
     }
 }
