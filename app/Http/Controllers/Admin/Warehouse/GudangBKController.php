@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Fpdf\PackagingLabelFpdf;
 use App\Models\PackagingType;
 use App\Models\ProcurementOrder;
 use App\Models\Stock;
@@ -404,7 +405,18 @@ class GudangBKController extends Controller
         $suppliers = Supplier::orderBy('supplier_name')->get();
         $page = 'Gudang Bahan Pengemas - Stok';
 
-        return view('pages.admin.warehouse.gudang_bk.index', compact('suppliers', 'page'));
+        $batches = Stock::with('packagingType')
+            ->byWarehouseCategory('Gudang Bahan Pengemas')
+            ->where('status_qc', 'Release')
+            ->orderBy('batch_number')
+            ->get(['id', 'batch_number', 'item_id', 'item_type', 'supplier_id'])
+            ->map(fn($s) => [
+                'id'          => $s->id,
+                'text'        => $s->batch_number . ' — ' . optional($s->packagingType)->package_name,
+                'supplier_id' => $s->supplier_id,
+            ]);
+
+        return view('pages.admin.warehouse.gudang_bk.index', compact('suppliers', 'page', 'batches'));
     }
 
     /**
@@ -1006,5 +1018,63 @@ class GudangBKController extends Controller
 
         return redirect()->route('warehouse.gudang-bk.pengeluaran')
             ->with('success', 'Data pengeluaran berhasil dihapus dan stok dikembalikan.');
+    }
+
+    public function searchBatches(Request $request)
+    {
+        $search = $request->input('q', '');
+        $page = (int) $request->input('page', 1);
+        $limit = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = Stock::with(['packagingType', 'supplier', 'uom'])
+            ->byWarehouseCategory('Gudang Bahan Pengemas')
+            ->where('status_qc', 'Release')
+            ->orderBy('batch_number');
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('batch_number', 'like', "%{$search}%")
+                  ->orWhereHas('packagingType', function ($pq) use ($search) {
+                      $pq->where('package_name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $total = $query->count();
+        $rows = $query->limit($limit)->offset($offset)->get();
+
+        $results = $rows->map(function ($stock) {
+            return [
+                'id'   => $stock->id,
+                'text' => $stock->batch_number . ' — ' . optional($stock->packagingType)->package_name,
+            ];
+        });
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => ['more' => ($offset + $limit) < $total],
+        ]);
+    }
+
+    public function printLabelBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        $ids = $request->input('ids', []);
+        if (empty($ids)) {
+            return redirect()->back()->with('error', 'Pilih minimal 1 batch.');
+        }
+
+        $stocks = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($stocks->isEmpty()) {
+            return redirect()->back()->with('error', 'Batch tidak ditemukan.');
+        }
+
+        $pdf = new PackagingLabelFpdf($stocks);
+        $pdf->build();
     }
 }

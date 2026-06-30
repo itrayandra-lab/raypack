@@ -212,6 +212,17 @@
     background-color: #fff !important;
     color: #333 !important;
 }
+
+.product-wrap {
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.4;
+}
+
+table.dataTable td.wrap-column {
+    white-space: normal;
+    word-break: break-word;
+}
 </style>
 
 <script>
@@ -247,7 +258,10 @@ $(document).ready(function() {
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],
-        pageLength: 25
+        pageLength: 25,
+        columnDefs: [
+            { targets: 4, className: 'wrap-column' }
+        ]
     });
 
     $('.status-filter').removeClass('active');

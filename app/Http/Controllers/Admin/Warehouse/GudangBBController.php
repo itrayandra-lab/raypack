@@ -10,6 +10,7 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
 use App\Models\Supplier;
+use App\Fpdf\RawMaterialLabelFpdf;
 use Illuminate\Support\Facades\DB;
 use App\Models\Uom;
 use App\Models\Warehouse;
@@ -523,7 +524,18 @@ class GudangBBController extends Controller
         $suppliers = Supplier::orderBy('supplier_name')->get();
         $page = 'Gudang Bahan Baku - Stok';
 
-        return view('pages.admin.warehouse.gudang_bb.index', compact('suppliers', 'page'));
+        $batches = Stock::with('item')
+            ->byWarehouseCategory('Gudang Bahan Baku')
+            ->where('status_qc', 'Release')
+            ->orderBy('batch_number')
+            ->get(['id', 'batch_number', 'item_id', 'item_type', 'supplier_id'])
+            ->map(fn($s) => [
+                'id'          => $s->id,
+                'text'        => $s->batch_number . ' — ' . optional($s->item)->ingredient_name,
+                'supplier_id' => $s->supplier_id,
+            ]);
+
+        return view('pages.admin.warehouse.gudang_bb.index', compact('suppliers', 'page', 'batches'));
     }
 
     /**
@@ -1302,5 +1314,63 @@ class GudangBBController extends Controller
                 'message' => 'Gagal membatalkan booking: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function searchBatches(Request $request)
+    {
+        $search = $request->input('q', '');
+        $page = (int) $request->input('page', 1);
+        $limit = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = Stock::with(['item', 'supplier', 'uom'])
+            ->byWarehouseCategory('Gudang Bahan Baku')
+            ->where('status_qc', 'Release')
+            ->orderBy('batch_number');
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('batch_number', 'like', "%{$search}%")
+                  ->orWhereHas('item', function ($iq) use ($search) {
+                      $iq->where('ingredient_name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $total = $query->count();
+        $rows = $query->limit($limit)->offset($offset)->get();
+
+        $results = $rows->map(function ($stock) {
+            return [
+                'id'   => $stock->id,
+                'text' => $stock->batch_number . ' — ' . optional($stock->item)->ingredient_name,
+            ];
+        });
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => ['more' => ($offset + $limit) < $total],
+        ]);
+    }
+
+    public function printLabelBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+
+        $ids = $request->input('ids', []);
+        if (empty($ids)) {
+            return redirect()->back()->with('error', 'Pilih minimal 1 batch.');
+        }
+
+        $stocks = Stock::with(['item', 'supplier', 'uom', 'warehouse'])
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($stocks->isEmpty()) {
+            return redirect()->back()->with('error', 'Batch tidak ditemukan.');
+        }
+
+        $pdf = new RawMaterialLabelFpdf($stocks);
+        $pdf->build();
     }
 }

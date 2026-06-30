@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Ppic;
 
+use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Production;
 use App\Models\ProductionItem;
@@ -652,211 +653,22 @@ class ProduksiController extends Controller
         $items = $query->get();
         $user  = Auth::user();
 
-        $pageW  = 297;
-        $pageH  = 210;
-        $margin = 8;
-
-        $fmtDateId = function($date) {
+        $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $fmtDateId = function($date) use ($months) {
             if (!$date) return '-';
-            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             $t = strtotime($date);
             return date('d', $t) . ' ' . $months[(int)date('m', $t) - 1] . ' ' . date('Y', $t);
         };
 
-        $fmtNum = function($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
-
-        Fpdf::AddPage('L', 'A4');
-        Fpdf::SetMargins($margin, $margin, $margin);
-        Fpdf::SetAutoPageBreak(true, 15);
-        Fpdf::AliasNbPages();
-
-        $wmPath = public_path('assets/watermak.png');
-        if (file_exists($wmPath)) {
-            $wmW = 80; $wmH = 50;
-            Fpdf::Image($wmPath, ($pageW - $wmW) / 2, ($pageH - $wmH) / 2, $wmW, $wmH);
-        }
-
-        $startY = Fpdf::GetY();
-        $logoPath = public_path('assets/logo.png');
-        if (file_exists($logoPath)) {
-            Fpdf::Image($logoPath, $margin, $startY, 30);
-        }
-
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::SetXY(42, $startY + 1);
-        Fpdf::Cell(80, 5, 'Lunaray Beauty Factory', 0, 1, 'L');
-        
-        Fpdf::SetFont('Arial', '', 6);
-        Fpdf::SetX(42);
-        Fpdf::MultiCell(80, 2.5, "Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih,\nKabupaten Bandung, Jawa Barat 40217", 0, 'L');
-        Fpdf::SetX(42);
-        Fpdf::Cell(80, 2.5, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
-        $yKiri = Fpdf::GetY();
-
         $periode = $fmtDateId($request->date_start) . ' s/d ' . $fmtDateId($request->date_end);
-        Fpdf::SetY($startY);
-        Fpdf::SetX(105);
-        Fpdf::SetFont('Arial', 'B', 12);
-        Fpdf::Cell(0, 7, 'RENCANA PRODUKSI', 0, 1, 'R');
-        Fpdf::SetX(105);
-        Fpdf::SetFont('Arial', '', 8);
-        Fpdf::Cell(0, 4, 'Periode: ' . $periode, 0, 1, 'R');
-        $yKanan = Fpdf::GetY();
 
-        Fpdf::SetY(max($yKiri, $yKanan) + 2);
+        $pdf = new ProduksiRencanaPrintFpdf($items, $user, $periode);
+        $content = $pdf->build();
 
-        Fpdf::SetLineWidth(0.5);
-        Fpdf::Line($margin, Fpdf::GetY(), $pageW - $margin, Fpdf::GetY());
-        Fpdf::Ln(4);
-
-        $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi', 'Keterangan'];
-        $w      = [8, 32, 65, 28, 28, 32, 32, 56];
-        $tableX = $margin;
-        $tableW = array_sum($w);
-        
-        $colX = [$tableX];
-        foreach ($w as $width) {
-            $colX[] = end($colX) + $width;
-        }
-
-        $drawCellBorders = function($x, $y, $width, $height) {
-            Fpdf::Line($x + $width, $y, $x + $width, $y + $height);
-            Fpdf::Line($x, $y + $height, $x + $width, $y + $height);
-        };
-
-        $printTableHeader = function() use ($header, $w, $colX, $tableX, $tableW, $drawCellBorders) {
-            Fpdf::SetFont('Arial', 'B', 8);
-            Fpdf::SetFillColor(230, 230, 230);
-            Fpdf::SetTextColor(0, 0, 0);
-            
-            $y = Fpdf::GetY();
-            $h = 10;
-
-            Fpdf::SetX($tableX);
-            
-            foreach ($header as $i => $title) {
-                $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad   = ($align === 'L') ? '  ' : '';
-                Fpdf::Cell($w[$i], $h, $pad . $title, 0, 0, $align, true);
-            }
-            
-            Fpdf::SetLineWidth(0.2);
-            Fpdf::Line($tableX, $y, $tableX + $tableW, $y);
-            Fpdf::Line($tableX, $y, $tableX, $y + $h);
-            
-            foreach ($header as $i => $title) {
-                $drawCellBorders($colX[$i], $y, $w[$i], $h);
-            }
-            
-            Fpdf::SetY($y + $h);
-        };
-
-        $printTableHeader();
-
-        Fpdf::SetTextColor(0, 0, 0);
-        foreach ($items as $i => $pi) {
-            if (Fpdf::GetY() > $pageH - 35) {
-                Fpdf::AddPage('L', 'A4');
-                $printTableHeader();
-            }
-
-            $uom      = $pi->uom_symbol ?? 'gr';
-            $kgFactor = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
-            $product  = trim(($pi->brand_name ?? '') . ' ' . ($pi->product_name ?? '-'));
-            $qtyInUom = (float)$pi->qty / $kgFactor;
-            $nettoVal = (float)($pi->production_netto ?? 0);
-            $estimasi = ($nettoVal > 0) ? number_format(round($qtyInUom / $nettoVal), 0, ',', '.') . ' pcs' : '-';
-
-            $rowData = [
-                $i + 1,
-                $pi->batch_no,
-                $product,
-                $pi->production_netto ? $fmtNum($pi->production_netto) . ' ' . $uom : '-',
-                $fmtNum($qtyInUom) . ' ' . $uom,
-                $estimasi,
-                $pi->production_date ? $fmtDateId($pi->production_date) : '-',
-                $pi->production_notes ?? $pi->notes ?? '-',
-            ];
-
-            $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
-            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-            Fpdf::SetFont('Arial', '', 7);
-
-            $rowY     = Fpdf::GetY();
-            $lineH    = 4.5;
-            $minRowH  = 8;
-            $colCount = count($header);
-
-            for ($j = 0; $j <= 6; $j++) {
-                $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad   = ($align === 'L' && $j !== 0) ? '  ' : '';
-                $textY = $rowY + ($minRowH - $lineH) / 2;
-                
-                Fpdf::SetXY($colX[$j], $textY);
-                Fpdf::Rect($colX[$j], $rowY, $w[$j], $minRowH, 'F'); 
-                Fpdf::Cell($w[$j], $minRowH, $pad . $rowData[$j], 0, 0, $align, false);
-            }
-
-            Fpdf::Rect($colX[7], $rowY, $w[7], $minRowH, 'F');
-            Fpdf::SetXY($colX[7] + 1, $rowY + 1);
-            Fpdf::MultiCell($w[7] - 2, $lineH, $rowData[7], 0, 'L', false);
-
-            $actualEndY = Fpdf::GetY();
-            if ($actualEndY < $rowY + $minRowH) {
-                $actualEndY = $rowY + $minRowH;
-            }
-            $actualRowH = $actualEndY - $rowY;
-
-            if ($actualRowH > $minRowH) {
-                Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-                for ($j = 0; $j < $colCount; $j++) {
-                    Fpdf::Rect($colX[$j], $rowY + $minRowH, $w[$j], $actualRowH - $minRowH, 'F');
-                }
-            }
-
-            Fpdf::Line($tableX, $rowY, $tableX, $actualEndY);
-            for ($j = 0; $j < $colCount; $j++) {
-                $drawCellBorders($colX[$j], $rowY, $w[$j], $actualRowH);
-            }
-
-            Fpdf::SetY($actualEndY);
-        }
-
-        if (Fpdf::GetY() > $pageH - 45) {
-            Fpdf::AddPage('L', 'A4');
-        } else {
-            Fpdf::Ln(8);
-        }
-
-        $signX  = $pageW - $margin - 80;
-        $name   = $user->name ?? $user->username ?? '( _______________ )';
-        $divisi = $user->division_name ?? 'PPIC';
-
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', '', 10);
-        Fpdf::Cell(80, 5, 'Dibuat Oleh,', 0, 1, 'C');
-        
-        Fpdf::Ln(15);
-        
-        $lineY = Fpdf::GetY();
-        Fpdf::SetLineWidth(0.5);
-        Fpdf::Line($signX, $lineY, $signX + 80, $lineY);
-        Fpdf::Ln(1);
-
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::Cell(80, 5, $name, 0, 1, 'C');
-        
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', 'I', 9);
-        Fpdf::Cell(80, 5, $divisi, 0, 1, 'C');
-
-        Fpdf::Output('I', 'Rencana_Produksi_' . date('Ymd') . '.pdf');
-        exit;
+        return response($content, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     public function printBatch(Request $request)
@@ -1259,7 +1071,13 @@ class ProduksiController extends Controller
         $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
         );
-        $pdf->build();
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     protected function buildPrintQuery(Request $request)

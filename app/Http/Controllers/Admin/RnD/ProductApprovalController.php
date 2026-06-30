@@ -166,10 +166,34 @@ class ProductApprovalController extends Controller
         }
 
         $page = 'Buat Product Approval';
-        $sampleRequests = \App\Models\SampleRequest::whereHas('formulas', function($query) {
+        $user = auth()->user();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        $sampleRequestsQuery = SampleRequest::whereHas('formulas', function($query) {
             $query->whereIn('status', ['release', 'approved'])
                   ->whereDoesntHave('productApproval');
-        })->orderBy('no_request', 'desc')->get();
+        });
+
+        if (!$isExcludedRole) {
+            $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+            if ($activeCompanyId && $activeCompanyId !== 'all') {
+                $company = Company::find($activeCompanyId);
+                if ($company && $company->code) {
+                    $sampleRequestsQuery->where('no_request', 'like', $company->code . '%');
+                }
+            } elseif ($activeCompanyId === 'all') {
+                $userCompanies = $user->companies()->pluck('code')->filter()->toArray();
+                if (!empty($userCompanies)) {
+                    $sampleRequestsQuery->where(function($q) use ($userCompanies) {
+                        foreach ($userCompanies as $code) {
+                            $q->orWhere('no_request', 'like', $code . '%');
+                        }
+                    });
+                }
+            }
+        }
+
+        $sampleRequests = $sampleRequestsQuery->orderBy('no_request', 'desc')->get();
         
         $companies = Company::orderBy('nama')->get();
         
@@ -228,6 +252,13 @@ class ProductApprovalController extends Controller
             abort(403);
         }
 
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $id);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            abort(403, 'Anda tidak memiliki akses ke data ini');
+        }
+
         $approval = ProductApproval::with(['formula.sampleRequest', 'manufacture'])->findOrFail($id);
         
         if ($approval->status === 'approved') {
@@ -245,6 +276,13 @@ class ProductApprovalController extends Controller
     {
         if (!auth()->user()->can('edit product approvals')) {
             return back()->with('error', 'Anda tidak memiliki izin untuk mengedit product approval.');
+        }
+
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $id);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return back()->with('error', 'Anda tidak memiliki akses ke data ini.');
         }
 
         $approval = ProductApproval::findOrFail($id);
@@ -292,6 +330,16 @@ class ProductApprovalController extends Controller
             ], 403);
         }
 
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $id);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke data ini.'
+            ], 403);
+        }
+
         try {
             $approval = ProductApproval::findOrFail($id);
             
@@ -329,6 +377,13 @@ class ProductApprovalController extends Controller
             'meta' => 'nullable|array',
         ]);
 
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $approvalId);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke data ini.'], 403);
+        }
+
         $approval = ProductApproval::findOrFail($approvalId);
         
         $file = $request->file('file');
@@ -360,6 +415,13 @@ class ProductApprovalController extends Controller
 
     public function deleteAttachment($approvalId, $attachmentId)
     {
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $approvalId);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke data ini.'], 403);
+        }
+
         $approval = ProductApproval::findOrFail($approvalId);
         
         $attachment = ProductApprovalAttachment::where('product_approval_id', $approvalId)
@@ -378,6 +440,14 @@ class ProductApprovalController extends Controller
 
     public function show($id)
     {
+        $user = auth()->user();
+
+        $accessQuery = ProductApproval::where('id', $id);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            abort(403, 'Anda tidak memiliki akses ke data ini');
+        }
+
         $approval = ProductApproval::with([
             'formula' => function($query) {
                 $query->with(['specification', 'sampleRequest']);
@@ -515,12 +585,29 @@ class ProductApprovalController extends Controller
         }
     }
 
-    // API endpoints for cascade selection
-    public function getCustomersWithApprovedSamples()    {
-        $customerIds = \App\Models\Formula::where('status', 'release')
-            ->pluck('customer_id')->filter()->unique();
+    private function getCompanyFilterArgs()
+    {
+        $user = auth()->user();
+        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+        return [$user, $activeCompanyId, $isExcludedRole];
+    }
 
-        $customers = Customer::orderBy('nama_customer')->get();
+    // API endpoints for cascade selection
+    public function getCustomersWithApprovedSamples()
+    {
+        [$user, $activeCompanyId, $isExcludedRole] = $this->getCompanyFilterArgs();
+
+        $customersQuery = Customer::orderBy('nama_customer');
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_customer.*');
+        }
+
+        $customers = $customersQuery->get();
 
         return response()->json([
             'success' => true,
@@ -530,16 +617,24 @@ class ProductApprovalController extends Controller
 
     public function getSampleRequestsByCustomer($customerId)
     {
-        // Ambil sample request IDs dari formula release milik customer ini
+        [$user, $activeCompanyId, $isExcludedRole] = $this->getCompanyFilterArgs();
+
         $sampleRequestIds = Formula::where('customer_id', $customerId)
             ->where('status', 'release')
             ->whereNotNull('sample_request_id')
             ->pluck('sample_request_id')
             ->unique();
 
-        $sampleRequests = SampleRequest::whereIn('id', $sampleRequestIds)
-            ->orderBy('no_request')
-            ->get();
+        $sampleRequestsQuery = SampleRequest::whereIn('id', $sampleRequestIds);
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $company = Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $sampleRequestsQuery->where('no_request', 'like', $company->code . '%');
+            }
+        }
+
+        $sampleRequests = $sampleRequestsQuery->orderBy('no_request')->get();
 
         return response()->json([
             'success' => true,
@@ -553,10 +648,21 @@ class ProductApprovalController extends Controller
 
     public function getFormulasByCustomer($customerId)
     {
-        $formulas = Formula::where('customer_id', $customerId)
-            ->where('status', 'release')
-            ->orderBy('formula_no')
-            ->get();
+        [$user, $activeCompanyId, $isExcludedRole] = $this->getCompanyFilterArgs();
+
+        $formulasQuery = Formula::where('customer_id', $customerId)
+            ->where('status', 'release');
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $company = Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $formulasQuery->whereHas('sampleRequest', function($q) use ($company) {
+                    $q->where('no_request', 'like', $company->code . '%');
+                });
+            }
+        }
+
+        $formulas = $formulasQuery->orderBy('formula_no')->get();
 
         return response()->json([
             'success' => true,
@@ -570,9 +676,19 @@ class ProductApprovalController extends Controller
 
     public function getBrandsWithApprovedSamples($customerId)
     {
-        $currentFormulaId = request()->query('current_formula_id');
-        
-        $brands = Brand::where('customer_id', $customerId)->get();
+        [$user, $activeCompanyId, $isExcludedRole] = $this->getCompanyFilterArgs();
+
+        $brandsQuery = Brand::where('m_brand.customer_id', $customerId);
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_brand.*');
+        }
+
+        $brands = $brandsQuery->get();
 
         // Cek apakah customer punya formula release tanpa brand (langsung via customer_id)
         $hasNoBrandFormulas = \App\Models\Formula::where('customer_id', $customerId)
@@ -600,22 +716,33 @@ class ProductApprovalController extends Controller
         $customerId = request()->query('customer_id');
 
         // Jika brandId = 0 atau 'none', ambil sample request langsung dari customer
+        [$user, $activeCompanyId, $isExcludedRole] = $this->getCompanyFilterArgs();
+
+        $sampleRequestsQuery = SampleRequest::query();
+
         if (!$brandId || $brandId == 0 || $brandId === 'none') {
             if (!$customerId) {
                 return response()->json(['success' => false, 'sampleRequests' => []]);
             }
-            $sampleRequests = SampleRequest::where('customer_id', $customerId)
-                ->whereHas('formulas', fn($q) => $q->where('status', 'release'))
-                ->get();
+            $sampleRequestsQuery->where('customer_id', $customerId);
         } else {
             $brand = Brand::find($brandId);
             if (!$brand) {
                 return response()->json(['success' => false, 'message' => 'Brand not found', 'sampleRequests' => []]);
             }
-            $sampleRequests = SampleRequest::where('brand_id', $brandId)
-                ->whereHas('formulas', fn($q) => $q->where('status', 'release'))
-                ->get();
+            $sampleRequestsQuery->where('brand_id', $brandId);
         }
+
+        $sampleRequestsQuery->whereHas('formulas', fn($q) => $q->where('status', 'release'));
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $company = Company::find($activeCompanyId);
+            if ($company && $company->code) {
+                $sampleRequestsQuery->where('no_request', 'like', $company->code . '%');
+            }
+        }
+
+        $sampleRequests = $sampleRequestsQuery->get();
 
         return response()->json([
             'success' => true,
@@ -746,6 +873,13 @@ class ProductApprovalController extends Controller
 
     public function generateCustomerSignLink($approvalId)
     {
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $approvalId);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke data ini.'], 403);
+        }
+
         $approval = ProductApproval::with('signoffs')->findOrFail($approvalId);
         
         $customerSignoff = $approval->signoffs->where('role', 'customer')->first();
@@ -782,6 +916,13 @@ class ProductApprovalController extends Controller
         }
 
         $request->validate(['rnd_note' => 'nullable|string']);
+
+        $user = auth()->user();
+        $accessQuery = ProductApproval::where('id', $approvalId);
+        $accessQuery = $this->applyCompanyFilter($accessQuery, $user);
+        if (!$accessQuery->exists()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses ke data ini.'], 403);
+        }
 
         $approval = ProductApproval::findOrFail($approvalId);
         $approval->update([

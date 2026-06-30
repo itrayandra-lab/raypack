@@ -98,20 +98,23 @@
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @if(auth()->user()->can('view suppliers'))
+                        <li class="sidebar-label">SRM</li>
+                        @endif
+                        @can('view suppliers')
+                        <li>
+                            <a class="{{ isActive($page, 'view suppliers') }}" href="{{ route('suppliers.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Supplier
+                            </a>
+                        </li>
+                        @endcan
                         @if(auth()->user()->can('view ingredient master') || auth()->user()->can('view ingredient functions') || auth()->user()->can('view ingredients technical') || auth()->user()->can('view suppliers'))
                         <li class="sidebar-label">Bahan</li>
                         @endif
                         @can('view ingredient master')
                         <li>
                             <a class="{{ isActive($page, 'Master Bahan Global') }}" href="{{ route('ingredient-master.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Master Bahan Global
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view ingredient functions')
-                        <li>
-                            <a class="{{ isActive($page, 'Fungsi Bahan') }}" href="{{ route('ingredient-functions.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Fungsi Bahan
+                                <i class="mdi mdi-circle-small"></i> Master Bahan
                             </a>
                         </li>
                         @endcan
@@ -122,13 +125,14 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view suppliers')
+                        @can('view ingredient functions')
                         <li>
-                            <a class="{{ isActive($page, 'Supplier') }}" href="{{ route('suppliers.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Supplier
+                            <a class="{{ isActive($page, 'Fungsi Bahan') }}" href="{{ route('ingredient-functions.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Fungsi Bahan
                             </a>
                         </li>
                         @endcan
+                       
                         @can('view packaging types')
                         <li class="sidebar-label">Kemasan</li>
                         @endcan

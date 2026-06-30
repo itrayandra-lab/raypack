@@ -52,8 +52,12 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $this->drawContent();
 
-        $this->Output('I', 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf');
-        exit;
+        return $this->Output('S', $this->getFilename());
+    }
+
+    public function getFilename()
+    {
+        return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
     }
 
     protected function drawKopTable()

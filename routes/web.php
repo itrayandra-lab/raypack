@@ -321,6 +321,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
         Route::get('/', [MarketingSampleRequestController::class , 'index'])->name('index');
         Route::get('/status-counts', [MarketingSampleRequestController::class , 'getStatusCounts'])->name('status-counts');
+        Route::get('/export-excel', [MarketingSampleRequestController::class , 'exportExcel'])->name('export-excel');
         Route::get('/create', [MarketingSampleRequestController::class , 'create'])->name('create');
         Route::post('/store-packaging', [MarketingSampleRequestController::class , 'storePackaging'])->name('store-packaging');
         Route::get('/show/{id}', [MarketingSampleRequestController::class , 'show'])->name('show');
@@ -783,7 +784,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
-        Route::get('/{stock}',          'show')->name('show')->middleware('permission:wh-ing.stock.view');
+        Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
+        Route::get('/print-label-batch',    'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
+        Route::get('/{stock}',              'show')->name('show')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
         Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');
         Route::delete('/{stock}',       'destroy')->name('destroy')->middleware('permission:wh-ing.stock.delete');
@@ -833,6 +836,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-bk.stock.release');
         Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-bk.stock.release');
         Route::post('/keluar',                      'prosesKeluar')->name('keluar')->middleware('permission:wh-bk.stock.release');
+        Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-bk.stock.view');
+        Route::get('/api/search-batches',            'searchBatches')->name('search-batches');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
         Route::get('/{stock}',                      'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');

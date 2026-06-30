@@ -11,7 +11,7 @@ use App\Models\Notification;
 use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
 use App\Models\Uom;
-use Codedge\Fpdf\Facades\Fpdf;
+use App\Fpdf\DeliveryNotePrintFpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -66,7 +66,16 @@ class DeliveryNoteController extends Controller
                             $products[] = $productName;
                         }
                     }
-                    return '<small>' . implode(', ', array_slice($products, 0, 3)) . (count($products) > 3 ? '...' : '') . '</small>';
+                    $shown = array_slice($products, 0, 3);
+                    $html = '<div class="product-wrap">';
+                    foreach ($shown as $p) {
+                        $html .= '<div>' . e($p) . '</div>';
+                    }
+                    if (count($products) > 3) {
+                        $html .= '<div class="text-muted">+' . (count($products) - 3) . ' lainnya</div>';
+                    }
+                    $html .= '</div>';
+                    return $html;
                 })
                 ->filterColumn('products_info', function($query, $keyword) {
                     $query->whereHas('items.formula', function($q) use ($keyword) {
@@ -447,283 +456,14 @@ class DeliveryNoteController extends Controller
         }
 
         $delivery = SampleDelivery::with(['customer', 'sender.division', 'items.formula.sampleRequest', 'items.unit'])->findOrFail($id);
-        
-        Fpdf::AddPage('P', 'A4');
-        Fpdf::SetMargins(10, 10, 10);
-        Fpdf::SetAutoPageBreak(true, 10);
-        Fpdf::AliasNbPages();
-        
-        $printableWidth = 210 - 10 - 10; // A4 portrait width = 210mm
-        $pageHeight = 297; // A4 portrait height = 297mm
-        
-        $logoPath = public_path('assets/watermak.png');
-        if (file_exists($logoPath)) {
-            $logoWidth = 80;
-            $logoHeight = 70;
-            $watermarkX = (210 - $logoWidth) / 2;
-            $watermarkY = (297 - $logoHeight) / 2;
-            Fpdf::Image($logoPath, $watermarkX, $watermarkY, $logoWidth, $logoHeight);
-        }
-        
-        $startY = Fpdf::GetY();
-        
-        $logoCompanyPath = public_path('assets/logo.png');
-        if (file_exists($logoCompanyPath)) {
-            Fpdf::Image($logoCompanyPath, 10, $startY, 30);
-        }
-        
-        Fpdf::SetFont('Arial', 'B', 11);
-        Fpdf::SetXY(45, $startY);
-        Fpdf::Cell(100, 6, 'Lunaray Beauty Factory', 0, 1, 'L');
-        
-        Fpdf::SetFont('Arial', '', 8);
-        Fpdf::SetX(45);
-        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217';
-        Fpdf::MultiCell(100, 4, $alamat, 0, 'L');
-        
-        Fpdf::SetX(45);
-        Fpdf::Cell(100, 4, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
-        
-        Fpdf::SetX(45);
-        $appUrl = env('URL_PRINT', env('APP_URL', 'https://lunaray.com'));
-        Fpdf::Cell(100, 4, $appUrl, 0, 1, 'L');
-        
-        $endYKiri = Fpdf::GetY();
-        
-        Fpdf::SetY($startY);
-        Fpdf::SetX(108);
-        Fpdf::SetFont('Arial', 'B', 13);
-        Fpdf::Cell(92, 10, 'SURAT JALAN SAMPEL', 0, 1, 'R');
-        
-        Fpdf::SetX(108);
-        Fpdf::SetFont('Arial', '', 9);
-        Fpdf::Cell(92, 5, $delivery->sj_no, 0, 1, 'R');
-        
-        $endYKanan = Fpdf::GetY();
-        Fpdf::SetY(max($endYKiri, $endYKanan));
-        Fpdf::Ln(3);
-        
-        Fpdf::SetLineWidth(0.5);
-        Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
-        Fpdf::Ln(2);
-        
-        $startY = Fpdf::GetY();
-        $colWidthInfo = $printableWidth / 2;
-        
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell($colWidthInfo, 5.5, 'Kepada Yth:', 0, 1, 'L');
-        
-        Fpdf::SetFont('Arial', '', 9);
-        $customerName = $delivery?->customer?->greeting . ' ' . $delivery->customer->nama_customer ?? 'N/A';
-        Fpdf::Cell($colWidthInfo, 5.5, $customerName, 0, 1, 'L');
-        
-        if ($delivery->delivery_address) {
-            Fpdf::MultiCell($colWidthInfo, 4.5, $delivery->delivery_address, 0, 'L');
-        }
-        
-        Fpdf::SetFont('Arial', '', 9);
-        Fpdf::SetX(10);
-        Fpdf::Cell($colWidthInfo, 5.5, 'Telp: '. $delivery?->customer?->phone, 0, 1, 'L');
-        
-        $endYKiri = Fpdf::GetY();
-        
-        Fpdf::SetY($startY);
-        Fpdf::SetX(10 + $colWidthInfo + 5);
-        
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell(35, 5.5, 'No. Surat Jalan', 0, 0, 'L');
-        Fpdf::SetFont('Arial', '', 9);
-        Fpdf::Cell(0, 5.5, ': ' . $delivery->sj_no, 0, 1, 'L');
-        
-        Fpdf::SetX(10 + $colWidthInfo + 5);
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell(35, 5.5, 'Tanggal', 0, 0, 'L');
-        Fpdf::SetFont('Arial', '', 9);
-        Fpdf::Cell(0, 5.5, ': ' . $delivery->delivery_date->format('d F Y'), 0, 1, 'L');
-        
-        Fpdf::SetX(10 + $colWidthInfo + 5);
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell(35, 5.5, 'Pengirim', 0, 0, 'L');
-        Fpdf::SetFont('Arial', '', 9);
-        $senderName = $delivery->sender->name ?? 'N/A';
-        Fpdf::Cell(0, 5.5, ': ' . $senderName, 0, 1, 'L');
-        
-        Fpdf::SetX(10 + $colWidthInfo + 5);
-        Fpdf::SetFont('Arial', 'B', 9);
-        Fpdf::Cell(35, 5.5, 'Penerima (di Lokasi)', 0, 0, 'L');
-        Fpdf::SetFont('Arial', '', 9);
-        $receiverName = $delivery->receiver_name ?: '-';
-        Fpdf::Cell(0, 5.5, ': ' . $receiverName, 0, 1, 'L');
-        
-        $endYKanan = Fpdf::GetY();
-        Fpdf::SetY(max($endYKiri, $endYKanan));
-        Fpdf::Ln(4);
-        
-        $wFormulasi = 35;
-        $wTanggal = 22;
-        $wProduk = 73;
-        $wNetto = 12;
-        $wQty = 12;
-        $wKet = 36;
-        
-        Fpdf::SetLineWidth(0.3);
-        Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
-        
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::SetFillColor(230, 230, 230);
-        
-        Fpdf::Cell($wFormulasi, 7, 'Formulasi', 0, 0, 'L', true);
-        Fpdf::Cell($wTanggal, 7, 'Tanggal', 0, 0, 'L', true);
-        Fpdf::Cell($wProduk, 7, 'Produk', 0, 0, 'L', true);
-        Fpdf::Cell($wNetto, 7, 'Netto', 0, 0, 'L', true);
-        Fpdf::Cell($wQty, 7, 'QTY', 0, 0, 'L', true);
-        Fpdf::Cell($wKet, 7, 'Keterangan', 0, 1, 'L', true);
-        
-        Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
-        Fpdf::Ln(1);
-        
-        Fpdf::SetFont('Arial', '', 8);
-        
-        foreach ($delivery->items as $item) {
-            $formulaNo = $item->formula->formula_no ?? 'N/A';
-            $formulaDate = $item->formula->created_at ? $item->formula->created_at->format('d-m-Y') : '-';
-            $productName = $item->formula->product_name ?? 'N/A';
-            $netto = $item->netto_custom;
-            $nettoFormatted = ($netto == floor($netto)) ? number_format($netto, 0) : number_format($netto, 2);
-            $nettoSatuan = $nettoFormatted . ' ' . ($item->unit->symbol ?? $item->unit->name ?? '');
-            $qty = $item->qty_send;
-            $remark = $item->remark_item ?? '';
-            
-            if (Fpdf::GetY() > $pageHeight - 55) {
-                Fpdf::AddPage('P', 'A4');
-            }
-            
-            $startY = Fpdf::GetY();
-            $startX = 10;
-            $lineH = 5;
-            
-            // Hitung tinggi teks tanpa render
-            Fpdf::SetFont('Arial', '', 8);
-            $prodStrWidth = Fpdf::GetStringWidth($productName);
-            $prodLines = max(1, (int) ceil($prodStrWidth / ($wProduk - 1)));
-            $prodTextHeight = $prodLines * $lineH;
-            
-            $remStrWidth = Fpdf::GetStringWidth($remark);
-            $remLines = $remark ? max(1, (int) ceil($remStrWidth / ($wKet - 1))) : 0;
-            $remTextHeight = $remLines * $lineH;
-            
-            $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
-            $prodYOffset = $remark ? max(0, ($cellHeight - $prodTextHeight) / 2) : 0;
-            
-            // Render semua cell sekali
-            Fpdf::SetXY($startX, $startY);
-            Fpdf::Cell($wFormulasi, $cellHeight, $formulaNo, 0, 0, 'L');
-            Fpdf::Cell($wTanggal, $cellHeight, $formulaDate, 0, 0, 'L');
-            
-            Fpdf::SetXY($startX + $wFormulasi + $wTanggal, $startY + $prodYOffset);
-            Fpdf::MultiCell($wProduk, $lineH, $productName, 0, 'L');
-            
-            // Netto & Qty
-            Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk, $startY);
-            Fpdf::Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
-            Fpdf::Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
-            
 
-            Fpdf::SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
-            Fpdf::MultiCell($wKet, $lineH, $remark, 0, 'L');
-            
-            $endY = max(Fpdf::GetY(), $startY + $cellHeight);
-            Fpdf::SetY($endY);
-        }
-        
-        Fpdf::Line(10, Fpdf::GetY(), 200, Fpdf::GetY());
-        Fpdf::Ln(10);
-        
-        Fpdf::SetFont('Arial', '', 10);
-        $colWidth = $printableWidth / 2; 
-        
-        Fpdf::Cell($colWidth, 6, 'Dibuat Oleh,', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, 'Diterima Oleh,', 0, 1, 'C');
-        
-        Fpdf::Ln(15);
-        
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::Cell($colWidth, 6, '( ' . $senderName . ' )', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, '( ' . $receiverName . ' )', 0, 1, 'C');
-        
-        Fpdf::SetFont('Arial', '', 10);
-        Fpdf::Cell($colWidth, 6, 'Pengirim', 0, 0, 'C');
-        Fpdf::Cell($colWidth, 6, 'Penerima', 0, 1, 'C');
-        
-        Fpdf::Ln(5);
-        
-        Fpdf::SetLineWidth(0.5);
-        $dashY = Fpdf::GetY();
-        for ($x = 10; $x < 200; $x += 4) {
-            Fpdf::Line($x, $dashY, min($x + 2, 200), $dashY);
-        }        
-        Fpdf::Ln(2);
-        
-        Fpdf::SetLineWidth(0.3);
-        $boxStartY = Fpdf::GetY();
-        $boxWidth = $printableWidth / 2; 
-        $boxStartX = 10; 
-        
-        // Gambar konten dulu, baru gambar box setelah tahu tingginya
-        Fpdf::Ln(1);
-        
-        Fpdf::SetFont('Arial', 'B', 8);
-        Fpdf::Cell($boxWidth, 4, 'BUKTI PENERIMAAN SAMPEL', 0, 1, 'C');
-        Fpdf::Ln(0.5);
-        
-        Fpdf::SetFont('Arial', '', 7);
-        
-        Fpdf::Cell(20, 3.5, 'No. SJ', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $delivery->sj_no, 0, 1, 'L');
-        
-        Fpdf::Cell(20, 3.5, 'Tanggal', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $delivery->delivery_date->format('d/m/Y'), 0, 1, 'L');
-        
-        $senderPhone = $delivery->sender && $delivery->sender->phone ? ' (' . $delivery->sender->phone . ')' : '';
-        Fpdf::Cell(20, 3.5, 'Pengirim', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
-        
-        $customerPhone = $delivery?->customer?->phone;
-        $receiver = $receiverName . ($customerPhone ? ' (' . $customerPhone . ')' : '');
-        Fpdf::Cell(20, 3.5, 'Penerima', 0, 0, 'L');
-        Fpdf::Cell($boxWidth - 20, 3.5, ': ' . $receiver, 0, 1, 'L');
+        $pdf = new DeliveryNotePrintFpdf($delivery);
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
 
-        $alamat = $delivery?->customer?->address ?? '';
-        Fpdf::Cell(20, 3.5, 'Alamat', 0, 0, 'L');
-        Fpdf::SetX($boxStartX + 20);
-        Fpdf::MultiCell($boxWidth - 20, 3.5, ': ' . $alamat, 0, 'L');
-        
-        Fpdf::Ln(1);
-        $boxEndY = Fpdf::GetY();
-        $boxHeight = $boxEndY - $boxStartY;
-        
-        // Gambar box setelah konten selesai
-        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
-            Fpdf::Line($x, $boxStartY, min($x + 2, $boxStartX + $boxWidth), $boxStartY);
-        }
-        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
-            Fpdf::Line($x, $boxEndY, min($x + 2, $boxStartX + $boxWidth), $boxEndY);
-        }
-        for ($y = $boxStartY; $y < $boxEndY; $y += 4) {
-            Fpdf::Line($boxStartX, $y, $boxStartX, min($y + 2, $boxEndY));
-        }
-        for ($y = $boxStartY; $y < $boxEndY; $y += 4) {
-            Fpdf::Line($boxStartX + $boxWidth, $y, $boxStartX + $boxWidth, min($y + 2, $boxEndY));
-        }
-        
-        Fpdf::SetY(282);
-        Fpdf::SetFont('Arial', 'I', 7);
-        Fpdf::SetX(10);
-        Fpdf::Cell(100, 4, 'Dicetak pada: ' . now()->format('d/m/Y H:i:s'), 0, 1, 'L');
-        
-        $namaFile = 'SuratJalan_' . str_replace('/', '_', $delivery->sj_no) . '.pdf';
-        Fpdf::Output('I', $namaFile);
-        exit;
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
     public function updateStatus(Request $request, $id)
