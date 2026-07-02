@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Purchasing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Converter;
+use App\Models\Division;
 use App\Models\ProcurementOrder;
 use App\Models\ProcurementOrderItem;
 use App\Models\Supplier;
@@ -13,6 +14,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
 class ProcurementOrderController extends Controller
 {
@@ -172,6 +178,9 @@ class ProcurementOrderController extends Controller
             if ($request->filled('supplier_id')) {
                 $query->where('supplier_id', $request->supplier_id);
             }
+            if ($request->filled('po_number')) {
+                $query->where('po_number', 'like', '%' . $request->po_number . '%');
+            }
             if ($request->filled('date_from')) {
                 $query->whereDate('po_date', '>=', $request->date_from);
             }
@@ -222,9 +231,16 @@ class ProcurementOrderController extends Controller
                     $html .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $html .= '<li><a href="' . route('procurement-orders.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> Print PDF</a></li>';
+
                     if ($user->can('edit procurement orders') && $r->status === 'Draft') {
                         $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
+                    
+                    // Action untuk Biaya Internal
+                    if ($user->can('edit procurement orders')) {
+                        $html .= '<li><a href="#" onclick="openBiayaInternalModal(' . $r->id . ', \'' . e($r->po_number) . '\')"><i class="fa fa-calculator text-info"></i> Biaya Internal</a></li>';
+                    }
+                    
                     if ($r->status === 'Return') {
                         $retur = \App\Models\ReturBarang::where('procurement_order_id', $r->id)->latest()->first();
                         if ($retur) {
@@ -330,6 +346,8 @@ class ProcurementOrderController extends Controller
             'po_number'                    => 'required|string|unique:t_procurement_order,po_number',
             'po_date'                      => 'required|date',
             'supplier_id'                  => 'required|exists:m_supplier,id',
+            'currency'                     => 'required|string|max:10',
+            'exchange_rate'                => 'nullable|numeric|min:0',
             'ppn_mode'                     => 'required|in:0,ppn',
             'discount_mode'                => 'required|in:nominal,percentage',
             'discount_value'               => 'nullable|numeric|min:0',
@@ -337,7 +355,6 @@ class ProcurementOrderController extends Controller
             'items.*.item_name'            => 'required|string',
             'items.*.quantity'             => 'required|numeric|min:0.0001',
             'items.*.uom_id'               => 'required|exists:m_uom,id',
-            'items.*.kurs'                 => 'required|numeric|min:0',
             'items.*.price_foreign'        => 'nullable|numeric|min:0',
             'items.*.price_idr'            => 'nullable|numeric|min:0',
             'items.*.discount_percent'     => 'nullable|numeric|min:0|max:100',
@@ -369,6 +386,9 @@ class ProcurementOrderController extends Controller
             ]);
 
             foreach ($request->items as $d) {
+                $exchangeRate = (float) ($request->exchange_rate ?? 1);
+                $currency     = $request->currency ?? 'IDR';
+                $d['kurs']    = $exchangeRate;
                 $calc = ProcurementOrderItem::calcTotals($d);
                 $po->items()->create([
                     'purchase_request_item_id' => $d['purchase_request_item_id'] ?? null,
@@ -378,9 +398,9 @@ class ProcurementOrderController extends Controller
                     'quantity'                 => $d['quantity'],
                     'qty_received'             => 0,
                     'uom_id'                   => $d['uom_id'],
-                    'converter_id'             => $d['converter_id'] ?: null,
-                    'currency_code'            => $d['currency_code'] ?? null,
-                    'kurs'                     => $d['kurs'] ?? 1,
+                    'converter_id'             => null,
+                    'currency_code'            => $currency,
+                    'kurs'                     => $exchangeRate,
                     'price_foreign'            => $d['price_foreign'] ?: null,
                     'price_idr'                => $d['price_idr'] ?: null,
                     'idr_result'               => $calc['idr_result'],
@@ -390,6 +410,20 @@ class ProcurementOrderController extends Controller
                 ]);
             }
 
+            // Simpan biaya tambahan (charge_ex — dibebankan ke supplier)
+            foreach ((array) $request->input('additional_costs', []) as $cost) {
+                $amount = (float) ($cost['amount'] ?? 0);
+                $desc   = trim($cost['description'] ?? '');
+                if ($amount > 0 || $desc !== '') {
+                    $po->additionalCosts()->create([
+                        'description' => $desc ? ucwords(strtolower($desc)) : '-',
+                        'type'        => 'charge_ex',
+                        'amount'      => $amount,
+                    ]);
+                }
+            }
+
+            $po->load('additionalCosts');
             $po->recalculateTotals();
         });
 
@@ -399,7 +433,7 @@ class ProcurementOrderController extends Controller
     public function show(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
-        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest']);
+        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts']);
         
         // Hitung qty retur per item
         foreach ($procurementOrder->items as $item) {
@@ -420,12 +454,281 @@ class ProcurementOrderController extends Controller
         return response()->json(['success' => true, 'message' => 'Pesanan Pembelian berhasil dihapus.']);
     }
 
+    /**
+     * Simpan biaya internal (charge_in) — tidak masuk grand total & tidak di-print.
+     */
+    public function storeChargeIn(Request $request, ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('edit procurement orders'), 403);
+
+        $request->validate([
+            'items'               => 'required|array|min:1',
+            'items.*.description' => 'required|string|max:255',
+            'items.*.amount'      => 'required|numeric|min:0',
+        ]);
+
+        foreach ($request->items as $item) {
+            $cost = $procurementOrder->additionalCosts()->create([
+                'description' => ucwords(strtolower(trim($item['description']))),
+                'type'        => 'charge_in',
+                'amount'      => (float) $item['amount'],
+            ]);
+
+        }
+
+        return response()->json(['message' => 'Biaya internal berhasil disimpan.']);
+    }
+
+    public function getChargeIn(ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+
+        $costs = $procurementOrder->additionalCosts()
+            ->where('type', 'charge_in')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $costs,
+        ]);
+    }
+
+    /**
+     * Hapus satu entry charge_in.
+     */
+    public function destroyChargeIn(ProcurementOrder $procurementOrder, \App\Models\ProcurementOrderAdditionalCost $cost)
+    {
+        abort_unless(auth()->user()->can('edit procurement orders'), 403);
+        abort_if($cost->procurement_order_id !== $procurementOrder->id, 403);
+        abort_if($cost->type !== 'charge_in', 403);
+        $cost->delete();
+        return response()->json(['message' => 'Berhasil dihapus.']);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        abort_unless(auth()->user()->can('view procurement orders'), 403);
+
+        $query = ProcurementOrder::with(['supplier', 'createdBy', 'items.uom', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts'])->orderByDesc('created_at');
+
+        if ($request->filled('status_filter') && $request->status_filter !== 'all') {
+            $query->where('status', $request->status_filter);
+        }
+        if ($request->filled('supplier_id')) {
+            $query->where('supplier_id', $request->supplier_id);
+        }
+        if ($request->filled('po_number')) {
+            $query->where('po_number', 'like', '%' . $request->po_number . '%');
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('po_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('po_date', '<=', $request->date_to);
+        }
+
+        $orders = $query->get();
+
+        if ($orders->isEmpty()) {
+            return redirect()->route('procurement-orders.index')->with('error', 'Tidak ada data untuk diexport.');
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $statusMap = ProcurementOrder::$statusMap;
+
+        // ── Sheet 1: Rekapitulasi PO ──
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Rekapitulasi PO');
+
+        $headers1 = [
+            'No', 'No PO', 'Tanggal PO', 'Supplier', 'Status',
+            'Subtotal', 'Diskon Mode', 'Diskon (%)', 'Diskon (Rp)', 'PPN', 'Tarif PPN (%)', 'PPN (Rp)',
+            'Biaya Eksternal (Rp)', 'Grand Total',
+            'Payment Terms', 'Alamat Kirim', 'Catatan',
+            'Dibuat Oleh', 'Tgl Dibuat',
+            'Tgl Kirim', 'Tgl Estimasi Sampai', 'No Surat Jalan', 'Pengirim', 'Catatan Kirim'
+        ];
+        $col1 = 'A';
+        foreach ($headers1 as $h) {
+            $cell = $col1 . '1';
+            $sheet1->setCellValue($cell, $h);
+            $sheet1->getStyle($cell)->getFont()->setBold(true);
+            $sheet1->getStyle($cell)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF337AB7');
+            $sheet1->getStyle($cell)->getFont()->getColor()->setARGB('FFFFFFFF');
+            $sheet1->getStyle($cell)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet1->getStyle($cell)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+            $col1++;
+        }
+
+        $row1 = 2;
+        foreach ($orders as $i => $o) {
+            $chargeExTotal = $o->additionalCosts->where('type', 'charge_ex')->sum('amount');
+            $isPpn = $o->is_ppn ? 'Ya' : 'Tidak';
+
+            $sheet1->setCellValue('A' . $row1, $i + 1);
+            $sheet1->setCellValue('B' . $row1, $o->po_number);
+            $sheet1->setCellValue('C' . $row1, Carbon::parse($o->po_date)->format('d/m/Y'));
+            $sheet1->setCellValue('D' . $row1, $o->supplier?->full_name ?? '-');
+            $sheet1->setCellValue('E' . $row1, $statusMap[$o->status]['label'] ?? $o->status);
+            $sheet1->setCellValue('F' . $row1, (float) $o->subtotal);
+            $sheet1->setCellValue('G' . $row1, $o->discount_mode ?? '-');
+            $sheet1->setCellValue('H' . $row1, (float) $o->discount_percentage);
+            $sheet1->setCellValue('I' . $row1, (float) $o->discount_amount);
+            $sheet1->setCellValue('J' . $row1, $isPpn);
+            $sheet1->setCellValue('K' . $row1, (float) $o->tax_rate);
+            $sheet1->setCellValue('L' . $row1, (float) $o->tax_amount);
+            $sheet1->setCellValue('M' . $row1, (float) $chargeExTotal);
+            $sheet1->setCellValue('N' . $row1, (float) $o->grand_total);
+            $sheet1->setCellValue('O' . $row1, $o->payment_terms ?? '-');
+            $sheet1->setCellValue('P' . $row1, $o->delivery_address ?? '-');
+            $sheet1->setCellValue('Q' . $row1, $o->note ?? '-');
+            $sheet1->setCellValue('R' . $row1, $o->createdBy?->name ?? '-');
+            $sheet1->setCellValue('S' . $row1, $o->created_at ? Carbon::parse($o->created_at)->format('d/m/Y H:i') : '-');
+            $sheet1->setCellValue('T' . $row1, $o->sent_date ? Carbon::parse($o->sent_date)->format('d/m/Y') : '-');
+            $sheet1->setCellValue('U' . $row1, $o->received_date ? Carbon::parse($o->received_date)->format('d/m/Y') : '-');
+            $sheet1->setCellValue('V' . $row1, $o->delivery_note ?? '-');
+            $sheet1->setCellValue('W' . $row1, $o->sender_name ?? '-');
+            $sheet1->setCellValue('X' . $row1, $o->delivery_notes ?? '-');
+
+            foreach (['F', 'I', 'L', 'M', 'N'] as $col) {
+                $sheet1->getStyle($col . $row1)->getNumberFormat()->setFormatCode('#,##0');
+            }
+            foreach (['H', 'K'] as $col) {
+                $sheet1->getStyle($col . $row1)->getNumberFormat()->setFormatCode('#,##0.00');
+            }
+            $row1++;
+        }
+
+        // Auto-size sheet1
+        foreach (range('A', 'X') as $c) {
+            $sheet1->getColumnDimension($c)->setAutoSize(true);
+        }
+        $sheet1->setAutoFilter('A1:' . 'X' . ($row1 - 1));
+        $sheet1->getStyle('A1:' . 'X' . ($row1 - 1))->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
+
+        // ── Sheet 2: Detail Item ──
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Detail Item');
+
+        $headers2 = [
+            'No PO', 'Item Type', 'Item Name', 'No PR',
+            'Qty PO', 'Qty Diterima', 'Satuan',
+            'Mata Uang', 'Kurs', 'Harga Foreign', 'Harga IDR', 'IDR Result',
+            'Disc %', 'Total Price', 'Catatan Item'
+        ];
+        $col2 = 'A';
+        foreach ($headers2 as $h) {
+            $cell = $col2 . '1';
+            $sheet2->setCellValue($cell, $h);
+            $sheet2->getStyle($cell)->getFont()->setBold(true);
+            $sheet2->getStyle($cell)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF27AE60');
+            $sheet2->getStyle($cell)->getFont()->getColor()->setARGB('FFFFFFFF');
+            $sheet2->getStyle($cell)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet2->getStyle($cell)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+            $col2++;
+        }
+
+        $row2 = 2;
+        foreach ($orders as $o) {
+            foreach ($o->items as $item) {
+                $typeMap = ['INGREDIENT' => 'Bahan Baku', 'PACKAGING' => 'Kemasan', 'OTHER' => 'Lainnya'];
+                $prNumber = $item->purchaseRequestItem?->purchaseRequest?->request_number ?? '-';
+
+                $sheet2->setCellValue('A' . $row2, $o->po_number);
+                $sheet2->setCellValue('B' . $row2, $typeMap[$item->item_type] ?? $item->item_type);
+                $sheet2->setCellValue('C' . $row2, $item->item_name);
+                $sheet2->setCellValue('D' . $row2, $prNumber);
+                $sheet2->setCellValue('E' . $row2, (float) $item->quantity);
+                $sheet2->setCellValue('F' . $row2, (float) $item->qty_received);
+                $sheet2->setCellValue('G' . $row2, $item->uom?->symbol ?? '-');
+                $sheet2->setCellValue('H' . $row2, $item->currency_code ?? '-');
+                $sheet2->setCellValue('I' . $row2, (float) $item->kurs);
+                $sheet2->setCellValue('J' . $row2, (float) $item->price_foreign);
+                $sheet2->setCellValue('K' . $row2, (float) $item->price_idr);
+                $sheet2->setCellValue('L' . $row2, (float) $item->idr_result);
+                $sheet2->setCellValue('M' . $row2, (float) $item->discount_percent);
+                $sheet2->setCellValue('N' . $row2, (float) $item->total_price);
+                $sheet2->setCellValue('O' . $row2, $item->note ?? '-');
+
+                $sheet2->getStyle('E' . $row2)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet2->getStyle('F' . $row2)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet2->getStyle('I' . $row2)->getNumberFormat()->setFormatCode('#,##0');
+                $sheet2->getStyle('J' . $row2)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet2->getStyle('K' . $row2)->getNumberFormat()->setFormatCode('#,##0');
+                $sheet2->getStyle('L' . $row2)->getNumberFormat()->setFormatCode('#,##0');
+                $sheet2->getStyle('M' . $row2)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet2->getStyle('N' . $row2)->getNumberFormat()->setFormatCode('#,##0');
+                $row2++;
+            }
+        }
+
+        foreach (range('A', 'O') as $c) {
+            $sheet2->getColumnDimension($c)->setAutoSize(true);
+        }
+        $sheet2->setAutoFilter('A1:' . 'O' . ($row2 - 1));
+
+        // ── Sheet 3: Biaya Lain & Internal ──
+        $sheet3 = $spreadsheet->createSheet();
+        $sheet3->setTitle('Biaya Lain & Internal');
+
+        $headers3 = ['No PO', 'Tipe', 'Keterangan', 'Nominal'];
+        $col3 = 'A';
+        foreach ($headers3 as $h) {
+            $cell = $col3 . '1';
+            $sheet3->setCellValue($cell, $h);
+            $sheet3->getStyle($cell)->getFont()->setBold(true);
+            $sheet3->getStyle($cell)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF39C12');
+            $sheet3->getStyle($cell)->getFont()->getColor()->setARGB('FFFFFFFF');
+            $sheet3->getStyle($cell)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet3->getStyle($cell)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+            $col3++;
+        }
+
+        $row3 = 2;
+        $hasCost = false;
+        foreach ($orders as $o) {
+            foreach ($o->additionalCosts as $cost) {
+                $tipe = $cost->type === 'charge_ex' ? 'Eksternal' : 'Internal';
+                $sheet3->setCellValue('A' . $row3, $o->po_number);
+                $sheet3->setCellValue('B' . $row3, $tipe);
+                $sheet3->setCellValue('C' . $row3, $cost->description);
+                $sheet3->setCellValue('D' . $row3, (float) $cost->amount);
+                $sheet3->getStyle('D' . $row3)->getNumberFormat()->setFormatCode('#,##0');
+                $row3++;
+                $hasCost = true;
+            }
+        }
+
+        if (!$hasCost) {
+            $sheet3->setCellValue('A' . $row3, 'Tidak ada data biaya tambahan.');
+            $sheet3->getStyle('A' . $row3)->getFont()->setItalic(true)->getColor()->setARGB('FF999999');
+        }
+
+        foreach (range('A', 'D') as $c) {
+            $sheet3->getColumnDimension($c)->setAutoSize(true);
+        }
+        if ($hasCost) {
+            $sheet3->setAutoFilter('A1:' . 'D' . ($row3 - 1));
+        }
+
+        // ── Output ──
+        $writer = new Xlsx($spreadsheet);
+        $filename = 'Procurement_Orders_' . date('Ymd') . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+        $writer->save('php://output');
+        exit;
+    }
+
     public function edit(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
         abort_unless($procurementOrder->status === 'Draft', 403);
 
-        $procurementOrder->load(['items.uom', 'items.converter.fromCurrency']);
+        $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts']);
 
         $suppliers  = Supplier::orderBy('supplier_name')->get();
         $uoms       = Uom::orderBy('name')->get();
@@ -461,9 +764,20 @@ class ProcurementOrderController extends Controller
             'note'         => $item->note,
         ])->values();
 
+        // Ambil currency & kurs dari item pertama untuk pre-fill header
+        $firstItem   = $procurementOrder->items->first();
+        $poCurrency  = $firstItem?->currency_code ?? 'IDR';
+        $poKurs      = (float) ($firstItem?->kurs ?? 1);
+
+        $existingAdditionalCostsJs = $procurementOrder->additionalCosts->where('type', 'charge_ex')->map(fn($c) => [
+            'description' => $c->description,
+            'amount'      => (float) $c->amount,
+        ])->values();
+
         return view('pages.admin.purchasing.procurement_order.edit', compact(
             'procurementOrder', 'suppliers', 'uoms', 'converters',
-            'convertersJs', 'uomsJs', 'ppnRate', 'existingItemsJs'
+            'convertersJs', 'uomsJs', 'ppnRate', 'existingItemsJs', 'existingAdditionalCostsJs',
+            'poCurrency', 'poKurs'
         ) + ['page' => 'Edit Pesanan Pembelian']);
     }
 
@@ -476,6 +790,8 @@ class ProcurementOrderController extends Controller
             'po_number'                    => 'required|string|unique:t_procurement_order,po_number,' . $procurementOrder->id,
             'po_date'                      => 'required|date',
             'supplier_id'                  => 'required|exists:m_supplier,id',
+            'currency'                     => 'required|string|max:10',
+            'exchange_rate'                => 'nullable|numeric|min:0',
             'ppn_mode'                     => 'required|in:0,ppn',
             'discount_mode'                => 'required|in:nominal,percentage',
             'discount_value'               => 'nullable|numeric|min:0',
@@ -483,7 +799,6 @@ class ProcurementOrderController extends Controller
             'items.*.item_name'            => 'required|string',
             'items.*.quantity'             => 'required|numeric|min:0.0001',
             'items.*.uom_id'               => 'required|exists:m_uom,id',
-            'items.*.kurs'                 => 'required|numeric|min:0',
             'items.*.price_foreign'        => 'nullable|numeric|min:0',
             'items.*.price_idr'            => 'nullable|numeric|min:0',
             'items.*.discount_percent'     => 'nullable|numeric|min:0|max:100',
@@ -513,6 +828,9 @@ class ProcurementOrderController extends Controller
             $procurementOrder->items()->delete();
 
             foreach ($request->items as $d) {
+                $exchangeRate = (float) ($request->exchange_rate ?? 1);
+                $currency     = $request->currency ?? 'IDR';
+                $d['kurs']    = $exchangeRate;
                 $calc = ProcurementOrderItem::calcTotals($d);
                 $procurementOrder->items()->create([
                     'purchase_request_item_id' => $d['purchase_request_item_id'] ?? null,
@@ -522,9 +840,9 @@ class ProcurementOrderController extends Controller
                     'quantity'                 => $d['quantity'],
                     'qty_received'             => 0,
                     'uom_id'                   => $d['uom_id'],
-                    'converter_id'             => $d['converter_id'] ?: null,
-                    'currency_code'            => $d['currency_code'] ?? null,
-                    'kurs'                     => $d['kurs'] ?? 1,
+                    'converter_id'             => null,
+                    'currency_code'            => $currency,
+                    'kurs'                     => $exchangeRate,
                     'price_foreign'            => $d['price_foreign'] ?: null,
                     'price_idr'                => $d['price_idr'] ?: null,
                     'idr_result'               => $calc['idr_result'],
@@ -534,7 +852,21 @@ class ProcurementOrderController extends Controller
                 ]);
             }
 
-            $procurementOrder->load('items');
+            // Hapus biaya tambahan lama, ganti dengan yang baru (charge_ex saja)
+            $procurementOrder->additionalCosts()->where('type', 'charge_ex')->delete();
+            foreach ((array) $request->input('additional_costs', []) as $cost) {
+                $amount = (float) ($cost['amount'] ?? 0);
+                $desc   = trim($cost['description'] ?? '');
+                if ($amount > 0 || $desc !== '') {
+                    $procurementOrder->additionalCosts()->create([
+                        'description' => $desc ? ucwords(strtolower($desc)) : '-',
+                        'type'        => 'charge_ex',
+                        'amount'      => $amount,
+                    ]);
+                }
+            }
+
+            $procurementOrder->load('items', 'additionalCosts');
             $procurementOrder->recalculateTotals();
         });
 

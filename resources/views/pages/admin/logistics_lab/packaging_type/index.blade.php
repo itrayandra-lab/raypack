@@ -65,6 +65,7 @@
                     <thead>
                         <tr>
                             <th>No</th>
+                            <th>Gambar</th>
                             <th>Nama Kemasan</th>
                             <th>Tipe Kemasan</th>
                             <th>Material</th>
@@ -97,6 +98,7 @@ $(document).ready(function() {
         ajax: "{{ route('packaging-types.index') }}",
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'image_thumb', name: 'image', orderable: false, searchable: false },
             { data: 'package_name', name: 'package_name' },
             { data: 'type_badge', name: 'type_badge' },
             { data: 'material_name', name: 'material_name' },

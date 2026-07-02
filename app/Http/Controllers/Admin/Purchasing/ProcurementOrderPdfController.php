@@ -14,8 +14,9 @@ class ProcurementOrderPdfController extends Controller
             'supplier',
             'createdBy',
             'items.uom',
-            'items.ingredientMaster',
+            'items.ingredientTechnical',
             'items.packagingType',
+            'additionalCosts',
         ]);
 
         $pdf = new ProcurementOrderPrintFpdf($po);

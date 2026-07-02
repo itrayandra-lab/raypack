@@ -66,3 +66,20 @@
 47. `ppic.produksi.view` — lihat daftar produksi, detail produksi, cetak rencana & batch
 48. `ppic.produksi.create` — buat rencana produksi baru
 49. `ppic.produksi.update` — edit item produksi, update rencana, ubah status
+
+|------------------------Belum dimasukan-----------------------------------------------------|
+## GUIDENCE — PRODUCT
+50. `guidance.view` — lihat daftar guidance, detail guidance, cetak
+51. `guidance.create` — buat rencana guidance baru
+52. `guidance.update` — edit item guidance
+53. `guidance.delete` — delete item guidance
+
+## CASH FLOW
+54. `view cash flows` — akses halaman index & detail cash flow
+55. `create cash flows` — membuat entry cash flow baru
+56. `edit cash flows` — mengedit entry cash flow
+57. `cancel cash flows` — membatalkan entry (ubah status → cancelled)
+58. `verify cash flows` — memverifikasi entry (ubah status → verified)
+
+## Referensi PO Produk
+59. `view po product` - melihat referensi produk

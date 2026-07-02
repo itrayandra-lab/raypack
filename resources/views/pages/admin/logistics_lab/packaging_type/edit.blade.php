@@ -11,7 +11,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('packaging-types.update', $packagingType->id) }}" method="POST">
+                <form action="{{ route('packaging-types.update', $packagingType->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     
@@ -154,6 +154,25 @@
                                 @error('supplier_id')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Gambar Kemasan</label>
+                                <input type="file" name="image" class="form-control" accept="image/*">
+                                @error('image')
+                                    <span class="text-danger">{{ $message }}</span>
+                                @enderror
+                                @if ($packagingType->image)
+                                    <div style="margin-top:8px">
+                                        <img src="{{ Storage::url($packagingType->image) }}" style="max-height:100px;border:1px solid #ddd;border-radius:4px;padding:2px">
+                                        <br>
+                                        <small class="text-muted">Kosongkan jika tidak ingin ganti gambar</small>
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     </div>

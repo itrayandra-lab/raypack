@@ -50,7 +50,7 @@
                                 <input type="date" name="po_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label>Supplier <span class="text-danger">*</span></label>
                                 <select name="supplier_id" class="form-control select2" required>
@@ -63,9 +63,45 @@
                         </div>
                         <div class="col-md-2">
                             <div class="form-group">
-                                <label>PPN <span class="text-danger">*</span></label>
+                                <label>Mata Uang <span class="text-danger">*</span></label>
+                                <select name="currency" id="currency" class="form-control select2" required>
+                                    <option value="IDR">IDR – Rupiah</option>
+                                    <option value="USD">USD – Dolar AS</option>
+                                    <option value="EUR">EUR – Euro</option>
+                                    <option value="SGD">SGD – Dolar Singapura</option>
+                                    <option value="MYR">MYR – Ringgit Malaysia</option>
+                                    <option value="THB">THB – Baht Thailand</option>
+                                    <option value="PHP">PHP – Peso Filipina</option>
+                                    <option value="VND">VND – Dong Vietnam</option>
+                                    <option value="BDT">BDT – Taka Bangladesh</option>
+                                    <option value="PKR">PKR – Rupee Pakistan</option>
+                                    <option value="INR">INR – Rupee India</option>
+                                    <option value="LKR">LKR – Rupee Sri Lanka</option>
+                                    <option value="NPR">NPR – Rupee Nepal</option>
+                                    <option value="CNY">CNY – Yuan Tiongkok</option>
+                                    <option value="JPY">JPY – Yen Jepang</option>
+                                    <option value="KRW">KRW – Won Korea</option>
+                                    <option value="HKD">HKD – Dolar Hong Kong</option>
+                                    <option value="TWD">TWD – Dolar Taiwan</option>
+                                    <option value="AUD">AUD – Dolar Australia</option>
+                                    <option value="SAR">SAR – Riyal Arab Saudi</option>
+                                    <option value="AED">AED – Dirham UAE</option>
+                                    <option value="TRY">TRY – Lira Turki</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-1" id="kurs-field">
+                            <div class="form-group">
+                                <label>Kurs ke IDR</label>
+                                <input type="number" name="exchange_rate" id="exchange_rate" class="form-control"
+                                    value="1" min="1" step="any">
+                            </div>
+                        </div>
+                        <div class="col-md-1">
+                            <div class="form-group">
+                                <label>PPN</label>
                                 <select name="ppn_mode" id="ppn_mode" class="form-control" required>
-                                    <option value="0">Non PPN (0%)</option>
+                                    <option value="0">Non PPN</option>
                                     <option value="ppn">PPN ({{ $ppnRate }}%)</option>
                                 </select>
                             </div>
@@ -93,7 +129,6 @@
                                 <th>Nama Barang</th>
                                 <th style="width:120px">Qty</th>
                                 <th style="width:60px">Satuan</th>
-                                <th style="width:130px">Mata Uang / Kurs</th>
                                 <th style="width:130px;background:#fffde7">Harga Asing</th>
                                 <th style="width:130px;background:#e8f5e9">Harga IDR</th>
                                 <th style="width:130px">IDR Result</th>
@@ -115,7 +150,7 @@
                     {{-- Summary --}}
                     <div class="row">
                         <div class="col-md-5 col-md-offset-7">
-                            <table class="table table-condensed table-bordered">
+                            <table class="table table-condensed table-bordered" id="summary-table">
                                 <tr>
                                     <td>
                                         Subtotal
@@ -123,23 +158,43 @@
                                             <i class="fa fa-tag"></i> Diskon
                                         </button>
                                     </td>
-                                    <td class="text-right" id="summary-subtotal">Rp0</td>
+                                    <td class="text-right" id="summary-subtotal" style="white-space:nowrap">Rp0</td>
                                 </tr>
                                 <tr id="row-discount" style="display:none">
                                     <td class="text-muted">Diskon <span id="discount-label"></span></td>
-                                    <td class="text-right text-danger" id="summary-discount">- Rp0</td>
+                                    <td class="text-right text-danger" id="summary-discount" style="white-space:nowrap">- Rp0</td>
                                 </tr>
                                 <tr id="row-after-disc" style="display:none">
                                     <td class="text-muted">Setelah Diskon</td>
-                                    <td class="text-right" id="summary-after-disc">Rp0</td>
+                                    <td class="text-right" id="summary-after-disc" style="white-space:nowrap">Rp0</td>
                                 </tr>
                                 <tr id="ppn-row" style="display:none">
                                     <td>PPN <span id="ppn-rate-label"></span></td>
-                                    <td class="text-right text-warning" id="summary-ppn">Rp0</td>
+                                    <td class="text-right text-warning" id="summary-ppn" style="white-space:nowrap">Rp0</td>
+                                </tr>
+                                {{-- Biaya Lain header row --}}
+                                <tr style="background:#f9f9f9">
+                                    <td colspan="2">
+                                        <span style="font-weight:600">Biaya Lain</span>
+                                        <button type="button" class="btn btn-xs btn-success pull-right" id="btn-add-cost">
+                                            <i class="fa fa-plus"></i> Tambah Biaya Lain
+                                        </button>
+                                    </td>
+                                </tr>
+                                {{-- Baris biaya lain (diisi via JS) --}}
+                                <tbody id="additional-costs-body"></tbody>
+                                <tr id="no-cost-placeholder">
+                                    <td colspan="2" class="text-muted text-center" style="font-size:12px;font-style:italic">
+                                        Belum ada biaya tambahan
+                                    </td>
+                                </tr>
+                                <tr id="row-additional-costs" style="display:none">
+                                    <td class="text-muted">Total Biaya Lain</td>
+                                    <td class="text-right text-info" id="summary-additional-costs" style="white-space:nowrap">Rp0</td>
                                 </tr>
                                 <tr class="active">
                                     <td><strong>Grand Total</strong></td>
-                                    <td class="text-right text-primary">
+                                    <td class="text-right text-primary" style="white-space:nowrap">
                                         <strong id="grand-total" style="font-size:15px">Rp0</strong>
                                     </td>
                                 </tr>
@@ -221,7 +276,7 @@ $(document).ready(function () {
     }
 
     function calcRow(tr) {
-        const kurs    = parseFloat(tr.find('.kurs-h').val()) || 1;
+        const kurs    = parseFloat($('#exchange_rate').val()) || 1;
         const foreign = parseFloat(tr.find('.price-foreign').val()) || 0;
         const idr     = parseFloat(tr.find('.price-idr').val()) || 0;
         const qty     = parseFloat(tr.find('.qty-input').val()) || 1;
@@ -247,7 +302,14 @@ $(document).ready(function () {
         // PPN
         const isPpn = $('#ppn_mode').val() === 'ppn';
         const ppn   = isPpn ? afterDisc * ppnRate / 100 : 0;
-        const grand = afterDisc + ppn;
+
+        // Biaya lain
+        let additionalTotal = 0;
+        $('#additional-costs-body tr').each(function () {
+            additionalTotal += parseFloat($(this).find('.cost-amount').val()) || 0;
+        });
+
+        const grand = afterDisc + ppn + additionalTotal;
 
         $('#summary-subtotal').text(fmtRp(sub));
 
@@ -270,10 +332,53 @@ $(document).ready(function () {
             $('#ppn-row').hide();
         }
 
+        if (additionalTotal > 0) {
+            $('#summary-additional-costs').text(fmtRp(additionalTotal));
+            $('#row-additional-costs').show();
+        } else {
+            $('#row-additional-costs').hide();
+        }
+
         $('#grand-total').text(fmtRp(grand));
     }
 
     $('#ppn_mode').on('change', recalcGrand);
+
+    // ── Biaya Lain ──────────────────────────────────────────────────
+    let costIdx = 0;
+
+    function updateCostPlaceholder() {
+        if ($('#additional-costs-body tr').length === 0) {
+            $('#no-cost-placeholder').show();
+        } else {
+            $('#no-cost-placeholder').hide();
+        }
+    }
+
+    function addCostRow(desc, amount) {
+        const ci = costIdx++;
+        const tr = $('<tr>' +
+            '<td style="padding:4px 6px">' +
+                '<input type="text" name="additional_costs[' + ci + '][description]" class="form-control input-sm cost-desc" placeholder="Keterangan..." value="' + (desc || '') + '" style="width:100%;text-transform:capitalize">' +
+            '</td>' +
+            '<td style="padding:4px 6px;white-space:nowrap">' +
+                '<div class="input-group input-group-sm">' +
+                    '<input type="number" name="additional_costs[' + ci + '][amount]" class="form-control cost-amount" value="' + (amount || 0) + '" min="0" step="any">' +
+                    '<span class="input-group-btn">' +
+                        '<button type="button" class="btn btn-danger btn-sm rm-cost"><i class="fa fa-times"></i></button>' +
+                    '</span>' +
+                '</div>' +
+            '</td>' +
+        '</tr>');
+        tr.find('.cost-amount').on('input', recalcGrand);
+        tr.find('.rm-cost').on('click', function () { tr.remove(); recalcGrand(); updateCostPlaceholder(); });
+        $('#additional-costs-body').append(tr);
+        updateCostPlaceholder();
+        recalcGrand();
+    }
+
+    $('#btn-add-cost').on('click', function () { addCostRow('', 0); });
+    updateCostPlaceholder();
 
     // Modal diskon
     $('#btn-discount').on('click', function () { $('#modal-discount').modal('show'); });
@@ -298,6 +403,20 @@ $(document).ready(function () {
         $('#modal-discount').modal('hide');
         recalcGrand();
     });
+
+    // Recalc semua baris saat kurs header berubah
+    $('#exchange_rate').on('input', function () {
+        $('#items-body tr').each(function () { calcRow($(this)); });
+    });
+    $('#currency').on('change', function () {
+        const idr = $(this).val() === 'IDR';
+        $('#kurs-field').toggle(!idr);
+        if (idr) {
+            $('#exchange_rate').val(1);
+            $('#items-body tr').each(function () { calcRow($(this)); });
+        }
+    });
+    $('#currency').trigger('change');
 
     function convOpts() {
         let o = '<option value="">IDR langsung</option>';
@@ -332,12 +451,6 @@ $(document).ready(function () {
             '</td>' +
             '<td><input type="number" name="items[' + i + '][quantity]" class="form-control qty-input" value="1" min="0.0001" step="any" required></td>' +
             '<td><select name="items[' + i + '][uom_id]" class="form-control uom-sel" required><option value="">-</option>' + uomOptsHtml('OTHER') + '</select></td>' +
-            '<td>' +
-                '<input type="hidden" name="items[' + i + '][converter_id]" class="conv-id-h">' +
-                '<input type="hidden" name="items[' + i + '][currency_code]" class="code-h" value="IDR">' +
-                '<input type="hidden" name="items[' + i + '][kurs]" class="kurs-h" value="1">' +
-                '<select class="form-control conv-sel">' + convOpts() + '</select>' +
-            '</td>' +
             '<td class="col-foreign"><input type="number" name="items[' + i + '][price_foreign]" class="form-control price-foreign" min="0" step="any" placeholder="-"></td>' +
             '<td class="col-idr"><input type="number" name="items[' + i + '][price_idr]" class="form-control price-idr" min="0" step="any" placeholder="-"></td>' +
             '<td><input type="text" class="form-control idr-result" value="Rp0" readonly style="background:#f9f9f9;font-weight:bold;color:#27ae60"></td>' +
@@ -363,49 +476,27 @@ $(document).ready(function () {
 
         tr.find('.uom-sel').select2({ placeholder: '-', allowClear: true });
 
-        tr.find('.conv-sel').select2({ placeholder: '-- Pilih Mata Uang --', allowClear: true });
-
         // Handler untuk perubahan tipe item - update UOM options
         tr.find('.type-sel').on('change', function () {
             const newType = $(this).val();
             const uomSel = tr.find('.uom-sel');
             const currentUomVal = uomSel.val();
             
-            // Simpan current item selection
             const itemSel = tr.find('.item-sel');
             const currentItemData = itemSel.select2('data');
             const hasItemSelected = currentItemData && currentItemData.length > 0 && currentItemData[0].id;
             
-            // Update hidden type
             tr.find('.type-h').val(newType);
-            
-            // Rebuild UOM options berdasarkan tipe
             uomSel.empty();
             uomSel.append('<option value="">-</option>');
             uomSel.append(uomOptsHtml(newType));
-            
-            // Coba pertahankan value jika masih ada di options baru
             if (currentUomVal && uomSel.find('option[value="' + currentUomVal + '"]').length > 0) {
                 uomSel.val(currentUomVal);
             }
-            
             uomSel.trigger('change');
-            
-            // Re-init item select dengan tipe baru HANYA jika belum ada item yang dipilih
             if (!hasItemSelected) {
                 initItemSelect(tr);
             }
-        });
-
-        tr.find('.conv-sel').on('change', function () {
-            const opt  = $(this).find(':selected');
-            const kurs = parseFloat(opt.data('kurs')) || 1;
-            const code = opt.data('code') || 'IDR';
-            const id   = $(this).val() || '';
-            tr.find('.kurs-h').val(kurs);
-            tr.find('.code-h').val(code);
-            tr.find('.conv-id-h').val(id);
-            calcRow(tr);
         });
 
         tr.find('.qty-input, .price-foreign, .price-idr, .disc-input').on('input', function () { calcRow(tr); });

@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
+use App\Http\Controllers\Admin\Finance\PoProdukController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientInciMapController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
 use App\Http\Controllers\Admin\Marketing\BpomController;
+use App\Http\Controllers\Admin\Marketing\GuidanceController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
@@ -80,6 +82,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
@@ -314,8 +317,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('procurement-orders/converters', [ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
     Route::patch('procurement-orders/{procurementOrder}/status', [ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
     Route::post('procurement-orders/{procurementOrder}/delivery', [ProcurementOrderController::class, 'updateDelivery'])->name('procurement-orders.update-delivery')->middleware('permission:edit procurement orders');
-    Route::resource('procurement-orders', ProcurementOrderController::class)->middleware('permission:view procurement orders');
+    Route::post('procurement-orders/{procurementOrder}/charge-in', [ProcurementOrderController::class, 'storeChargeIn'])->name('procurement-orders.charge-in.store')->middleware('permission:edit procurement orders');
+    Route::get('procurement-orders/{procurementOrder}/charge-in', [ProcurementOrderController::class, 'getChargeIn'])->name('procurement-orders.charge-in.get')->middleware('permission:view procurement orders');
+    Route::delete('procurement-orders/{procurementOrder}/charge-in/{cost}', [ProcurementOrderController::class, 'destroyChargeIn'])->name('procurement-orders.charge-in.destroy')->middleware('permission:edit procurement orders');
+    Route::get('procurement-orders/export/excel', [ProcurementOrderController::class, 'exportExcel'])->name('procurement-orders.export-excel');
     Route::get('procurement-orders/{procurementOrder}/pdf', [ProcurementOrderPdfController::class, 'preview'])->name('procurement-orders.pdf');
+    Route::resource('procurement-orders', ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
     # Marketing Sample Request (Khusus Marketing)
     Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
@@ -533,6 +540,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
     });
 
+    Route::get('po-produk', [PoProdukController::class, 'index'])->name('po-produk.index')->middleware('permission:view po product');
+
     Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
         Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
         Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
@@ -575,6 +584,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
     });
 
+    # Cash Flow
+    Route::group(['prefix' => 'cash-flows', 'as' => 'cash-flows.'], function () {
+        Route::get('/', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'index'])->name('index')->middleware('permission:view cash flows');
+        Route::get('create', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'create'])->name('create')->middleware('permission:create cash flows');
+        Route::post('/', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'store'])->name('store')->middleware('permission:create cash flows');
+        Route::get('{cashFlow}/edit', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'edit'])->name('edit')->middleware('permission:edit cash flows');
+        Route::put('{cashFlow}', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'update'])->name('update')->middleware('permission:edit cash flows');
+        Route::patch('{cashFlow}/cancel', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'cancel'])->name('cancel')->middleware('permission:cancel cash flows');
+        Route::patch('{cashFlow}/verify', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'verify'])->name('verify')->middleware('permission:verify cash flows');
+        Route::get('{cashFlow}', [\App\Http\Controllers\Admin\Finance\CashFlowController::class, 'show'])->name('show')->middleware('permission:view cash flows');
+    });
+
     # Marketing Routes
     Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::get('bpom/create',                       [BpomController::class , 'create'])->name('bpom.create');
@@ -595,6 +616,27 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('bpom/{bpom}/edit',                  [BpomController::class , 'edit'])->name('bpom.edit');
         Route::put('bpom/{bpom}',                       [BpomController::class , 'update'])->name('bpom.update');
         Route::delete('bpom/{bpom}',                    [BpomController::class , 'destroy'])->name('bpom.destroy');
+
+        # Guidance Kemasan
+        Route::group(['middleware' => 'permission:view guidance'], function () {
+            Route::get('guidance',                          [GuidanceController::class, 'index'])->name('guidance.index');
+            Route::get('guidance/create',                   [GuidanceController::class, 'create'])->name('guidance.create');
+            Route::get('guidance/{guidance}',               [GuidanceController::class, 'show'])->name('guidance.show');
+            Route::get('guidance/{guidance}/edit',          [GuidanceController::class, 'edit'])->name('guidance.edit');
+            Route::get('guidance/{guidance}/pdf',           [GuidanceController::class, 'printPdf'])->name('guidance.pdf');
+        });
+        Route::post('guidance',                             [GuidanceController::class, 'store'])->name('guidance.store')->middleware('permission:create guidance');
+        Route::put('guidance/{guidance}',                   [GuidanceController::class, 'update'])->name('guidance.update')->middleware('permission:edit guidance');
+        Route::delete('guidance/{guidance}',                [GuidanceController::class, 'destroy'])->name('guidance.destroy')->middleware('permission:delete guidance');
+        Route::get('guidance/products-by-brand/{brandId}',  [GuidanceController::class, 'getProductsByBrand'])->name('guidance.products-by-brand');
+        Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
+    });
+
+    # Public Guidance
+    Route::prefix('guidance')->name('public.guidance.')->group(function () {
+        Route::get('{token}',                               [GuidancePublicController::class, 'show'])->name('show');
+        Route::post('{token}/update',                       [GuidancePublicController::class, 'update'])->name('update');
+        Route::post('{token}/upload-image',                 [GuidancePublicController::class, 'uploadImage'])->name('upload-image');
     });
 
     # Logistics & Lab management

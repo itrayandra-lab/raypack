@@ -372,10 +372,10 @@
                 @endif
 
                 <!-- Regulasi -->
-                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom'))
+                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom') || auth()->user()->can('view guidance'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM']) }}">
+                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM', 'Guidance Kemasan']) }}">
                         <i class="fa fa-gavel"></i> <span>Regulasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -401,15 +401,22 @@
                             </a>
                         </li>
                         @endcan
+                        @can('view guidance')
+                        <li>
+                            <a class="{{ isActive($page, 'Guidance Kemasan') }}" href="{{ route('marketing.guidance.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Guidance Kemasan
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
                 </li>
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters'))
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows'))
                     <li class="has_sub">
                         <a href="javascript:void(0);"
-                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs']) }}">
+                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs','Cash Flow']) }}">
                             <i class="fa fa-money"></i> <span>Finance</span>
                             <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                         </a>
@@ -443,6 +450,14 @@
                             <li>
                                 <a class="{{ isActive($page, 'Kurs') }}" href="{{ route('converters.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Kurs
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view cash flows')
+                            <li>
+                                <a class="{{ isActive($page, 'Cash Flow') }}" href="{{ route('cash-flows.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Cash Flow
                                 </a>
                             </li>
                             @endcan
@@ -557,6 +572,14 @@
                                 @if($returCount > 0)
                                     <span class="badge badge-warning" style="margin-left:4px">{{ $returCount }}</span>
                                 @endif
+                            </a>
+                        </li>
+                        @endcan
+                        <li class="sidebar-label">Referensi Data</li>
+                        @can('view po product')
+                        <li>
+                            <a class="{{ isActive($page, 'PO Produk') }}" href="{{ route('po-produk.index') }}">
+                                <i class="mdi mdi-circle-small"></i> PO Produk
                             </a>
                         </li>
                         @endcan

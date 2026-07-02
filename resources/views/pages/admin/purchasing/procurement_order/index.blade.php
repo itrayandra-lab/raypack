@@ -69,6 +69,94 @@
     </div>
 </div>
 
+{{-- Modal Biaya Internal --}}
+<div class="modal fade" id="modalBiayaInternal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-calculator text-info"></i> Biaya Internal — <span id="bi_po_number" style="color:#1a73e8"></span></h4>
+            </div>
+            <div class="modal-body">
+                <div class="row" style="margin-bottom: 15px;">
+                    <div class="col-md-8">
+                        <button type="button" class="btn btn-success btn-sm" onclick="openFormBiayaInternal()">
+                            <i class="fa fa-plus"></i> Tambah Biaya
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="tbl-biaya-internal">
+                        <thead>
+                            <tr class="bg-info text-white">
+                                <th width="60%">Keterangan</th>
+                                <th width="30%">Total</th>
+                                <th width="10%">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="biaya-internal-list">
+                            <!-- Akan diisi via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Form Biaya Internal --}}
+<div class="modal fade" id="modalFormBiayaInternal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formBiayaInternal">
+                @csrf
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-plus text-success"></i> Tambah Biaya Internal</h4>
+                </div>
+                <div class="modal-body">
+                    <div id="biaya-entries">
+                        <div class="biaya-entry" style="margin-bottom: 15px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                            <div class="form-group">
+                                <label>Keterangan <span class="text-danger">*</span></label>
+                                <input type="text" name="items[0][description]" class="form-control" placeholder="Contoh: Biaya Administrasi" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Total <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-addon">Rp</span>
+                                    <input type="number" step="0.01" name="items[0][amount]" class="form-control" placeholder="0" required min="0.01">
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <button type="button" class="btn btn-danger btn-sm remove-entry" onclick="removeBiayaEntry(this)" style="display: none;">
+                                    <i class="fa fa-trash"></i> Hapus Entry
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center" style="margin-top: 15px;">
+                        <button type="button" class="btn btn-info btn-sm" onclick="addBiayaEntry()">
+                            <i class="fa fa-plus"></i> Tambah Entry Lain
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success" id="btnSaveBiayaInternal">
+                        <i class="fa fa-save"></i> Simpan Semua
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 
 <div class="row">
     <div class="col-md-12">
@@ -76,7 +164,7 @@
         <div class="panel panel-default">
             <div class="panel-body" style="padding:12px 15px">
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Supplier</label>
                         <select id="filter-supplier" class="form-control select2-supplier">
                             <option value="">Semua Supplier</option>
@@ -85,18 +173,28 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
+                        <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">No. PO</label>
+                        <input type="text" id="filter-po-number" class="form-control" placeholder="Cari No PO...">
+                    </div>
+                    <div class="col-md-2">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Dari Tanggal</label>
                         <input type="date" id="filter-date-from" class="form-control">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Sampai Tanggal</label>
                         <input type="date" id="filter-date-to" class="form-control">
                     </div>
+                    <div class="col-md-1">
+                        <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">&nbsp;</label>
+                        <button type="button" id="btn-filter" class="btn btn-primary btn-block" style="padding:6px 4px">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
                     <div class="col-md-2">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">&nbsp;</label>
-                        <button type="button" id="btn-filter" class="btn btn-primary btn-block">
-                            <i class="fa fa-search"></i> Cari
+                        <button type="button" id="btn-export-excel" class="btn btn-success btn-block" disabled>
+                            <i class="fa fa-file-excel-o"></i> Export Excel
                         </button>
                     </div>
                 </div>
@@ -175,6 +273,7 @@
 $(document).ready(function () {
     let currentStatus = 'all';
     let currentSupplier = '';
+    let currentPoNumber = '';
     let currentDateFrom = '';
     let currentDateTo = '';
 
@@ -191,6 +290,7 @@ $(document).ready(function () {
             data: function (d) {
                 d.status_filter = currentStatus;
                 d.supplier_id = currentSupplier;
+                d.po_number = currentPoNumber;
                 d.date_from = currentDateFrom;
                 d.date_to = currentDateTo;
             }
@@ -216,9 +316,21 @@ $(document).ready(function () {
 
     $('#btn-filter').on('click', function () {
         currentSupplier = $('#filter-supplier').val();
+        currentPoNumber = $('#filter-po-number').val();
         currentDateFrom = $('#filter-date-from').val();
         currentDateTo = $('#filter-date-to').val();
         table.ajax.reload();
+        $('#btn-export-excel').prop('disabled', false);
+    });
+
+    $('#btn-export-excel').on('click', function () {
+        const params = new URLSearchParams();
+        if (currentStatus !== 'all') params.set('status_filter', currentStatus);
+        if (currentSupplier) params.set('supplier_id', currentSupplier);
+        if (currentPoNumber) params.set('po_number', currentPoNumber);
+        if (currentDateFrom) params.set('date_from', currentDateFrom);
+        if (currentDateTo) params.set('date_to', currentDateTo);
+        window.open("{{ route('procurement-orders.export-excel') }}?" + params.toString(), '_blank');
     });
 
     window.deletePO = function (id) {
@@ -322,6 +434,226 @@ $(document).ready(function () {
             }
         });
     });
+
+    // Global variables untuk Biaya Internal
+    let currentPoId = null;
+    let biayaInternalCounter = 0;
+
+    // Function untuk membuka modal Biaya Internal
+    window.openBiayaInternalModal = function(poId, poNumber) {
+        currentPoId = poId;
+        $('#bi_po_number').text(poNumber);
+        $('#biaya-internal-list').empty();
+        biayaInternalCounter = 0;
+        
+        // Load existing biaya internal
+        loadBiayaInternal(poId);
+        
+        $('#modalBiayaInternal').modal('show');
+    };
+
+    // Function untuk load data biaya internal
+    function loadBiayaInternal(poId) {
+        $.ajax({
+            url: "{{ url('portal/procurement-orders') }}/" + poId + "/charge-in",
+            type: 'GET',
+            success: function(response) {
+                if (response.data && response.data.length > 0) {
+                    response.data.forEach(function(item) {
+                        addBiayaInternalRow(item);
+                    });
+                } else {
+                    // Jika belum ada data, tambahkan 1 row kosong
+                    addBiayaInternalRow();
+                }
+            },
+            error: function() {
+                // Jika error, tambahkan 1 row kosong
+                addBiayaInternalRow();
+            }
+        });
+    }
+
+    // Function untuk menambah entry biaya internal
+    window.addBiayaInternalEntry = function() {
+        addBiayaInternalRow();
+    };
+
+    // Function untuk membuka form biaya internal
+    window.openFormBiayaInternal = function() {
+        $('#formBiayaInternal')[0].reset();
+        // Reset form ke 1 entry
+        $('#biaya-entries').html(`
+            <div class="biaya-entry" style="margin-bottom: 15px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                <div class="form-group">
+                    <label>Keterangan <span class="text-danger">*</span></label>
+                    <input type="text" name="items[0][description]" class="form-control" placeholder="Contoh: Biaya Administrasi" required>
+                </div>
+                <div class="form-group">
+                    <label>Total <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-addon">Rp</span>
+                        <input type="number" step="0.01" name="items[0][amount]" class="form-control" placeholder="0" required min="0.01">
+                    </div>
+                </div>
+                <div class="text-right">
+                    <button type="button" class="btn btn-danger btn-sm remove-entry" onclick="removeBiayaEntry(this)" style="display: none;">
+                        <i class="fa fa-trash"></i> Hapus Entry
+                    </button>
+                </div>
+            </div>
+        `);
+        biayaEntryCounter = 1;
+        updateRemoveButtons();
+        $('#modalFormBiayaInternal').modal('show');
+    };
+
+    // Counter for biaya entries
+    let biayaEntryCounter = 1;
+
+    // Function untuk menambah entry baru dalam form
+    window.addBiayaEntry = function() {
+        const entryHtml = `
+            <div class="biaya-entry" style="margin-bottom: 15px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                <div class="form-group">
+                    <label>Keterangan <span class="text-danger">*</span></label>
+                    <input type="text" name="items[${biayaEntryCounter}][description]" class="form-control" placeholder="Contoh: Biaya Administrasi" required>
+                </div>
+                <div class="form-group">
+                    <label>Total <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-addon">Rp</span>
+                        <input type="number" step="0.01" name="items[${biayaEntryCounter}][amount]" class="form-control" placeholder="0" required min="0.01">
+                    </div>
+                </div>
+                <div class="text-right">
+                    <button type="button" class="btn btn-danger btn-sm remove-entry" onclick="removeBiayaEntry(this)">
+                        <i class="fa fa-trash"></i> Hapus Entry
+                    </button>
+                </div>
+            </div>
+        `;
+        $('#biaya-entries').append(entryHtml);
+        biayaEntryCounter++;
+        updateRemoveButtons();
+    };
+
+    // Function untuk remove entry
+    window.removeBiayaEntry = function(button) {
+        $(button).closest('.biaya-entry').remove();
+        updateRemoveButtons();
+    };
+
+    // Function untuk update visibility tombol remove
+    function updateRemoveButtons() {
+        const entries = $('.biaya-entry');
+        entries.find('.remove-entry').toggle(entries.length > 1);
+    }
+
+    // Handle form submit biaya internal
+    $('#formBiayaInternal').on('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const $btn = $('#btnSaveBiayaInternal');
+        
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: "{{ url('portal/procurement-orders') }}/" + currentPoId + "/charge-in",
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                $('#modalFormBiayaInternal').modal('hide');
+                
+                // Reload data biaya internal
+                $('#biaya-internal-list').empty();
+                biayaInternalCounter = 0;
+                loadBiayaInternal(currentPoId);
+                
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message || 'Biaya internal berhasil disimpan',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan biaya internal', 'error');
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Semua');
+            }
+        });
+    });
+
+    // Function untuk menambah row biaya internal
+    function addBiayaInternalRow(data = null) {
+        biayaInternalCounter++;
+        const rowId = 'bi-row-' + biayaInternalCounter;
+        const isExisting = data && data.id;
+        
+        let html = '<tr id="' + rowId + '">';
+        html += '<td>' + (data?.description || '') + '</td>';
+        html += '<td class="text-right">Rp ' + formatRupiah(data?.amount || 0) + '</td>';
+        html += '<td>';
+        if (isExisting) {
+            html += '<button type="button" class="btn btn-danger btn-xs" onclick="deleteBiayaInternal(' + data.id + ', \'' + rowId + '\')">';
+            html += '<i class="fa fa-trash"></i>';
+            html += '</button>';
+        } else {
+            html += '-';
+        }
+        html += '</td>';
+        html += '</tr>';
+
+        $('#biaya-internal-list').append(html);
+    }
+
+
+    // Function untuk delete biaya internal yang sudah tersimpan
+    window.deleteBiayaInternal = function(costId, rowId) {
+        Swal.fire({
+            title: 'Hapus Biaya Internal?',
+            text: 'Data tidak dapat dikembalikan',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/procurement-orders') }}/" + currentPoId + "/charge-in/" + costId,
+                    type: 'DELETE',
+                    data: {
+                        _token: "{{ csrf_token() }}"
+                    },
+                    success: function(response) {
+                        $('#' + rowId).remove();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: 'Biaya internal berhasil dihapus',
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghapus biaya internal', 'error');
+                    }
+                });
+            }
+        });
+    };
+
+    // Function untuk format rupiah
+    function formatRupiah(amount) {
+        return new Intl.NumberFormat('id-ID').format(amount);
+    }
 });
 </script>
 @endpush

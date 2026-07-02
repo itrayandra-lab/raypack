@@ -364,7 +364,9 @@ class PurchaseRequestController extends Controller
             'items.*.note'         => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($request) {
+        $pr = null;
+
+        DB::transaction(function () use ($request, &$pr) {
             $pr = PurchaseRequest::create([
                 'request_number' => $this->generateRequestNumber(),
                 'request_date'   => $request->request_date,
@@ -391,6 +393,20 @@ class PurchaseRequestController extends Controller
                 ]);
             }
         });
+
+        // Notify divisi Purchasing (PUR) tentang PR baru
+        $purDiv = \App\Models\Division::where('code_div', 'PUR')->first();
+        if ($purDiv && $pr) {
+            $totalItems = count($request->items);
+            \App\Models\Notification::create([
+                'title'          => 'Purchase Request Baru',
+                'message'        => Auth::user()->name . ' membuat PR baru <strong>' . $pr->request_number . '</strong> dengan <strong>' . $totalItems . ' item</strong>. Silakan review dan proses permintaan pembelian ini.',
+                'type'           => 'info',
+                'redirect_url'   => route('purchase-requests.show', $pr->id),
+                'from_user_id'   => Auth::id(),
+                'to_division_id' => $purDiv->id,
+            ]);
+        }
 
         return response()->json(['redirect' => route('purchase-requests.index')]);
     }

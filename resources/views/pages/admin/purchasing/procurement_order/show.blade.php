@@ -236,6 +236,20 @@
                                 <td class="text-right text-warning">Rp{{ number_format($po->tax_amount, 0, ',', '.') }}</td>
                             </tr>
                             @endif
+                            @php $chargeEx = $po->additionalCosts->where('type', 'charge_ex'); @endphp
+                            @if($chargeEx->count() > 0)
+                            <tr>
+                                <td colspan="2" class="text-muted" style="padding-bottom:2px;font-size:12px;background:#f9f9f9">
+                                    <strong>Biaya Lain (Eksternal)</strong>
+                                </td>
+                            </tr>
+                            @foreach($chargeEx as $cost)
+                            <tr>
+                                <td class="text-muted" style="padding-left:16px">{{ $cost->description }}</td>
+                                <td class="text-right text-info">Rp{{ number_format($cost->amount, 0, ',', '.') }}</td>
+                            </tr>
+                            @endforeach
+                            @endif
                             <tr class="active">
                                 <td><strong>Grand Total</strong></td>
                                 <td class="text-right text-primary">
@@ -243,6 +257,57 @@
                                 </td>
                             </tr>
                         </table>
+                    </div>
+                </div>
+
+                {{-- Catatan Biaya Internal (charge_in) --}}
+                @php $chargeIn = $po->additionalCosts->where('type', 'charge_in'); @endphp
+                <div class="row" style="margin-top:10px">
+                    <div class="col-md-12">
+                        <div class="panel panel-default">
+                            <div class="panel-heading" style="background:#f5f5f5;padding:8px 15px">
+                                <strong><i class="fa fa-lock"></i> Catatan Biaya Internal</strong>
+                                <small class="text-muted"> — tidak masuk ke total & tidak di-print</small>
+                                @can('edit procurement orders')
+                                <button type="button" class="btn btn-xs btn-primary pull-right" id="btn-add-charge-in">
+                                    <i class="fa fa-plus"></i> Tambah Biaya Internal
+                                </button>
+                                @endcan
+                            </div>
+                            <div class="panel-body" style="padding:10px">
+                                @if($chargeIn->count() > 0)
+                                <table class="table table-condensed table-bordered" style="margin:0">
+                                    <thead>
+                                        <tr style="background:#f9f9f9">
+                                            <th>Keterangan</th>
+                                            <th class="text-right" style="width:160px">Nominal</th>
+                                            <th style="width:50px"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="charge-in-list">
+                                    @foreach($chargeIn as $cost)
+                                    <tr id="charge-in-row-{{ $cost->id }}">
+                                        <td>{{ $cost->description }}</td>
+                                        <td class="text-right">Rp{{ number_format($cost->amount, 0, ',', '.') }}</td>
+                                        <td class="text-center">
+                                            @can('edit procurement orders')
+                                            <button type="button" class="btn btn-danger btn-xs btn-delete-charge-in"
+                                                data-id="{{ $cost->id }}" data-desc="{{ $cost->description }}">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                            @endcan
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                                @else
+                                <p class="text-muted text-center" id="charge-in-empty" style="margin:5px 0;font-style:italic">
+                                    Belum ada catatan biaya internal.
+                                </p>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -281,6 +346,46 @@
                 </button>
                 @endforeach
                 @endcan
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Tambah Biaya Internal (charge_in) --}}
+<div class="modal fade" id="modal-charge-in" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-lock"></i> Tambah Biaya Internal</h4>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" style="font-size:12px"><i class="fa fa-info-circle"></i> Biaya internal tidak masuk ke Grand Total dan tidak dicetak di PDF.</p>
+                <table class="table table-condensed table-bordered" id="charge-in-form-table">
+                    <thead>
+                        <tr style="background:#f5f5f5">
+                            <th>Keterangan</th>
+                            <th style="width:160px">Nominal (Rp)</th>
+                            <th style="width:40px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="charge-in-form-body">
+                        <tr>
+                            <td><input type="text" class="form-control input-sm ci-desc" placeholder="Keterangan..." style="text-transform:capitalize"></td>
+                            <td><input type="number" class="form-control input-sm ci-amount" value="0" min="0" step="any"></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button type="button" class="btn btn-xs btn-success" id="btn-ci-add-row">
+                    <i class="fa fa-plus"></i> Tambah Baris
+                </button>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-ci-save">
+                    <i class="fa fa-save"></i> Simpan
+                </button>
             </div>
         </div>
     </div>
@@ -343,6 +448,95 @@
 
 @push('scripts')
 <script>
+// ── charge_in modal ──────────────────────────────────────────────
+$('#btn-add-charge-in').on('click', function () {
+    // Reset form
+    $('#charge-in-form-body').html(
+        '<tr>' +
+        '<td><input type="text" class="form-control input-sm ci-desc" placeholder="Keterangan..." style="text-transform:capitalize"></td>' +
+        '<td><input type="number" class="form-control input-sm ci-amount" value="0" min="0" step="any"></td>' +
+        '<td></td>' +
+        '</tr>'
+    );
+    $('#modal-charge-in').modal('show');
+});
+
+$('#btn-ci-add-row').on('click', function () {
+    $('#charge-in-form-body').append(
+        '<tr>' +
+        '<td><input type="text" class="form-control input-sm ci-desc" placeholder="Keterangan..." style="text-transform:capitalize"></td>' +
+        '<td><input type="number" class="form-control input-sm ci-amount" value="0" min="0" step="any"></td>' +
+        '<td class="text-center"><button type="button" class="btn btn-danger btn-xs ci-rm-row"><i class="fa fa-times"></i></button></td>' +
+        '</tr>'
+    );
+});
+
+$(document).on('click', '.ci-rm-row', function () { $(this).closest('tr').remove(); });
+
+$('#btn-ci-save').on('click', function () {
+    const items = [];
+    let valid = true;
+    $('#charge-in-form-body tr').each(function () {
+        const desc   = $(this).find('.ci-desc').val().trim();
+        const amount = parseFloat($(this).find('.ci-amount').val()) || 0;
+        if (!desc) { valid = false; return false; }
+        items.push({ description: desc, amount: amount });
+    });
+    if (!valid) { Swal.fire('Perhatian', 'Keterangan wajib diisi untuk semua baris.', 'warning'); return; }
+    if (items.length === 0) { $('#modal-charge-in').modal('hide'); return; }
+
+    const btn = $(this);
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+    $.ajax({
+        url: "{{ route('procurement-orders.charge-in.store', $po->id) }}",
+        type: 'POST',
+        data: JSON.stringify({ _token: "{{ csrf_token() }}", items: items }),
+        contentType: 'application/json',
+        success: function () {
+            $('#modal-charge-in').modal('hide');
+            Swal.fire({ icon: 'success', title: 'Berhasil', timer: 1200, showConfirmButton: false })
+                .then(() => location.reload());
+        },
+        error: function (xhr) {
+            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+        }
+    });
+});
+
+// Delete charge_in
+$(document).on('click', '.btn-delete-charge-in', function () {
+    const id   = $(this).data('id');
+    const desc = $(this).data('desc');
+    Swal.fire({
+        title: 'Hapus?',
+        text: 'Hapus biaya internal "' + desc + '"?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        confirmButtonText: 'Ya, hapus',
+        cancelButtonText: 'Batal'
+    }).then(r => {
+        if (!r.isConfirmed) return;
+        $.ajax({
+            url: "{{ route('procurement-orders.charge-in.destroy', [$po->id, '__ID__']) }}".replace('__ID__', id),
+            type: 'DELETE',
+            data: { _token: "{{ csrf_token() }}" },
+            success: function () {
+                $('#charge-in-row-' + id).remove();
+                if ($('#charge-in-list tr').length === 0) {
+                    $('#charge-in-list').closest('table').replaceWith(
+                        '<p class="text-muted text-center" style="font-style:italic">Belum ada catatan biaya internal.</p>'
+                    );
+                }
+            },
+            error: xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error')
+        });
+    });
+});
+
+// ── status & delivery ───────────────────────────────────────────
 $('.btn-update-status').on('click', function () {
     const status = $(this).data('status');
     const label  = $(this).data('label');

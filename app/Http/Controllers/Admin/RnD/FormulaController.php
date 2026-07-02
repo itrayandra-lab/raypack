@@ -2,23 +2,25 @@
 
 namespace App\Http\Controllers\Admin\RnD;
 
+use App\Fpdf\FormulaPrintFpdf;
 use App\Http\Controllers\Controller;
-use App\Models\Formula;
-use App\Models\SampleRequest;
-use App\Models\Customer;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Employee;
-use App\Models\IngredientMaster;
+use App\Models\FeedbackRevision;
+use App\Models\Formula;
+use App\Models\FormulaDetail;
 use App\Models\IngredientFunction;
+use App\Models\IngredientMaster;
 use App\Models\Notification;
 use App\Models\ProductCategory;
+use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
-use App\Fpdf\FormulaPrintFpdf;
 
 class FormulaController extends Controller
 {
@@ -775,7 +777,7 @@ class FormulaController extends Controller
 
         $originalFormula = Formula::findOrFail($id);
         $user = Auth::user();
-        $feedbackItemId = $request->get('feedback_item_id'); // Ambil dari query parameter
+        $feedbackItemId = $request->get('feedback_item_id'); 
 
         DB::beginTransaction();
         try {
@@ -814,9 +816,8 @@ class FormulaController extends Controller
 
             $newFormula->updateTotalPercentage();
 
-            // Jika trial ini dibuat dari feedback revisi, rekam ke tabel t_feedback_revisions
             if ($feedbackItemId) {
-                \App\Models\FeedbackRevision::create([
+                FeedbackRevision::create([
                     'feedback_item_id' => $feedbackItemId,
                     'original_formula_id' => $originalFormula->id,
                     'revision_formula_id' => $newFormula->id,
@@ -886,7 +887,7 @@ class FormulaController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
@@ -940,7 +941,7 @@ class FormulaController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('sampleRequest', function($srQuery) use ($company) {
@@ -1098,7 +1099,7 @@ class FormulaController extends Controller
             
             foreach ($sourceFormula->details as $sourceDetail) {
                 // Create new detail for target formula
-                \App\Models\FormulaDetail::create([
+                FormulaDetail::create([
                     'formula_id' => $targetFormula->id,
                     'phase' => $sourceDetail->phase,
                     'ingredient_master_id' => $sourceDetail->ingredient_master_id,

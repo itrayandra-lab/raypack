@@ -11,7 +11,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('packaging-types.store') }}" method="POST">
+                <form action="{{ route('packaging-types.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <div class="row">
@@ -146,6 +146,18 @@
                                     @endforeach
                                 </select>
                                 @error('supplier_id')
+                                    <span class="text-danger">{{ $message }}</span>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Gambar Kemasan</label>
+                                <input type="file" name="image" class="form-control" accept="image/*">
+                                @error('image')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
                             </div>

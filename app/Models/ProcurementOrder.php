@@ -58,6 +58,11 @@ class ProcurementOrder extends Model
         return $this->hasMany(ProcurementOrderItem::class, 'procurement_order_id');
     }
 
+    public function additionalCosts()
+    {
+        return $this->hasMany(ProcurementOrderAdditionalCost::class, 'procurement_order_id');
+    }
+
     public function returBarang()
     {
         return $this->hasMany(\App\Models\ReturBarang::class, 'procurement_order_id');
@@ -65,17 +70,20 @@ class ProcurementOrder extends Model
 
     public function recalculateTotals(): void
     {
+        $this->loadMissing('additionalCosts');
+
         $subtotal   = $this->items->sum('total_price');
         $discAmount = $this->discount_mode === 'percentage'
             ? round($subtotal * $this->discount_percentage / 100, 2)
             : (float) $this->discount_amount;
         $afterDisc  = $subtotal - $discAmount;
         $taxAmount  = $this->is_ppn ? round($afterDisc * $this->tax_rate / 100, 2) : 0;
+        $additionalCostTotal = $this->additionalCosts->where('type', 'charge_ex')->sum('amount');
         $this->update([
             'subtotal'         => $subtotal,
             'discount_amount'  => $discAmount,
             'tax_amount'       => $taxAmount,
-            'grand_total'      => $afterDisc + $taxAmount,
+            'grand_total'      => $afterDisc + $taxAmount + $additionalCostTotal,
         ]);
     }
 }

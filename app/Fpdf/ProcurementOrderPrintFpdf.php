@@ -59,20 +59,14 @@ class ProcurementOrderPrintFpdf extends Fpdf
         $rightX = $this->lm + $this->printW / 2 + 5;
         $rightW = $this->printW / 2 - 5;
 
-        // Company info left
-        $infoY = $this->lm + 2;
-        $this->SetFont('Arial', 'B', 8);
-        $this->SetTextColor(0, 0, 0);
-        $this->SetXY($this->lm, $infoY);
-        $this->Cell($halfW, 4, $company->nama ?? '', 0, 1, 'L');
-        $this->SetFont('Arial', '', 7);
-        $this->SetTextColor(60, 60, 60);
-        foreach ([$company->phone ?? '', $company->email ?? ''] as $line) {
-            if ($line === '') continue;
-            $this->SetX($this->lm);
-            $this->Cell($halfW, 3.5, $line, 0, 1, 'L');
+        // Logo kiri
+        $infoY    = $this->lm + 2;
+        $logoPath = public_path('assets/logo.png');
+        if (file_exists($logoPath)) {
+            // Tampilkan logo, lebar max 45mm, tinggi proporsional (0 = auto)
+            $this->Image($logoPath, $this->lm, $infoY, 45, 0, 'PNG');
         }
-        $afterCompanyY = $this->GetY();
+        $afterCompanyY = $infoY + 18; // estimasi tinggi logo
 
         // "PURCHASE ORDER" title right
         $this->SetFont('Arial', 'B', 16);
@@ -178,14 +172,14 @@ class ProcurementOrderPrintFpdf extends Fpdf
         $rowNum = 1;
         foreach ($po->items as $item) {
             $itemName = $item->item_name;
-            if ($item->item_type === 'INGREDIENT' && $item->ingredientMaster) {
-                $itemName = $item->ingredientMaster->name;
+            if ($item->item_type === 'INGREDIENT' && $item->ingredientTechnical) {
+                $itemName = $item->ingredientTechnical->ingredient_name;
             } elseif ($item->item_type === 'PACKAGING' && $item->packagingType) {
                 $itemName = $item->packagingType->package_name;
             }
 
             $qty = rtrim(rtrim(number_format($item->quantity, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '');
-            $harga = $fmt($item->price_idr);
+            $harga = $fmt($item->idr_result);
             $subFmt = $fmt($item->total_price);
 
             $fill = ($rowNum % 2 === 0);
@@ -251,6 +245,12 @@ class ProcurementOrderPrintFpdf extends Fpdf
             $summaryRows[] = ['PPN (' . rtrim(rtrim(number_format($po->tax_rate, 2, ',', '.'), '0'), ',') . '%)', $fmt($po->tax_amount), false];
         }
 
+        // Biaya lain — hanya charge_ex (dibebankan ke supplier)
+        $additionalCosts = ($po->additionalCosts ?? collect())->where('type', 'charge_ex');
+        foreach ($additionalCosts as $cost) {
+            $summaryRows[] = [$cost->description, $fmt($cost->amount), false];
+        }
+
         $summaryRows[] = ['Grand Total', $fmt($po->grand_total), true];
 
         $this->SetDrawColor(0, 0, 0);
@@ -288,11 +288,10 @@ class ProcurementOrderPrintFpdf extends Fpdf
         $footY = $this->footY;
         $ttdW = 80;
         $leftTtdX = $this->lm;
-        $rightTtdX = $this->pw - $this->rm - $ttdW;
 
         $creatorName = $this->shortenName($po->createdBy->name ?? auth()->user()->name ?? '');
 
-        // Kiri: Purchasing
+        // Purchasing
         $this->SetFont('Arial', '', 8);
         $this->SetTextColor(80, 80, 80);
         $this->SetXY($leftTtdX, $footY);
@@ -305,21 +304,6 @@ class ProcurementOrderPrintFpdf extends Fpdf
         $this->SetFont('Arial', 'B', 8);
         $this->SetTextColor(0, 0, 0);
         $this->SetXY($leftTtdX, $lineYL + 2);
-        $this->Cell($ttdW, 5, strtoupper($creatorName), 0, 1, 'C');
-
-        // Kanan: Mengetahui
-        $this->SetFont('Arial', '', 8);
-        $this->SetTextColor(80, 80, 80);
-        $this->SetXY($rightTtdX, $footY);
-        $this->Cell($ttdW, 5, 'Mengetahui', 0, 1, 'L');
-
-        $lineYR = $footY + 25;
-        $this->SetDrawColor(0, 0, 0);
-        $this->SetLineWidth(0.4);
-        $this->Line($rightTtdX, $lineYR, $rightTtdX + $ttdW, $lineYR);
-        $this->SetFont('Arial', 'B', 8);
-        $this->SetTextColor(0, 0, 0);
-        $this->SetXY($rightTtdX, $lineYR + 2);
         $this->Cell($ttdW, 5, strtoupper($creatorName), 0, 1, 'C');
     }
 
