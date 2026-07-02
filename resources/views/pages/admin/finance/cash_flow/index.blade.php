@@ -34,12 +34,15 @@
                 <div class="row">
                     <div class="col-md-3">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Divisi</label>
-                        <select id="filter-division" class="form-control select2-division">
+                        <select id="filter-division" class="form-control select2-division" {{ $isAdmin ? '' : 'disabled' }}>
                             <option value="">Semua Divisi</option>
                             @foreach($divisions as $div)
-                                <option value="{{ $div->id }}">{{ $div->division_name }}</option>
+                                <option value="{{ $div->id }}" {{ $userDivisionId == $div->id ? 'selected' : '' }}>{{ $div->division_name }}</option>
                             @endforeach
                         </select>
+                        @if (!$isAdmin)
+                            <input type="hidden" name="division_id" value="{{ $userDivisionId }}">
+                        @endif
                     </div>
                     <div class="col-md-2">
                         <label class="control-label" style="font-size:11px;color:#888;margin-bottom:4px">Tipe</label>
@@ -147,16 +150,18 @@
 <script>
 $(document).ready(function () {
     let currentStatus = 'all';
-    let currentDivision = '';
+    let currentDivision = '{{ $isAdmin ? '' : $userDivisionId }}';
     let currentFlow = '';
     let currentCategory = '';
     let currentDateFrom = '';
     let currentDateTo = '';
 
+    @if ($isAdmin)
     $('.select2-division').select2({
         placeholder: 'Semua Divisi',
         allowClear: true
     });
+    @endif
 
     const table = $('#cf-table').DataTable({
         processing: true,

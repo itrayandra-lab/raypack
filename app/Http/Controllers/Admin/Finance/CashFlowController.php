@@ -18,9 +18,17 @@ class CashFlowController extends Controller
     {
         abort_unless(auth()->user()->can('view cash flows'), 403);
 
+        $user = auth()->user();
+        $userDivisionId = $user->employee?->division_id;
+        $isAdmin = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
         if ($request->ajax()) {
             $query = CashFlow::with(['division', 'createdBy', 'cashflowable'])
                 ->orderByDesc('transaction_date');
+
+            if (!$isAdmin && $userDivisionId) {
+                $query->where('division_id', $userDivisionId);
+            }
 
             if ($request->filled('division_id')) {
                 $query->where('division_id', $request->division_id);
@@ -107,17 +115,24 @@ class CashFlowController extends Controller
 
         $divisions = Division::orderBy('division_name')->get();
 
+        $baseQuery = CashFlow::query();
+        if (!$isAdmin && $userDivisionId) {
+            $baseQuery->where('division_id', $userDivisionId);
+        }
+
         $counts = [
-            'all'       => CashFlow::count(),
-            'pending'   => CashFlow::where('status', 'pending')->count(),
-            'verified'  => CashFlow::where('status', 'verified')->count(),
-            'cancelled' => CashFlow::where('status', 'cancelled')->count(),
+            'all'       => (clone $baseQuery)->count(),
+            'pending'   => (clone $baseQuery)->where('status', 'pending')->count(),
+            'verified'  => (clone $baseQuery)->where('status', 'verified')->count(),
+            'cancelled' => (clone $baseQuery)->where('status', 'cancelled')->count(),
         ];
 
         return view('pages.admin.finance.cash_flow.index', [
             'page'      => 'Cash Flow',
             'divisions' => $divisions,
             'counts'    => $counts,
+            'userDivisionId' => $userDivisionId,
+            'isAdmin'   => $isAdmin,
         ]);
     }
 
