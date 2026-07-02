@@ -473,6 +473,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::group(['middleware' => 'permission:view sample feedback'], function () {
                 Route::get('/list',                 [FeedbackController::class , 'index'])->name('index');
                 Route::get('/status-counts',        [FeedbackController::class , 'getStatusCounts'])->name('status-counts');
+                Route::get('/export-excel',         [FeedbackController::class , 'exportExcel'])->name('export-excel');
                 Route::get('/{id}',                 [FeedbackController::class , 'show'])->name('show');
             });
             Route::post('/update-item-status/{id}', [FeedbackController::class , 'updateStatus'])->name('update-item-status');
