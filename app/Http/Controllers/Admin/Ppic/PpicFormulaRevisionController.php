@@ -28,6 +28,7 @@ class PpicFormulaRevisionController extends Controller
         if ($request->ajax()) {
             $query = PpicFormulaRevision::with([
                 'check.purchaseOrder',
+                'check.poItem.product',
                 'formula',
                 'items.oldIngredient',
                 'items.newIngredient',
@@ -54,7 +55,8 @@ class PpicFormulaRevisionController extends Controller
                       ->orWhereHas('requester', fn($u) => $u->where('name', 'like', "%{$search}%"))
                       ->orWhereHas('newFormula', fn($nf) => $nf->where('formula_no', 'like', "%{$search}%"))
                       ->orWhereHas('items.oldIngredient', fn($oi) => $oi->where('name', 'like', "%{$search}%"))
-                      ->orWhereHas('items.newIngredient', fn($ni) => $ni->where('name', 'like', "%{$search}%"));
+                      ->orWhereHas('items.newIngredient', fn($ni) => $ni->where('name', 'like', "%{$search}%"))
+                      ->orWhereHas('check.poItem.product', fn($p) => $p->where('name', 'like', "%{$search}%"));
                 });
             }
 
@@ -65,6 +67,7 @@ class PpicFormulaRevisionController extends Controller
                 ->addColumn('po_url', fn($r) => $r->check_id ? route('ppic.material-check.show', $r->check_id) : '#')
                 ->addColumn('formula_no', fn($r) => $r->formula?->formula_no ?? '-')
                 ->addColumn('formula_url', fn($r) => $r->formula_id ? route('formulas.show', $r->formula_id) : '#')
+                ->addColumn('produk', fn($r) => $r->check?->poItem?->product?->name ?? '-')
                 ->addColumn('perubahan', function ($r) {
                     $html = '';
                     foreach ($r->items as $item) {
@@ -399,7 +402,7 @@ class PpicFormulaRevisionController extends Controller
     public function getChecks(Request $request)
     {
         $q = $request->q;
-        $query = PpicMaterialCheck::with(['purchaseOrder', 'formula'])
+        $query = PpicMaterialCheck::with(['purchaseOrder', 'formula', 'poItem.product'])
             ->select('t_ppic_material_check.*');
 
         if ($q) {
@@ -407,6 +410,8 @@ class PpicFormulaRevisionController extends Controller
                 $q2->where('po_number', 'like', "%{$q}%")
             )->orWhereHas('formula', fn($q2) =>
                 $q2->where('formula_no', 'like', "%{$q}%")
+            )->orWhereHas('poItem.product', fn($q2) =>
+                $q2->where('name', 'like', "%{$q}%")
             );
         }
 
@@ -415,7 +420,7 @@ class PpicFormulaRevisionController extends Controller
         return response()->json([
             'results' => $checks->map(fn($c) => [
                 'id'   => $c->id,
-                'text' => ($c->purchaseOrder->po_number ?? '-') . ' — ' . ($c->formula->formula_no ?? '-'),
+                'text' => ($c->purchaseOrder->po_number ?? '-') . ' — ' . ($c->formula->formula_no ?? '-') . ' — ' . ($c->poItem?->product?->name ?? '-'),
             ]),
         ]);
     }

@@ -92,6 +92,7 @@
                                 <th>Tanggal</th>
                                 <th>PO</th>
                                 <th>Formulasi</th>
+                                <th>Produk</th>
                                 <th>Perubahan</th>
                                 <th>Alasan</th>
                                 <th>Pengaju</th>
@@ -276,6 +277,7 @@ $(document).ready(function () {
             { data: 'tanggal', name: 'created_at', searchable: false },
             { data: 'po', name: 'po', orderable: false, searchable: false },
             { data: 'formula_no', name: 'formula_no', orderable: false, searchable: false },
+            { data: 'produk', name: 'produk', orderable: false, searchable: false },
             { data: 'perubahan', name: 'perubahan', orderable: false, searchable: false },
             { data: 'alasan', name: 'alasan', orderable: false, searchable: false },
             { data: 'pengaju', name: 'pengaju', orderable: false, searchable: false },

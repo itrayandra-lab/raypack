@@ -824,26 +824,6 @@ $(document).ready(function() {
         const newPercentage = parseFloat(percentage) || 0;
         const projectedTotal = currentTotal + newPercentage;
         
-        // Validate if total will exceed 100%
-        if (projectedTotal > 100) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Total Persentase Melebihi 100%!',
-                html: `
-                    <p>Tidak dapat menambahkan bahan karena total persentase akan melebihi 100%</p>
-                    <hr>
-                    <p><strong>Total saat ini:</strong> ${formatNumber(currentTotal)}%</p>
-                    <p><strong>Persentase yang akan ditambahkan:</strong> ${formatNumber(newPercentage)}%</p>
-                    <p><strong>Total proyeksi:</strong> <span class="text-danger">${formatNumber(projectedTotal)}%</span></p>
-                    <hr>
-                    <p class="text-muted">Maksimal persentase yang bisa ditambahkan: <strong>${formatNumber(100 - currentTotal)}%</strong></p>
-                `,
-                confirmButtonText: 'OK',
-                confirmButtonColor: '#d33'
-            });
-            return;
-        }
-
         const formData = {
             formula_id: {{ $formula->id }},
             phase: $('select[name="phase"]').val(),
