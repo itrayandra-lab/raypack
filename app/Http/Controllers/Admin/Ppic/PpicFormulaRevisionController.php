@@ -186,21 +186,22 @@ class PpicFormulaRevisionController extends Controller
             if ($replaceCount) $summary[] = "{$replaceCount} penggantian bahan baku";
             if ($addCount)     $summary[] = "{$addCount} penambahan bahan baku";
 
-            $notifData = [
-                'title'          => 'Pengajuan Revisi Formulasi dari PPIC',
-                'message'        => Auth::user()->name . ' mengajukan revisi formulasi ' .
-                    $check->formula->formula_no . ' untuk PO ' . $check->purchaseOrder->po_number .
-                    '. Perubahan: ' . implode(', ', $summary) .
-                    '. Alasan: ' . $request->alasan,
-                'type'           => 'warning',
-                'redirect_url'   => route('ppic.formula-revision.index'),
-                'from_user_id'   => Auth::id(),
-            ];
-
             foreach (['RND', 'PUR', 'PRD'] as $codeDiv) {
                 $div = \App\Models\Division::where('code_div', $codeDiv)->first();
                 if ($div) {
-                    Notification::create(array_merge($notifData, ['to_division_id' => $div->id]));
+                    Notification::create([
+                        'title'          => 'Pengajuan Revisi Formulasi dari PPIC',
+                        'message'        => Auth::user()->name . ' mengajukan revisi formulasi ' .
+                            $check->formula->formula_no . ' untuk PO ' . $check->purchaseOrder->po_number .
+                            '. Perubahan: ' . implode(', ', $summary) .
+                            '. Alasan: ' . $request->alasan,
+                        'type'           => 'warning',
+                        'redirect_url'   => $codeDiv === 'RND'
+                            ? route('formulation-verification.show', $check->po_item_id)
+                            : route('ppic.formula-revision.index'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $div->id,
+                    ]);
                 }
             }
         });
