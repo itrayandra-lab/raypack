@@ -92,13 +92,13 @@
                                 <strong>:</strong>
                             </div>
                             <div class="col-md-9">
-                                <input type="text" id="bpom_display" class="form-control" readonly style="background: #f5f5f5; font-weight: 600;">
+                                <input type="text" name="no_bpom" id="no_bpom" class="form-control" placeholder="Masukkan nomor BPOM" value="{{ old('no_bpom', $guidance->no_bpom ?? '') }}">
                             </div>
                         </div>
                     </div>
 
                     <div class="form-section-title">
-                        <i class="fa fa-cube"></i> 1. PRIMARY PACKAGING
+                        <i class="fa fa-cube"></i> 1. PRIMARY PACKAGING / KEMASAN PRIMER
                     </div>
                     <div style="border: 2px solid #333; margin-bottom: 10px;">
                         <table style="width: 100%; border-collapse: collapse;">
@@ -120,7 +120,7 @@
                     </button>
 
                     <div class="form-section-title" style="margin-top: 30px;">
-                        <i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING
+                        <i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING / KEMASAN LUAR
                     </div>
                     <div style="border: 2px solid #333; margin-bottom: 10px;">
                         <table style="width: 100%; border-collapse: collapse;">
@@ -142,7 +142,7 @@
                     </button>
 
                     <div class="form-section-title" style="margin-top: 30px;">
-                        <i class="fa fa-paint-brush"></i> 3. MARKING DESIGN
+                        <i class="fa fa-paint-brush"></i> 3. MARKING DESIGN / DESAIN PENANDAAN KEMASAN
                     </div>
                     <div id="marking-design-container" style="margin-bottom: 20px;"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addMarkingSection()">
@@ -150,13 +150,13 @@
                     </button>
 
                     <div class="form-section-title" style="margin-top: 30px;">
-                        <i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES
+                        <i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES / KETERANGAN
                     </div>
                     <div id="additional-notes-container"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addNoteSection()"><i class="fa fa-plus"></i> Tambah Catatan</button>
 
                     <div class="form-section-title" style="margin-top: 30px;">
-                        <i class="fa fa-pencil-square-o"></i> 5. SIGNATURES
+                        <i class="fa fa-pencil-square-o"></i> 5. SIGNATURES / TANDA TANGAN
                     </div>
                     <div id="signatures-container">
                         <div class="row" style="margin-bottom:8px;">
@@ -213,8 +213,9 @@ $(document).ready(function() {
     $('.select2').select2({ placeholder: 'Pilih...', allowClear: true, width: '100%', theme: 'bootstrap' });
 
     let allProducts = {};
+    let initialNoBpom = $('#no_bpom').val();
+    let isInitProductChange = false;
 
-    // Sync select to hidden field
     $('#brand_id_select').on('change', function() {
         const brandId = $(this).val();
         
@@ -223,7 +224,7 @@ $(document).ready(function() {
         const $product = $('#product_id_select');
         $product.empty().append('<option value="">-- Pilih Produk --</option>');
         $('#product_id').val('');
-        $('#bpom_display').val('');
+        $('#no_bpom').val('');
 
         if (!brandId) {
             $('#doc_number').val('');
@@ -245,7 +246,9 @@ $(document).ready(function() {
                 $product.append('<option value="' + p.id + '">' + p.name + '</option>');
             });
             @if(isset($guidance))
+                isInitProductChange = true;
                 $product.val('{{ $guidance->product_id }}').trigger('change');
+                isInitProductChange = false;
             @endif
         });
     });
@@ -256,9 +259,16 @@ $(document).ready(function() {
         $('#product_id').val(productId);
         
         if (productId && allProducts[productId]) {
-            $('#bpom_display').val(allProducts[productId].no_bpom || '');
-        } else {
-            $('#bpom_display').val('');
+            var bpom = allProducts[productId].no_bpom || '';
+            @if(isset($guidance))
+            if (isInitProductChange && initialNoBpom) {
+                $('#no_bpom').val(initialNoBpom);
+            } else {
+                $('#no_bpom').val(bpom);
+            }
+            @else
+            $('#no_bpom').val(bpom);
+            @endif
         }
     });
 
@@ -269,7 +279,6 @@ $(document).ready(function() {
 
     @if(isset($guidance))
         // Set initial values for edit mode
-        $('#bpom_display').val('{{ $guidance->bpom_number ?? "" }}');
         $('#brand_id_select').trigger('change');
         loadJSONData();
     @else
@@ -379,6 +388,7 @@ function addPackagingBlock(type) {
                             <span style="color: #999;">Belum ada gambar</span>
                         </div>
                         <input type="file" name="${type}_images[]" accept="image/*" class="form-control input-sm packaging-image-input" data-preview="${previewId}" style="margin-bottom: 5px;">
+                        <input type="hidden" name="${type}_image_paths[]" value="">
                         <small class="text-muted">Upload gambar kemasan ${type === 'primary' ? 'primer' : 'sekunder'}</small>
                     </div>
                 </td>
@@ -484,6 +494,12 @@ function addPackagingBlockWithData(type, blockData) {
     const containerId = type + '-packaging-rows';
     const previewId = type + '-image-preview-' + counter;
     const detailsId = type + '-details-container-' + counter;
+    const imgInputId = type + '-img-input-' + counter;
+    
+    const hasImage = blockData.image && blockData.image !== '';
+    const imgTag = hasImage
+        ? '<img src="{{ asset('storage') }}/' + blockData.image + '" style="max-width: 100%; max-height: 280px; object-fit: contain;">'
+        : '<span style="color: #999;">Belum ada gambar</span>';
     
     const html = `
         <table style="width: 100%; border-collapse: collapse;">
@@ -493,10 +509,11 @@ function addPackagingBlockWithData(type, blockData) {
                         <i class="fa fa-trash"></i>
                     </button>
                     <div style="text-align: center;">
-                        <div id="${previewId}" style="min-height: 200px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; background: #fafafa; margin-bottom: 10px;">
-                            <span style="color: #999;">Belum ada gambar</span>
+                        <div id="${previewId}" style="min-height: 200px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; background: #fafafa; margin-bottom: 10px; overflow: hidden;">
+                            ${imgTag}
                         </div>
-                        <input type="file" name="${type}_images[]" accept="image/*" class="form-control input-sm packaging-image-input" data-preview="${previewId}" style="margin-bottom: 5px;">
+                        <input type="file" id="${imgInputId}" name="${type}_images[]" accept="image/*" class="form-control input-sm packaging-image-input" data-preview="${previewId}" style="margin-bottom: 5px;">
+                        <input type="hidden" name="${type}_image_paths[]" id="${previewId}-path" class="packaging-image-path" value="${blockData.image || ''}">
                         <small class="text-muted">Upload gambar kemasan ${type === 'primary' ? 'primer' : 'sekunder'}</small>
                     </div>
                 </td>
@@ -512,6 +529,17 @@ function addPackagingBlockWithData(type, blockData) {
     `;
     
     $('#' + containerId).append(html);
+
+    $('#' + imgInputId).on('change', function() {
+        const file = this.files[0];
+        if (!file) return;
+        const preview = $('#' + previewId);
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            preview.html('<img src="' + e.target.result + '" style="max-width: 100%; max-height: 280px; object-fit: contain;">');
+        };
+        reader.readAsDataURL(file);
+    });
     
     // Add details from blockData
     if (blockData && blockData.details && Array.isArray(blockData.details)) {
@@ -557,7 +585,7 @@ function loadJSONData() {
 
     if (data.signatures) {
         data.signatures.forEach(function(sig) {
-            addSignature(sig.role, sig.name, sig.position, sig.date);
+            addSignature(sig.role, sig.name, sig.position, sig.date, sig.signature_image);
         });
     }
 }
@@ -627,7 +655,11 @@ function addMarkingSection(title, details, images) {
     // Load existing images (if any)
     if (images && Array.isArray(images)) {
         images.forEach(function(img) {
-            addMarkingImage(imagesContainerId);
+            if (img) {
+                addMarkingImageWithData(imagesContainerId, img);
+            } else {
+                addMarkingImage(imagesContainerId);
+            }
         });
     }
 }
@@ -647,9 +679,20 @@ function addMarkingImage(containerId) {
                 <span style="color: #999; font-size: 11px;">Belum ada gambar</span>
             </div>
             <input type="file" name="marking_images[${sectionIdx}][]" accept="image/*" class="form-control input-sm marking-image-input" data-preview="${imageId}" style="font-size: 11px;">
+            <input type="hidden" name="marking_image_paths[${sectionIdx}][]" class="marking-image-path" value="">
         </div>
     `;
     container.append(html);
+}
+
+function addMarkingImageWithData(containerId, imgPath) {
+    addMarkingImage(containerId);
+    const container = $('#' + containerId);
+    const item = container.find('.marking-image-item').last();
+    const thumb = item.find('div[id^="img-preview-"]');
+    const pathInput = item.find('.marking-image-path');
+    thumb.html('<img src="{{ asset('storage') }}/' + imgPath + '" style="max-width: 100%; max-height: 100%; object-fit: contain;">');
+    pathInput.val(imgPath);
 }
 
 // Event delegation for marking image preview
@@ -777,20 +820,33 @@ function addSampleApproval(sampleType, formulaCode, formulaDate, accDate) {
     container.append(html);
 }
 
-function addSignature(role, name, position, date) {
+function addSignature(role, name, position, date, signatureImage) {
     const container = $('#signatures-container');
+    const sigId = 'sig-' + Date.now();
+    const hasSig = signatureImage && signatureImage.trim() !== '';
+    const sigPreview = hasSig
+        ? '<img src="{{ asset('storage') }}/' + signatureImage + '" style="max-width:100%; max-height:100%; object-fit:contain;">'
+        : '<span style="color:#999;font-size:10px;">Tanda Tangan</span>';
+
     const html = `
-        <div class="row sig-row" style="margin-bottom:6px;">
+        <div class="row sig-row" style="margin-bottom:10px; padding:10px; border:1px solid #eee; border-radius:4px;">
+            <div class="col-md-2 text-center" style="padding-top:5px;">
+                <div id="sig-preview-${sigId}" style="width:100px; height:50px; border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; background:#fafafa; border-radius:3px; margin:0 auto 4px; overflow:hidden; cursor:pointer;" onclick="document.getElementById('sig-input-${sigId}').click()">
+                    ${sigPreview}
+                </div>
+                <input type="file" id="sig-input-${sigId}" accept="image/*" style="display:none;">
+                <input type="hidden" name="sig_images[]" class="sig-image-path" value="${signatureImage || ''}">
+            </div>
             <div class="col-md-3">
                 <input type="text" name="sig_roles[]" class="form-control input-sm" placeholder="Peran" value="${role || ''}">
             </div>
             <div class="col-md-3">
                 <input type="text" name="sig_names[]" class="form-control input-sm" placeholder="Nama" value="${name || ''}">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <input type="text" name="sig_positions[]" class="form-control input-sm" placeholder="Jabatan" value="${position || ''}">
             </div>
-            <div class="col-md-2">
+            <div class="col-md-1">
                 <input type="date" name="sig_dates[]" class="form-control input-sm" value="${date || ''}">
             </div>
             <div class="col-md-1">
@@ -799,6 +855,17 @@ function addSignature(role, name, position, date) {
         </div>
     `;
     container.append(html);
+
+    // Image upload preview
+    $('#' + 'sig-input-' + sigId).on('change', function() {
+        const file = this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            $('#sig-preview-' + sigId).html('<img src="' + e.target.result + '" style="max-width:100%; max-height:100%; object-fit:contain;">');
+        };
+        reader.readAsDataURL(file);
+    });
 }
 </script>
 @endpush

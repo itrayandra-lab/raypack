@@ -8,22 +8,13 @@
         <div class="col-md-12">
 
             @if (session('success'))
-                <div class="alert alert-success alert-dismissible">
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {{ session('success') }}
-                </div>
+                <script>Swal.fire('Berhasil', '{{ session('success') }}', 'success');</script>
             @endif
             @if (session('warning'))
-                <div class="alert alert-warning alert-dismissible">
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {{ session('warning') }}
-                </div>
+                <script>Swal.fire('Perhatian', '{{ session('warning') }}', 'warning');</script>
             @endif
             @if (session('error'))
-                <div class="alert alert-danger alert-dismissible">
-                    <button type="button" class="close" data-dismiss="alert">&times;</button>
-                    {{ session('error') }}
-                </div>
+                <script>Swal.fire('Error', '{{ session('error') }}', 'error');</script>
             @endif
 
             {{-- Header Sesi --}}
@@ -44,9 +35,12 @@
                                 <i class="fa fa-refresh"></i> Refresh Stok
                             </button>
                         </form>
-                        <button type="button" class="btn btn-info btn-sm" disabled
-                            title="Fitur belum tersedia">
+                        <button type="button" class="btn btn-info btn-sm" data-toggle="modal"
+                            data-target="#modal-revisi-formulasi">
                             <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-sync-formula">
+                            <i class="fa fa-refresh"></i> Sesuaikan dengan Formula
                         </button>
                     </div>
                 </div>
@@ -98,6 +92,16 @@
                             <th>Tanggal Cek</th>
                             <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
                         </tr>
+                        <tr>
+                            <th>Formulasi</th>
+                            <td>
+                                <a href="{{ route('formulas.show', $check->formula_id) }}" target="_blank">
+                                    <strong>{{ $check->formula->formula_no ?? '-' }}</strong>
+                                </a>
+                            </td>
+                            <th></th>
+                            <td></td>
+                        </tr>
                         @if ($check->notes)
                             <tr>
                                 <th>Catatan</th>
@@ -146,31 +150,60 @@
                 </div>
             </div>
 
-            {{-- Alert Revisi Formulasi (accordion) --}}
+            {{-- Revisi Formulasi Cards --}}
             @if ($revisions->isNotEmpty())
-                <div class="alert alert-warning" style="padding:10px 12px;margin-bottom:12px;cursor:pointer;"
-                    data-toggle="collapse" data-target="#revision-accordion">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <span>
-                            <i class="fa fa-exchange"></i>
-                            <strong>{{ $revisions->count() }} Revisi Formulasi</strong>
-                            — klik untuk lihat ringkasan
-                        </span>
-                        <i class="fa fa-chevron-down"></i>
+                <div style="margin-bottom:16px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                        <i class="fa fa-exchange" style="color:#f39c12;font-size:16px;"></i>
+                        <strong style="font-size:14px;">{{ $revisions->count() }} Revisi Formulasi</strong>
                     </div>
-                    <div id="revision-accordion" class="collapse" style="margin-top:8px;">
-                        @foreach ($revisions as $r)
-                            <div style="padding:6px 0;border-top:1px solid rgba(0,0,0,0.1);font-size:12px;">
-                                <div style="display:flex;justify-content:space-between;">
-                                    <strong>{{ $r->created_at->format('d/m/Y H:i') }}</strong>
+                    @foreach ($revisions as $r)
+                        <div style="border:1px solid #ddd;border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#fff;border-left:4px solid {{ $r->status === 'pending' ? '#f39c12' : ($r->status === 'in_progress' ? '#3498db' : ($r->status === 'selesai' ? '#27ae60' : '#e74c3c')) }};">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:4px;">
+                                <div>
                                     <span class="label label-{{ $r->status_color }}">{{ $r->status_label }}</span>
+                                    <small class="text-muted" style="margin-left:6px;">
+                                        <i class="fa fa-calendar"></i> {{ $r->created_at->translatedFormat('j M Y H:i') }}
+                                    </small>
+                                    <small class="text-muted" style="margin-left:6px;">
+                                        <i class="fa fa-user"></i> {{ $r->requester->name ?? '-' }}
+                                    </small>
                                 </div>
-                                <div style="margin-top:2px;color:#555;">
-                                    {{ Str::limit($r->alasan, 120) }}
-                                </div>
+                                <a href="{{ route('ppic.formula-revision.show', $r->id) }}" target="_blank" style="font-size:11px;white-space:nowrap;">
+                                    <i class="fa fa-external-link"></i> Detail
+                                </a>
                             </div>
-                        @endforeach
-                    </div>
+                            <div style="margin-top:6px;font-size:12px;color:#555;">
+                                <strong>Alasan:</strong> {{ $r->alasan }}
+                            </div>
+                            @if ($r->items->isNotEmpty())
+                                <div style="margin-top:4px;font-size:11px;">
+                                    @foreach ($r->items as $item)
+                                        <span class="label label-{{ $item->type === 'replace' ? 'info' : 'primary' }}" style="margin-right:3px;">
+                                            {{ $item->type === 'replace' ? 'Ganti' : 'Tambah' }}
+                                        </span>
+                                        @if ($item->type === 'replace')
+                                            <small>{{ $item->oldIngredient->name ?? '-' }} &rarr; <strong>{{ $item->newIngredient->name ?? '-' }}</strong></small>
+                                        @else
+                                            <small>+ <strong>{{ $item->newIngredient->name ?? '-' }}</strong></small>
+                                        @endif
+                                        @if (!$loop->last)<br>@endif
+                                    @endforeach
+                                </div>
+                            @endif
+                            @if ($r->rnd_note)
+                                <div style="margin-top:4px;font-size:11px;color:#888;background:#f9f9f9;padding:4px 8px;border-radius:4px;">
+                                    <i class="fa fa-comment"></i> <strong>Catatan R&D:</strong> {{ $r->rnd_note }}
+                                </div>
+                            @endif
+                            @if ($r->newFormula)
+                                <div style="margin-top:4px;font-size:11px;">
+                                    <span class="label label-success"><i class="fa fa-check"></i> Formula Baru:</span>
+                                    <strong>{{ $r->newFormula->formula_no }}</strong>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
 
@@ -856,6 +889,36 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
+    $('#btn-sync-formula').on('click', function() {
+        Swal.fire({
+            title: 'Sesuaikan dengan Formula?',
+            html: 'Detail bahan baku akan disesuaikan dengan komposisi formula terbaru.<br>' +
+                  '<small class="text-warning">Detail yang sudah dibooking atau diajukan PR tidak akan diubah.</small>',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#337ab7',
+            confirmButtonText: '<i class="fa fa-refresh"></i> Ya, Sesuaikan',
+            cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("ppic.material-check.sync-formula", $check->id) }}',
+                    type: 'POST',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function(res) {
+                        Swal.fire('Berhasil', res.message, 'success').then(function() {
+                            location.reload();
+                        });
+                    },
+                    error: function(xhr) {
+                        var msg = xhr.responseJSON?.message || 'Gagal sinkronisasi.';
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
+    });
+
     $('#btn-refresh-stock').on('click', function() {
         Swal.fire({
             title: 'Refresh Stok?',

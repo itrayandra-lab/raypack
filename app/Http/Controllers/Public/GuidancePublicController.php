@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Guidance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use App\Fpdf\GuidancePrintFpdf;
 
 class GuidancePublicController extends Controller
 {
@@ -77,5 +78,15 @@ class GuidancePublicController extends Controller
             'path' => $path,
             'url' => asset('storage/' . $path),
         ]);
+    }
+
+    public function printPdf($token)
+    {
+        $guidance = Guidance::with(['brand', 'product'])
+            ->where('token', $token)
+            ->firstOrFail();
+
+        $pdf = new GuidancePrintFpdf($guidance);
+        return $pdf->build();
     }
 }

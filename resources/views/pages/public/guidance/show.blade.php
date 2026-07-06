@@ -65,7 +65,7 @@
                         <div class="header-kop">
                             <img src="{{ asset('assets/logo.png') }}" alt="Logo" onerror="this.style.display='none'">
                             <h2>GUIDANCE KEMASAN</h2>
-                            <small>Doc No: {{ $guidance->doc_number }} | Tgl Berlaku: {{ $guidance->effective_date?->format('d/m/Y') ?? '-' }}</small>
+                            <small>Doc No: {{ $guidance->doc_number }} | Tgl Berlaku: {{ $guidance->effective_date?->translatedFormat('j F Y') ?? '-' }}</small>
                         </div>
 
                         <div class="row">
@@ -84,29 +84,29 @@
                     @csrf
 
                     <!-- Primary Packaging -->
-                    <div class="form-section-title"><i class="fa fa-cube"></i> 1. PRIMARY PACKAGING</div>
+                    <div class="form-section-title"><i class="fa fa-cube"></i> 1. PRIMARY PACKAGING / KEMASAN PRIMER</div>
                     <div id="primary-packaging-rows"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addPackagingBlock('primary')">
                         <i class="fa fa-plus"></i> Tambah Baris Primary Packaging
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING / KEMASAN LUAR</div>
                     <div id="secondary-packaging-rows"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addPackagingBlock('secondary')">
                         <i class="fa fa-plus"></i> Tambah Baris Secondary Packaging
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-paint-brush"></i> 3. MARKING DESIGN</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-paint-brush"></i> 3. MARKING DESIGN / DESAIN PENANDAAN KEMASAN</div>
                     <div id="marking-design-container" style="margin-bottom:20px;"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addMarkingSection()">
                         <i class="fa fa-plus"></i> Tambah Bagian Marking Design
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES / KETERANGAN</div>
                     <div id="additional-notes-container"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addNoteSection()"><i class="fa fa-plus"></i> Tambah Catatan</button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-pencil-square-o"></i> 5. SIGNATURES</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-pencil-square-o"></i> 5. SIGNATURES / TANDA TANGAN</div>
                     <div id="signatures-container" class="row"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addSignature()"><i class="fa fa-plus"></i> Tambah Tanda Tangan</button>
 
@@ -114,6 +114,7 @@
                         <div class="row">
                             <div class="col-md-12 text-center">
                                 <button type="submit" id="btn-save" class="btn btn-primary btn-lg" style="min-width:150px;"><i class="fa fa-save"></i> Simpan Data</button>
+                                <a href="{{ route('public.guidance.pdf', $guidance->token) }}" target="_blank" class="btn btn-danger btn-lg" style="min-width:150px;"><i class="fa fa-file-pdf-o"></i> Cetak PDF</a>
                             </div>
                         </div>
                     </div>
@@ -351,7 +352,7 @@
 
         const hasImage = blockData.image && blockData.image !== '';
         const imgTag = hasImage
-            ? '<img src="{{ asset('storage/') }}/' + blockData.image + '">'
+            ? '<img src="{{ asset('storage') }}/' + blockData.image + '">'
             : '<span style="color:#999;">Belum ada gambar</span>';
 
         const html = `
@@ -401,7 +402,7 @@
         }
     }
 
-    // ====== MARKING DESIGN ======
+    // ====== MARKING DESIGN / DESAIN PENANDAAN KEMASAN ======
     function addMarkingSection(title, details, images) {
         const container = $('#marking-design-container');
         const sectionId = 'ms-' + Date.now();
@@ -512,7 +513,7 @@
         const thumb = item.find('.thumb');
         const hiddenPath = item.find('.marking-image-path');
 
-        thumb.html('<img src="{{ asset('storage/') }}/' + imgPath + '">');
+        thumb.html('<img src="{{ asset('storage') }}/' + imgPath + '">');
         hiddenPath.val(imgPath);
         item.find('.btn-info').text('Ganti');
     }
@@ -542,7 +543,7 @@
         container.append(html);
     }
 
-    // ====== ADDITIONAL NOTES ======
+    // ====== ADDITIONAL NOTES / KETERANGAN ======
     function addNoteSection(title, points) {
         const container = $('#additional-notes-container');
         const html = `
@@ -587,7 +588,7 @@
         container.append(html);
     }
 
-    // ====== SIGNATURES ======
+    // ====== SIGNATURES / TANDA TANGAN ======
     function addSignature(role, name, position, date, locked, signatureImage) {
         const container = $('#signatures-container');
         const sigId = ++sigBlockCounter;
@@ -600,7 +601,7 @@
         var sigPreviewHtml = '<span style="color:#999;font-size:10px;">Tanda Tangan</span>';
         var sigVal = '';
         if (signatureImage && signatureImage.trim()) {
-            sigPreviewHtml = '<img src="{{ asset('storage/') }}/' + signatureImage + '">';
+            sigPreviewHtml = '<img src="{{ asset('storage') }}/' + signatureImage + '">';
             sigVal = signatureImage;
         }
 

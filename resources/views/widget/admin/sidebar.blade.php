@@ -276,10 +276,10 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures') || auth()->user()->can('view formulation verification') || auth()->user()->can('monitoring formulas'))
+                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures') || auth()->user()->can('view formulation verification') || auth()->user()->can('monitoring formulas') || auth()->user()->can('ppic.formula-revision.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan']) }}">
+                        class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan', 'PPIC - Revisi Formulasi']) }}">
                         <i class="fa fa-lightbulb-o"></i> <span>R&D</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -323,6 +323,19 @@
                         <li>
                             <a class="{{ isActive($page, 'Verifikasi Formulasi') }}" href="{{ route('formulation-verification.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Verifikasi Formulasi
+                            </a>
+                        </li>
+                        @endcan
+                        @can('ppic.formula-revision.view')
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Revisi Formulasi
+                                @php
+                                    $pendingRevisi = \App\Models\PpicFormulaRevision::where('status', 'pending')->count();
+                                @endphp
+                                @if($pendingRevisi > 0)
+                                    <span class="badge badge-warning pull-right" style="font-size:9px;">{{ $pendingRevisi }}</span>
+                                @endif
                             </a>
                         </li>
                         @endcan
@@ -705,10 +718,10 @@
                 @endif
 
                 <!-- PPIC -->
-                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage', 'ppic.formula-revision.view'])
+                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan', 'PPIC - Revisi Formulasi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -739,20 +752,6 @@
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Riwayat Cek Kemasan') }}" href="{{ route('ppic.packaging-check.history') }}">
                                 <i class="mdi mdi-circle-small"></i> Riwayat Cek Kemasan
-                            </a>
-                        </li>
-                        @endcan
-                        <li class="sidebar-label">Lainnya</li>
-                        @can('ppic.formula-revision.view')
-                        <li>
-                            <a class="{{ isActive($page, 'PPIC - Revisi Formulasi') }}" href="{{ route('ppic.formula-revision.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Revisi Formulasi
-                                @php
-                                    $pendingRevisi = \App\Models\PpicFormulaRevision::where('status', 'pending')->count();
-                                @endphp
-                                @if($pendingRevisi > 0)
-                                    <span class="badge badge-warning pull-right" style="font-size:9px;">{{ $pendingRevisi }}</span>
-                                @endif
                             </a>
                         </li>
                         @endcan

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Marketing;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Guidance;
+use App\Models\Notification;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,24 +20,46 @@ class GuidanceController extends Controller
             abort(403);
         }
 
+        $user = auth()->user();
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId || $activeCompanyId === 'all') {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
         if ($request->ajax()) {
             $query = Guidance::with(['brand', 'product', 'creator'])
-                ->select('t_guidance.*');
+                ->select('t_guidance.*')
+                ->orderBy('created_at', 'desc');
+
+            if ($activeCompanyId && $activeCompanyId !== 'all') {
+                $query->join('users', 't_guidance.created_by', '=', 'users.id')
+                    ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                    ->where('m_employee.company_id', $activeCompanyId);
+            }
 
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('brand_name', fn($row) => $row->brand?->brand_name ?? '-')
                 ->addColumn('product_name', fn($row) => $row->product?->name ?? '-')
-                ->addColumn('status_badge', fn($row) => '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>')
+                ->addColumn('created_by_name', fn($row) => $row->creator?->name ?? '-')
+                ->editColumn('effective_date', fn($row) => $row->effective_date ? $row->effective_date->translatedFormat('j F Y') : '-')
                 ->addColumn('action', function ($row) {
                     $html = '<a href="' . route('marketing.guidance.show', $row->id) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i></a>';
                     $html .= ' <a href="' . route('marketing.guidance.edit', $row->id) . '" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i></a>';
                     $html .= ' <a href="' . route('marketing.guidance.pdf', $row->id) . '" class="btn btn-danger btn-xs" target="_blank"><i class="fa fa-file-pdf-o"></i></a>';
-                    $html .= ' <button type="button" class="btn btn-success btn-xs btn-copy-link" data-link="' . $row->share_url . '"><i class="fa fa-link"></i></button>';
+                    $html .= ' <div class="btn-group">
+                        <button type="button" class="btn btn-success btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-share-alt"></i> Bagikan <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-right">
+                            <li><a href="#" class="btn-copy-link" data-link="' . $row->share_url . '"><i class="fa fa-link"></i> Salin Link</a></li>
+                            <li><a href="#" class="btn-share-to" data-id="' . $row->id . '" data-doc="' . $row->doc_number . '"><i class="fa fa-send"></i> Kirim Ke...</a></li>
+                        </ul>
+                    </div>';
                     $html .= ' <button type="button" class="btn btn-danger btn-xs btn-delete" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                     return $html;
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['action'])
                 ->make(true);
         }
 
@@ -74,7 +97,11 @@ class GuidanceController extends Controller
 
         $data = $this->buildData($request);
         $data['created_by'] = Auth::id();
-        $data['status'] = 'draft';
+
+        if (empty($data['no_bpom']) && $request->product_id) {
+            $product = Product::find($request->product_id);
+            $data['no_bpom'] = $product?->no_bpom;
+        }
 
         $guidance = Guidance::create($data);
         $this->handleImages($guidance, $request);
@@ -165,12 +192,14 @@ class GuidanceController extends Controller
             'effective_date' => $request->effective_date,
             'brand_id' => $request->brand_id,
             'product_id' => $request->product_id,
+            'no_bpom' => $request->no_bpom,
         ];
 
         // Primary Packaging - Multiple Blocks
         $primaryLabels = $request->input('primary_labels', []);
         $primaryValues = $request->input('primary_values', []);
         $primaryImages = $request->file('primary_images', []);
+        $primaryImagePaths = $request->input('primary_image_paths', []);
         $primaryPackaging = [];
         $pImgIdx = 0;
         
@@ -188,9 +217,9 @@ class GuidanceController extends Controller
                     }
                 }
                 if (!empty($details)) {
-                    $img = '';
+                    $img = $primaryImagePaths[$pImgIdx] ?? '';
                     if (isset($primaryImages[$pImgIdx])) {
-                        $img = ''; // Placeholder
+                        $img = ''; // Placeholder, actual storage handled in handleImages
                     }
                     $primaryPackaging[] = [
                         'image' => $img,
@@ -206,6 +235,7 @@ class GuidanceController extends Controller
         $secondaryLabels = $request->input('secondary_labels', []);
         $secondaryValues = $request->input('secondary_values', []);
         $secondaryImages = $request->file('secondary_images', []);
+        $secondaryImagePaths = $request->input('secondary_image_paths', []);
         $secondaryPackaging = [];
         $sImgIdx = 0;
         
@@ -223,9 +253,9 @@ class GuidanceController extends Controller
                     }
                 }
                 if (!empty($details)) {
-                    $img = '';
+                    $img = $secondaryImagePaths[$sImgIdx] ?? '';
                     if (isset($secondaryImages[$sImgIdx])) {
-                        $img = ''; // Placeholder
+                        $img = ''; // Placeholder, actual storage handled in handleImages
                     }
                     $secondaryPackaging[] = [
                         'image' => $img,
@@ -244,6 +274,7 @@ class GuidanceController extends Controller
 
         $sectionCounts = $request->input('marking_section_counts', []);
         $markingImages = $request->file('marking_images', []);
+        $markingImagePaths = $request->input('marking_image_paths', []);
         $markingDesign = [];
         $detailIdx = 0;
         foreach ($markingTitles as $si => $title) {
@@ -260,9 +291,14 @@ class GuidanceController extends Controller
             }
 
             $images = [];
-            if (isset($markingImages[$si])) {
-                foreach ($markingImages[$si] as $img) {
-                    $images[] = ''; // Placeholder, actual storage handled in store/update
+            $existingPaths = $markingImagePaths[$si] ?? [];
+            $newFiles = $markingImages[$si] ?? [];
+            $imgCount = max(count($existingPaths), count($newFiles));
+            for ($i = 0; $i < $imgCount; $i++) {
+                if (isset($newFiles[$i])) {
+                    $images[] = '';
+                } else {
+                    $images[] = $existingPaths[$i] ?? '';
                 }
             }
 
@@ -391,6 +427,33 @@ class GuidanceController extends Controller
 
         $pdf = new \App\Fpdf\GuidancePrintFpdf($guidance);
         return $pdf->build();
+    }
+
+    public function share(Request $request, $id)
+    {
+        $guidance = Guidance::with(['brand', 'product'])->findOrFail($id);
+        $userIds = $request->user_ids;
+
+        if (empty($userIds) || !is_array($userIds)) {
+            return response()->json(['success' => false, 'message' => 'Pilih minimal 1 user.'], 422);
+        }
+
+        $brandName   = $guidance->brand?->brand_name ?? '-';
+        $productName = $guidance->product?->name ?? '-';
+        $link        = $guidance->share_url;
+
+        foreach ($userIds as $userId) {
+            Notification::create([
+                'title'        => 'Guidance Kemasan: ' . $guidance->doc_number,
+                'message'      => auth()->user()->name . ' membagikan guidance ' . $guidance->doc_number . ' (' . $brandName . ' - ' . $productName . '). Klik untuk lihat detail.',
+                'type'         => 'info',
+                'redirect_url' => $link,
+                'from_user_id' => Auth::id(),
+                'to_user_id'   => $userId,
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Berhasil dibagikan ke ' . count($userIds) . ' user.']);
     }
 
     public function getProductsByBrand($brandId)

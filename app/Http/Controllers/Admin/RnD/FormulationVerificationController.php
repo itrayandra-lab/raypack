@@ -455,6 +455,28 @@ class FormulationVerificationController extends Controller
             }
         });
 
+        // Update formula_id di material check & auto-complete formula revision
+        if ($request->status_verif === 'VERIFIED_FORM' && $newFormulaId) {
+            $item->load('materialChecks.formulaRevisions');
+            foreach ($item->materialChecks as $check) {
+                // Update formula_id di material check (DB)
+                if ($check->formula_id != $newFormulaId) {
+                    $check->update(['formula_id' => $newFormulaId]);
+                }
+
+                // Auto-complete formula revision jika ada yang pending/in_progress
+                $revisions = $check->formulaRevisions->whereIn('status', ['pending', 'in_progress']);
+                foreach ($revisions as $rev) {
+                    $rev->update([
+                        'status'         => 'selesai',
+                        'new_formula_id' => $newFormulaId,
+                        'processed_by'   => Auth::id(),
+                        'processed_at'   => now(),
+                    ]);
+                }
+            }
+        }
+
         // Notify PRD division
         $po = $item->purchaseOrder;
         $prdDiv = Division::where('code_div', 'PRD')->first();

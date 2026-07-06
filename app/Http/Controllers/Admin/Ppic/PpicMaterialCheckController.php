@@ -1213,6 +1213,79 @@ $stokGudang = Stock::where('status_qc', 'Release')
         }
     }
 
+    public function syncFormula(PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+        try {
+            $check->load('formula.details.ingredientMaster', 'details');
+
+            if (!$check->formula || !$check->formula->details->count()) {
+                throw new \Exception('Formula tidak memiliki detail bahan baku.');
+            }
+
+            $totalProduksi = (float) $check->total_produksi;
+            $formulaDetails = $check->formula->details;
+            $existingDetails = $check->details->keyBy('ingredient_master_id');
+
+            $newIngredientIds = $formulaDetails->pluck('ingredient_master_id')->toArray();
+            $today = \Carbon\Carbon::today()->toDateString();
+
+            foreach ($formulaDetails as $fd) {
+                $percentage = (float) $fd->percentage;
+                $qtyKebutuhan = $totalProduksi * $percentage / 100;
+
+                $stokGudang = (float) Stock::where('status_qc', 'Release')
+                    ->where('item_type', 'IngredientsTechnical')
+                    ->where(function ($q) use ($today) {
+                        $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+                    })
+                    ->whereHas('ingredientTechnical', fn($q) => $q->where('ingredient_master_id', $fd->ingredient_master_id))
+                    ->sum('qty_available');
+
+                $selisihKekurangan = max(0.0, $qtyKebutuhan - $stokGudang);
+                $status = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+
+                if ($existingDetail = $existingDetails->get($fd->ingredient_master_id)) {
+                    if ($existingDetail->stock_reserve_id || $existingDetail->pr_item_id) continue;
+                    $existingDetail->update([
+                        'percentage'           => $percentage,
+                        'qty_kebutuhan'        => $qtyKebutuhan,
+                        'status_ketersediaan'  => $status,
+                        'selisih_kekurangan'   => $selisihKekurangan,
+                    ]);
+                } else {
+                    PpicMaterialCheckDetail::create([
+                        'check_id'             => $check->id,
+                        'ingredient_master_id' => $fd->ingredient_master_id,
+                        'formula_detail_id'    => $fd->id,
+                        'percentage'           => $percentage,
+                        'qty_kebutuhan'        => $qtyKebutuhan,
+                        'status_ketersediaan'  => $status,
+                        'selisih_kekurangan'   => $selisihKekurangan,
+                    ]);
+                }
+            }
+
+            foreach ($check->details as $detail) {
+                if (!in_array($detail->ingredient_master_id, $newIngredientIds)) {
+                    if ($detail->stock_reserve_id || $detail->pr_item_id) continue;
+                    $detail->delete();
+                }
+            }
+
+            return response()->json([
+                'success'  => true,
+                'message'  => 'Detail bahan baku disesuaikan dengan formula terbaru.',
+                'redirect' => route('ppic.material-check.show', $check->id),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal sinkronisasi: ' . $e->getMessage(),
+            ], 422);
+        }
+    }
+
     /**
      * 5.4: Display material check result with available batches for booking.
      *

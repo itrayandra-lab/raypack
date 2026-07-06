@@ -40,7 +40,7 @@
                                     <tr>
                                         <td style="padding: 3px 0;"><strong>Tanggal Berlaku</strong></td>
                                         <td style="padding: 3px 5px;">:</td>
-                                        <td style="padding: 3px 0;">{{ $guidance->effective_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td style="padding: 3px 0;">{{ $guidance->effective_date?->translatedFormat('j F Y') ?? '-' }}</td>
                                     </tr>
                                 </table>
                             </td>
@@ -71,7 +71,7 @@
                 @if($guidance->primary_packaging && count($guidance->primary_packaging) > 0)
                 <div style="margin-top: 30px;">
                     <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
-                        <i class="fa fa-cube"></i> 1. PRIMARY PACKAGING
+                        <i class="fa fa-cube"></i> 1. PRIMARY PACKAGING / KEMASAN PRIMER
                     </div>
                     @foreach($guidance->primary_packaging as $block)
                     <div style="border: 2px solid #333; margin-bottom: 10px;">
@@ -106,7 +106,7 @@
                 @if($guidance->secondary_packaging && count($guidance->secondary_packaging) > 0)
                 <div style="margin-top: 30px;">
                     <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
-                        <i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING
+                        <i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING / KEMASAN LUAR
                     </div>
                     @foreach($guidance->secondary_packaging as $block)
                     <div style="border: 2px solid #333; margin-bottom: 10px;">
@@ -141,7 +141,7 @@
                 @if($guidance->marking_design && count($guidance->marking_design) > 0)
                 <div style="margin-top: 30px;">
                     <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
-                        <i class="fa fa-paint-brush"></i> 3. MARKING DESIGN
+                        <i class="fa fa-paint-brush"></i> 3. MARKING DESIGN / DESAIN PENANDAAN KEMASAN
                     </div>
                     @foreach($guidance->marking_design as $section)
                     <div style="border: 2px solid #ddd; margin-bottom: 20px; background: #fff;">
@@ -186,7 +186,7 @@
                 @if($guidance->additional_notes && count($guidance->additional_notes) > 0)
                 <div style="margin-top: 30px;">
                     <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
-                        <i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES
+                        <i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES / KETERANGAN
                     </div>
                     @foreach($guidance->additional_notes as $note)
                     <div class="panel panel-default">
@@ -209,7 +209,7 @@
                 @if($guidance->signatures && count($guidance->signatures) > 0)
                 <div style="margin-top: 30px;">
                     <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
-                        <i class="fa fa-pencil-square-o"></i> 5. SIGNATURES
+                        <i class="fa fa-pencil-square-o"></i> 5. SIGNATURES / TANDA TANGAN
                     </div>
                     <table class="table table-bordered">
                         <thead>

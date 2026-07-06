@@ -403,4 +403,34 @@ class UserController extends Controller
 
         return response()->json(['success' => true, 'message' => 'Company berhasil diubah']);
     }
+
+    public function search(Request $request)
+    {
+        $query = $request->q;
+        $page = $request->page ?? 1;
+        $limit = 10;
+        $offset = ($page - 1) * $limit;
+
+        $users = User::where('is_active', true)
+            ->when($query, fn($q) => $q->where(function($q) use ($query) {
+                $q->where('name', 'like', "%{$query}%")
+                  ->orWhere('email', 'like', "%{$query}%");
+            }))
+            ->orderBy('name')
+            ->skip($offset)
+            ->take($limit)
+            ->get(['id', 'name', 'email']);
+
+        $total = User::where('is_active', true)
+            ->when($query, fn($q) => $q->where(function($q) use ($query) {
+                $q->where('name', 'like', "%{$query}%")
+                  ->orWhere('email', 'like', "%{$query}%");
+            }))
+            ->count();
+
+        return response()->json([
+            'users' => $users,
+            'has_more' => ($offset + $limit) < $total,
+        ]);
+    }
 }

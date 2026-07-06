@@ -14,12 +14,12 @@ class Guidance extends Model
         'effective_date',
         'brand_id',
         'product_id',
+        'no_bpom',
         'primary_packaging',
         'secondary_packaging',
         'marking_design',
         'additional_notes',
         'signatures',
-        'status',
         'token',
         'created_by',
         'updated_by',
@@ -56,27 +56,7 @@ class Guidance extends Model
 
     public function getBpomNumberAttribute()
     {
-        return $this->product?->no_bpom;
-    }
-
-    public function getStatusLabelAttribute()
-    {
-        $labels = [
-            'draft' => 'Draft',
-            'published' => 'Published',
-            'completed' => 'Completed',
-        ];
-        return $labels[$this->status] ?? $this->status;
-    }
-
-    public function getStatusColorAttribute()
-    {
-        $colors = [
-            'draft' => 'badge-secondary',
-            'published' => 'badge-info',
-            'completed' => 'badge-success',
-        ];
-        return $colors[$this->status] ?? 'badge-secondary';
+        return $this->no_bpom ?: $this->product?->no_bpom;
     }
 
     public function getShareUrlAttribute()
@@ -87,20 +67,18 @@ class Guidance extends Model
     public static function getNextDocNumber($customerCode)
     {
         $yearMonth = now()->format('my');
-        $prefix = 'GD/' . $customerCode . '/';
-        $lastDoc = static::where('doc_number', 'like', $prefix . '%/' . $yearMonth)
-            ->orderBy('id', 'desc')
-            ->value('doc_number');
 
-        if ($lastDoc) {
-            $parts = explode('/', $lastDoc);
-            $lastSeq = (int)($parts[2] ?? 0);
-            $newSeq = $lastSeq + 1;
-        } else {
-            $newSeq = 1;
+        $docs = static::where('doc_number', 'like', 'GD/%/' . $yearMonth)
+            ->pluck('doc_number');
+
+        $maxSeq = 0;
+        foreach ($docs as $doc) {
+            $parts = explode('/', $doc);
+            $seq = (int)($parts[2] ?? 0);
+            if ($seq > $maxSeq) $maxSeq = $seq;
         }
 
-        return $prefix . str_pad($newSeq, 3, '0', STR_PAD_LEFT) . '/' . $yearMonth;
+        return 'GD/' . $customerCode . '/' . str_pad($maxSeq + 1, 3, '0', STR_PAD_LEFT) . '/' . $yearMonth;
     }
 
     public static function defaultTemplate()
