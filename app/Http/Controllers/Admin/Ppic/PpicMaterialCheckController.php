@@ -130,10 +130,9 @@ class PpicMaterialCheckController extends Controller
                 })
                 ->addColumn('action', function($item) {
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
-                    $poId = $item->purchaseOrder ? $item->purchaseOrder->id : null;
                     $btn = '<div style="white-space:nowrap;">';
-                    if (!$isVerified && $poId) {
-                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $poId . ')" title="Ingatkan RND">
+                    if (!$isVerified) {
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $item->id . ')" title="Ingatkan RND">
                                     <i class="fa fa-bell"></i> Ingatkan RND
                                 </button>';
                     }
@@ -195,9 +194,9 @@ class PpicMaterialCheckController extends Controller
 
     public function remindRnd(Request $request)
     {
-        $request->validate(['po_id' => 'required|exists:t_purchase_orders,id']);
+        $request->validate(['po_item_id' => 'required|exists:t_purchase_orders_items,id']);
 
-        $po = \App\Models\PurchaseOrder::findOrFail($request->po_id);
+        $poItem = \App\Models\PurchaseOrderItem::with('purchaseOrder')->findOrFail($request->po_item_id);
         $rndDiv = Division::where('code_div', 'RND')->first();
 
         if (!$rndDiv) {
@@ -206,9 +205,9 @@ class PpicMaterialCheckController extends Controller
 
         Notification::create([
             'title'          => "Pengingat Verifikasi Formulasi",
-            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$po->po_number}",
+            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$poItem->purchaseOrder->po_number}",
             'type'           => 'warning',
-            'redirect_url'   => route('formulation-verification.index'),
+            'redirect_url'   => route('formulation-verification.show', $poItem->id),
             'from_user_id'   => Auth::id(),
             'to_division_id' => $rndDiv->id,
         ]);
