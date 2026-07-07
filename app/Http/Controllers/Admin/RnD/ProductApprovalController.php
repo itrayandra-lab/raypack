@@ -657,7 +657,10 @@ class ProductApprovalController extends Controller
             $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $formulasQuery->whereHas('sampleRequest', function($q) use ($company) {
-                    $q->where('no_request', 'like', $company->code . '%');
+                    $q->where(function($sub) use ($company) {
+                        $sub->where('no_request', 'like', $company->code . '%')
+                            ->orWhere('no_request', 'like', 'RND%');
+                    });
                 });
             }
         }
