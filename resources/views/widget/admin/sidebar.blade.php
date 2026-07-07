@@ -384,12 +384,12 @@
                 </li>
                 @endif
 
-                <!-- Regulasi -->
+                <!-- Acuan Regulasi -->
                 @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom') || auth()->user()->can('view guidance'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM', 'Guidance Kemasan']) }}">
-                        <i class="fa fa-gavel"></i> <span>Regulasi</span> <span class="pull-right"><i
+                        <i class="fa fa-gavel"></i> <span>Acuan Regulasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
