@@ -425,7 +425,10 @@ class GudangBKController extends Controller
     public function create()
     {
         abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::with(['product.brand', 'uom', 'supplier'])
+            ->where('is_active', true)
+            ->orderBy('package_name')
+            ->get();
         $uoms = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
@@ -483,7 +486,7 @@ class GudangBKController extends Controller
             'expiry_date'    => 'nullable|date|after_or_equal:date_in',
             'qty_input'      => 'required|numeric|min:0.001',
             'jumlah_kemasan' => 'required|integer|min:1',
-            'item_category'  => 'required|string',
+            'item_category'  => 'nullable|string',
             'status_qc'      => 'nullable|in:Check QC,Release',
             'coa_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
@@ -579,7 +582,9 @@ class GudangBKController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $items      = PackagingType::orderBy('package_name')->get();
+        $items = PackagingType::with(['product.brand', 'uom', 'supplier'])
+            ->orderBy('package_name')
+            ->get();
         $uoms       = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
@@ -611,7 +616,7 @@ class GudangBKController extends Controller
             'batch_number'  => 'required|string|max:50',
             'date_in'       => 'required|date',
             'expiry_date'   => 'nullable|date',
-            'item_category' => 'required|string',
+            'item_category' => 'nullable|string',
             'qty_total'     => 'required|numeric|min:0',
             'qty_available' => 'nullable|numeric|min:0',
             'qty_reserved'  => 'nullable|numeric|min:0',
@@ -627,7 +632,7 @@ class GudangBKController extends Controller
             'warehouse_id'  => $request->warehouse_id,
             'date_in'       => $request->date_in,
             'expiry_date'   => $request->expiry_date ?: null,
-            'item_category' => $request->item_category,
+            'item_category' => $request->item_category ?? $stock->item_category,
             'qty_total'     => $request->qty_total,
             'qty_available' => $request->qty_available ?? 0,
             'qty_reserved'  => $request->qty_reserved ?? 0,
@@ -896,21 +901,37 @@ class GudangBKController extends Controller
     {
         $packagingTypeId = $request->packaging_type_id;
 
-        // Ambil supplier dari packaging type
-        $packaging = PackagingType::with('supplier')->find($packagingTypeId);
+        $packaging = PackagingType::with('supplier', 'uom')->find($packagingTypeId);
 
-        if (!$packaging || !$packaging->supplier_id) {
+        if (!$packaging) {
             return response()->json([]);
         }
 
-        $suppliers = [[
-            'id'             => $packaging->supplier->id,
-            'supplier_name'  => $packaging->supplier->full_name,
-            'packaging_id'   => $packaging->id,
-            'packaging_name' => $packaging->package_name,
-        ]];
+        $data = [
+            'suppliers' => [],
+            'uom'       => null,
+            'has_uom'   => false,
+        ];
 
-        return response()->json($suppliers);
+        if ($packaging->supplier_id && $packaging->supplier) {
+            $data['suppliers'][] = [
+                'id'             => $packaging->supplier->id,
+                'supplier_name'  => $packaging->supplier->full_name,
+                'packaging_id'   => $packaging->id,
+                'packaging_name' => $packaging->package_name,
+            ];
+        }
+
+        if ($packaging->uom) {
+            $data['uom'] = [
+                'id'     => $packaging->uom->id,
+                'name'   => $packaging->uom->name,
+                'symbol' => $packaging->uom->symbol,
+            ];
+            $data['has_uom'] = true;
+        }
+
+        return response()->json($data);
     }
 
     public function editPengeluaran(StockMovement $movement)

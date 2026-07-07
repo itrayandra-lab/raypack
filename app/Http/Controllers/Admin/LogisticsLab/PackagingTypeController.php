@@ -63,9 +63,11 @@ class PackagingTypeController extends Controller
                 ->addColumn('type_badge', function($row) {
                     $badges = [
                         'Primary' => 'primary',
+                        'Primary Master' => 'info',
                         'Secondary' => 'success',
-                        'Tertiary' => 'info',
-                        'Packaging Features' => 'warning'
+                        'Secondary Master' => 'warning',
+                        'Tertiary' => 'default',
+                        'Packaging Features' => 'danger',
                     ];
                     $badge = $badges[$row->type] ?? 'default';
                     return '<span class="badge badge-'.$badge.'">'.$row->type.'</span>';
@@ -173,7 +175,7 @@ class PackagingTypeController extends Controller
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
         ]);
 
         $data = $request->except('image');
@@ -221,7 +223,7 @@ class PackagingTypeController extends Controller
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
         ]);
 
         $data = $request->except('image');

@@ -21,32 +21,70 @@
                 <form action="{{ route('warehouse.gudang-bk.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
-                    {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
+                    {{-- Row 1: Bahan Pengemas | Satuan (UOM) | Supplier --}}
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
                                 <select name="item_id" id="item_id" class="form-control select2" required>
                                     <option value="">-- Pilih Bahan Pengemas --</option>
                                     @foreach($packagingTypes as $pt)
+                                        @php
+                                            $parts = [];
+                                            if ($pt->product && $pt->product->brand) {
+                                                $parts[] = strtolower($pt->product->brand->brand_name);
+                                            }
+                                            $parts[] = strtolower($pt->package_name);
+                                            if ($pt->product) {
+                                                $parts[] = strtolower($pt->product->name);
+                                            }
+                                            if ($pt->netto && $pt->uom) {
+                                                $netto = $pt->netto;
+                                                if (floor($netto) == $netto) $netto = (int)$netto;
+                                                $parts[] = $netto . ' ' . $pt->uom->symbol;
+                                            }
+                                            if ($pt->supplier) {
+                                                $parts[] = strtolower($pt->supplier->supplier_name);
+                                            }
+                                            $display = implode(' ', $parts);
+                                        @endphp
                                         <option value="{{ $pt->id }}" {{ old('item_id') == $pt->id ? 'selected' : '' }}>
-                                            {{ $pt->package_name }}
+                                            {{ $display }}
                                         </option>
                                     @endforeach
                                 </select>
                                 @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
+                            <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
+                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
+                                <select name="uom_id" id="uom_id" class="form-control select2" disabled>
+                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
+                                    @foreach($uoms as $uom)
+                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}">
+                                            {{ $uom->name }} ({{ $uom->symbol }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="form-group {{ $errors->has('supplier_id') ? 'has-error' : '' }}">
                                 <label>Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_id" id="supplier_id" class="form-control select2" required disabled>
+                                <select id="supplier_id" class="form-control" required disabled>
                                     <option value="">-- Pilih Bahan Pengemas Dulu --</option>
                                 </select>
+                                <input type="hidden" name="supplier_id" id="supplier_id_hidden" value="">
                                 @error('supplier_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
+                    </div>
+
+                    {{-- Row 2: Tanggal Masuk | Tanggal Kedaluwarsa --}}
+                    <div class="row">
+                        <div class="col-md-4" style="display:none">
                             <div class="form-group {{ $errors->has('warehouse_id') ? 'has-error' : '' }}">
                                 <label>Lokasi Gudang <span class="text-danger">*</span></label>
                                 <select name="warehouse_id" class="form-control select2" required>
@@ -65,25 +103,7 @@
                                 @error('warehouse_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Row 2: Kategori Item | Tanggal Masuk | Tanggal Kedaluwarsa --}}
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('item_category') ? 'has-error' : '' }}">
-                                <label>Kategori Item <span class="text-danger">*</span></label>
-                                <select name="item_category" class="form-control" required>
-                                    <option value="">-- Pilih Kategori --</option>
-                                    @foreach($itemCategories as $cat)
-                                        <option value="{{ $cat }}" {{ old('item_category') == $cat ? 'selected' : '' }}>
-                                            {{ $cat }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('item_category')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group {{ $errors->has('date_in') ? 'has-error' : '' }}">
                                 <label>Tanggal Masuk <span class="text-danger">*</span></label>
                                 <input type="date" name="date_in" class="form-control"
@@ -91,7 +111,7 @@
                                 @error('date_in')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group {{ $errors->has('expiry_date') ? 'has-error' : '' }}">
                                 <label>Tanggal Kedaluwarsa</label>
                                 <input type="date" name="expiry_date" class="form-control"
@@ -101,9 +121,9 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Total Qty | Satuan | Qty Converted (Sistem) --}}
+                    {{-- Row 3: Total Qty | Jumlah Kemasan --}}
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
                                 <label>Total Qty <span class="text-danger">*</span></label>
                                 <input type="text" name="qty_input" id="qty_input" class="form-control"
@@ -113,34 +133,7 @@
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
-                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" id="uom_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Satuan --</option>
-                                    @foreach($uoms as $uom)
-                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" {{ old('uom_id') == $uom->id ? 'selected' : '' }}>
-                                            {{ $uom->name }} ({{ $uom->symbol }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <span class="help-block text-muted">pcs, box, unit, dll untuk kemasan</span>
-                                @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Qty Converted (Sistem)</label>
-                                <input type="text" id="converted_qty_display" class="form-control" readonly
-                                       placeholder="Auto-calculated">
-                                <span class="help-block text-muted">Tidak ada konversi untuk kemasan</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Row 4: Jumlah Kemasan --}}
-                    <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group {{ $errors->has('jumlah_kemasan') ? 'has-error' : '' }}">
                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
                                 <input type="number" name="jumlah_kemasan" id="jumlah_kemasan" class="form-control"
@@ -280,59 +273,50 @@ $(document).ready(function () {
         normalizeNumericInput($(this));
     });
 
-    // Get decimal places from a number string
-    function getDecimalPlaces(str) {
-        var dot = str.indexOf('.');
-        return dot === -1 ? 0 : str.length - dot - 1;
-    }
-
-    // Auto-calculate converted qty
-    function updateConvertedQty() {
-        normalizeNumericInput($('#qty_input'));
-        const raw      = $('#qty_input').val();
-        const qty      = parseFloat(raw) || 0;
-        const decimals = getDecimalPlaces(raw);
-
-        if (qty <= 0) {
-            $('#converted_qty_display').val('');
-            return;
-        }
-
-        $('#converted_qty_display').val(raw.replace(/,/g, '.'));
-    }
-
-    $('#qty_input, #uom_id').on('change keyup', updateConvertedQty);
-
-    // Saat bahan pengemas dipilih, load supplier yang terkait
+    // Saat bahan pengemas dipilih, auto-pilih supplier & uom yang terkait
     $('#item_id').on('change', function () {
         var packagingId = $(this).val();
         var $supplierSelect = $('#supplier_id');
+        var $uomSelect = $('#uom_id');
 
-        $supplierSelect.empty().append('<option value="">-- Memuat Supplier... --</option>').prop('disabled', true);
+        $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
+        $uomSelect.val('').prop('disabled', true);
+        $('#supplier_id_hidden').val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
+            $uomSelect.val('').prop('disabled', true).trigger('change.select2');
             return;
         }
 
         $.get('{{ route("warehouse.gudang-bk.suppliers-by-packaging") }}', { packaging_type_id: packagingId })
-            .done(function (data) {
-                $supplierSelect.empty().append('<option value="">-- Pilih Supplier --</option>');
-                if (data.length === 0) {
-                    $supplierSelect.append('<option value="" disabled>Tidak ada supplier terdaftar</option>');
+            .done(function (res) {
+                // Supplier
+                $supplierSelect.empty();
+                if (res.suppliers && res.suppliers.length > 0) {
+                    var sup = res.suppliers[0];
+                    $supplierSelect.append(
+                        $('<option>').val(sup.id).text(sup.supplier_name).prop('selected', true)
+                    );
+                    $('#supplier_id_hidden').val(sup.id);
                 } else {
-                    $.each(data, function (i, sup) {
-                        $supplierSelect.append(
-                            $('<option>')
-                                .val(sup.id)
-                                .text(sup.supplier_name)
-                        );
-                    });
+                    $supplierSelect.append('<option value="">Tidak ada supplier</option>');
+                    $('#supplier_id_hidden').val('');
                 }
-                $supplierSelect.prop('disabled', false).trigger('change.select2');
+                $supplierSelect.prop('disabled', true);
+
+                // UOM
+                $uomSelect.find('option:first').prop('selected', true);
+                if (res.uom && res.has_uom) {
+                    $uomSelect.val(res.uom.id).prop('disabled', true);
+                } else {
+                    $uomSelect.prop('disabled', false).val('');
+                }
+                $uomSelect.trigger('change.select2');
             })
             .fail(function () {
-                $supplierSelect.empty().append('<option value="">-- Gagal memuat supplier --</option>');
+                $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
+                $uomSelect.val('').prop('disabled', false).trigger('change.select2');
             });
     });
 
@@ -449,7 +433,7 @@ $(document).ready(function () {
 
     // Load batch list on page load and when jumlah_kemasan/qty/uom changes
     loadBatchList();
-    $('#jumlah_kemasan, #qty_input, #uom_id').on('change input', loadBatchList);
+    $('#jumlah_kemasan, #qty_input').on('change input', loadBatchList);
 });
 </script>
 @endpush

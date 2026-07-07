@@ -61,7 +61,7 @@ class ProcurementOrderPrintFpdf extends Fpdf
 
         // Logo kiri
         $infoY    = $this->lm + 2;
-        $logoPath = public_path('assets/logo.png');
+        $logoPath = public_path('assets/Asset 16.png');
         if (file_exists($logoPath)) {
             // Tampilkan logo, lebar max 45mm, tinggi proporsional (0 = auto)
             $this->Image($logoPath, $this->lm, $infoY, 45, 0, 'PNG');

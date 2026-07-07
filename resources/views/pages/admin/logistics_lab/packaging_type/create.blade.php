@@ -39,7 +39,9 @@
                                 <select name="type" class="form-control select2" required>
                                     <option value="">-- Pilih Tipe --</option>
                                     <option value="Primary" {{ old('type') == 'Primary' ? 'selected' : '' }}>Primary</option>
+                                    <option value="Primary Master" {{ old('type') == 'Primary Master' ? 'selected' : '' }}>Primary Master</option>
                                     <option value="Secondary" {{ old('type') == 'Secondary' ? 'selected' : '' }}>Secondary</option>
+                                    <option value="Secondary Master" {{ old('type') == 'Secondary Master' ? 'selected' : '' }}>Secondary Master</option>
                                     <option value="Tertiary" {{ old('type') == 'Tertiary' ? 'selected' : '' }}>Tertiary</option>
                                     <option value="Packaging Features" {{ old('type') == 'Packaging Features' ? 'selected' : '' }}>Packaging Features</option>
                                 </select>
