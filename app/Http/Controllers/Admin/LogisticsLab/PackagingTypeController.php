@@ -17,7 +17,7 @@ class PackagingTypeController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->get();
+            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->withTrashed()->get();
             
             return DataTables::of($packagingTypes)
                 ->addIndexColumn()
@@ -37,6 +37,14 @@ class PackagingTypeController extends Controller
                 })
                 ->addColumn('supplier_name', function($row) {
                     return $row->supplier ? $row->supplier->supplier_name : '-';
+                })
+                ->addColumn('status', function($row) {
+                    if ($row->trashed()) {
+                        return '<span class="label label-default">Diarsipkan</span>';
+                    }
+                    return $row->is_active
+                        ? '<span class="label label-success">Aktif</span>'
+                        : '<span class="label label-warning">Non Aktif</span>';
                 })
                 ->addColumn('uom_name', function($row) {
                     return $row->uom ? $row->uom->name : '-';
@@ -69,35 +77,48 @@ class PackagingTypeController extends Controller
                     return '<span class="text-muted">—</span>';
                 })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
-                    
+                    $actions = '';
+
                     if (auth()->user()->can('edit packaging types')) {
-                        $actions .= '
-                            <a href="'.route('packaging-types.edit', $row->id).'" class="btn btn-warning btn-xs">
-                                <i class="fa fa-edit"></i>
-                            </a>';
+                        if (!$row->trashed()) {
+                            $actions .= '
+                                <a href="'.route('packaging-types.edit', $row->id).'" class="btn btn-warning btn-xs" style="margin-right:2px">
+                                    <i class="fa fa-edit"></i>
+                                </a>';
+                        }
                     }
-                    
+
                     if (auth()->user()->can('delete packaging types')) {
-                        $actions .= '
-                            <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;" class="delete-form">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>';
+                        if ($row->trashed()) {
+                            $actions .= '
+                                <form action="'.route('packaging-types.restore', $row->id).'" method="POST" style="display: inline;" class="restore-form">
+                                    '.csrf_field().'
+                                    <button type="submit" class="btn btn-default btn-xs">
+                                        <i class="fa fa-undo"></i>
+                                    </button>
+                                </form>';
+                        } else {
+                            $actions .= '
+                                <a href="'.route('packaging-types.toggle-active', $row->id).'" class="btn btn-'.($row->is_active ? 'warning' : 'success').' btn-xs" style="margin-right:2px">
+                                    <i class="fa fa-'.($row->is_active ? 'times' : 'check').'"></i>
+                                </a>
+                                <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;" class="delete-form">
+                                    '.csrf_field().'
+                                    '.method_field('DELETE').'
+                                    <button type="submit" class="btn btn-danger btn-xs">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>';
+                        }
                     }
-                    
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit packaging types') && !auth()->user()->can('delete packaging types')) {
+
+                    if (empty($actions)) {
                         $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
                     }
-                    
+
                     return $actions;
                 })
-                ->rawColumns(['type_badge', 'image_thumb', 'action'])
+                ->rawColumns(['type_badge', 'image_thumb', 'status', 'action'])
                 ->make(true);
         }
 
@@ -115,7 +136,7 @@ class PackagingTypeController extends Controller
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
-        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $suppliers = Supplier::whereIn('supplier_type_id', [47, 49])->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -131,7 +152,7 @@ class PackagingTypeController extends Controller
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
-        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $suppliers = Supplier::whereIn('supplier_type_id', [47, 49])->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -237,15 +258,43 @@ class PackagingTypeController extends Controller
         return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil diperbarui');
     }
 
+    public function toggleActive($id)
+    {
+        if (!auth()->user()->can('delete packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->is_active = !$packagingType->is_active;
+        $packagingType->save();
+
+        $status = $packagingType->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return redirect()->route('packaging-types.index')->with('success', "Kemasan berhasil $status");
+    }
+
     public function destroy(PackagingType $packagingType)
     {
         if (!auth()->user()->can('delete packaging types')) {
             abort(403, 'Unauthorized action.');
         }
 
+        $packagingType->is_active = false;
         $packagingType->delete();
 
-        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil dihapus');
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil diarsipkan');
+    }
+
+    public function restore($id)
+    {
+        if (!auth()->user()->can('delete packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->is_active = true;
+        $packagingType->restore();
+
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil dipulihkan');
     }
 
     public function getImportInstructions()

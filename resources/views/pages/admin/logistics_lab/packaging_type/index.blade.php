@@ -74,6 +74,7 @@
                             <th>Netto</th>
                             <th>Satuan</th>
                             <th>Supplier</th>
+                            <th>Status</th>
                             @canany(['edit packaging types', 'delete packaging types'])
                             <th>Aksi</th>
                             @endcanany
@@ -107,6 +108,7 @@ $(document).ready(function() {
             { data: 'capacity_display', name: 'capacity_display' },
             { data: 'uom_name', name: 'uom_name' },
             { data: 'supplier_name', name: 'supplier_name' },
+            { data: 'status', name: 'is_active', searchable: false, orderable: false },
             @canany(['edit packaging types', 'delete packaging types'])
             { data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -120,13 +122,13 @@ $(document).ready(function() {
         const form = this;
         
         Swal.fire({
-            title: 'Yakin ingin menghapus?',
-            text: 'Data yang dihapus tidak dapat dikembalikan!',
+            title: 'Yakin ingin mengarsipkan?',
+            text: 'Data akan diarsipkan dan tidak muncul di pilihan, tetapi referensi tetap aman.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
+            confirmButtonText: 'Ya, Arsipkan!',
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {

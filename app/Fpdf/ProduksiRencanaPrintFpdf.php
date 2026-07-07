@@ -17,7 +17,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
     protected $tableW;
     protected $colX = [];
     protected $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi', 'Keterangan'];
-    protected $w = [8, 32, 65, 28, 28, 32, 32, 56];
+    protected $colW = [8, 32, 65, 28, 28, 32, 32, 56];
 
     public function __construct($items, $user, $periode)
     {
@@ -26,9 +26,9 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->user = $user;
         $this->periode = $periode;
         $this->tableX = $this->margin;
-        $this->tableW = array_sum($this->w);
+        $this->tableW = array_sum($this->colW);
         $this->colX = [$this->tableX];
-        foreach ($this->w as $width) {
+        foreach ($this->colW as $width) {
             $this->colX[] = end($this->colX) + $width;
         }
 
@@ -95,6 +95,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
     protected function drawLine()
     {
+        $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.5);
         $this->Line($this->margin, $this->GetY(), $this->pageW - $this->margin, $this->GetY());
         $this->Ln(4);
@@ -102,36 +103,29 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
     protected function printTableHeader()
     {
-        $this->SetFont('Arial', 'B', 8);
-        $this->SetFillColor(230, 230, 230);
-        $this->SetTextColor(0, 0, 0);
+        $this->SetDrawColor(180, 180, 180);
+        $this->SetLineWidth(0.3);
 
         $y = $this->GetY();
-        $h = 10;
+        $h = 8;
 
+        // Top line
+        $this->Line($this->tableX, $y, $this->tableX + $this->tableW, $y);
+
+        $this->SetFont('Arial', 'B', 7.5);
+        $this->SetFillColor(230, 230, 230);
+        $this->SetTextColor(0, 0, 0);
         $this->SetX($this->tableX);
 
         foreach ($this->header as $i => $title) {
             $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
             $pad = ($align === 'L') ? '  ' : '';
-            $this->Cell($this->w[$i], $h, $pad . $title, 0, 0, $align, true);
+            $this->Cell($this->colW[$i], $h, $pad . $title, 0, 0, $align, true);
         }
 
-        $this->SetLineWidth(0.2);
-        $this->Line($this->tableX, $y, $this->tableX + $this->tableW, $y);
-        $this->Line($this->tableX, $y, $this->tableX, $y + $h);
-
-        foreach ($this->header as $i => $title) {
-            $this->drawCellBorders($this->colX[$i], $y, $this->w[$i], $h);
-        }
-
+        // Bottom header line
         $this->SetY($y + $h);
-    }
-
-    protected function drawCellBorders($x, $y, $width, $height)
-    {
-        $this->Line($x + $width, $y, $x + $width, $y + $height);
-        $this->Line($x, $y + $height, $x + $width, $y + $height);
+        $this->Line($this->tableX, $this->GetY(), $this->tableX + $this->tableW, $this->GetY());
     }
 
     protected function drawTable()
@@ -139,8 +133,14 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->printTableHeader();
         $this->SetTextColor(0, 0, 0);
 
+        $rowH = 6;
+        $colCount = count($this->header);
+
         foreach ($this->items as $i => $pi) {
             if ($this->GetY() > $this->pageH - 35) {
+                $this->SetDrawColor(180, 180, 180);
+                $this->SetLineWidth(0.3);
+                $this->Line($this->tableX, $this->GetY(), $this->tableX + $this->tableW, $this->GetY());
                 $this->AddPage();
                 $this->printTableHeader();
             }
@@ -163,49 +163,53 @@ class ProduksiRencanaPrintFpdf extends Fpdf
                 $pi->production_notes ?? $pi->notes ?? '-',
             ];
 
-            $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
-            $this->SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-            $this->SetFont('Arial', '', 7);
+            $fill = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
+            $this->SetFillColor($fill[0], $fill[1], $fill[2]);
+            $this->SetFont('Arial', '', 6.5);
 
             $rowY = $this->GetY();
-            $lineH = 4.5;
-            $minRowH = 8;
-            $colCount = count($this->header);
 
+            // Columns 0-6 (fixed height)
             for ($j = 0; $j <= 6; $j++) {
                 $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                 $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
-                $textY = $rowY + ($minRowH - $lineH) / 2;
-
-                $this->SetXY($this->colX[$j], $textY);
-                $this->Rect($this->colX[$j], $rowY, $this->w[$j], $minRowH, 'F');
-                $this->Cell($this->w[$j], $minRowH, $pad . $rowData[$j], 0, 0, $align, false);
+                $this->SetXY($this->colX[$j], $rowY);
+                $this->Cell($this->colW[$j], $rowH, $pad . $rowData[$j], 0, 0, $align, true);
             }
 
-            $this->Rect($this->colX[7], $rowY, $this->w[7], $minRowH, 'F');
-            $this->SetXY($this->colX[7] + 1, $rowY + 1);
-            $this->MultiCell($this->w[7] - 2, $lineH, $rowData[7], 0, 'L', false);
+            // Column 7 (Keterangan) — MultiCell may wrap
+            $this->SetXY($this->colX[7], $rowY);
+            $this->Cell($this->colW[7], $rowH, '', 0, 0, 'L', true);
+            $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
+            $this->MultiCell($this->colW[7] - 2, 4, $rowData[7], 0, 'L', false);
 
-            $actualEndY = $this->GetY();
-            if ($actualEndY < $rowY + $minRowH) {
-                $actualEndY = $rowY + $minRowH;
-            }
+            $actualEndY = max($this->GetY(), $rowY + $rowH);
             $actualRowH = $actualEndY - $rowY;
 
-            if ($actualRowH > $minRowH) {
-                $this->SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
+            // Extend fill for rows taller than rowH
+            if ($actualRowH > $rowH) {
+                $this->SetFillColor($fill[0], $fill[1], $fill[2]);
                 for ($j = 0; $j < $colCount; $j++) {
-                    $this->Rect($this->colX[$j], $rowY + $minRowH, $this->w[$j], $actualRowH - $minRowH, 'F');
+                    $this->Rect($this->colX[$j], $rowY + $rowH, $this->colW[$j], $actualRowH - $rowH, 'F');
                 }
             }
 
+            // Left vertical line
+            $this->SetDrawColor(180, 180, 180);
+            $this->SetLineWidth(0.3);
             $this->Line($this->tableX, $rowY, $this->tableX, $actualEndY);
-            for ($j = 0; $j < $colCount; $j++) {
-                $this->drawCellBorders($this->colX[$j], $rowY, $this->w[$j], $actualRowH);
-            }
+
+            // Right vertical line
+            $this->Line($this->tableX + $this->tableW, $rowY, $this->tableX + $this->tableW, $actualEndY);
 
             $this->SetY($actualEndY);
         }
+
+        // Bottom table line
+        $this->SetDrawColor(180, 180, 180);
+        $this->SetLineWidth(0.3);
+        $this->Line($this->tableX, $this->GetY(), $this->tableX + $this->tableW, $this->GetY());
+        $this->Ln(3);
     }
 
     protected function drawSignature()
@@ -227,6 +231,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->Ln(15);
 
         $lineY = $this->GetY();
+        $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.5);
         $this->Line($signX, $lineY, $signX + 80, $lineY);
         $this->Ln(1);
