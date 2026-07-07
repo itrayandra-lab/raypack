@@ -127,7 +127,7 @@ class BpomController extends Controller
         }
         $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
         
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('is_active', true)->orderBy('package_name')->get();
         $uoms = Uom::orderBy('name')->get();
         
         return view('pages.admin.marketing.bpom.create', compact('page', 'customers', 'brands', 'packagingTypes', 'uoms'));
@@ -233,7 +233,7 @@ class BpomController extends Controller
         
         $page = 'Edit BPOM';
         $customers = Customer::orderBy('nama_customer')->get();
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('is_active', true)->orderBy('package_name')->get();
         $uoms = Uom::orderBy('name')->get();
         
         return view('pages.admin.marketing.bpom.edit', compact('page', 'bpom', 'customers', 'packagingTypes', 'uoms'));
@@ -244,8 +244,8 @@ class BpomController extends Controller
         $bpom = Bpom::with(['brand', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
         
         $products = $bpom->products->map(function($product, $index) use ($bpom) {
-            $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary']);
-            $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Packaging Sekunder', 'Packaging Features']);
+            $primerPackagings = $product->packagingTypes->whereIn('type', ['Primary Master']);
+            $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Secondary Master', 'Packaging Features']);
             
             $nettos = $product->nettos->map(function($netto) {
                 $value = rtrim(rtrim(number_format($netto->netto_value, 2, '.', ''), '0'), '.');
@@ -681,7 +681,7 @@ class BpomController extends Controller
                 }
             }
 
-            $allPrimaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Primer', 'Primary'])->get();
+            $allPrimaryPackagings = \App\Models\PackagingType::whereIn('type', ['Primary Master'])->where('is_active', true)->get();
             foreach ($allPrimaryPackagings as $pkg) {
                 $primaryPackagings[] = [
                     'id' => $pkg->id,
@@ -697,7 +697,7 @@ class BpomController extends Controller
                 return $a['checked'] ? -1 : 1;
             });
 
-            $allSecondaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Sekunder', 'Packaging Features'])->get();
+            $allSecondaryPackagings = \App\Models\PackagingType::whereIn('type', ['Secondary Master', 'Packaging Features'])->where('is_active', true)->get();
             foreach ($allSecondaryPackagings as $pkg) {
                 $secondaryPackagings[] = [
                     'id' => $pkg->id,

@@ -684,6 +684,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::resource('packaging-types', PackagingTypeController::class)->middleware('permission:view packaging types');
     Route::post('packaging-types/{id}/restore',      [PackagingTypeController::class , 'restore'])->name('packaging-types.restore')->middleware('permission:delete packaging types');
     Route::get('packaging-types/{id}/toggle',        [PackagingTypeController::class , 'toggleActive'])->name('packaging-types.toggle-active')->middleware('permission:delete packaging types');
+    Route::post('packaging-types/{id}/update-type',     [PackagingTypeController::class , 'updateType'])->name('packaging-types.update-type')->middleware('permission:edit packaging types');
     Route::get('packaging-types/template/download',     [PackagingTypeController::class , 'downloadTemplate'])->name('packaging-types.download-template');
     Route::post('packaging-types/import',               [PackagingTypeController::class , 'import'])->name('packaging-types.import');
     Route::get('packaging-types/import/instructions',   [PackagingTypeController::class , 'getImportInstructions'])->name('packaging-types.import.instructions');

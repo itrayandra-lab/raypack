@@ -427,6 +427,7 @@ class GudangBKController extends Controller
         abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
         $packagingTypes = PackagingType::with(['product.brand', 'uom', 'supplier'])
             ->where('is_active', true)
+            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
             ->orderBy('package_name')
             ->get();
         $uoms = Uom::orderBy('name')->get();
@@ -583,6 +584,7 @@ class GudangBKController extends Controller
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
         $items = PackagingType::with(['product.brand', 'uom', 'supplier'])
+            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
             ->orderBy('package_name')
             ->get();
         $uoms       = Uom::orderBy('name')->get();

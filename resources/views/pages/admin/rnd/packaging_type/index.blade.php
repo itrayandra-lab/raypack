@@ -85,10 +85,10 @@
                                         <label>Type / Tipe Kemasan <span class="text-danger">*</span></label>
                                         <select name="type" class="form-control select2" required>
                                             <option value="">Pilih Tipe</option>
-                                            <option value="Primary">Primary (Kemasan Utama)</option>
-                                            <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Primary Master">Primary Master (Kemasan Utama)</option>
+                                            <option value="Secondary Master">Secondary Master (Kemasan Pelindung)</option>
                                         </select>
-                                        <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
+                                        <small class="text-muted">Primary Master: langsung bersentuhan dengan produk | Secondary Master: kemasan pelindung</small>
                                     </div>
                                 </div>
                             </div>
@@ -182,10 +182,10 @@
                                         <label>Type / Tipe Kemasan <span class="text-danger">*</span></label>
                                         <select name="type" id="edit_type" class="form-control select2" required>
                                             <option value="">Pilih Tipe</option>
-                                            <option value="Primary">Primary (Kemasan Utama)</option>
-                                            <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Primary Master">Primary Master (Kemasan Utama)</option>
+                                            <option value="Secondary Master">Secondary Master (Kemasan Pelindung)</option>
                                         </select>
-                                        <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
+                                        <small class="text-muted">Primary Master: langsung bersentuhan dengan produk | Secondary Master: kemasan pelindung</small>
                                     </div>
                                 </div>
                             </div>

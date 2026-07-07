@@ -25,10 +25,10 @@ class PackagingTypeTemplateExport
         $sheet->fromArray($headers, null, 'A1');
 
         $sampleData = [
-            ['Botol Pump 30ml', 'Plastik PP', '30', 'Mililiter', '30ml', 'Primary'],
-            ['Tube Aluminium 50g', 'Aluminium', '50', 'Gram', '50g', 'Primary'],
-            ['Kardus Outer Box', 'Karton', '', '', '12 pcs', 'Secondary'],
-            ['Jar Kaca 15ml', 'Kaca', '15', 'Mililiter', '15ml', 'Primary']
+            ['Botol Pump 30ml', 'Plastik PP', '30', 'Mililiter', '30ml', 'Primary Master'],
+            ['Tube Aluminium 50g', 'Aluminium', '50', 'Gram', '50g', 'Primary Master'],
+            ['Kardus Outer Box', 'Karton', '', '', '12 pcs', 'Secondary Master'],
+            ['Jar Kaca 15ml', 'Kaca', '15', 'Mililiter', '15ml', 'Primary Master']
         ];
         
         $sheet->fromArray($sampleData, null, 'A2');
@@ -77,7 +77,7 @@ class PackagingTypeTemplateExport
 
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
-        $typeOptions = ['Primary', 'Secondary'];
+        $typeOptions = ['Primary Master', 'Secondary Master'];
 
         $referenceSheet->setCellValue('A1', 'MATERIAL');
         $referenceSheet->setCellValue('B1', 'SATUAN');

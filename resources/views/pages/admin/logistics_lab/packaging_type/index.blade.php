@@ -137,6 +137,65 @@ $(document).ready(function() {
         });
     });
     @endcan
+
+    @can('edit packaging types')
+    $(document).on('click', '.editable-type', function() {
+        const $this = $(this);
+        if ($this.find('select').length) return;
+
+        const id = $this.data('id');
+        const currentType = $this.data('type');
+        const origHtml = $this.html();
+        const types = ['Primary','Primary Master','Secondary','Secondary Master','Tertiary','Packaging Features'];
+
+        const $select = $('<select class="form-control" style="min-width:130px;height:28px;padding:2px 6px;font-size:12px">');
+        $.each(types, function(i, t) {
+            $select.append($('<option>', { value: t, text: t, selected: t === currentType }));
+        });
+
+        $this.html($select);
+        $select.focus();
+
+        $select.on('change', function() {
+            const newType = $(this).val();
+            if (newType === currentType) {
+                $this.html(origHtml);
+                return;
+            }
+
+            $.ajax({
+                url: '{{ url("portal/packaging-types") }}/' + id + '/update-type',
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    type: newType
+                },
+                success: function(res) {
+                    if (res.success) {
+                        const badgeHtml = '<span class="badge badge-' + res.badge + '">' + res.type + '</span>';
+                        $this.data('type', res.type);
+                        $this.html(badgeHtml);
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                    }
+                },
+                error: function(xhr) {
+                    let msg = 'Gagal mengupdate tipe';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Error', text: msg });
+                    $this.html(origHtml);
+                }
+            });
+        });
+
+        $select.on('blur', function() {
+            setTimeout(() => {
+                if (!$select.is(':focus')) {
+                    $this.html(origHtml);
+                }
+            }, 200);
+        });
+    });
+    @endcan
 });
 </script>
 @endpush

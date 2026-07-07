@@ -98,6 +98,7 @@ class ProcurementOrderController extends Controller
         } else {
             $masters = \App\Models\PackagingType::with('supplier')
                 ->where('package_name', 'like', "%{$q}%")
+                ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
                 ->orderBy('package_name')->limit(20)->get();
             foreach ($masters as $i) {
                 $results[] = [

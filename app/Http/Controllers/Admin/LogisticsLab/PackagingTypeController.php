@@ -70,6 +70,10 @@ class PackagingTypeController extends Controller
                         'Packaging Features' => 'danger',
                     ];
                     $badge = $badges[$row->type] ?? 'default';
+                    $canEdit = auth()->user()->can('edit packaging types');
+                    if ($canEdit) {
+                        return '<a href="javascript:void(0)" class="editable-type" data-id="'.$row->id.'" data-type="'.e($row->type).'"><span class="badge badge-'.$badge.'">'.$row->type.'</span></a>';
+                    }
                     return '<span class="badge badge-'.$badge.'">'.$row->type.'</span>';
                 })
                 ->addColumn('image_thumb', function($row) {
@@ -274,6 +278,38 @@ class PackagingTypeController extends Controller
         return redirect()->route('packaging-types.index')->with('success', "Kemasan berhasil $status");
     }
 
+    public function updateType(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
+        ]);
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->type = $request->type;
+        $packagingType->save();
+
+        $badges = [
+            'Primary' => 'primary',
+            'Primary Master' => 'info',
+            'Secondary' => 'success',
+            'Secondary Master' => 'warning',
+            'Tertiary' => 'default',
+            'Packaging Features' => 'danger',
+        ];
+        $badge = $badges[$request->type] ?? 'default';
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tipe kemasan berhasil diubah',
+            'type' => $request->type,
+            'badge' => $badge,
+        ]);
+    }
+
     public function destroy(PackagingType $packagingType)
     {
         if (!auth()->user()->can('delete packaging types')) {
@@ -309,7 +345,7 @@ class PackagingTypeController extends Controller
             'Nilai Kapasitas: Opsional, nilai numerik kapasitas (contoh: 30, 50)',
             'Satuan: Opsional, pilih dari dropdown satuan yang tersedia',
             'Kapasitas Lama: Opsional, format lama untuk kompatibilitas',
-            'Tipe: Wajib diisi, pilih Primary atau Secondary dari dropdown',
+            'Tipe: Wajib diisi, pilih Primary Master atau Secondary Master dari dropdown',
             'Hapus data contoh sebelum mengisi data sebenarnya',
             'Pastikan Material dan Satuan sudah terdaftar di sistem',
             'Format file: .xlsx atau .xls, maksimal 10MB'

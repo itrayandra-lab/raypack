@@ -254,10 +254,10 @@ class SampleRequestController extends Controller
         $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
         
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
-        $primaryPackaging = PackagingType::where('type', 'Primary')
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)
             ->orderBy('package_name', 'asc')
             ->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)
             ->orderBy('package_name', 'asc')
             ->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
@@ -409,8 +409,8 @@ class SampleRequestController extends Controller
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->get();
         $uoms = Uom::all();
         $materials = Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');
@@ -858,7 +858,7 @@ class SampleRequestController extends Controller
                 'capacity_value' => 'nullable|numeric|min:0',
                 'uom_id' => 'nullable|exists:m_uom,id',
                 'capacity' => 'nullable|string|max:255',
-                'type' => 'required|in:Primary,Secondary,Packaging Features'
+                'type' => 'required|in:Primary,Primary Master,Secondary,Secondary Master,Packaging Features'
             ]);
 
             $material = Material::find($request->material_id);

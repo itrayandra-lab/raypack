@@ -297,7 +297,7 @@
                                 </select>
                                 <small class="text-muted">
                                     Pilih satu atau lebih primary packaging. 
-                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary">
+                                    <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary Master">
                                         Belum ada data?
                                     </a>
                                 </small>
@@ -410,7 +410,7 @@
                     </button>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" id="packaging_type" name="type" value="Primary">
+                    <input type="hidden" id="packaging_type" name="type" value="Primary Master">
                     
                     <div class="row">
                         <div class="col-md-6">
@@ -436,8 +436,8 @@
                                         <label>Type / Tipe Kemasan <span class="text-danger">*</span></label>
                                         <select name="type" class="form-control select2-modal" required disabled>
                                             <option value="">Pilih Tipe</option>
-                                            <option value="Primary">Primary (Kemasan Utama)</option>
-                                            <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Primary Master">Primary Master (Kemasan Utama)</option>
+                                            <option value="Secondary Master">Secondary Master (Kemasan Pelindung)</option>
                                         </select>
                                         <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
                                     </div>
@@ -564,7 +564,7 @@ $(document).ready(function() {
                     const packaging = response.packaging;
                     const type = packaging.type;
                     
-                    const selectElement = type === 'Primary' ? 
+                    const selectElement = type === 'Primary Master' ? 
                         $('select[name="primary_pkg_ids[]"]') : 
                         $('select[name="secondary_pkg_ids[]"]');
                     

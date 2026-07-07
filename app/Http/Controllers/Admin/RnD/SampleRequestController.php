@@ -236,8 +236,8 @@ class SampleRequestController extends Controller
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->get();
         $uoms = Uom::all();
         $materials = \App\Models\Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');
@@ -332,9 +332,9 @@ class SampleRequestController extends Controller
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary Master')->where('is_active', true)->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->get();
         $uoms = Uom::all();
         $materials = Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');
@@ -528,7 +528,7 @@ class SampleRequestController extends Controller
         $request->validate([
             'package_name' => 'required|string|max:255',
             'material_id' => 'required|exists:m_material,id',
-            'type' => 'required|in:Primary,Secondary',
+            'type' => 'required|in:Primary,Primary Master,Secondary,Secondary Master',
             'capacity_value' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
             'capacity' => 'nullable|string|max:255'
@@ -557,7 +557,7 @@ class SampleRequestController extends Controller
 
     public function searchPackaging(Request $request)
     {
-        $type = $request->get('type', 'Primary');
+        $type = $request->get('type', 'Primary Master');
         $search = $request->get('search', '');
         
         $query = PackagingType::where('type', $type);
