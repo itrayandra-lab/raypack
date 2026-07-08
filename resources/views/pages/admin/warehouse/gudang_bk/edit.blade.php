@@ -24,35 +24,72 @@
                         </div>
                     </div>
 
-                    {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
+                    {{-- Row 1: Bahan Pengemas | UOM | Supplier --}}
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
-                                <select name="item_id" class="form-control select2" required>
+                                <select name="item_id" id="item_id" class="form-control select2" required>
                                     <option value="">-- Pilih Bahan Pengemas --</option>
                                     @foreach($items as $item)
+                                        @php
+                                            $parts = [];
+                                            if ($item->product && $item->product->brand) {
+                                                $parts[] = strtolower($item->product->brand->brand_name);
+                                            }
+                                            $parts[] = strtolower($item->package_name);
+                                            if ($item->product) {
+                                                $parts[] = strtolower($item->product->name);
+                                            }
+                                            if ($item->netto && $item->uom) {
+                                                $netto = $item->netto;
+                                                if (floor($netto) == $netto) $netto = (int)$netto;
+                                                $parts[] = $netto . ' ' . $item->uom->symbol;
+                                            }
+                                            if ($item->supplier) {
+                                                $parts[] = strtolower($item->supplier->supplier_name);
+                                            }
+                                            $display = implode(' ', $parts);
+                                        @endphp
                                         <option value="{{ $item->id }}" {{ $stock->item_id == $item->id ? 'selected' : '' }}>
-                                            {{ $item->package_name }}
+                                            {{ $display }}
                                         </option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
+                                <select name="uom_id" id="uom_id" class="form-control select2" disabled>
+                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
+                                    @foreach($uoms as $uom)
+                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" {{ $stock->uom_id == $uom->id ? 'selected' : '' }}>
+                                            {{ $uom->name }} ({{ $uom->symbol }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Supplier <span class="text-danger">*</span></label>
-                                <select name="supplier_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Supplier --</option>
+                                <select name="supplier_id" id="supplier_id" class="form-control" disabled>
+                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
                                     @foreach($suppliers as $sup)
                                         <option value="{{ $sup->id }}" {{ $stock->supplier_id == $sup->id ? 'selected' : '' }}>
                                             {{ $sup->supplier_name ?? $sup->full_name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                <input type="hidden" name="supplier_id" id="supplier_id_hidden" value="{{ $stock->supplier_id }}">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                    </div>
+
+                    {{-- Row 2: [Gudang hidden] | Tanggal Masuk | Tanggal Kedaluwarsa --}}
+                    <div class="row">
+                        <div class="col-md-4" style="display:none">
                             <div class="form-group">
                                 <label>Lokasi Gudang <span class="text-danger">*</span></label>
                                 <select name="warehouse_id" class="form-control select2" required>
@@ -65,31 +102,14 @@
                                 </select>
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Row 2: Kategori Item | Tanggal Masuk | Tanggal Kedaluwarsa --}}
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Kategori Item <span class="text-danger">*</span></label>
-                                <select name="item_category" class="form-control" required>
-                                    <option value="">-- Pilih Kategori --</option>
-                                    @foreach($itemCategories as $cat)
-                                        <option value="{{ $cat }}" {{ $stock->item_category == $cat ? 'selected' : '' }}>
-                                            {{ $cat }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Tanggal Masuk <span class="text-danger">*</span></label>
                                 <input type="date" name="date_in" class="form-control"
                                        value="{{ $stock->date_in?->format('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Tanggal Kedaluwarsa</label>
                                 <input type="date" name="expiry_date" class="form-control"
@@ -244,6 +264,52 @@
 <script>
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Saat bahan pengemas berubah, auto-pilih supplier & uom
+    $('#item_id').on('change', function () {
+        var packagingId = $(this).val();
+        var $uomSelect = $('#uom_id');
+        var $supplierSelect = $('#supplier_id');
+
+        $uomSelect.val('').prop('disabled', true);
+        $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
+        $('#supplier_id_hidden').val('');
+
+        if (!packagingId) {
+            $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
+            $uomSelect.val('').prop('disabled', true).trigger('change.select2');
+            return;
+        }
+
+        $.get('{{ route("warehouse.gudang-bk.suppliers-by-packaging") }}', { packaging_type_id: packagingId })
+            .done(function (res) {
+                // Supplier
+                $supplierSelect.empty();
+                if (res.suppliers && res.suppliers.length > 0) {
+                    var sup = res.suppliers[0];
+                    $supplierSelect.append(
+                        $('<option>').val(sup.id).text(sup.supplier_name).prop('selected', true)
+                    );
+                    $('#supplier_id_hidden').val(sup.id);
+                } else {
+                    $supplierSelect.append('<option value="">Tidak ada supplier</option>');
+                    $('#supplier_id_hidden').val('');
+                }
+                $supplierSelect.prop('disabled', true);
+
+                // UOM
+                if (res.uom && res.has_uom) {
+                    $uomSelect.val(res.uom.id).prop('disabled', true);
+                } else {
+                    $uomSelect.prop('disabled', false).val('');
+                }
+                $uomSelect.trigger('change.select2');
+            })
+            .fail(function () {
+                $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
+                $uomSelect.val('').prop('disabled', false).trigger('change.select2');
+            });
+    });
 
     // Submit form via AJAX
     $('#form-edit-stock').on('submit', function (e) {

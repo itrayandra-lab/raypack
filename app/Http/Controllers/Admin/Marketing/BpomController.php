@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Marketing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\Company;
 use App\Models\Formula;
 use App\Models\Bpom;
 use App\Models\BpomProduct;
@@ -11,6 +12,7 @@ use App\Models\Customer;
 use App\Models\PackagingType;
 use App\Models\Uom;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -29,8 +31,11 @@ class BpomController extends Controller
             $requests = Bpom::with(['brand.customer', 'creator', 'products'])
                 ->select('t_bpom.*')
                 ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
-                ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id')
-                ->orderBy('t_bpom.request_date', 'desc')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+            
+            $requests = $this->applyCompanyFilter($requests);
+            
+            $requests = $requests->orderBy('t_bpom.request_date', 'desc')
                 ->orderBy('t_bpom.created_at', 'desc');
             
             return DataTables::of($requests)
@@ -97,11 +102,35 @@ class BpomController extends Controller
         }
 
         $page = 'Buat BPOM';
-        $customers = Customer::orderBy('nama_customer')->get();
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId || $activeCompanyId === 'all') {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+        
+        $customersQuery = Customer::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_customer.*');
+        }
+        $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
+
+        $brandsQuery = Brand::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_brand.*');
+        }
+        $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
+        
+        $packagingTypes = PackagingType::where('is_active', true)->orderBy('package_name')->get();
         $uoms = Uom::orderBy('name')->get();
         
-        return view('pages.admin.marketing.bpom.create', compact('page', 'customers', 'packagingTypes', 'uoms'));
+        return view('pages.admin.marketing.bpom.create', compact('page', 'customers', 'brands', 'packagingTypes', 'uoms'));
     }
 
     public function store(Request $request)
@@ -174,7 +203,14 @@ class BpomController extends Controller
             abort(403);
         }
 
-        $bpom = Bpom::with(['brand.customer', 'creator', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
+        $query = Bpom::with(['brand.customer', 'creator', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])
+            ->select('t_bpom.*')
+            ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+        
+        $query = $this->applyCompanyFilter($query);
+        
+        $bpom = $query->findOrFail($id);
         
         $page = 'Detail BPOM';
         return view('pages.admin.marketing.bpom.show', compact('page', 'bpom'));
@@ -186,11 +222,18 @@ class BpomController extends Controller
             abort(403);
         }
 
-        $bpom = Bpom::with(['brand.customer', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
+        $query = Bpom::with(['brand.customer', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])
+            ->select('t_bpom.*')
+            ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+        
+        $query = $this->applyCompanyFilter($query);
+        
+        $bpom = $query->findOrFail($id);
         
         $page = 'Edit BPOM';
         $customers = Customer::orderBy('nama_customer')->get();
-        $packagingTypes = PackagingType::orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('is_active', true)->orderBy('package_name')->get();
         $uoms = Uom::orderBy('name')->get();
         
         return view('pages.admin.marketing.bpom.edit', compact('page', 'bpom', 'customers', 'packagingTypes', 'uoms'));
@@ -201,8 +244,8 @@ class BpomController extends Controller
         $bpom = Bpom::with(['brand', 'products.formula', 'products.packagingTypes', 'products.nettos.uom'])->findOrFail($id);
         
         $products = $bpom->products->map(function($product, $index) use ($bpom) {
-            $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary']);
-            $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Packaging Sekunder', 'Packaging Features']);
+            $primerPackagings = $product->packagingTypes->whereIn('type', ['Primary Master']);
+            $sekunderPackagings = $product->packagingTypes->whereIn('type', ['Secondary Master', 'Packaging Features']);
             
             $nettos = $product->nettos->map(function($netto) {
                 $value = rtrim(rtrim(number_format($netto->netto_value, 2, '.', ''), '0'), '.');
@@ -264,7 +307,13 @@ class BpomController extends Controller
             return back()->with('error', 'Anda tidak memiliki izin untuk mengedit BPOM.');
         }
 
-        $bpom = Bpom::findOrFail($id);
+        $query = Bpom::select('t_bpom.*')
+            ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+        
+        $query = $this->applyCompanyFilter($query);
+        
+        $bpom = $query->findOrFail($id);
 
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
@@ -388,10 +437,24 @@ class BpomController extends Controller
                 return response()->json(['brands' => []]);
             }
             
-            $brands = Brand::where('customer_id', $customerId)
-                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
-                ->orderBy('brand_name')
-                ->get();
+            $user = Auth::user();
+            $activeCompanyId = session('active_company_id');
+            if (!$activeCompanyId || $activeCompanyId === 'all') {
+                $activeCompanyId = $user->getActiveCompanyId();
+            }
+            
+            $brandsQuery = Brand::where('m_brand.customer_id', $customerId)
+                ->orWhereHas('customers', fn($q) => $q->where('m_brand_customer.customer_id', $customerId));
+            
+            if ($activeCompanyId && $activeCompanyId !== 'all') {
+                $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                    ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                    ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                    ->where('m_employee.company_id', $activeCompanyId)
+                    ->select('m_brand.*');
+            }
+            
+            $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
 
             return response()->json(['brands' => $brands]);
             
@@ -445,7 +508,11 @@ class BpomController extends Controller
             DB::beginTransaction();
 
             if ($request->bpom_id) {
-                $bpom = Bpom::findOrFail($request->bpom_id);
+                $bpomQuery = Bpom::select('t_bpom.*')
+                    ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+                    ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+                $bpomQuery = $this->applyCompanyFilter($bpomQuery);
+                $bpom = $bpomQuery->findOrFail($request->bpom_id);
             } else {
                 $code = Bpom::generateCode($request->brand_id);
                 
@@ -614,7 +681,7 @@ class BpomController extends Controller
                 }
             }
 
-            $allPrimaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Primer', 'Primary'])->get();
+            $allPrimaryPackagings = \App\Models\PackagingType::whereIn('type', ['Primary Master'])->where('is_active', true)->get();
             foreach ($allPrimaryPackagings as $pkg) {
                 $primaryPackagings[] = [
                     'id' => $pkg->id,
@@ -630,7 +697,7 @@ class BpomController extends Controller
                 return $a['checked'] ? -1 : 1;
             });
 
-            $allSecondaryPackagings = \App\Models\PackagingType::whereIn('type', ['Packaging Sekunder', 'Packaging Features'])->get();
+            $allSecondaryPackagings = \App\Models\PackagingType::whereIn('type', ['Secondary Master', 'Packaging Features'])->where('is_active', true)->get();
             foreach ($allSecondaryPackagings as $pkg) {
                 $secondaryPackagings[] = [
                     'id' => $pkg->id,
@@ -671,7 +738,13 @@ class BpomController extends Controller
         }
 
         try {
-            $bpom = Bpom::findOrFail($id);
+            $query = Bpom::select('t_bpom.*')
+                ->leftJoin('m_brand', 'm_brand.id', '=', 't_bpom.brand_id')
+                ->leftJoin('m_customer', 'm_customer.id', '=', 'm_brand.customer_id');
+            
+            $query = $this->applyCompanyFilter($query);
+            
+            $bpom = $query->findOrFail($id);
             
             DB::beginTransaction();
             
@@ -723,5 +796,36 @@ class BpomController extends Controller
             });
 
         return response()->json(['success' => true, 'data' => $products]);
+    }
+
+    private function applyCompanyFilter($query)
+    {
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id');
+
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        if ($isExcludedRole) {
+            return $query;
+        }
+
+        if ($activeCompanyId === 'all') {
+            $userCompanies = $user->companies()->pluck('m_company.id')->toArray();
+            if (!empty($userCompanies)) {
+                $query->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                    ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                    ->whereIn('m_employee.company_id', $userCompanies);
+            }
+        } elseif ($activeCompanyId) {
+            $query->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId);
+        }
+
+        return $query;
     }
 }

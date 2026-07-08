@@ -116,6 +116,7 @@
                                 <th>Diproses Oleh</th>
                                 <th>Waktu Proses</th>
                                 <th>Catatan</th>
+                                <th width="8%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -166,6 +167,7 @@ $(document).ready(function () {
             { data: 'creator_name',             name: 'creator.name' },
             { data: 'created_at_display',       name: 'created_at' },
             { data: 'notes_display',            name: 'notes' },
+            { data: 'action', orderable: false, searchable: false, className: 'text-center' },
         ],
         order: [[1, 'desc']],
         language: {
@@ -203,6 +205,45 @@ $(document).ready(function () {
         filterDateFrom = '';
         filterDateTo   = '';
         table.ajax.reload();
+    });
+
+    // Delete pengeluaran
+    $(document).on('click', '.btn-delete-pengeluaran', function(e) {
+        e.preventDefault();
+        var id    = $(this).data('id');
+        var batch = $(this).data('batch');
+        Swal.fire({
+            title: 'Hapus Pengeluaran?',
+            text: 'Stok "' + batch + '" akan dikembalikan. Lanjutkan?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dd4b39',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("warehouse.gudang-bk.pengeluaran.destroy", "") }}/' + id,
+                    type: 'POST',
+                    data: { _token: '{{ csrf_token() }}', _method: 'DELETE' },
+                    dataType: 'json',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire('Berhasil', res.message, 'success');
+                            table.ajax.reload(null, false);
+                        } else {
+                            Swal.fire('Gagal', res.message || 'Terjadi kesalahan.', 'error');
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire('Gagal', msg, 'error');
+                    }
+                });
+            }
+        });
     });
 });
 </script>

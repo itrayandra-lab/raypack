@@ -27,6 +27,76 @@
 @else
 <div class="row">
     <div class="col-md-12">
+<div class="panel panel-info">
+    <div class="panel-heading">
+        <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+    </div>
+    <div class="panel-body">
+        <div class="row">
+            <div class="col-md-2 col-sm-6">
+                <div class="form-group">
+                    <label>Brand</label>
+                    <select id="brand_id" class="form-control select2" style="width:100%;">
+                        <option value="">Semua Brand</option>
+                        @foreach ($brands as $b)
+                            @php
+                                $allCustomerIds = $b->customers->pluck('id')->toArray();
+                                if ($b->customer_id && !in_array($b->customer_id, $allCustomerIds)) {
+                                    $allCustomerIds[] = $b->customer_id;
+                                }
+                            @endphp
+                            <option value="{{ $b->id }}"
+                                data-customer-id="{{ $b->customer_id }}"
+                                data-customer-ids="{{ implode(',', $allCustomerIds) }}">
+                                {{ $b->brand_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="form-group">
+                    <label>Customer</label>
+                    <select id="customer_id" class="form-control select2" style="width:100%;">
+                        <option value="">Semua Customer</option>
+                        @foreach ($customers as $c)
+                            <option value="{{ $c->id }}">{{ $c->full_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-2 col-sm-6">
+                <div class="form-group">
+                    <label>Dari Tanggal</label>
+                    <input type="date" id="date_from" class="form-control">
+                </div>
+            </div>
+            <div class="col-md-2 col-sm-6">
+                <div class="form-group">
+                    <label>Sampai Tanggal</label>
+                    <input type="date" id="date_to" class="form-control">
+                </div>
+            </div>
+            <div class="col-md-1 col-sm-6">
+                <div class="form-group">
+                    <label>SJ No</label>
+                    <input type="text" id="sj_no" class="form-control" placeholder="Cari...">
+                </div>
+            </div>
+            <div class="col-md-2 col-sm-12">
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" id="btn-filter" class="btn btn-info"><i class="fa fa-filter"></i> Filter</button>
+                        <button type="button" id="btn-reset" class="btn btn-default"><i class="fa fa-refresh"></i> Reset</button>
+                        <a href="{{ route('delivery-note.feedback.export-excel') }}" id="btn-export-excel" class="btn btn-primary disabled"><i class="fa fa-file-excel-o"></i> Export</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
         <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title">
@@ -255,9 +325,7 @@
     color: #333;
     line-height: 1;
 }
-.panel-body {
-    padding-bottom: 120px !important;
-}
+
 .dataTables_wrapper {
     padding-bottom: 80px;
 }
@@ -276,6 +344,11 @@
 }
 .toggle-notes:hover {
     color: #23527c;
+}
+
+#btn-export-excel.disabled {
+    opacity: 0.5;
+    cursor: not-allowed !important;
 }
 
 /* Fix kolom tabel agar tidak berantakan */
@@ -318,7 +391,59 @@
 $(document).ready(function() {
     @can('view sample feedback')
     let currentStatus = 'all';
+    let filterApplied = false;
     
+    $('.select2').select2({
+        placeholder: 'Pilih...',
+        allowClear: true,
+        width: '100%',
+        theme: 'bootstrap'
+    });
+
+    window.allCustomerOptions = $('#customer_id').find('option').clone();
+
+    function filterCustomersByBrand() {
+        let brandOption = $('#brand_id option:selected');
+        let customerSelect = $('#customer_id');
+        let currentCustomerId = customerSelect.val();
+
+        let brandId = brandOption.val();
+        let customerIds = brandOption.data('customer-ids');
+        let allowedIds = customerIds ? customerIds.toString().split(',').map(s => s.trim()) : [];
+
+        if (customerSelect.hasClass('select2-hidden-accessible')) {
+            customerSelect.select2('destroy');
+        }
+
+        customerSelect.empty();
+        window.allCustomerOptions.each(function() {
+            let option = $(this).clone();
+            if (option.val() === '') {
+                customerSelect.append(option);
+                return;
+            }
+            if (!brandId || allowedIds.length === 0) {
+                customerSelect.append(option);
+                return;
+            }
+            if (allowedIds.includes(option.val().toString())) {
+                customerSelect.append(option);
+            }
+        });
+
+        customerSelect.select2({ placeholder: 'Pilih...', allowClear: true, width: '100%', theme: 'bootstrap' });
+
+        if (currentCustomerId && customerSelect.find('option[value="' + currentCustomerId + '"]').length) {
+            customerSelect.val(currentCustomerId).trigger('change');
+        } else {
+            customerSelect.val('').trigger('change');
+        }
+    }
+
+    $('#brand_id').on('change', function() {
+        filterCustomersByBrand();
+    });
+
     const table = $('#feedback-table').DataTable({
         processing: true,
         serverSide: true,
@@ -326,6 +451,11 @@ $(document).ready(function() {
             url: "{{ route('delivery-note.feedback.index') }}",
             data: function(d) {
                 d.status = currentStatus;
+                d.date_from = $('#date_from').val();
+                d.date_to = $('#date_to').val();
+                d.customer_id = $('#customer_id').val();
+                d.brand_id = $('#brand_id').val();
+                d.sj_no = $('#sj_no').val();
             }
         },
         columns: [
@@ -364,12 +494,77 @@ $(document).ready(function() {
         currentStatus = $(this).data('status');
         $('.status-filter').removeClass('active');
         $(this).addClass('active');
-        table.ajax.reload();
+        filterApplied = true;
+        $('#btn-export-excel').removeClass('disabled');
+        table.ajax.reload(function() { updateStatusCounts(); });
+    });
+
+    $('#btn-filter').on('click', function() {
+        filterApplied = true;
+        $('#btn-export-excel').removeClass('disabled');
+        table.ajax.reload(function() { updateStatusCounts(); });
+    });
+
+    $('#btn-reset').on('click', function() {
+        $('#date_from').val('');
+        $('#date_to').val('');
+        $('#sj_no').val('');
+        $('#customer_id').val('').trigger('change.select2');
+        $('#brand_id').val('').trigger('change.select2');
+        // Restore all customer options
+        setTimeout(function() {
+            let cs = $('#customer_id');
+            if (cs.hasClass('select2-hidden-accessible')) cs.select2('destroy');
+            cs.empty();
+            window.allCustomerOptions.each(function() { cs.append($(this).clone()); });
+            cs.select2({ placeholder: 'Pilih...', allowClear: true, width: '100%', theme: 'bootstrap' });
+            cs.val('').trigger('change');
+        }, 100);
+        currentStatus = 'all';
+        $('.status-filter').removeClass('active');
+        $('.status-filter[data-status="all"]').addClass('active');
+        filterApplied = true;
+        $('#btn-export-excel').removeClass('disabled');
+        table.ajax.reload(function() { updateStatusCounts(); });
+    });
+
+    $('#date_from, #date_to, #customer_id, #brand_id, #sj_no').on('change keyup', function() {
+        filterApplied = false;
+        $('#btn-export-excel').addClass('disabled');
+    });
+
+    $('#btn-export-excel').on('click', function(e) {
+        if ($(this).hasClass('disabled')) {
+            e.preventDefault();
+            Swal.fire({
+                icon: 'warning',
+                title: 'Filter Belum Diterapkan',
+                text: 'Silakan klik tombol Filter / Reset / status terlebih dahulu sebelum export.'
+            });
+            return;
+        }
+        let url = $(this).attr('href').split('?')[0];
+        let params = new URLSearchParams();
+        if ($('#date_from').val()) params.set('date_from', $('#date_from').val());
+        if ($('#date_to').val()) params.set('date_to', $('#date_to').val());
+        if ($('#customer_id').val()) params.set('customer_id', $('#customer_id').val());
+        if ($('#brand_id').val()) params.set('brand_id', $('#brand_id').val());
+        if ($('#sj_no').val()) params.set('sj_no', $('#sj_no').val());
+        if (currentStatus !== 'all') params.set('status', currentStatus);
+        let qs = params.toString();
+        window.location.href = qs ? url + '?' + qs : url;
+        e.preventDefault();
     });
 
     function updateStatusCounts() {
-        $.get("{{ route('delivery-note.feedback.index') }}", { get_counts: true })
-            .done(function(data) {
+        $.get("{{ route('delivery-note.feedback.index') }}", {
+            get_counts: true,
+            date_from: $('#date_from').val(),
+            date_to: $('#date_to').val(),
+            customer_id: $('#customer_id').val(),
+            brand_id: $('#brand_id').val(),
+            sj_no: $('#sj_no').val(),
+        }).done(function(data) {
                 $('.status-filter[data-status="pending"]').find('.status-count').text(data.pending || 0);
                 $('.status-filter[data-status="received"]').find('.status-count').text(data.received || 0);
                 $('.status-filter[data-status="revision"]').find('.status-count').text(data.revision || '0 baru, 0 dikerjakan');

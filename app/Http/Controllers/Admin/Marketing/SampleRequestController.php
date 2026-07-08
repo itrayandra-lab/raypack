@@ -17,6 +17,12 @@ use App\Models\Uom;
 use App\Traits\MasterAttributeTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
 class SampleRequestController extends Controller
@@ -35,6 +41,22 @@ class SampleRequestController extends Controller
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
+            }
+
+            if ($request->filled('customer_filter')) {
+                $query->where('customer_id', $request->customer_filter);
+            }
+
+            if ($request->filled('brand_filter')) {
+                $query->where('brand_id', $request->brand_filter);
+            }
+
+            if ($request->filled('date_from')) {
+                $query->whereDate('created_at', '>=', $request->date_from);
+            }
+
+            if ($request->filled('date_to')) {
+                $query->whereDate('created_at', '<=', $request->date_to);
             }
             
             return DataTables::of($query)
@@ -172,8 +194,32 @@ class SampleRequestController extends Controller
         
         $totalCount = $totalCountQuery->count();
 
+        $activeCompanyId = session('active_company_id');
+        if (!$activeCompanyId || $activeCompanyId === 'all') {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        $customersQuery = Customer::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $customersQuery->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_customer.*');
+        }
+        $customers = $customersQuery->orderBy('m_customer.nama_customer', 'asc')->get();
+
+        $brandsQuery = Brand::query();
+        if ($activeCompanyId && $activeCompanyId !== 'all') {
+            $brandsQuery->join('m_customer', 'm_brand.customer_id', '=', 'm_customer.id')
+                ->join('users', 'm_customer.sales_pic_id', '=', 'users.id')
+                ->join('m_employee', 'users.employee_id', '=', 'm_employee.id')
+                ->where('m_employee.company_id', $activeCompanyId)
+                ->select('m_brand.*');
+        }
+        $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
+
         $page = __('page.msr_title');
-        return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount'));
+        return view('pages.admin.marketing.sample_request.index', compact('page', 'statusCounts', 'totalCount', 'customers', 'brands'));
     }
 
     public function create()
@@ -208,10 +254,10 @@ class SampleRequestController extends Controller
         $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
         
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
-        $primaryPackaging = PackagingType::where('type', 'Primary')
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)
             ->orderBy('package_name', 'asc')
             ->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)
             ->orderBy('package_name', 'asc')
             ->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
@@ -363,8 +409,8 @@ class SampleRequestController extends Controller
         $customers = Customer::all();
         $brands = Brand::all();
         $categories = ProductCategory::all();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->get();
         $uoms = Uom::all();
         $materials = Material::all();
         $appMechs = $this->getAttributesByGroup('APP_MECH');
@@ -538,14 +584,32 @@ class SampleRequestController extends Controller
         return response()->json(['message' => __('page.sample_msg_submit_success')]);
     }
 
-    public function getStatusCounts()
+    public function getStatusCounts(Request $request)
     {
         abort_unless(auth()->user()->can('view marketing sample requests'), 403);
         
         $user = Auth::user();
+
+        $customerId = $request->get('customer_filter');
+        $brandId    = $request->get('brand_filter');
+        $dateFrom   = $request->get('date_from');
+        $dateTo     = $request->get('date_to');
         
         $statusCountsQuery = SampleRequest::selectRaw('status, COUNT(*) as count');
         $statusCountsQuery = $this->applyCompanyFilter($statusCountsQuery, $user);
+
+        if ($request->filled('customer_filter')) {
+            $statusCountsQuery->where('customer_id', $request->customer_filter);
+        }
+        if ($request->filled('brand_filter')) {
+            $statusCountsQuery->where('brand_id', $request->brand_filter);
+        }
+        if ($request->filled('date_from')) {
+            $statusCountsQuery->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $statusCountsQuery->whereDate('created_at', '<=', $request->date_to);
+        }
         
         $statusCounts = $statusCountsQuery->groupBy('status')
             ->pluck('count', 'status')
@@ -553,6 +617,19 @@ class SampleRequestController extends Controller
 
         $totalCountQuery = SampleRequest::query();
         $totalCountQuery = $this->applyCompanyFilter($totalCountQuery, $user);
+
+        if ($request->filled('customer_filter')) {
+            $totalCountQuery->where('customer_id', $request->customer_filter);
+        }
+        if ($request->filled('brand_filter')) {
+            $totalCountQuery->where('brand_id', $request->brand_filter);
+        }
+        if ($request->filled('date_from')) {
+            $totalCountQuery->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $totalCountQuery->whereDate('created_at', '<=', $request->date_to);
+        }
         
         $totalCount = $totalCountQuery->count();
 
@@ -560,6 +637,214 @@ class SampleRequestController extends Controller
             'counts' => $statusCounts,
             'total' => $totalCount
         ]);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        abort_unless(auth()->user()->can('view marketing sample requests'), 403);
+
+        $user = Auth::user();
+
+        $statusFilter = $request->get('status_filter', 'all');
+        $customerId   = $request->get('customer_filter');
+        $brandId      = $request->get('brand_filter');
+        $dateFrom     = $request->get('date_from');
+        $dateTo       = $request->get('date_to');
+
+        $query = SampleRequest::with(['customer', 'brand', 'category', 'creator', 'nettoUom'])
+            ->select('t_sample_request.*')
+            ->orderBy('id', 'desc');
+
+        $query = $this->applyCompanyFilter($query, $user);
+
+        if ($statusFilter !== 'all') {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($customerId) {
+            $query->where('customer_id', $customerId);
+        }
+
+        if ($brandId) {
+            $query->where('brand_id', $brandId);
+        }
+
+        if ($dateFrom) {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+
+        if ($dateTo) {
+            $query->whereDate('created_at', '<=', $dateTo);
+        }
+
+        $requests = $query->get();
+
+        if ($requests->isEmpty()) {
+            return back()->with('error', 'Tidak ada data sample request untuk diexport.');
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $hs = $spreadsheet->getActiveSheet();
+        $hs->setTitle('Sample Request');
+
+        $styles = [
+            'header' => [
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1F4E79']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cell' => [
+                'font' => ['size' => 10],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'cellAlt' => [
+                'font' => ['size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F2F7FB']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+        ];
+
+        $statusLabels = [
+            'new' => 'Baru',
+            'pending' => 'Review',
+            'release' => 'Disetujui',
+            'reject' => 'Ditolak',
+            'cancel' => 'Dibatalkan',
+            'hold' => 'Hold',
+        ];
+
+        $hdrCols = [
+            'No',
+            'No Request',
+            'Customer',
+            'Brand',
+            'Nama Produk',
+            'Kategori',
+            'Tipe Request',
+            'Tujuan Produk',
+            'Target Price',
+            'Distribution Channel',
+            'Launching Schedule',
+            'Jenis Kulit',
+            'Aplikasi Produk',
+            'Claim',
+            'Cara Pakai',
+            'Warna',
+            'Fragrance',
+            'Formulasi',
+            'Netto',
+            'Satuan Netto',
+            'Active Ingredients',
+            'Benchmark',
+            'Request Source',
+            'Status',
+            'Dibuat Oleh',
+            'Tanggal Dibuat',
+        ];
+
+        foreach ($hdrCols as $i => $title) {
+            $col = Coordinate::stringFromColumnIndex($i + 1);
+            $hs->setCellValue($col . '1', $title);
+            $hs->getStyle($col . '1')->applyFromArray($styles['header']);
+        }
+
+        $hs->freezePane('A2');
+
+        $row = 2;
+        $no = 1;
+
+        foreach ($requests as $req) {
+            $useAlt = ($row % 2 == 0);
+
+            $data = [
+                $no++,
+                $req->no_request ?? '-',
+                optional($req->customer)->nama_customer ?? '-',
+                optional($req->brand)->brand_name ?? '-',
+                $req->product_name ?? '-',
+                optional($req->category)->category_name ?? '-',
+                $req->type_request ?? '-',
+                $req->product_purpose ?? '-',
+                $req->target_price ? 'Rp ' . number_format($req->target_price, 0, ',', '.') : '-',
+                $req->distribution_channel ?? '-',
+                $req->launching_schedule ? $req->launching_schedule->format('d/m/Y') : '-',
+                $req->skin_type ?? '-',
+                $req->product_application ?? '-',
+                $req->claim ?? '-',
+                $req->how_to_use ?? '-',
+                $req->color ?? '-',
+                $req->fragrance ?? '-',
+                $req->formulation ?? '-',
+                $req->netto_value ? (float) $req->netto_value : '-',
+                optional($req->nettoUom)->symbol ?? '-',
+                $req->active_ingredients ?? '-',
+                $req->benchmark ?? '-',
+                $req->request_source ?? '-',
+                $statusLabels[$req->status] ?? $req->status,
+                optional($req->creator)->name ?? '-',
+                $req->created_at ? $req->created_at->format('d/m/Y H:i') : '-',
+            ];
+
+            foreach ($data as $j => $val) {
+                $col = Coordinate::stringFromColumnIndex($j + 1);
+                $cell = $col . $row;
+                $hs->setCellValue($cell, $val);
+                $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
+            }
+
+            $row++;
+        }
+
+        foreach (range(1, count($hdrCols)) as $ci) {
+            $hs->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        $hs->setAutoFilter('A1:' . Coordinate::stringFromColumnIndex(count($hdrCols)) . '1');
+
+        $writer = new Xlsx($spreadsheet);
+
+        $filenameParts = ['sample_request'];
+
+        if ($customerId) {
+            $customer = Customer::find($customerId);
+            if ($customer) {
+                $filenameParts[] = strtolower(str_replace([' ', '/', '\\'], '_', $customer->nama_customer));
+            }
+        }
+
+        if ($brandId) {
+            $brand = Brand::find($brandId);
+            if ($brand) {
+                $filenameParts[] = strtolower(str_replace([' ', '/', '\\'], '_', $brand->brand_name));
+            }
+        }
+
+        $months = ['', 'januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+
+        if ($dateFrom) {
+            $d = (int) date('j', strtotime($dateFrom));
+            $m = (int) date('n', strtotime($dateFrom));
+            $y = date('Y', strtotime($dateFrom));
+            $filenameParts[] = $d . '_' . $months[$m] . '_' . $y;
+        }
+
+        if ($dateTo && $dateTo !== $dateFrom) {
+            $d = (int) date('j', strtotime($dateTo));
+            $m = (int) date('n', strtotime($dateTo));
+            $y = date('Y', strtotime($dateTo));
+            $lastKey = count($filenameParts) - 1;
+            $filenameParts[$lastKey] .= '-' . $d . '_' . $months[$m] . '_' . $y;
+        }
+
+        $filename = implode('_', $filenameParts) . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer->save('php://output');
+        exit;
     }
 
     public function storePackaging(Request $request)
@@ -573,7 +858,7 @@ class SampleRequestController extends Controller
                 'capacity_value' => 'nullable|numeric|min:0',
                 'uom_id' => 'nullable|exists:m_uom,id',
                 'capacity' => 'nullable|string|max:255',
-                'type' => 'required|in:Primary,Secondary,Packaging Features'
+                'type' => 'required|in:Primary,Primary Master,Secondary,Secondary Master,Packaging Features'
             ]);
 
             $material = Material::find($request->material_id);

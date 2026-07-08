@@ -56,13 +56,31 @@
 41. `ppic.material-check.cancel-booking` — batalkan alokasi/booking stok
 
 ## PPIC — FORMULA REVISION
-42. `ppic.formula-revision.view` — lihat daftar pengajuan revisi formulasi
-43. `ppic.formula-revision.create` — ajukan revisi formulasi baru
-44. `ppic.formula-revision.process` — proses revisi (R&D mulai kerjakan)
-45. `ppic.formula-revision.complete` — selesaikan revisi (R&D tautkan formula baru)
-46. `ppic.formula-revision.reject` — tolak pengajuan revisi
+42. `ppic.formula-revision.view` — lihat daftar & detail pengajuan revisi formulasi (termasuk tombol Detail)
+43. `ppic.formula-revision.create` — ajukan revisi formulasi baru (tombol Buat Revisi Baru)
+44. `ppic.formula-revision.process` — Proses revisi (tombol Proses, R&D mulai kerjakan)
+45. `ppic.formula-revision.complete` — Selesaikan revisi (tombol Selesai, R&D tautkan formula baru)
+46. `ppic.formula-revision.reject` — Tolak pengajuan revisi (tombol Tolak)
+47. `view all formula revisions` — lihat semua pengajuan (bukan hanya milik sendiri)
 
 ## PPIC — PRODUCTION
-47. `ppic.produksi.view` — lihat daftar produksi, detail produksi, cetak rencana & batch
-48. `ppic.produksi.create` — buat rencana produksi baru
-49. `ppic.produksi.update` — edit item produksi, update rencana, ubah status
+48. `ppic.produksi.view` — lihat daftar produksi, detail produksi, cetak rencana & batch
+49. `ppic.produksi.create` — buat rencana produksi baru
+50. `ppic.produksi.update` — edit item produksi, update rencana, ubah status
+
+|------------------------Belum dimasukan-----------------------------------------------------|
+## GUIDENCE — PRODUCT
+51. `guidance.view` — lihat daftar guidance, detail guidance, cetak
+52. `guidance.create` — buat rencana guidance baru
+53. `guidance.update` — edit item guidance
+54. `guidance.delete` — delete item guidance
+
+## CASH FLOW
+55. `view cash flows` — akses halaman index & detail cash flow
+56. `create cash flows` — membuat entry cash flow baru
+57. `edit cash flows` — mengedit entry cash flow
+58. `cancel cash flows` — membatalkan entry (ubah status → cancelled)
+59. `verify cash flows` — memverifikasi entry (ubah status → verified)
+
+## Referensi PO Produk
+60. `view po product` - melihat referensi produk

@@ -17,7 +17,7 @@ class PackagingTypeController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->get();
+            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->withTrashed()->get();
             
             return DataTables::of($packagingTypes)
                 ->addIndexColumn()
@@ -38,6 +38,14 @@ class PackagingTypeController extends Controller
                 ->addColumn('supplier_name', function($row) {
                     return $row->supplier ? $row->supplier->supplier_name : '-';
                 })
+                ->addColumn('status', function($row) {
+                    if ($row->trashed()) {
+                        return '<span class="label label-default">Diarsipkan</span>';
+                    }
+                    return $row->is_active
+                        ? '<span class="label label-success">Aktif</span>'
+                        : '<span class="label label-warning">Non Aktif</span>';
+                })
                 ->addColumn('uom_name', function($row) {
                     return $row->uom ? $row->uom->name : '-';
                 })
@@ -55,43 +63,68 @@ class PackagingTypeController extends Controller
                 ->addColumn('type_badge', function($row) {
                     $badges = [
                         'Primary' => 'primary',
+                        'Primary Master' => 'info',
                         'Secondary' => 'success',
-                        'Tertiary' => 'info',
-                        'Packaging Features' => 'warning'
+                        'Secondary Master' => 'warning',
+                        'Tertiary' => 'default',
+                        'Packaging Features' => 'danger',
                     ];
                     $badge = $badges[$row->type] ?? 'default';
+                    $canEdit = auth()->user()->can('edit packaging types');
+                    if ($canEdit) {
+                        return '<a href="javascript:void(0)" class="editable-type" data-id="'.$row->id.'" data-type="'.e($row->type).'"><span class="badge badge-'.$badge.'">'.$row->type.'</span></a>';
+                    }
                     return '<span class="badge badge-'.$badge.'">'.$row->type.'</span>';
                 })
+                ->addColumn('image_thumb', function($row) {
+                    if ($row->image) {
+                        return '<img src="'.asset('storage/'.$row->image).'" style="width:50px;height:50px;object-fit:cover;border-radius:4px;border:1px solid #eee">';
+                    }
+                    return '<span class="text-muted">—</span>';
+                })
                 ->addColumn('action', function($row) {
-                    $actions = '<div class="btn-group">';
-                    
+                    $actions = '';
+
                     if (auth()->user()->can('edit packaging types')) {
-                        $actions .= '
-                            <a href="'.route('packaging-types.edit', $row->id).'" class="btn btn-warning btn-xs">
-                                <i class="fa fa-edit"></i>
-                            </a>';
+                        if (!$row->trashed()) {
+                            $actions .= '
+                                <a href="'.route('packaging-types.edit', $row->id).'" class="btn btn-warning btn-xs" style="margin-right:2px">
+                                    <i class="fa fa-edit"></i>
+                                </a>';
+                        }
                     }
-                    
+
                     if (auth()->user()->can('delete packaging types')) {
-                        $actions .= '
-                            <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;" class="delete-form">
-                                '.csrf_field().'
-                                '.method_field('DELETE').'
-                                <button type="submit" class="btn btn-danger btn-xs">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>';
+                        if ($row->trashed()) {
+                            $actions .= '
+                                <form action="'.route('packaging-types.restore', $row->id).'" method="POST" style="display: inline;" class="restore-form">
+                                    '.csrf_field().'
+                                    <button type="submit" class="btn btn-default btn-xs">
+                                        <i class="fa fa-undo"></i>
+                                    </button>
+                                </form>';
+                        } else {
+                            $actions .= '
+                                <a href="'.route('packaging-types.toggle-active', $row->id).'" class="btn btn-'.($row->is_active ? 'warning' : 'success').' btn-xs" style="margin-right:2px">
+                                    <i class="fa fa-'.($row->is_active ? 'times' : 'check').'"></i>
+                                </a>
+                                <form action="'.route('packaging-types.destroy', $row->id).'" method="POST" style="display: inline;" class="delete-form">
+                                    '.csrf_field().'
+                                    '.method_field('DELETE').'
+                                    <button type="submit" class="btn btn-danger btn-xs">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>';
+                        }
                     }
-                    
-                    $actions .= '</div>';
-                    
-                    if (!auth()->user()->can('edit packaging types') && !auth()->user()->can('delete packaging types')) {
+
+                    if (empty($actions)) {
                         $actions = '<span class="text-muted">Tidak ada aksi tersedia</span>';
                     }
-                    
+
                     return $actions;
                 })
-                ->rawColumns(['type_badge', 'action'])
+                ->rawColumns(['type_badge', 'image_thumb', 'status', 'action'])
                 ->make(true);
         }
 
@@ -109,7 +142,7 @@ class PackagingTypeController extends Controller
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
-        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $suppliers = Supplier::whereIn('supplier_type_id', [47, 49])->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.create', compact('page', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -125,7 +158,7 @@ class PackagingTypeController extends Controller
         $materials = Material::orderBy('name')->get();
         $uoms = Uom::orderBy('name')->get();
         $products = \App\Models\Product::with('brand:id,brand_name')->orderBy('name')->get();
-        $suppliers = Supplier::orderBy('supplier_name')->get();
+        $suppliers = Supplier::whereIn('supplier_type_id', [47, 49])->orderBy('supplier_name')->get();
         $packagingMasters = PackagingMaster::orderBy('name')->get();
         
         return view('pages.admin.logistics_lab.packaging_type.edit', compact('page', 'packagingType', 'materials', 'uoms', 'products', 'suppliers', 'packagingMasters'));
@@ -142,13 +175,14 @@ class PackagingTypeController extends Controller
             'material_id' => 'nullable|exists:m_material,id',
             'product_id' => 'nullable|exists:m_products,id',
             'item' => 'nullable|string|max:1000',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
         ]);
 
-        $data = $request->all();
+        $data = $request->except('image');
         
         // Set material name if material_id is provided, otherwise set to null
         if ($request->material_id) {
@@ -158,6 +192,11 @@ class PackagingTypeController extends Controller
             }
         } else {
             $data['material'] = null;
+        }
+
+        // Handle image upload
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('packaging_images', 'public');
         }
 
         // Auto-create packaging master if not exists
@@ -184,13 +223,14 @@ class PackagingTypeController extends Controller
             'material_id' => 'nullable|exists:m_material,id',
             'product_id' => 'nullable|exists:m_products,id',
             'item' => 'nullable|string|max:1000',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'netto' => 'nullable|numeric|min:0',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features'
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
         ]);
 
-        $data = $request->all();
+        $data = $request->except('image');
         
         // Set material name if material_id is provided, otherwise set to null
         if ($request->material_id) {
@@ -200,6 +240,15 @@ class PackagingTypeController extends Controller
             }
         } else {
             $data['material'] = null;
+        }
+
+        // Handle image upload
+        if ($request->hasFile('image')) {
+            // Delete old image if exists
+            if ($packagingType->image && \Illuminate\Support\Facades\Storage::disk('public')->exists($packagingType->image)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($packagingType->image);
+            }
+            $data['image'] = $request->file('image')->store('packaging_images', 'public');
         }
 
         // Auto-create packaging master if not exists
@@ -215,15 +264,75 @@ class PackagingTypeController extends Controller
         return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil diperbarui');
     }
 
+    public function toggleActive($id)
+    {
+        if (!auth()->user()->can('delete packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->is_active = !$packagingType->is_active;
+        $packagingType->save();
+
+        $status = $packagingType->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return redirect()->route('packaging-types.index')->with('success', "Kemasan berhasil $status");
+    }
+
+    public function updateType(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'type' => 'required|in:Primary,Secondary,Tertiary,Packaging Features,Primary Master,Secondary Master'
+        ]);
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->type = $request->type;
+        $packagingType->save();
+
+        $badges = [
+            'Primary' => 'primary',
+            'Primary Master' => 'info',
+            'Secondary' => 'success',
+            'Secondary Master' => 'warning',
+            'Tertiary' => 'default',
+            'Packaging Features' => 'danger',
+        ];
+        $badge = $badges[$request->type] ?? 'default';
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tipe kemasan berhasil diubah',
+            'type' => $request->type,
+            'badge' => $badge,
+        ]);
+    }
+
     public function destroy(PackagingType $packagingType)
     {
         if (!auth()->user()->can('delete packaging types')) {
             abort(403, 'Unauthorized action.');
         }
 
+        $packagingType->is_active = false;
         $packagingType->delete();
 
-        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil dihapus');
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil diarsipkan');
+    }
+
+    public function restore($id)
+    {
+        if (!auth()->user()->can('delete packaging types')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $packagingType = PackagingType::withTrashed()->findOrFail($id);
+        $packagingType->is_active = true;
+        $packagingType->restore();
+
+        return redirect()->route('packaging-types.index')->with('success', 'Kemasan berhasil dipulihkan');
     }
 
     public function getImportInstructions()
@@ -236,7 +345,7 @@ class PackagingTypeController extends Controller
             'Nilai Kapasitas: Opsional, nilai numerik kapasitas (contoh: 30, 50)',
             'Satuan: Opsional, pilih dari dropdown satuan yang tersedia',
             'Kapasitas Lama: Opsional, format lama untuk kompatibilitas',
-            'Tipe: Wajib diisi, pilih Primary atau Secondary dari dropdown',
+            'Tipe: Wajib diisi, pilih Primary Master atau Secondary Master dari dropdown',
             'Hapus data contoh sebelum mengisi data sebenarnya',
             'Pastikan Material dan Satuan sudah terdaftar di sistem',
             'Format file: .xlsx atau .xls, maksimal 10MB'

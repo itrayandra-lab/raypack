@@ -11,7 +11,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('packaging-types.store') }}" method="POST">
+                <form action="{{ route('packaging-types.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <div class="row">
@@ -39,7 +39,9 @@
                                 <select name="type" class="form-control select2" required>
                                     <option value="">-- Pilih Tipe --</option>
                                     <option value="Primary" {{ old('type') == 'Primary' ? 'selected' : '' }}>Primary</option>
+                                    <option value="Primary Master" {{ old('type') == 'Primary Master' ? 'selected' : '' }}>Primary Master</option>
                                     <option value="Secondary" {{ old('type') == 'Secondary' ? 'selected' : '' }}>Secondary</option>
+                                    <option value="Secondary Master" {{ old('type') == 'Secondary Master' ? 'selected' : '' }}>Secondary Master</option>
                                     <option value="Tertiary" {{ old('type') == 'Tertiary' ? 'selected' : '' }}>Tertiary</option>
                                     <option value="Packaging Features" {{ old('type') == 'Packaging Features' ? 'selected' : '' }}>Packaging Features</option>
                                 </select>
@@ -146,6 +148,18 @@
                                     @endforeach
                                 </select>
                                 @error('supplier_id')
+                                    <span class="text-danger">{{ $message }}</span>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Gambar Kemasan</label>
+                                <input type="file" name="image" class="form-control" accept="image/*">
+                                @error('image')
                                     <span class="text-danger">{{ $message }}</span>
                                 @enderror
                             </div>

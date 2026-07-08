@@ -130,10 +130,9 @@ class PpicMaterialCheckController extends Controller
                 })
                 ->addColumn('action', function($item) {
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
-                    $poId = $item->purchaseOrder ? $item->purchaseOrder->id : null;
                     $btn = '<div style="white-space:nowrap;">';
-                    if (!$isVerified && $poId) {
-                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $poId . ')" title="Ingatkan RND">
+                    if (!$isVerified) {
+                        $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $item->id . ')" title="Ingatkan RND">
                                     <i class="fa fa-bell"></i> Ingatkan RND
                                 </button>';
                     }
@@ -195,9 +194,9 @@ class PpicMaterialCheckController extends Controller
 
     public function remindRnd(Request $request)
     {
-        $request->validate(['po_id' => 'required|exists:t_purchase_orders,id']);
+        $request->validate(['po_item_id' => 'required|exists:t_purchase_orders_items,id']);
 
-        $po = \App\Models\PurchaseOrder::findOrFail($request->po_id);
+        $poItem = \App\Models\PurchaseOrderItem::with('purchaseOrder')->findOrFail($request->po_item_id);
         $rndDiv = Division::where('code_div', 'RND')->first();
 
         if (!$rndDiv) {
@@ -206,9 +205,9 @@ class PpicMaterialCheckController extends Controller
 
         Notification::create([
             'title'          => "Pengingat Verifikasi Formulasi",
-            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$po->po_number}",
+            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$poItem->purchaseOrder->po_number}",
             'type'           => 'warning',
-            'redirect_url'   => route('formulation-verification.index'),
+            'redirect_url'   => route('formulation-verification.show', $poItem->id),
             'from_user_id'   => Auth::id(),
             'to_division_id' => $rndDiv->id,
         ]);
@@ -1210,6 +1209,79 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
             return redirect()->route('ppic.material-check.show', $check->id)
                 ->with('error', 'Gagal refresh stok: ' . $e->getMessage());
+        }
+    }
+
+    public function syncFormula(PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+        try {
+            $check->load('formula.details.ingredientMaster', 'details');
+
+            if (!$check->formula || !$check->formula->details->count()) {
+                throw new \Exception('Formula tidak memiliki detail bahan baku.');
+            }
+
+            $totalProduksi = (float) $check->total_produksi;
+            $formulaDetails = $check->formula->details;
+            $existingDetails = $check->details->keyBy('ingredient_master_id');
+
+            $newIngredientIds = $formulaDetails->pluck('ingredient_master_id')->toArray();
+            $today = \Carbon\Carbon::today()->toDateString();
+
+            foreach ($formulaDetails as $fd) {
+                $percentage = (float) $fd->percentage;
+                $qtyKebutuhan = $totalProduksi * $percentage / 100;
+
+                $stokGudang = (float) Stock::where('status_qc', 'Release')
+                    ->where('item_type', 'IngredientsTechnical')
+                    ->where(function ($q) use ($today) {
+                        $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+                    })
+                    ->whereHas('ingredientTechnical', fn($q) => $q->where('ingredient_master_id', $fd->ingredient_master_id))
+                    ->sum('qty_available');
+
+                $selisihKekurangan = max(0.0, $qtyKebutuhan - $stokGudang);
+                $status = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+
+                if ($existingDetail = $existingDetails->get($fd->ingredient_master_id)) {
+                    if ($existingDetail->stock_reserve_id || $existingDetail->pr_item_id) continue;
+                    $existingDetail->update([
+                        'percentage'           => $percentage,
+                        'qty_kebutuhan'        => $qtyKebutuhan,
+                        'status_ketersediaan'  => $status,
+                        'selisih_kekurangan'   => $selisihKekurangan,
+                    ]);
+                } else {
+                    PpicMaterialCheckDetail::create([
+                        'check_id'             => $check->id,
+                        'ingredient_master_id' => $fd->ingredient_master_id,
+                        'formula_detail_id'    => $fd->id,
+                        'percentage'           => $percentage,
+                        'qty_kebutuhan'        => $qtyKebutuhan,
+                        'status_ketersediaan'  => $status,
+                        'selisih_kekurangan'   => $selisihKekurangan,
+                    ]);
+                }
+            }
+
+            foreach ($check->details as $detail) {
+                if (!in_array($detail->ingredient_master_id, $newIngredientIds)) {
+                    if ($detail->stock_reserve_id || $detail->pr_item_id) continue;
+                    $detail->delete();
+                }
+            }
+
+            return response()->json([
+                'success'  => true,
+                'message'  => 'Detail bahan baku disesuaikan dengan formula terbaru.',
+                'redirect' => route('ppic.material-check.show', $check->id),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal sinkronisasi: ' . $e->getMessage(),
+            ], 422);
         }
     }
 

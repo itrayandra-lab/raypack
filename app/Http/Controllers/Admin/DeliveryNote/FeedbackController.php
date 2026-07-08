@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin\DeliveryNote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Division;
 use App\Models\FeedbackRevision;
 use App\Models\Formula;
@@ -15,6 +17,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use Yajra\DataTables\Facades\DataTables;
 
 class FeedbackController extends Controller
@@ -30,7 +35,7 @@ class FeedbackController extends Controller
 
         if ($request->ajax()) {
             if ($request->has('get_counts')) {
-                return response()->json($this->getStatusCounts());
+                return response()->json($this->getStatusCounts($request));
             }
 
             $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula.sales', 'unit', 'feedbackBy'])
@@ -45,7 +50,24 @@ class FeedbackController extends Controller
             $query = $this->applyCompanyFilter($query);
 
             if ($request->has('status') && $request->status !== 'all') {
-                $query->where('status_item', $request->status);
+                $query->where('t_sample_delivery_item.status_item', $request->status);
+            }
+            if ($request->filled('date_from')) {
+                $query->whereDate('t_sample_delivery.delivery_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('t_sample_delivery.delivery_date', '<=', $request->date_to);
+            }
+            if ($request->filled('customer_id')) {
+                $query->where('t_sample_delivery.customer_id', $request->customer_id);
+            }
+            if ($request->filled('brand_id')) {
+                $query->whereHas('formula.sampleRequest', function ($q) use ($request) {
+                    $q->where('brand_id', $request->brand_id);
+                });
+            }
+            if ($request->filled('sj_no')) {
+                $query->where('t_sample_delivery.sj_no', 'like', '%' . $request->sj_no . '%');
             }
             
             return DataTables::of($query)
@@ -247,8 +269,27 @@ class FeedbackController extends Controller
         $statusCounts = $this->getStatusCounts();
         $totalCount = $statusCounts['pending'] + $statusCounts['received'] + $statusCounts['revision_total'] + $statusCounts['cancelled'];
         
+        $user = auth()->user();
+        $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        $customers = collect();
+        $brands = collect();
+
+        if (!$isExcludedRole && $activeCompanyId && $activeCompanyId !== 'all') {
+            $company = Company::find($activeCompanyId);
+            if ($company) {
+                $customers = Customer::whereHas('brands.customer')
+                    ->where('sales_pic_id', $company->id)
+                    ->orderBy('nama_customer')->get();
+            }
+        } else {
+            $customers = Customer::orderBy('nama_customer')->get();
+        }
+        $brands = Brand::with(['customer', 'customers'])->orderBy('brand_name')->get();
+        
         $page = 'Feedback Sampel';
-        return view('pages.admin.delivery_note.feedback.index', compact('page', 'statusCounts', 'totalCount'));
+        return view('pages.admin.delivery_note.feedback.index', compact('page', 'statusCounts', 'totalCount', 'customers', 'brands'));
     }
 
     public function show($id)
@@ -263,13 +304,209 @@ class FeedbackController extends Controller
         return view('pages.admin.delivery_note.feedback.show', compact('page', 'delivery'));
     }
 
-    public function getStatusCounts()
+    public function exportExcel(Request $request)
+    {
+        if (!auth()->user()->can('view sample feedback')) {
+            abort(403);
+        }
+
+        $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula.sales', 'unit', 'feedbackBy'])
+            ->select('t_sample_delivery_item.*')
+            ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
+            ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
+            ->leftJoin('m_employee', 'm_employee.id', '=', 't_sample_delivery.sender_id')
+            ->whereIn('t_sample_delivery.status_delivery', ['sent', 'received', 'revision', 'cancelled'])
+            ->orderBy('t_sample_delivery_item.updated_at', 'desc');
+
+        $query = $this->applyCompanyFilter($query);
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('t_sample_delivery_item.status_item', $request->status);
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('t_sample_delivery.delivery_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('t_sample_delivery.delivery_date', '<=', $request->date_to);
+        }
+        if ($request->filled('customer_id')) {
+            $query->where('t_sample_delivery.customer_id', $request->customer_id);
+        }
+        if ($request->filled('brand_id')) {
+            $query->whereHas('formula.sampleRequest', function ($q) use ($request) {
+                $q->where('brand_id', $request->brand_id);
+            });
+        }
+        if ($request->filled('sj_no')) {
+            $query->where('t_sample_delivery.sj_no', 'like', '%' . $request->sj_no . '%');
+        }
+
+        $items = $query->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Feedback Sample');
+
+        $headers = [
+            'No', 'SJ No', 'Tanggal Kirim', 'Customer', 'Pengirim',
+            'No Formula', 'Nama Produk', 'Qty Kirim', 'Netto', 'Satuan',
+            'Status', 'Catatan Feedback', 'Tgl Feedback', 'Feedback Oleh',
+        ];
+
+        $colLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+
+        foreach ($headers as $i => $header) {
+            $sheet->setCellValue($colLetters[$i] . '1', $header);
+        }
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '337AB7']],
+        ];
+        $sheet->getStyle('A1:' . $colLetters[count($headers) - 1] . '1')->applyFromArray($headerStyle);
+
+        $row = 2;
+        foreach ($items as $index => $item) {
+            $notesText = '';
+            if ($item->feedback_notes) {
+                $notes = json_decode($item->feedback_notes, true);
+                if (is_array($notes)) {
+                    $parts = [];
+                    foreach ($notes as $entry) {
+                        $name = $entry['name'] ?? ('User #' . ($entry['by'] ?? ''));
+                        $at = isset($entry['at']) ? date('d/m/Y H:i', strtotime($entry['at'])) : '';
+                        $note = $entry['note'] ?? '';
+                        $parts[] = "[{$name} - {$at}] {$note}";
+                    }
+                    $notesText = implode("\n", $parts);
+                }
+            }
+
+            $netto = $item->netto_custom == floor($item->netto_custom)
+                ? number_format($item->netto_custom, 0)
+                : number_format($item->netto_custom, 2);
+
+            $sheet->setCellValue('A' . $row, $index + 1);
+            $sheet->setCellValue('B' . $row, $item->delivery->sj_no ?? '-');
+            $sheet->setCellValue('C' . $row, $item->delivery->delivery_date?->format('d/m/Y') ?? '-');
+            $sheet->setCellValue('D' . $row, $item->delivery->customer->full_name ?? '-');
+            $sheet->setCellValue('E' . $row, $item->delivery->sender->name ?? '-');
+            $sheet->setCellValue('F' . $row, $item->formula->formula_no ?? '-');
+            $sheet->setCellValue('G' . $row, $item->formula->product_name ?? '-');
+            $sheet->setCellValue('H' . $row, $item->qty_send);
+            $sheet->setCellValue('I' . $row, $netto);
+            $sheet->setCellValue('J' . $row, $item->unit->symbol ?? '-');
+            $statusText = $item->status_label;
+
+            if ($item->status_item === 'revision' && $item->formula_id) {
+                $feedbackRevision = \App\Models\FeedbackRevision::where('feedback_item_id', $item->id)
+                    ->where('original_formula_id', $item->formula_id)
+                    ->with('revisionFormula.creator')
+                    ->first();
+
+                if ($feedbackRevision && $feedbackRevision->revisionFormula) {
+                    $rev = $feedbackRevision->revisionFormula;
+                    $statusText .= "\n[Revisi: " . $rev->formula_no . ']';
+                    $statusText .= "\nStatus: ";
+                    if ($rev->status === 'release') {
+                        $statusText .= 'Selesai';
+                    } elseif ($rev->status === 'checking') {
+                        $statusText .= 'Sedang Dicek';
+                    } elseif ($rev->status === 'draft') {
+                        $statusText .= 'Sedang Dikerjakan';
+                    }
+                    $statusText .= "\noleh: " . ($rev->creator->name ?? '-');
+                    $statusText .= "\n" . $rev->created_at->format('d/m/Y H:i');
+                }
+            }
+
+            $sheet->setCellValue('K' . $row, $statusText);
+            $sheet->getStyle('K' . $row)->getAlignment()->setWrapText(true);
+            $sheet->setCellValue('L' . $row, $notesText);
+            $sheet->setCellValue('M' . $row, $item->feedback_date?->format('d/m/Y H:i') ?? '-');
+            $sheet->setCellValue('N' . $row, $item->feedbackBy->name ?? '-');
+
+            $sheet->getStyle('L' . $row)->getAlignment()->setWrapText(true);
+            $row++;
+        }
+
+        foreach (range('A', 'N') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet->getColumnDimension('K')->setWidth(30);
+        $sheet->getColumnDimension('L')->setWidth(50);
+
+        $writer = new Xlsx($spreadsheet);
+
+        $filenameParts = ['feedback_sample'];
+
+        if ($request->filled('brand_id')) {
+            $brand = Brand::find($request->brand_id);
+            if ($brand) {
+                $filenameParts[] = strtolower(str_replace([' ', '/', '\\'], '_', $brand->brand_name));
+            }
+        }
+
+        if ($request->filled('customer_id')) {
+            $customer = Customer::find($request->customer_id);
+            if ($customer) {
+                $filenameParts[] = strtolower(str_replace([' ', '/', '\\'], '_', $customer->nama_customer));
+            }
+        }
+
+        $months = ['', 'januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+
+        if ($request->filled('date_from')) {
+            $d = (int) date('j', strtotime($request->date_from));
+            $m = (int) date('n', strtotime($request->date_from));
+            $y = date('Y', strtotime($request->date_from));
+            $filenameParts[] = $d . '_' . $months[$m] . '_' . $y;
+        }
+
+        if ($request->filled('date_to') && $request->date_to !== $request->date_from) {
+            $d = (int) date('j', strtotime($request->date_to));
+            $m = (int) date('n', strtotime($request->date_to));
+            $y = date('Y', strtotime($request->date_to));
+            $lastKey = count($filenameParts) - 1;
+            $filenameParts[$lastKey] .= '-' . $d . '_' . $months[$m] . '_' . $y;
+        }
+
+        $filenameParts[] = date('Ymd');
+        $filename = implode('_', $filenameParts) . '.xlsx';
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function getStatusCounts(?Request $request = null)
     {
         $items = \App\Models\SampleDeliveryItem::whereHas('delivery', function($q) {
             $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
         });
         
         $items = $this->applyCompanyFilter($items);
+
+        if ($request) {
+            if ($request->filled('date_from')) {
+                $items->whereHas('delivery', fn($q) => $q->whereDate('delivery_date', '>=', $request->date_from));
+            }
+            if ($request->filled('date_to')) {
+                $items->whereHas('delivery', fn($q) => $q->whereDate('delivery_date', '<=', $request->date_to));
+            }
+            if ($request->filled('customer_id')) {
+                $items->whereHas('delivery', fn($q) => $q->where('customer_id', $request->customer_id));
+            }
+            if ($request->filled('brand_id')) {
+                $items->whereHas('formula.sampleRequest', fn($q) => $q->where('brand_id', $request->brand_id));
+            }
+            if ($request->filled('sj_no')) {
+                $items->whereHas('delivery', fn($q) => $q->where('sj_no', 'like', '%' . $request->sj_no . '%'));
+            }
+        }
         
         $revisionItems = \App\Models\SampleDeliveryItem::whereHas('delivery', function($q) {
             $q->whereIn('status_delivery', ['sent', 'received', 'revision', 'cancelled']);
@@ -278,6 +515,25 @@ class FeedbackController extends Controller
         ->with('formula');
         
         $revisionItems = $this->applyCompanyFilter($revisionItems);
+
+        if ($request) {
+            if ($request->filled('date_from')) {
+                $revisionItems->whereHas('delivery', fn($q) => $q->whereDate('delivery_date', '>=', $request->date_from));
+            }
+            if ($request->filled('date_to')) {
+                $revisionItems->whereHas('delivery', fn($q) => $q->whereDate('delivery_date', '<=', $request->date_to));
+            }
+            if ($request->filled('customer_id')) {
+                $revisionItems->whereHas('delivery', fn($q) => $q->where('customer_id', $request->customer_id));
+            }
+            if ($request->filled('brand_id')) {
+                $revisionItems->whereHas('formula.sampleRequest', fn($q) => $q->where('brand_id', $request->brand_id));
+            }
+            if ($request->filled('sj_no')) {
+                $revisionItems->whereHas('delivery', fn($q) => $q->where('sj_no', 'like', '%' . $request->sj_no . '%'));
+            }
+        }
+
         $revisionItems = $revisionItems->get();
         
         $revisionNew = 0;

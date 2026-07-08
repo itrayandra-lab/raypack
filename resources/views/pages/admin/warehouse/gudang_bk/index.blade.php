@@ -18,10 +18,13 @@
 
         {{-- Filter Card --}}
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="togglePanel(this, '#filter-body')">
+                <h3 class="panel-title" style="margin:0"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+                <button type="button" class="btn btn-sm btn-default toggle-btn" style="padding:1px 8px;font-size:11px;pointer-events:none">
+                    <i class="fa fa-chevron-down"></i> Buka Filter
+                </button>
             </div>
-            <div class="panel-body">
+            <div id="filter-body" class="panel-body" style="display:none">
                 <div class="row">
                     <div class="col-md-3">
                         <div class="form-group">
@@ -100,6 +103,38 @@
                             <label>&nbsp;</label>
                             <button type="button" id="btn-reset" class="btn btn-default btn-block">
                                 <i class="fa fa-times"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Cetak Label Card --}}
+        <div class="panel panel-light">
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="togglePanel(this, '#print-label-body')">
+                <h3 class="panel-title" style="margin:0"><i class="fa fa-print"></i> Cetak Label Batch Bahan Pengemas</h3>
+                <button type="button" class="btn btn-sm btn-default toggle-btn" style="padding:1px 8px;font-size:11px;pointer-events:none">
+                    <i class="fa fa-chevron-down"></i> Buka Percetakan
+                </button>
+            </div>
+            <div id="print-label-body" class="panel-body" style="display:none">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Pilih Batch <small class="text-muted">(cari & multi-select)</small></label>
+                            <select id="filter-batch-label" class="form-control" style="width:100%" multiple>
+                                @foreach($batches as $b)
+                                    <option value="{{ $b['id'] }}">{{ $b['text'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-print-label" class="btn btn-success btn-block">
+                                <i class="fa fa-print"></i> Print Label
                             </button>
                         </div>
                     </div>
@@ -290,6 +325,50 @@ $(document).ready(function () {
         allowClear: true,
         language: { noResults: function() { return "Tidak ada hasil"; } }
     });
+
+    $('#filter-batch-label').select2({
+        placeholder: 'Cari batch...',
+        allowClear: true,
+        multiple: true,
+        language: { noResults: function() { return "Tidak ada hasil"; } },
+        width: '100%',
+        minimumInputLength: 0,
+        delay: 400,
+        ajax: {
+            url: '{{ route("warehouse.gudang-bk.search-batches") }}',
+            dataType: 'json',
+            data: function (params) {
+                return { q: params.term || '', page: params.page || 1 };
+            },
+            processResults: function (data) {
+                return { results: data.results, pagination: data.pagination };
+            },
+            cache: true
+        }
+    });
+
+    // Print label batch
+    $('#btn-print-label').on('click', function() {
+        var ids = $('#filter-batch-label').val();
+        if (!ids || ids.length === 0) {
+            Swal.fire('Pilih Batch', 'Pilih minimal 1 batch untuk dicetak.', 'warning');
+            return;
+        }
+        var url = '{{ route("warehouse.gudang-bk.print-label-batch") }}?ids[]=' + ids.join('&ids[]=');
+        window.open(url, '_blank');
+    });
+
+    window.togglePanel = function(header, bodySelector) {
+        var $body = $(bodySelector);
+        $body.slideToggle();
+        var $btn = $(header).find('.toggle-btn');
+        var label = bodySelector === '#filter-body' ? 'Filter' : 'Percetakan';
+        if ($body.is(':visible')) {
+            $btn.html('<i class="fa fa-chevron-up"></i> Tutup ' + label);
+        } else {
+            $btn.html('<i class="fa fa-chevron-down"></i> Buka ' + label);
+        }
+    };
 
     let filterSupplier = '';
     let filterSource = '';
@@ -509,8 +588,6 @@ $(document).ready(function () {
             payload.qty          = qty;
             payload.reference_no = ref;
         } else {
-            var ref = 'BOOKING/' + stockId + '/' + Date.now();
-
             var selected = [];
             $('.check-reserve:checked').each(function() {
                 var $row = $(this).closest('tr');

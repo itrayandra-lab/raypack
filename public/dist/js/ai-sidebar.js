@@ -162,6 +162,10 @@ document.addEventListener('DOMContentLoaded', function () {
         text = text.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
         // Inline code `code`
         text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+        // Markdown link [text](url)
+        text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        // Plain URL (http/https)
+        text = text.replace(/(?<!href=")https?:\/\/[^\s<]+/g, '<a href="$&" target="_blank" rel="noopener">$&</a>');
         return text;
     }
 
@@ -191,12 +195,12 @@ document.addEventListener('DOMContentLoaded', function () {
             var raw  = lines[i];
             var line = raw.trim();
 
-            // Tabel
-            if (line.startsWith('|') && line.endsWith('|')) {
+            // Tabel (format: | col1 | col2 | atau col1 | col2)
+            if ((line.startsWith('|') && line.endsWith('|')) || /^[^|]+\|[^|]+/.test(line)) {
                 flushList();
-                if (/^\|[\s\-|:]+\|$/.test(line)) continue; // separator row
+                if (/^[\s\-|:+]+$/.test(line)) continue; // separator row
                 if (!inTable) { inTable = true; tableRows = []; }
-                var cells = line.slice(1, -1).split('|').map(function(c) { return inlineFormat(c.trim()); });
+                var cells = (line.startsWith('|') ? line.slice(1, -1) : line).split('|').map(function(c) { return inlineFormat(c.trim()); });
                 tableRows.push(cells);
                 continue;
             }

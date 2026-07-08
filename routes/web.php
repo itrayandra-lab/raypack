@@ -7,9 +7,11 @@ use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
+use App\Http\Controllers\Admin\Finance\CashFlowController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
 use App\Http\Controllers\Admin\Finance\PoChangeRequestController;
+use App\Http\Controllers\Admin\Finance\PoProdukController;
 use App\Http\Controllers\Admin\Finance\PoSignoffController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\Admin\LogisticsLab\SupplierController;
 use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
 use App\Http\Controllers\Admin\Marketing\BpomController;
+use App\Http\Controllers\Admin\Marketing\GuidanceController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
@@ -67,6 +70,7 @@ use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\TestingNotificationController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\Warehouse\GudangBBController;
@@ -83,9 +87,13 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
+
+
+
 
 
 Route::get('/', [LoginController::class , 'showLoginForm']);
@@ -109,6 +117,14 @@ Route::post('/invoice/{invoiceId}/upload-payment/{token}', [InvoiceUploadControl
 # Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
 
+# Public Guidance
+Route::prefix('guidance')->name('public.guidance.')->group(function () {
+    Route::get('{token}',                               [GuidancePublicController::class, 'show'])->name('show');
+    Route::post('{token}/update',                       [GuidancePublicController::class, 'update'])->name('update');
+    Route::post('{token}/upload-image',                 [GuidancePublicController::class, 'uploadImage'])->name('upload-image');
+    Route::get('{token}/pdf',                           [GuidancePublicController::class, 'printPdf'])->name('pdf');
+});
+
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {
     Route::get('/login', 'showLoginForm')->name('login');
@@ -127,12 +143,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('notifications/load-more', [HomeController::class , 'loadMoreNotifications'])->name('notifications.load-more');
     Route::post('notifications/test-broadcast', [HomeController::class , 'testBroadcast'])->name('notifications.test-broadcast');
 
-    Route::get('testing-notification', [\App\Http\Controllers\Admin\TestingNotificationController::class, 'index'])->name('testing-notification.index');
-    Route::post('testing-notification/send', [\App\Http\Controllers\Admin\TestingNotificationController::class, 'send'])->name('testing-notification.send');
-
-    Route::get('test-topbar', function () {
-        return view('test_topbar');
-    });
+    Route::get('testing-notification', [TestingNotificationController::class, 'index'])->name('testing-notification.index');
+    Route::post('testing-notification/send', [TestingNotificationController::class, 'send'])->name('testing-notification.send');
 
     # Image Handler
     Route::group(['prefix' => 'image', 'controller' => UploadImageEditor::class], function () {
@@ -160,6 +172,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Notifications
     Route::post('/notifications/{id}/mark-as-read', [NotificationController::class , 'markAsRead'])->name('notifications.mark-as-read');
+
+    # Users search (for share modal)
+    Route::get('/users/search', [App\Http\Controllers\Admin\UserController::class, 'search'])->name('users.search');
 
     # Role management
     Route::group(['prefix' => 'roles', 'controller' => RolePermissionController::class , 'middleware' => ['auth', 'permission:manage roles']], function () {
@@ -316,13 +331,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('procurement-orders/converters', [ProcurementOrderController::class, 'getConverters'])->name('procurement-orders.converters');
     Route::patch('procurement-orders/{procurementOrder}/status', [ProcurementOrderController::class, 'updateStatus'])->name('procurement-orders.update-status')->middleware('permission:edit procurement orders');
     Route::post('procurement-orders/{procurementOrder}/delivery', [ProcurementOrderController::class, 'updateDelivery'])->name('procurement-orders.update-delivery')->middleware('permission:edit procurement orders');
-    Route::resource('procurement-orders', ProcurementOrderController::class)->middleware('permission:view procurement orders');
+    Route::post('procurement-orders/{procurementOrder}/charge-in', [ProcurementOrderController::class, 'storeChargeIn'])->name('procurement-orders.charge-in.store')->middleware('permission:edit procurement orders');
+    Route::get('procurement-orders/{procurementOrder}/charge-in', [ProcurementOrderController::class, 'getChargeIn'])->name('procurement-orders.charge-in.get')->middleware('permission:view procurement orders');
+    Route::delete('procurement-orders/{procurementOrder}/charge-in/{cost}', [ProcurementOrderController::class, 'destroyChargeIn'])->name('procurement-orders.charge-in.destroy')->middleware('permission:edit procurement orders');
+    Route::get('procurement-orders/export/excel', [ProcurementOrderController::class, 'exportExcel'])->name('procurement-orders.export-excel');
     Route::get('procurement-orders/{procurementOrder}/pdf', [ProcurementOrderPdfController::class, 'preview'])->name('procurement-orders.pdf');
+    Route::resource('procurement-orders', ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
     # Marketing Sample Request (Khusus Marketing)
     Route::group(['prefix' => 'marketing/sample-requests', 'as' => 'marketing.sample-requests.', 'middleware' => 'permission:view marketing sample requests'], function () {
         Route::get('/', [MarketingSampleRequestController::class , 'index'])->name('index');
         Route::get('/status-counts', [MarketingSampleRequestController::class , 'getStatusCounts'])->name('status-counts');
+        Route::get('/export-excel', [MarketingSampleRequestController::class , 'exportExcel'])->name('export-excel');
         Route::get('/create', [MarketingSampleRequestController::class , 'create'])->name('create');
         Route::post('/store-packaging', [MarketingSampleRequestController::class , 'storePackaging'])->name('store-packaging');
         Route::get('/show/{id}', [MarketingSampleRequestController::class , 'show'])->name('show');
@@ -474,6 +494,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::group(['middleware' => 'permission:view sample feedback'], function () {
                 Route::get('/list',                 [FeedbackController::class , 'index'])->name('index');
                 Route::get('/status-counts',        [FeedbackController::class , 'getStatusCounts'])->name('status-counts');
+                Route::get('/export-excel',         [FeedbackController::class , 'exportExcel'])->name('export-excel');
                 Route::get('/{id}',                 [FeedbackController::class , 'show'])->name('show');
             });
             Route::post('/update-item-status/{id}', [FeedbackController::class , 'updateStatus'])->name('update-item-status');
@@ -533,6 +554,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders in');
     });
 
+    Route::get('po-produk', [PoProdukController::class, 'index'])->name('po-produk.index')->middleware('permission:view po product');
+
     Route::group(['prefix' => 'purchase-orders-out', 'as' => 'purchase-orders-out.'], function () {
         Route::get('get-products',          [PurchaseOrderController::class , 'getProducts'])->name('get-products');
         Route::get('search-formulas',       [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
@@ -575,6 +598,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
     });
 
+    # Cash Flow
+    Route::group(['prefix' => 'cash-flows', 'as' => 'cash-flows.'], function () {
+        Route::get('/', [CashFlowController::class, 'index'])->name('index')->middleware('permission:view cash flows');
+        Route::get('create', [CashFlowController::class, 'create'])->name('create')->middleware('permission:create cash flows');
+        Route::post('/', [CashFlowController::class, 'store'])->name('store')->middleware('permission:create cash flows');
+        Route::get('{cashFlow}/edit', [CashFlowController::class, 'edit'])->name('edit')->middleware('permission:edit cash flows');
+        Route::put('{cashFlow}', [CashFlowController::class, 'update'])->name('update')->middleware('permission:edit cash flows');
+        Route::patch('{cashFlow}/cancel', [CashFlowController::class, 'cancel'])->name('cancel')->middleware('permission:cancel cash flows');
+        Route::patch('{cashFlow}/verify', [CashFlowController::class, 'verify'])->name('verify')->middleware('permission:verify cash flows');
+        Route::get('{cashFlow}', [CashFlowController::class, 'show'])->name('show')->middleware('permission:view cash flows');
+    });
+
     # Marketing Routes
     Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::get('bpom/create',                       [BpomController::class , 'create'])->name('bpom.create');
@@ -595,6 +630,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('bpom/{bpom}/edit',                  [BpomController::class , 'edit'])->name('bpom.edit');
         Route::put('bpom/{bpom}',                       [BpomController::class , 'update'])->name('bpom.update');
         Route::delete('bpom/{bpom}',                    [BpomController::class , 'destroy'])->name('bpom.destroy');
+
+        # Guidance Kemasan
+        Route::group(['middleware' => 'permission:view guidance'], function () {
+            Route::get('guidance',                          [GuidanceController::class, 'index'])->name('guidance.index');
+            Route::get('guidance/create',                   [GuidanceController::class, 'create'])->name('guidance.create');
+            Route::get('guidance/{guidance}',               [GuidanceController::class, 'show'])->name('guidance.show');
+            Route::get('guidance/{guidance}/edit',          [GuidanceController::class, 'edit'])->name('guidance.edit');
+            Route::get('guidance/{guidance}/pdf',           [GuidanceController::class, 'printPdf'])->name('guidance.pdf');
+        });
+        Route::post('guidance',                             [GuidanceController::class, 'store'])->name('guidance.store')->middleware('permission:create guidance');
+        Route::put('guidance/{guidance}',                   [GuidanceController::class, 'update'])->name('guidance.update')->middleware('permission:edit guidance');
+        Route::delete('guidance/{guidance}',                [GuidanceController::class, 'destroy'])->name('guidance.destroy')->middleware('permission:delete guidance');
+        Route::get('guidance/products-by-brand/{brandId}',  [GuidanceController::class, 'getProductsByBrand'])->name('guidance.products-by-brand');
+        Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
+        Route::post('guidance/{guidance}/share',            [GuidanceController::class, 'share'])->name('guidance.share')->middleware('permission:view guidance');
     });
 
     # Logistics & Lab management
@@ -635,6 +685,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     Route::resource('ingredients-technical', IngredientsTechnicalController::class)->middleware('permission:view ingredients technical');
     Route::resource('packaging-types', PackagingTypeController::class)->middleware('permission:view packaging types');
+    Route::post('packaging-types/{id}/restore',      [PackagingTypeController::class , 'restore'])->name('packaging-types.restore')->middleware('permission:delete packaging types');
+    Route::get('packaging-types/{id}/toggle',        [PackagingTypeController::class , 'toggleActive'])->name('packaging-types.toggle-active')->middleware('permission:delete packaging types');
+    Route::post('packaging-types/{id}/update-type',     [PackagingTypeController::class , 'updateType'])->name('packaging-types.update-type')->middleware('permission:edit packaging types');
     Route::get('packaging-types/template/download',     [PackagingTypeController::class , 'downloadTemplate'])->name('packaging-types.download-template');
     Route::post('packaging-types/import',               [PackagingTypeController::class , 'import'])->name('packaging-types.import');
     Route::get('packaging-types/import/instructions',   [PackagingTypeController::class , 'getImportInstructions'])->name('packaging-types.import.instructions');
@@ -777,12 +830,17 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/pengeluaran',      'pengeluaran')->name('pengeluaran')->middleware('permission:wh-ing.stock.release');
         Route::get('/pengeluaran/create', 'createPengeluaran')->name('pengeluaran.create')->middleware('permission:wh-ing.stock.release');
         Route::post('/pengeluaran',     'storePengeluaran')->name('pengeluaran.store')->middleware('permission:wh-ing.stock.release');
+        Route::get('/pengeluaran/{movement}/edit', 'editPengeluaran')->name('pengeluaran.edit')->middleware('permission:wh-ing.stock.release');
+        Route::put('/pengeluaran/{movement}', 'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-ing.stock.release');
+        Route::delete('/pengeluaran/{movement}', 'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-ing.stock.release');
         Route::post('/keluar',          'prosesKeluar')->name('keluar')->middleware('permission:wh-ing.stock.release');
         Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
-        Route::get('/{stock}',          'show')->name('show')->middleware('permission:wh-ing.stock.view');
+        Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
+        Route::get('/print-label-batch',    'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
+        Route::get('/{stock}',              'show')->name('show')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
         Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');
         Route::delete('/{stock}',       'destroy')->name('destroy')->middleware('permission:wh-ing.stock.delete');
@@ -828,7 +886,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/pengeluaran',                  'pengeluaran')->name('pengeluaran')->middleware('permission:wh-bk.stock.release');
         Route::get('/pengeluaran/create',           'createPengeluaran')->name('pengeluaran.create')->middleware('permission:wh-bk.stock.release');
         Route::post('/pengeluaran',                 'storePengeluaran')->name('pengeluaran.store')->middleware('permission:wh-bk.stock.release');
+        Route::get('/pengeluaran/{movement}/edit',  'editPengeluaran')->name('pengeluaran.edit')->middleware('permission:wh-bk.stock.release');
+        Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-bk.stock.release');
+        Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-bk.stock.release');
         Route::post('/keluar',                      'prosesKeluar')->name('keluar')->middleware('permission:wh-bk.stock.release');
+        Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-bk.stock.view');
+        Route::get('/api/search-batches',            'searchBatches')->name('search-batches');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
         Route::get('/{stock}',                      'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');
@@ -928,6 +991,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+            Route::post('/{check}/sync-formula', [PpicMaterialCheckController::class, 'syncFormula'])->name('sync-formula')->middleware('permission:ppic.material-check.manage');
 
             Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
         });
@@ -975,6 +1039,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
+            Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
             Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
         });
@@ -1044,6 +1109,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{revision}/process', [PpicFormulaRevisionController::class, 'process'])->name('process')->middleware('permission:ppic.formula-revision.process');
             Route::post('/{revision}/complete', [PpicFormulaRevisionController::class, 'complete'])->name('complete')->middleware('permission:ppic.formula-revision.complete');
             Route::post('/{revision}/reject', [PpicFormulaRevisionController::class, 'reject'])->name('reject')->middleware('permission:ppic.formula-revision.reject');
+            Route::get('/checks', [PpicFormulaRevisionController::class, 'getChecks'])->name('checks')->middleware('permission:ppic.formula-revision.view');
+            Route::get('/checks/{check}/ingredients', [PpicFormulaRevisionController::class, 'getCheckIngredients'])->name('checks.ingredients')->middleware('permission:ppic.formula-revision.view');
+            Route::get('/formulas-release', [PpicFormulaRevisionController::class, 'getFormulasRelease'])->name('formulas-release')->middleware('permission:ppic.formula-revision.view');
+            Route::get('/{revision}', [PpicFormulaRevisionController::class, 'show'])->name('show')->middleware('permission:ppic.formula-revision.view');
         });
     });
 

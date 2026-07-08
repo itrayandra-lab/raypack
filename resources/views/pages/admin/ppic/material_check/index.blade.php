@@ -75,7 +75,7 @@ function remindRnd(btn) {
     });
 }
 
-function ingatkanRnd(poId) {
+function ingatkanRnd(poItemId) {
     Swal.fire({
         title: 'Ingatkan RND?',
         text: 'Notifikasi akan dikirim ke divisi RND untuk segera menyelesaikan verifikasi formulasi.',
@@ -92,7 +92,7 @@ function ingatkanRnd(poId) {
                 type: 'POST',
                 data: {
                     _token: '{{ csrf_token() }}',
-                    po_id: poId
+                    po_item_id: poItemId
                 },
                 success: function(res) {
                     Swal.fire('Berhasil', res.message, 'success');

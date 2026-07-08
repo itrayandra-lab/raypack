@@ -269,7 +269,7 @@
                                     </select>
                                     <small class="text-muted">
                                         Pilih satu atau lebih kemasan primer. 
-                                        <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary">
+                                        <a href="javascript:void(0)" class="text-primary" data-toggle="modal" data-target="#createPackagingModal" data-type="Primary Master">
                                             Belum ada data?
                                         </a>
                                     </small>
@@ -391,8 +391,8 @@
                                         <label>Tipe Kemasan <span class="text-danger">*</span></label>
                                         <select name="type" class="form-control select2" required>
                                             <option value="">Pilih Tipe</option>
-                                            <option value="Primary">Primary (Kemasan Utama)</option>
-                                            <option value="Secondary">Secondary (Kemasan Pelindung)</option>
+                                            <option value="Primary Master">Primary Master (Kemasan Utama)</option>
+                                            <option value="Secondary Master">Secondary Master (Kemasan Pelindung)</option>
                                         </select>
                                         <small class="text-muted">Primary: langsung bersentuhan dengan produk | Secondary: kemasan pelindung</small>
                                     </div>
@@ -473,7 +473,7 @@ $(document).ready(function() {
         width: '100%'
     });
 
-    let currentPackagingType = 'Primary';
+    let currentPackagingType = 'Primary Master';
 
     $('#createPackagingModal').on('show.bs.modal', function (event) {
         const button = $(event.relatedTarget);
@@ -497,7 +497,7 @@ $(document).ready(function() {
             contentType: false,
             success: function(response) {
                 if (response.success) {
-                    const selectName = currentPackagingType === 'Primary' ? 'primary_pkg_ids[]' : 'secondary_pkg_ids[]';
+                    const selectName = currentPackagingType === 'Primary Master' ? 'primary_pkg_ids[]' : 'secondary_pkg_ids[]';
                     const $select = $('select[name="' + selectName + '"]');
                     
                     const newOption = new Option(response.packaging.package_name, response.packaging.id, true, true);

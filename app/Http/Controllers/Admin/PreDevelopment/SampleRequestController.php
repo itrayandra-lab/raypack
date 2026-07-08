@@ -197,9 +197,9 @@ class SampleRequestController extends Controller
         $brands = $brandsQuery->orderBy('m_brand.brand_name', 'asc')->get();
         
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->orderBy('package_name', 'asc')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->orderBy('package_name', 'asc')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->orderBy('package_name', 'asc')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->orderBy('package_name', 'asc')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->orderBy('package_name', 'asc')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary Master')->where('is_active', true)->orderBy('package_name', 'asc')->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
         
         $appMechs = $this->getAttributesByGroup('APP_MECH');
@@ -283,9 +283,9 @@ class SampleRequestController extends Controller
         $customers = Customer::orderBy('nama_customer', 'asc')->get();
         $brands = Brand::orderBy('brand_name', 'asc')->get();
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
-        $primaryPackaging = PackagingType::where('type', 'Primary')->orderBy('package_name', 'asc')->get();
-        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->orderBy('package_name', 'asc')->get();
-        $secondaryPackaging = PackagingType::where('type', 'Secondary')->orderBy('package_name', 'asc')->get();
+        $primaryPackaging = PackagingType::where('type', 'Primary Master')->where('is_active', true)->orderBy('package_name', 'asc')->get();
+        $finishingAccessories = PackagingType::where('type', 'Packaging Features')->where('is_active', true)->orderBy('package_name', 'asc')->get();
+        $secondaryPackaging = PackagingType::where('type', 'Secondary Master')->where('is_active', true)->orderBy('package_name', 'asc')->get();
         $uoms = Uom::orderBy('symbol', 'asc')->get();
         
         // Fetch app mechanics from Master Attribute

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Ppic;
 
+use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Production;
 use App\Models\ProductionItem;
@@ -104,34 +105,64 @@ class ProduksiController extends Controller
                         $suffix = $pi->overhead_type === 'Persentase' ? '%' : ($pi->uom_symbol ?? '');
                         $overhead = '<br><small class="text-muted">OH: ' . $ohVal . ' ' . $suffix . '</small>';
                     }
-                    $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $poNumber . '</strong>'
                         . '<br><small class="text-muted">Qty PO: ' . $fmtQty($qtyPo) . '</small>'
                         . $overhead
-                        . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
                         . '</div>';
                 })
                 ->addColumn('product_info', function($pi) use ($fmtQty) {
                     $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
                     $formulaNo = $pi->formula_no ?? '-';
+                    $oriUom = $pi->uom_symbol ?? 'gr';
+                    $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . $oriUom : '';
                     return '<div style="line-height:1.6">'
-                        . '<strong>' . $productName . '</strong><br>'
+                        . '<strong>' . $productName . ($netto ? ' ' . $netto : '') . '</strong><br>'
                         . '<small class="text-muted">#' . $formulaNo . '</small>'
                         . '</div>';
                 })
-                ->addColumn('batch_info', function($pi) {
-                    return '<div style="line-height:1.6"><strong>' . $pi->batch_no . '</strong></div>';
+                ->addColumn('setup_produksi', function($pi) {
+                    $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $pi->batch_no . '</strong>'
+                        . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . '</div>';
                 })
-                ->addColumn('tgl_produksi', function($pi) {
+                ->addColumn('jadwal_produksi', function($pi) {
                     $date = $pi->production_date;
                     $dateVal = $date ? date('Y-m-d', strtotime($date)) : '';
                     $html = '<input type="date" class="form-control input-sm tgl-produksi-input status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
+                    return $html;
+                })
+                ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
+                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $nettoVal = (float)($pi->production_netto ?? 0);
+                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $estimasi = number_format(round($hasil), 0, ',', '.');
+                    return '<div style="line-height:1.6">'
+                        . '<span>Qty: ' . $qtyBatch . '</span><br>'
+                        . '<span>Estimasi: ' . $estimasi . ' pcs</span>'
+                        . '</div>';
+                })
+                ->addColumn('status_produksi', function($pi) {
+                    $statuses = [
+                        'pending' => 'Pending',
+                        'planned' => 'Direncanakan',
+                        'in_progress' => 'Diproses',
+                        'completed' => 'Selesai',
+                        'rejected' => 'Ditolak',
+                    ];
+                    $html = '<select class="form-control input-sm status-select status-' . $pi->status . '" data-id="' . $pi->id . '">';
+                    foreach ($statuses as $val => $label) {
+                        $sel = $pi->status === $val ? ' selected' : '';
+                        $html .= '<option value="' . $val . '"' . $sel . '>' . $label . '</option>';
+                    }
+                    $html .= '</select>';
 
                     $notes = e($pi->notes ?? '');
                     $id = $pi->id;
                     if (empty($notes)) {
-                        $html .= '<div style="margin-top:4px;"><button type="button" class="btn btn-xs btn-default btn-add-keterangan" data-id="' . $id . '"><i class="fa fa-plus"></i> Keterangan</button></div>';
+                        $html .= '<div style="margin-top:4px;"><button type="button" class="btn btn-xs btn-default btn-add-keterangan" data-id="' . $id . '"><i class="fa fa-plus"></i> Ket.</button></div>';
                     } elseif (strlen($notes) > 50) {
                         $short = e(substr($pi->notes, 0, 50)) . '...';
                         $html .= '<div class="keterangan-wrap" style="margin-top:4px;font-size:11px;line-height:1.3;">'
@@ -148,49 +179,15 @@ class ProduksiController extends Controller
 
                     return $html;
                 })
-                ->addColumn('netto_qty', function($pi) use ($fmtQty) {
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-                    $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . $uomSymbol : '-';
-                    $qtyBatch = $fmtQty($pi->qty / $kgFactor) . ' ' . $uomSymbol;
-                    return '<div style="line-height:1.6">'
-                        . '<span>Netto: ' . $netto . '</span><br>'
-                        . '<span>Qty Batch: ' . $qtyBatch . '</span>'
-                        . '</div>';
-                })
-                ->addColumn('estimasi', function($pi) use ($fmtQty) {
-                    $nettoVal = (float)($pi->production_netto ?? 0);
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-                    $qtyInUom = (float)$pi->qty / $kgFactor;
-                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
-                    $estimasi = number_format($hasil, 0, ',', '.');
-                    return '<div style="line-height:1.6"><strong>' . $estimasi . ' pcs</strong></div>';
-                })
-                ->addColumn('status', function($pi) {
-                    $statuses = [
-                        'pending' => 'Pending',
-                        'planned' => 'Direncanakan',
-                        'in_progress' => 'Diproses',
-                        'completed' => 'Selesai',
-                        'rejected' => 'Ditolak',
-                    ];
-                    $html = '<select class="form-control input-sm status-select status-' . $pi->status . '" data-id="' . $pi->id . '">';
-                    foreach ($statuses as $val => $label) {
-                        $sel = $pi->status === $val ? ' selected' : '';
-                        $html .= '<option value="' . $val . '"' . $sel . '>' . $label . '</option>';
-                    }
-                    $html .= '</select>';
-                    return $html;
-                })
                 ->addColumn('action', function($pi) use ($fmtQty) {
                     $uomSymbol = $pi->uom_symbol ?? 'gr';
                     $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+                    $qtyInUom = (float)$pi->qty / $kgFactor;
                     $btn = '<div class="btn-group">';
                     $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    $btn .= '<li><a href="' . route('ppic.produksi.show-item', $pi->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    $btn .= '<li><a href="javascript:void(0)" class="btn-edit-item" data-id="' . $pi->id . '" data-batch="' . e($pi->batch_no) . '" data-qty="' . $fmtQty($pi->qty / $kgFactor) . '" data-netto="' . ($pi->production_netto ? $fmtQty($pi->production_netto) : '') . '" data-uom="' . $uomSymbol . '" data-production_date="' . $pi->production_date . '" data-expired_date="' . $pi->expired_date . '" data-machine_id="' . $pi->machine_id . '" data-status="' . $pi->status . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    $btn .= '<li><a href="'. route('ppic.produksi.show-item', $pi) .'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
+                    $btn .= '<li><a href="javascript:void(0)" class="btn-edit-item" data-id="'. $pi->id .'" data-batch="'. e($pi->batch_no) .'" data-qty="'. $fmtQty($qtyInUom) .'" data-netto="'. ($pi->production_netto ? $fmtQty($pi->production_netto) : '') .'" data-uom="'. $uomSymbol .'" data-production_date="'. $pi->production_date .'" data-expired_date="'. $pi->expired_date .'" data-machine_id="'. $pi->machine_id .'" data-status="'. $pi->status .'"><i class="fa fa-edit"></i> Edit</a></li>';
                     $btn .= '</ul>';
                     $btn .= '</div>';
                     return $btn;
@@ -209,10 +206,14 @@ class ProduksiController extends Controller
                           ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
                     });
                 })
-                ->filterColumn('batch_info', function($query, $keyword) {
-                    $query->where('pi.batch_no', 'like', "%{$keyword}%");
+                ->filterColumn('setup_produksi', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('pi.batch_no', 'like', "%{$keyword}%")
+                          ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
+                          ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
+                    });
                 })
-                ->rawColumns(['info_po', 'product_info', 'batch_info', 'tgl_produksi', 'netto_qty', 'estimasi', 'status', 'action'])
+                ->rawColumns(['info_po', 'product_info', 'setup_produksi', 'jumlah_produksi', 'jadwal_produksi', 'status_produksi', 'action'])
                 ->make(true);
         }
 
@@ -293,7 +294,6 @@ class ProduksiController extends Controller
                     $query->where('pi.penimbangan_status', $request->status_filter);
                 }
             }
-
             if ($request->filled('search') && $request->search['value'] != '') {
                 $search = $request->search['value'];
                 $query->where(function ($q) use ($search) {
@@ -346,6 +346,7 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('keterangan', function($pi) {
                     $notes = e($pi->notes ?? '');
+                    $id = $pi->id;
                     if (empty($notes)) {
                         return '<span class="text-muted">-</span>';
                     } elseif (strlen($notes) > 50) {
@@ -698,6 +699,14 @@ class ProduksiController extends Controller
             return response()->json(['message' => 'Tidak ada data yang diubah.'], 422);
         }
 
+        // Convert qty back to stored unit
+        if (isset($data['qty'])) {
+            $item->load('production.check.uom');
+            $uomSymbol = optional(optional($item->production)->check)->uom->symbol ?? 'gr';
+            $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+            $data['qty'] = (float)$data['qty'] * $kgFactor;
+        }
+
         $item->update($data);
 
         return response()->json(['success' => true, 'message' => 'Item produksi berhasil diperbarui.']);
@@ -742,211 +751,22 @@ class ProduksiController extends Controller
         $items = $query->get();
         $user  = Auth::user();
 
-        $pageW  = 297;
-        $pageH  = 210;
-        $margin = 8;
-
-        $fmtDateId = function($date) {
+        $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $fmtDateId = function($date) use ($months) {
             if (!$date) return '-';
-            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             $t = strtotime($date);
             return date('d', $t) . ' ' . $months[(int)date('m', $t) - 1] . ' ' . date('Y', $t);
         };
 
-        $fmtNum = function($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
-
-        Fpdf::AddPage('L', 'A4');
-        Fpdf::SetMargins($margin, $margin, $margin);
-        Fpdf::SetAutoPageBreak(true, 15);
-        Fpdf::AliasNbPages();
-
-        $wmPath = public_path('assets/watermak.png');
-        if (file_exists($wmPath)) {
-            $wmW = 80; $wmH = 50;
-            Fpdf::Image($wmPath, ($pageW - $wmW) / 2, ($pageH - $wmH) / 2, $wmW, $wmH);
-        }
-
-        $startY = Fpdf::GetY();
-        $logoPath = public_path('assets/logo.png');
-        if (file_exists($logoPath)) {
-            Fpdf::Image($logoPath, $margin, $startY, 30);
-        }
-
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::SetXY(42, $startY + 1);
-        Fpdf::Cell(80, 5, 'Lunaray Beauty Factory', 0, 1, 'L');
-        
-        Fpdf::SetFont('Arial', '', 6);
-        Fpdf::SetX(42);
-        Fpdf::MultiCell(80, 2.5, "Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih,\nKabupaten Bandung, Jawa Barat 40217", 0, 'L');
-        Fpdf::SetX(42);
-        Fpdf::Cell(80, 2.5, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
-        $yKiri = Fpdf::GetY();
-
         $periode = $fmtDateId($request->date_start) . ' s/d ' . $fmtDateId($request->date_end);
-        Fpdf::SetY($startY);
-        Fpdf::SetX(105);
-        Fpdf::SetFont('Arial', 'B', 12);
-        Fpdf::Cell(0, 7, 'RENCANA PRODUKSI', 0, 1, 'R');
-        Fpdf::SetX(105);
-        Fpdf::SetFont('Arial', '', 8);
-        Fpdf::Cell(0, 4, 'Periode: ' . $periode, 0, 1, 'R');
-        $yKanan = Fpdf::GetY();
 
-        Fpdf::SetY(max($yKiri, $yKanan) + 2);
+        $pdf = new ProduksiRencanaPrintFpdf($items, $user, $periode);
+        $content = $pdf->build();
 
-        Fpdf::SetLineWidth(0.5);
-        Fpdf::Line($margin, Fpdf::GetY(), $pageW - $margin, Fpdf::GetY());
-        Fpdf::Ln(4);
-
-        $header = ['No', 'Batch', 'Nama Produk', 'Netto', 'Qty Batch (gr)', 'Estimasi (pcs)', 'Rencana Produksi', 'Keterangan'];
-        $w      = [8, 32, 65, 28, 28, 32, 32, 56];
-        $tableX = $margin;
-        $tableW = array_sum($w);
-        
-        $colX = [$tableX];
-        foreach ($w as $width) {
-            $colX[] = end($colX) + $width;
-        }
-
-        $drawCellBorders = function($x, $y, $width, $height) {
-            Fpdf::Line($x + $width, $y, $x + $width, $y + $height);
-            Fpdf::Line($x, $y + $height, $x + $width, $y + $height);
-        };
-
-        $printTableHeader = function() use ($header, $w, $colX, $tableX, $tableW, $drawCellBorders) {
-            Fpdf::SetFont('Arial', 'B', 8);
-            Fpdf::SetFillColor(230, 230, 230);
-            Fpdf::SetTextColor(0, 0, 0);
-            
-            $y = Fpdf::GetY();
-            $h = 10;
-
-            Fpdf::SetX($tableX);
-            
-            foreach ($header as $i => $title) {
-                $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad   = ($align === 'L') ? '  ' : '';
-                Fpdf::Cell($w[$i], $h, $pad . $title, 0, 0, $align, true);
-            }
-            
-            Fpdf::SetLineWidth(0.2);
-            Fpdf::Line($tableX, $y, $tableX + $tableW, $y);
-            Fpdf::Line($tableX, $y, $tableX, $y + $h);
-            
-            foreach ($header as $i => $title) {
-                $drawCellBorders($colX[$i], $y, $w[$i], $h);
-            }
-            
-            Fpdf::SetY($y + $h);
-        };
-
-        $printTableHeader();
-
-        Fpdf::SetTextColor(0, 0, 0);
-        foreach ($items as $i => $pi) {
-            if (Fpdf::GetY() > $pageH - 35) {
-                Fpdf::AddPage('L', 'A4');
-                $printTableHeader();
-            }
-
-            $uom      = $pi->uom_symbol ?? 'gr';
-            $kgFactor = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
-            $product  = trim(($pi->brand_name ?? '') . ' ' . ($pi->product_name ?? '-'));
-            $qtyInUom = (float)$pi->qty / $kgFactor;
-            $nettoVal = (float)($pi->production_netto ?? 0);
-            $estimasi = ($nettoVal > 0) ? number_format(round($qtyInUom / $nettoVal), 0, ',', '.') . ' pcs' : '-';
-
-            $rowData = [
-                $i + 1,
-                $pi->batch_no,
-                $product,
-                $pi->production_netto ? $fmtNum($pi->production_netto) . ' ' . $uom : '-',
-                $fmtNum($qtyInUom) . ' ' . $uom,
-                $estimasi,
-                $pi->production_date ? $fmtDateId($pi->production_date) : '-',
-                $pi->production_notes ?? $pi->notes ?? '-',
-            ];
-
-            $fillColor = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
-            Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-            Fpdf::SetFont('Arial', '', 7);
-
-            $rowY     = Fpdf::GetY();
-            $lineH    = 4.5;
-            $minRowH  = 8;
-            $colCount = count($header);
-
-            for ($j = 0; $j <= 6; $j++) {
-                $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad   = ($align === 'L' && $j !== 0) ? '  ' : '';
-                $textY = $rowY + ($minRowH - $lineH) / 2;
-                
-                Fpdf::SetXY($colX[$j], $textY);
-                Fpdf::Rect($colX[$j], $rowY, $w[$j], $minRowH, 'F'); 
-                Fpdf::Cell($w[$j], $minRowH, $pad . $rowData[$j], 0, 0, $align, false);
-            }
-
-            Fpdf::Rect($colX[7], $rowY, $w[7], $minRowH, 'F');
-            Fpdf::SetXY($colX[7] + 1, $rowY + 1);
-            Fpdf::MultiCell($w[7] - 2, $lineH, $rowData[7], 0, 'L', false);
-
-            $actualEndY = Fpdf::GetY();
-            if ($actualEndY < $rowY + $minRowH) {
-                $actualEndY = $rowY + $minRowH;
-            }
-            $actualRowH = $actualEndY - $rowY;
-
-            if ($actualRowH > $minRowH) {
-                Fpdf::SetFillColor($fillColor[0], $fillColor[1], $fillColor[2]);
-                for ($j = 0; $j < $colCount; $j++) {
-                    Fpdf::Rect($colX[$j], $rowY + $minRowH, $w[$j], $actualRowH - $minRowH, 'F');
-                }
-            }
-
-            Fpdf::Line($tableX, $rowY, $tableX, $actualEndY);
-            for ($j = 0; $j < $colCount; $j++) {
-                $drawCellBorders($colX[$j], $rowY, $w[$j], $actualRowH);
-            }
-
-            Fpdf::SetY($actualEndY);
-        }
-
-        if (Fpdf::GetY() > $pageH - 45) {
-            Fpdf::AddPage('L', 'A4');
-        } else {
-            Fpdf::Ln(8);
-        }
-
-        $signX  = $pageW - $margin - 80;
-        $name   = $user->name ?? $user->username ?? '( _______________ )';
-        $divisi = $user->division_name ?? 'PPIC';
-
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', '', 10);
-        Fpdf::Cell(80, 5, 'Dibuat Oleh,', 0, 1, 'C');
-        
-        Fpdf::Ln(15);
-        
-        $lineY = Fpdf::GetY();
-        Fpdf::SetLineWidth(0.5);
-        Fpdf::Line($signX, $lineY, $signX + 80, $lineY);
-        Fpdf::Ln(1);
-
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::Cell(80, 5, $name, 0, 1, 'C');
-        
-        Fpdf::SetX($signX);
-        Fpdf::SetFont('Arial', 'I', 9);
-        Fpdf::Cell(80, 5, $divisi, 0, 1, 'C');
-
-        Fpdf::Output('I', 'Rencana_Produksi_' . date('Ymd') . '.pdf');
-        exit;
+        return response($content, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     public function printBatch(Request $request)
@@ -1077,16 +897,28 @@ class ProduksiController extends Controller
                 if (Fpdf::GetY() > $pageH - 40) {
                     Fpdf::AddPage('P', 'A4');
                 }
+                $yRow = Fpdf::GetY();
+                $yAfterLeft = $yRow;
+
                 // Left column
                 if (isset($left[$r])) {
                     Fpdf::SetFont('Arial', 'B', 9);
                     Fpdf::Cell($labelW, $lineH, $left[$r][0], 0, 0, 'L');
                     Fpdf::SetFont('Arial', '', 9);
-                    Fpdf::Cell($midX - $margin - $labelW, $lineH, ':  ' . $left[$r][1], 0, 0, 'L');
+                    $leftVal = ':  ' . $left[$r][1];
+                    $leftAvailW = $midX - $margin - $labelW;
+                    if ($r === 0) {
+                        Fpdf::MultiCell($leftAvailW, $lineH, $leftVal, 0, 'L');
+                        $yAfterLeft = Fpdf::GetY();
+                    } else {
+                        Fpdf::Cell($leftAvailW, $lineH, $leftVal, 0, 0, 'L');
+                    }
                 } else {
                     Fpdf::Cell($midX - $margin, $lineH, '', 0, 0, 'L');
                 }
-                // Right column
+
+                // Right column — draw at same Y as left row start
+                Fpdf::SetXY($midX, $yRow);
                 if (isset($right[$r])) {
                     Fpdf::SetFont('Arial', 'B', 9);
                     Fpdf::Cell($labelW, $lineH, $right[$r][0], 0, 0, 'L');
@@ -1095,6 +927,8 @@ class ProduksiController extends Controller
                 } else {
                     Fpdf::Cell(0, $lineH, '', 0, 1, 'L');
                 }
+
+                Fpdf::SetY(max($yAfterLeft, Fpdf::GetY()));
             }
 
             Fpdf::Ln(3);
@@ -1335,7 +1169,13 @@ class ProduksiController extends Controller
         $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
         );
-        $pdf->build();
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     protected function buildPrintQuery(Request $request)

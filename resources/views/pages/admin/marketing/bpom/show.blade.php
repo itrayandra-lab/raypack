@@ -63,7 +63,7 @@
                                         </td>
                                         <td>
                                             @php
-                                                $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary']);
+                                                $primerPackagings = $product->packagingTypes->whereIn('type', ['Packaging Primer', 'Primary Master']);
                                             @endphp
                                             {{ $primerPackagings->pluck('package_name')->join(', ') ?: '-' }}
                                         </td>

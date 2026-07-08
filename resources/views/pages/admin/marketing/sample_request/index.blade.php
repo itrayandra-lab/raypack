@@ -27,6 +27,60 @@
 @else
 <div class="row">
     <div class="col-md-12">
+        <div class="panel panel-info">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="form-group">
+                            <label>Customer</label>
+                            <select id="filter-customer" class="form-control select2" style="width:100%;">
+                                <option value="">Semua Customer</option>
+                                @foreach($customers as $c)
+                                    <option value="{{ $c->id }}">{{ $c->nama_customer }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                        <div class="form-group">
+                            <label>Brand</label>
+                            <select id="filter-brand" class="form-control select2" style="width:100%;">
+                                <option value="">Semua Brand</option>
+                                @foreach($brands as $b)
+                                    <option value="{{ $b->id }}">{{ $b->brand_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                        <div class="form-group">
+                            <label>Dari Tanggal</label>
+                            <input type="date" id="filter-date-from" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                        <div class="form-group">
+                            <label>Sampai Tanggal</label>
+                            <input type="date" id="filter-date-to" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-12">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <div style="display:flex;gap:6px;">
+                                <button id="btn-apply-filter" class="btn btn-info"><i class="fa fa-filter"></i> Filter</button>
+                                <button id="btn-reset-filter" class="btn btn-default"><i class="fa fa-refresh"></i> Reset</button>
+                                <a href="javascript:void(0)" id="btn-export-excel" class="btn btn-primary"><i class="fa fa-file-excel-o"></i> Export</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }}</h3>
@@ -228,12 +282,22 @@
 .status-link.active .status-label {
     color: #337ab7;
 }
+
+#btn-export-excel.disabled {
+    opacity: 0.5;
+    cursor: not-allowed !important;
+}
 </style>
 
 <script>
 $(document).ready(function() {
     @can('view marketing sample requests')
-    let currentStatusFilter = 'new'; 
+    let currentStatusFilter = 'new';
+    let currentCustomerFilter = '';
+    let currentBrandFilter = '';
+    let currentDateFrom = '';
+    let currentDateTo = '';
+    let filterApplied = false;
     
     const table = $('#requests-table').DataTable({
         processing: true,
@@ -242,6 +306,10 @@ $(document).ready(function() {
             url: "{{ route('marketing.sample-requests.index') }}",
             data: function(d) {
                 d.status_filter = currentStatusFilter;
+                d.customer_filter = currentCustomerFilter;
+                d.brand_filter = currentBrandFilter;
+                d.date_from = currentDateFrom;
+                d.date_to = currentDateTo;
             },
             error: function(xhr, error, code) {
                 Swal.fire({
@@ -284,13 +352,25 @@ $(document).ready(function() {
     $('.status-filter').removeClass('active');
     $('.status-filter[data-status="new"]').addClass('active');
 
+    function toggleExportButton() {
+        if (filterApplied) {
+            $('#btn-export-excel').removeClass('disabled').css('pointer-events', '');
+        } else {
+            $('#btn-export-excel').addClass('disabled').css('pointer-events', 'none');
+        }
+    }
+
+    toggleExportButton();
+
     $('.status-filter').on('click', function() {
         const status = $(this).data('status');
         $('.status-filter').removeClass('active');
         $(this).addClass('active');
         currentStatusFilter = status;
-        
+        filterApplied = true;
+        toggleExportButton();
         table.ajax.reload();
+        updateStatusCounts();
     });
     @endcan
 
@@ -388,6 +468,12 @@ $(document).ready(function() {
         $.ajax({
             url: "{{ route('marketing.sample-requests.status-counts') }}",
             method: 'GET',
+            data: {
+                customer_filter: currentCustomerFilter,
+                brand_filter: currentBrandFilter,
+                date_from: currentDateFrom,
+                date_to: currentDateTo
+            },
             success: function(response) {
                 $('.status-filter[data-status="all"] .status-count').text(response.total);
                 $('.status-filter[data-status="new"] .status-count').text(response.counts.new || 0);
@@ -398,6 +484,50 @@ $(document).ready(function() {
             }
         });
     }
+
+    $('.select2').select2({
+        placeholder: 'Pilih...',
+        allowClear: true,
+        width: '100%',
+        theme: 'bootstrap'
+    });
+
+    $('#btn-apply-filter').on('click', function() {
+        currentCustomerFilter = $('#filter-customer').val() || '';
+        currentBrandFilter = $('#filter-brand').val() || '';
+        currentDateFrom = $('#filter-date-from').val() || '';
+        currentDateTo = $('#filter-date-to').val() || '';
+        filterApplied = true;
+        toggleExportButton();
+        table.ajax.reload();
+        updateStatusCounts();
+    });
+
+    $('#btn-reset-filter').on('click', function() {
+        $('#filter-customer').val('').trigger('change');
+        $('#filter-brand').val('').trigger('change');
+        $('#filter-date-from').val('');
+        $('#filter-date-to').val('');
+        currentCustomerFilter = '';
+        currentBrandFilter = '';
+        currentDateFrom = '';
+        currentDateTo = '';
+        filterApplied = true;
+        toggleExportButton();
+        table.ajax.reload();
+        updateStatusCounts();
+    });
+
+    $('#btn-export-excel').on('click', function() {
+        if (!filterApplied) return;
+        const params = new URLSearchParams();
+        params.set('status_filter', currentStatusFilter);
+        if (currentCustomerFilter) params.set('customer_filter', currentCustomerFilter);
+        if (currentBrandFilter) params.set('brand_filter', currentBrandFilter);
+        if (currentDateFrom) params.set('date_from', currentDateFrom);
+        if (currentDateTo) params.set('date_to', currentDateTo);
+        window.location.href = "{{ route('marketing.sample-requests.export-excel') }}?" + params.toString();
+    });
     @endcan
 });
 </script>

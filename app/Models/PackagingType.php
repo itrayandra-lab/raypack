@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PackagingType extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'm_packaging_type';
 
@@ -17,10 +18,12 @@ class PackagingType extends Model
         'material_id',
         'product_id',
         'item',
+        'image',
         'supplier_id',
         'netto',
         'uom_id',
-        'type'
+        'type',
+        'is_active',
     ];
 
     public function setPackageNameAttribute($value)

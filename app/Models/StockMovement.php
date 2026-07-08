@@ -23,6 +23,7 @@ class StockMovement extends Model
         'product_id',
         'notes',
         'created_by',
+        'stock_reserve_id',
     ];
 
     protected $casts = [
@@ -52,5 +53,10 @@ class StockMovement extends Model
     public function convertedUom()
     {
         return $this->belongsTo(Uom::class, 'converted_uom_id');
+    }
+
+    public function reserve()
+    {
+        return $this->belongsTo(StockReserve::class, 'stock_reserve_id');
     }
 }

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaProcedure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
 class FormulaProcedureController extends Controller
@@ -97,7 +96,7 @@ class FormulaProcedureController extends Controller
 
         $procedure->update([
             'description' => $request->description,
-            'logged_at' => now() // Update timestamp when edited
+            'logged_at' => now() 
         ]);
 
         return response()->json([

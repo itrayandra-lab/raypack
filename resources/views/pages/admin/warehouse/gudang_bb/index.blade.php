@@ -9,6 +9,17 @@
 }
 .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 32px; padding-left: 12px; }
 .select2-container--default .select2-selection--single .select2-selection__arrow { height: 32px; }
+.select2-container--default .select2-selection--multiple .select2-selection__choice {
+    /* background-color: #3c8dbc; */
+    /* border-color: #367fa9; */
+    /* color: #fff; */
+    /* padding: 1px 6px; */
+    font-size: 12px;
+}
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    color: #fff;
+    margin-right: 4px;
+}
 </style>
 @endpush
 
@@ -18,10 +29,13 @@
 
         {{-- Filter Card --}}
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="togglePanel(this, '#filter-body')">
+                <h3 class="panel-title" style="margin:0"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+                <button type="button" class="btn btn-sm btn-default toggle-btn" style="padding:1px 8px;font-size:11px;pointer-events:none">
+                    <i class="fa fa-chevron-down"></i> Buka Filter
+                </button>
             </div>
-            <div class="panel-body">
+            <div id="filter-body" class="panel-body" style="display:none">
                 <div class="row">
                     <div class="col-md-3">
                         <div class="form-group">
@@ -100,6 +114,38 @@
                             <label>&nbsp;</label>
                             <button type="button" id="btn-reset" class="btn btn-default btn-block">
                                 <i class="fa fa-times"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Cetak Label Card --}}
+        <div class="panel panel-light">
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="togglePanel(this, '#print-label-body')">
+                <h3 class="panel-title" style="margin:0"><i class="fa fa-print"></i> Cetak Label Batch Bahan Baku</h3>
+                <button type="button" class="btn btn-sm btn-default toggle-btn" style="padding:1px 8px;font-size:11px;pointer-events:none">
+                    <i class="fa fa-chevron-down"></i> Buka Percetakan
+                </button>
+            </div>
+            <div id="print-label-body" class="panel-body" style="display:none">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Pilih Batch <small class="text-muted">(cari & multi-select)</small></label>
+                            <select id="filter-batch-label" class="form-control" style="width:100%" multiple>
+                                @foreach($batches as $b)
+                                    <option value="{{ $b['id'] }}">{{ $b['text'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button type="button" id="btn-print-label" class="btn btn-success btn-block">
+                                <i class="fa fa-print"></i> Print Label
                             </button>
                         </div>
                     </div>
@@ -265,9 +311,20 @@
                 {{-- Alert hasil --}}
                 <div id="keluar-alert" style="display:none;margin-top:10px;"></div>
 
-                <div class="form-group" style="margin-top:12px;">
-                    <label>Catatan <small class="text-muted">(opsional)</small></label>
-                    <textarea id="modal_notes" class="form-control" rows="2" placeholder="Catatan pengeluaran..."></textarea>
+                <div class="row" style="margin-top:12px;">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Tanggal <span class="text-danger">*</span></label>
+                            <input type="date" id="modal_transaction_date" class="form-control"
+                                   value="{{ date('Y-m-d') }}">
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Catatan <small class="text-muted">(opsional)</small></label>
+                            <textarea id="modal_notes" class="form-control" rows="2" placeholder="Catatan pengeluaran..."></textarea>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -284,13 +341,60 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function () {
+    // Toggle collapsible panels
+    window.togglePanel = function(header, bodyId) {
+        var $body = $(bodyId);
+        var $btn = $(header).find('.toggle-btn');
+        $body.slideToggle();
+        $btn.find('i').toggleClass('fa-chevron-down fa-chevron-up');
+        var txt = $btn.text().trim();
+        if (bodyId === '#filter-body') {
+            $btn.text(txt.indexOf('Buka') === 0 ? 'Tutup Filter' : 'Buka Filter');
+        } else {
+            $btn.text(txt.indexOf('Buka') === 0 ? 'Tutup Percetakan' : 'Buka Percetakan');
+        }
+    };
+
     // Initialize Select2
     $('#filter-supplier').select2({
         placeholder: 'Pilih Supplier',
         allowClear: true,
         language: { noResults: function() { return "Tidak ada hasil"; } }
+    });
+
+    $('#filter-batch-label').select2({
+        placeholder: 'Cari batch...',
+        allowClear: true,
+        multiple: true,
+        language: { noResults: function() { return "Tidak ada hasil"; } },
+        width: '100%',
+        minimumInputLength: 0,
+        delay: 400,
+        ajax: {
+            url: '{{ route("warehouse.gudang-bb.search-batches") }}',
+            dataType: 'json',
+            data: function (params) {
+                return { q: params.term || '', page: params.page || 1 };
+            },
+            processResults: function (data) {
+                return { results: data.results, pagination: data.pagination };
+            },
+            cache: true
+        }
+    });
+
+    // Print label batch
+    $('#btn-print-label').on('click', function() {
+        var ids = $('#filter-batch-label').val();
+        if (!ids || ids.length === 0) {
+            Swal.fire('Pilih Batch', 'Pilih minimal 1 batch untuk dicetak.', 'warning');
+            return;
+        }
+        var url = '{{ route("warehouse.gudang-bb.print-label-batch") }}?ids[]=' + ids.join('&ids[]=');
+        window.open(url, '_blank');
     });
 
     let filterSupplier = '';
@@ -379,6 +483,7 @@ $(document).ready(function () {
         filterStockThreshold = '';
         filterDateFrom       = '';
         filterDateTo         = '';
+        $('#filter-batch-label').val(null).trigger('change');
         table.ajax.reload();
     });
 
@@ -508,7 +613,7 @@ $(document).ready(function () {
     $('#btn-submit-keluar').on('click', function() {
         var mode    = $('#modal_mode').val();
         var stockId = $('#modal_stock_id').val();
-        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val() };
+        var payload = { _token: '{{ csrf_token() }}', mode: mode, notes: $('#modal_notes').val(), transaction_date: $('#modal_transaction_date').val() };
 
         if (mode === 'direct') {
             var qty = parseFloat($('#modal_qty_direct').val()) || 0;
@@ -519,8 +624,6 @@ $(document).ready(function () {
             payload.qty          = qty;
             payload.reference_no = ref;
         } else {
-            var ref = 'BOOKING/' + stockId + '/' + Date.now();
-
             var selected = [];
             $('.check-reserve:checked').each(function() {
                 var $row = $(this).closest('tr');
@@ -529,7 +632,7 @@ $(document).ready(function () {
             });
             if (selected.length === 0) { showModalAlert('danger', 'Pilih minimal 1 booking.'); return; }
 
-            payload.reference_no = ref;
+            payload.reference_no = '';
             $.each(selected, function(i, item) {
                 payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
                 payload['reserves[' + i + '][qty]']        = item.qty;
@@ -580,6 +683,7 @@ $(document).ready(function () {
     // Reset modal saat ditutup
     $('#modalKeluar').on('hidden.bs.modal', function() {
         $('#modal_qty_direct, #modal_ref_direct, #modal_notes').val('');
+        $('#modal_transaction_date').val('{{ date('Y-m-d') }}');
         $('#reserve-tbody').empty();
         $('#badge-reserve-count').hide();
         $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);

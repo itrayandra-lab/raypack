@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
+use App\Fpdf\ProcedurePrintFpdf;
 use App\Models\Formula;
 use App\Models\FormulaProcedure;
 use Illuminate\Http\Request;
@@ -101,158 +102,11 @@ class ProcedureController extends Controller
             'procedures',
         ])->findOrFail($formulaId);
 
-        $primaryBlue = [17, 85, 204];
-        $lightBlue   = [238, 243, 252];
-        $fullWidth   = 204;
+        $pdf = new ProcedurePrintFpdf($formula);
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
 
-        $getNbLines = function ($w, $txt) {
-            if ($w <= 0) return 1;
-            $lines = 0;
-            foreach (explode("\n", $txt) as $paragraph) {
-                $lineText = '';
-                foreach (explode(' ', $paragraph) as $word) {
-                    $test = $lineText === '' ? $word : $lineText . ' ' . $word;
-                    if (\Fpdf::GetStringWidth($test) > ($w - 1)) {
-                        $lines++;
-                        $lineText = $word;
-                    } else {
-                        $lineText = $test;
-                    }
-                }
-                $lines++;
-            }
-            return max(1, $lines);
-        };
-
-        \Fpdf::AddPage('P', 'A4');
-        \Fpdf::SetMargins(3, 3, 3);
-        \Fpdf::SetAutoPageBreak(true, 3);
-
-        // ── HEADER ────────────────────────────────────────────────────────────
-        \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        \Fpdf::Rect(3, 3, $fullWidth, 12, 'F');
-
-        $logoPath = public_path('assets/Asset 1@3x.png');
-        if (file_exists($logoPath)) \Fpdf::Image($logoPath, 177, 4, 25);
-
-        \Fpdf::SetFont('Arial', 'B', 10);
-        \Fpdf::SetTextColor(255, 255, 255);
-        \Fpdf::SetXY(6, 8);
-        \Fpdf::Cell(100, 5, 'Research & Development', 0, 1, 'L');
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetY(18);
-
-        // ── KETERANGAN ────────────────────────────────────────────────────────
-        \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        \Fpdf::SetTextColor(255, 255, 255);
-        \Fpdf::Cell($fullWidth, 4, ' KETERANGAN', 0, 1, 'L', true);
-        \Fpdf::Ln(0.3);
-        \Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::Cell($fullWidth, 20, '', 1, 1, 'L', true);
-        \Fpdf::Ln(2);
-
-        // ── INFORMASI FORMULASI ───────────────────────────────────────────────
-        \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        \Fpdf::SetTextColor(255, 255, 255);
-        \Fpdf::Cell($fullWidth, 4, ' INFORMASI FORMULASI', 0, 1, 'L', true);
-        \Fpdf::Ln(0.3);
-
-        $colLabel = 35;
-        $colValue = 67;
-
-        $drawInfoRow = function ($l1, $v1, $l2, $v2) use ($colLabel, $colValue, $primaryBlue, $lightBlue, $getNbLines) {
-            $lines1 = $getNbLines($colValue - 2, $v1);
-            $lines2 = $getNbLines($colValue - 2, $v2);
-            $rowH   = max(max($lines1, $lines2) * 3, 4);
-            $currY  = \Fpdf::GetY();
-
-            \Fpdf::SetFont('Arial', 'B', 6);
-            \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-            \Fpdf::SetTextColor(255, 255, 255);
-            \Fpdf::Cell($colLabel, $rowH, ' ' . $l1, 0, 0, 'L', true);
-
-            \Fpdf::SetFont('Arial', '', 6);
-            \Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-            \Fpdf::SetTextColor(0, 0, 0);
-            $vx = \Fpdf::GetX(); $vy = \Fpdf::GetY();
-            \Fpdf::Cell($colValue, $rowH, '', 0, 0, 'L', true);
-            \Fpdf::SetXY($vx + 0.5, $vy + ($rowH - $lines1 * 3) / 2);
-            \Fpdf::MultiCell($colValue - 1, 3, $v1, 0, 'L');
-
-            \Fpdf::SetXY(\Fpdf::GetX() + $colLabel + $colValue - \Fpdf::GetX() + 3 + $colLabel + $colValue, $currY);
-            // right pair
-            \Fpdf::SetXY(3 + $colLabel + $colValue, $currY);
-            \Fpdf::SetFont('Arial', 'B', 6);
-            \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-            \Fpdf::SetTextColor(255, 255, 255);
-            \Fpdf::Cell($colLabel, $rowH, ' ' . $l2, 0, 0, 'L', true);
-
-            \Fpdf::SetFont('Arial', '', 6);
-            \Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-            \Fpdf::SetTextColor(0, 0, 0);
-            $vx2 = \Fpdf::GetX(); $vy2 = \Fpdf::GetY();
-            \Fpdf::Cell($colValue, $rowH, '', 0, 1, 'L', true);
-            \Fpdf::SetXY($vx2 + 0.5, $vy2 + ($rowH - $lines2 * 3) / 2);
-            \Fpdf::MultiCell($colValue - 1, 3, $v2, 0, 'L');
-
-            \Fpdf::SetY($currY + $rowH + 0.2);
-        };
-
-        $netto = rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit;
-        $drawInfoRow('No Formulasi',  $formula->formula_no,              'Tanggal Trial', $formula->trial_date ? $formula->trial_date->format('d/m/Y') : '-');
-        $drawInfoRow('Customer',      $formula->customer->full_name ?? '-', 'Analyst',    $formula->operator->name ?? '-');
-        $drawInfoRow('Produk',        $formula->product_name,            'Formulator',    $formula->formulator->name ?? '-');
-        $drawInfoRow('Netto',         $netto,                            'Sales',         $formula->sales->nama ?? '-');
-
-        \Fpdf::Ln(1);
-
-        // ── PROSEDUR PEMBUATAN ────────────────────────────────────────────────
-        \Fpdf::SetFont('Arial', 'B', 7);
-        \Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        \Fpdf::SetTextColor(255, 255, 255);
-        \Fpdf::Cell($fullWidth, 4, ' PROSEDUR PEMBUATAN', 0, 1, 'L', true);
-        \Fpdf::Ln(0.3);
-
-        $colStep = 24;
-        $colProc = $fullWidth - $colStep;
-
-        \Fpdf::SetFont('Arial', 'B', 6);
-        \Fpdf::Cell($colStep, 6, 'Step', 1, 0, 'C', true);
-        \Fpdf::Cell($colProc, 6, 'Prosedur', 1, 1, 'C', true);
-
-        \Fpdf::SetTextColor(0, 0, 0);
-        \Fpdf::SetFont('Arial', '', 6);
-
-        foreach ($formula->procedures->sortBy('step_no') as $proc) {
-            $nb = $getNbLines($colProc, $proc->description);
-            $h  = max($nb * 3, 7);
-
-            if (\Fpdf::GetY() + $h > 287) {
-                \Fpdf::AddPage();
-            }
-
-            $currY = \Fpdf::GetY();
-            \Fpdf::Cell($colStep, $h, $proc->phase . ' - ' . $proc->step_no, 1, 0, 'C');
-
-            $x = \Fpdf::GetX(); $y = \Fpdf::GetY();
-            \Fpdf::Cell($colProc, $h, '', 1, 0);
-            \Fpdf::SetXY($x, $y + ($h - $nb * 3) / 2);
-            \Fpdf::MultiCell($colProc, 3, $proc->description, 0, 'L');
-            \Fpdf::SetY($currY + $h);
-        }
-
-        // 3 baris kosong untuk catatan manual
-        for ($i = 0; $i < 3; $i++) {
-            if (\Fpdf::GetY() + 7 > 287) \Fpdf::AddPage();
-            \Fpdf::Cell($colStep, 7, '', 1, 0, 'C');
-            \Fpdf::Cell($colProc, 7, '', 1, 1, 'L');
-        }
-
-        $filename = 'Prosedur_' . str_replace('/', '_', $formula->formula_no) . '.pdf';
-        return response(\Fpdf::Output('S', $filename))
+        return response($output)
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }

@@ -237,7 +237,7 @@ class FormulaSpecificationController extends Controller
         }
 
         $statusOptions = FormulaSpecification::getStatusOptions();
-        $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('type', 'Primary Master')->where('is_active', true)->orderBy('package_name')->get();
         $formTypes = form_types();
 
        $operators = Employee::whereHas('company', function ($q) {
@@ -358,7 +358,7 @@ class FormulaSpecificationController extends Controller
             ->get();
             
         $statusOptions = FormulaSpecification::getStatusOptions();
-        $packagingTypes = PackagingType::where('type', 'Primary')->orderBy('package_name')->get();
+        $packagingTypes = PackagingType::where('type', 'Primary Master')->where('is_active', true)->orderBy('package_name')->get();
         $formTypes = form_types();
         $operators = Employee::whereHas('division', function ($q) {
             $q->where('code_div', 'RND');

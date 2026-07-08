@@ -65,6 +65,7 @@
                     <thead>
                         <tr>
                             <th>No</th>
+                            <th>Gambar</th>
                             <th>Nama Kemasan</th>
                             <th>Tipe Kemasan</th>
                             <th>Material</th>
@@ -73,6 +74,7 @@
                             <th>Netto</th>
                             <th>Satuan</th>
                             <th>Supplier</th>
+                            <th>Status</th>
                             @canany(['edit packaging types', 'delete packaging types'])
                             <th>Aksi</th>
                             @endcanany
@@ -97,6 +99,7 @@ $(document).ready(function() {
         ajax: "{{ route('packaging-types.index') }}",
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'image_thumb', name: 'image', orderable: false, searchable: false },
             { data: 'package_name', name: 'package_name' },
             { data: 'type_badge', name: 'type_badge' },
             { data: 'material_name', name: 'material_name' },
@@ -105,6 +108,7 @@ $(document).ready(function() {
             { data: 'capacity_display', name: 'capacity_display' },
             { data: 'uom_name', name: 'uom_name' },
             { data: 'supplier_name', name: 'supplier_name' },
+            { data: 'status', name: 'is_active', searchable: false, orderable: false },
             @canany(['edit packaging types', 'delete packaging types'])
             { data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
@@ -118,18 +122,77 @@ $(document).ready(function() {
         const form = this;
         
         Swal.fire({
-            title: 'Yakin ingin menghapus?',
-            text: 'Data yang dihapus tidak dapat dikembalikan!',
+            title: 'Yakin ingin mengarsipkan?',
+            text: 'Data akan diarsipkan dan tidak muncul di pilihan, tetapi referensi tetap aman.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
+            confirmButtonText: 'Ya, Arsipkan!',
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
                 form.submit();
             }
+        });
+    });
+    @endcan
+
+    @can('edit packaging types')
+    $(document).on('click', '.editable-type', function() {
+        const $this = $(this);
+        if ($this.find('select').length) return;
+
+        const id = $this.data('id');
+        const currentType = $this.data('type');
+        const origHtml = $this.html();
+        const types = ['Primary','Primary Master','Secondary','Secondary Master','Tertiary','Packaging Features'];
+
+        const $select = $('<select class="form-control" style="min-width:130px;height:28px;padding:2px 6px;font-size:12px">');
+        $.each(types, function(i, t) {
+            $select.append($('<option>', { value: t, text: t, selected: t === currentType }));
+        });
+
+        $this.html($select);
+        $select.focus();
+
+        $select.on('change', function() {
+            const newType = $(this).val();
+            if (newType === currentType) {
+                $this.html(origHtml);
+                return;
+            }
+
+            $.ajax({
+                url: '{{ url("portal/packaging-types") }}/' + id + '/update-type',
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    type: newType
+                },
+                success: function(res) {
+                    if (res.success) {
+                        const badgeHtml = '<span class="badge badge-' + res.badge + '">' + res.type + '</span>';
+                        $this.data('type', res.type);
+                        $this.html(badgeHtml);
+                        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                    }
+                },
+                error: function(xhr) {
+                    let msg = 'Gagal mengupdate tipe';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Error', text: msg });
+                    $this.html(origHtml);
+                }
+            });
+        });
+
+        $select.on('blur', function() {
+            setTimeout(() => {
+                if (!$select.is(':focus')) {
+                    $this.html(origHtml);
+                }
+            }, 200);
         });
     });
     @endcan

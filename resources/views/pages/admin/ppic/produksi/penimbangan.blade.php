@@ -75,7 +75,6 @@
         </div>
     </div>
 </div>
-
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -261,7 +260,6 @@ $(document).ready(function () {
         table.ajax.reload();
     });
 
-    // Keterangan: Read more / Read less
     $(document).on('click', '.toggle-keterangan', function () {
         var $wrap = $(this).closest('.keterangan-wrap');
         var $short = $wrap.find('.keterangan-short');

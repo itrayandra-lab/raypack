@@ -360,9 +360,10 @@ StockMovement::create([
      *
      * @throws Exception
      */
-    public function releaseStock(StockReserve $reserve, float $qty, string $referenceNo, int $userId, ?string $notes = null): void
+    public function releaseStock(StockReserve $reserve, float $qty, string $referenceNo, int $userId, ?string $notes = null, ?string $transactionDate = null): void
     {
-        DB::transaction(function () use ($reserve, $qty, $referenceNo, $userId, $notes) {
+        $date = $transactionDate ?? now()->toDateString();
+        DB::transaction(function () use ($reserve, $qty, $referenceNo, $userId, $notes, $date) {
             if ($reserve->status !== 'Pending') {
                 throw new Exception("Pengeluaran tidak dapat diproses karena status booking bukan 'Pending'. Status saat ini: {$reserve->status}.");
             }
@@ -411,7 +412,7 @@ StockMovement::create([
 
             StockMovement::create([
                 'stock_id'          => $locked->id,
-                'transaction_date'  => now()->toDateString(),
+                'transaction_date'  => $date,
                 'batch_number'      => $locked->batch_number,
                 'movement_type'     => 'Keluar',
                 'qty_change'        => -$qty,
@@ -422,6 +423,7 @@ StockMovement::create([
                 'reference_no'      => $referenceNo,
                 'referensi_product' => $reserve->referensi_product,
                 'product_id'        => $reserve->product_id,
+                'stock_reserve_id'  => $reserve->id,
                 'notes'             => $finalNotes,
                 'created_by'        => $userId,
             ]);
@@ -436,9 +438,10 @@ StockMovement::create([
      *
      * @throws Exception
      */
-    public function directRelease(Stock $stock, float $qty, string $referenceNo, int $userId, ?string $notes = null): void
+    public function directRelease(Stock $stock, float $qty, string $referenceNo, int $userId, ?string $notes = null, ?string $transactionDate = null): void
     {
-        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId, $notes) {
+        $date = $transactionDate ?? now()->toDateString();
+        DB::transaction(function () use ($stock, $qty, $referenceNo, $userId, $notes, $date) {
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($stock->id);
 
@@ -470,7 +473,7 @@ StockMovement::create([
 
             StockMovement::create([
                 'stock_id'         => $locked->id,
-                'transaction_date' => now()->toDateString(),
+                'transaction_date' => $date,
                 'batch_number'     => $locked->batch_number,
                 'movement_type'    => 'Keluar',
                 'qty_change'       => -$qty,

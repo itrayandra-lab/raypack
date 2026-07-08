@@ -2,23 +2,25 @@
 
 namespace App\Http\Controllers\Admin\RnD;
 
+use App\Fpdf\FormulaPrintFpdf;
 use App\Http\Controllers\Controller;
-use App\Models\Formula;
-use App\Models\SampleRequest;
-use App\Models\Customer;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Employee;
-use App\Models\IngredientMaster;
+use App\Models\FeedbackRevision;
+use App\Models\Formula;
+use App\Models\FormulaDetail;
 use App\Models\IngredientFunction;
+use App\Models\IngredientMaster;
 use App\Models\Notification;
 use App\Models\ProductCategory;
+use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
-use Codedge\Fpdf\Facades\Fpdf;
 
 class FormulaController extends Controller
 {
@@ -775,7 +777,7 @@ class FormulaController extends Controller
 
         $originalFormula = Formula::findOrFail($id);
         $user = Auth::user();
-        $feedbackItemId = $request->get('feedback_item_id'); // Ambil dari query parameter
+        $feedbackItemId = $request->get('feedback_item_id'); 
 
         DB::beginTransaction();
         try {
@@ -814,9 +816,8 @@ class FormulaController extends Controller
 
             $newFormula->updateTotalPercentage();
 
-            // Jika trial ini dibuat dari feedback revisi, rekam ke tabel t_feedback_revisions
             if ($feedbackItemId) {
-                \App\Models\FeedbackRevision::create([
+                FeedbackRevision::create([
                     'feedback_item_id' => $feedbackItemId,
                     'original_formula_id' => $originalFormula->id,
                     'revision_formula_id' => $newFormula->id,
@@ -844,342 +845,11 @@ class FormulaController extends Controller
             'procedures', 'specification.packagingType'
         ])->findOrFail($id);
 
-        $packagingName = $formula->specification && $formula->specification->packagingType
-            ? $formula->specification->packagingType->package_name
-            : '-';
+        $pdf = new FormulaPrintFpdf($formula);
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
 
-        $salesName = $formula->sales ? $formula->sales->nama : '-';
-
-        Fpdf::AddPage('P', 'A4');
-        Fpdf::SetMargins(3, 3, 3);
-        Fpdf::SetAutoPageBreak(true, 3);
-
-        $fullWidth = 204;
-        $primaryBlue = [17, 85, 204]; 
-        $lightBlue = [238, 243, 252];
-
-        $getNbLines = function ($w, $txt) {
-            if ($w <= 0)
-                return 1;
-            $lines = 0;
-            $paragraphs = explode("\n", $txt);
-            foreach ($paragraphs as $paragraph) {
-                $words = explode(' ', $paragraph);
-                $lineText = '';
-                foreach ($words as $word) {
-                    $testLine = ($lineText === '') ? $word : $lineText . ' ' . $word;
-                    $testWidth = Fpdf::GetStringWidth($testLine);
-                    if ($testWidth > ($w - 1)) {
-                        $lines++;
-                        $lineText = $word;
-                    }
-                    else {
-                        $lineText = $testLine;
-                    }
-                }
-                $lines++; 
-            }
-            return max(1, $lines);
-        };
-
-        // --- HEADER ---
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::Rect(3, 3, $fullWidth, 12, 'F');
-
-        $logoPath = public_path('assets/Asset 1@3x.png');
-        if (file_exists($logoPath)) {
-            Fpdf::Image($logoPath, 177, 4, 25);
-        }
-
-        Fpdf::SetFont('Arial', 'B', 10);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetXY(6, 8);
-        Fpdf::Cell(100, 5, 'Research & Development', 0, 1, 'L');
-
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetY(18);
-
-        $colLabel = 35;
-        $colValue = 67;
-
-        // --- NOTES SECTION ---
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 4, ' KETERANGAN', 0, 1, 'L', true);
-        Fpdf::Ln(0.3);
-
-        // Empty notes area with border
-        Fpdf::SetFont('Arial', '', 6);
-        Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::Cell($fullWidth, 20, '', 1, 1, 'L', true); // 20mm height for notes
-        Fpdf::Ln(2);
-
-        // --- SECTION 1: INFORMASI FORMULASI ---
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 4, ' INFORMASI FORMULASI', 0, 1, 'L', true);
-        Fpdf::Ln(0.3);
-
-        $drawInfoRow = function ($label1, $value1, $label2, $value2) use ($colLabel, $colValue, $primaryBlue, $lightBlue, $getNbLines) {
-            Fpdf::SetFont('Arial', '', 6);
-            $lines1 = $getNbLines($colValue - 2, $value1);
-            $lines2 = $getNbLines($colValue - 2, $value2);
-            $maxLines = max($lines1, $lines2);
-            $rowHeight = $maxLines * 3;
-            if ($rowHeight < 4)
-                $rowHeight = 4;
-
-            $currX = Fpdf::GetX();
-            $currY = Fpdf::GetY();
-
-            // Left Pair
-            Fpdf::SetFont('Arial', 'B', 6);
-            Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-            Fpdf::SetTextColor(255, 255, 255);
-            Fpdf::Cell($colLabel, $rowHeight, ' ' . $label1, 0, 0, 'L', true);
-
-            Fpdf::SetFont('Arial', '', 6);
-            Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-            Fpdf::SetTextColor(0, 0, 0);
-
-            $valX = Fpdf::GetX();
-            $valY = Fpdf::GetY();
-            Fpdf::Cell($colValue, $rowHeight, '', 0, 0, 'L', true);
-            Fpdf::SetXY($valX + 0.5, $valY + ($rowHeight - ($lines1 * 3)) / 2);
-            Fpdf::MultiCell($colValue - 1, 3, $value1, 0, 'L');
-
-            Fpdf::SetXY($currX + $colLabel + $colValue, $currY);
-
-            // Right Pair
-            Fpdf::SetFont('Arial', 'B', 6);
-            Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-            Fpdf::SetTextColor(255, 255, 255);
-            Fpdf::Cell($colLabel, $rowHeight, ' ' . $label2, 0, 0, 'L', true);
-
-            Fpdf::SetFont('Arial', '', 6);
-            Fpdf::SetFillColor($lightBlue[0], $lightBlue[1], $lightBlue[2]);
-            Fpdf::SetTextColor(0, 0, 0);
-
-            $valX2 = Fpdf::GetX();
-            $valY2 = Fpdf::GetY();
-            Fpdf::Cell($colValue, $rowHeight, '', 0, 1, 'L', true); 
-            Fpdf::SetXY($valX2 + 0.5, $valY2 + ($rowHeight - ($lines2 * 3)) / 2); 
-            Fpdf::MultiCell($colValue - 1, 3, $value2, 0, 'L');
-
-            Fpdf::SetY($currY + $rowHeight + 0.2);
-        };
-
-        $devDate = $formula->specification && $formula->specification->dev_rnd_date
-            ? $formula->specification->dev_rnd_date->format('d/m/Y') : '-';
-        $netto = rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit;
-
-        $drawInfoRow('No Formulasi', $formula->formula_no, 'Tanggal Develop', $devDate);
-        $drawInfoRow('Customer', $formula->customer->full_name ?? '-', 'Kemasan', $packagingName);
-        $drawInfoRow('Produk', $formula->product_name, 'Analyst', $formula->operator->name ?? '-');
-        $drawInfoRow('Netto', $netto, 'Formulator', $formula->formulator->name ?? '-');
-
-        Fpdf::Ln(1);
-
-        // --- SECTION 2: SPESIFIKASI ---
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 4, ' SPESIFIKASI', 0, 1, 'L', true);
-        Fpdf::Ln(0.3);
-
-        $spec = $formula->specification;
-        $viscosity = ($spec->range_standard ?? '-') . ' | ' . ($spec->range_result ?? '-');
-        $ph = ($spec->ph_standard ?? '-') . ' | ' . ($spec->ph_result ?? '-');
-
-        $drawInfoRow('Bentuk', $spec->form_types ?? '-', 'Aroma', $spec->odor ?? '-');
-        $drawInfoRow('Warna', $spec->color ?? '-', 'Viskositas', $viscosity);
-        $drawInfoRow('pH', $ph, 'Homogenitas', $spec->homogeneity ?? '-');
-
-        Fpdf::Ln(1);
-
-        // --- SECTION 3: FORMULASI ---
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 4, ' FORMULASI', 0, 1, 'L', true);
-        Fpdf::Ln(0.3);
-
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetFont('Arial', 'B', 6);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-
-        $colNo = 6;
-        $colFase = 8;
-        $colBahan = 62;
-        $colPersen = 12;
-        $colTimbang = 16;
-        $colFungsi = 34;
-        $colSupplier = 36;
-        $colUpdate = 30;
-
-        Fpdf::Cell($colNo, 6, 'No', 1, 0, 'C', true);
-        Fpdf::Cell($colFase, 6, 'Fase', 1, 0, 'C', true);
-        Fpdf::Cell($colBahan, 6, 'Nama Bahan Baku', 1, 0, 'C', true);
-        Fpdf::Cell($colPersen, 6, '%', 1, 0, 'C', true);
-        Fpdf::Cell($colTimbang, 6, 'Ditimbang', 1, 0, 'C', true);
-        Fpdf::Cell($colFungsi, 6, 'Fungsi', 1, 0, 'C', true);
-        Fpdf::Cell($colSupplier, 6, 'Supplier', 1, 0, 'C', true);
-        Fpdf::Cell($colUpdate, 6, 'Penambahan', 1, 1, 'C', true);
-
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetFont('Arial', '', 6);
-        foreach ($formula->details as $index => $detail) {
-            $bahan = $detail->ingredientMaster ? $detail->ingredientMaster->name : '-';
-            $fungsi = $detail->function ? $detail->function->function_name : '-';
-            $supplier = $detail->supplier ? $detail->supplier->full_name : '-';
-            $update = $detail->note_change ?: '-';
-
-            // Calc max height
-            $nbBahan = $getNbLines($colBahan, $bahan);
-            $nbFungsi = $getNbLines($colFungsi, $fungsi);
-            $nbSupplier = $getNbLines($colSupplier, $supplier);
-            $nbUpdate = $getNbLines($colUpdate, $update);
-            $maxNb = max($nbBahan, $nbFungsi, $nbSupplier, $nbUpdate);
-            $h = 3 * $maxNb;
-            if ($h < 5)
-                $h = 5;
-
-            $currX = Fpdf::GetX();
-            $currY = Fpdf::GetY();
-
-            // Ensure no page break inside row
-            if ($currY + $h > 287) {
-                Fpdf::AddPage();
-                $currY = Fpdf::GetY();
-            }
-
-            // Draw No & Fase (Fixed height h)
-            Fpdf::Cell($colNo, $h, $index + 1, 1, 0, 'C');
-            Fpdf::Cell($colFase, $h, $detail->phase, 1, 0, 'C');
-
-            // Nama Bahan (Wrapped & Centered)
-            $x = Fpdf::GetX();
-            $y = Fpdf::GetY();
-            Fpdf::Cell($colBahan, $h, '', 1, 0);
-            $offsetBahan = ($h - ($nbBahan * 3)) / 2;
-            Fpdf::SetXY($x + 0.5, $y + $offsetBahan);
-            Fpdf::MultiCell($colBahan - 1, 3, $bahan, 0, 'L');
-            Fpdf::SetXY($x + $colBahan, $y);
-
-            // Persen & Timbang (Fixed height h, centered by FPDF)
-            Fpdf::Cell($colPersen, $h, rtrim(rtrim(number_format($detail->percentage, 3), '0'), '.'), 1, 0, 'R');
-            Fpdf::Cell($colTimbang, $h, rtrim(rtrim(number_format($detail->quantity_weighted, 3), '0'), '.'), 1, 0, 'R');
-
-            // Fungsi (Wrapped & Centered)
-            $x = Fpdf::GetX();
-            $y = Fpdf::GetY();
-            Fpdf::Cell($colFungsi, $h, '', 1, 0);
-            $offsetFungsi = ($h - ($nbFungsi * 3)) / 2;
-            Fpdf::SetXY($x + 0.5, $y + $offsetFungsi);
-            Fpdf::MultiCell($colFungsi - 1, 3, $fungsi, 0, 'L');
-            Fpdf::SetXY($x + $colFungsi, $y);
-
-            // Supplier (Wrapped & Centered)
-            $x = Fpdf::GetX();
-            $y = Fpdf::GetY();
-            Fpdf::Cell($colSupplier, $h, '', 1, 0);
-            $offsetSupplier = ($h - ($nbSupplier * 3)) / 2;
-            Fpdf::SetXY($x + 0.5, $y + $offsetSupplier);
-            Fpdf::MultiCell($colSupplier - 1, 3, $supplier, 0, 'L');
-            Fpdf::SetXY($x + $colSupplier, $y);
-
-            // Penambahan (Wrapped & Centered)
-            $x = Fpdf::GetX();
-            $y = Fpdf::GetY();
-            Fpdf::Cell($colUpdate, $h, '', 1, 0);
-            $offsetUpdate = ($h - ($nbUpdate * 3)) / 2;
-            Fpdf::SetXY($x + 0.5, $y + $offsetUpdate);
-            Fpdf::MultiCell($colUpdate - 1, 3, $update, 0, 'L');
-
-            Fpdf::SetY($currY + $h);
-        }
-
-        // Add 5 empty rows for manual phase additions
-        for ($i = 1; $i <= 5; $i++) {
-            $emptyRowHeight = 7; // Standard height for empty rows
-            
-            $currY = Fpdf::GetY();
-            // Check if we need a new page
-            if ($currY + $emptyRowHeight > 287) {
-                Fpdf::AddPage();
-                $currY = Fpdf::GetY();
-            }
-            
-            Fpdf::SetFont('Arial', '', 6);
-            Fpdf::SetTextColor(0, 0, 0);
-            
-            // Draw empty cells with borders
-            Fpdf::Cell($colNo, $emptyRowHeight, '', 1, 0, 'C');           // No
-            Fpdf::Cell($colFase, $emptyRowHeight, '', 1, 0, 'C');         // Fase
-            Fpdf::Cell($colBahan, $emptyRowHeight, '', 1, 0, 'L');        // Nama Bahan Baku
-            Fpdf::Cell($colPersen, $emptyRowHeight, '', 1, 0, 'R');       // %
-            Fpdf::Cell($colTimbang, $emptyRowHeight, '', 1, 0, 'R');      // Ditimbang
-            Fpdf::Cell($colFungsi, $emptyRowHeight, '', 1, 0, 'L');       // Fungsi
-            Fpdf::Cell($colSupplier, $emptyRowHeight, '', 1, 0, 'L');     // Supplier
-            Fpdf::Cell($colUpdate, $emptyRowHeight, '', 1, 1, 'L');       // Penambahan
-        }
-
-        Fpdf::SetFont('Arial', 'B', 6);
-        Fpdf::Cell($colNo + $colFase + $colBahan, 6, 'TOTAL', 1, 0, 'R');
-        Fpdf::Cell($colPersen, 6, rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.') . '%', 1, 0, 'R');
-        Fpdf::Cell($colTimbang, 6, rtrim(rtrim(number_format($formula->netto, 3), '0'), '.'), 1, 0, 'R');
-        Fpdf::Cell($colFungsi + $colSupplier + $colUpdate, 6, '', 1, 1, 'C'); // Empty cells to fill width
-
-        Fpdf::Ln(1);
-
-        // --- SECTION 4: PROSEDUR ---
-        Fpdf::SetFont('Arial', 'B', 7);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::Cell($fullWidth, 4, ' PROSEDUR PEMBUATAN', 0, 1, 'L', true);
-        Fpdf::Ln(0.3);
-
-        Fpdf::SetTextColor(255, 255, 255);
-        Fpdf::SetFont('Arial', 'B', 6);
-        Fpdf::SetFillColor($primaryBlue[0], $primaryBlue[1], $primaryBlue[2]);
-
-        $colStep = 24;
-        $colProc = $fullWidth - $colStep;
-        Fpdf::Cell($colStep, 6, 'Step', 1, 0, 'C', true);
-        Fpdf::Cell($colProc, 6, 'Prosedur', 1, 1, 'C', true);
-
-        Fpdf::SetTextColor(0, 0, 0);
-        Fpdf::SetFont('Arial', '', 6);
-        foreach ($formula->procedures as $proc) {
-            $nb = $getNbLines($colProc, $proc->description);
-            $h = 3 * $nb;
-            if ($h < 7)
-                $h = 7;
-
-            $currX = Fpdf::GetX();
-            $currY = Fpdf::GetY();
-            if ($currY + $h > 287) {
-                Fpdf::AddPage();
-                $currY = Fpdf::GetY();
-            }
-
-            Fpdf::Cell($colStep, $h, $proc->phase, 1, 0, 'C');
-
-            $x = Fpdf::GetX();
-            $y = Fpdf::GetY();
-            Fpdf::Cell($colProc, $h, '', 1, 0); // Border
-            $offsetProc = ($h - ($nb * 3)) / 2;
-            Fpdf::SetXY($x, $y + $offsetProc);
-            Fpdf::MultiCell($colProc, 3, $proc->description, 0, 'L');
-
-            Fpdf::SetY($currY + $h);
-        }
-
-        $filename = 'Formula_' . str_replace('/', '_', $formula->formula_no) . '.pdf';
-        return response(Fpdf::Output('S', $filename))
+        return response($output)
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
@@ -1217,7 +887,7 @@ class FormulaController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
@@ -1271,7 +941,7 @@ class FormulaController extends Controller
                 }
             }
         } elseif ($activeCompanyId) {
-            $company = \App\Models\Company::find($activeCompanyId);
+            $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('sampleRequest', function($srQuery) use ($company) {
@@ -1429,7 +1099,7 @@ class FormulaController extends Controller
             
             foreach ($sourceFormula->details as $sourceDetail) {
                 // Create new detail for target formula
-                \App\Models\FormulaDetail::create([
+                FormulaDetail::create([
                     'formula_id' => $targetFormula->id,
                     'phase' => $sourceDetail->phase,
                     'ingredient_master_id' => $sourceDetail->ingredient_master_id,
