@@ -231,6 +231,193 @@ class ProduksiController extends Controller
         return view('pages.admin.ppic.produksi.index', compact('page', 'statusCounts', 'totalCount', 'machines'));
     }
 
+    public function penimbangan(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        if ($request->ajax()) {
+            $query = ProductionItem::query()->setEagerLoads([])
+                ->select([
+                    'pi.*',
+                    'p.production_no',
+                    'p.netto as production_netto',
+                    'p.qty_po as production_qty_po',
+                    'p.qty_production as production_qty_production',
+                    'p.total_production as production_total_production',
+                    'p.total_lot as production_total_lot',
+                    'p.notes as production_notes',
+                    'p.check_id',
+                    'p.formula_id as production_formula_id',
+                    'p.uom_id as production_uom_id',
+                    'p.machine_id as production_machine_id',
+                    'c.overhead_type',
+                    'c.overhead_value',
+                    'c.po_id',
+                    'c.po_item_id',
+                    'c.formula_id as check_formula_id',
+                    'c.uom_id as check_uom_id',
+                    'po.po_number',
+                    'p.product_id',
+                    'poi.qty as po_item_qty',
+                    'prod.name as product_name',
+                    'b.brand_name',
+                    'f.formula_no',
+                    'u.symbol as uom_symbol',
+                    'mc.machine_name as batch_machine_name',
+                    'mp.machine_name as prod_machine_name',
+                ])
+                ->from('t_production_items as pi')
+                ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+                ->leftJoin('t_ppic_material_check as c', 'p.check_id', '=', 'c.id')
+                ->leftJoin('t_purchase_orders as po', 'c.po_id', '=', 'po.id')
+                ->leftJoin('t_purchase_orders_items as poi', 'c.po_item_id', '=', 'poi.id')
+                ->leftJoin('t_formula as f', function($j) {
+                    $j->whereRaw('COALESCE(p.formula_id, c.formula_id) = f.id');
+                })
+                ->leftJoin('m_uom as u', function($j) {
+                    $j->whereRaw('COALESCE(p.uom_id, c.uom_id) = u.id');
+                })
+                ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+                ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+                ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
+                ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->where(function($q) {
+                    $q->where('pi.status', 'in_progress')
+                      ->orWhereIn('pi.penimbangan_status', ['draft', 'diproses', 'menunggu_qc', 'revisi', 'karantina']);
+                })
+                ->orderByDesc('pi.created_at');
+
+            if ($request->filled('status_filter') && $request->status_filter !== 'all') {
+                if ($request->status_filter === 'revisi') {
+                    $query->whereIn('pi.penimbangan_status', ['revisi', 'pending', 'karantina']);
+                } else {
+                    $query->where('pi.penimbangan_status', $request->status_filter);
+                }
+            }
+
+            if ($request->filled('search') && $request->search['value'] != '') {
+                $search = $request->search['value'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('pi.batch_no', 'like', "%{$search}%")
+                      ->orWhere('po.po_number', 'like', "%{$search}%")
+                      ->orWhere('prod.name', 'like', "%{$search}%")
+                      ->orWhere('b.brand_name', 'like', "%{$search}%")
+                      ->orWhere('f.formula_no', 'like', "%{$search}%")
+                      ->orWhere('mc.machine_name', 'like', "%{$search}%")
+                      ->orWhere('mp.machine_name', 'like', "%{$search}%");
+                });
+            }
+
+            $fmtQty = function($v) {
+                $v = (float) $v;
+                if ($v == (int)$v) {
+                    return number_format($v, 0, ',', '.');
+                }
+                return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            };
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('product_info', function($pi) use ($fmtQty) {
+                    $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
+                    $formulaNo = $pi->formula_no ?? '-';
+                    $oriUom = $pi->uom_symbol ?? 'gr';
+                    $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . $oriUom : '';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $productName . ($netto ? ' ' . $netto : '') . '</strong><br>'
+                        . '<small class="text-muted">#' . $formulaNo . '</small>'
+                        . '</div>';
+                })
+                ->addColumn('setup_produksi', function($pi) {
+                    $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $pi->batch_no . '</strong>'
+                        . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . '</div>';
+                })
+                ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
+                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $nettoVal = (float)($pi->production_netto ?? 0);
+                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $estimasi = number_format(round($hasil), 0, ',', '.');
+                    return '<div style="line-height:1.6">'
+                        . '<span>Qty: ' . $qtyBatch . '</span><br>'
+                        . '<span>Estimasi: ' . $estimasi . ' pcs</span>'
+                        . '</div>';
+                })
+                ->addColumn('keterangan', function($pi) {
+                    $notes = e($pi->notes ?? '');
+                    if (empty($notes)) {
+                        return '<span class="text-muted">-</span>';
+                    } elseif (strlen($notes) > 50) {
+                        $short = e(substr($pi->notes, 0, 50)) . '...';
+                        return '<div class="keterangan-wrap" style="font-size:11px;line-height:1.3;">'
+                            . '<span class="keterangan-short">' . $short . '</span>'
+                            . '<span class="keterangan-full" style="display:none">' . $notes . '</span>'
+                            . ' <a href="javascript:void(0)" class="toggle-keterangan" style="font-size:10px">Read more</a>'
+                            . '</div>';
+                    }
+                    return '<span style="font-size:11px;">' . $notes . '</span>';
+                })
+                ->addColumn('status', function($pi) {
+                    $labels = [
+                        'draft'       => ['label' => 'DRAFT',       'class' => 'label-default'],
+                        'diproses'    => ['label' => 'DIPROSES',    'class' => 'label-warning'],
+                        'menunggu_qc' => ['label' => 'MENUNGGU QC', 'class' => 'label-info'],
+                        'revisi'      => ['label' => 'REVISI',      'class' => 'label-danger'],
+                        'karantina'   => ['label' => 'KARANTINA',   'class' => 'label-warning'],
+                        'pending'     => ['label' => 'PENDING',     'class' => 'label-default'],
+                        'release'     => ['label' => 'RELEASE',     'class' => 'label-success'],
+                        'reject'      => ['label' => 'DITOLAK',     'class' => 'label-danger'],
+                    ];
+                    $status = $pi->penimbangan_status ?? 'draft';
+                    $s = $labels[$status] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+                    return '<span class="label ' . $s['class'] . '" style="font-size:11px;">' . $s['label'] . '</span>';
+                })
+                ->addColumn('action', function($pi) {
+                    $status = $pi->penimbangan_status ?? 'draft';
+                    $btn = '<div class="btn-group">';
+                    $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    $btn .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span>';
+                    $btn .= '</button>';
+                    $btn .= '<ul class="dropdown-menu">';
+                    if ($status === 'draft') {
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-play"></i> Mulai Penimbangan</a></li>';
+                    } elseif ($status === 'diproses') {
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-forward"></i> Lanjutkan Penimbangan</a></li>';
+                    } elseif (in_array($status, ['revisi', 'karantina'])) {
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-pencil"></i> Perbaiki Penimbangan</a></li>';
+                    } elseif ($status === 'menunggu_qc') {
+                        $btn .= '<li><a href="' . route('ppic.penimbangan.qc.index') . '"><i class="fa fa-check-circle"></i> Lihat QC</a></li>';
+                    }
+                    $btn .= '<li><a href="' . route('ppic.produksi.show-item', $pi->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                    $btn .= '</ul>';
+                    $btn .= '</div>';
+                    return $btn;
+                })
+                ->rawColumns(['product_info', 'setup_produksi', 'jumlah_produksi', 'keterangan', 'status', 'action'])
+                ->make(true);
+        }
+
+        $baseQuery = ProductionItem::where(function($q) {
+            $q->where('status', 'in_progress')
+              ->orWhereIn('penimbangan_status', ['draft', 'diproses', 'menunggu_qc', 'revisi', 'karantina']);
+        });
+
+        $statusCounts = [
+            'draft'       => (clone $baseQuery)->where('penimbangan_status', 'draft')->count(),
+            'diproses'    => (clone $baseQuery)->where('penimbangan_status', 'diproses')->count(),
+            'menunggu_qc' => (clone $baseQuery)->where('penimbangan_status', 'menunggu_qc')->count(),
+            'revisi'      => (clone $baseQuery)->whereIn('penimbangan_status', ['revisi', 'pending'])->count(),
+            'karantina'   => (clone $baseQuery)->where('penimbangan_status', 'karantina')->count(),
+            'release'     => (clone $baseQuery)->where('penimbangan_status', 'release')->count(),
+            'reject'      => (clone $baseQuery)->where('penimbangan_status', 'reject')->count(),
+        ];
+        $totalCount = (clone $baseQuery)->count();
+
+        $page = 'PPIC - Penimbangan';
+        return view('pages.admin.ppic.produksi.penimbangan', compact('page', 'statusCounts', 'totalCount'));
+    }
+
     public function create()
     {
         abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
@@ -347,8 +534,50 @@ class ProduksiController extends Controller
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
+        $prod = $item->production;
+        $totalProduksiGram = (float)($prod?->total_production ?? 0);
+        $batchQtyGram = (float)$item->qty * 1000;
+
+        $bahanBaku = collect();
+        $check = $prod?->check;
+        if ($check && $totalProduksiGram > 0) {
+            $check->load(['details.ingredientMaster', 'details.supplier', 'details.formulaDetail']);
+            $reserveIds = $check->details->pluck('stock_reserve_id')->filter()->unique()->toArray();
+            $stockData = collect();
+            if (!empty($reserveIds)) {
+                $stockData = DB::table('t_stock_reserve as sr')
+                    ->join('t_stock as s', 'sr.stock_id', '=', 's.id')
+                    ->leftJoin('m_supplier as sup', 's.supplier_id', '=', 'sup.id')
+                    ->whereIn('sr.id', $reserveIds)
+                    ->select('sr.id as reserve_id', 's.batch_number', 'sup.supplier_name as supplier_name')
+                    ->get()
+                    ->keyBy('reserve_id');
+            }
+
+            $penimbanganData = \App\Models\Penimbangan::where('production_item_id', $item->id)
+                ->get()
+                ->keyBy('check_detail_id');
+
+            $bahanBaku = $check->details->map(function ($dt) use ($batchQtyGram, $totalProduksiGram, $uomSymbol, $stockData, $penimbanganData) {
+                $qtyKebutuhanTotal = (float)($dt->qty_kebutuhan ?? 0);
+                $qtyBatch = $totalProduksiGram > 0 ? ($qtyKebutuhanTotal * $batchQtyGram / $totalProduksiGram) : 0;
+                $sd = $stockData->get($dt->stock_reserve_id);
+                $pnm = $penimbanganData->get($dt->id);
+                return [
+                    'nama_bahan'   => $dt->ingredientMaster?->name ?? '-',
+                    'supplier'     => $sd?->supplier_name ?? $dt->supplier?->name ?? '-',
+                    'batch_no'     => $sd?->batch_number ?? '-',
+                    'qty'          => $qtyBatch,
+                    'uom'          => $uomSymbol,
+                    'qty_actual'   => $pnm ? (float)$pnm->qty_actual : null,
+                ];
+            })->filter(function ($row) {
+                return $row['nama_bahan'] !== '-';
+            })->values();
+        }
+
         $page = 'PPIC - Detail Batch';
-        return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines'));
+        return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines', 'bahanBaku'));
     }
 
     public function apiChecks(Request $request)

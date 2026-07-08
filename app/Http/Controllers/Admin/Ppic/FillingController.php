@@ -1,0 +1,887 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Ppic;
+
+use App\Http\Controllers\Controller;
+use App\Models\Filling;
+use App\Models\FillingHandover;
+use App\Models\FillingReject;
+use App\Models\FillingQc;
+use App\Models\FillingSampling;
+use App\Models\OperationActivity;
+use App\Models\ProductionItem;
+use App\Models\Stock;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Yajra\DataTables\Facades\DataTables;
+
+class FillingController extends Controller
+{
+    public function index(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        if ($request->ajax()) {
+            $query = ProductionItem::query()->setEagerLoads([])
+                ->select([
+                    'pi.*',
+                    'p.production_no',
+                    'p.netto as production_netto',
+                    'p.qty_production as production_qty_production',
+                    'p.total_production as production_total_production',
+                    'p.total_lot as production_total_lot',
+                    'p.product_id',
+                    'p.formula_id as production_formula_id',
+                    'p.uom_id as production_uom_id',
+                    'prod.name as product_name',
+                    'b.brand_name',
+                    'f.formula_no',
+                    'u.symbol as uom_symbol',
+                    'm.id as mixing_id',
+                    'm.status as mixing_status',
+                    'qcrec.status as qc_status',
+                    'qcrec.qc_no',
+                    'qcrec.checked_by as qc_checked_by',
+                    'qcrec.checked_at as qc_checked_at',
+                    'checker.name as checker_name',
+                    'fl.id as filling_id',
+                    'fl.status as filling_status',
+                ])
+                ->from('t_production_items as pi')
+                ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+                ->join('t_mixing as m', 'm.production_item_id', '=', 'pi.id')
+                ->join('t_mixing_qc as qcrec', 'qcrec.mixing_id', '=', 'm.id')
+                ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+                ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+                ->leftJoin('t_formula as f', 'p.formula_id', '=', 'f.id')
+                ->leftJoin('m_uom as u', 'p.uom_id', '=', 'u.id')
+                ->leftJoin('users as checker', 'qcrec.checked_by', '=', 'checker.id')
+                ->leftJoin('t_filling as fl', 'fl.production_item_id', '=', 'pi.id')
+                ->where('m.status', 'diterima')
+                ->where('qcrec.status', 'diterima')
+                ->orderByDesc('pi.created_at');
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('no_batch', function ($pi) {
+                    return '<strong>' . ($pi->batch_no ?? '-') . '</strong>';
+                })
+                ->addColumn('produk', function ($pi) {
+                    $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
+                    $formulaNo = $pi->formula_no ?? '-';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $productName . '</strong><br>'
+                        . '<small class="text-muted">#' . $formulaNo . '</small>'
+                        . '</div>';
+                })
+                ->addColumn('total_produksi', function ($pi) {
+                    $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $totalProd = (float) ($pi->production_total_production ?? 0);
+                    if ($totalProd == (int) $totalProd) {
+                        return number_format($totalProd, 0, ',', '.') . ' ' . $uomSymbol;
+                    }
+                    return rtrim(rtrim(number_format($totalProd, 3, ',', '.'), '0'), ',') . ' ' . $uomSymbol;
+                })
+                ->addColumn('qc_info', function ($pi) {
+                    $qcNo = $pi->qc_no ?? '-';
+                    $checkerName = $pi->checker_name ?? '-';
+                    $checkedAt = $pi->qc_checked_at ? date('d/m/Y H:i', strtotime($pi->qc_checked_at)) : '-';
+                    return '<div style="line-height:1.6">'
+                        . '<strong>#' . $qcNo . '</strong><br>'
+                        . '<small class="text-muted">' . $checkerName . ' | ' . $checkedAt . '</small>'
+                        . '</div>';
+                })
+                ->addColumn('status_filling', function ($pi) {
+                    $status = $pi->filling_status ?? null;
+                    $labels = [
+                        'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
+                        'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
+                        'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
+                        'check_qc' => ['label' => 'CHECK QC', 'class' => 'label-primary'],
+                        'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
+                        'selesai'  => ['label' => 'SELESAI',  'class' => 'label-success'],
+                    ];
+                    if (!$status) {
+                        return '<span class="label label-default">BELUM MULAI</span>';
+                    }
+                    $s = $labels[$status] ?? ['label' => $status, 'class' => 'label-default'];
+                    return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
+                })
+                ->addColumn('action', function ($pi) {
+                    $fillingId = $pi->filling_id;
+                    $fillingStatus = $pi->filling_status;
+
+                    $btn = '<div class="btn-group">';
+                    $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    $btn .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span>';
+                    $btn .= '</button>';
+                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $btn .= '<li>';
+                    $btn .= '<a href="' . route('ppic.filling.detail', $pi->id) . '">';
+                    $btn .= '<i class="fa fa-eye"></i> Detail';
+                    $btn .= '</a>';
+                    $btn .= '</li>';
+                    if (!$fillingId || in_array($fillingStatus, ['draft', 'pending'])) {
+                        $btn .= '<li>';
+                        $btn .= '<a href="' . route('ppic.filling.show', $pi->id) . '">';
+                        $btn .= '<i class="fa fa-play"></i> Proses Filling';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
+                    } elseif (in_array($fillingStatus, ['proses', 'check_qc', 'revisi'])) {
+                        $btn .= '<li>';
+                        $btn .= '<a href="' . route('ppic.filling.show', $pi->id) . '">';
+                        $btn .= '<i class="fa fa-pencil"></i> Lanjutkan';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
+                    }
+                    $btn .= '</ul>';
+                    $btn .= '</div>';
+                    return $btn;
+                })
+                ->rawColumns(['no_batch', 'produk', 'total_produksi', 'qc_info', 'status_filling', 'action'])
+                ->make(true);
+        }
+
+        $pageTitle = 'Filling';
+        $page = 'PPIC - Filling';
+        return view('pages.admin.ppic.filling.index', compact('pageTitle', 'page'));
+    }
+
+    public function show($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $item = ProductionItem::with([
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
+            'production.machine',
+            'mixing.operator',
+            'mixing.qc.checker',
+            'mixing.qc.items',
+            'filling.rejects',
+            'filling.qc.checker',
+            'filling.samples',
+            'filling.activities',
+            'filling.handovers',
+            'filling.kemasanItems.stock.packagingType',
+        ])->findOrFail($id);
+
+        if (!$item->mixing || $item->mixing->status !== 'diterima') {
+            abort(404, 'Data tidak ditemukan');
+        }
+
+        $filling = $item->filling;
+
+        if (!$filling) {
+            $filling = Filling::create([
+                'production_item_id' => $item->id,
+                'status' => 'draft',
+                'step' => 1,
+                'created_by' => Auth::id(),
+            ]);
+            $item->load('filling.rejects', 'filling.qc.checker', 'filling.samples', 'filling.activities', 'filling.handovers', 'filling.kemasanItems.stock.packagingType');
+            $filling = $item->filling;
+        }
+
+        $fmt = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $mixingQcStatus = null;
+        if ($filling->batch_ruahan) {
+            $batchItem = ProductionItem::where('batch_no', $filling->batch_ruahan)
+                ->whereHas('mixing.qc')
+                ->with('mixing.qc')
+                ->first();
+            if ($batchItem && $batchItem->mixing && $batchItem->mixing->qc) {
+                $mixingQcStatus = $batchItem->mixing->qc->status;
+            }
+        }
+
+        $totalPendingTime = 0;
+        $pendingCount = 0;
+        $elapsedSeconds = 0;
+        $activeActivity = null;
+
+        if ($filling->activities->count()) {
+            $activities = $filling->activities->sortBy('started_at');
+            $lastStart = null;
+            foreach ($activities as $act) {
+                if ($act->activity === 'START') {
+                    $lastStart = $act->started_at;
+                } elseif ($act->activity === 'PENDING' && $lastStart) {
+                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
+                    $lastStart = null;
+                    $pendingCount++;
+                } elseif ($act->activity === 'RESUME') {
+                    $lastStart = $act->started_at;
+                } elseif ($act->activity === 'FINISH' && $lastStart) {
+                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
+                    $lastStart = null;
+                }
+            }
+            if ($lastStart && in_array($filling->status, ['proses', 'draft'])) {
+                $elapsedSeconds = (int) now()->diffInSeconds($lastStart);
+            }
+            $activeActivity = $activities->last();
+        }
+
+        $pageTitle = 'Proses Filling - ' . ($item->batch_no ?? '-');
+        $page = 'PPIC - Filling';
+
+        return view('pages.admin.ppic.filling.edit', compact(
+            'pageTitle', 'page', 'item', 'filling', 'fmt',
+            'totalPendingTime', 'pendingCount', 'elapsedSeconds', 'activeActivity',
+            'mixingQcStatus'
+        ));
+    }
+
+    public function setupStore(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->step !== 1, 404);
+
+        $beratRuahan = $this->parseIndonesianNumber($request->berat_ruahan);
+        $nettoTarget = $this->parseIndonesianNumber($request->netto_target);
+        $toleransi = $this->parseIndonesianNumber($request->toleransi);
+
+        $request->merge([
+            'berat_ruahan' => $beratRuahan,
+            'netto_target' => $nettoTarget,
+            'toleransi' => $toleransi,
+        ]);
+
+        $request->validate([
+            'mesin_filling' => 'required|string|max:255',
+            'metode_transfer' => 'required|in:box,conveyor',
+            'batch_ruahan' => 'nullable|string|max:255',
+            'berat_ruahan' => 'nullable|numeric|min:0',
+            'tanggal_terima' => 'nullable|date',
+            'netto_target' => 'nullable|numeric|min:0',
+            'toleransi' => 'nullable|numeric|min:0',
+            'metode_ukur' => 'nullable|in:ml,gr',
+            'operators_text' => 'nullable|string|max:500',
+            'kemasan_items' => 'nullable|array',
+            'kemasan_items.*.stock_id' => 'nullable|integer|exists:t_stock,id',
+            'kemasan_items.*.kemasan_name' => 'nullable|string|max:255',
+            'kemasan_items.*.qty' => 'nullable|integer|min:1',
+        ]);
+
+        $filling->update([
+            'mesin_filling' => $request->mesin_filling,
+            'metode_transfer' => $request->metode_transfer,
+            'batch_ruahan' => $request->batch_ruahan,
+            'berat_ruahan' => $request->berat_ruahan,
+            'tanggal_terima' => $request->tanggal_terima ?: now(),
+            'netto_label' => $item->production?->netto,
+            'netto_target' => $request->netto_target,
+            'toleransi' => $request->toleransi,
+            'metode_ukur' => $request->metode_ukur ?? 'ml',
+            'operators_text' => $request->operators_text,
+            'updated_by' => Auth::id(),
+        ]);
+
+        if ($request->kemasan_items) {
+            $filling->kemasanItems()->delete();
+            foreach ($request->kemasan_items as $itemKemasan) {
+                if (!empty($itemKemasan['qty'])) {
+                    $filling->kemasanItems()->create([
+                        'stock_id' => $itemKemasan['stock_id'] ?? null,
+                        'kemasan_name' => $itemKemasan['kemasan_name'] ?? '',
+                        'batch_no' => $itemKemasan['batch_no'] ?? '',
+                        'qty' => $itemKemasan['qty'],
+                    ]);
+                }
+            }
+        }
+
+        $totalKemasanMasuk = $filling->kemasanItems()->sum('qty');
+        $filling->update(['kemasan_masuk' => $totalKemasanMasuk]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Data setup produksi filling berhasil disimpan.');
+    }
+
+    public function mulaiFilling($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->step !== 1 || $filling->status !== 'draft', 404);
+
+        if (!$filling->mesin_filling || !$filling->metode_transfer) {
+            return redirect()->route('ppic.filling.show', $item->id)
+                ->with('info', 'Lengkapi setup produksi filling terlebih dahulu.');
+        }
+
+        $now = now();
+        $filling->update([
+            'step' => 2,
+            'status' => 'proses',
+            'started_at' => $now,
+            'updated_by' => Auth::id(),
+        ]);
+
+        OperationActivity::create([
+            'context_type' => Filling::class,
+            'context_id' => $filling->id,
+            'activity' => 'START',
+            'note' => 'Mulai proses Filling',
+            'created_by' => Auth::id(),
+            'started_at' => $now,
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Proses filling dimulai.');
+    }
+
+    public function pending($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || !in_array($filling->status, ['proses']), 404);
+
+        $request = request();
+        $request->validate(['note' => 'nullable|string|max:500']);
+
+        $now = now();
+        $filling->update([
+            'status' => 'pending',
+            'updated_by' => Auth::id(),
+        ]);
+
+        OperationActivity::create([
+            'context_type' => Filling::class,
+            'context_id' => $filling->id,
+            'activity' => 'PENDING',
+            'note' => $request->note ?? 'Pending',
+            'created_by' => Auth::id(),
+            'started_at' => $now,
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Proses filling di-pending.');
+    }
+
+    public function lanjutProses($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->status !== 'pending', 404);
+
+        $now = now();
+        $filling->update([
+            'status' => 'proses',
+            'updated_by' => Auth::id(),
+        ]);
+
+        OperationActivity::create([
+            'context_type' => Filling::class,
+            'context_id' => $filling->id,
+            'activity' => 'RESUME',
+            'note' => 'Lanjutkan proses filling',
+            'created_by' => Auth::id(),
+            'started_at' => $now,
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Proses filling dilanjutkan.');
+    }
+
+    public function handoverStore(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->status !== 'proses' || $filling->step !== 2, 404);
+
+        $rules = [
+            'qty' => 'required|integer|min:1',
+            'catatan' => 'nullable|string|max:500',
+        ];
+
+        if ($filling->metode_transfer === 'box') {
+            $rules['box_no'] = 'required|string|max:100';
+        } else {
+            $rules['jam_kirim'] = 'required|date_format:H:i';
+        }
+
+        $request->validate($rules);
+
+        $handover = $filling->handovers()->create([
+            'box_no' => $filling->metode_transfer === 'box' ? $request->box_no : null,
+            'jam_kirim' => $filling->metode_transfer === 'conveyor' ? $request->jam_kirim : null,
+            'qty' => $request->qty,
+            'status' => 'menunggu_sekunder',
+            'catatan' => $request->catatan,
+            'created_by' => Auth::id(),
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Penyerahan ke sekunder berhasil dicatat.');
+    }
+
+    public function handoverUpdate($id, $handoverId)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling, 404);
+
+        $handover = FillingHandover::where('filling_id', $filling->id)
+            ->where('id', $handoverId)
+            ->firstOrFail();
+
+        $handover->update([
+            'status' => 'diterima',
+            'updated_by' => Auth::id(),
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Status penyerahan diubah menjadi diterima.');
+    }
+
+    public function handoverDestroy($id, $handoverId)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->step !== 2, 404);
+
+        $handover = FillingHandover::where('filling_id', $filling->id)
+            ->where('id', $handoverId)
+            ->firstOrFail();
+
+        $handover->delete();
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Data penyerahan berhasil dihapus.');
+    }
+
+    public function handoverEdit(Request $request, $id, $handoverId)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->status !== 'proses' || $filling->step !== 2, 404);
+
+        $handover = FillingHandover::where('filling_id', $filling->id)
+            ->where('id', $handoverId)
+            ->where('status', 'menunggu_sekunder')
+            ->firstOrFail();
+
+        $rules = [
+            'qty' => 'required|integer|min:1',
+            'catatan' => 'nullable|string|max:500',
+        ];
+
+        if ($filling->metode_transfer === 'box') {
+            $rules['box_no'] = 'required|string|max:100';
+        } else {
+            $rules['jam_kirim'] = 'required|date_format:H:i';
+        }
+
+        $request->validate($rules);
+
+        $handover->update([
+            'box_no' => $filling->metode_transfer === 'box' ? $request->box_no : null,
+            'jam_kirim' => $filling->metode_transfer === 'conveyor' ? $request->jam_kirim : null,
+            'qty' => $request->qty,
+            'catatan' => $request->catatan,
+            'updated_by' => Auth::id(),
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Data penyerahan berhasil diupdate.');
+    }
+
+    public function advanceStep(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || !in_array($filling->status, ['proses', 'pending', 'revisi']), 404);
+
+        $request->validate(['step' => 'required|integer|in:1,2,3']);
+
+        $filling->update([
+            'step' => (int) $request->step,
+            'updated_by' => Auth::id(),
+        ]);
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Berpindah ke step ' . $request->step . '.');
+    }
+
+    public function step3Store(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->step !== 3, 404);
+
+        $request->merge([
+            'sisa_ruahan' => $this->parseIndonesianNumber($request->sisa_ruahan),
+        ]);
+
+        $request->validate([
+            'sisa_ruahan' => 'nullable|numeric|min:0',
+            'operators_text' => 'nullable|string|max:500',
+            'catatan' => 'nullable|string',
+            'packaging_sisa' => 'nullable|array',
+            'packaging_sisa.*' => 'nullable|integer|min:0',
+            'packaging_reject' => 'nullable|array',
+            'packaging_reject.*' => 'nullable|integer|min:0',
+            'packaging_keterangan' => 'nullable|array',
+            'packaging_keterangan.*' => 'nullable|string|max:500',
+            'samples' => 'nullable|array',
+            'samples.*' => 'nullable|numeric|min:0',
+        ]);
+
+        $beratRuahan = (float) ($filling->berat_ruahan ?? 0);
+        $sisaRuahan = (float) ($request->sisa_ruahan ?? 0);
+        $losses = $beratRuahan - $sisaRuahan;
+
+        // Save per-packaging sisa, reject & keterangan
+        $totalSisaKemasan = 0;
+        $totalFillingQty = 0;
+        $filling->rejects()->delete();
+        if ($request->packaging_sisa) {
+            foreach ($request->packaging_sisa as $kmId => $sisa) {
+                $km = $filling->kemasanItems()->find($kmId);
+                if (!$km) continue;
+                $rejectQty = (int) ($request->packaging_reject[$kmId] ?? 0);
+                $keterangan = $request->packaging_keterangan[$kmId] ?? null;
+                $km->update([
+                    'sisa_qty' => $sisa ?: 0,
+                    'reject_qty' => $rejectQty,
+                    'keterangan' => $keterangan,
+                ]);
+                $totalSisaKemasan += (int) ($sisa ?: 0);
+                $totalFillingQty += (int) ($km->qty ?? 0) - (int) ($sisa ?: 0);
+
+                if ($rejectQty > 0) {
+                    $filling->rejects()->create([
+                        'kemasan_name' => $km->kemasan_name,
+                        'qty' => $rejectQty,
+                        'notes' => $keterangan ?: 'Reject ' . $km->batch_no,
+                    ]);
+                }
+            }
+        }
+
+        $filling->update([
+            'filling_output_qty' => $filling->handovers->sum('qty'),
+            'sisa_ruahan' => $request->sisa_ruahan,
+            'sisa_kemasan' => $totalSisaKemasan,
+            'losses' => $losses,
+            'operators_text' => $request->operators_text,
+            'catatan' => $request->catatan,
+            'updated_by' => Auth::id(),
+        ]);
+
+        if ($request->samples) {
+            $filling->samples()->delete();
+            foreach ($request->samples as $i => $netto) {
+                if ($netto !== null && $netto !== '') {
+                    $netto = $this->parseIndonesianNumber($netto);
+                    $filling->samples()->create([
+                        'sample_no' => $i + 1,
+                        'netto_aktual' => $netto,
+                    ]);
+                }
+            }
+        }
+
+        return redirect()->route('ppic.filling.show', $item->id)
+            ->with('success', 'Data laporan produksi filling berhasil disimpan.');
+    }
+
+    public function selesai($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || !in_array($filling->status, ['proses', 'revisi']) || $filling->step < 3, 404);
+
+        $now = now();
+        $filling->update([
+            'status' => 'check_qc',
+            'completed_at' => $now,
+            'updated_by' => Auth::id(),
+        ]);
+
+        OperationActivity::create([
+            'context_type' => Filling::class,
+            'context_id' => $filling->id,
+            'activity' => 'FINISH',
+            'note' => 'Selesai Filling',
+            'created_by' => Auth::id(),
+            'started_at' => $now,
+        ]);
+
+        return redirect()->route('ppic.filling.detail', $item->id)
+            ->with('success', 'Proses filling selesai. Menunggu pengecekan QC.');
+    }
+
+    public function qcShow($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $item = ProductionItem::with([
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
+            'production.machine',
+            'mixing.operator',
+            'filling.rejects',
+            'filling.qc.checker',
+            'filling.samples',
+            'filling.kemasanItems.stock.packagingType',
+        ])->findOrFail($id);
+
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->status !== 'check_qc', 404);
+
+        $fmt = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $avgFill = $filling->samples->avg('netto_aktual');
+        $minFill = $filling->samples->min('netto_aktual');
+        $maxFill = $filling->samples->max('netto_aktual');
+
+        $pageTitle = 'QC Filling - ' . ($item->batch_no ?? '-');
+        $page = 'PPIC - Filling';
+
+        return view('pages.admin.ppic.filling.qc_show', compact(
+            'pageTitle', 'page', 'item', 'filling', 'fmt',
+            'avgFill', 'minFill', 'maxFill'
+        ));
+    }
+
+    public function qcStore(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling || $filling->status !== 'check_qc', 404);
+
+        $request->validate([
+            'status' => 'required|in:sesuai,tidak_sesuai',
+            'catatan' => 'nullable|string',
+        ]);
+
+        $qc = $filling->qc ?: new FillingQc(['filling_id' => $filling->id]);
+        $qc->status = $request->status;
+        $qc->catatan = $request->catatan;
+        $qc->checked_by = Auth::id();
+        $qc->checked_at = now();
+        $qc->save();
+
+        if ($request->status === 'sesuai') {
+            $filling->update(['status' => 'selesai']);
+            return redirect()->route('ppic.filling.detail', $item->id)
+                ->with('success', 'QC Filling: Hasil sesuai. Proses filling selesai.');
+        } else {
+            $filling->update(['status' => 'revisi']);
+            return redirect()->route('ppic.filling.show', $item->id)
+                ->with('info', 'QC Filling: Hasil tidak sesuai. Silakan lakukan revisi.');
+        }
+    }
+
+    public function apiBatchRuahan(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $query = ProductionItem::query()->setEagerLoads([])
+            ->select('pi.id', 'pi.batch_no', 'm.status as mixing_status', 'q.status as qc_status')
+            ->from('t_production_items as pi')
+            ->join('t_mixing as m', 'm.production_item_id', '=', 'pi.id')
+            ->join('t_mixing_qc as q', 'q.mixing_id', '=', 'm.id')
+            ->whereNotNull('pi.batch_no');
+
+        if ($search = $request->q) {
+            $query->where('pi.batch_no', 'like', '%' . $search . '%');
+        }
+
+        $batches = $query->orderBy('pi.batch_no')
+            ->limit(50)
+            ->get()
+            ->map(function ($pi) {
+                $status = $pi->qc_status ?? $pi->mixing_status ?? 'unknown';
+                return [
+                    'id' => $pi->id,
+                    'batch_no' => $pi->batch_no,
+                    'status' => $status,
+                ];
+            });
+
+        return response()->json($batches);
+    }
+
+    public function apiKemasanStock(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $query = Stock::where('item_type', 'PackagingType')
+            ->where('warehouses_category', 'Gudang Bahan Pengemas')
+            ->where('status_qc', 'Release')
+            ->where('qty_available', '>', 0)
+            ->with('packagingType');
+
+        if ($search = $request->q) {
+            $query->where(function ($q) use ($search) {
+                $q->where('batch_number', 'like', '%' . $search . '%')
+                  ->orWhereHas('packagingType', function ($pq) use ($search) {
+                      $pq->where('package_name', 'like', '%' . $search . '%');
+                  });
+            });
+        }
+
+        $stocks = $query->orderBy('batch_number')
+            ->limit(50)
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'id' => $s->id,
+                    'batch_no' => $s->batch_number,
+                    'kemasan_name' => $s->packagingType?->package_name ?? 'Unknown',
+                    'qty_available' => (int) $s->qty_available,
+                ];
+            });
+
+        return response()->json($stocks);
+    }
+
+    public function apiChecklistToggle(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling, 404);
+
+        $request->validate([
+            'key' => 'required|string|in:line_clearance,cek_bahan_pengemas,cek_peralatan_kemas,cek_produk_ruahan,isi_dan_timbang',
+            'checked' => 'required|boolean',
+        ]);
+
+        $col = 'cl_' . $request->key;
+
+        $filling->update([
+            $col => $request->checked ? 'sudah_cek' : 'belum_cek',
+            'cl_checked_at' => now(),
+            'cl_checked_by' => Auth::id(),
+        ]);
+
+        return response()->json(['success' => true, 'checked' => $request->checked]);
+    }
+
+    private function parseIndonesianNumber($value)
+    {
+        if (is_null($value) || $value === '') {
+            return null;
+        }
+        if (is_numeric($value)) {
+            return $value;
+        }
+        $value = str_replace('.', '', $value);
+        $value = str_replace(',', '.', $value);
+        return $value;
+    }
+
+    public function detail($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $item = ProductionItem::with([
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
+            'production.machine',
+            'mixing.operator',
+            'mixing.qc.checker',
+            'mixing.qc.items',
+            'filling.rejects',
+            'filling.qc.checker',
+            'filling.samples',
+            'filling.activities',
+            'filling.handovers',
+        ])->findOrFail($id);
+
+        if (!$item->mixing || $item->mixing->status !== 'diterima') {
+            abort(404, 'Data tidak ditemukan');
+        }
+
+        $filling = $item->filling;
+
+        $fmt = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $avgFill = $filling && $filling->samples->count() ? $filling->samples->avg('netto_aktual') : null;
+        $minFill = $filling && $filling->samples->count() ? $filling->samples->min('netto_aktual') : null;
+        $maxFill = $filling && $filling->samples->count() ? $filling->samples->max('netto_aktual') : null;
+
+        $totalPendingTime = 0;
+        $pendingCount = 0;
+        $effectiveSeconds = 0;
+        if ($filling && $filling->activities->count()) {
+            $activities = $filling->activities->sortBy('started_at');
+            $lastStart = null;
+            foreach ($activities as $act) {
+                if ($act->activity === 'START') {
+                    $lastStart = $act->started_at;
+                } elseif ($act->activity === 'PENDING' && $lastStart) {
+                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
+                    $lastStart = null;
+                    $pendingCount++;
+                } elseif ($act->activity === 'RESUME') {
+                    $lastStart = $act->started_at;
+                } elseif ($act->activity === 'FINISH' && $lastStart) {
+                    $effectiveSeconds += $act->started_at->diffInSeconds($lastStart);
+                    $lastStart = null;
+                }
+            }
+        }
+
+        $pageTitle = 'Detail Filling - ' . ($item->batch_no ?? '-');
+        $page = 'PPIC - Filling';
+
+        return view('pages.admin.ppic.filling.detail_readonly', compact(
+            'pageTitle', 'page', 'item', 'filling', 'fmt',
+            'avgFill', 'minFill', 'maxFill',
+            'totalPendingTime', 'pendingCount', 'effectiveSeconds'
+        ));
+    }
+}

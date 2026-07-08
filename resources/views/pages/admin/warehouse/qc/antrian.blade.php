@@ -2,22 +2,117 @@
 @section('title', 'Antrian Quality Control')
 
 @push('styles')
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap.min.css">
 <style>
-.filter-box {
-    background: #f9f9f9;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    padding: 12px 16px;
-    margin-bottom: 16px;
+.status-nav-wrapper {
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
 }
-.filter-box .form-group {
-    margin-bottom: 0;
+.status-nav-wrapper::-webkit-scrollbar { display: none; }
+.status-nav {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 12px;
+    min-width: max-content;
 }
+.status-item { flex: 1; }
+.status-link {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    text-decoration: none !important;
+    transition: all 0.2s ease-in-out;
+}
+.status-link:hover { background: #fcfcfc; border-color: #ccc; }
+.status-link.active {
+    border-color: #337ab7;
+    background: #f4f8fb;
+    border-width: 2px;
+}
+.status-icon {
+    width: 32px; height: 32px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    margin-right: 12px; color: #fff; font-size: 14px;
+}
+.bg-gray { background-color: #808b96; }
+.bg-info { background-color: #3498db; }
+.bg-warning { background-color: #f39c12; }
+.bg-success { background-color: #27ae60; }
+.bg-danger { background-color: #e74c3c; }
+.bg-primary { background-color: #337ab7; }
+.status-info { display: flex; flex-direction: column; }
+.status-label {
+    font-size: 11px; color: #888; font-weight: 600;
+    text-transform: uppercase; line-height: 1; margin-bottom: 4px;
+}
+.status-count { font-size: 16px; font-weight: 700; color: #333; line-height: 1; }
+.status-link.active .status-label { color: #337ab7; }
 </style>
 @endpush
 
 @section('content')
+
+{{-- Status Cards --}}
+<div class="row" style="margin-bottom:12px;">
+    <div class="col-md-12">
+        <div class="status-nav-wrapper">
+            <ul class="status-nav">
+                <li class="status-item">
+                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'antrian']) }}" class="status-link {{ ($statusFilter ?? 'antrian') === 'antrian' ? 'active' : '' }}">
+                        <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                        <div class="status-info">
+                            <span class="status-label">Antrian QC</span>
+                            <span class="status-count">{{ $totalCount }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li class="status-item">
+                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Check QC']) }}" class="status-link {{ ($statusFilter ?? '') === 'Check QC' ? 'active' : '' }}">
+                        <span class="status-icon bg-warning"><i class="fa fa-clock-o"></i></span>
+                        <div class="status-info">
+                            <span class="status-label">CHECK QC</span>
+                            <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li class="status-item">
+                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Karantina']) }}" class="status-link {{ ($statusFilter ?? '') === 'Karantina' ? 'active' : '' }}">
+                        <span class="status-icon bg-info"><i class="fa fa-exclamation-triangle"></i></span>
+                        <div class="status-info">
+                            <span class="status-label">KARANTINA</span>
+                            <span class="status-count">{{ $statusCounts['karantina'] }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li class="status-item">
+                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Release']) }}" class="status-link {{ ($statusFilter ?? '') === 'Release' ? 'active' : '' }}">
+                        <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                        <div class="status-info">
+                            <span class="status-label">RELEASE</span>
+                            <span class="status-count">{{ $statusCounts['release'] }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li class="status-item">
+                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Tolak']) }}" class="status-link {{ ($statusFilter ?? '') === 'Tolak' ? 'active' : '' }}">
+                        <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                        <div class="status-info">
+                            <span class="status-label">TOLAK</span>
+                            <span class="status-count">{{ $statusCounts['tolak'] }}</span>
+                        </div>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -33,20 +128,9 @@
                     <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif
 
-                {{-- Filter --}}
-                <div class="filter-box">
+                {{-- Quick Filter --}}
+                <div class="filter-box" style="background:#f9f9f9;border:1px solid #ddd;border-radius:4px;padding:12px 16px;margin-bottom:16px;">
                     <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Jenis Gudang</label>
-                                <select id="filter-category" class="form-control">
-                                    <option value="">Semua Jenis Gudang</option>
-                                    <option value="Gudang Bahan Baku">Gudang Bahan Baku</option>
-                                    <option value="Gudang Bahan Pengemas">Gudang Bahan Pengemas</option>
-                                    <option value="Gudang Produk Jadi">Gudang Produk Jadi</option>
-                                </select>
-                            </div>
-                        </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Cari Batch / Item</label>
@@ -89,17 +173,18 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap.min.js"></script>
 <script>
 $(document).ready(function () {
+    let params = new URLSearchParams(window.location.search);
+    let currentStatus = params.get('status_filter') || 'antrian';
+
     let table = $('#table-qc').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
-            url: "{{ route('warehouse.qc.antrian') }}",
+            url: "{{ url()->current() }}",
             data: function (d) {
-                d.warehouses_category = $('#filter-category').val();
+                d.status_filter = currentStatus;
                 d.search = $('#filter-search').val();
             }
         },
@@ -113,7 +198,7 @@ $(document).ready(function () {
             { data: 'status_badge', name: 'status_qc' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
-        order: [[3, 'desc']], // Order by date_in descending (terbaru di atas)
+        order: [[3, 'desc']],
         pageLength: 25,
         language: {
             processing: "Memuat data...",
@@ -132,25 +217,18 @@ $(document).ready(function () {
         }
     });
 
-    // Filter custom on change (tanpa reload halaman)
-    $('#filter-category').on('change', function () {
-        table.draw();
-    });
-
     // Filter search custom dengan debounce
     let searchTimeout;
     $('#filter-search').on('keyup', function () {
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(function() {
             table.draw();
-        }, 500); // Delay 500ms untuk mengurangi request
+        }, 500);
     });
 
     // Reset filter
     $('#btn-reset').on('click', function () {
-        $('#filter-category').val('');
-        $('#filter-search').val('');
-        table.search('').draw(); // Reset juga pencarian DataTables bawaan
+        window.location.href = "{{ url()->current() }}";
     });
 });
 </script>

@@ -384,7 +384,7 @@ class PenerimaanDariPoController extends Controller
                     'title'          => 'Stok Baru — Perlu QC',
                     'message'        => 'Stok baru telah diterima dari PO <strong>' . ($po->po_number ?? '-') . '</strong> supplier <strong>' . $supplierName . '</strong>. Silakan lakukan pengecekan QC.',
                     'type'           => 'info',
-                    'redirect_url'   => route('warehouse.qc.antrian'),
+                    'redirect_url'   => route('warehouse.qc.bahan-baku'),
                     'from_user_id'   => Auth::id(),
                     'to_division_id' => $qcDiv->id,
                 ]);

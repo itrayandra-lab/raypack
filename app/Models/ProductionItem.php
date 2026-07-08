@@ -21,6 +21,7 @@ class ProductionItem extends Model
         'machine_id',
         'status',
         'notes',
+        'penimbangan_status',
     ];
 
     public function production()
@@ -36,5 +37,20 @@ class ProductionItem extends Model
     public function machine()
     {
         return $this->belongsTo(ResourceMachine::class, 'machine_id');
+    }
+
+    public function penimbangan()
+    {
+        return $this->hasMany(Penimbangan::class, 'production_item_id');
+    }
+
+    public function mixing()
+    {
+        return $this->hasOne(Mixing::class, 'production_item_id');
+    }
+
+    public function filling()
+    {
+        return $this->hasOne(Filling::class, 'production_item_id');
     }
 }

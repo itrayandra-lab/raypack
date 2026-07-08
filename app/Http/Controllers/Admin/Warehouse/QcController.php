@@ -21,12 +21,43 @@ class QcController extends Controller
     public function antrian(Request $request)
     {
         abort_unless(auth()->user()->can('qc.view'), 403);
+
+        // Deteksi route name untuk filter gudang otomatis
+        $routeName = $request->route()->getName();
+        $warehouseMap = [
+            'warehouse.qc.bahan-baku'  => 'Gudang Bahan Baku',
+            'warehouse.qc.kemasan'     => 'Gudang Bahan Pengemas',
+            'warehouse.qc.produk-jadi' => 'Gudang Produk Jadi',
+        ];
+        $warehouseFilter = $warehouseMap[$routeName] ?? $request->get('warehouse_filter', '');
+
+        $pageMap = [
+            'warehouse.qc.bahan-baku'  => 'QC - Bahan Baku',
+            'warehouse.qc.kemasan'     => 'QC - Kemasan',
+            'warehouse.qc.produk-jadi' => 'QC - Produk Jadi',
+        ];
+        $pageTitle = $pageMap[$routeName] ?? 'QC - Antrian';
+
         if ($request->ajax()) {
             $query = Stock::with(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'warehouse'])
-                ->whereIn('status_qc', ['Check QC', 'Karantina'])
                 ->orderBy('date_in', 'desc');
 
-            // Filter custom dari dropdown
+            // Filter status dari card
+            $statusFilter = $request->get('status_filter', 'antrian');
+            if ($statusFilter === 'antrian') {
+                $query->whereIn('status_qc', ['Check QC', 'Karantina']);
+            } elseif ($statusFilter === 'semua') {
+                // semua status
+            } else {
+                $query->where('status_qc', $statusFilter);
+            }
+
+            // Filter warehouse category (dari route atau query param)
+            if ($warehouseFilter) {
+                $query->where('warehouses_category', $warehouseFilter);
+            }
+
+            // Filter custom dari dropdown (backward compatibility)
             if ($request->filled('warehouses_category')) {
                 $query->where('warehouses_category', $request->warehouses_category);
             }
@@ -118,8 +149,20 @@ class QcController extends Controller
                 ->make(true);
         }
 
-        $page = 'QC - Antrian';
-        return view('pages.admin.warehouse.qc.antrian', compact('page'));
+        $statusFilter = $request->get('status_filter', 'antrian');
+
+        $baseQuery = Stock::whereIn('status_qc', ['Check QC', 'Karantina']);
+        $statusCounts = [
+            'check_qc'  => (clone $baseQuery)->where('status_qc', 'Check QC')->count(),
+            'karantina' => (clone $baseQuery)->where('status_qc', 'Karantina')->count(),
+            'release'   => Stock::where('status_qc', 'Release')->count(),
+            'tolak'     => Stock::where('status_qc', 'Tolak')->count(),
+        ];
+        $totalCount = (clone $baseQuery)->count();
+
+        $page = $pageTitle;
+        return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter'));
+
     }
 
     /**
@@ -234,7 +277,7 @@ class QcController extends Controller
                 ]);
             }
 
-            return redirect()->route('warehouse.qc.antrian')
+            return redirect()->back()
                 ->with('success', 'Status QC batch ' . $stock->batch_number . ' berhasil diperbarui menjadi ' . $request->status . '.');
                 
         } catch (\Exception $e) {

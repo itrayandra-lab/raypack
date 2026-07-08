@@ -40,9 +40,12 @@ use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
 use App\Http\Controllers\Admin\Ppic\KopBatchRecordController;
+use App\Http\Controllers\Admin\Ppic\MixingController;
+use App\Http\Controllers\Admin\Ppic\FillingController;
 use App\Http\Controllers\Admin\Ppic\PpicFormulaRevisionController;
 use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 use App\Http\Controllers\Admin\Ppic\PpicPackagingCheckController;
+use App\Http\Controllers\Admin\Ppic\PenimbanganController;
 use App\Http\Controllers\Admin\Ppic\ProduksiController;
 use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
@@ -870,7 +873,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.qc.',
         'controller' => QcController::class,
     ], function () {
-        Route::get('/antrian',          'antrian')->name('antrian')->middleware('permission:qc.view');
+        Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.view');
+        Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.view');
+        Route::get('/produk-jadi',      'antrian')->name('produk-jadi')->middleware('permission:qc.view');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
@@ -956,6 +961,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Produksi
         Route::prefix('produksi')->name('produksi.')->group(function () {
             Route::get('/', [ProduksiController::class, 'index'])->name('index')->middleware('permission:ppic.produksi.view');
+            Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('permission:ppic.produksi.create');
             Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check')->middleware('permission:ppic.produksi.create');
             Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
@@ -969,6 +975,66 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
+            Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
+            Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
+        });
+
+        # Penimbangan QC
+        Route::prefix('penimbangan-qc')->name('penimbangan.qc.')->controller(PenimbanganController::class)->group(function () {
+            Route::get('/', 'qcIndex')->name('index')->middleware('permission:ppic.produksi.view');
+            Route::get('/{item}', 'qcDetail')->name('detail')->middleware('permission:ppic.produksi.view');
+            Route::post('/{item}', 'qcUpdate')->name('update')->middleware('permission:ppic.produksi.update');
+        });
+
+        # Mixing
+        Route::prefix('mixing')->name('mixing.')->controller(MixingController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->middleware('permission:ppic.produksi.view');
+            Route::get('/{item}', 'show')->name('show')->middleware('permission:ppic.produksi.view');
+            Route::get('/{item}/detail', 'detail')->name('detail')->middleware('permission:ppic.produksi.view');
+            Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.view');
+            Route::post('/{item}/start', 'start')->name('start')->middleware('permission:ppic.produksi.create');
+            Route::post('/{item}/check-bahan-baku', 'checkBahanBaku')->name('check-bahan-baku')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/track-procedure', 'trackProcedure')->name('track-procedure')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/tambah-bahan-baku', 'tambahBahanBaku')->name('tambah-bahan-baku')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/hapus-bahan-baku/{tambahanBahanBaku}', 'hapusBahanBaku')->name('hapus-bahan-baku')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/tambah-prosedur', 'tambahProsedur')->name('tambah-prosedur')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/hapus-prosedur/{tambahanProsedur}', 'hapusProsedur')->name('hapus-prosedur')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/simpan-catatan', 'simpanCatatan')->name('simpan-catatan')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/hapus-catatan/{catatan}', 'hapusCatatan')->name('hapus-catatan')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/simpan-proses', 'simpanProses')->name('simpan-proses')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/pending', 'pending')->name('pending')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/lanjut-perbaikan', 'lanjutPerbaikan')->name('lanjut-perbaikan')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/advance-step', 'advanceStep')->name('advance-step')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/selesai', 'selesai')->name('selesai')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/qc-store', 'qcStore')->name('qc-store')->middleware('permission:ppic.produksi.update');
+        });
+
+        Route::prefix('mixing-qc')->name('mixing-qc.')->controller(MixingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'qcIndex')->name('index');
+            Route::get('/{item}', 'qcShow')->name('show');
+        });
+
+        # Filling
+        Route::prefix('filling')->name('filling.')->controller(FillingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{item}', 'show')->name('show');
+            Route::get('/{item}/detail', 'detail')->name('detail');
+            Route::get('/{item}/qc', 'qcShow')->name('qc-show');
+            Route::post('/{item}/setup', 'setupStore')->name('setup')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/mulai', 'mulaiFilling')->name('mulai')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/step3', 'step3Store')->name('step3')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/advance-step', 'advanceStep')->name('advance-step')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/pending', 'pending')->name('pending')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/lanjut-proses', 'lanjutProses')->name('lanjut-proses')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/handover', 'handoverStore')->name('handover')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/handover/{handoverId}/terima', 'handoverUpdate')->name('handover.terima')->middleware('permission:ppic.produksi.update');
+            Route::delete('/{item}/handover/{handoverId}', 'handoverDestroy')->name('handover.destroy')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/handover/{handoverId}/edit', 'handoverEdit')->name('handover.edit')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/selesai', 'selesai')->name('selesai')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/qc-store', 'qcStore')->name('qc-store')->middleware('permission:ppic.produksi.update');
+            Route::get('/api/batch-ruahan', 'apiBatchRuahan')->name('api.batch-ruahan');
+            Route::get('/api/kemasan-stock', 'apiKemasanStock')->name('api.kemasan-stock');
+            Route::post('/{item}/checklist-toggle', 'apiChecklistToggle')->name('api.checklist-toggle')->middleware('permission:ppic.produksi.update');
         });
 
         # Revisi Formulasi

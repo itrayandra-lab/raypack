@@ -650,21 +650,38 @@
                 @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process') || auth()->user()->can('view kop-batch-record'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Antrian', 'QC - Riwayat', 'Kop Batch Record']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         <li class="sidebar-label">Pengecekan</li>
                         <li>
-                            <a class="{{ isActive($page, 'QC - Antrian') }}" href="{{ route('warehouse.qc.antrian') }}">
-                                <i class="mdi mdi-circle-small"></i> Antrian QC
+                            <a class="{{ isActive($page, 'QC - Bahan Baku') }}" href="{{ route('warehouse.qc.bahan-baku') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang Bahan Baku
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'QC - Riwayat') }}" href="{{ route('warehouse.qc.riwayat') }}">
-                                <i class="mdi mdi-circle-small"></i> Riwayat QC
+                            <a class="{{ isActive($page, 'QC - Kemasan') }}" href="{{ route('warehouse.qc.kemasan') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang Kemasan
                             </a>
                         </li>
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Produk Jadi') }}" href="{{ route('warehouse.qc.produk-jadi') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang Produk Jadi
+                            </a>
+                        </li>
+                        @can('ppic.produksi.view')
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Penimbangan') }}" href="{{ route('ppic.penimbangan.qc.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Penimbangan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Mixing') }}" href="{{ route('ppic.mixing-qc.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Mixing
+                            </a>
+                        </li>
+                        @endcan
                         <li class="sidebar-label">Dokumen</li>
                         @can('view kop-batch-record')
                         <li>
@@ -737,7 +754,7 @@
                 @canany(['ppic.produksi.view', 'ppic.produksi.create'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling']) }}">
                         <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -745,6 +762,21 @@
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi']) }}" href="{{ route('ppic.produksi.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Produksi
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.produksi.penimbangan') }}">
+                                <i class="mdi mdi-circle-small"></i> Penimbangan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, ['PPIC - Draft Mixing', 'PPIC - Mixing Detail']) }}" href="{{ route('ppic.mixing.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Mixing
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, ['PPIC - Filling']) }}" href="{{ route('ppic.filling.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Filling
                             </a>
                         </li>
                         @endcan
