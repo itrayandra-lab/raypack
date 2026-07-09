@@ -213,9 +213,10 @@ class MaterialRequirementService
         float $qtyProduksi,
         string $overheadType,
         float $overheadValue,
-        int $userId
+        int $userId,
+        ?string $notes = null
     ): PpicMaterialCheck {
-        return DB::transaction(function () use ($poItem, $qtyProduksi, $overheadType, $overheadValue, $userId) {
+        return DB::transaction(function () use ($poItem, $qtyProduksi, $overheadType, $overheadValue, $userId, $notes) {
             // Step 1: Calculate total produksi
             $nettoProduk   = (float) $poItem->netto;
             $totalProduksi = $this->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
@@ -241,6 +242,7 @@ class MaterialRequirementService
                 'total_produksi' => $totalProduksi,
                 'uom_id'         => 3,
                 'created_by'     => $userId,
+                'notes'          => $notes,
             ]);
 
 // Step 6: Save detail records

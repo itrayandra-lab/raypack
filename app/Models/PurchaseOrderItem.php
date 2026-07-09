@@ -118,4 +118,52 @@ class PurchaseOrderItem extends Model
     {
         return $this->hasMany(LegalHistory::class, 'purchase_order_item_id')->orderByDesc('id');
     }
+
+    public static function getDescById($id)
+    {
+        $item = self::with('purchaseOrder.category')->find($id);
+
+        if (!$item) {
+            return null;
+        }
+
+        if ($item->description) {
+            return $item->description;
+        }
+
+        $po = $item->purchaseOrder;
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
+
+    public function getDisplayDescriptionAttribute()
+    {
+        if ($this->description) {
+            return $this->description;
+        }
+
+        $po = $this->purchaseOrder;
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
+
+    public static function getDisplayDescriptionByItem($item): ?string
+    {
+        if ($item->description) {
+            return $item->description;
+        }
+
+        $po = $item->relationLoaded('purchaseOrder') ? $item->purchaseOrder : $item->purchaseOrder()->with('category')->first();
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
 }

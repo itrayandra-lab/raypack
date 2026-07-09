@@ -168,12 +168,12 @@
                     </thead>
                     <tbody>
                         @foreach($purchaseOrder->items as $index => $item)
-                        <tr data-item-id="{{ $item->id }}">
+                            <tr data-item-id="{{ $item->id }}">
                             <td class="text-center">{{ $index + 1 }}</td>
                             @php
                                 $prodDisplay = $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '';
-                                $itemLabel = $item->description ? trim($item->description . ($prodDisplay ? ' - ' . $prodDisplay : '')) : $prodDisplay;
-                                if (!$itemLabel) $itemLabel = '-';
+                                $desc = $item->display_description;
+                                $itemLabel = $desc ? trim($desc . ($prodDisplay ? ' - ' . $prodDisplay : '')) : ($prodDisplay ?: '-');
                             @endphp
                             @if($isBulkOrFG)
                                 <td data-field="formula_id">

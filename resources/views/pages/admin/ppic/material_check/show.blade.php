@@ -22,29 +22,78 @@
                 <div class="panel-heading">
                     <h3 class="panel-title">{{ $page }}</h3>
                 </div>
-                <div style="padding:8px 12px;background:#f9f9f9;border-bottom:1px solid #ddd;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+                <div style="padding:8px 12px;background:#eef4fb;border-bottom:2px solid #c5d9ed;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
                     <a href="{{ route('ppic.material-check.history') }}" class="btn btn-default btn-sm">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
-                    <div style="display:flex;gap:5px;">
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <span style="font-size:11px;font-weight:600;color:#7a9cc6;text-transform:uppercase;letter-spacing:.5px;">Aksi</span>
+                        <span style="width:1px;height:20px;background:#c5d9ed;"></span>
                         <form action="{{ route('ppic.material-check.refresh-stock', $check->id) }}" method="POST"
                             style="display:inline;" id="form-refresh-stock">
                             @csrf
                             <button type="button" class="btn btn-warning btn-sm"
-                                style="color:#000 !important;" id="btn-refresh-stock">
+                                style="color:#000 !important;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;" id="btn-refresh-stock"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
                                 <i class="fa fa-refresh"></i> Refresh Stok
                             </button>
                         </form>
                         <button type="button" class="btn btn-info btn-sm" data-toggle="modal"
-                            data-target="#modal-revisi-formulasi">
+                            data-target="#modal-revisi-formulasi"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
                             <i class="fa fa-exchange"></i> Ajukan Revisi Formulasi
                         </button>
-                        <button type="button" class="btn btn-primary btn-sm" id="btn-sync-formula">
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-sync-formula"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
                             <i class="fa fa-refresh"></i> Sesuaikan dengan Formula
+                        </button>
+                        @php
+                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
+                        @endphp
+                        @if ($eligibleBulkBooking > 0)
+                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
+                                data-count="{{ $eligibleBulkBooking }}"
+                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                                <i class="fa fa-bookmark"></i> Booking Semuanya
+                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
+                            </button>
+                         @endif
+                        <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
+                        @php
+                            $_bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                        @endphp
+                        <button type="button" class="btn btn-warning btn-sm btn-edit-check-show"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            data-edit-url="{{ route('ppic.material-check.edit', $check->id) }}"
+                            data-has-booking="{{ $_bookingCount > 0 ? '1' : '0' }}"
+                            data-booking-count="{{ $_bookingCount }}"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                            <i class="fa fa-edit"></i> Edit
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm btn-delete-check-show"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            data-delete-url="{{ route('ppic.material-check.destroy', $check->id) }}"
+                            data-has-booking="{{ $_bookingCount > 0 ? '1' : '0' }}"
+                            data-booking-count="{{ $_bookingCount }}"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                            <i class="fa fa-trash"></i> Hapus
                         </button>
                     </div>
                 </div>
                 <div class="panel-body">
+                    <form id="form-delete-show" method="POST" style="display:none;">
+                        @csrf
+                        @method('DELETE')
+                    </form>
                     @php
                         $brandN =
                             $check->poItem->product && $check->poItem->product->brand
@@ -102,12 +151,13 @@
                             <th></th>
                             <td></td>
                         </tr>
-                        @if ($check->notes)
-                            <tr>
-                                <th>Catatan</th>
-                                <td colspan="3">{{ $check->notes }}</td>
-                            </tr>
-                        @endif
+                        <tr>
+                            <th style="vertical-align:top;">Catatan</th>
+                            <td colspan="3">
+                                <textarea id="notes-textarea" class="form-control" rows="3" style="resize:vertical;">{{ $check->notes }}</textarea>
+                                <small id="notes-saved" class="text-muted" style="display:none;">Tersimpan</small>
+                            </td>
+                        </tr>
                     </table>
                 </div>
             </div>
@@ -723,6 +773,61 @@
 
     @endforeach
 
+    {{-- ===== MODAL BULK BOOKING (level halaman) ===== --}}
+    <div class="modal fade" id="modal-bulk-booking" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">
+                        <i class="fa fa-bookmark"></i> Booking Semua Bahan Baku
+                        <small class="text-muted" id="bulk-booking-subtitle"></small>
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info" style="font-size:12px;">
+                        <i class="fa fa-info-circle"></i>
+                        Sistem akan otomatis memilih batch terbaik (FEFO) untuk setiap bahan baku.
+                        Periksa dan konfirmasi untuk melakukan booking massal.
+                    </div>
+                    <div class="form-group">
+                        <label>Keterangan (opsional)</label>
+                        <textarea id="bulk-booking-keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking..."></textarea>
+                    </div>
+                    <hr>
+                    <h5><i class="fa fa-list"></i> Bahan Baku yang Akan Dibooking:</h5>
+                    <div id="bulk-booking-loading" class="text-center" style="padding:30px;display:none;">
+                        <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
+                        <p class="text-muted" style="margin-top:10px;">Mencari batch terbaik...</p>
+                    </div>
+                    <div id="bulk-booking-items">
+                        <table class="table table-bordered table-condensed" id="bulk-booking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Bahan Baku</th>
+                                    <th>Kebutuhan</th>
+                                    <th>Batch Terpilih</th>
+                                    <th>Qty Diambil</th>
+                                    <th>Sisa Stok</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bulk-booking-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-success" id="btn-submit-bulk-booking" disabled>
+                        <i class="fa fa-bookmark"></i> Konfirmasi Booking Semua
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- ===== MODAL BULK AJUKAN (level halaman) ===== --}}
     <div class="modal fade" id="modal-bulk-ajukan" tabindex="-1" role="dialog">
         <div class="modal-dialog modal-lg" role="document">
@@ -965,6 +1070,73 @@ $(document).ready(function() {
                 });
             }
         });
+    });
+
+    var notesTimer;
+    $('#notes-textarea').on('input', function() {
+        clearTimeout(notesTimer);
+        var $this = $(this);
+        notesTimer = setTimeout(function() {
+            $.ajax({
+                url: '{{ route("ppic.material-check.update-notes", $check->id) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    notes: $this.val()
+                },
+                success: function() {
+                    $('#notes-saved').fadeIn().delay(2000).fadeOut();
+                }
+            });
+        }, 800);
+    });
+
+    $(document).on('click', '.btn-edit-check-show', function() {
+        var hasBooking = $(this).data('has-booking');
+        var editUrl = $(this).data('edit-url');
+        var bookingCount = $(this).data('booking-count');
+
+        if (hasBooking == 1) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Tidak Dapat Mengedit',
+                text: bookingCount + ' bahan sudah dibooking. Batalkan booking terlebih dahulu melalui halaman ini.',
+                confirmButtonText: 'Tutup'
+            });
+        } else {
+            window.location.href = editUrl;
+        }
+    });
+
+    $(document).on('click', '.btn-delete-check-show', function() {
+        var hasBooking = $(this).data('has-booking');
+        var deleteUrl = $(this).data('delete-url');
+        var bookingCount = $(this).data('booking-count');
+
+        if (hasBooking == 1) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Tidak Dapat Menghapus',
+                text: bookingCount + ' bahan sudah dibooking. Batalkan booking terlebih dahulu.',
+                confirmButtonText: 'Tutup'
+            });
+        } else {
+            Swal.fire({
+                icon: 'question',
+                title: 'Hapus sesi ini?',
+                text: 'Data pengecekan dan semua detailnya akan dihapus permanen.',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonText: 'Batal',
+                confirmButtonText: 'Ya, Hapus'
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    var $form = $('#form-delete-show');
+                    $form.attr('action', deleteUrl);
+                    $form.submit();
+                }
+            });
+        }
     });
 });
 </script>

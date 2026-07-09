@@ -78,16 +78,27 @@
                             <input type="number" id="filter-stock-threshold" class="form-control" value="10" min="1" placeholder="Qty">
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Dari Tanggal</label>
                             <input type="date" id="filter-date-from" class="form-control">
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Sampai Tanggal</label>
                             <input type="date" id="filter-date-to" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>Urutan</label>
+                            <select id="filter-sort" class="form-control">
+                                <option value="date_desc">Terbaru</option>
+                                <option value="date_asc">Terlama</option>
+                                <option value="name_asc">A-Z</option>
+                                <option value="name_desc">Z-A</option>
+                            </select>
                         </div>
                     </div>
                     <div class="col-md-2">
@@ -377,6 +388,7 @@ $(document).ready(function () {
     let filterStockThreshold = '';
     let filterDateFrom = '';
     let filterDateTo = '';
+    let filterSort = 'date_desc';
 
     // Toggle threshold input when "Stok Menipis" selected
     $('#filter-stock-condition').on('change', function () {
@@ -396,6 +408,7 @@ $(document).ready(function () {
                 d.stock_threshold  = filterStockThreshold;
                 d.date_from        = filterDateFrom;
                 d.date_to          = filterDateTo;
+                d.filter_sort      = filterSort;
             }
         },
         columns: [
@@ -412,7 +425,7 @@ $(document).ready(function () {
             { data: 'status_qc_display', name: 'status_qc' },
             { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[5, 'desc']],
+        order: [],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
@@ -438,6 +451,7 @@ $(document).ready(function () {
         filterStockThreshold = $('#filter-stock-threshold').val();
         filterDateFrom       = $('#filter-date-from').val();
         filterDateTo         = $('#filter-date-to').val();
+        filterSort           = $('#filter-sort').val();
         table.ajax.reload();
     });
 
@@ -449,6 +463,7 @@ $(document).ready(function () {
         $('#filter-stock-threshold').val('10');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
+        $('#filter-sort').val('date_desc');
         filterSupplier       = '';
         filterSource         = '';
         filterStatusQc       = '';
@@ -456,6 +471,7 @@ $(document).ready(function () {
         filterStockThreshold = '';
         filterDateFrom       = '';
         filterDateTo         = '';
+        filterSort           = 'date_desc';
         table.ajax.reload();
     });
 

@@ -20,9 +20,6 @@
                                     <option value="">-- Pilih PO --</option>
                                 </select>
                             </div>
-                            <div id="check-status" style="display:none;">
-                                <div class="alert" id="check-status-alert" style="padding:10px 15px;margin-bottom:10px;"></div>
-                            </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
@@ -216,14 +213,14 @@ $(document).ready(function () {
             var $el = $(
                 '<div style="padding:2px 0;">' +
                     '<div class="select2-result-item" style="font-weight:600;font-size:13px;">' + (d.po || '') + '</div>' +
-                    '<div class="select2-result-sub" style="font-size:11px;color:#666;">' + (d.product || '') + ' — Qty: ' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</div>' +
+                    '<div class="select2-result-sub" style="font-size:11px;color:#666;">' + (d.product || '') + ' — ' + (d.formula || '') + ' — Qty: ' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</div>' +
                 '</div>'
             );
             return $el;
         },
         templateSelection: function (d) {
             if (d.product) {
-                return d.po ? d.po + ' - ' + d.product + ' (' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
+                return d.po ? d.po + ' - ' + d.product + ' (' + (d.formula || '') + ', ' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
             }
             return d.po ? d.po + ' (' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
         }
@@ -254,52 +251,6 @@ $(document).ready(function () {
         var uom = d.uom || 'gr';
         uomSymbol = uom;
         kgFactor = (uom === 'kg' || uom === 'L') ? 1 : 0.001;
-
-        var bbCukup = parseInt(d.bb_cukup) || 0;
-        var bbKurang = parseInt(d.bb_kurang) || 0;
-        var bbBooking = parseInt(d.bb_booking) || 0;
-        var pckCukup = parseInt(d.pck_cukup) || 0;
-        var pckKurang = parseInt(d.pck_kurang) || 0;
-        var pckBooking = parseInt(d.pck_booking) || 0;
-        var checkId = d.id;
-        var pckCheckId = d.pck_check_id;
-
-        var $status = $('#check-status');
-        var $alert = $('#check-status-alert');
-        var html = '<div style="display:flex;gap:20px;flex-wrap:wrap;">';
-
-        html += '<div style="flex:1;min-width:180px;">';
-        html += '<strong style="font-size:12px;color:#555;">Bahan Baku</strong><br>';
-        html += '<span style="color:#4caf50;font-weight:600;">' + bbCukup + ' Cukup</span>';
-        if (bbKurang > 0) html += ' &nbsp;|&nbsp; <span style="color:#f44336;font-weight:600;">' + bbKurang + ' Kurang</span>';
-        html += ' &nbsp;|&nbsp; <span style="color:#337ab7;font-weight:600;">' + bbBooking + ' Booking</span>';
-        html += ' &nbsp; <a href="' + '{{ route("ppic.material-check.show", ["check" => "__MID__"]) }}'.replace('__MID__', checkId) + '" class="btn btn-xs btn-info" target="_blank"><i class="fa fa-eye"></i> Detail</a>';
-        html += '</div>';
-
-        html += '<div style="flex:1;min-width:180px;">';
-        html += '<strong style="font-size:12px;color:#555;">Kemasan</strong><br>';
-        html += '<span style="color:#4caf50;font-weight:600;">' + pckCukup + ' Cukup</span>';
-        if (pckKurang > 0) html += ' &nbsp;|&nbsp; <span style="color:#f44336;font-weight:600;">' + pckKurang + ' Kurang</span>';
-        html += ' &nbsp;|&nbsp; <span style="color:#337ab7;font-weight:600;">' + pckBooking + ' Booking</span>';
-        if (pckCheckId) {
-            html += ' &nbsp; <a href="' + '{{ route("ppic.packaging-check.show", ["check" => "__PID__"]) }}'.replace('__PID__', pckCheckId) + '" class="btn btn-xs btn-info" target="_blank"><i class="fa fa-eye"></i> Detail</a>';
-        }
-        html += '</div>';
-
-        html += '</div>';
-
-        var allCukup = (bbKurang === 0 && pckKurang === 0);
-        var anyCheckExists = (bbCukup + bbKurang + pckCukup + pckKurang) > 0;
-        $alert.removeClass('alert-success alert-warning alert-danger');
-        if (!anyCheckExists) {
-            $status.hide();
-        } else if (allCukup) {
-            $alert.addClass('alert-success').html('<i class="fa fa-check-circle"></i> Semua bahan baku & kemasan tersedia. ' + html);
-            $status.show();
-        } else {
-            $alert.addClass('alert-warning').html('<i class="fa fa-exclamation-triangle"></i> Masih ada bahan/kemasan kurang. ' + html);
-            $status.show();
-        }
 
         $('#product_name').val(d.product);
         $('#netto_display').val(fmt(d.netto));

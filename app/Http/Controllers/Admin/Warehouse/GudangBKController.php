@@ -249,8 +249,24 @@ class GudangBKController extends Controller
         if ($request->ajax()) {
             $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Pengemas')
-                ->orderByDesc('date_in')
-                ->orderByDesc('created_at');
+                ->leftJoin('m_packaging_type', 't_stock.item_id', '=', 'm_packaging_type.id')
+                ->select('t_stock.*', 'm_packaging_type.package_name');
+
+            $sortKey = $request->input('filter_sort', 'date_desc');
+            switch ($sortKey) {
+                case 'date_asc':
+                    $query->orderBy('t_stock.date_in', 'asc')->orderBy('t_stock.created_at', 'asc');
+                    break;
+                case 'name_asc':
+                    $query->orderBy('m_packaging_type.package_name', 'asc');
+                    break;
+                case 'name_desc':
+                    $query->orderBy('m_packaging_type.package_name', 'desc');
+                    break;
+                default:
+                    $query->orderBy('t_stock.date_in', 'desc')->orderBy('t_stock.created_at', 'desc');
+                    break;
+            }
 
             if ($request->filled('status_qc')) {
                 $query->where('status_qc', $request->status_qc);

@@ -127,4 +127,6 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(\App\Models\PpicPackagingCheck::class, 'po_id');
     }
+
+    
 }

@@ -188,6 +188,10 @@ class ProduksiController extends Controller
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="'. route('ppic.produksi.show-item', $pi) .'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $btn .= '<li><a href="javascript:void(0)" class="btn-edit-item" data-id="'. $pi->id .'" data-batch="'. e($pi->batch_no) .'" data-qty="'. $fmtQty($qtyInUom) .'" data-netto="'. ($pi->production_netto ? $fmtQty($pi->production_netto) : '') .'" data-uom="'. $uomSymbol .'" data-production_date="'. $pi->production_date .'" data-expired_date="'. $pi->expired_date .'" data-machine_id="'. $pi->machine_id .'" data-status="'. $pi->status .'"><i class="fa fa-edit"></i> Edit</a></li>';
+                    if ($pi->status === 'pending') {
+                        $btn .= '<li class="divider"></li>';
+                        $btn .= '<li><a href="javascript:void(0)" class="btn-delete-item" data-id="'. $pi->id .'" data-delete-url="'. route('ppic.produksi.destroy-item', $pi->id) .'"><i class="fa fa-trash" style="color:#d9534f;"></i> Hapus</a></li>';
+                    }
                     $btn .= '</ul>';
                     $btn .= '</div>';
                     return $btn;
@@ -643,6 +647,24 @@ class ProduksiController extends Controller
         $item->save();
 
         return response()->json(['success' => true, 'message' => 'Keterangan berhasil disimpan.']);
+    }
+
+    public function destroyItem(ProductionItem $item)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        if ($item->status !== 'pending') {
+            return response()->json(['success' => false, 'message' => 'Hanya item dengan status Pending yang dapat dihapus.'], 422);
+        }
+
+        $production = $item->production;
+        $item->delete();
+
+        if ($production && $production->items()->count() === 0) {
+            $production->delete();
+        }
+
+        return response()->json(['success' => true, 'message' => 'Item produksi berhasil dihapus.']);
     }
 
     public function printRencana(Request $request)

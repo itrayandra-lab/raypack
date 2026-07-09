@@ -473,6 +473,44 @@ $(document).ready(function () {
         table.ajax.reload();
     });
 
+    $(document).on('click', '.btn-delete-item', function() {
+        var deleteUrl = $(this).data('delete-url');
+        Swal.fire({
+            icon: 'question',
+            title: 'Hapus item ini?',
+            text: 'Data item produksi ini akan dihapus permanen.',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Batal',
+            confirmButtonText: 'Ya, Hapus'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                var $form = $('#form-delete-produksi-item');
+                $form.attr('action', deleteUrl);
+                $.ajax({
+                    url: deleteUrl,
+                    type: 'POST',
+                    data: $form.serialize(),
+                    dataType: 'json',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire('Berhasil', res.message, 'success');
+                            table.ajax.reload();
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Gagal menghapus item.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
+    });
+
     $('#print-rencana').on('click', function () {
         var url = '{{ route("ppic.produksi.print-rencana") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
@@ -501,4 +539,8 @@ $(document).ready(function () {
     });
 });
 </script>
+<form id="form-delete-produksi-item" method="POST" style="display:none;">
+    @csrf
+    @method('DELETE')
+</form>
 @endpush
