@@ -1029,16 +1029,20 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
             Route::post('/calculate-batches', [ProduksiController::class, 'calculateBatches'])->name('calculate-batches')->middleware('permission:ppic.produksi.create');
             Route::get('/item/{item}/show', [ProduksiController::class, 'showItem'])->name('show-item')->middleware('permission:ppic.produksi.view');
-            Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show')->middleware('permission:ppic.produksi.view');
             Route::put('/item/{item}/update', [ProduksiController::class, 'updateItem'])->name('update-item')->middleware('permission:ppic.produksi.update');
-            Route::post('/{item}/update-rencana', [ProduksiController::class, 'updateRencana'])->name('update-rencana')->middleware('permission:ppic.produksi.update');
-            Route::post('/{item}/update-notes', [ProduksiController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.produksi.update');
             Route::delete('/item/{item}/destroy', [ProduksiController::class, 'destroyItem'])->name('destroy-item')->middleware('permission:ppic.produksi.update');
             Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
+            Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');
+            Route::post('/{production}/replace-po-items', [ProduksiController::class, 'replacePoItems'])->name('replace-po-items')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/update-rencana', [ProduksiController::class, 'updateRencana'])->name('update-rencana')->middleware('permission:ppic.produksi.update');
+            Route::post('/{item}/update-notes', [ProduksiController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.produksi.update');
+            Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show')->middleware('permission:ppic.produksi.view');
+            Route::get('/{production}/edit', [ProduksiController::class, 'edit'])->name('edit')->middleware('permission:ppic.produksi.update');
+            Route::put('/{production}/update', [ProduksiController::class, 'update'])->name('update')->middleware('permission:ppic.produksi.update');
         });
 
         # Revisi Formulasi

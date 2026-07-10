@@ -575,6 +575,8 @@ class FormulaController extends Controller
                     $rules[$field] = 'required|string|max:50';
                     break;
                 case 'sales_id':
+                    $rules[$field] = 'nullable|exists:m_company,id';
+                    break;
                 case 'formulator_id':
                 case 'operator_id':
                     $rules[$field] = 'nullable|exists:m_employee,id';

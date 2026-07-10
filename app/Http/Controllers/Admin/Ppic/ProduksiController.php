@@ -6,6 +6,7 @@ use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Production;
 use App\Models\ProductionItem;
+use App\Models\ProductionPoItem;
 use App\Models\PpicMaterialCheck;
 use App\Models\ResourceMachine;
 use App\Models\StockReserve;
@@ -51,6 +52,7 @@ class ProduksiController extends Controller
                     'u.symbol as uom_symbol',
                     'mc.machine_name as batch_machine_name',
                     'mp.machine_name as prod_machine_name',
+                    DB::raw('(SELECT po2.po_number FROM t_production_po_items ppi JOIN t_purchase_orders po2 ON ppi.po_id = po2.id WHERE ppi.production_id = p.id LIMIT 1) as multi_po_number'),
                 ])
                 ->from('t_production_items as pi')
                 ->join('t_production as p', 'pi.production_id', '=', 'p.id')
@@ -96,9 +98,23 @@ class ProduksiController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function($query) use ($request) {
+                    if ($request->filled('search.value')) {
+                        $keyword = $request->input('search.value');
+                        $query->where(function($q) use ($keyword) {
+                            $q->where('po.po_number', 'like', "%{$keyword}%")
+                              ->orWhere('prod.name', 'like', "%{$keyword}%")
+                              ->orWhere('b.brand_name', 'like', "%{$keyword}%")
+                              ->orWhere('f.formula_no', 'like', "%{$keyword}%")
+                              ->orWhere('pi.batch_no', 'like', "%{$keyword}%")
+                              ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
+                              ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
+                        });
+                    }
+                })
                 ->addColumn('info_po', function($pi) use ($fmtQty) {
-                    $poNumber = $pi->po_number ?? '-';
-                    $qtyPo = $pi->po_item_qty ?? 0;
+                    $poNumber = $pi->po_number ?? $pi->multi_po_number ?? '-';
+                    $qtyPo = $pi->po_item_qty ?? $pi->production_qty_po ?? 0;
                     $overhead = '';
                     if ($pi->overhead_type && $pi->overhead_type !== 'None') {
                         $ohVal = $fmtQty($pi->overhead_value);
@@ -135,9 +151,12 @@ class ProduksiController extends Controller
                     return $html;
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+                    $qtyInUom = $pi->qty / $kgFactor;
+                    $qtyBatch = $fmtQty($qtyInUom) . ' ' . $uomSymbol;
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
                     $estimasi = number_format(round($hasil), 0, ',', '.');
                     return '<div style="line-height:1.6">'
                         . '<span>Qty: ' . $qtyBatch . '</span><br>'
@@ -187,7 +206,7 @@ class ProduksiController extends Controller
                     $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="'. route('ppic.produksi.show-item', $pi) .'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    $btn .= '<li><a href="javascript:void(0)" class="btn-edit-item" data-id="'. $pi->id .'" data-batch="'. e($pi->batch_no) .'" data-qty="'. $fmtQty($qtyInUom) .'" data-netto="'. ($pi->production_netto ? $fmtQty($pi->production_netto) : '') .'" data-uom="'. $uomSymbol .'" data-production_date="'. $pi->production_date .'" data-expired_date="'. $pi->expired_date .'" data-machine_id="'. $pi->machine_id .'" data-status="'. $pi->status .'"><i class="fa fa-edit"></i> Edit</a></li>';
+                    $btn .= '<li><a href="'. route('ppic.produksi.edit', $pi->production_id) .'"><i class="fa fa-edit"></i> Edit</a></li>';
                     if ($pi->status === 'pending') {
                         $btn .= '<li class="divider"></li>';
                         $btn .= '<li><a href="javascript:void(0)" class="btn-delete-item" data-id="'. $pi->id .'" data-delete-url="'. route('ppic.produksi.destroy-item', $pi->id) .'"><i class="fa fa-trash" style="color:#d9534f;"></i> Hapus</a></li>';
@@ -195,27 +214,6 @@ class ProduksiController extends Controller
                     $btn .= '</ul>';
                     $btn .= '</div>';
                     return $btn;
-                })
-                ->filterColumn('product_info', function($query, $keyword) {
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('prod.name', 'like', "%{$keyword}%")
-                          ->orWhere('b.brand_name', 'like', "%{$keyword}%")
-                          ->orWhere('f.formula_no', 'like', "%{$keyword}%");
-                    });
-                })
-                ->filterColumn('info_po', function($query, $keyword) {
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('po.po_number', 'like', "%{$keyword}%")
-                          ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
-                          ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
-                    });
-                })
-                ->filterColumn('setup_produksi', function($query, $keyword) {
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('pi.batch_no', 'like', "%{$keyword}%")
-                          ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
-                          ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
-                    });
                 })
                 ->rawColumns(['info_po', 'product_info', 'setup_produksi', 'jumlah_produksi', 'jadwal_produksi', 'status_produksi', 'action'])
                 ->make(true);
@@ -329,9 +327,12 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+                    $qtyInUom = $pi->qty / $kgFactor;
+                    $qtyBatch = $fmtQty($qtyInUom) . ' ' . $uomSymbol;
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
                     $estimasi = number_format(round($hasil), 0, ',', '.');
                     return '<div style="line-height:1.6">'
                         . '<span>Qty: ' . $qtyBatch . '</span><br>'
@@ -388,14 +389,15 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
         $validated = $request->validate([
-            'check_id' => 'required|exists:t_ppic_material_check,id',
-            'po_id' => 'required|exists:t_purchase_orders,id',
-            'po_item_id' => 'required|exists:t_purchase_orders_items,id',
+            'po_items' => 'required|array|min:1',
+            'po_items.*.check_id' => 'required|exists:t_ppic_material_check,id',
+            'po_items.*.po_id' => 'required|exists:t_purchase_orders,id',
+            'po_items.*.po_item_id' => 'required|exists:t_purchase_orders_items,id',
+            'po_items.*.qty' => 'required|numeric|min:0.001',
             'product_id' => 'required|exists:m_products,id',
             'formula_id' => 'required|exists:t_formula,id',
             'netto' => 'required|numeric',
             'uom_id' => 'nullable|exists:m_uom,id',
-            'qty_po' => 'required|integer|min:0',
             'qty_production' => 'required|numeric|min:0',
             'total_production' => 'required|numeric|min:0',
             'total_lot' => 'required|numeric|min:0',
@@ -407,22 +409,24 @@ class ProduksiController extends Controller
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.production_date' => 'nullable|date',
-            'items.*.expired_date' => 'nullable|date',
         ]);
-
-        $check = PpicMaterialCheck::with('productions')->find($validated['check_id']);
-        $producedQty = $check->productions->sum('qty_production');
-        $remainingQty = $check->qty_produksi - $producedQty;
-
-        if ($validated['qty_production'] > $remainingQty) {
-            return redirect()->route('ppic.produksi.index')
-                ->with('error', 'Qty produksi melebihi sisa (' . $remainingQty . ').');
-        }
 
         $validated['production_no'] = $this->generateProductionNo();
         $validated['created_by'] = Auth::id();
 
+        $poQtySum = collect($validated['po_items'])->sum('qty');
+        $validated['qty_po'] = $poQtySum;
+
         $production = Production::create($validated);
+
+        foreach ($validated['po_items'] as $pi) {
+            $production->poItems()->create([
+                'check_id' => $pi['check_id'],
+                'po_id' => $pi['po_id'],
+                'po_item_id' => $pi['po_item_id'],
+                'qty' => $pi['qty'],
+            ]);
+        }
 
         foreach ($validated['items'] as $item) {
             $production->items()->create([
@@ -433,7 +437,7 @@ class ProduksiController extends Controller
                 'qty_rejected' => 0,
                 'uom_id' => $validated['uom_id'],
                 'production_date' => $item['production_date'] ?? null,
-                'expired_date' => $item['expired_date'] ?? null,
+                'expired_date' => null,
                 'machine_id' => $item['machine_id'],
                 'status' => 'pending',
             ]);
@@ -447,6 +451,9 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $production->load([
+            'poItems.check.purchaseOrder.customer',
+            'poItems.check.poItem.product.brand',
+            'poItems.check.formula',
             'check.purchaseOrder.customer',
             'check.poItem.product.brand',
             'check.formula',
@@ -456,11 +463,242 @@ class ProduksiController extends Controller
             'creator',
         ]);
 
-        $uomSymbol = $production->check->uom->symbol ?? 'gr';
+        $uomSymbol = 'gr';
+        if ($production->check && $production->check->uom) {
+            $uomSymbol = $production->check->uom->symbol;
+        } elseif ($production->poItems->isNotEmpty() && $production->poItems->first()->check->uom) {
+            $uomSymbol = $production->poItems->first()->check->uom->symbol;
+        }
         $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
 
         $page = 'PPIC - Detail Produksi';
         return view('pages.admin.ppic.produksi.show', compact('page', 'production', 'kgFactor', 'uomSymbol'));
+    }
+
+    public function edit(Production $production)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $production->load([
+            'poItems.check.purchaseOrder.customer',
+            'poItems.check.poItem.product.brand',
+            'poItems.check.formula',
+            'poItems.check.uom',
+            'items.machine',
+            'machine',
+        ]);
+
+        $uomSymbol = 'gr';
+        if ($production->poItems->isNotEmpty() && $production->poItems->first()->check->uom) {
+            $uomSymbol = $production->poItems->first()->check->uom->symbol;
+        } elseif ($production->check && $production->check->uom) {
+            $uomSymbol = $production->check->uom->symbol;
+        }
+        $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+
+        $machines = ResourceMachine::where('status', 'Active')
+            ->orderBy('machine_name')
+            ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
+
+        $poItemsData = $production->poItems->groupBy('check_id')->map(function($group) {
+            $pi = $group->first();
+            $c = $pi->check;
+            $totalQty = $group->sum('qty');
+            return [
+                'id' => $c->id,
+                'po' => $c->purchaseOrder->po_number ?? '-',
+                'product' => ($c->poItem->product->brand->brand_name ?? '') . ' ' . ($c->poItem->product->name ?? ''),
+                'formula' => $c->formula->formula_no ?? '-',
+                'netto' => (float)$c->netto_produk,
+                'uom' => $c->uom->symbol ?? 'gr',
+                'uom_id' => $c->uom_id,
+                'po_id' => $c->po_id,
+                'po_item_id' => $c->po_item_id,
+                'product_id' => $c->poItem->product_id ?? '',
+                'formula_id' => $c->formula_id,
+                'qty_remaining' => (float)$totalQty,
+                'overhead_type' => $c->overhead_type ?? 'None',
+                'overhead_value' => (float)($c->overhead_value ?? 0),
+                'bb_cukup' => 0,
+                'bb_kurang' => 0,
+                'bb_booking' => 0,
+            ];
+        })->values();
+
+        $page = 'PPIC - Edit Produksi';
+        return view('pages.admin.ppic.produksi.edit', compact('page', 'production', 'kgFactor', 'uomSymbol', 'machines', 'poItemsData'));
+    }
+
+    public function removePoItem(Request $request, Production $production)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate(['check_id' => 'required|integer']);
+        $production->poItems()->where('check_id', $request->check_id)->delete();
+        if ($production->poItems()->count() === 0) {
+            $production->items()->delete();
+            $production->delete();
+            return response()->json(['success' => true, 'empty' => true]);
+        }
+        return response()->json(['success' => true, 'empty' => false]);
+    }
+
+    public function replacePoItems(Request $request, Production $production)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate(['check_ids' => 'required|array|min:1']);
+
+        $selectedIds = $request->check_ids;
+
+        // Ambil yang sudah ada di production + yang baru dipilih, lalu gabung
+        $existingIds = $production->poItems()->pluck('check_id')->toArray();
+        $allIds = array_unique(array_merge($existingIds, $selectedIds));
+
+        $checks = \App\Models\PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand', 'formula', 'uom'])
+            ->whereIn('id', $allIds)
+            ->get();
+
+        if ($checks->isEmpty()) {
+            return response()->json(['error' => 'Check tidak ditemukan.'], 422);
+        }
+
+        $first = $checks->first();
+        $product_id = $first->poItem->product_id ?? null;
+        $formula_id = $first->formula_id ?? null;
+        $netto = (float) $first->netto_produk;
+        $uom_id = $first->uom_id ?? null;
+
+        $uomSymbol = 'gr';
+        $kgFactor = 0.001;
+        if ($first->uom) {
+            $uomSymbol = $first->uom->symbol;
+            $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+        }
+
+        $poItemsData = $checks->map(function($c) use ($production) {
+            $consumedByOthers = $c->productions()
+                ->where('id', '!=', $production->id)
+                ->sum('qty_production')
+                + \App\Models\ProductionPoItem::where('check_id', $c->id)
+                    ->where('production_id', '!=', $production->id)
+                    ->sum('qty');
+            $available = $c->qty_produksi - $consumedByOthers;
+            if ($available < 0) $available = 0;
+            return [
+                'id' => $c->id,
+                'check_ids' => [$c->id],
+                'checks_detail' => [['id' => $c->id, 'po_id' => $c->po_id, 'po_item_id' => $c->po_item_id]],
+                'po' => $c->purchaseOrder->po_number ?? '-',
+                'product' => ($c->poItem->product->brand->brand_name ?? '') . ' ' . ($c->poItem->product->name ?? ''),
+                'formula' => $c->formula->formula_no ?? '-',
+                'netto' => (float)$c->netto_produk,
+                'uom' => $c->uom->symbol ?? 'gr',
+                'uom_id' => $c->uom_id,
+                'po_id' => $c->po_id,
+                'po_item_id' => $c->po_item_id,
+                'product_id' => $c->poItem->product_id ?? '',
+                'formula_id' => $c->formula_id,
+                'qty_remaining' => (float)$available,
+                'overhead_type' => $c->overhead_type ?? 'None',
+                'overhead_value' => (float)($c->overhead_value ?? 0),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'poItemsData' => $poItemsData,
+            'product_id' => $product_id,
+            'formula_id' => $formula_id,
+            'netto' => $netto,
+            'uom_id' => $uom_id,
+            'uomSymbol' => $uomSymbol,
+            'kgFactor' => $kgFactor,
+            'overhead_type' => $first->overhead_type ?? 'None',
+            'overhead_value' => (float)($first->overhead_value ?? 0),
+        ]);
+    }
+
+    public function update(Request $request, Production $production)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $validated = $request->validate([
+            'po_items' => 'nullable|array',
+            'po_items.*.check_id' => 'required|exists:t_ppic_material_check,id',
+            'po_items.*.po_id' => 'required|exists:t_purchase_orders,id',
+            'po_items.*.po_item_id' => 'required|exists:t_purchase_orders_items,id',
+            'po_items.*.qty' => 'required|numeric|min:0.001',
+            'product_id' => 'nullable|exists:m_products,id',
+            'formula_id' => 'nullable|exists:t_formula,id',
+            'netto' => 'nullable|numeric',
+            'uom_id' => 'nullable|exists:m_uom,id',
+            'qty_production' => 'nullable|numeric|min:0',
+            'total_production' => 'nullable|numeric|min:0',
+            'total_lot' => 'nullable|numeric|min:0',
+            'machine_id' => 'nullable|exists:m_resource_machine,id',
+            'notes' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'items.*.id' => 'nullable|exists:t_production_items,id',
+            'items.*.batch_no' => 'required|string',
+            'items.*.qty' => 'required|numeric|min:0',
+            'items.*.machine_id' => 'required|exists:m_resource_machine,id',
+            'items.*.production_date' => 'nullable|date',
+        ]);
+
+        $production->update([
+            'product_id' => $validated['product_id'] ?? $production->product_id,
+            'formula_id' => $validated['formula_id'] ?? $production->formula_id,
+            'netto' => $validated['netto'] ?? $production->netto,
+            'uom_id' => $validated['uom_id'] ?? $production->uom_id,
+            'qty_production' => $validated['qty_production'] ?? $production->qty_production,
+            'total_production' => $validated['total_production'] ?? $production->total_production,
+            'total_lot' => $validated['total_lot'] ?? $production->total_lot,
+            'machine_id' => $validated['machine_id'],
+            'notes' => $validated['notes'] ?? $production->notes,
+        ]);
+
+        // Replace pivot rows if po_items was sent
+        if (!empty($validated['po_items'])) {
+            $poQtySum = collect($validated['po_items'])->sum('qty');
+            $production->update(['qty_po' => $poQtySum]);
+            $production->poItems()->delete();
+            foreach ($validated['po_items'] as $pi) {
+                $production->poItems()->create([
+                    'check_id' => $pi['check_id'],
+                    'po_id' => $pi['po_id'],
+                    'po_item_id' => $pi['po_item_id'],
+                    'qty' => $pi['qty'],
+                ]);
+            }
+        }
+
+        // Update batch items: update existing, create new, delete removed
+        $updatedIds = [];
+        foreach ($validated['items'] as $item) {
+            if (!empty($item['id'])) {
+                $prodItem = $production->items()->find($item['id']);
+                if ($prodItem) {
+                    $prodItem->update([
+                        'batch_no' => $item['batch_no'],
+                        'qty' => $item['qty'],
+                        'machine_id' => $item['machine_id'],
+                        'production_date' => $item['production_date'] ?? null,
+                    ]);
+                    $updatedIds[] = $item['id'];
+                }
+            } else {
+                $prodItem = $production->items()->create([
+                    'batch_no' => $item['batch_no'],
+                    'qty' => $item['qty'],
+                    'machine_id' => $item['machine_id'],
+                    'production_date' => $item['production_date'] ?? null,
+                ]);
+                $updatedIds[] = $prodItem->id;
+            }
+        }
+        // Delete batch items not in the updated list
+        $production->items()->whereNotIn('id', $updatedIds)->delete();
+
+        return redirect()->route('ppic.produksi.show', $production->id)
+            ->with('success', 'Produksi ' . $production->production_no . ' berhasil diperbarui.');
     }
 
     public function showItem(ProductionItem $item)
@@ -509,6 +747,9 @@ class ProduksiController extends Controller
                 ->orWhereHas('poItem.product', function($p) use ($search) {
                     $p->where('name', 'like', "%{$search}%");
                 })
+                ->orWhereHas('poItem.product.brand', function($b) use ($search) {
+                    $b->where('brand_name', 'like', "%{$search}%");
+                })
                 ->orWhereHas('formula', function($f) use ($search) {
                     $f->where('formula_no', 'like', "%{$search}%");
                 });
@@ -519,10 +760,14 @@ class ProduksiController extends Controller
             ->paginate(20);
 
         $mapped = $checks->getCollection()->filter(function ($c) {
-            $remaining = $c->qty_produksi - $c->productions()->sum('qty_production');
+            $oldProduced = $c->productions()->sum('qty_production');
+            $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
+            $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
             return $remaining > 0;
         })->map(function ($c) {
-            $remaining = $c->qty_produksi - $c->productions()->sum('qty_production');
+            $oldProduced = $c->productions()->sum('qty_production');
+            $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
+            $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
             $po = $c->purchaseOrder->po_number ?? 'PO#' . $c->po_id;
             $qty = rtrim(rtrim(number_format($remaining, 3, '.', ''), '0'), '.');
 
@@ -530,33 +775,17 @@ class ProduksiController extends Controller
             $kurang = $c->details->where('status_ketersediaan', 'KURANG')->count();
             $booking = $c->details->whereNotNull('stock_reserve_id')->count();
 
-            $packagingCheck = \App\Models\PpicPackagingCheck::with('details')
-                ->where('po_item_id', $c->po_item_id)
-                ->latest()
-                ->first();
-            $pckCukup = 0;
-            $pckKurang = 0;
-            $pckBooking = 0;
-            $pckCheckId = null;
-            if ($packagingCheck) {
-                $pckCukup = $packagingCheck->details->where('status_ketersediaan', 'CUKUP')->count();
-                $pckKurang = $packagingCheck->details->where('status_ketersediaan', 'KURANG')->count();
-                $pckBooking = $packagingCheck->details->whereNotNull('stock_reserve_id')->count();
-                $pckCheckId = $packagingCheck->id;
-            }
-
-            $yearMonth = date('ym');
-            $lastBatch = \App\Models\ProductionItem::where('batch_no', 'like', $yearMonth . '%')
-                ->orderBy('id', 'desc')->first();
-            $prodBatchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
+            $productName = $c->poItem && $c->poItem->product
+                ? ($c->poItem->product->brand->brand_name ?? '') . ' ' . $c->poItem->product->name
+                : '-';
+            $formulaNo = $c->formula->formula_no ?? '-';
 
             return [
                 'id' => $c->id,
-                'text' => "{$po} ({$qty})",
+                'text' => "{$po} — {$productName} ({$formulaNo}, sisa {$qty})",
                 'po' => $po,
-                'product' => $c->poItem && $c->poItem->product
-                    ? ($c->poItem->product->brand->brand_name ?? '') . ' ' . $c->poItem->product->name : '-',
-                'formula' => $c->formula->formula_no ?? '-',
+                'product' => $productName,
+                'formula' => $formulaNo,
                 'netto' => $c->netto_produk,
                 'uom' => $c->uom->symbol ?? '',
                 'uom_id' => $c->uom_id,
@@ -572,11 +801,6 @@ class ProduksiController extends Controller
                 'bb_cukup' => $cukup,
                 'bb_kurang' => $kurang,
                 'bb_booking' => $booking,
-                'pck_cukup' => $pckCukup,
-                'pck_kurang' => $pckKurang,
-                'pck_booking' => $pckBooking,
-                'pck_check_id' => $pckCheckId,
-                'batch_seq' => $prodBatchSeq,
             ];
         })->values();
 
@@ -1160,7 +1384,7 @@ class ProduksiController extends Controller
 
         $validated = $request->validate([
             'product_id' => 'required|exists:m_products,id',
-            'qty_production' => 'required|numeric|min:0',
+            'total_qty' => 'required|numeric|min:0',
             'netto' => 'required|numeric',
             'machine_id' => 'required|exists:m_resource_machine,id',
             'uom' => 'nullable|string',
@@ -1173,7 +1397,7 @@ class ProduksiController extends Controller
 
         $kgFactor = in_array($validated['uom'], ['kg', 'L']) ? 1 : 0.001;
 
-        $totalBase = $validated['qty_production'] * $validated['netto'];
+        $totalBase = $validated['total_qty'] * $validated['netto'];
         $totalProd = $totalBase;
         if ($validated['overhead_type'] === 'Nominal') {
             $totalProd = $totalBase + (float) ($validated['overhead_value'] ?? 0);

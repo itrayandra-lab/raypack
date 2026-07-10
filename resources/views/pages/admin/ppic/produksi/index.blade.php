@@ -275,7 +275,7 @@ $(document).ready(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'info_po', name: 'info_po', orderable: false, searchable: true },
-            { data: 'product_info', name: 'product_info' },
+            { data: 'product_info', name: 'product_info', searchable: true },
             { data: 'setup_produksi', name: 'setup_produksi', orderable: false, searchable: true },
             { data: 'jumlah_produksi', orderable: false, searchable: false },
             { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false },

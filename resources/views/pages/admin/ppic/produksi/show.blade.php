@@ -11,8 +11,7 @@
 
                 @php
                     $check = $production->check;
-                    $item = $check->poItem;
-                    $uom = $check->uom->symbol ?? '';
+                    $item = $check ? $check->poItem : null;
                     $fmt = function($v) {
                         $v = (float) $v;
                         if ($v == (int)$v) {
@@ -26,31 +25,83 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th style="width:140px;">No. Produksi</th><td>{{ $production->production_no }}</td></tr>
-                            <tr><th>No. PO</th><td>{{ $check->purchaseOrder->po_number ?? '-' }}</td></tr>
                             <tr><th>Produk</th><td>
-                                @if($item && $item->product)
+                                @if($production->poItems->isNotEmpty())
+                                    @php $first = $production->poItems->first()->check; @endphp
+                                    @if($first && $first->poItem && $first->poItem->product)
+                                        {{ $first->poItem->product->brand->brand_name ?? '' }} {{ $first->poItem->product->name }}
+                                    @elseif($first && $first->formula)
+                                        {{ $first->formula->product_name ?? '-' }}
+                                    @else
+                                        -
+                                    @endif
+                                @elseif($item && $item->product)
                                     {{ $item->product->brand->brand_name ?? '' }} {{ $item->product->name }}
                                 @else
                                     -
                                 @endif
                             </td></tr>
-                            <tr><th>No. Formula</th><td>{{ $check->formula->formula_no ?? '-' }}</td></tr>
-                            <tr><th>Netto</th><td>{{ $fmt($production->netto) }} {{ $uom }}</td></tr>
+                            <tr><th>No. Formula</th><td>
+                                @if($production->poItems->isNotEmpty())
+                                    {{ $production->poItems->first()->check->formula->formula_no ?? '-' }}
+                                @elseif($check && $check->formula)
+                                    {{ $check->formula->formula_no }}
+                                @else
+                                    -
+                                @endif
+                            </td></tr>
+                            <tr><th>Netto</th><td>{{ $fmt($production->netto) }} {{ $uomSymbol }}</td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th style="width:140px;">Tanggal Produksi</th><td>{{ $production->production_date ? date('d/m/Y', strtotime($production->production_date)) : '-' }}</td></tr>
-                            <tr><th>Qty PO</th><td>{{ $production->qty_po }}</td></tr>
                             <tr><th>Qty Produksi</th><td>{{ $fmt($production->qty_production) }}</td></tr>
-                            <tr><th>Total Produksi</th><td>{{ $fmt($production->total_production) }} {{ $uom }}</td></tr>
-@if($check->overhead_type !== 'None')
-    <tr><th>Overhead</th><td>{{ $check->overhead_type }} — {{ $fmt($check->overhead_value) }}</td></tr>
-@endif
+                            <tr><th>Total Produksi</th><td>{{ $fmt($production->total_production) }} {{ $uomSymbol }}</td></tr>
+                            @php $firstPoItem = $production->poItems->first(); $firstCheck = $firstPoItem?->check ?? $check; @endphp
+                            @if($firstCheck && $firstCheck->overhead_type !== 'None')
+                                <tr><th>Overhead</th><td>{{ $firstCheck->overhead_type }} — {{ $fmt($firstCheck->overhead_value) }}</td></tr>
+                            @endif
                             <tr><th>Mesin</th><td>{{ $production->machine->machine_name ?? '-' }}</td></tr>
                         </table>
                     </div>
                 </div>
+
+                @if($production->poItems->isNotEmpty())
+                    <hr>
+                    <h4>Daftar PO</h4>
+                    <table class="table table-bordered table-striped">
+                        <thead>
+                            <tr>
+                                <th>No. PO</th>
+                                <th>Customer</th>
+                                <th>Qty</th>
+                                <th>Satuan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($production->poItems as $poi)
+                                <tr>
+                                    <td>
+                                        @php $p = $poi->check?->purchaseOrder; @endphp
+                                        @if($p)
+                                            <a href="{{ route('purchase-orders-in.show', $p->id) }}">{{ $p->po_number }}</a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                    <td>{{ $poi->check?->purchaseOrder?->customer?->name ?? '-' }}</td>
+                                    <td>{{ $fmt($poi->qty) }}</td>
+                                    <td>{{ $poi->check?->uom?->symbol ?? $uomSymbol }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @elseif($check && $check->purchaseOrder)
+                    <hr>
+                    <h4>PO</h4>
+                    <p>No. PO: <a href="{{ route('purchase-orders-in.show', $check->purchaseOrder->id) }}">{{ $check->purchaseOrder->po_number }}</a></p>
+                @endif
 
                 <hr>
                 <h4>Batch / Item Produksi</h4>
@@ -61,7 +112,7 @@
                                 <th>#</th>
                                 <th>No Batch</th>
                                 <th>Qty (kg)</th>
-                                <th>Qty ({{ $uom }})</th>
+                                <th>Qty ({{ $uomSymbol }})</th>
                                 <th>Mesin</th>
                                 <th>Tanggal Produksi</th>
                                 <th>Expired Date</th>
