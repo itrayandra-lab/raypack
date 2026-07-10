@@ -425,6 +425,83 @@ class FormulationIncinameController extends Controller
         return view('pages.admin.registration.formulation_inciname.simulasi', compact('page', 'formula', 'bpomData', 'ingredients', 'flatRows', 'poItem', 'type'));
     }
 
+    public function simulasiData($id)
+    {
+        $formula = Formula::with([
+            'customer',
+            'purchaseOrderItems.product.brand',
+            'purchaseOrderItems.purchaseOrder',
+            'details.ingredientMaster.inciMaps.ingredientFunction',
+            'details.supplier',
+            'details.function'
+        ])->findOrFail($id);
+
+        $bpomProduct = $formula->bpomProducts()->with(['bpom.brand'])->first();
+        $bpomData = null;
+        if ($bpomProduct) {
+            $bpomData = [
+                'brand_name'   => $bpomProduct->bpom->brand->brand_name ?? '-',
+                'product_name' => $bpomProduct->product_name,
+            ];
+        }
+
+        $ingredients = $formula->details->map(function($detail) {
+            $ingredient = $detail->ingredientMaster;
+            $incinameList = [];
+            $hasInciname = false;
+            if ($ingredient && $ingredient->inciMaps && $ingredient->inciMaps->count() > 0) {
+                $hasInciname = true;
+                foreach ($ingredient->inciMaps as $inciMap) {
+                    $incinameList[] = [
+                        'inci_name' => $inciMap->inci_name,
+                        'percentage_breakdown' => (float)$inciMap->percentage_breakdown,
+                        'function_name' => $inciMap->ingredientFunction ? $inciMap->ingredientFunction->function_name : '-'
+                    ];
+                }
+            }
+            return [
+                'fase' => $detail->phase ?? '-',
+                'ingredient_name' => $ingredient ? $ingredient->name : '-',
+                'supplier' => $detail->supplier ? $detail->supplier->full_name : '-',
+                'function' => $detail->function ? $detail->function->function_name : '-',
+                'percentage' => (float)$detail->percentage,
+                'inciname_list' => $incinameList,
+                'has_inciname' => $hasInciname
+            ];
+        })->values();
+
+        $flatRows = [];
+        foreach ($ingredients as $ingredient) {
+            if (!$ingredient['has_inciname'] || count($ingredient['inciname_list']) === 0) continue;
+            foreach ($ingredient['inciname_list'] as $inci) {
+                $conversion = ($ingredient['percentage'] / 100) * $inci['percentage_breakdown'];
+                $flatRows[] = [
+                    'ingredient_name' => $ingredient['ingredient_name'],
+                    'inci_name'       => $inci['inci_name'],
+                    'function_name'   => $inci['function_name'],
+                    'conversion'      => round($conversion, 8),
+                ];
+            }
+        }
+        usort($flatRows, function ($a, $b) {
+            if ($b['conversion'] != $a['conversion']) return $b['conversion'] <=> $a['conversion'];
+            return strcmp($a['inci_name'], $b['inci_name']);
+        });
+
+        return response()->json([
+            'formula' => [
+                'id' => $formula->id,
+                'formula_no' => $formula->formula_no,
+                'product_name' => $formula->product_name,
+                'total_percentage' => (float)$formula->total_percentage,
+                'customer' => $formula->customer ? $formula->customer->full_name : '-',
+            ],
+            'bpomData' => $bpomData,
+            'ingredients' => $ingredients,
+            'flatRows' => $flatRows,
+        ]);
+    }
+
     public function print(Request $request, $id)
     {
         $type = $request->query('type', 'rnd');
