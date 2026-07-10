@@ -720,6 +720,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         Route::middleware('can:view formulation inciname')->group(function () {
             Route::get('formulation-inciname',                      [FormulationIncinameController::class , 'index'])->name('formulation-inciname.index');
+            Route::get('formulation-inciname/search-formula',       [FormulationIncinameController::class , 'searchFormula'])->name('formulation-inciname.search-formula');
+            Route::get('formulation-inciname/simulasi',             [FormulationIncinameController::class , 'simulasi'])->name('formulation-inciname.simulasi');
+            Route::get('formulation-inciname/simulasi/{id}',        [FormulationIncinameController::class , 'simulasi'])->name('formulation-inciname.simulasi.show');
             Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
             Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
         });

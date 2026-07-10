@@ -506,7 +506,7 @@
                 @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname']) }}">
+                        class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname', 'Cek Inciname Manual']) }}">
                         <i class="fa fa-file-text"></i> <span>Registration</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
