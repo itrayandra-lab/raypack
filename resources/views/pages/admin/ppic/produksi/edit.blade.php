@@ -97,13 +97,13 @@
                             <div class="col-md-3">
                                 <div class="form-group">
                                     <label>Total Lot</label>
-                                    <input type="text" id="total_lot_display" class="form-control" readonly value="{{ $production->total_lot }}">
+                                    <input type="number" id="total_lot_display" class="form-control" min="1" value="{{ $production->total_lot }}">
                                 </div>
                             </div>
                         </div>
 
                         <div class="row">
-                            <div class="col-md-6">
+                            <div class="col-md-12">
                                 <div class="form-group">
                                     <label>Mesin (acuan hitung lot)</label>
                                     <select name="machine_id" id="machine_id" class="form-control">
@@ -114,12 +114,6 @@
                                             </option>
                                         @endforeach
                                     </select>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label>Keterangan</label>
-                                    <textarea name="notes" class="form-control" rows="2">{{ $production->notes }}</textarea>
                                 </div>
                             </div>
                         </div>
@@ -541,13 +535,20 @@ $(document).ready(function () {
 
     $('#machine_id').on('change', function () { if ($('#qty_production').val() > 0) updateTotals(); });
 
+    $('#total_lot_display').on('input', function () {
+        var lot = parseInt($(this).val()) || 0;
+        if (lot > 0 && $('#qty_production').val() > 0) {
+            calculateTotal(lot);
+        }
+    });
+
     function getTotalQty() {
         var total = 0;
         $('.po-qty-input').each(function () { total += parseFloat($(this).val()) || 0; });
         return total;
     }
 
-    function calculateTotal() {
+    function calculateTotal(manualLot) {
         var qtyProd = getTotalQty();
         var netto = parseFloat($('#netto').val()) || 0;
         var totalBase = qtyProd * netto;
@@ -567,15 +568,19 @@ $(document).ready(function () {
 
         if (totalKg > 0 && machineId && productId) {
             $('#calc-loading').show();
+            var postData = {
+                product_id: productId, total_qty: qtyProd, netto: netto,
+                machine_id: machineId, uom: uomSymbol,
+                overhead_type: ohType, overhead_value: ohValue,
+                _token: '{{ csrf_token() }}'
+            };
+            if (manualLot && manualLot > 0) {
+                postData.total_lot = manualLot;
+            }
             $.ajax({
                 url: '{{ route("ppic.produksi.calculate-batches") }}',
                 method: 'POST',
-                data: {
-                    product_id: productId, total_qty: qtyProd, netto: netto,
-                    machine_id: machineId, uom: uomSymbol,
-                    overhead_type: ohType, overhead_value: ohValue,
-                    _token: '{{ csrf_token() }}'
-                },
+                data: postData,
                 success: function (res) {
                     $('#calc-loading').hide();
                     $('#total_lot_display').val(fmt(res.total_lot));

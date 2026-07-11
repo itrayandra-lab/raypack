@@ -312,6 +312,7 @@
                             </div>
                         </div>
                     </div>
+                    <p class="text-muted small"><i class="fa fa-info-circle"></i> Maksimal rentang tanggal 1 tahun (365 hari).</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -493,7 +494,16 @@ $(document).ready(function() {
         exportFilterInit = {};
     });
 
-    
+    // Validate export date range max 1 year
+    $('#modalExportExcel form').on('submit', function(e) {
+        var from = new Date($('input[name="po_date_from"]', this).val());
+        var to   = new Date($('input[name="po_date_to"]', this).val());
+        var diff = (to - from) / (1000 * 60 * 60 * 24);
+        if (diff > 365) {
+            e.preventDefault();
+            alert('Rentang tanggal maksimal 1 tahun (365 hari).');
+        }
+    });
 
 });
 </script>

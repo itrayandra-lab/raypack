@@ -222,6 +222,7 @@
 @push('styles')
 <style>
 .tgl-produksi-input, .status-select { min-width: 100px; }
+.tgl-kosong { border-color: #dc3545 !important; background: #fff5f5 !important; }
 td.td-status-pending { background: #f0f0f0 !important; }
 td.td-status-planned { background: #d9edf7 !important; }
 td.td-status-in_progress { background: #fcf8e3 !important; }
@@ -278,7 +279,15 @@ $(document).ready(function () {
             { data: 'product_info', name: 'product_info', searchable: true },
             { data: 'setup_produksi', name: 'setup_produksi', orderable: false, searchable: true },
             { data: 'jumlah_produksi', orderable: false, searchable: false },
-            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false },
+            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false,
+              createdCell: function (td, cellData) {
+                  var $input = $(td).find('input');
+                  if ($input.length && !$input.val()) {
+                      $(td).css({ background: '#ffe0e0' });
+                      $input.css({ borderColor: '#dc3545', borderWidth: '2px', background: '#ffe0e0' });
+                  }
+              }
+            },
             { data: 'status_produksi', orderable: false,
               createdCell: function (td, cellData) {
                   if (cellData) {
@@ -321,6 +330,9 @@ $(document).ready(function () {
             method: 'POST',
             data: $.extend({ _token: '{{ csrf_token() }}' }, data),
             success: function () {
+                var $td = el.closest('td');
+                $td.css({ background: '' });
+                el.css({ borderColor: '', borderWidth: '', background: '' });
                 $icon.html('<i class="fa fa-check" style="color:#27ae60;"></i>');
                 setTimeout(function () { $icon.fadeOut(300, function () { $(this).remove(); }); }, 1500);
             },

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Report;
 
+use App\Exports\SampleRequestReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\SampleRequest;
@@ -14,6 +15,14 @@ class SampleRequestReportController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start = \Carbon\Carbon::parse($request->start_date);
+            $end   = \Carbon\Carbon::parse($request->end_date);
+            if ($start->diffInDays($end) > 365) {
+                return response()->json(['error' => 'Rentang tanggal maksimal 1 tahun (365 hari).'], 422);
+            }
+        }
+
         if ($request->ajax() && !$request->has('chart') && !$request->has('monthly')) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
                 ->select('t_sample_request.*')
@@ -102,59 +111,7 @@ class SampleRequestReportController extends Controller
         $companyId   = $request->input('company_id', 'all');
         $requestType = $request->input('request_type', 'all');
 
-        if ($requestType === 'rnd') {
-            $query->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-        } elseif ($requestType === 'sumber') {
-            $query->whereRaw('LEFT(no_request, 3) != ?', ['RND']);
-            $this->applyCompanyFilter($query, $companyId, $user, $isExcludedRole);
-        } else {
-            if (!$isExcludedRole) {
-                if ($companyId !== 'all') {
-                    $company = Company::find($companyId);
-                    if ($company && $company->code) {
-                        $query->where(function ($q) use ($company) {
-                            $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code])
-                              ->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                        });
-                    }
-                } else {
-                    $companyCodes = $user->companies()->pluck('m_company.code')->filter()->toArray();
-                    if (empty($companyCodes) && $user->employee && $user->employee->company) {
-                        $companyCodes = [$user->employee->company->code];
-                    }
-                    if (!empty($companyCodes)) {
-                        $query->where(function ($q) use ($companyCodes) {
-                            $q->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                            foreach ($companyCodes as $code) {
-                                $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                            }
-                        });
-                    }
-                }
-            } elseif ($companyId !== 'all') {
-                $company = Company::find($companyId);
-                if ($company && $company->code) {
-                    $query->where(function ($q) use ($company) {
-                        $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code])
-                          ->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                    });
-                }
-            }
-        }
-
-        if ($request->filled('status') && $request->status !== 'all') {
-            $query->where('status', $request->status);
-        }
-        if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
-        }
-    }
-
-    private function applyCompanyFilter($query, $companyId, $user, $isExcludedRole)
-    {
+        // Company filter (seperti marketing sample-requests)
         if ($companyId === 'all') {
             if (!$isExcludedRole) {
                 $companyCodes = $user->companies()->pluck('m_company.code')->filter()->toArray();
@@ -175,5 +132,56 @@ class SampleRequestReportController extends Controller
                 $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
             }
         }
+
+        // Request type filter
+        if ($requestType === 'rnd') {
+            $query->whereRaw('LEFT(no_request, 3) = ?', ['RND']);
+        } elseif ($requestType === 'sumber') {
+            $query->whereRaw('LEFT(no_request, 3) != ?', ['RND']);
+        }
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('start_date')) {
+            $query->whereDate('created_at', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('created_at', '<=', $request->end_date);
+        }
     }
+
+    public function exportExcel(Request $request)
+    {
+        $user = Auth::user();
+
+        set_time_limit(300);
+
+        $dateFrom = $request->get('start_date');
+        $dateTo   = $request->get('end_date');
+
+        if ($dateFrom && $dateTo) {
+            $start = \Carbon\Carbon::parse($dateFrom);
+            $end   = \Carbon\Carbon::parse($dateTo);
+            if ($start->diffInDays($end) > 365) {
+                return back()->with('error', 'Rentang tanggal maksimal 1 tahun (365 hari).');
+            }
+        }
+
+        $query = SampleRequest::with(['customer', 'brand', 'category', 'creator', 'nettoUom'])
+            ->select('t_sample_request.*')
+            ->orderBy('created_at', 'desc');
+
+        $this->applyFilters($query, $request);
+
+        $requests = $query->get();
+
+        if ($requests->isEmpty()) {
+            return back()->with('error', 'Tidak ada data sample request untuk diexport.');
+        }
+
+        $export = new SampleRequestReportExport();
+        return $export->download($requests, $dateFrom, $dateTo);
+    }
+
 }

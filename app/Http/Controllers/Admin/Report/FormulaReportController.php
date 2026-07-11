@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Report;
+
+use App\Exports\FormulaReportExport;
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Formula;
+use App\Models\Customer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
+
+class FormulaReportController extends Controller
+{
+    public function index(Request $request)
+    {
+        // Date range validation
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start = \Carbon\Carbon::parse($request->start_date);
+            $end   = \Carbon\Carbon::parse($request->end_date);
+            if ($start->diffInDays($end) > 365) {
+                return $request->ajax()
+                    ? response()->json(['error' => 'Rentang tanggal maksimal 1 tahun (365 hari).'], 422)
+                    : back()->with('error', 'Rentang tanggal maksimal 1 tahun (365 hari).');
+            }
+        }
+
+        // DataTable response
+        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly')) {
+            $query = Formula::with(['customer', 'creator'])
+                ->select('t_formula.*')
+                ->orderBy('created_at', 'desc');
+
+            $this->applyFilters($query, $request);
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('customer_name', fn($r) => $r->customer?->nama_customer ?? '-')
+                ->addColumn('netto_display', fn($r) => $this->fmtNum($r->netto) . ' ' . ($r->unit ?? ''))
+                ->addColumn('total_display', fn($r) => $this->fmtNum($r->total_percentage) . '%')
+                ->addColumn('status_badge', function ($r) {
+                    $colors = ['draft'=>'badge-secondary','checking'=>'badge-warning','release'=>'badge-success','update'=>'badge-info'];
+                    $labels = ['draft'=>'Draft','checking'=>'Checking','release'=>'Release','update'=>'Update'];
+                    return '<span class="badge '.($colors[$r->status] ?? 'badge-secondary').'">'.($labels[$r->status] ?? $r->status).'</span>';
+                })
+                ->addColumn('trial_date_display', fn($r) => $r->trial_date?->format('d/m/Y'))
+                ->addColumn('created_date', fn($r) => $r->created_at?->format('d/m/Y'))
+                ->rawColumns(['status_badge'])
+                ->make(true);
+        }
+
+        // Monthly chart data
+        if ($request->ajax() && $request->has('monthly')) {
+            return $this->monthlyData($request);
+        }
+
+        // Formulator monthly table data
+        if ($request->ajax() && $request->has('formulator_monthly')) {
+            return $this->formulatorMonthlyData($request);
+        }
+
+        $user = Auth::user();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        if ($isExcludedRole) {
+            $userCompanies = Company::orderBy('nama')->get();
+        } else {
+            $userCompanies = $user->companies()->get();
+            if ($userCompanies->isEmpty() && $user->employee && $user->employee->company) {
+                $userCompanies = collect([$user->employee->company]);
+            }
+        }
+
+        $hasMultipleCompanies = $userCompanies->count() > 1;
+        $activeCompanyId = session('active_company_id');
+
+        if (!$activeCompanyId && $userCompanies->isNotEmpty()) {
+            if ($hasMultipleCompanies) {
+                $activeCompanyId = 'all';
+            } else {
+                $activeCompanyId = $userCompanies->first()->id;
+            }
+            session(['active_company_id' => $activeCompanyId]);
+        }
+
+        $page = 'Report Formulasi';
+        return view('pages.admin.report.formulasi.index', compact('page', 'userCompanies', 'hasMultipleCompanies', 'activeCompanyId', 'isExcludedRole'));
+    }
+
+    private function monthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        $statuses   = ['draft','checking','release','update'];
+
+        $query = Formula::select(
+            DB::raw('MONTH(created_at) as month_num'),
+            'status',
+            DB::raw('COUNT(*) as total')
+        );
+        $this->applyFilters($query, $request);
+        $rows = $query->groupBy('month_num', 'status')->get();
+
+        $result = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $row = ['bulan' => $monthNames[$m - 1], 'total' => 0];
+            foreach ($statuses as $s) {
+                $count    = $rows->where('month_num', $m)->where('status', $s)->sum('total');
+                $row[$s]  = $count;
+                $row['total'] += $count;
+            }
+            $result[] = $row;
+        }
+
+        return response()->json(['data' => $result]);
+    }
+
+    private function formulatorMonthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+        $rows = Formula::select(
+            'formulator_id',
+            DB::raw('MONTH(created_at) as month_num'),
+            DB::raw('COUNT(*) as total')
+        )
+        ->whereNotNull('formulator_id')
+        ->with('formulator')
+        ->groupBy('formulator_id', 'month_num');
+
+        $this->applyFilters($rows, $request);
+
+        $rows = $rows->orderBy('formulator_id')->get();
+
+        // Group by formulator
+        $formulators = [];
+        $monthTotals = array_fill(1, 12, 0);
+
+        foreach ($rows as $r) {
+            $fid = $r->formulator_id;
+            $fname = $r->formulator?->name ?? 'Unknown';
+            if (!isset($formulators[$fid])) {
+                $formulators[$fid] = [
+                    'name' => $fname,
+                    'months' => array_fill(1, 12, 0),
+                    'total' => 0,
+                ];
+            }
+            $formulators[$fid]['months'][$r->month_num] = (int) $r->total;
+            $formulators[$fid]['total'] += (int) $r->total;
+            $monthTotals[$r->month_num] += (int) $r->total;
+        }
+
+        $grandTotal = array_sum($monthTotals);
+
+        $formulatorList = [];
+        foreach ($formulators as $fid => $f) {
+            $formulatorList[] = [
+                'id' => $fid,
+                'name' => $f['name'],
+                'data' => $f['months'],
+                'total' => $f['total'],
+            ];
+        }
+
+        return response()->json([
+            'months'         => $monthNames,
+            'formulators'    => $formulatorList,
+            'monthTotals'    => $monthTotals,
+            'grandTotal'     => $grandTotal,
+        ]);
+    }
+
+    private function applyFilters($query, Request $request)
+    {
+        if ($request->filled('formula_no')) {
+            $query->where('formula_no', 'like', '%' . $request->formula_no . '%');
+        }
+        if ($request->filled('company_id') && $request->company_id !== 'all') {
+            $query->where('sales_id', $request->company_id);
+        }
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('customer_id') && $request->customer_id !== 'all') {
+            $query->where('customer_id', $request->customer_id);
+        }
+        if ($request->filled('start_date')) {
+            $query->whereDate('created_at', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('created_at', '<=', $request->end_date);
+        }
+    }
+
+    public function exportExcel(Request $request)
+    {
+        set_time_limit(300);
+
+        $dateFrom = $request->get('start_date');
+        $dateTo   = $request->get('end_date');
+
+        if ($dateFrom && $dateTo) {
+            $start = \Carbon\Carbon::parse($dateFrom);
+            $end   = \Carbon\Carbon::parse($dateTo);
+            if ($start->diffInDays($end) > 365) {
+                return back()->with('error', 'Rentang tanggal maksimal 1 tahun (365 hari).');
+            }
+        }
+
+        $query = Formula::with(['customer', 'creator'])
+            ->select('t_formula.*')
+            ->orderBy('created_at', 'desc');
+
+        $this->applyFilters($query, $request);
+
+        $formulas = $query->get();
+
+        if ($formulas->isEmpty()) {
+            return back()->with('error', 'Tidak ada data formulasi untuk diexport.');
+        }
+
+        $export = new FormulaReportExport();
+        return $export->download($formulas, $dateFrom, $dateTo);
+    }
+
+    private function fmtNum($v)
+    {
+        if ($v === null || $v === '') return '-';
+        $v = (float) $v;
+        if ($v == (int) $v) return (int) $v;
+        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+    }
+
+    public function searchCustomers(Request $request)
+    {
+        $q = $request->get('q', '');
+        $user = Auth::user();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        $customers = Customer::where('nama_customer', 'like', "%{$q}%");
+
+        if (!$isExcludedRole) {
+            $companyIds = $user->companies()->pluck('m_company.id');
+            if ($companyIds->isNotEmpty()) {
+                $customers->whereHas('salesPic.employee', function ($q) use ($companyIds) {
+                    $q->whereIn('company_id', $companyIds);
+                });
+            } elseif ($user->employee && $user->employee->company_id) {
+                $customers->whereHas('salesPic.employee', function ($q) use ($user) {
+                    $q->where('company_id', $user->employee->company_id);
+                });
+            }
+        }
+
+        $customers = $customers->limit(20)->get(['id', 'nama_customer']);
+
+        $results = $customers->map(fn($c) => [
+            'id'   => $c->id,
+            'text' => $c->nama_customer,
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function searchCompanies(Request $request)
+    {
+        $q = $request->get('q', '');
+        $user = Auth::user();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        $companies = Company::where('nama', 'like', "%{$q}%");
+
+        if (!$isExcludedRole) {
+            $userCompanyIds = $user->companies()->pluck('m_company.id');
+            if ($userCompanyIds->isNotEmpty()) {
+                $companies->whereIn('id', $userCompanyIds);
+            } elseif ($user->employee && $user->employee->company_id) {
+                $companies->where('id', $user->employee->company_id);
+            }
+        }
+
+        $companies = $companies->limit(20)->get(['id', 'nama']);
+
+        $results = $companies->map(fn($c) => [
+            'id'   => $c->id,
+            'text' => $c->nama,
+        ]);
+
+        return response()->json(['results' => $results]);
+    }
+}

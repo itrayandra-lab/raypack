@@ -55,12 +55,17 @@
                                 <label class="control-label" style="font-size:11px;">Sampai Tanggal</label>
                                 <input type="date" id="filter-end" class="form-control input-sm">
                             </div>
-                            <div class="col-md-2" style="padding-top:18px;">
-                                <button id="btn-filter" class="btn btn-primary btn-sm btn-block" style="margin-bottom:4px;">
+                        </div>
+                        <div class="row" style="margin-top:8px;">
+                            <div class="col-md-12">
+                                <button id="btn-filter" class="btn btn-primary btn-sm">
                                     <i class="fa fa-search"></i> Filter
                                 </button>
-                                <button id="btn-reset" class="btn btn-default btn-sm btn-block">
+                                <button id="btn-reset" class="btn btn-default btn-sm">
                                     <i class="fa fa-refresh"></i> Reset
+                                </button>
+                                <button id="btn-export-excel" class="btn btn-success btn-sm">
+                                    <i class="fa fa-file-excel-o"></i> Export
                                 </button>
                             </div>
                         </div>
@@ -176,7 +181,7 @@ $(document).ready(function() {
 
     const year = new Date().getFullYear();
     $('#filter-start').val(year + '-01-01');
-    $('#filter-end').val(year + '-12-31');
+    $('#filter-end').val(year + '-06-30');
 
     // ── DataTable ────────────────────────────────────────────────────────────
     const table = $('#report-sr-table').DataTable({
@@ -207,6 +212,15 @@ $(document).ready(function() {
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
 
+    // ── Error handler ───────────────────────────────────────────────────────
+    $.fn.dataTable.ext.errMode = 'none';
+    table.on('error.dt', function(e, settings, techNote, message) {
+        try {
+            const err = JSON.parse(message);
+            if (err.error) alert(err.error);
+        } catch(_) { /* ignore */ }
+    });
+
     // ── Chart instances ──────────────────────────────────────────────────────
     let barChart      = null;
     let doughnutChart = null;
@@ -231,7 +245,8 @@ $(document).ready(function() {
             end_date:     $('#filter-end').val(),
         };
 
-        $.get("{{ route('report.sample-request.index') }}", params, function(res) {
+        $.get("{{ route('report.sample-request.index') }}", params)
+            .done(function(res) {
             const totals   = res.data.map(r => r.total);
             const grandTotal = totals.reduce((a,b) => a+b, 0);
 
@@ -329,6 +344,11 @@ $(document).ready(function() {
             });
             legendHtml += '</div>';
             $('#status-legend').html(legendHtml);
+        })
+        .fail(function(xhr) {
+            if (xhr.status === 422 && xhr.responseJSON?.error) {
+                alert(xhr.responseJSON.error);
+            }
         });
     }
 
@@ -349,7 +369,17 @@ $(document).ready(function() {
     });
 
     // ── Filter ───────────────────────────────────────────────────────────────
+    function daysBetween(a, b) {
+        const d1 = new Date(a), d2 = new Date(b);
+        return Math.abs((d2 - d1) / (1000*60*60*24));
+    }
+
     $('#btn-filter').on('click', function() {
+        const s = $('#filter-start').val(), e = $('#filter-end').val();
+        if (s && e && daysBetween(s, e) > 365) {
+            alert('Rentang tanggal maksimal 1 tahun (365 hari).');
+            return;
+        }
         if ($('#view-chart').is(':visible')) loadCharts();
         else table.ajax.reload();
     });
@@ -358,9 +388,24 @@ $(document).ready(function() {
         const y = new Date().getFullYear();
         $('#filter-status').val('all');
         $('#filter-start').val(y + '-01-01');
-        $('#filter-end').val(y + '-12-31');
+        $('#filter-end').val(y + '-06-30');
         if ($('#view-chart').is(':visible')) loadCharts();
         else table.ajax.reload();
+    });
+
+    $('#btn-export-excel').on('click', function() {
+        const s = $('#filter-start').val(), e = $('#filter-end').val();
+        if (s && e && daysBetween(s, e) > 365) {
+            alert('Rentang tanggal maksimal 1 tahun (365 hari).');
+            return;
+        }
+        const params = new URLSearchParams();
+        params.set('company_id', $('#filter-company').val());
+        params.set('request_type', $('#filter-type').val());
+        params.set('status', $('#filter-status').val());
+        if (s) params.set('start_date', s);
+        if (e) params.set('end_date', e);
+        window.location.href = "{{ route('report.sample-request.export-excel') }}?" + params.toString();
     });
 
 });

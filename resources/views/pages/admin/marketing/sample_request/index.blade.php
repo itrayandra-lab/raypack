@@ -492,11 +492,20 @@ $(document).ready(function() {
         theme: 'bootstrap'
     });
 
+    function daysBetween(a, b) {
+        const d1 = new Date(a), d2 = new Date(b);
+        return Math.abs((d2 - d1) / (1000*60*60*24));
+    }
+
     $('#btn-apply-filter').on('click', function() {
         currentCustomerFilter = $('#filter-customer').val() || '';
         currentBrandFilter = $('#filter-brand').val() || '';
         currentDateFrom = $('#filter-date-from').val() || '';
         currentDateTo = $('#filter-date-to').val() || '';
+        if (currentDateFrom && currentDateTo && daysBetween(currentDateFrom, currentDateTo) > 365) {
+            alert('Rentang tanggal maksimal 1 tahun (365 hari).');
+            return;
+        }
         filterApplied = true;
         toggleExportButton();
         table.ajax.reload();
@@ -520,6 +529,10 @@ $(document).ready(function() {
 
     $('#btn-export-excel').on('click', function() {
         if (!filterApplied) return;
+        if (currentDateFrom && currentDateTo && daysBetween(currentDateFrom, currentDateTo) > 365) {
+            alert('Rentang tanggal maksimal 1 tahun (365 hari).');
+            return;
+        }
         const params = new URLSearchParams();
         params.set('status_filter', currentStatusFilter);
         if (currentCustomerFilter) params.set('customer_filter', currentCustomerFilter);

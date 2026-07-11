@@ -773,40 +773,55 @@
                                 <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
-                        <li>
+                        {{-- <li>
                             <a class="{{ isActive($page, 'PPIC - Penimbangan') }}" href="{{ route('ppic.produksi.penimbangan') }}">
                                 <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
-                        </li>
+                        </li> --}}
                         @endcan
                     </ul>
                 </li>
                 @endcanany
 
                 {{-- Report --}}
-                {{-- <li class="has_sub">
+                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order'])
+                <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Spesifikasi Formulasi']) }}">
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view report sample request')
                         <li>
                             <a class="{{ isActive($page, 'Report Sample Request') }}" href="{{ route('report.sample-request.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Sample Request
                             </a>
                         </li>
+                        @endcan
+                        @can('view report formulasi')
                         <li>
-                            <a class="{{ isActive($page, 'Report Formulasi') }}" href="#">
+                            <a class="{{ isActive($page, 'Report Formulasi') }}" href="{{ route('report.formulasi.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi
                             </a>
                         </li>
+                        @endcan
+                        @can('view report feedback sample')
                         <li>
-                            <a class="{{ isActive($page, 'Report Spesifikasi Formulasi') }}" href="#">
-                                <i class="mdi mdi-circle-small"></i> Spesifikasi Formulasi
+                            <a class="{{ isActive($page, 'Report Feedback Sample') }}" href="{{ route('report.feedback-sample.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Feedback Sample
                             </a>
                         </li>
+                        @endcan
+                        @can('view report purchase order')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Purchase Order') }}" href="{{ route('report.purchase-order.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchase Order
+                            </a>
+                        </li>
+                        @endcan
                     </ul>
-                </li> --}}
+                </li>
+                @endcanany
 
                 <!-- Manajemen Akses -->
                 @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))

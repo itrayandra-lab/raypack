@@ -147,7 +147,8 @@ class ProduksiController extends Controller
                 ->addColumn('jadwal_produksi', function($pi) {
                     $date = $pi->production_date;
                     $dateVal = $date ? date('Y-m-d', strtotime($date)) : '';
-                    $html = '<input type="date" class="form-control input-sm tgl-produksi-input status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
+                    $emptyClass = empty($dateVal) ? ' tgl-kosong' : '';
+                    $html = '<input type="date" class="form-control input-sm tgl-produksi-input' . $emptyClass . ' status-' . $pi->status . '" data-id="' . $pi->id . '" value="' . $dateVal . '">';
                     return $html;
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
@@ -408,8 +409,29 @@ class ProduksiController extends Controller
             'items.*.batch_no' => 'required|string',
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
-            'items.*.production_date' => 'nullable|date',
+            'items.*.notes' => 'nullable|string',
         ]);
+
+        // Concurrency check: pastikan sisa qty setiap check masih cukup
+        $errors = [];
+        foreach ($validated['po_items'] as $pi) {
+            $check = PpicMaterialCheck::find($pi['check_id']);
+            if (!$check) continue;
+
+            $oldProduced = $check->productions()->sum('qty_production');
+            $pivotProduced = ProductionPoItem::where('check_id', $check->id)->sum('qty');
+            $remaining = $check->qty_produksi - $oldProduced - $pivotProduced;
+
+            $requestedQty = (float) $pi['qty'];
+            if ($remaining < $requestedQty) {
+                $errors[] = "Qty tersisa untuk check #{$pi['check_id']} adalah {$remaining}, tidak cukup untuk {$requestedQty}. Mungkin sudah dipakai user lain.";
+            }
+        }
+        if (!empty($errors)) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['concurrency' => implode(' ', $errors)]);
+        }
 
         $validated['production_no'] = $this->generateProductionNo();
         $validated['created_by'] = Auth::id();
@@ -436,8 +458,8 @@ class ProduksiController extends Controller
                 'qty_produced' => 0,
                 'qty_rejected' => 0,
                 'uom_id' => $validated['uom_id'],
-                'production_date' => $item['production_date'] ?? null,
                 'expired_date' => null,
+                'notes' => $item['notes'] ?? null,
                 'machine_id' => $item['machine_id'],
                 'status' => 'pending',
             ]);
@@ -936,6 +958,13 @@ class ProduksiController extends Controller
             'production.check.details.formulaDetail.formula',
             'production.check.details.formulaDetail.supplier',
             'production.check.details.stockReserve.stock',
+            'production.poItems.check.purchaseOrder',
+            'production.poItems.check.poItem.uom',
+            'production.poItems.check.details.ingredientMaster',
+            'production.poItems.check.details.supplier',
+            'production.poItems.check.details.formulaDetail.formula',
+            'production.poItems.check.details.formulaDetail.supplier',
+            'production.poItems.check.details.stockReserve.stock',
         ]);
 
         $pageW = 210;
@@ -963,9 +992,11 @@ class ProduksiController extends Controller
             $prod = $pi->production;
             $formula = $prod->formula ?? null;
             $spec = $formula?->specification;
-            $check = $prod?->check;
+            $check = $prod?->check ?? $prod?->poItems->first()?->check;
             $details = $check?->details ?? collect();
             $poItem = $check?->poItem;
+
+            $multiPoNumber = $prod?->poItems->pluck('check.purchaseOrder.po_number')->filter()->unique()->implode(', ');
 
             if ($idx > 0) {
                 Fpdf::AddPage('P', 'A4');
@@ -1028,7 +1059,7 @@ class ProduksiController extends Controller
             $left = [
                 ['Nama Produk', $product],
                 ['No. Batch', $pi->batch_no],
-                ['No. PO', $pi->po_number ?? '-'],
+                ['No. PO', $multiPoNumber ?: ($pi->po_number ?? '-')],
                 ['No. Formula', $formula?->formula_no ?? '-'],
             ];
             $right = [
@@ -1310,6 +1341,10 @@ class ProduksiController extends Controller
                 'production.check.details.supplier',
                 'production.check.details.formulaDetail.formula',
                 'production.check.details.stockReserve.stock',
+                'production.poItems.check.details.ingredientMaster',
+                'production.poItems.check.details.supplier',
+                'production.poItems.check.details.formulaDetail.formula',
+                'production.poItems.check.details.stockReserve.stock',
                 'uom',
             ])->where('batch_no', $batchNo)->first();
         }
@@ -1390,6 +1425,7 @@ class ProduksiController extends Controller
             'uom' => 'nullable|string',
             'overhead_type' => 'nullable|string',
             'overhead_value' => 'nullable|numeric',
+            'total_lot' => 'nullable|integer|min:1',
         ]);
 
         $machine = ResourceMachine::findOrFail($validated['machine_id']);
@@ -1406,7 +1442,11 @@ class ProduksiController extends Controller
         }
         $totalKg = $totalProd * $kgFactor;
 
-        $totalLot = $cap > 0 ? max(1, (int) ceil($totalKg / $cap)) : 1;
+        if (!empty($validated['total_lot'])) {
+            $totalLot = (int) $validated['total_lot'];
+        } else {
+            $totalLot = $cap > 0 ? max(1, (int) ceil($totalKg / $cap)) : 1;
+        }
 
         $yearMonth = date('ym');
         $lastBatch = ProductionItem::where('batch_no', 'like', $yearMonth . '%')
@@ -1414,18 +1454,18 @@ class ProduksiController extends Controller
         $batchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
 
         $items = [];
-        $used = 0;
+        $qtyPerLot = $totalKg / $totalLot;
+        $roundedPerLot = round($qtyPerLot, 3);
         for ($i = 1; $i <= $totalLot; $i++) {
             $seqPad = str_pad($batchSeq + $i - 1, 3, '0', STR_PAD_LEFT);
             $batchNo = $yearMonth . ' ' . $seqPad;
 
-            $qtyKg = ($cap > 0 && $i < $totalLot) ? min($cap, $totalKg - $used) : ($totalKg - $used);
-            $used += $qtyKg;
+            $qtyKg = ($i < $totalLot) ? $roundedPerLot : round($totalKg - ($totalLot - 1) * $roundedPerLot, 3);
 
             $items[] = [
                 'index' => $i,
                 'batch_no' => $batchNo,
-                'qty_kg' => round($qtyKg, 3),
+                'qty_kg' => $qtyKg,
             ];
         }
 

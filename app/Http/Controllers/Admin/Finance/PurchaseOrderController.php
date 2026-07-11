@@ -1353,6 +1353,12 @@ class PurchaseOrderController extends Controller
         $poId        = $request->get('po_number_filter');
         $customerId  = $request->get('customer_filter');
 
+        $from = \Carbon\Carbon::parse($poDateFrom);
+        $to   = \Carbon\Carbon::parse($poDateTo);
+        if ($from->diffInDays($to) > 365) {
+            return back()->with('error', 'Rentang tanggal maksimal 1 tahun (365 hari).');
+        }
+
         $user = Auth::user();
         $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
 
