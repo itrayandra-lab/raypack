@@ -74,15 +74,16 @@
                         <tr>
                             <th>Qty Produksi</th>
                             <td>{{ fmtNum($check->qty_produksi) }} pcs</td>
-                            <th>Overhead</th>
+                            <th>Netto</th>
                             <td>
-                                @if ($check->overhead_type === 'None' || $check->overhead_value == 0)
-                                    <span class="text-muted">Tidak ada overhead</span>
-                                @elseif($check->overhead_type === 'Persentase')
-                                    {{ fmtNum($check->overhead_value) }}%
-                                @else
-                                    {{ fmtNum($check->overhead_value) }} {{ $check->uom ? $check->uom->symbol : '' }}
-                                @endif
+                                @php
+                                    $nettoVal = (float) ($check->poItem->netto ?? 0);
+                                    $nettoFmt = $nettoVal == floor($nettoVal)
+                                        ? number_format($nettoVal, 0, ',', '.')
+                                        : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
+                                @endphp
+                                <strong>{{ $nettoFmt }}</strong>
+                                {{ $check->poItem->uom ? $check->poItem->uom->symbol : '' }}
                             </td>
                         </tr>
                         <tr>
@@ -93,14 +94,22 @@
                             <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
                         </tr>
                         <tr>
+                            <th>Overhead</th>
+                            <td>
+                                @if ($check->overhead_type === 'None' || $check->overhead_value == 0)
+                                    <span class="text-muted">Tidak ada overhead</span>
+                                @elseif($check->overhead_type === 'Persentase')
+                                    {{ fmtNum($check->overhead_value) }}%
+                                @else
+                                    {{ fmtNum($check->overhead_value) }} {{ $check->uom ? $check->uom->symbol : '' }}
+                                @endif
+                            </td>
                             <th>Formulasi</th>
                             <td>
                                 <a href="{{ route('formulas.show', $check->formula_id) }}" target="_blank">
                                     <strong>{{ $check->formula->formula_no ?? '-' }}</strong>
                                 </a>
                             </td>
-                            <th></th>
-                            <td></td>
                         </tr>
                         @if ($check->notes)
                             <tr>

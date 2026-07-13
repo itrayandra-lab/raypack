@@ -10,14 +10,15 @@
         'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
         'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
         'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
-        'check_qc' => ['label' => 'CHECK QC', 'class' => 'label-primary'],
-        'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
         'selesai'  => ['label' => 'SELESAI',  'class' => 'label-success'],
+        'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
+        'ditolak'  => ['label' => 'DITOLAK',  'class' => 'label-danger'],
     ];
 
-    $ruahanTerpakai = $filling ? ($filling->berat_ruahan ?? 0) - ($filling->sisa_ruahan ?? 0) : 0;
-    $kemasanTerpakai = $filling ? ($filling->kemasan_masuk ?? 0) - ($filling->sisa_kemasan ?? 0) : 0;
     $totalHandoverQty = $filling ? $filling->handovers->sum('qty') : 0;
+    $ruahanDigunakan = $filling ? ($filling->netto_target ?? 0) * $totalHandoverQty : 0;
+    $ruahanTerpakai = $filling ? max(0, ($filling->berat_ruahan ?? 0) - $ruahanDigunakan - ($filling->sisa_ruahan ?? 0) - ($filling->reject_ruahan ?? 0)) : 0;
+    $kemasanTerpakai = $filling ? ($filling->kemasan_masuk ?? 0) - ($filling->sisa_kemasan ?? 0) : 0;
     $totalHandoverBox = $filling && $filling->metode_transfer === 'box' ? $filling->handovers->count() : 0;
     $totalDiterima = $filling ? $filling->handovers->where('status', 'diterima')->sum('qty') : 0;
 @endphp
@@ -62,6 +63,7 @@
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</td></tr>
                                     <tr><th>Qty Produksi</th><td>{{ $fmt($prod?->qty_production ?? 0) }} pcs</td></tr>
+                                    <tr><th>Qty Filling</th><td>{{ $filling && $filling->filling_output_qty ? number_format($filling->filling_output_qty, 0, ',', '.') : '0' }} pcs</td></tr>
                                     <tr><th>Tanggal Produksi</th><td>{{ $prod?->created_at ? date('d/m/Y', strtotime($prod->created_at)) : '' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $prod?->machine?->machine_name ?? '' }}</td></tr>
                                 </table>
@@ -91,7 +93,7 @@
                                 <table class="table table-bordered">
                                     <tr><th style="width:140px;">Netto Label</th><td>{{ $filling ? $fmt($filling->netto_label ?? 0) . ' ' . $uomSymbol : '' }}</td></tr>
                                     <tr><th>Netto Target Filling</th><td>{{ $filling && $filling->netto_target ? $fmt($filling->netto_target) . ' ' . ($filling->metode_ukur ?? 'ml') : '' }}</td></tr>
-                                    <tr><th>Toleransi</th><td>{{ $filling && $filling->toleransi ? '&plusmn; ' . $fmt($filling->toleransi) . ' ' . ($filling->metode_ukur ?? 'ml') : '' }}</td></tr>
+                                    <tr><th>Toleransi</th><td>@if($filling && $filling->toleransi)&plusmn; {{ $fmt($filling->toleransi) }} {{ $filling->metode_ukur ?? 'ml' }}@endif</td></tr>
                                 </table>
                             </div>
                             <div class="col-md-4">
@@ -100,7 +102,17 @@
                                     <tr><th>Waktu Selesai</th><td>{{ $filling?->completed_at ? date('d/m/Y H:i', strtotime($filling->completed_at)) : '' }}</td></tr>
                                     <tr><th>Durasi Efektif</th>
                                         <td>
-                                            @if($effectiveSeconds > 0)
+                                            @if($filling?->durasi_menit)
+                                                @php
+                                                    $dm = (int) $filling->durasi_menit;
+                                                    $d = intdiv($dm, 1440);
+                                                    $sisa = $dm % 1440;
+                                                    $h = intdiv($sisa, 60);
+                                                    $m = $sisa % 60;
+                                                @endphp
+                                                @if($d > 0){{ $d }} hari @endif{{ $h }} jam {{ $m }} menit
+                                                @if($pendingCount > 0) <small class="text-muted">({{ $pendingCount }}x pending)</small> @endif
+                                            @elseif($effectiveSeconds > 0)
                                                 @php $h = floor($effectiveSeconds / 3600); $m = floor(($effectiveSeconds % 3600) / 60); @endphp
                                                 {{ $h }} jam {{ $m }} menit
                                                 @if($pendingCount > 0) <small class="text-muted">({{ $pendingCount }}x pending)</small> @endif
@@ -113,47 +125,66 @@
 
                         {{-- B. Informasi Ruahan & Kemasan --}}
                         <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">B. Informasi Ruahan &amp; Kemasan</h5>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <table class="table table-bordered">
-                                    <tr><th style="width:160px;">Batch Ruahan</th><td>{{ $filling?->batch_ruahan ?? '' }}</td></tr>
-                                    <tr><th>Berat Ruahan Diterima</th><td>{{ $filling && $filling->berat_ruahan ? $fmt($filling->berat_ruahan) . ' ' . $uomSymbol : '' }}</td></tr>
-                                    <tr><th>Ruahan Terpakai</th><td>{{ $fmt($ruahanTerpakai) }} {{ $uomSymbol }}</td></tr>
-                                    <tr><th>Sisa Ruahan</th><td>{{ $filling && $filling->sisa_ruahan ? $fmt($filling->sisa_ruahan) . ' ' . $uomSymbol : '' }}</td></tr>
-                                    <tr><th>Losses</th><td>{{ $filling && $filling->losses ? $fmt($filling->losses) . ' ' . $uomSymbol : '' }}</td></tr>
-                                </table>
-                            </div>
-                            <div class="col-md-6">
-                                <table class="table table-bordered">
-                                    <tr><th style="width:160px;">Kemasan Masuk</th><td>{{ $filling && $filling->kemasan_masuk ? number_format($filling->kemasan_masuk, 0, ',', '.') . ' pcs' : '0 pcs' }}</td></tr>
-                                    <tr><th>Kemasan Terpakai</th><td>{{ $kemasanTerpakai }} pcs</td></tr>
-                                    <tr><th>Sisa Kemasan</th><td>{{ $filling?->sisa_kemasan ?? '0' }} pcs</td></tr>
-                                </table>
-                            </div>
-                        </div>
 
-                        {{-- C. Output Produksi --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">C. Output Produksi</h5>
-                        <div class="row">
-                            <div class="col-md-4">
-                                <table class="table table-bordered">
-                                    <tr><th style="width:140px;">Hasil Filling</th><td><strong>{{ $filling?->filling_output_qty ? number_format($filling->filling_output_qty, 0, ',', '.') : '0' }} pcs</strong></td></tr>
-                                </table>
-                            </div>
-                            <div class="col-md-4">
-                                <table class="table table-bordered">
-                                    <tr><th style="width:140px;">Reject Filling</th><td><strong>{{ $filling && $filling->rejects->count() ? number_format($filling->rejects->sum('qty'), 0, ',', '.') : '0' }} pcs</strong></td></tr>
-                                </table>
-                            </div>
-                            <div class="col-md-4">
-                                <table class="table table-bordered">
-                                    <tr><th style="width:140px;">Total Losses</th><td><strong>{{ $filling && $filling->losses !== null ? $fmt($filling->losses) . ' gr' : '0 gr' }}</strong></td></tr>
-                                </table>
-                            </div>
-                        </div>
+                        <table class="table table-bordered table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Batch Ruahan</th>
+                                    <th>Berat Ruahan Diterima</th>
+                                    <th>Ruahan Digunakan</th>
+                                    <th>Sisa Ruahan</th>
+                                    <th>Reject Ruahan</th>
+                                    <th>Losses</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>{{ $filling?->batch_ruahan ?? '' }}</td>
+                                    <td class="text-right">{{ $filling && $filling->berat_ruahan ? $fmt($filling->berat_ruahan) . ' ' . $uomSymbol : '' }}</td>
+                                    <td class="text-right">{{ $fmt($ruahanDigunakan) }} {{ $uomSymbol }}</td>
+                                    <td class="text-right">{{ $filling && $filling->sisa_ruahan ? $fmt($filling->sisa_ruahan) . ' ' . $uomSymbol : '0 ' . $uomSymbol }}</td>
+                                    <td class="text-right">{{ $filling && $filling->reject_ruahan ? $fmt($filling->reject_ruahan) . ' ' . $uomSymbol : '0 ' . $uomSymbol }}</td>
+                                    <td class="text-right">{{ $fmt($ruahanTerpakai) }} {{ $uomSymbol }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
 
-                        {{-- D. Penyerahan ke Sekunder --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">D. Penyerahan ke Sekunder</h5>
+                        <table class="table table-bordered table-striped" style="margin-top:10px;">
+                            <thead>
+                                <tr>
+                                    <th>No Batch</th>
+                                    <th>Nama Kemasan</th>
+                                    <th>Kemasan Diterima</th>
+                                    <th>Kemasan Digunakan</th>
+                                    <th>Sisa Kemasan</th>
+                                    <th>Reject Kemasan</th>
+                                    <th>Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if($filling && $filling->kemasanItems->count())
+                                    @foreach($filling->kemasanItems as $km)
+                                    @php
+                                        $digunakan = max(0, ($km->qty ?? 0) - ($km->sisa_qty ?? 0) - ($km->reject_qty ?? 0));
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $km->batch_no ?? '-' }}</td>
+                                        <td>{{ $km->kemasan_name ?? '-' }}</td>
+                                        <td class="text-right">{{ number_format($km->qty ?? 0, 0, ',', '.') }} pcs</td>
+                                        <td class="text-right">{{ number_format($digunakan, 0, ',', '.') }} pcs</td>
+                                        <td class="text-right">{{ number_format($km->sisa_qty ?? 0, 0, ',', '.') }} pcs</td>
+                                        <td class="text-right">{{ number_format($km->reject_qty ?? 0, 0, ',', '.') }} pcs</td>
+                                        <td>{{ $km->keterangan ?? '-' }}</td>
+                                    </tr>
+                                    @endforeach
+                                @else
+                                    <tr><td colspan="7" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
+                                @endif
+                            </tbody>
+                        </table>
+
+                        {{-- C. Penyerahan ke Sekunder --}}
+                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">C. Penyerahan ke Sekunder</h5>
                         <table class="table table-bordered">
                             <thead>
                                 <tr>
@@ -204,28 +235,8 @@
                             </div>
                         </div>
 
-                        {{-- E. Kemasan Reject --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">E. Kemasan Reject</h5>
-                        @if($filling && $filling->rejects && $filling->rejects->count())
-                        <table class="table table-bordered table-striped">
-                            <thead><tr><th>No</th><th>Nama Kemasan</th><th>Jumlah</th><th>Keterangan</th></tr></thead>
-                            <tbody>
-                                @foreach($filling->rejects as $i => $reject)
-                                <tr>
-                                    <td>{{ $i + 1 }}</td>
-                                    <td>{{ $reject->kemasan_name }}</td>
-                                    <td>{{ $reject->qty }} pcs</td>
-                                    <td>{{ $reject->notes ?? '' }}</td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                        @else
-                        <p class="text-muted" style="margin-top:5px;"><em>Belum ada data reject.</em></p>
-                        @endif
-
-                        {{-- F. Sampling Netto Aktual --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">F. Sampling Netto Aktual</h5>
+                        {{-- D. Sampling Netto Aktual --}}
+                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">D. Sampling Netto Aktual</h5>
                         @if($filling && $filling->samples && $filling->samples->count())
                         <div class="row">
                             <div class="col-md-6">
@@ -241,9 +252,7 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Jumlah Sampel</th><td>{{ $filling->samples->count() }}</td></tr>
-                                    <tr><th>Rata-rata (Average Fill)</th><td><strong>{{ $avgFill ? $fmt($avgFill) . ' ' . ($filling->metode_ukur ?? 'ml') : '-' }}</strong></td></tr>
-                                    <tr><th>Nilai Minimum</th><td>{{ $minFill ? $fmt($minFill) . ' ' . ($filling->metode_ukur ?? 'ml') : '-' }}</td></tr>
-                                    <tr><th>Nilai Maksimum</th><td>{{ $maxFill ? $fmt($maxFill) . ' ' . ($filling->metode_ukur ?? 'ml') : '-' }}</td></tr>
+                                    <tr><th>Rata-rata Filling</th><td><strong>{{ $avgFill ? $fmt($avgFill) . ' ' . ($filling->metode_ukur ?? 'ml') : '-' }}</strong></td></tr>
                                     @if($filling->netto_target && $filling->toleransi)
                                     @php
                                         $toleransiLower = (float)$filling->netto_target - (float)$filling->toleransi;
@@ -276,8 +285,8 @@
                         <p class="text-muted" style="margin-top:5px;"><em>Belum ada data sampling netto.</em></p>
                         @endif
 
-                        {{-- G. Verifikasi QC --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">G. Verifikasi QC</h5>
+                        {{-- E. Verifikasi QC --}}
+                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">E. Verifikasi QC</h5>
                         @if($filling?->qc)
                         <div class="alert alert-{{ $filling->qc->status === 'sesuai' ? 'success' : 'danger' }}">
                             <strong>Hasil Verifikasi:</strong>
@@ -291,8 +300,8 @@
                         <p class="text-muted" style="margin-top:5px;"><em>Belum ada verifikasi QC.</em></p>
                         @endif
 
-                        {{-- H. Catatan --}}
-                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">H. Catatan</h5>
+                        {{-- F. Catatan --}}
+                        <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">F. Catatan</h5>
                         @if($filling?->catatan)
                         <div class="well well-sm">{{ $filling->catatan }}</div>
                         @else
@@ -300,11 +309,8 @@
                         @endif
 
                         {{-- Action Buttons --}}
-                        @if($filling && $filling->status === 'check_qc')
-                        <a href="{{ route('ppic.filling.qc-show', $item->id) }}" class="btn btn-primary" style="margin-top:10px;"><i class="fa fa-check"></i> Verifikasi QC</a>
-                        @endif
-                        @if(!$filling || ($filling->status !== 'selesai' && $filling->status !== 'check_qc'))
-                        <a href="{{ route('ppic.filling.show', $item->id) }}" class="btn btn-warning" style="margin-top:10px;"><i class="fa fa-pencil"></i> Lanjutkan Proses</a>
+                        @if(!$filling || $filling->status !== 'selesai')
+                        <a href="{{ route('ppic.filling.edit', $item->id) }}" class="btn btn-warning" style="margin-top:10px;"><i class="fa fa-pencil"></i> Lanjutkan Proses</a>
                         @endif
                     </div>
                 </div>

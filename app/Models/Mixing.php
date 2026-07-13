@@ -14,6 +14,7 @@ class Mixing extends Model
         'temp',
         'waktu',
         'speed',
+        'berat_ruahan_aktual',
         'status',
         'step',
         'started_at',

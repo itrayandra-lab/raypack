@@ -7,16 +7,34 @@
     $poItem = $check?->poItem;
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $canEdit = auth()->user()->can('ppic.produksi.update');
-    $statusMixingLabels = [
-        'draft'     => ['label' => 'DRAFT',     'class' => 'label-default'],
-        'proses'    => ['label' => 'PROSES',    'class' => 'label-warning'],
-        'pending'   => ['label' => 'PENDING',   'class' => 'label-info'],
+    $mixingProcessStatus = [
+        'draft'     => 'DRAFT',
+        'proses'    => 'PROSES',
+        'pending'   => 'PENDING',
+        'check_qc'  => 'SELESAI',
+        'revisi'    => 'SELESAI',
+        'diterima'  => 'SELESAI',
+        'ditolak'   => 'SELESAI',
+    ];
+    $mixingProcessClass = [
+        'draft'     => 'label-default',
+        'proses'    => 'label-warning',
+        'pending'   => 'label-info',
+        'check_qc'  => 'label-success',
+        'revisi'    => 'label-success',
+        'diterima'  => 'label-success',
+        'ditolak'   => 'label-success',
+    ];
+    $qcStatus = [
         'check_qc'  => ['label' => 'CHECK QC',  'class' => 'label-primary'],
         'revisi'    => ['label' => 'REVISI',    'class' => 'label-warning'],
         'diterima'  => ['label' => 'DITERIMA',  'class' => 'label-success'],
         'ditolak'   => ['label' => 'DITOLAK',   'class' => 'label-danger'],
     ];
-    $ml = $statusMixingLabels[$mixing?->status ?? 'draft'] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'DRAFT';
+    $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
+    $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
+    $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
     $currentStep = $mixing ? min((int)($mixing->step ?? 1), 4) : 1;
     if ($mixing && $mixing->status === 'revisi') {
         $currentStep = 3;
@@ -605,9 +623,16 @@
                     </div>
                     <div class="info-item">
                         <span class="info-label">Status Mixing</span>
-                        <span class="status-badge {{ $ml['class'] === 'label-success' ? 'success' : ($ml['class'] === 'label-danger' ? 'danger' : ($ml['class'] === 'label-warning' ? 'warning' : ($ml['class'] === 'label-info' ? 'info' : 'default'))) }}" style="width: fit-content;">
-                            {{ $ml['label'] }}
-                        </span>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <span class="status-badge {{ $msc === 'label-success' ? 'success' : ($msc === 'label-danger' ? 'danger' : ($msc === 'label-warning' ? 'warning' : ($msc === 'label-info' ? 'info' : 'default'))) }}" style="width: fit-content;">
+                                {{ $ms }}
+                            </span>
+                            @if($showQc && $qs)
+                            <span class="status-badge {{ $qs['class'] === 'label-success' ? 'success' : ($qs['class'] === 'label-danger' ? 'danger' : 'warning') }}" style="width: fit-content;">
+                                QC: {{ $qs['label'] }}
+                            </span>
+                            @endif
+                        </div>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Produk</span>
@@ -784,7 +809,7 @@
                                         <i class="fa fa-check-circle" style="font-size: 40px; color: #065f46;"></i>
                                     </div>
                                     <h3 style="font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 8px 0;">Proses Mixing Selesai</h3>
-                                    <p style="font-size: 14px; color: #6b7280; margin: 0;">Status: <strong>{{ strtoupper($mixing->status) }}</strong></p>
+                                    <p style="font-size: 14px; color: #6b7280; margin: 0;">Status: <strong>{{ $ms }}</strong> @if($showQc && $qs) | QC: <strong>{{ $qs['label'] }}</strong> @endif</p>
                                     <a href="{{ route('ppic.mixing.detail', $item->id) }}" class="btn btn-primary" style="margin-top:12px;"><i class="fa fa-print"></i> Lihat Detail Rekapan</a>
                                 </div>
                             @endif

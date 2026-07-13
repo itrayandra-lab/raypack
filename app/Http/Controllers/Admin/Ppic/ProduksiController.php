@@ -135,9 +135,10 @@ class ProduksiController extends Controller
                     return $html;
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $total = (float)($pi->production_total_production ?? 0);
+                    $qtyBatch = $fmtQty($total) . ' gr';
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $hasil = ($nettoVal > 0) ? $total / $nettoVal : 0;
                     $estimasi = number_format(round($hasil), 0, ',', '.');
                     return '<div style="line-height:1.6">'
                         . '<span>Qty: ' . $qtyBatch . '</span><br>'
@@ -335,9 +336,10 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $qtyBatch = $fmtQty($pi->qty) . ' gr';
+                    $total = (float)($pi->production_total_production ?? 0);
+                    $qtyBatch = $fmtQty($total) . ' gr';
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? (float)$pi->qty / $nettoVal : 0;
+                    $hasil = ($nettoVal > 0) ? $total / $nettoVal : 0;
                     $estimasi = number_format(round($hasil), 0, ',', '.');
                     return '<div style="line-height:1.6">'
                         . '<span>Qty: ' . $qtyBatch . '</span><br>'

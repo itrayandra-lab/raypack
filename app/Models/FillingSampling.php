@@ -12,6 +12,7 @@ class FillingSampling extends Model
         'filling_id',
         'sample_no',
         'netto_aktual',
+        'keterangan',
     ];
 
     public function filling()

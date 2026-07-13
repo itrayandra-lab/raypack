@@ -106,19 +106,28 @@ class MixingController extends Controller
 
             $getMixingStatusLabel = function($pi) {
                 $mixingStatus = $pi->mixing_status ?? null;
-                if (!$mixingStatus) {
-                    return ['label' => 'DRAFT', 'class' => 'label-default'];
-                }
-                $statusLabels = [
-                    'draft'       => ['label' => 'DRAFT',       'class' => 'label-default'],
-                    'proses'      => ['label' => 'PROSES',      'class' => 'label-warning'],
-                    'pending'     => ['label' => 'PENDING',     'class' => 'label-info'],
-                    'check_qc'    => ['label' => 'CHECK QC',    'class' => 'label-primary'],
-                    'revisi'      => ['label' => 'REVISI',      'class' => 'label-warning'],
-                    'diterima'    => ['label' => 'DITERIMA',    'class' => 'label-success'],
-                    'ditolak'     => ['label' => 'DITOLAK',     'class' => 'label-danger'],
+                $processMap = [
+                    'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
+                    'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
+                    'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
+                    'check_qc' => ['label' => 'SELESAI',  'class' => 'label-success'],
+                    'revisi'   => ['label' => 'SELESAI',  'class' => 'label-success'],
+                    'diterima' => ['label' => 'SELESAI',  'class' => 'label-success'],
+                    'ditolak'  => ['label' => 'SELESAI',  'class' => 'label-success'],
                 ];
-                return $statusLabels[$mixingStatus] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+                $qcMap = [
+                    'check_qc' => ['label' => 'CHECK QC',  'class' => 'label-primary'],
+                    'revisi'   => ['label' => 'REVISI',    'class' => 'label-warning'],
+                    'diterima' => ['label' => 'DITERIMA',  'class' => 'label-success'],
+                    'ditolak'  => ['label' => 'DITOLAK',   'class' => 'label-danger'],
+                ];
+                $process = $processMap[$mixingStatus] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+                $qc = isset($qcMap[$mixingStatus]) ? $qcMap[$mixingStatus] : null;
+                $html = '<span class="label ' . $process['class'] . '">' . $process['label'] . '</span>';
+                if ($qc) {
+                    $html .= ' <span class="label ' . $qc['class'] . '">QC: ' . $qc['label'] . '</span>';
+                }
+                return $html;
             };
 
             return DataTables::of($query)
@@ -146,8 +155,7 @@ class MixingController extends Controller
                     return $pi->operator_name ?? '-';
                 })
                 ->addColumn('status_mixing', function($pi) use ($getMixingStatusLabel) {
-                    $s = $getMixingStatusLabel($pi);
-                    return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
+                    return $getMixingStatusLabel($pi);
                 })
                 ->addColumn('action', function($pi) {
                     $mixingStatus = $pi->mixing_status ?? null;
@@ -1001,10 +1009,32 @@ class MixingController extends Controller
 
         $request->validate(['step' => 'required|integer|in:1,2,3']);
 
-        $mixing->update(['step' => (int) $request->step]);
+        $targetStep = (int) $request->step;
+
+        // Validasi maju step
+        if ($targetStep > $mixing->step) {
+            if ($targetStep === 2) {
+                // Step 1 → 2: semua bahan baku harus Sudah Diterima
+                $belumCek = $mixing->bahanBaku()->where('is_checked', false)->count();
+                if ($belumCek > 0) {
+                    return redirect()->back()
+                        ->with('error', 'Semua bahan baku harus berstatus "Sudah Diterima" sebelum lanjut ke Step 2.');
+                }
+            }
+            if ($targetStep === 3) {
+                // Step 2 → 3: semua prosedur harus Sudah Dikerjakan
+                $belumSelesai = $mixing->procedureTracking()->where('procedure_status', '!=', 'done')->count();
+                if ($belumSelesai > 0) {
+                    return redirect()->back()
+                        ->with('error', 'Semua prosedur harus berstatus "Sudah Dikerjakan" sebelum lanjut ke Step 3.');
+                }
+            }
+        }
+
+        $mixing->update(['step' => $targetStep]);
 
         return redirect()->route('ppic.mixing.show', $item->id)
-            ->with('success', 'Berpindah ke step ' . $request->step . '.');
+            ->with('success', 'Berpindah ke step ' . $targetStep . '.');
     }
 
     public function pending(ProductionItem $item)
@@ -1034,6 +1064,72 @@ class MixingController extends Controller
 
         return redirect()->route('ppic.mixing.detail', $item->id)
             ->with('success', 'Proses mixing selesai. Menunggu pengecekan QC.');
+    }
+
+    public function kirimGudangRuahan(Request $request, ProductionItem $item)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $mixing = $item->mixing;
+        abort_if(!$mixing || $mixing->status !== 'diterima', 404);
+        abort_if($mixing->berat_ruahan_aktual, 404); // already sent
+
+        $request->validate([
+            'berat_ruahan_aktual' => 'required|numeric|min:0.001',
+        ]);
+
+        $value = str_replace('.', '', $request->berat_ruahan_aktual);
+        $value = str_replace(',', '.', $value);
+        $berat = (float) $value;
+
+        $prod = $item->production;
+        $uom = $prod?->uom ?? \App\Models\Uom::where('symbol', 'gr')->first();
+
+        DB::transaction(function () use ($mixing, $item, $prod, $berat, $uom) {
+            $mixing->update(['berat_ruahan_aktual' => $berat]);
+
+            $warehouse = \App\Models\Warehouse::where('type', 'Gudang Ruahan')->first();
+            if (!$warehouse) {
+                $warehouse = \App\Models\Warehouse::create([
+                    'wh_name'  => 'Gudang Ruahan',
+                    'code_wh'  => 'GD-RUAH',
+                    'type'     => 'Gudang Ruahan',
+                    'location' => 'Plant',
+                ]);
+            }
+
+            $stock = \App\Models\Stock::create([
+                'batch_number'        => $item->batch_no,
+                'item_type'           => 'IngredientsTechnical',
+                'item_id'             => $prod?->product_id ?? 1,
+                'warehouse_id'        => $warehouse->id,
+                'warehouses_category' => 'Gudang Ruahan',
+                'uom_id'              => $uom->id,
+                'date_in'             => now()->toDateString(),
+                'expiry_date'         => null,
+                'qty_total'           => $berat,
+                'qty_available'       => $berat,
+                'qty_reserved'        => 0,
+                'status_qc'           => 'Release',
+                'note'                => 'Dari mixing batch ' . $item->batch_no,
+                'last_updated'        => now(),
+                'created_by'          => Auth::id(),
+            ]);
+
+            \App\Models\StockMovement::create([
+                'stock_id'         => $stock->id,
+                'transaction_date' => now()->toDateString(),
+                'batch_number'     => $item->batch_no,
+                'movement_type'    => 'Masuk',
+                'qty_change'       => $berat,
+                'reference_no'     => 'MIX-' . $item->id,
+                'notes'            => 'Hasil mixing batch ' . $item->batch_no . ' - QC diterima',
+                'created_by'       => Auth::id(),
+            ]);
+        });
+
+        return redirect()->route('ppic.mixing.detail', $item->id)
+            ->with('success', 'Ruahan batch ' . $item->batch_no . ' (' . number_format($berat, 2, ',', '.') . ' gr) berhasil dikirim ke Gudang Ruahan.');
     }
 
     private function generateQcNo(): string
@@ -1326,14 +1422,38 @@ class MixingController extends Controller
                 ->addColumn('operator', fn($pi) => $pi->operator_name ?? '-')
                 ->addColumn('tgl_selesai', fn($pi) => $pi->mixing_completed_at ? date('d/m/Y H:i', strtotime($pi->mixing_completed_at)) : '-')
                 ->addColumn('status_qc', function($pi) {
-                    $labels = [
+                    $processMap = [
+                        'draft'    => 'DRAFT',
+                        'proses'   => 'PROSES',
+                        'pending'  => 'PENDING',
+                        'check_qc' => 'SELESAI',
+                        'revisi'   => 'SELESAI',
+                        'diterima' => 'SELESAI',
+                        'ditolak'  => 'SELESAI',
+                    ];
+                    $processClass = [
+                        'draft'    => 'label-default',
+                        'proses'   => 'label-warning',
+                        'pending'  => 'label-info',
+                        'check_qc' => 'label-success',
+                        'revisi'   => 'label-success',
+                        'diterima' => 'label-success',
+                        'ditolak'  => 'label-success',
+                    ];
+                    $qcLabels = [
                         'check_qc' => ['label' => 'MENUNGGU QC', 'class' => 'label-primary'],
                         'revisi'   => ['label' => 'REVISI', 'class' => 'label-warning'],
                         'diterima' => ['label' => 'DITERIMA', 'class' => 'label-success'],
                         'ditolak'  => ['label' => 'DITOLAK', 'class' => 'label-danger'],
                     ];
-                    $s = $labels[$pi->mixing_status] ?? ['label' => strtoupper($pi->mixing_status ?? '-'), 'class' => 'label-default'];
-                    return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
+                    $st = $pi->mixing_status;
+                    $pLabel = $processMap[$st] ?? 'DRAFT';
+                    $pClass = $processClass[$st] ?? 'label-default';
+                    $html = '<span class="label ' . $pClass . '">' . $pLabel . '</span>';
+                    if (isset($qcLabels[$st])) {
+                        $html .= ' <span class="label ' . $qcLabels[$st]['class'] . '">QC: ' . $qcLabels[$st]['label'] . '</span>';
+                    }
+                    return $html;
                 })
                 ->addColumn('action', function($pi) {
                     $st = $pi->mixing_status;

@@ -71,8 +71,15 @@
                                 <h5>Ruahan</h5>
                                 <table class="table table-bordered">
                                     <tr><th style="width:140px;">Ruahan Masuk</th><td>{{ $fmt($filling->berat_ruahan ?? 0) }} {{ $uomSymbol }}</td></tr>
-                                    <tr><th>Ruahan Terpakai</th><td>{{ $fmt(($filling->berat_ruahan ?? 0) - ($filling->sisa_ruahan ?? 0)) }} {{ $uomSymbol }}</td></tr>
+                                    @php
+                                        $qcHandoverSum = $filling->handovers->sum('qty');
+                                        $qcRuahanDigunakan = ($filling->netto_target ?? 0) * $qcHandoverSum;
+                                        $qcTotalLosses = max(0, ($filling->berat_ruahan ?? 0) - $qcRuahanDigunakan - ($filling->sisa_ruahan ?? 0) - ($filling->reject_ruahan ?? 0));
+                                    @endphp
+                                    <tr><th>Ruahan Digunakan</th><td>{{ $fmt($qcRuahanDigunakan) }} {{ $uomSymbol }}</td></tr>
                                     <tr><th>Sisa Ruahan</th><td>{{ $fmt($filling->sisa_ruahan ?? 0) }} {{ $uomSymbol }}</td></tr>
+                                    <tr><th>Reject Ruahan</th><td>{{ $fmt($filling->reject_ruahan ?? 0) }} {{ $uomSymbol }}</td></tr>
+                                    <tr><th>Total Losses</th><td>{{ $fmt($qcTotalLosses) }} {{ $uomSymbol }}</td></tr>
                                 </table>
                             </div>
                             <div class="col-md-4">

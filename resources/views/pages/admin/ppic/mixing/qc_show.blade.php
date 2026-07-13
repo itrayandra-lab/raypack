@@ -173,70 +173,6 @@
 
                 <a href="{{ route('ppic.mixing-qc.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
 
-                {{-- Riwayat QC Sebelumnya --}}
-                @if($qcHistory->isNotEmpty())
-                <hr>
-                <div class="panel panel-default">
-                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Riwayat Pengecekan QC</h4></div>
-                    <div class="panel-body">
-                        @foreach($qcHistory as $round)
-                        <div class="panel panel-{{ $round->status === 'diterima' ? 'success' : ($round->status === 'revisi' ? 'warning' : 'danger') }}" style="margin-bottom:12px;">
-                            <div class="panel-heading">
-                                <strong>Round #{{ $round->qc_round }}</strong> &mdash;
-                                No. QC: {{ $round->qc_no }} &mdash;
-                                Status: <span class="label label-{{ $round->status === 'diterima' ? 'success' : ($round->status === 'revisi' ? 'warning' : 'danger') }}">{{ strtoupper($round->status) }}</span>
-                                &mdash; {{ $round->checked_at ? date('d/m/Y H:i', strtotime($round->checked_at)) : '-' }}
-                            </div>
-                            <div class="panel-body">
-                                @if($round->catatan)
-                                <p><strong>Catatan QC:</strong> {{ $round->catatan }}</p>
-                                @endif
-                                @if($round->items->isNotEmpty())
-                                <table class="table table-bordered table-striped" style="margin-bottom:0;">
-                                    <thead>
-                                        <tr>
-                                            <th style="width:30px;">No</th>
-                                            <th>Point Pengecekan</th>
-                                            <th>Standar</th>
-                                            <th>Hasil</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($round->items as $ri => $qi)
-                                        <tr>
-                                            <td>{{ $ri + 1 }}</td>
-                                            <td>{{ $qi->point_pengecekan }}</td>
-                                            <td>{{ $qi->standar ?? '-' }}</td>
-                                            <td>
-                                                {{ $qi->hasil ?? '-' }}
-                                                @if(method_exists($qi, 'viscoSamples') && $qi->viscoSamples->isNotEmpty())
-                                                <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $f = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $f($vs->rotor) . ", Revs: " . $f($vs->revs) . ", Angle: " . $f($vs->angle) . "%, Visko: " . $f($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
-                                                    <i class="fa fa-eye"></i> Detail Visco
-                                                </button>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($qi->status === 'sesuai')
-                                                    <span class="label label-success">Sesuai</span>
-                                                @elseif($qi->status === 'tidak_sesuai')
-                                                    <span class="label label-danger">Tidak Sesuai</span>
-                                                @else
-                                                    <span class="label label-default">-</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                                @endif
-                            </div>
-                        </div>
-                        @endforeach
-                    </div>
-                </div>
-                @endif
-
                 {{-- Hasil QC Mixing Terakhir --}}
                 @if($hasFinalizedQc)
                     @php $qcDisplay = $mixing->qc; @endphp
@@ -305,6 +241,70 @@
                             @endif
                         </div>
                     </div>
+                @endif
+
+                {{-- Riwayat QC Sebelumnya --}}
+                @if($qcHistory->isNotEmpty())
+                <hr>
+                <div class="panel panel-default">
+                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Riwayat Pengecekan QC</h4></div>
+                    <div class="panel-body">
+                        @foreach($qcHistory as $round)
+                        <div class="panel panel-{{ $round->status === 'diterima' ? 'success' : ($round->status === 'revisi' ? 'warning' : 'danger') }}" style="margin-bottom:12px;">
+                            <div class="panel-heading">
+                                <strong>Round #{{ $round->qc_round }}</strong> &mdash;
+                                No. QC: {{ $round->qc_no }} &mdash;
+                                Status: <span class="label label-{{ $round->status === 'diterima' ? 'success' : ($round->status === 'revisi' ? 'warning' : 'danger') }}">{{ strtoupper($round->status) }}</span>
+                                &mdash; {{ $round->checked_at ? date('d/m/Y H:i', strtotime($round->checked_at)) : '-' }}
+                            </div>
+                            <div class="panel-body">
+                                @if($round->catatan)
+                                <p><strong>Catatan QC:</strong> {{ $round->catatan }}</p>
+                                @endif
+                                @if($round->items->isNotEmpty())
+                                <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:30px;">No</th>
+                                            <th>Point Pengecekan</th>
+                                            <th>Standar</th>
+                                            <th>Hasil</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($round->items as $ri => $qi)
+                                        <tr>
+                                            <td>{{ $ri + 1 }}</td>
+                                            <td>{{ $qi->point_pengecekan }}</td>
+                                            <td>{{ $qi->standar ?? '-' }}</td>
+                                            <td>
+                                                {{ $qi->hasil ?? '-' }}
+                                                @if(method_exists($qi, 'viscoSamples') && $qi->viscoSamples->isNotEmpty())
+                                                <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $f = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $f($vs->rotor) . ", Revs: " . $f($vs->revs) . ", Angle: " . $f($vs->angle) . "%, Visko: " . $f($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
+                                                    <i class="fa fa-eye"></i> Detail Visco
+                                                </button>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if($qi->status === 'sesuai')
+                                                    <span class="label label-success">Sesuai</span>
+                                                @elseif($qi->status === 'tidak_sesuai')
+                                                    <span class="label label-danger">Tidak Sesuai</span>
+                                                @else
+                                                    <span class="label label-default">-</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                                @endif
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
                 @endif
             </div>
         </div>

@@ -13,6 +13,7 @@ use App\Models\ProductionItem;
 use App\Models\Stock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class FillingController extends Controller
@@ -20,6 +21,8 @@ class FillingController extends Controller
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $statusFilter = $request->get('status', 'semua');
 
         if ($request->ajax()) {
             $query = ProductionItem::query()->setEagerLoads([])
@@ -35,7 +38,6 @@ class FillingController extends Controller
                     'p.uom_id as production_uom_id',
                     'prod.name as product_name',
                     'b.brand_name',
-                    'f.formula_no',
                     'u.symbol as uom_symbol',
                     'm.id as mixing_id',
                     'm.status as mixing_status',
@@ -46,6 +48,9 @@ class FillingController extends Controller
                     'checker.name as checker_name',
                     'fl.id as filling_id',
                     'fl.status as filling_status',
+                    'fl.filling_output_qty',
+                    \DB::raw('(select coalesce(sum(qty),0) from t_filling_handovers where filling_id = fl.id and status = "diterima") as handover_diterima'),
+                    'flqc.status as latest_qc_status',
                 ])
                 ->from('t_production_items as pi')
                 ->join('t_production as p', 'pi.production_id', '=', 'p.id')
@@ -53,12 +58,22 @@ class FillingController extends Controller
                 ->join('t_mixing_qc as qcrec', 'qcrec.mixing_id', '=', 'm.id')
                 ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
-                ->leftJoin('t_formula as f', 'p.formula_id', '=', 'f.id')
                 ->leftJoin('m_uom as u', 'p.uom_id', '=', 'u.id')
                 ->leftJoin('users as checker', 'qcrec.checked_by', '=', 'checker.id')
                 ->leftJoin('t_filling as fl', 'fl.production_item_id', '=', 'pi.id')
+                ->leftJoin('t_filling_qc as flqc', function ($join) {
+                    $join->on('flqc.filling_id', '=', 'fl.id')
+                         ->whereRaw('flqc.id = (select max(id) from t_filling_qc where filling_id = fl.id)');
+                })
                 ->where('m.status', 'diterima')
                 ->where('qcrec.status', 'diterima')
+                ->when($statusFilter === 'draft', function ($q) {
+                    $q->where(function ($qq) {
+                        $qq->whereNull('fl.id')
+                           ->orWhere('fl.status', 'draft');
+                    });
+                })
+                ->when(in_array($statusFilter, ['proses', 'pending', 'selesai']), fn($q) => $q->where('fl.status', $statusFilter))
                 ->orderByDesc('pi.created_at');
 
             return DataTables::of($query)
@@ -67,29 +82,38 @@ class FillingController extends Controller
                     return '<strong>' . ($pi->batch_no ?? '-') . '</strong>';
                 })
                 ->addColumn('produk', function ($pi) {
-                    $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
-                    $formulaNo = $pi->formula_no ?? '-';
-                    return '<div style="line-height:1.6">'
-                        . '<strong>' . $productName . '</strong><br>'
-                        . '<small class="text-muted">#' . $formulaNo . '</small>'
-                        . '</div>';
-                })
-                ->addColumn('total_produksi', function ($pi) {
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $totalProd = (float) ($pi->production_total_production ?? 0);
-                    if ($totalProd == (int) $totalProd) {
-                        return number_format($totalProd, 0, ',', '.') . ' ' . $uomSymbol;
+                    $name = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
+                    if ($pi->production_netto) {
+                        $fmt = function ($v) {
+                            $v = (float) $v;
+                            if ($v == (int) $v) return number_format($v, 0, ',', '.');
+                            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+                        };
+                        $name .= ' ' . $fmt($pi->production_netto) . ($pi->uom_symbol ?? '');
                     }
-                    return rtrim(rtrim(number_format($totalProd, 3, ',', '.'), '0'), ',') . ' ' . $uomSymbol;
+                    return '<strong>' . $name . '</strong>';
                 })
-                ->addColumn('qc_info', function ($pi) {
-                    $qcNo = $pi->qc_no ?? '-';
-                    $checkerName = $pi->checker_name ?? '-';
-                    $checkedAt = $pi->qc_checked_at ? date('d/m/Y H:i', strtotime($pi->qc_checked_at)) : '-';
+                ->addColumn('total_filling', function ($pi) {
+                    $hasilFilling = (float) ($pi->filling_output_qty ?? 0);
+                    $hasilFillingStr = $hasilFilling ? number_format($hasilFilling, 0, ',', '.') . ' pcs' : '-';
+                    $totalDiterima = (float) ($pi->handover_diterima ?? 0);
+                    $diterimaStr = $totalDiterima ? number_format($totalDiterima, 0, ',', '.') . ' pcs' : '-';
                     return '<div style="line-height:1.6">'
-                        . '<strong>#' . $qcNo . '</strong><br>'
-                        . '<small class="text-muted">' . $checkerName . ' | ' . $checkedAt . '</small>'
+                        . '<strong>Hasil Filling:</strong> ' . $hasilFillingStr . '<br>'
+                        . '<strong>Diterima Sekunder:</strong> ' . $diterimaStr
                         . '</div>';
+                })
+                ->addColumn('qc_status', function ($pi) {
+                    if ($pi->latest_qc_status) {
+                        $labels = [
+                            'diterima' => ['label' => 'DITERIMA', 'class' => 'label-success'],
+                            'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
+                            'ditolak'  => ['label' => 'DITOLAK',  'class' => 'label-danger'],
+                        ];
+                        $s = $labels[$pi->latest_qc_status] ?? ['label' => strtoupper($pi->latest_qc_status), 'class' => 'label-default'];
+                        return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
+                    }
+                    return '<span class="label label-default">-</span>';
                 })
                 ->addColumn('status_filling', function ($pi) {
                     $status = $pi->filling_status ?? null;
@@ -97,7 +121,6 @@ class FillingController extends Controller
                         'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
                         'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
                         'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
-                        'check_qc' => ['label' => 'CHECK QC', 'class' => 'label-primary'],
                         'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
                         'selesai'  => ['label' => 'SELESAI',  'class' => 'label-success'],
                     ];
@@ -121,35 +144,117 @@ class FillingController extends Controller
                     $btn .= '<i class="fa fa-eye"></i> Detail';
                     $btn .= '</a>';
                     $btn .= '</li>';
-                    if (!$fillingId || in_array($fillingStatus, ['draft', 'pending'])) {
-                        $btn .= '<li>';
-                        $btn .= '<a href="' . route('ppic.filling.show', $pi->id) . '">';
-                        $btn .= '<i class="fa fa-play"></i> Proses Filling';
-                        $btn .= '</a>';
-                        $btn .= '</li>';
-                    } elseif (in_array($fillingStatus, ['proses', 'check_qc', 'revisi'])) {
-                        $btn .= '<li>';
-                        $btn .= '<a href="' . route('ppic.filling.show', $pi->id) . '">';
-                        $btn .= '<i class="fa fa-pencil"></i> Lanjutkan';
-                        $btn .= '</a>';
-                        $btn .= '</li>';
-                    }
+                    $btn .= '<li>';
+                    $btn .= '<li>';
+                    $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
+                    $btn .= '<i class="fa fa-pencil"></i> Edit';
+                    $btn .= '</a>';
+                    $btn .= '</li>';
                     $btn .= '</ul>';
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['no_batch', 'produk', 'total_produksi', 'qc_info', 'status_filling', 'action'])
+                ->rawColumns(['no_batch', 'produk', 'total_filling', 'qc_status', 'status_filling', 'action'])
                 ->make(true);
         }
 
+        $allQuery = ProductionItem::whereHas('mixing', fn($q) => $q->where('status', 'diterima'))
+            ->whereHas('mixing.qc', fn($q) => $q->where('status', 'diterima'));
+
+        $statusCounts = [
+            'semua'   => (clone $allQuery)->count(),
+            'draft'   => (clone $allQuery)->where(function ($q) {
+                $q->whereDoesntHave('filling')
+                  ->orWhereHas('filling', fn($sq) => $sq->where('status', 'draft'));
+            })->count(),
+            'proses'  => (clone $allQuery)->whereHas('filling', fn($q) => $q->where('status', 'proses'))->count(),
+            'pending' => (clone $allQuery)->whereHas('filling', fn($q) => $q->where('status', 'pending'))->count(),
+            'selesai' => (clone $allQuery)->whereHas('filling', fn($q) => $q->where('status', 'selesai'))->count(),
+        ];
+
         $pageTitle = 'Filling';
         $page = 'PPIC - Filling';
-        return view('pages.admin.ppic.filling.index', compact('pageTitle', 'page'));
+        return view('pages.admin.ppic.filling.index', compact('pageTitle', 'page', 'statusCounts', 'statusFilter'));
     }
 
     public function show($id)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $item = ProductionItem::with([
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
+            'production.machine',
+            'mixing.operator',
+            'mixing.qc.checker',
+            'mixing.qc.items',
+            'filling.rejects',
+            'filling.qc.checker',
+            'filling.samples',
+            'filling.activities',
+            'filling.handovers',
+            'filling.kemasanItems.stock.packagingType',
+        ])->findOrFail($id);
+
+        if (!$item->mixing || $item->mixing->status !== 'diterima') {
+            abort(404, 'Data tidak ditemukan');
+        }
+
+        $filling = $item->filling;
+
+        $fmt = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $avgFill = $filling && $filling->samples->count() ? $filling->samples->avg('netto_aktual') : null;
+        $minFill = $filling && $filling->samples->count() ? $filling->samples->min('netto_aktual') : null;
+        $maxFill = $filling && $filling->samples->count() ? $filling->samples->max('netto_aktual') : null;
+
+        $pendingCount = 0;
+        $effectiveSeconds = 0;
+        if ($filling && $filling->activities->count()) {
+            $startTime = null;
+            $totalPendingSecs = 0;
+            $pendingAt = null;
+            $finishTime = null;
+            foreach ($filling->activities->sortBy('started_at') as $act) {
+                if ($act->activity === 'START') {
+                    $startTime = $act->started_at;
+                } elseif ($act->activity === 'PENDING') {
+                    $pendingAt = $act->started_at;
+                    $pendingCount++;
+                } elseif ($act->activity === 'RESUME' && $pendingAt) {
+                    $totalPendingSecs += $act->started_at->diffInSeconds($pendingAt, true);
+                    $pendingAt = null;
+                } elseif ($act->activity === 'FINISH') {
+                    $finishTime = $act->started_at;
+                }
+            }
+            if ($startTime) {
+                $finish = $finishTime ?? now();
+                $totalSecs = $finish->diffInSeconds($startTime, true);
+                $effectiveSeconds = max(0, $totalSecs - $totalPendingSecs);
+            }
+        }
+
+        $pageTitle = 'Proses Filling - ' . ($item->batch_no ?? '-');
+        $page = 'PPIC - Filling';
+
+        return view('pages.admin.ppic.filling.detail_readonly', compact(
+            'pageTitle', 'page', 'item', 'filling', 'fmt',
+            'avgFill', 'minFill', 'maxFill',
+            'pendingCount', 'effectiveSeconds'
+        ));
+    }
+
+    public function edit($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
         $item = ProductionItem::with([
             'production.product.brand',
@@ -215,23 +320,23 @@ class FillingController extends Controller
                 if ($act->activity === 'START') {
                     $lastStart = $act->started_at;
                 } elseif ($act->activity === 'PENDING' && $lastStart) {
-                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
+                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart, true);
                     $lastStart = null;
                     $pendingCount++;
                 } elseif ($act->activity === 'RESUME') {
                     $lastStart = $act->started_at;
                 } elseif ($act->activity === 'FINISH' && $lastStart) {
-                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
+                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart, true);
                     $lastStart = null;
                 }
             }
             if ($lastStart && in_array($filling->status, ['proses', 'draft'])) {
-                $elapsedSeconds = (int) now()->diffInSeconds($lastStart);
+                $elapsedSeconds = (int) now()->diffInSeconds($lastStart, true);
             }
             $activeActivity = $activities->last();
         }
 
-        $pageTitle = 'Proses Filling - ' . ($item->batch_no ?? '-');
+        $pageTitle = 'Edit Filling - ' . ($item->batch_no ?? '-');
         $page = 'PPIC - Filling';
 
         return view('pages.admin.ppic.filling.edit', compact(
@@ -541,10 +646,13 @@ class FillingController extends Controller
 
         $request->merge([
             'sisa_ruahan' => $this->parseIndonesianNumber($request->sisa_ruahan),
+            'reject_ruahan' => $this->parseIndonesianNumber($request->reject_ruahan),
         ]);
 
         $request->validate([
             'sisa_ruahan' => 'nullable|numeric|min:0',
+            'reject_ruahan' => 'nullable|numeric|min:0',
+            'keterangan_ruahan' => 'nullable|string|max:500',
             'operators_text' => 'nullable|string|max:500',
             'catatan' => 'nullable|string',
             'packaging_sisa' => 'nullable|array',
@@ -553,13 +661,15 @@ class FillingController extends Controller
             'packaging_reject.*' => 'nullable|integer|min:0',
             'packaging_keterangan' => 'nullable|array',
             'packaging_keterangan.*' => 'nullable|string|max:500',
-            'samples' => 'nullable|array',
-            'samples.*' => 'nullable|numeric|min:0',
         ]);
 
         $beratRuahan = (float) ($filling->berat_ruahan ?? 0);
+        $nettoPengisian = (float) ($filling->netto_target ?? 0);
+        $totalHandoverQty = (float) $filling->handovers->sum('qty');
+        $ruahanDigunakan = $nettoPengisian * $totalHandoverQty;
         $sisaRuahan = (float) ($request->sisa_ruahan ?? 0);
-        $losses = $beratRuahan - $sisaRuahan;
+        $rejectRuahan = (float) ($request->reject_ruahan ?? 0);
+        $losses = max(0, $beratRuahan - $ruahanDigunakan - $sisaRuahan - $rejectRuahan);
 
         // Save per-packaging sisa, reject & keterangan
         $totalSisaKemasan = 0;
@@ -571,13 +681,14 @@ class FillingController extends Controller
                 if (!$km) continue;
                 $rejectQty = (int) ($request->packaging_reject[$kmId] ?? 0);
                 $keterangan = $request->packaging_keterangan[$kmId] ?? null;
+                $sisaVal = (int) ($sisa ?: 0);
                 $km->update([
-                    'sisa_qty' => $sisa ?: 0,
+                    'sisa_qty' => $sisaVal,
                     'reject_qty' => $rejectQty,
                     'keterangan' => $keterangan,
                 ]);
-                $totalSisaKemasan += (int) ($sisa ?: 0);
-                $totalFillingQty += (int) ($km->qty ?? 0) - (int) ($sisa ?: 0);
+                $totalSisaKemasan += $sisaVal;
+                $totalFillingQty += (int) ($km->qty ?? 0) - $sisaVal;
 
                 if ($rejectQty > 0) {
                     $filling->rejects()->create([
@@ -590,26 +701,42 @@ class FillingController extends Controller
         }
 
         $filling->update([
-            'filling_output_qty' => $filling->handovers->sum('qty'),
-            'sisa_ruahan' => $request->sisa_ruahan,
+            'filling_output_qty' => $totalHandoverQty,
+            'sisa_ruahan' => (float) ($request->sisa_ruahan ?? 0),
+            'reject_ruahan' => (float) ($request->reject_ruahan ?? 0),
+            'keterangan_ruahan' => $request->keterangan_ruahan,
             'sisa_kemasan' => $totalSisaKemasan,
             'losses' => $losses,
-            'operators_text' => $request->operators_text,
             'catatan' => $request->catatan,
             'updated_by' => Auth::id(),
         ]);
 
-        if ($request->samples) {
-            $filling->samples()->delete();
-            foreach ($request->samples as $i => $netto) {
-                if ($netto !== null && $netto !== '') {
-                    $netto = $this->parseIndonesianNumber($netto);
-                    $filling->samples()->create([
-                        'sample_no' => $i + 1,
-                        'netto_aktual' => $netto,
-                    ]);
-                }
-            }
+        if ($request->_selesai_filling === '1') {
+            $now = now();
+
+            $activities = $filling->activities()->orderBy('started_at')->get();
+            $durasiMenit = $this->hitungDurasiFilling($activities);
+            $startActivity = $activities->where('activity', 'START')->first();
+
+            $filling->update([
+                'status' => 'selesai',
+                'completed_at' => $now,
+                'durasi_menit' => $durasiMenit,
+                'updated_by' => Auth::id(),
+            ]);
+
+            OperationActivity::create([
+                'context_type' => Filling::class,
+                'context_id' => $filling->id,
+                'activity' => 'FINISH',
+                'note' => 'Selesai Filling',
+                'created_by' => Auth::id(),
+                'started_at' => $startActivity?->started_at ?? $filling->started_at ?? $now,
+                'ended_at' => $now,
+            ]);
+
+            return redirect()->route('ppic.filling.index')
+                ->with('success', 'Data laporan disimpan dan proses filling diselesaikan.');
         }
 
         return redirect()->route('ppic.filling.show', $item->id)
@@ -625,11 +752,18 @@ class FillingController extends Controller
         abort_if(!$filling || !in_array($filling->status, ['proses', 'revisi']) || $filling->step < 3, 404);
 
         $now = now();
+
+        $activities = $filling->activities()->orderBy('started_at')->get();
+        $durasiMenit = $this->hitungDurasiFilling($activities);
+
         $filling->update([
-            'status' => 'check_qc',
+            'status' => 'selesai',
             'completed_at' => $now,
+            'durasi_menit' => $durasiMenit,
             'updated_by' => Auth::id(),
         ]);
+
+        $startActivity = $activities->where('activity', 'START')->first();
 
         OperationActivity::create([
             'context_type' => Filling::class,
@@ -637,11 +771,57 @@ class FillingController extends Controller
             'activity' => 'FINISH',
             'note' => 'Selesai Filling',
             'created_by' => Auth::id(),
-            'started_at' => $now,
+            'started_at' => $startActivity?->started_at ?? $filling->started_at ?? $now,
+            'ended_at' => $now,
         ]);
 
         return redirect()->route('ppic.filling.detail', $item->id)
-            ->with('success', 'Proses filling selesai. Menunggu pengecekan QC.');
+            ->with('success', 'Proses filling selesai.');
+    }
+
+    private function hitungDurasiFilling($activities)
+    {
+        $start = null;
+        $totalPendingSeconds = 0;
+        $pendingTime = null;
+
+        foreach ($activities as $act) {
+            if ($act->activity === 'START') {
+                $start = $act->started_at;
+            } elseif ($act->activity === 'PENDING') {
+                $pendingTime = $act->started_at;
+            } elseif ($act->activity === 'RESUME' && $pendingTime) {
+                $totalPendingSeconds += $act->started_at->diffInSeconds($pendingTime, true);
+                $pendingTime = null;
+            } elseif ($act->activity === 'FINISH') {
+                $finish = $act->started_at;
+            }
+        }
+
+        if (!$start) return 0;
+
+        $finish = $activities->where('activity', 'FINISH')->first()?->started_at ?? now();
+        $totalSeconds = $finish->diffInSeconds($start, true) - $totalPendingSeconds;
+
+        return max(0, (int) round($totalSeconds / 60));
+    }
+
+    public static function formatDurasi($totalMenit)
+    {
+        $totalMenit = (int) $totalMenit;
+        if ($totalMenit <= 0) return '-';
+
+        $hari = intdiv($totalMenit, 1440);
+        $sisaMenit = $totalMenit % 1440;
+        $jam = intdiv($sisaMenit, 60);
+        $menit = $sisaMenit % 60;
+
+        $parts = [];
+        if ($hari > 0) $parts[] = "{$hari} hari";
+        $parts[] = "{$jam} jam";
+        $parts[] = "{$menit} menit";
+
+        return implode(' ', $parts);
     }
 
     public function qcShow($id)
@@ -661,7 +841,7 @@ class FillingController extends Controller
         ])->findOrFail($id);
 
         $filling = $item->filling;
-        abort_if(!$filling || $filling->status !== 'check_qc', 404);
+        abort_if(!$filling || $filling->status !== 'selesai', 404);
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -690,7 +870,7 @@ class FillingController extends Controller
 
         $item = ProductionItem::findOrFail($id);
         $filling = $item->filling;
-        abort_if(!$filling || $filling->status !== 'check_qc', 404);
+        abort_if(!$filling || $filling->status !== 'selesai', 404);
 
         $request->validate([
             'status' => 'required|in:sesuai,tidak_sesuai',
@@ -788,7 +968,7 @@ class FillingController extends Controller
         abort_if(!$filling, 404);
 
         $request->validate([
-            'key' => 'required|string|in:line_clearance,cek_bahan_pengemas,cek_peralatan_kemas,cek_produk_ruahan,isi_dan_timbang',
+            'key' => 'required|string|in:line_clearance,cek_bahan_pengemas,cek_peralatan_kemas,cek_produk_ruahan,isi_dan_timbang,tutup_kemasan,hitung_jumlah_produk,hitung_bahan_pengemas_pakai,hitung_bahan_pengemas_rusak,berat_rata_rata,hitung_produk_ruahan_sisa,kembalikan_sisa_bahan_pengemas',
             'checked' => 'required|boolean',
         ]);
 
@@ -853,25 +1033,30 @@ class FillingController extends Controller
         $minFill = $filling && $filling->samples->count() ? $filling->samples->min('netto_aktual') : null;
         $maxFill = $filling && $filling->samples->count() ? $filling->samples->max('netto_aktual') : null;
 
-        $totalPendingTime = 0;
         $pendingCount = 0;
         $effectiveSeconds = 0;
         if ($filling && $filling->activities->count()) {
-            $activities = $filling->activities->sortBy('started_at');
-            $lastStart = null;
-            foreach ($activities as $act) {
+            $startTime = null;
+            $totalPendingSecs = 0;
+            $pendingAt = null;
+            $finishTime = null;
+            foreach ($filling->activities->sortBy('started_at') as $act) {
                 if ($act->activity === 'START') {
-                    $lastStart = $act->started_at;
-                } elseif ($act->activity === 'PENDING' && $lastStart) {
-                    $totalPendingTime += $act->started_at->diffInSeconds($lastStart);
-                    $lastStart = null;
+                    $startTime = $act->started_at;
+                } elseif ($act->activity === 'PENDING') {
+                    $pendingAt = $act->started_at;
                     $pendingCount++;
-                } elseif ($act->activity === 'RESUME') {
-                    $lastStart = $act->started_at;
-                } elseif ($act->activity === 'FINISH' && $lastStart) {
-                    $effectiveSeconds += $act->started_at->diffInSeconds($lastStart);
-                    $lastStart = null;
+                } elseif ($act->activity === 'RESUME' && $pendingAt) {
+                    $totalPendingSecs += $act->started_at->diffInSeconds($pendingAt, true);
+                    $pendingAt = null;
+                } elseif ($act->activity === 'FINISH') {
+                    $finishTime = $act->started_at;
                 }
+            }
+            if ($startTime) {
+                $finish = $finishTime ?? now();
+                $totalSecs = $finish->diffInSeconds($startTime, true);
+                $effectiveSeconds = max(0, $totalSecs - $totalPendingSecs);
             }
         }
 
@@ -881,7 +1066,58 @@ class FillingController extends Controller
         return view('pages.admin.ppic.filling.detail_readonly', compact(
             'pageTitle', 'page', 'item', 'filling', 'fmt',
             'avgFill', 'minFill', 'maxFill',
-            'totalPendingTime', 'pendingCount', 'effectiveSeconds'
+            'pendingCount', 'effectiveSeconds'
         ));
+    }
+
+    public function update(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::findOrFail($id);
+        $filling = $item->filling;
+        abort_if(!$filling, 404);
+
+        $request->validate([
+            'operators_text' => 'nullable|string|max:500',
+            'batch_ruahan' => 'nullable|string|max:100',
+            'berat_ruahan' => 'nullable|string',
+            'tanggal_terima' => 'nullable|date',
+            'metode_transfer' => 'nullable|string|in:box,conveyor',
+            'mesin_filling' => 'nullable|string|max:200',
+            'netto_target' => 'nullable|string',
+            'toleransi' => 'nullable|string',
+            'metode_ukur' => 'nullable|string|max:50',
+            'catatan' => 'nullable|string|max:500',
+        ]);
+
+        $data = [];
+        foreach (['operators_text', 'batch_ruahan', 'metode_transfer', 'mesin_filling', 'metode_ukur', 'catatan'] as $field) {
+            if ($request->has($field)) {
+                $data[$field] = $request->input($field);
+            }
+        }
+
+        foreach (['berat_ruahan', 'netto_target', 'toleransi'] as $field) {
+            if ($request->has($field) && $request->input($field) !== '') {
+                $data[$field] = (float) str_replace(['.', ','], ['', '.'], $request->input($field));
+            }
+        }
+
+        if ($request->has('tanggal_terima') && $request->input('tanggal_terima')) {
+            $data['tanggal_terima'] = $request->input('tanggal_terima');
+        }
+
+        $checklistKeys = ['line_clearance', 'cek_bahan_pengemas', 'cek_peralatan_kemas', 'cek_produk_ruahan', 'isi_dan_timbang'];
+        foreach ($checklistKeys as $key) {
+            if ($request->has('cl_' . $key)) {
+                $data['cl_' . $key] = $request->input('cl_' . $key);
+            }
+        }
+
+        $filling->update($data);
+
+        return redirect()->route('ppic.filling.edit', $item->id)
+            ->with('success', 'Data filling berhasil diperbarui.');
     }
 }

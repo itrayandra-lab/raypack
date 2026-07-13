@@ -25,6 +25,8 @@ class Filling extends Model
         'output_pcs',
         'filling_output_qty',
         'sisa_ruahan',
+        'reject_ruahan',
+        'keterangan_ruahan',
         'sisa_kemasan',
         'losses',
         'mesin_filling',
@@ -41,10 +43,18 @@ class Filling extends Model
         'cl_cek_peralatan_kemas',
         'cl_cek_produk_ruahan',
         'cl_isi_dan_timbang',
+        'cl_tutup_kemasan',
+        'cl_hitung_jumlah_produk',
+        'cl_hitung_bahan_pengemas_pakai',
+        'cl_hitung_bahan_pengemas_rusak',
+        'cl_berat_rata_rata',
+        'cl_hitung_produk_ruahan_sisa',
+        'cl_kembalikan_sisa_bahan_pengemas',
         'cl_checked_at',
         'cl_checked_by',
         'started_at',
         'completed_at',
+        'durasi_menit',
         'created_by',
         'updated_by',
     ];
@@ -83,9 +93,19 @@ class Filling extends Model
         return $this->hasOne(FillingQc::class, 'filling_id');
     }
 
+    public function qcChecks()
+    {
+        return $this->hasMany(FillingQc::class, 'filling_id')->orderBy('qc_round');
+    }
+
     public function samples()
     {
         return $this->hasMany(FillingSampling::class, 'filling_id')->orderBy('sample_no');
+    }
+
+    public function qcRecords()
+    {
+        return $this->hasMany(FillingQcRecord::class, 'filling_id');
     }
 
     public function handovers()

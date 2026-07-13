@@ -8,16 +8,34 @@
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $spec = $check?->formula?->specification;
     $qcItems = $mixing && $mixing->qc ? $mixing->qc->items->keyBy('point_pengecekan') : collect();
-    $statusMixingLabels = [
-        'draft'    => ['label' => 'DRAFT',     'class' => 'label-default'],
-        'proses'   => ['label' => 'PROSES',    'class' => 'label-warning'],
-        'pending'  => ['label' => 'PENDING',   'class' => 'label-info'],
+    $mixingProcessStatus = [
+        'draft'    => 'DRAFT',
+        'proses'   => 'PROSES',
+        'pending'  => 'PENDING',
+        'check_qc' => 'SELESAI',
+        'revisi'   => 'SELESAI',
+        'diterima' => 'SELESAI',
+        'ditolak'  => 'SELESAI',
+    ];
+    $mixingProcessClass = [
+        'draft'    => 'label-default',
+        'proses'   => 'label-warning',
+        'pending'  => 'label-info',
+        'check_qc' => 'label-success',
+        'revisi'   => 'label-success',
+        'diterima' => 'label-success',
+        'ditolak'  => 'label-success',
+    ];
+    $qcStatus = [
         'check_qc' => ['label' => 'CHECK QC',  'class' => 'label-primary'],
         'revisi'   => ['label' => 'REVISI',    'class' => 'label-warning'],
         'diterima' => ['label' => 'DITERIMA',  'class' => 'label-success'],
         'ditolak'  => ['label' => 'DITOLAK',   'class' => 'label-danger'],
     ];
-    $ml = $statusMixingLabels[$mixing?->status ?? 'draft'] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'DRAFT';
+    $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
+    $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
+    $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
 @endphp
 
 <div class="row">
@@ -46,7 +64,7 @@
                                     <tr><th>Produk</th><td>@if($poItem && $poItem->product){{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}@else-@endif</td></tr>
                                     <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
                                     <tr><th>Netto</th><td>{{ $fmt($prod?->netto ?? 0) }} {{ $uomSymbol }}</td></tr>
-                                    <tr><th>Status Mixing</th><td><span class="label {{ $ml['class'] }}">{{ $ml['label'] }}</span></td></tr>
+                                    <tr><th>Status Mixing</th><td><span class="label {{ $msc }}">{{ $ms }}</span> @if($showQc && $qs) <span class="label {{ $qs['class'] }}">QC: {{ $qs['label'] }}</span> @endif</td></tr>
                                 </table>
                             </div>
                             <div class="col-md-6">
@@ -302,6 +320,53 @@
                 </div>
                 @endif
 
+                @php $canEdit = auth()->user()->can('ppic.produksi.update'); @endphp
+                @if($mixing && $mixing->status === 'diterima' && $canEdit && !$mixing->berat_ruahan_aktual)
+                <div style="margin-top:20px; padding:15px; border:2px dashed #4caf50; border-radius:8px; text-align:center;">
+                    <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> QC Diterima</h4>
+                    <p style="margin-bottom:15px;">Ruahan dari proses mixing ini siap untuk dikirim ke gudang ruahan.</p>
+                    <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalKirimRuahan">
+                        <i class="fa fa-arrow-right"></i> Kirim ke Gudang Ruahan
+                    </button>
+                </div>
+
+                {{-- Modal Input Berat Ruahan --}}
+                <div class="modal fade" id="modalKirimRuahan" tabindex="-1" role="dialog">
+                    <div class="modal-dialog" role="document">
+                        <form method="POST" action="{{ route('ppic.mixing.kirim-gudang-ruahan', $item->id) }}">
+                            @csrf
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                                    <h4 class="modal-title">Kirim Ruahan ke Gudang</h4>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="form-group">
+                                        <label>Batch Number</label>
+                                        <p class="form-control-static"><strong>{{ $item->batch_no }}</strong></p>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Berat Ruahan Aktual (gr) <span style="color:red;">*</span></label>
+                                        <div class="input-group">
+                                            <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat ruahan" required style="text-align:right;">
+                                            <span class="input-group-addon">gr</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Kirim ke Gudang</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                @elseif($mixing && $mixing->status === 'diterima' && $mixing->berat_ruahan_aktual)
+                <div style="margin-top:20px; padding:15px; border:2px solid #4caf50; border-radius:8px; text-align:center; background:#f1f8e9;">
+                    <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> Ruahan Sudah Dikirim ke Gudang</h4>
+                    <p>Berat: <strong>{{ number_format((float)$mixing->berat_ruahan_aktual, 2, ',', '.') }} gr</strong></p>
+                </div>
+                @endif
             </div>
         </div>
     </div>

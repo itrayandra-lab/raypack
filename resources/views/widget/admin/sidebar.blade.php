@@ -686,11 +686,33 @@
                 </li>
                 @endif
 
+                <!-- Gudang Ruahan -->
+                @if(auth()->user()->can('gudang-ruahan.view'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Gudang Ruahan - Stok', 'Gudang Ruahan - Pengeluaran']) }}">
+                        <i class="fa fa-tasks"></i> <span>Gudang Ruahan</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Ruahan - Stok') }}" href="{{ route('warehouse.gudang-ruahan.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Ruahan - Pengeluaran') }}" href="{{ route('warehouse.gudang-ruahan.pengeluaran') }}">
+                                <i class="mdi mdi-circle-small"></i> Pengeluaran
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
                 <!-- Quality Control -->
                 @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process') || auth()->user()->can('view kop-batch-record'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'Kop Batch Record']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Filling', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -719,6 +741,11 @@
                         <li>
                             <a class="{{ isActive($page, 'QC - Mixing') }}" href="{{ route('ppic.mixing-qc.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Mixing
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Filling') }}" href="{{ route('ppic.filling.qc-check.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Filling
                             </a>
                         </li>
                         @endcan
