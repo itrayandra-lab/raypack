@@ -59,7 +59,7 @@
                         <th>Nama Produk</th>
                         <td>{{ $brandN ? $brandN . ' ' . $prodN : $prodN }}</td>
                         <th>Qty PO</th>
-                        <td><strong>{{ $qtyFmt }}</strong> unit</td>
+                        <td><strong>{{ $qtyFmt }}</strong> {{ $poItem->uom ? $poItem->uom->symbol : 'pcs' }}</td>
                     </tr>
                     <tr>
                         <th>Netto Produk</th>
@@ -87,7 +87,7 @@
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;font-size:13px;background:#f9f9f9;">
                         <div>
                             <span class="text-muted" style="margin-right:8px;">{{ $check->created_at->format('d/m/Y H:i') }}</span>
-                            <strong>{{ $fmtQty($check->qty_produksi) }} unit</strong>
+                            <strong>{{ $fmtQty($check->qty_produksi) }} {{ $check->uom ? $check->uom->symbol : 'pcs' }}</strong>
                             <span class="text-muted" style="margin:0 4px;">·</span>
                             {{ $check->creator ? $check->creator->name : '-' }}
                             <span class="label label-warning" style="margin-left:6px;">Sedang Diedit</span>
@@ -107,7 +107,7 @@
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;border-top:1px solid #f0f0f0;font-size:13px;">
                         <div>
                             <span class="text-muted" style="margin-right:8px;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                            <strong>{{ $fmtQty($ec->qty_produksi) }} unit</strong>
+                            <strong>{{ $fmtQty($ec->qty_produksi) }} {{ $ec->uom ? $ec->uom->symbol : 'pcs' }}</strong>
                             <span class="text-muted" style="margin:0 4px;">·</span>
                             {{ $ec->creator ? $ec->creator->name : '-' }}
                         </div>
@@ -159,7 +159,7 @@
                                 @error('qty_produksi')
                                     <span class="help-block">{{ $message }}</span>
                                 @enderror
-                                <small class="text-muted">Qty PO: {{ $qtyFmt }} unit</small>
+                                <small class="text-muted">Qty PO: {{ $qtyFmt }} {{ $poItem->uom ? $poItem->uom->symbol : 'pcs' }}</small>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -207,7 +207,7 @@
                             <table class="table table-bordered table-condensed">
                                 <tr>
                                     <th style="width:40%;">Qty Produksi</th>
-                                    <td><span id="preview-qty">0</span> unit</td>
+                                    <td><span id="preview-qty">0</span> {{ $check->uom ? $check->uom->symbol : 'pcs' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Netto Produk</th>

@@ -49,7 +49,7 @@
                                     ? number_format($qtyVal, 0, ',', '.')
                                     : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
                             @endphp
-                            <strong>{{ $qtyFmt }}</strong> unit
+                            <strong>{{ $qtyFmt }}</strong> {{ $poItem->uom ? $poItem->uom->symbol : 'pcs' }}
                         </td>
                     </tr>
                     <tr>
@@ -113,7 +113,7 @@
                                 <tr>
                                     <td>{{ $i + 1 }}</td>
                                     <td>{{ $ec->created_at->format('d/m/Y H:i') }}</td>
-                                    <td>{{ $fmtQty($ec->qty_produksi) }} unit</td>
+                                    <td>{{ $fmtQty($ec->qty_produksi) }} {{ $ec->uom ? $ec->uom->symbol : 'pcs' }}</td>
                                     <td>{{ $fmtQty($ec->total_produksi) }} {{ $ec->uom ? $ec->uom->symbol : '' }}</td>
                                     <td>{{ $ec->creator ? $ec->creator->name : '-' }}</td>
                                     <td>
@@ -176,7 +176,7 @@
                             <table class="table table-bordered table-condensed">
                                 <tr>
                                     <th style="width:40%;">Qty Produksi</th>
-                                    <td><span id="preview-qty">0</span> unit</td>
+                                    <td><span id="preview-qty">0</span> {{ $poItem->uom ? $poItem->uom->symbol : 'pcs' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Netto Produk</th>
