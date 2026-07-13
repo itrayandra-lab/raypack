@@ -21,9 +21,15 @@
                 <form action="{{ route('warehouse.gudang-bk.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
-                    {{-- Row 1: Bahan Pengemas | Satuan (UOM) | Supplier --}}
+                    @php
+                        $defaultWh = $warehouses->first(fn($wh) => stripos($wh->wh_name, 'Kemasan') !== false) ?? $warehouses->first();
+                    @endphp
+                    <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
+                    <input type="hidden" name="warehouse_id" value="{{ $defaultWh->id ?? '' }}">
+
+                    {{-- Row 1: Bahan Pengemas | Supplier | Tanggal Masuk --}}
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
                                 <select name="item_id" id="item_id" class="form-control select2" required>
@@ -56,22 +62,7 @@
                                 @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
-                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select id="uom_id" class="form-control select2" disabled>
-                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
-                                    @foreach($uoms as $uom)
-                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}">
-                                            {{ $uom->name }} ({{ $uom->symbol }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
-                                @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('supplier_id') ? 'has-error' : '' }}">
                                 <label>Supplier <span class="text-danger">*</span></label>
                                 <select id="supplier_id" class="form-control" required disabled>
@@ -81,30 +72,7 @@
                                 @error('supplier_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Row 2: Tanggal Masuk | Tanggal Kedaluwarsa --}}
-                    <div class="row">
-                        <div class="col-md-4" style="display:none">
-                            <div class="form-group {{ $errors->has('warehouse_id') ? 'has-error' : '' }}">
-                                <label>Lokasi Gudang <span class="text-danger">*</span></label>
-                                <select name="warehouse_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Gudang --</option>
-                                    @foreach($warehouses as $wh)
-                                        @php
-                                            $isSelected = old('warehouse_id') 
-                                                ? old('warehouse_id') == $wh->id 
-                                                : (stripos($wh->wh_name, 'Kemasan') !== false);
-                                        @endphp
-                                        <option value="{{ $wh->id }}" {{ $isSelected ? 'selected' : '' }}>
-                                            {{ $wh->wh_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('warehouse_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('date_in') ? 'has-error' : '' }}">
                                 <label>Tanggal Masuk <span class="text-danger">*</span></label>
                                 <input type="date" name="date_in" class="form-control"
@@ -112,19 +80,11 @@
                                 @error('date_in')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group {{ $errors->has('expiry_date') ? 'has-error' : '' }}">
-                                <label>Tanggal Kedaluwarsa</label>
-                                <input type="date" name="expiry_date" class="form-control"
-                                       value="{{ old('expiry_date') }}">
-                                @error('expiry_date')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
                     </div>
 
-                    {{-- Row 3: Total Qty | Jumlah Kemasan --}}
+                    {{-- Row 2: Total Qty | Jumlah Kemasan | Tanggal Kedaluwarsa --}}
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('qty_input') ? 'has-error' : '' }}">
                                 <label>Total Qty <span class="text-danger">*</span></label>
                                 <input type="text" name="qty_input" id="qty_input" class="form-control"
@@ -134,12 +94,20 @@
                                 @error('qty_input')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group {{ $errors->has('jumlah_kemasan') ? 'has-error' : '' }}">
                                 <label>Jumlah Kemasan <span class="text-danger">*</span></label>
                                 <input type="number" name="jumlah_kemasan" id="jumlah_kemasan" class="form-control"
                                        value="{{ old('jumlah_kemasan', 1) }}" min="1" required>
                                 @error('jumlah_kemasan')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('expiry_date') ? 'has-error' : '' }}">
+                                <label>Tanggal Kedaluwarsa</label>
+                                <input type="date" name="expiry_date" class="form-control"
+                                       value="{{ old('expiry_date') }}">
+                                @error('expiry_date')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
                     </div>
@@ -274,20 +242,17 @@ $(document).ready(function () {
         normalizeNumericInput($(this));
     });
 
-    // Saat bahan pengemas dipilih, auto-pilih supplier & uom yang terkait
+    // Saat bahan pengemas dipilih, auto-pilih supplier
     $('#item_id').on('change', function () {
         var packagingId = $(this).val();
         var $supplierSelect = $('#supplier_id');
-        var $uomSelect = $('#uom_id');
 
         $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
-        $uomSelect.val('').prop('disabled', true);
         $('#supplier_id_hidden').val('');
         $('#uom_id_hidden').val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
-            $uomSelect.val('').prop('disabled', true).trigger('change.select2');
             return;
         }
 
@@ -307,20 +272,15 @@ $(document).ready(function () {
                 }
                 $supplierSelect.prop('disabled', true);
 
-                // UOM
-                $uomSelect.find('option:first').prop('selected', true);
+                // UOM (hidden, auto-fill)
                 if (res.uom && res.has_uom) {
-                    $uomSelect.val(res.uom.id).prop('disabled', true);
                     $('#uom_id_hidden').val(res.uom.id);
                 } else {
-                    $uomSelect.prop('disabled', false).val('');
                     $('#uom_id_hidden').val('');
                 }
-                $uomSelect.trigger('change.select2');
             })
             .fail(function () {
                 $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
-                $uomSelect.val('').prop('disabled', false).trigger('change.select2');
                 $('#uom_id_hidden').val('');
             });
     });
