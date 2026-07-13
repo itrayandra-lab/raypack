@@ -1152,7 +1152,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{item}/qc-check', 'qcCheck')->name('qc-check')->middleware('permission:ppic.produksi.update');
             Route::post('/{item}', 'store')->name('store')->middleware('permission:ppic.produksi.update');
         });
-        });
 
         # Revisi Formulasi
         Route::prefix('formula-revision')->name('formula-revision.')->group(function () {
