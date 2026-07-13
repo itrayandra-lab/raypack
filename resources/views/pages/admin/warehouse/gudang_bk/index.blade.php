@@ -426,6 +426,7 @@ $(document).ready(function () {
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [],
+        pageLength: 15,
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",

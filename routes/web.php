@@ -853,7 +853,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
         Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
-        Route::get('/print-label-batch',    'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
+        Route::get('/stock-condition',              'stockCondition')->name('stock-condition')->middleware('permission:wh-ing.stock.view');
+        Route::get('/stock-condition/batch-detail', 'getItemBatchDetails')->name('stock-condition.batch-detail');
+        Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}',              'show')->name('show')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
         Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');
@@ -904,7 +906,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-bk.stock.release');
         Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-bk.stock.release');
         Route::post('/keluar',                      'prosesKeluar')->name('keluar')->middleware('permission:wh-bk.stock.release');
-        Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-bk.stock.view');
+        Route::get('/stock-condition',                      'stockCondition')->name('stock-condition')->middleware('permission:wh-bk.stock.view');
+        Route::get('/stock-condition/batch-detail',         'getItemBatchDetails')->name('stock-condition.batch-detail');
+        Route::get('/print-label-batch',                    'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-bk.stock.view');
         Route::get('/api/search-batches',            'searchBatches')->name('search-batches');
         Route::get('/api/search-packaging-types',    'searchPackagingTypes')->name('search-packaging-types');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');

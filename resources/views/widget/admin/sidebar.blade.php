@@ -604,7 +604,7 @@
                 @if(auth()->user()->can('wh-ing.purchase.view') || auth()->user()->can('wh-ing.stock.view') || auth()->user()->can('wh-ing.stock.release') || auth()->user()->can('wh-ing.return.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Status Item Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
                         <i class="fa fa-inbox"></i> <span>Gudang Bahan Baku</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -616,6 +616,11 @@
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Stok') }}" href="{{ route('warehouse.gudang-bb.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Status Item Stok') }}" href="{{ route('warehouse.gudang-bb.stock-condition') }}">
+                                <i class="mdi mdi-circle-small"></i> Status Item Stok
                             </a>
                         </li>
                         <li>
@@ -636,7 +641,7 @@
                 @if(auth()->user()->can('wh-bk.purchase.view') || auth()->user()->can('wh-bk.stock.view') || auth()->user()->can('wh-bk.stock.release') || auth()->user()->can('wh-bk.return.view'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Status Item Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
                         <i class="fa fa-cube"></i> <span>Gudang Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -648,6 +653,11 @@
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Stok') }}" href="{{ route('warehouse.gudang-bk.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Stok
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Status Item Stok') }}" href="{{ route('warehouse.gudang-bk.stock-condition') }}">
+                                <i class="mdi mdi-circle-small"></i> Status Item Stok
                             </a>
                         </li>
                         <li>

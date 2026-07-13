@@ -453,6 +453,8 @@ $(document).ready(function () {
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [], // Order handled server-side via filter_sort
+        pageLength: 15,
+        lengthMenu: [[10, 15, 25, 50, -1], [10, 15, 25, 50, "Semua"]],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",

@@ -412,26 +412,21 @@ class GudangBBController extends Controller
                     $query->whereDate('date_in', '<=', $request->date_to);
                 }
 
-                // Filter kondisi stok
+                // Filter kondisi stok (per batch — seperti aslinya)
                 if ($request->filled('stock_condition')) {
                     switch ($request->stock_condition) {
                         case 'habis':
-                            // qty_available = 0 DAN qty_reserved = 0 (benar-benar kosong)
                             $query->where('qty_available', '<=', 0)->where('qty_reserved', '<=', 0);
                             break;
                         case 'ready':
-                            // qty_available > 0 (ada stok bebas)
                             $query->where('qty_available', '>', 0);
                             break;
                         case 'reserved':
-                            // qty_reserved > 0 (ada yang dibooking PPIC)
                             $query->where('qty_reserved', '>', 0);
                             break;
                         case 'menipis':
-                            // Stok menipis: tersedia tapi di bawah threshold
                             $threshold = $request->filled('stock_threshold') ? (float) $request->stock_threshold : 10;
-                            $query->where('qty_available', '>', 0)
-                                  ->where('qty_available', '<', $threshold);
+                            $query->where('qty_available', '>', 0)->where('qty_available', '<', $threshold);
                             break;
                     }
                 }
@@ -1406,6 +1401,108 @@ class GudangBBController extends Controller
                 'message' => 'Gagal membatalkan booking: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Halaman Cek Kondisi Stok (per item, akumulasi semua batch).
+     */
+    public function stockCondition(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+
+        if ($request->ajax()) {
+            $query = \DB::table('t_stock')
+                ->select([
+                    'item_id',
+                    \DB::raw('COALESCE(SUM(qty_available), 0) as total_available'),
+                    \DB::raw('COALESCE(SUM(qty_reserved), 0) as total_reserved'),
+                    \DB::raw('COUNT(DISTINCT batch_number) as batch_count'),
+                ])
+                ->where('warehouses_category', 'Gudang Bahan Baku')
+                ->groupBy('item_id');
+
+            // Filter kondisi stok
+            if ($request->filled('condition')) {
+                switch ($request->condition) {
+                    case 'habis':
+                        $query->havingRaw('COALESCE(SUM(qty_available), 0) <= 0')
+                              ->havingRaw('COALESCE(SUM(qty_reserved), 0) <= 0');
+                        break;
+                    case 'ready':
+                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0');
+                        break;
+                    case 'reserved':
+                        $query->havingRaw('COALESCE(SUM(qty_reserved), 0) > 0');
+                        break;
+                    case 'menipis':
+                        $threshold = $request->filled('threshold') ? (float) $request->threshold : 10;
+                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0')
+                              ->havingRaw('COALESCE(SUM(qty_available), 0) < ?', [$threshold]);
+                        break;
+                }
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('item_name', function ($row) {
+                    $item = \App\Models\IngredientsTechnical::find($row->item_id);
+                    $name = $item ? $item->ingredient_name : '-';
+                    return '<a href="javascript:void(0)" class="btn-item-detail" data-item-id="' . $row->item_id . '" data-type="bb">' . $name . '</a>';
+                })
+                ->addColumn('total_available_display', function ($row) {
+                    return number_format($row->total_available, 3, ',', '.');
+                })
+                ->addColumn('total_reserved_display', function ($row) {
+                    return number_format($row->total_reserved, 3, ',', '.');
+                })
+                ->addColumn('badge', function ($row) {
+                    if ($row->total_available <= 0 && $row->total_reserved <= 0) {
+                        return '<span class="label label-danger">Habis</span>';
+                    }
+                    if ($row->total_reserved > 0 && $row->total_available > 0) {
+                        return '<span class="label label-warning">Ada Booking</span>';
+                    }
+                    if ($row->total_available > 0) {
+                        return '<span class="label label-success">Ready</span>';
+                    }
+                    return '<span class="label label-default">-</span>';
+                })
+                ->rawColumns(['item_name', 'badge'])
+                ->make(true);
+        }
+
+        $page = 'Gudang Bahan Baku - Status Item Stok';
+        return view('pages.admin.warehouse.gudang_bb.stock_condition', compact('page'));
+    }
+
+    /**
+     * AJAX: Get batch details for a specific item (for modal).
+     */
+    public function getItemBatchDetails(Request $request)
+    {
+        $itemId = $request->item_id;
+        if (!$itemId) return response()->json([]);
+
+        $batches = Stock::with(['supplier', 'uom'])
+            ->where('warehouses_category', 'Gudang Bahan Baku')
+            ->where('item_id', $itemId)
+            ->orderBy('expiry_date', 'asc')
+            ->orderBy('batch_number', 'asc')
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'batch_number' => $s->batch_number,
+                    'supplier'     => optional($s->supplier)->supplier_name ?? '-',
+                    'date_in'      => $s->date_in ? $s->date_in->format('d/m/Y') : '-',
+                    'expiry_date'  => $s->expiry_date ? $s->expiry_date->format('d/m/Y') : '-',
+                    'is_expired'   => $s->expiry_date ? $s->expiry_date->isPast() : false,
+                    'qty_available' => fmt_qty($s->qty_available) . ' ' . uom_lowest_label($s->uom),
+                    'qty_reserved'  => fmt_qty($s->qty_reserved) . ' ' . uom_lowest_label($s->uom),
+                    'status_qc'    => $s->status_qc ?? '-',
+                ];
+            });
+
+        return response()->json($batches);
     }
 
     public function searchBatches(Request $request)
