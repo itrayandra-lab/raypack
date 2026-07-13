@@ -361,7 +361,15 @@ class GudangBBController extends Controller
                 $query = Stock::with(['item', 'supplier', 'uom', 'warehouse'])
                     ->byWarehouseCategory('Gudang Bahan Baku')
                     ->join('m_ingredients_technical', 't_stock.item_id', '=', 'm_ingredients_technical.id')
-                    ->select('t_stock.*', 'm_ingredients_technical.ingredient_name');
+                    ->select('t_stock.*', 'm_ingredients_technical.ingredient_name')
+                    ->orderByRaw("CASE
+                        WHEN t_stock.expiry_date IS NULL THEN 999
+                        WHEN t_stock.expiry_date < CURDATE() THEN 0
+                        WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 7 THEN 1
+                        WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 30 THEN 2
+                        WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 90 THEN 3
+                        ELSE 4
+                    END ASC");
 
                 $sortKey = $request->input('filter_sort', 'date_desc');
                 switch ($sortKey) {
@@ -465,15 +473,26 @@ class GudangBBController extends Controller
                     ->addColumn('expiry_date_display', function($stock) {
                         if (!$stock->expiry_date) return '-';
                         
-                        $isExpired = $stock->expiry_date->isPast();
-                        $isExpiringSoon = !$isExpired && $stock->expiry_date->diffInDays(now()) <= 30;
+                        $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
+                        $isExpired = $daysLeft < 0;
                         
-                        $html = '<span class="' . ($isExpiringSoon ? 'text-warning font-weight-bold' : '') . '">';
-                        $html .= $stock->expiry_date->format('d/m/Y');
-                        if ($isExpiringSoon) {
-                            $html .= ' <span class="label label-warning">Segera Exp</span>';
+                        $html = $stock->expiry_date->format('d/m/Y');
+                        
+                        if ($isExpired) {
+                            $html .= ' <span class="label label-danger">KADALUWARSA</span>';
+                        } elseif ($daysLeft <= 7) {
+                            $label = $daysLeft == 0 ? 'Hari ini exp' : ($daysLeft == 1 ? '1 hari lagi exp' : $daysLeft . ' hari lagi exp');
+                            $html .= ' <span class="label label-danger">' . $label . '</span>';
+                        } elseif ($daysLeft <= 30) {
+                            $weeks = ceil($daysLeft / 7);
+                            $label = $weeks >= 4 ? '1 bulan lagi exp' : $weeks . ' minggu lagi exp';
+                            $html .= ' <span class="label label-warning">' . $label . '</span>';
+                        } elseif ($daysLeft <= 90) {
+                            $months = ceil($daysLeft / 30);
+                            $label = $months . ' bulan lagi exp';
+                            $html .= ' <span class="label label-info">' . $label . '</span>';
                         }
-                        $html .= '</span>';
+                        
                         return $html;
                     })
                     ->addColumn('qty_total_display', function($stock) {

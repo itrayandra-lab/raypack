@@ -58,11 +58,19 @@
                                 <th>Tanggal Exp.</th>
                                 <td>
                                     @if($stock->expiry_date)
+                                        @php
+                                            $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
+                                        @endphp
                                         {{ $stock->expiry_date->format('d/m/Y') }}
-                                        @if($stock->expiry_date->isPast())
+                                        @if($daysLeft < 0)
                                             <span class="label label-danger">KADALUWARSA</span>
-                                        @elseif($stock->expiry_date->diffInDays(now()) <= 30)
-                                            <span class="label label-warning">Segera Exp.</span>
+                                        @elseif($daysLeft <= 7)
+                                            <span class="label label-danger">{{ $daysLeft == 0 ? 'Hari ini exp' : ($daysLeft == 1 ? '1 hari lagi exp' : $daysLeft . ' hari lagi exp') }}</span>
+                                        @elseif($daysLeft <= 30)
+                                            @php $weeks = ceil($daysLeft / 7); @endphp
+                                            <span class="label label-warning">{{ $weeks >= 4 ? '1 bulan lagi exp' : $weeks . ' minggu lagi exp' }}</span>
+                                        @elseif($daysLeft <= 90)
+                                            <span class="label label-info">{{ ceil($daysLeft / 30) . ' bulan lagi exp' }}</span>
                                         @endif
                                     @else
                                         -
