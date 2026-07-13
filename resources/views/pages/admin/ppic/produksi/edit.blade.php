@@ -1,0 +1,652 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@php
+    $fmtNum = function($v) {
+        $v = (float) $v;
+        if ($v == (int)$v) return number_format($v, 0, '.', '');
+        return rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+    };
+@endphp
+@section('content')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">{{ $page }}</h3>
+            </div>
+            <div class="panel-body">
+
+                <form id="form-produksi" method="POST" action="{{ route('ppic.produksi.update', $production->id) }}">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="alert alert-info" style="padding:8px 12px;margin-bottom:10px;">
+                        <strong>No. Produksi:</strong> {{ $production->production_no }} —
+                        <strong>Total Qty:</strong> <span id="header-total-qty">{{ $fmtNum($production->qty_production) }}</span> {{ $uomSymbol }}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Pilih PO <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="text" id="po_display" class="form-control" readonly style="cursor:pointer;background:#fff;" value="{{ $production->poItems->groupBy('check_id')->map(fn($g) => $g->first()->check->purchaseOrder->po_number ?? '-')->unique()->implode(', ') }}">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn btn-primary" id="btn-pilih-po"><i class="fa fa-search"></i> Pilih PO</button>
+                                    </span>
+                                </div>
+                                <small class="text-muted">Pilih 1 atau lebih PO dengan produk & formula yang sama.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="po-cards">
+                        @php $ci = 0; @endphp
+                        @foreach($poItemsData as $pidx => $pd)
+                        <div class="po-card" id="po-card-{{ $pd['id'] }}">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                                <div>
+                                    <div class="po-number">{{ $pd['po'] }}</div>
+                                    <div class="po-info">{{ $pd['product'] }} — {{ $pd['formula'] }}</div>
+                                    <div class="po-info">Sisa: {{ $fmtNum($pd['qty_remaining']) }} {{ $uomSymbol }} | Bahan: {{ $pd['bb_cukup'] ?? 0 }} Cukup{{ ($pd['bb_kurang'] ?? 0) > 0 ? ', '.$pd['bb_kurang'].' Kurang' : '' }} | Booking: {{ $pd['bb_booking'] ?? 0 }}</div>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>
+                                    <input type="number" step="0.001" class="form-control input-sm po-qty-input" data-check-id="{{ $pd['id'] }}" value="{{ $fmtNum($pd['qty_remaining']) }}" min="0" max="{{ $fmtNum($pd['qty_remaining']) }}">
+                                    <span style="font-size:12px;color:#666;">{{ $uomSymbol }}</span>
+                                    <input type="hidden" name="po_items[{{ $ci }}][check_id]" value="{{ $pd['id'] }}">
+                                    <input type="hidden" name="po_items[{{ $ci }}][po_id]" value="{{ $pd['po_id'] }}">
+                                    <input type="hidden" name="po_items[{{ $ci }}][po_item_id]" value="{{ $pd['po_item_id'] }}">
+                                    <input type="hidden" name="po_items[{{ $ci }}][qty]" class="po-qty-hidden" value="{{ $fmtNum($pd['qty_remaining']) }}">
+                                </div>
+                            </div>
+                        </div>
+                        @php $ci++; @endphp
+                        @endforeach
+                    </div>
+
+                    <div id="detail-form" @if($poItemsData->isEmpty()) style="display:none;" @endif>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;">Total Qty Produksi</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_qty_display" class="form-control" readonly style="font-weight:700;" value="{{ $fmtNum($production->qty_production) }}">
+                                        <span class="input-group-addon" id="total_uom_label">{{ $uomSymbol }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label2">{{ $uomSymbol }}</span>)</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;" value="{{ $fmtNum($production->total_production) }}">
+                                        <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;">{{ $uomSymbol }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;color:#2980b9;">Total Produksi (kg)</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;" value="{{ $fmtNum($production->total_production * $kgFactor) }}">
+                                        <span class="input-group-addon" style="font-weight:700;color:#2980b9;">kg</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Total Lot</label>
+                                    <input type="number" id="total_lot_display" class="form-control" min="1" value="{{ $production->total_lot }}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Mesin (acuan hitung lot)</label>
+                                    <select name="machine_id" id="machine_id" class="form-control">
+                                        <option value="">-- Pilih Mesin --</option>
+                                        @foreach($machines as $m)
+                                            <option value="{{ $m->id }}" data-cap="{{ $fmtNum($m->max_cap_kg) }}" {{ $production->machine_id == $m->id ? 'selected' : '' }}>
+                                                {{ $m->machine_name }} ({{ $fmtNum($m->max_cap_kg) }} kg - {{ $m->process_type }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="batch-section" @if($production->items->isEmpty()) style="display:none;" @endif>
+                            <hr>
+                            <h4>Batch / Item Produksi</h4>
+                            <div id="calc-loading" style="display:none;padding:20px;text-align:center;color:#666;">
+                                <i class="fa fa-spinner fa-spin"></i> Sedang menghitung batch...
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped" id="batch-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:30px;">#</th>
+                                            <th>No Batch</th>
+                                            <th>Qty (kg)</th>
+                                            <th>Qty (<span class="batch-uom">{{ $uomSymbol }}</span>)</th>
+                                            <th>Mesin</th>
+                                            <th>Tgl Produksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="batch-body">
+                                        @forelse($production->items as $idx => $pi)
+                                        <tr>
+                                            <td class="text-center">{{ $idx + 1 }}</td>
+                                            <td><input type="hidden" name="items[{{ $idx }}][id]" value="{{ $pi->id }}"><input type="text" name="items[{{ $idx }}][batch_no]" class="form-control input-sm" value="{{ $pi->batch_no }}"></td>
+                                            <td><input type="number" step="0.001" name="items[{{ $idx }}][qty]" class="form-control input-sm batch-kg" value="{{ $fmtNum($pi->qty) }}" min="0"></td>
+                                            <td><input type="text" class="form-control input-sm batch-ml" value="{{ $fmtNum($pi->qty / $kgFactor) }}" readonly></td>
+                                            <td>
+                                                <select name="items[{{ $idx }}][machine_id]" class="form-control input-sm machine-select">
+                                                    <option value="">-- Pilih Mesin --</option>
+                                                    @foreach($machines as $m)
+                                                        <option value="{{ $m->id }}" {{ $pi->machine_id == $m->id ? 'selected' : '' }}>{{ $m->machine_name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                            <td><input type="date" name="items[{{ $idx }}][production_date]" class="form-control input-sm" value="{{ $pi->production_date }}"></td>
+                                        </tr>
+                                        @empty
+                                        <tr><td colspan="6" class="text-center">Tidak ada item produksi</td></tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="product_id" id="product_id" value="{{ $production->product_id }}">
+                    <input type="hidden" name="formula_id" id="formula_id" value="{{ $production->formula_id }}">
+                    <input type="hidden" name="netto" id="netto" value="{{ $fmtNum($production->netto) }}">
+                    <input type="hidden" name="uom_id" id="uom_id" value="{{ $production->uom_id }}">
+                    <input type="hidden" name="qty_production" id="qty_production" value="{{ $production->qty_production }}">
+                    <input type="hidden" name="total_production" id="total_production_hidden" value="{{ $production->total_production }}">
+                    <input type="hidden" name="total_lot" id="total_lot_hidden" value="{{ $production->total_lot }}">
+                    @php
+                        $firstCheck = $production->poItems->first()?->check ?? $production->check;
+                    @endphp
+                    <input type="hidden" id="overhead_type_hidden" value="{{ $firstCheck?->overhead_type ?? 'None' }}">
+                    <input type="hidden" id="overhead_value_display" value="{{ $fmtNum($firstCheck?->overhead_value ?? 0) }}">
+                    <input type="hidden" id="original_qty_production" value="{{ $production->qty_production }}">
+
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+                            <a href="{{ route('ppic.produksi.show', $production->id) }}" class="btn btn-default">Batal</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-pilih-po" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Pilih PO</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group" style="position:relative;">
+                    <input type="text" id="modal-search" class="form-control" placeholder="Cari PO, produk, atau formula...">
+                    <span id="modal-search-spinner" style="display:none;position:absolute;right:10px;top:8px;color:#999;"><i class="fa fa-spinner fa-pulse"></i></span>
+                </div>
+                <div id="modal-loading" style="display:none;padding:20px;text-align:center;color:#666;">
+                    <i class="fa fa-spinner fa-spin"></i> Memuat data...
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped" id="modal-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" id="check-all"></th>
+                                <th>No. PO</th>
+                                <th>Produk</th>
+                                <th>Formula</th>
+                                <th>Sisa Qty</th>
+                                <th>Overhead</th>
+                                <th>Bahan</th>
+                                <th>Booking</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modal-body"></tbody>
+                    </table>
+                </div>
+                <div id="modal-pagination" class="text-center" style="padding:10px 0;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="btn-gabungkan" style="display:none;"><i class="fa fa-object-group"></i> Gabungkan</button>
+                <button type="button" class="btn btn-success" id="btn-mulai" style="display:none;"><i class="fa fa-play"></i> Mulai</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('styles')
+<style>
+.is-invalid { border-color: #dc3545 !important; }
+.invalid-feedback { display: block; width: 100%; margin-top: 5px; font-size: 80%; color: #dc3545; }
+.po-card { border: 1px solid #ddd; border-radius: 4px; padding: 12px; margin-bottom: 8px; background: #fafafa; }
+.po-card .po-number { font-weight: 600; font-size: 13px; }
+.po-card .po-info { font-size: 11px; color: #666; }
+.po-card .po-qty-input { width: 120px; display: inline-block; }
+.modal-lg { width: 90%; max-width: 1100px; }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+
+    var selectedChecks = {};
+    var kgFactor = {{ $kgFactor }};
+    var uomSymbol = '{{ $uomSymbol }}';
+    var currentPage = 1;
+    var searchTerm = '';
+
+    $('.po-qty-input').each(function () {
+        var id = $(this).data('check-id').toString();
+        var val = parseFloat($(this).val()) || 0;
+        selectedChecks[id] = val;
+    });
+
+    $('#machine_id').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
+    $('.machine-select').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
+
+    function fmt(v) {
+        var n = parseFloat(v);
+        if (isNaN(n)) return '0';
+        return n === Math.floor(n) ? n.toString() : parseFloat(n.toFixed(3)).toString();
+    }
+
+    $('#btn-pilih-po, #po_display').on('click', function () {
+        $('#modal-pilih-po').modal('show');
+        if ($('#modal-body').children().length === 0) loadModalData(1);
+    });
+
+    function loadModalData(page) {
+        $('#modal-loading').show();
+        currentPage = page;
+        $.ajax({
+            url: '{{ route("ppic.produksi.api.checks") }}',
+            data: { search: searchTerm, page: page },
+            dataType: 'json',
+            success: function (res) {
+                $('#modal-search-spinner').hide();
+                $('#modal-loading').hide();
+                var tbody = $('#modal-body');
+                tbody.empty();
+
+                if (!res.results || res.results.length === 0) {
+                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
+                    $('#modal-pagination').empty();
+                    return;
+                }
+
+                $.each(res.results, function (i, d) {
+                    var checked = selectedChecks[d.id] !== undefined ? 'checked' : '';
+                    var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
+                    var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
+                    var row = '<tr>' +
+                        '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + '></td>' +
+                        '<td><strong>' + (d.po || '-') + '</strong></td>' +
+                        '<td>' + (d.product || '-') + '</td>' +
+                        '<td>' + (d.formula || '-') + '</td>' +
+                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td>' + oh + '</td>' +
+                        '<td>' + bahan + '</td>' +
+                        '<td>' + (d.bb_booking || '0') + '</td>' +
+                        '</tr>';
+                    tbody.append(row);
+
+                    var cb = tbody.find('.check-item:last');
+                    cb.data('po', d.po || '-')
+                        .data('product', d.product || '-')
+                        .data('formula', d.formula || '-')
+                        .data('netto', d.netto || 0)
+                        .data('uom', d.uom || 'gr')
+                        .data('uom_id', d.uom_id || '')
+                        .data('product_id', d.product_id || '')
+                        .data('formula_id', d.formula_id || '')
+                        .data('po_id', d.po_id || '')
+                        .data('po_item_id', d.po_item_id || '')
+                        .data('qty_remaining', d.qty_remaining || 0)
+                        .data('overhead_type', d.overhead_type || 'None')
+                        .data('overhead_value', d.overhead_value || 0);
+                });
+
+                updateModalButtons();
+                renderPagination();
+            },
+            error: function () {
+                $('#modal-search-spinner').hide();
+                $('#modal-loading').hide();
+                $('#modal-body').html('<tr><td colspan="8" class="text-center">Gagal memuat data.</td></tr>');
+            }
+        });
+    }
+
+    function renderPagination() {
+        var $p = $('#modal-pagination');
+        $p.empty();
+        if (currentPage > 1) {
+            $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage - 1) + '">&laquo; Sebelumnya</button> ');
+        }
+        $p.append('<span style="padding:0 10px;">Halaman ' + currentPage + '</span> ');
+        $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage + 1) + '">Selanjutnya &raquo;</button> ');
+    }
+
+    $(document).on('click', '.page-btn', function () {
+        loadModalData($(this).data('page'));
+    });
+
+    $('#modal-search').on('keyup', function () {
+        searchTerm = $(this).val();
+        $('#modal-search-spinner').show();
+        $('#modal-pagination').empty();
+        $('#btn-gabungkan, #btn-mulai').hide();
+        if (window._searchTimer) clearTimeout(window._searchTimer);
+        window._searchTimer = setTimeout(function () { loadModalData(1); }, 600);
+    });
+
+    $('#check-all').on('change', function () {
+        $('#modal-body .check-item').prop('checked', $(this).is(':checked'));
+        updateModalButtons();
+    });
+
+    $(document).on('change', '.check-item', function () { updateModalButtons(); });
+
+    function updateModalButtons() {
+        var count = $('#modal-body .check-item:checked').length;
+        if (count === 0) {
+            $('#btn-gabungkan, #btn-mulai').hide();
+        } else if (count === 1) {
+            $('#btn-gabungkan').hide();
+            $('#btn-mulai').show();
+        } else {
+            $('#btn-gabungkan').show();
+            $('#btn-mulai').hide();
+        }
+    }
+
+    function doReplacePoItems() {
+        var checked = $('#modal-body .check-item:checked');
+        if (checked.length === 0) return;
+
+        var first = checked.first();
+        var valid = true;
+        checked.each(function () {
+            if ($(this).data('product') !== first.data('product') || $(this).data('formula') !== first.data('formula')) {
+                valid = false;
+                return false;
+            }
+        });
+        if (!valid) {
+            alert('Produk dan/atau formula tidak sama.');
+            return;
+        }
+
+        var checkIds = [];
+        checked.each(function () { checkIds.push($(this).val()); });
+
+        var $btn = checked.length > 1 ? $('#btn-gabungkan') : $('#btn-mulai');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Proses...');
+
+        $.ajax({
+            url: '{{ route("ppic.produksi.replace-po-items", $production->id) }}',
+            method: 'POST',
+            data: {
+                check_ids: checkIds,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (res) {
+                $btn.prop('disabled', false).html(checked.length > 1 ? '<i class="fa fa-object-group"></i> Gabungkan' : '<i class="fa fa-play"></i> Mulai');
+                $('#modal-pilih-po').modal('hide');
+
+                uomSymbol = res.uomSymbol;
+                kgFactor = res.kgFactor;
+                $('#total_uom_label').text(uomSymbol);
+                $('#total_uom_label2').text(uomSymbol);
+                $('#total_uom').text(uomSymbol);
+                $('.batch-uom').text(uomSymbol);
+                $('#product_id').val(res.product_id);
+                $('#formula_id').val(res.formula_id);
+                $('#netto').val(fmt(res.netto));
+                $('#uom_id').val(res.uom_id);
+                $('#overhead_type_hidden').val(res.overhead_type || 'None');
+                $('#overhead_value_display').val(fmt(res.overhead_value || 0));
+
+                selectedChecks = {};
+                var $cards = $('#po-cards');
+                $cards.empty();
+
+                if (res.poItemsData.length === 0) {
+                    $('#detail-form').hide();
+                    $('#po_display').val('');
+                    return;
+                }
+
+                var names = [];
+                var cardIdx = 0;
+                $.each(res.poItemsData, function (i, d) {
+                    names.push(d.po);
+                    selectedChecks[d.id.toString()] = d.qty_remaining;
+                    var card = '<div class="po-card" id="po-card-' + d.id + '">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                            '<div>' +
+                                '<div class="po-number">' + d.po + '</div>' +
+                                '<div class="po-info">' + d.product + ' — ' + d.formula + '</div>' +
+                                '<div class="po-info">Sisa: ' + fmt(d.qty_remaining) + ' ' + uomSymbol + '</div>' +
+                            '</div>' +
+                            '<div style="display:flex;align-items:center;gap:6px;">' +
+                                '<label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>' +
+                                '<input type="number" step="0.001" class="form-control input-sm po-qty-input" data-check-id="' + d.id + '" value="' + fmt(d.qty_remaining) + '" min="0" max="' + fmt(d.qty_remaining) + '">' +
+                                '<span style="font-size:12px;color:#666;">' + uomSymbol + '</span>' +
+                                '<button type="button" class="btn btn-xs btn-danger btn-remove-po" data-check-id="' + d.id + '" title="Hapus PO"><i class="fa fa-times"></i></button>';
+                    $.each(d.checks_detail, function (j, ch) {
+                        card += '<input type="hidden" name="po_items[' + cardIdx + '][check_id]" value="' + ch.id + '">' +
+                            '<input type="hidden" name="po_items[' + cardIdx + '][po_id]" value="' + (ch.po_id || d.po_id || '') + '">' +
+                            '<input type="hidden" name="po_items[' + cardIdx + '][po_item_id]" value="' + (ch.po_item_id || d.po_item_id || '') + '">' +
+                            '<input type="hidden" name="po_items[' + cardIdx + '][qty]" class="po-qty-hidden" value="' + fmt(d.qty_remaining) + '">';
+                        cardIdx++;
+                    });
+                    card += '</div></div></div>';
+                    $cards.append(card);
+                });
+
+                $('#po_display').val(names.join(', '));
+                $('#detail-form').show();
+                $('#batch-body').empty();
+                $('#batch-section').hide();
+                updateTotals();
+            },
+            error: function () {
+                $btn.prop('disabled', false).html(checked.length > 1 ? '<i class="fa fa-object-group"></i> Gabungkan' : '<i class="fa fa-play"></i> Mulai');
+                alert('Gagal mengganti PO. Silakan coba lagi.');
+            }
+        });
+    }
+
+    $('#btn-gabungkan').on('click', doReplacePoItems);
+    $('#btn-mulai').on('click', doReplacePoItems);
+
+    $(document).on('input', '.po-qty-input', function () {
+        var id = $(this).data('check-id').toString();
+        var val = parseFloat($(this).val()) || 0;
+        $(this).closest('.po-card').find('.po-qty-hidden').val(val);
+        selectedChecks[id] = val;
+        updateTotals();
+    });
+
+    function updateTotals() {
+        var totalQty = getTotalQty();
+        $('#total_qty_display').val(fmt(totalQty));
+        $('#qty_production').val(totalQty);
+        $('#header-total-qty').text(fmt(totalQty));
+
+        var netto = parseFloat($('#netto').val()) || 0;
+        var totalBase = totalQty * netto;
+        var ohType = $('#overhead_type_hidden').val();
+        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
+        var totalProd = totalBase;
+        if (ohType === 'Nominal') totalProd = totalBase + ohValue;
+        else if (ohType === 'Persentase') totalProd = totalBase * (1 + ohValue / 100);
+        var totalKg = totalProd * kgFactor;
+
+        $('#total_production_display').val(fmt(totalProd));
+        $('#total_production_hidden').val(totalProd);
+        $('#total_kg_display').val(fmt(totalKg));
+
+        autoSelectMachine(totalKg);
+        calculateTotal();
+    }
+
+    function autoSelectMachine(totalKg) {
+        if (!totalKg || totalKg <= 0) return;
+        var best = null, bestDiff = Infinity;
+        $('#machine_id option').each(function () {
+            var cap = parseFloat($(this).data('cap')) || 0;
+            if (cap <= 0) return;
+            var diff = cap - totalKg;
+            if (diff >= 0 && diff < bestDiff) { bestDiff = diff; best = $(this).val(); }
+        });
+        if (!best) {
+            $('#machine_id option').each(function () {
+                var cap = parseFloat($(this).data('cap')) || 0;
+                if (cap > parseFloat(best || 0)) { best = $(this).val(); }
+            });
+        }
+        if (best) {
+            $('#machine_id').val(best);
+            $('#machine_id').trigger('change.select2');
+        }
+    }
+
+    $('#machine_id').on('change', function () { if ($('#qty_production').val() > 0) updateTotals(); });
+
+    $('#total_lot_display').on('input', function () {
+        var lot = parseInt($(this).val()) || 0;
+        if (lot > 0 && $('#qty_production').val() > 0) {
+            calculateTotal(lot);
+        }
+    });
+
+    function getTotalQty() {
+        var total = 0;
+        $('.po-qty-input').each(function () { total += parseFloat($(this).val()) || 0; });
+        return total;
+    }
+
+    function calculateTotal(manualLot) {
+        var qtyProd = getTotalQty();
+        var netto = parseFloat($('#netto').val()) || 0;
+        var totalBase = qtyProd * netto;
+        var ohType = $('#overhead_type_hidden').val();
+        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
+        var totalProd = totalBase;
+        if (ohType === 'Nominal') totalProd = totalBase + ohValue;
+        else if (ohType === 'Persentase') totalProd = totalBase * (1 + ohValue / 100);
+        var totalKg = totalProd * kgFactor;
+
+        $('#total_production_display').val(fmt(totalProd));
+        $('#total_production_hidden').val(totalProd);
+        $('#total_kg_display').val(fmt(totalKg));
+
+        var machineId = $('#machine_id').val();
+        var productId = $('#product_id').val();
+
+        if (totalKg > 0 && machineId && productId) {
+            $('#calc-loading').show();
+            var postData = {
+                product_id: productId, total_qty: qtyProd, netto: netto,
+                machine_id: machineId, uom: uomSymbol,
+                overhead_type: ohType, overhead_value: ohValue,
+                _token: '{{ csrf_token() }}'
+            };
+            if (manualLot && manualLot > 0) {
+                postData.total_lot = manualLot;
+            }
+            $.ajax({
+                url: '{{ route("ppic.produksi.calculate-batches") }}',
+                method: 'POST',
+                data: postData,
+                success: function (res) {
+                    $('#calc-loading').hide();
+                    $('#total_lot_display').val(fmt(res.total_lot));
+                    $('#total_lot_hidden').val(res.total_lot);
+                    renderBatches(res.items, machineId);
+                },
+                error: function () {
+                    $('#calc-loading').hide();
+                    $('#total_lot_display').val('0');
+                    $('#total_lot_hidden').val('0');
+                    $('#batch-section').hide();
+                }
+            });
+        } else {
+            $('#total_lot_display').val('0');
+            $('#total_lot_hidden').val('0');
+            $('#calc-loading').hide();
+            $('#batch-section').hide();
+        }
+    }
+
+    function renderBatches(items, defaultMachineId) {
+        if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
+        $('#batch-section').show();
+        var tbody = $('#batch-body');
+        tbody.empty();
+
+        var machineOptions = '<option value="">-- Pilih Mesin --</option>';
+        @foreach($machines as $m)
+            machineOptions += '<option value="{{ $m->id }}" data-cap="{{ $fmtNum($m->max_cap_kg) }}">{{ $m->machine_name }} ({{ $fmtNum($m->max_cap_kg) }} kg - {{ $m->process_type }})</option>';
+        @endforeach
+
+        $.each(items, function (i, item) {
+            var qtyGr = item.qty_kg / kgFactor;
+            var machineSelect = '<select name="items[' + item.index + '][machine_id]" class="form-control input-sm machine-select">' +
+                machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '" selected') +
+                '</select>';
+            var row = '<tr>' +
+                '<td class="text-center">' + item.index + '</td>' +
+                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
+                '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-ml" value="' + fmt(qtyGr) + '" readonly></td>' +
+                '<td>' + machineSelect + '</td>' +
+                '<td><input type="date" name="items[' + item.index + '][production_date]" class="form-control input-sm"></td>' +
+                '</tr>';
+            tbody.append(row);
+        });
+        $('#batch-body .machine-select').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
+    }
+
+    $('#batch-body').on('input', '.batch-kg', function () {
+        var kg = parseFloat($(this).val()) || 0;
+        $(this).closest('tr').find('.batch-ml').val(parseFloat((kg / kgFactor).toFixed(3)));
+    });
+
+    $('#form-produksi').on('submit', function () {
+        var totalQty = getTotalQty();
+        var originalQty = parseFloat($('#original_qty_production').val()) || 0;
+        if (totalQty < originalQty) {
+            alert('Total qty produksi (' + fmt(totalQty) + ') kurang dari qty asli (' + fmt(originalQty) + '). Harap isi minimal ' + fmt(originalQty) + ' ' + uomSymbol + '.');
+            return false;
+        }
+        var btn = $(this).find('button[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+    });
+
+});
+</script>
+@endpush

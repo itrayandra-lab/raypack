@@ -283,7 +283,50 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $formula = $item?->production?->formula;
         $spec = $formula?->specification;
-        $checkDetails = $item?->production?->check?->details ?? collect();
+        $check = $item?->production?->check ?? $item?->production?->poItems->first()?->check;
+        $checkDetails = $check?->details ?? collect();
+
+        // Pre-load sibling stock reserves for multi-batch per ingredient (like printBatch)
+        $directReserveIds = $checkDetails->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
+        $directRefNos = \App\Models\StockReserve::whereIn('id', $directReserveIds)
+            ->pluck('reference_no')->filter()->unique()->values()->toArray();
+        $allCheckReserves = collect([]);
+        if (count($directRefNos) > 0) {
+            $allCheckReserves = \App\Models\StockReserve::whereIn('reference_no', $directRefNos)
+                ->whereNotIn('id', $directReserveIds)
+                ->with('stock.item.ingredientMaster')
+                ->get()
+                ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
+        }
+        $detailBatchRows = [];
+        foreach ($checkDetails as $dt) {
+            $rows = [];
+            if ($dt->stockReserve && $dt->stockReserve->stock) {
+                $rows[] = [
+                    'batch_no' => $dt->stockReserve->stock->batch_number,
+                    'qty' => (float)($dt->stockReserve->qty_number ?? 0),
+                ];
+                $ingId = $dt->ingredient_master_id;
+                if ($ingId && $allCheckReserves->has($ingId)) {
+                    foreach ($allCheckReserves->get($ingId) as $o) {
+                        if ($o->stock) {
+                            $rows[] = [
+                                'batch_no' => $o->stock->batch_number,
+                                'qty' => (float)($o->qty_number ?? 0),
+                            ];
+                        }
+                    }
+                }
+                $seen = [];
+                $rows = array_values(array_filter($rows, function($r) use (&$seen) {
+                    if (in_array($r['batch_no'], $seen, true)) return false;
+                    $seen[] = $r['batch_no'];
+                    return true;
+                }));
+            }
+            $detailBatchRows[$dt->id] = $rows;
+        }
+
         $formulaDetails = $formula?->details ?? collect();
         $procedures = $formula?->procedures ?? collect();
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
@@ -375,7 +418,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '4.  Penimbangan', 0, 1, 'L');
         $this->Ln(2);
 
-        $timbangCols = [7, 7, 67, 20, 20, 20, 27, 13, 13];
+        $timbangCols = [7, 7, 65, 25, 20, 20, 24, 13, 13];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
         $headerY = $this->GetY();
@@ -451,61 +494,73 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $i = 0;
         foreach ($checkDetails as $cd) {
             $i++;
+            $batchRows = $detailBatchRows[$cd->id] ?? [];
+            $totalSubRows = max(1, count($batchRows));
+
             $ingName = ' ' . ($cd->ingredientMaster?->name ?? '-');
             $nameW = $timbangCols[2] - 2;
             $nbLines = max(1, ceil($this->GetStringWidth($ingName) / $nameW));
             $rowH = max($rh, $nbLines * 2.5 + 1);
+            $totalH = $totalSubRows * $rowH;
 
-            $this->checkPageBreak($rowH + 3);
-            $y0 = $this->GetY();
+            $this->checkPageBreak($totalH + 3);
+            $yStart = $this->GetY();
+            $y0 = $yStart;
+
+            // --- Merged columns (No., Fase, Nama Bahan Baku) — span all sub-rows ---
+            $mergeW = $timbangCols[0] + $timbangCols[1] + $timbangCols[2];
             $xCurr = $margin;
-
             // No.
-            $this->Rect($xCurr, $y0, $timbangCols[0], $rowH);
-            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Rect($xCurr, $yStart, $timbangCols[0], $totalH);
+            $this->SetXY($xCurr, $yStart + ($totalH - 5) / 2);
             $this->Cell($timbangCols[0], 5, $i, 0, 0, 'C');
             $xCurr += $timbangCols[0];
-
             // Fase
-            $this->Rect($xCurr, $y0, $timbangCols[1], $rowH);
-            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+            $this->Rect($xCurr, $yStart, $timbangCols[1], $totalH);
+            $this->SetXY($xCurr, $yStart + ($totalH - 5) / 2);
             $this->Cell($timbangCols[1], 5, $cd->formulaDetail?->phase ?? '-', 0, 0, 'C');
             $xCurr += $timbangCols[1];
-
-            // Nama Bahan Baku (wrap)
-            $this->Rect($xCurr, $y0, $timbangCols[2], $rowH);
-            $this->SetXY($xCurr + 1, $y0 + 1);
+            // Nama Bahan Baku (wrap, vertically centered)
+            $this->Rect($xCurr, $yStart, $timbangCols[2], $totalH);
+            $this->SetXY($xCurr + 1, $yStart + ($totalH - $nbLines * 2.5) / 2);
             $this->MultiCell($nameW, 2.5, $ingName, 0, 'L');
-            $xCurr += $timbangCols[2];
 
-            // No. Batch
-            $this->Rect($xCurr, $y0, $timbangCols[3], $rowH);
-            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
-            $this->Cell($timbangCols[3], 5, $cd->stockReserve?->stock?->batch_number ?? '', 0, 0, 'C');
-            $xCurr += $timbangCols[3];
+            // --- Per sub-row columns (No. Batch, Dibutuhkan, etc.) ---
+            for ($r = 0; $r < $totalSubRows; $r++) {
+                $y0 = $yStart + $r * $rowH;
+                $xCurr = $margin + $mergeW;
 
-            // Dibutuhkan (gr)
-            $this->Rect($xCurr, $y0, $timbangCols[4], $rowH);
-            $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
-            $this->Cell($timbangCols[4], 5, $fmt($cd->qty_kebutuhan), 0, 0, 'C');
-            $xCurr += $timbangCols[4];
+                // No. Batch
+                $batchNo = count($batchRows) > 0 ? ($batchRows[$r]['batch_no'] ?? '') : ($cd->stockReserve?->stock?->batch_number ?? '');
+                $this->Rect($xCurr, $y0, $timbangCols[3], $rowH);
+                $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+                $this->Cell($timbangCols[3], 5, $batchNo, 0, 0, 'C');
+                $xCurr += $timbangCols[3];
 
-            // Jml Ditimbang
-            $this->Rect($xCurr, $y0, $timbangCols[5], $rowH);
-            $xCurr += $timbangCols[5];
+                // Dibutuhkan (gr) — per-batch qty
+                $qtyVal = count($batchRows) > 0 ? $fmt($batchRows[$r]['qty']) : $fmt($cd->qty_kebutuhan);
+                $this->Rect($xCurr, $y0, $timbangCols[4], $rowH);
+                $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+                $this->Cell($timbangCols[4], 5, $qtyVal, 0, 0, 'C');
+                $xCurr += $timbangCols[4];
 
-            // Keterangan
-            $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
-            $xCurr += $timbangCols[6];
+                // Jml Ditimbang
+                $this->Rect($xCurr, $y0, $timbangCols[5], $rowH);
+                $xCurr += $timbangCols[5];
 
-            // Paraf Operator
-            $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
-            $xCurr += $timbangCols[7];
+                // Keterangan
+                $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
+                $xCurr += $timbangCols[6];
 
-            // Paraf QC
-            $this->Rect($xCurr, $y0, $timbangCols[8], $rowH);
+                // Paraf Operator
+                $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
+                $xCurr += $timbangCols[7];
 
-            $this->SetY($y0 + $rowH);
+                // Paraf QC
+                $this->Rect($xCurr, $y0, $timbangCols[8], $rowH);
+            }
+
+            $this->SetY($yStart + $totalH);
         }
 
         // 5. Prosedur Pengolahan

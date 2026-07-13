@@ -31,4 +31,56 @@ class InvoiceItem extends Model
     {
         return $this->belongsTo(Invoice::class, 'invoice_id');
     }
+
+    public static function getDescById($id)
+    {
+        $item = self::with('invoice.po.category')->find($id);
+
+        if (!$item) {
+            return null;
+        }
+
+        if ($item->description) {
+            return $item->description;
+        }
+
+        $po = $item->invoice?->po;
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
+
+    public function getDisplayDescriptionAttribute()
+    {
+        if ($this->description) {
+            return $this->description;
+        }
+
+        $po = $this->invoice?->po;
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
+
+    public static function getDisplayDescriptionByItem($item): ?string
+    {
+        if ($item->description) {
+            return $item->description;
+        }
+
+        if (!$item->relationLoaded('invoice')) {
+            $item->load('invoice.po.category');
+        }
+
+        $po = $item->invoice?->po;
+        if ($po && $po->category && $po->category->code !== 'FG') {
+            return $po->category->code;
+        }
+
+        return null;
+    }
 }

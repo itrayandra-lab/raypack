@@ -65,7 +65,7 @@ class FormulationController extends Controller
             $query->orderBy($sortBy, $sortOrder);
 
             // Pagination
-            $perPage = $request->get('per_page', 15);
+            $perPage = $request->get('per_page', 50);
             
             if ($request->has('paginate') && $request->paginate === 'false') {
                 $formulations = $query->get();

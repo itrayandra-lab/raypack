@@ -32,5 +32,24 @@
         .batch-item.Check-QC { background: #d9edf7; border-color: #31708f; color: #31708f; }
         .batch-item.Tolak { background: #f2dede; border-color: #a94442; color: #a94442; }
         .batch-item.Karantina { background: #fcf8e3; border-color: #8a6d3b; color: #8a6d3b; }
+
+        /* Status Filter Bar */
+        .status-nav-wrapper { overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px; }
+        .status-nav-wrapper::-webkit-scrollbar { display: none; }
+        .status-nav { display: flex; list-style: none; padding: 0; margin: 0; gap: 12px; min-width: max-content; }
+        .status-item { flex: 1; }
+        .status-link { display: flex; align-items: center; padding: 10px 15px; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; text-decoration: none !important; transition: all 0.2s ease-in-out; }
+        .status-link:hover { background: #fcfcfc; border-color: #ccc; }
+        .status-link.active { border-color: #337ab7; background: #f4f8fb; border-width: 2px; }
+        .status-icon { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; margin-right: 12px; color: #fff; font-size: 14px; flex-shrink: 0; }
+        .bg-gray { background-color: #808b96; }
+        .bg-secondary { background-color: #6c757d; }
+        .bg-warning { background-color: #f39c12; }
+        .bg-success { background-color: #27ae60; }
+        .status-info { display: flex; flex-direction: column; }
+        .status-label { font-size: 11px; color: #888; font-weight: 600; text-transform: uppercase; line-height: 1; margin-bottom: 4px; }
+        .status-count { font-size: 16px; font-weight: 700; color: #333; line-height: 1; }
+        .status-link.active .status-label { color: #337ab7; }
     </style>
+
 @endpush

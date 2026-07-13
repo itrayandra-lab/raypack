@@ -359,8 +359,24 @@ class GudangBBController extends Controller
                 \Log::info('GudangBBController index called with ajax request', ['request' => $request->all()]);
                 $query = Stock::with(['item', 'supplier', 'uom', 'warehouse'])
                     ->byWarehouseCategory('Gudang Bahan Baku')
-                    ->orderByDesc('date_in')
-                    ->orderByDesc('created_at');
+                    ->join('m_ingredients_technical', 't_stock.item_id', '=', 'm_ingredients_technical.id')
+                    ->select('t_stock.*', 'm_ingredients_technical.ingredient_name');
+
+                $sortKey = $request->input('filter_sort', 'date_desc');
+                switch ($sortKey) {
+                    case 'date_asc':
+                        $query->orderBy('t_stock.date_in', 'asc')->orderBy('t_stock.created_at', 'asc');
+                        break;
+                    case 'name_asc':
+                        $query->orderBy('m_ingredients_technical.ingredient_name', 'asc');
+                        break;
+                    case 'name_desc':
+                        $query->orderBy('m_ingredients_technical.ingredient_name', 'desc');
+                        break;
+                    default: // date_desc
+                        $query->orderBy('t_stock.date_in', 'desc')->orderBy('t_stock.created_at', 'desc');
+                        break;
+                }
 
                 if ($request->filled('status_qc')) {
                     $query->where('status_qc', $request->status_qc);

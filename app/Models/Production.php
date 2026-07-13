@@ -42,6 +42,11 @@ class Production extends Model
         return $this->belongsTo(PurchaseOrderItem::class, 'po_item_id');
     }
 
+    public function poItems()
+    {
+        return $this->hasMany(ProductionPoItem::class, 'production_id');
+    }
+
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');

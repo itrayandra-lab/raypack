@@ -190,7 +190,7 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
                     $prodName = $item->product->name ?? '-';
                     if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }
-                $desc = $item->description ?? '';
+                $desc = $item->display_description ?? '';
                 if ($prodName) {
                     $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
                 }

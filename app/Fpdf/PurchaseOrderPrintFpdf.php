@@ -231,14 +231,11 @@ class PurchaseOrderPrintFpdf extends Fpdf
         $this->SetFont('Arial', '', 7);
         $rowNum = 1;
         foreach ($po->items as $item) {
-            $desc = '';
+            $desc = $item->display_description;
             if ($item->product) {
                 $prodName = $item->product->name ?? '-';
                 if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
-                $desc = $prodName;
-            }
-            if ($item->description) {
-                $desc = $item->description . ($desc ? ' - ' . $desc : '');
+                $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
             }
             if (!$desc) $desc = '-';
 

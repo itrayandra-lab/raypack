@@ -227,7 +227,7 @@ class InvoicePrintFpdf extends Fpdf
         $itemsSubtotal = 0;
         $fill = false;
         foreach ($invoice->items as $item) {
-            $desc = $item->description ?? '-';
+            $desc = $item->display_description ?? $item->description ?? '-';
             $netto = $item->netto > 0 ? number_format($item->netto, 2, ',', '.') . ' ' . ($item->uom->symbol ?? '') : '-';
             $qty = number_format($item->qty, 0, ',', '.');
             $price = number_format($item->price, 0, ',', '.');

@@ -16,6 +16,12 @@
                     <strong>Informasi:</strong> Halaman ini menampilkan formulasi yang memerlukan update Inciname.
                 </div>
 
+                <div style="margin-bottom: 15px;">
+                    <a href="{{ route('registration.formulation-inciname.simulasi') }}" class="btn btn-success">
+                        <i class="fa fa-play"></i> Cek Inciname Manual
+                    </a>
+                </div>
+
                 <div style="margin-bottom: 100px;">
                     <table id="inciname-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                         <thead>

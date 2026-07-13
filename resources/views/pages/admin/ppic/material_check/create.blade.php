@@ -77,7 +77,7 @@
             </div>
         </div>
 
-        {{-- Accordion: Sesi Cek yang Sudah Ada --}}
+        {{-- Existing Checks --}}
         @if($existingChecks->isNotEmpty())
         @php
             $fmtQty = function($val) {
@@ -86,49 +86,80 @@
                     ? number_format($val, 0, ',', '.')
                     : rtrim(number_format($val, 3, ',', '.'), '0');
             };
+            $hasPartialBooking = false;
+            $totalCheckedQty = $existingChecks->sum('qty_produksi');
+            $poQty = (float) $poItem->qty;
+            $remainingQty = max(0, $poQty - $totalCheckedQty);
+            $allSelesai = $existingChecks->every(fn($c) => $c->booking_status === 'Selesai');
         @endphp
         <div class="panel panel-warning" style="margin-bottom:16px;">
-            <div class="panel-heading" style="cursor:pointer;padding:8px 15px;"
-                 data-toggle="collapse" data-target="#accordion-existing-checks">
+            <div class="panel-heading" style="padding:8px 15px;">
                 <h4 class="panel-title" style="font-size:13px;">
                     <i class="fa fa-exclamation-triangle"></i>
                     PO ini sudah memiliki <strong>{{ $existingChecks->count() }} sesi pengecekan</strong>
-                    <i class="fa fa-chevron-down pull-right" style="margin-top:2px;font-size:11px;"></i>
                 </h4>
             </div>
-            <div id="accordion-existing-checks" class="collapse">
-                <div class="panel-body" style="padding:0;">
-                    @foreach($existingChecks as $i => $ec)
-                    @php
-                        $jumlahCukup  = $ec->details->where('status_ketersediaan', 'CUKUP')->count();
-                        $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
-                        $total        = $ec->details->count();
-                    @endphp
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;' : '' }}font-size:13px;">
-                        <div>
-                            <span class="text-muted" style="margin-right:8px;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                            <strong>{{ $fmtQty($ec->qty_produksi) }} pcs</strong>
-                            <span class="text-muted" style="margin:0 4px;">·</span>
-                            {{ $ec->creator ? $ec->creator->name : '-' }}
-                        </div>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            @if($total > 0)
-                                @if($jumlahKurang === 0)
-                                    <span class="label label-success">Semua Cukup</span>
-                                @elseif($jumlahCukup === 0)
-                                    <span class="label label-danger">Semua Kurang</span>
-                                @else
-                                    <span class="label label-warning">{{ $jumlahCukup }}✓ {{ $jumlahKurang }}✗</span>
-                                @endif
+            <div class="panel-body" style="padding:8px 15px;">
+                <table class="table table-condensed table-bordered" style="margin-bottom:10px;font-size:12px;">
+                    <tr>
+                        <th style="text-align:center;width:25%;">Qty PO</th>
+                        <th style="text-align:center;width:25%;">Total Dicek</th>
+                        <th style="text-align:center;width:25%;">Sisa</th>
+                        <th style="text-align:center;width:25%;">Status</th>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center;"><strong>{{ $fmtQty($poQty) }}</strong> pcs</td>
+                        <td style="text-align:center;"><strong>{{ $fmtQty($totalCheckedQty) }}</strong> gr</td>
+                        <td style="text-align:center;"><strong>{{ $fmtQty($remainingQty) }}</strong> gr</td>
+                        <td style="text-align:center;">
+                            @if($allSelesai)
+                                <span class="badge badge-success">Semua Selesai</span>
+                            @else
+                                <span class="badge badge-warning">Belum Selesai</span>
                             @endif
-                            <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs">
-                                <i class="fa fa-eye"></i> Lihat
-                            </a>
-                        </div>
+                        </td>
+                    </tr>
+                </table>
+                @foreach($existingChecks as $i => $ec)
+                @php
+                    $total        = $ec->details->count();
+                    $bookingStatus = $ec->booking_status;
+                    $terbooking   = $ec->details->whereNotNull('stock_reserve_id')->count();
+                    $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
+
+                    if ($bookingStatus === 'Ada Booking Aktif') {
+                        $hasPartialBooking = true;
+                    }
+
+                    $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
+
+                    $statusBadge = '';
+                    if ($bookingStatus === 'Selesai') {
+                        $statusBadge = '<span class="badge badge-success">Selesai</span>';
+                    } elseif ($bookingStatus === 'Ada Booking Aktif') {
+                        $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
+                    } else {
+                        $statusBadge = '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Hanya Cek</span>';
+                    }
+                @endphp
+                <div style="display:flex;align-items:center;justify-content:space-between;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;margin-top:8px;padding-top:8px;' : '' }}">
+                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                        <strong style="font-size:11px;min-width:42px;">Check {{ $i + 1 }}</strong>
+                        <span style="font-size:12px;color:#999;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
+                        <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} gr</strong>
+                        {!! $statusBadge !!}
+                        <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }} dibooking @if($jumlahKurang > 0) &middot; <span style="color:#d9534f;">{{ $jumlahKurang }} kurang</span> @endif</small>
                     </div>
-                    @endforeach
+                    <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Lihat Detail Pengecekan</a>
                 </div>
+                @endforeach
             </div>
+            @if($hasPartialBooking)
+            <div class="alert alert-warning" style="margin:0;border-radius:0 0 4px 4px;padding:8px 15px;font-size:12px;">
+                <i class="fa fa-exclamation-triangle"></i>
+                <strong>Perhatian:</strong> Ada sesi pengecekan dengan booking aktif yang belum selesai. Pastikan untuk menyelesaikan booking sebelum membuat pengecekan baru.
+            </div>
+            @endif
         </div>
         @endif
 

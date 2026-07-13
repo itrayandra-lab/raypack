@@ -112,6 +112,9 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         // Top line
         $this->Line($this->tableX, $y, $this->tableX + $this->tableW, $y);
 
+        // Left vertical line
+        $this->Line($this->tableX, $y, $this->tableX, $y + $h);
+
         $this->SetFont('Arial', 'B', 7.5);
         $this->SetFillColor(230, 230, 230);
         $this->SetTextColor(0, 0, 0);
@@ -126,6 +129,9 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         // Bottom header line
         $this->SetY($y + $h);
         $this->Line($this->tableX, $this->GetY(), $this->tableX + $this->tableW, $this->GetY());
+
+        // Right vertical line
+        $this->Line($this->tableX + $this->tableW, $y, $this->tableX + $this->tableW, $y + $h);
     }
 
     protected function drawTable()
@@ -169,30 +175,32 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $rowY = $this->GetY();
 
-            // Columns 0-6 (fixed height)
-            for ($j = 0; $j <= 6; $j++) {
-                $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
-                $this->SetXY($this->colX[$j], $rowY);
-                $this->Cell($this->colW[$j], $rowH, $pad . $rowData[$j], 0, 0, $align, true);
-            }
-
-            // Column 7 (Keterangan) — MultiCell may wrap
-            $this->SetXY($this->colX[7], $rowY);
-            $this->Cell($this->colW[7], $rowH, '', 0, 0, 'L', true);
+            // Pre-calculate actual row height using MultiCell
             $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
             $this->MultiCell($this->colW[7] - 2, 4, $rowData[7], 0, 'L', false);
-
             $actualEndY = max($this->GetY(), $rowY + $rowH);
             $actualRowH = $actualEndY - $rowY;
 
-            // Extend fill for rows taller than rowH
-            if ($actualRowH > $rowH) {
-                $this->SetFillColor($fill[0], $fill[1], $fill[2]);
-                for ($j = 0; $j < $colCount; $j++) {
-                    $this->Rect($this->colX[$j], $rowY + $rowH, $this->colW[$j], $actualRowH - $rowH, 'F');
-                }
+            // Draw fills for all columns, covering full actualRowH
+            $this->SetFillColor($fill[0], $fill[1], $fill[2]);
+            for ($j = 0; $j < $colCount; $j++) {
+                $this->Rect($this->colX[$j], $rowY, $this->colW[$j], $actualRowH, 'F');
             }
+
+            // Draw text for columns 0-6 on top of fill
+            $this->SetFont('Arial', '', 6.5);
+            $this->SetTextColor(0, 0, 0);
+            for ($j = 0; $j <= 6; $j++) {
+                $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
+                $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
+                $this->SetXY($this->colX[$j], $rowY + ($actualRowH - 5) / 2);
+                $this->Cell($this->colW[$j], 5, $pad . $rowData[$j], 0, 0, $align, false);
+            }
+
+            // Redraw Column 7 (Keterangan) MultiCell on top of fill
+            $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
+            $this->MultiCell($this->colW[7] - 2, 4, $rowData[7], 0, 'L', false);
+            $actualEndY = max($this->GetY(), $rowY + $rowH);
 
             // Left vertical line
             $this->SetDrawColor(180, 180, 180);

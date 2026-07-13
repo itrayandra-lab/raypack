@@ -253,6 +253,15 @@ class ProcurementOrderPrintFpdf extends Fpdf
 
         $summaryRows[] = ['Grand Total', $fmt($po->grand_total), true];
 
+        // Kurs / exchange rate info
+        $firstItem = $po->items->first();
+        $currency  = $firstItem?->currency_code ?? 'IDR';
+        $kurs      = (float) ($firstItem?->kurs ?? 1);
+        if ($currency !== 'IDR') {
+            $summaryRows[] = ['', '', false];
+            $summaryRows[] = ['Kurs', '1 ' . $currency . ' = ' . number_format($kurs, 2, ',', '.') . ' IDR', false];
+        }
+
         $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.2);
         foreach ($summaryRows as $sr) {

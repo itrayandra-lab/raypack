@@ -222,6 +222,7 @@
 @push('styles')
 <style>
 .tgl-produksi-input, .status-select { min-width: 100px; }
+.tgl-kosong { border-color: #dc3545 !important; background: #fff5f5 !important; }
 td.td-status-pending { background: #f0f0f0 !important; }
 td.td-status-planned { background: #d9edf7 !important; }
 td.td-status-in_progress { background: #fcf8e3 !important; }
@@ -275,10 +276,18 @@ $(document).ready(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'info_po', name: 'info_po', orderable: false, searchable: true },
-            { data: 'product_info', name: 'product_info' },
+            { data: 'product_info', name: 'product_info', searchable: true },
             { data: 'setup_produksi', name: 'setup_produksi', orderable: false, searchable: true },
             { data: 'jumlah_produksi', orderable: false, searchable: false },
-            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false },
+            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false,
+              createdCell: function (td, cellData) {
+                  var $input = $(td).find('input');
+                  if ($input.length && !$input.val()) {
+                      $(td).css({ background: '#ffe0e0' });
+                      $input.css({ borderColor: '#dc3545', borderWidth: '2px', background: '#ffe0e0' });
+                  }
+              }
+            },
             { data: 'status_produksi', orderable: false,
               createdCell: function (td, cellData) {
                   if (cellData) {
@@ -321,6 +330,9 @@ $(document).ready(function () {
             method: 'POST',
             data: $.extend({ _token: '{{ csrf_token() }}' }, data),
             success: function () {
+                var $td = el.closest('td');
+                $td.css({ background: '' });
+                el.css({ borderColor: '', borderWidth: '', background: '' });
                 $icon.html('<i class="fa fa-check" style="color:#27ae60;"></i>');
                 setTimeout(function () { $icon.fadeOut(300, function () { $(this).remove(); }); }, 1500);
             },
@@ -473,6 +485,44 @@ $(document).ready(function () {
         table.ajax.reload();
     });
 
+    $(document).on('click', '.btn-delete-item', function() {
+        var deleteUrl = $(this).data('delete-url');
+        Swal.fire({
+            icon: 'question',
+            title: 'Hapus item ini?',
+            text: 'Data item produksi ini akan dihapus permanen.',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Batal',
+            confirmButtonText: 'Ya, Hapus'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                var $form = $('#form-delete-produksi-item');
+                $form.attr('action', deleteUrl);
+                $.ajax({
+                    url: deleteUrl,
+                    type: 'POST',
+                    data: $form.serialize(),
+                    dataType: 'json',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire('Berhasil', res.message, 'success');
+                            table.ajax.reload();
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Gagal menghapus item.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
+    });
+
     $('#print-rencana').on('click', function () {
         var url = '{{ route("ppic.produksi.print-rencana") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
@@ -501,4 +551,8 @@ $(document).ready(function () {
     });
 });
 </script>
+<form id="form-delete-produksi-item" method="POST" style="display:none;">
+    @csrf
+    @method('DELETE')
+</form>
 @endpush

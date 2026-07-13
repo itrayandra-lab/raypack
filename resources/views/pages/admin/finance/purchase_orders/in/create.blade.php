@@ -421,8 +421,11 @@ $(document).ready(function() {
         });
 
         toggleExtraColumns();
-        if ($('select[name="po_category"]').val() === 'FG') {
+        let catCode = $('select[name="po_category"]').val();
+        if (catCode === 'FG') {
             newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
+        } else if (catCode) {
+            newRow.find('.description-input').val(catCode);
         }
         rowIdx++;
     });
@@ -623,10 +626,14 @@ $(document).ready(function() {
     function toggleItemFields() {
         let categoryCode = $('select[name="po_category"]').val();
         $('.col-deskripsi').show();
-        $('.description-input').prop('readonly', false).css('background', '');
 
         if (categoryCode === 'FG') {
             $('.description-input').prop('readonly', true).css('background', '#eee');
+        } else {
+            $('.description-input').prop('readonly', false).css('background', '');
+            if (categoryCode) {
+                $('.description-input').val(categoryCode);
+            }
         }
 
         if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG'].includes(categoryCode)) {

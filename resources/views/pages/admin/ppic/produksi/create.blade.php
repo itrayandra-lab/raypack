@@ -13,114 +13,78 @@
                     @csrf
 
                     <div class="row">
-                        <div class="col-md-8">
+                        <div class="col-md-12">
                             <div class="form-group">
                                 <label>Pilih PO <span class="text-danger">*</span></label>
-                                <select id="po_select" class="form-control" required>
-                                    <option value="">-- Pilih PO --</option>
-                                </select>
-                            </div>
-                            <div id="check-status" style="display:none;">
-                                <div class="alert" id="check-status-alert" style="padding:10px 15px;margin-bottom:10px;"></div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Qty Produksi <span class="text-danger">*</span></label>
-                                <input type="number" step="0.001" name="qty_production" id="qty_production" class="form-control" required>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Produk</label>
-                                <input type="text" id="product_name" class="form-control" readonly>
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>Netto</label>
                                 <div class="input-group">
-                                    <input type="text" id="netto_display" class="form-control" readonly>
-                                    <span class="input-group-addon" id="uom_label"></span>
+                                    <input type="text" id="po_display" class="form-control" placeholder="Klik untuk pilih PO..." readonly style="cursor:pointer;background:#fff;">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn btn-primary" id="btn-pilih-po"><i class="fa fa-search"></i> Pilih PO</button>
+                                    </span>
                                 </div>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>No. Formula</label>
-                                <input type="text" id="formula_no" class="form-control" readonly>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>Qty PO</label>
-                                <input type="text" id="qty_po_display" class="form-control" readonly>
+                                <small class="text-muted">Pilih 1 atau lebih PO dengan produk & formula yang sama.</small>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="row" id="totals-row">
-                                <div class="col-md-4" id="overhead-col" style="display:none;">
-                                    <div class="form-group">
-                                        <label>Nilai Overhead</label>
-                                        <div class="input-group">
-                                            <input type="text" id="overhead_value_display" class="form-control" readonly>
-                                            <span class="input-group-addon" id="overhead_suffix"></span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-6" id="total-prod-col">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label"></span>)</label>
-                                        <div class="input-group">
-                                            <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;">
-                                            <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;"></span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-6" id="total-kg-col">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;color:#2980b9;">Total Produksi (kg)</label>
-                                        <div class="input-group">
-                                            <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;">
-                                            <span class="input-group-addon" style="font-weight:700;color:#2980b9;">kg</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label>Mesin (acuan hitung lot)</label>
-                                        <select name="machine_id" id="machine_id" class="form-control">
-                                            <option value="">-- Pilih Mesin --</option>
-                                            @foreach($machines as $m)
-                                                <option value="{{ $m->id }}" data-cap="{{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }}">
-                                                    {{ $m->machine_name }} ({{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }} kg - {{ $m->process_type }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label>Total Lot</label>
-                                        <input type="text" id="total_lot_display" class="form-control" readonly>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    {{-- Kartu PO yang dipilih --}}
+                    <div id="po-cards"></div>
 
-                    {{-- Batch Items Table --}}
-                    <div id="batch-section" class="row" style="display:none;">
-                        <div class="col-md-12">
+                    <div id="detail-form" style="display:none;">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;">Total Qty Produksi</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_qty_display" class="form-control" readonly style="font-weight:700;">
+                                        <span class="input-group-addon" id="total_uom_label"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label2"></span>)</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;">
+                                        <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label style="font-weight:700;color:#2980b9;">Total Produksi (kg)</label>
+                                    <div class="input-group">
+                                        <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;">
+                                        <span class="input-group-addon" style="font-weight:700;color:#2980b9;">kg</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Total Lot</label>
+                                    <input type="number" id="total_lot_display" class="form-control" min="1" value="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Mesin (acuan hitung lot)</label>
+                                    <select name="machine_id" id="machine_id" class="form-control">
+                                        <option value="">-- Pilih Mesin --</option>
+                                        @foreach($machines as $m)
+                                            <option value="{{ $m->id }}" data-cap="{{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }}">
+                                                {{ $m->machine_name }} ({{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }} kg - {{ $m->process_type }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Batch Items Table --}}
+                        <div id="batch-section" style="display:none;">
                             <hr>
                             <h4>Batch / Item Produksi</h4>
                             <div id="calc-loading" style="display:none;padding:20px;text-align:center;color:#666;">
@@ -132,12 +96,10 @@
                                         <tr>
                                             <th style="width:30px;">#</th>
                                             <th>No Batch</th>
-                                            <th>No Formulasi</th>
-                                            <th>Nama Produk</th>
-                                            <th>Netto</th>
+                                            <th>Qty (kg)</th>
+                                            <th>Qty (<span class="batch-uom"></span>)</th>
                                             <th>Mesin</th>
-                                            <th>Total Produksi (kg)</th>
-                                            <th>Total Produksi (<span class="batch-uom"></span>)</th>
+                                            <th>Keterangan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="batch-body">
@@ -145,23 +107,21 @@
                                 </table>
                             </div>
                         </div>
+
                     </div>
 
                     {{-- Hidden fields --}}
-                    <input type="hidden" name="check_id" id="check_id" value="">
-                    <input type="hidden" id="overhead_type_hidden" value="">
-                    <input type="hidden" name="po_id" id="po_id" value="">
-                    <input type="hidden" name="po_item_id" id="po_item_id" value="">
                     <input type="hidden" name="product_id" id="product_id" value="">
                     <input type="hidden" name="formula_id" id="formula_id" value="">
                     <input type="hidden" name="netto" id="netto" value="">
                     <input type="hidden" name="uom_id" id="uom_id" value="">
-                    <input type="hidden" name="qty_po" id="qty_po" value="">
+                    <input type="hidden" name="qty_production" id="qty_production" value="0">
                     <input type="hidden" name="total_production" id="total_production_hidden" value="0">
                     <input type="hidden" name="total_lot" id="total_lot_hidden" value="0">
+                    <input type="hidden" id="overhead_type_hidden" value="">
+                    <input type="hidden" id="overhead_value_display" value="0">
 
                     <hr>
-
                     <div class="row">
                         <div class="col-md-12">
                             <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
@@ -175,63 +135,81 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Pilih PO --}}
+<div class="modal fade" id="modal-pilih-po" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Pilih PO</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group" style="position:relative;">
+                    <input type="text" id="modal-search" class="form-control" placeholder="Cari PO, produk, atau formula...">
+                    <span id="modal-search-spinner" style="display:none;position:absolute;right:10px;top:8px;color:#999;"><i class="fa fa-spinner fa-pulse"></i></span>
+                </div>
+                <div id="modal-loading" style="display:none;padding:20px;text-align:center;color:#666;">
+                    <i class="fa fa-spinner fa-spin"></i> Memuat data...
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped" id="modal-table">
+                        <thead>
+                            <tr>
+                            <th style="width:40px;">
+                                <input type="checkbox" id="check-all">
+                            </th>
+                            <th>No. PO</th>
+                            <th>Produk</th>
+                            <th>Formula</th>
+                            <th>Sisa Qty</th>
+                            <th>Overhead</th>
+                            <th>Bahan</th>
+                            <th>Booking</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-body"></tbody>
+                </table>
+                <div id="modal-lazy-loader" style="display:none;padding:8px;text-align:center;background:#f9f9f9;border:1px solid #ddd;border-top:0;">
+                    <i class="fa fa-spinner fa-pulse" style="color:#999;"></i> <span style="font-size:12px;color:#999;">memuat...</span>
+                </div>
+            </div>
+            <div id="modal-pagination" class="text-center" style="padding:10px 0;"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-success" id="btn-gabungkan" style="display:none;"><i class="fa fa-compress"></i> Gabungkan</button>
+            <button type="button" class="btn btn-primary" id="btn-mulai" style="display:none;"><i class="fa fa-play"></i> Mulai</button>
+            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+        </div>
+    </div>
+</div>
+</div>
 @endsection
 
 @push('styles')
 <style>
-.select2-container .select2-selection--single { height: 34px; border-color: #ddd; }
-.select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 34px; }
 .is-invalid { border-color: #dc3545 !important; }
 .invalid-feedback { display: block; width: 100%; margin-top: 5px; font-size: 80%; color: #dc3545; }
-.select2-results__option--highlighted .select2-result-item { color: #fff !important; }
-.select2-results__option--highlighted .select2-result-sub { color: #fff !important; }
+.po-card { border: 1px solid #ddd; border-radius: 4px; padding: 12px; margin-bottom: 8px; background: #fafafa; }
+.po-card .po-number { font-weight: 600; font-size: 13px; }
+.po-card .po-info { font-size: 11px; color: #666; }
+.po-card .po-qty-input { width: 120px; display: inline-block; }
+.modal-lg { width: 90%; max-width: 1100px; }
 </style>
 @endpush
 
 @push('scripts')
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
 
-    $('#machine_id').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
-    $('#po_select').select2({
-        placeholder: '-- Pilih PO --',
-        allowClear: true,
-        width: '100%',
-        ajax: {
-            url: '{{ route("ppic.produksi.api.checks") }}',
-            dataType: 'json',
-            delay: 400,
-            data: function (params) {
-                return { search: params.term || '', page: params.page || 1 };
-            },
-            processResults: function (data) {
-                return data;
-            },
-            cache: true
-        },
-        templateResult: function (d) {
-            if (!d.id) return d.text;
-            var $el = $(
-                '<div style="padding:2px 0;">' +
-                    '<div class="select2-result-item" style="font-weight:600;font-size:13px;">' + (d.po || '') + '</div>' +
-                    '<div class="select2-result-sub" style="font-size:11px;color:#666;">' + (d.product || '') + ' — Qty: ' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</div>' +
-                '</div>'
-            );
-            return $el;
-        },
-        templateSelection: function (d) {
-            if (d.product) {
-                return d.po ? d.po + ' - ' + d.product + ' (' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
-            }
-            return d.po ? d.po + ' (' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + ')' : d.text;
-        }
-    });
+    var selectedChecks = {};
+    var kgFactor = 0.001;
+    var uomSymbol = '';
+    var currentPage = 1;
+    var lastPage = 1;
+    var searchTerm = '';
 
-    var currentCheckData = null;
-    var _recommendingMachine = false;
-    var _calcTimer = null;
+    $('#machine_id').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
 
     function fmt(v) {
         var n = parseFloat(v);
@@ -239,107 +217,327 @@ $(document).ready(function () {
         return n === Math.floor(n) ? n.toString() : parseFloat(n.toFixed(3)).toString();
     }
 
-    var kgFactor = 0.001;
-    var uomSymbol = '';
-    var machineOptions = '<option value="">-- Pilih Mesin --</option>';
-    @foreach($machines as $m)
-        machineOptions += '<option value="{{ $m->id }}" data-cap="{{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }}">{{ $m->machine_name }} ({{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }} kg - {{ $m->process_type }})</option>';
-    @endforeach
+    function getTotalQty() {
+        var total = 0;
+        $('.po-qty-input').each(function () {
+            total += parseFloat($(this).val()) || 0;
+        });
+        return total;
+    }
 
-    $('#po_select').on('change', function () {
-        var d = $(this).select2('data')[0];
-        if (!d || !d.id) return;
+    // Open modal
+    function openModal() {
+        $('#modal-pilih-po').modal('show');
+        if ($('#modal-body').children().length === 0) loadModalData(1);
+    }
 
-        currentCheckData = d;
-        var uom = d.uom || 'gr';
-        uomSymbol = uom;
-        kgFactor = (uom === 'kg' || uom === 'L') ? 1 : 0.001;
+    $('#btn-pilih-po').on('click', openModal);
+    $('#po_display').on('click', openModal);
 
-        var bbCukup = parseInt(d.bb_cukup) || 0;
-        var bbKurang = parseInt(d.bb_kurang) || 0;
-        var bbBooking = parseInt(d.bb_booking) || 0;
-        var pckCukup = parseInt(d.pck_cukup) || 0;
-        var pckKurang = parseInt(d.pck_kurang) || 0;
-        var pckBooking = parseInt(d.pck_booking) || 0;
-        var checkId = d.id;
-        var pckCheckId = d.pck_check_id;
+    function loadModalData(page) {
+        $('#modal-loading').show();
+        currentPage = page;
+        $.ajax({
+            url: '{{ route("ppic.produksi.api.checks") }}',
+            data: { search: searchTerm, page: page },
+            dataType: 'json',
+            success: function (res) {
+                hideLazyLoading();
+                $('#modal-loading').hide();
+                var tbody = $('#modal-body');
+                tbody.empty();
+                lastPage = Math.ceil(res.pagination.more ? (page + 1) : page);
 
-        var $status = $('#check-status');
-        var $alert = $('#check-status-alert');
-        var html = '<div style="display:flex;gap:20px;flex-wrap:wrap;">';
+                if (!res.results || res.results.length === 0) {
+                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
+                    $('#modal-pagination').empty();
+                    $('#btn-gabungkan, #btn-mulai').hide();
+                    return;
+                }
 
-        html += '<div style="flex:1;min-width:180px;">';
-        html += '<strong style="font-size:12px;color:#555;">Bahan Baku</strong><br>';
-        html += '<span style="color:#4caf50;font-weight:600;">' + bbCukup + ' Cukup</span>';
-        if (bbKurang > 0) html += ' &nbsp;|&nbsp; <span style="color:#f44336;font-weight:600;">' + bbKurang + ' Kurang</span>';
-        html += ' &nbsp;|&nbsp; <span style="color:#337ab7;font-weight:600;">' + bbBooking + ' Booking</span>';
-        html += ' &nbsp; <a href="' + '{{ route("ppic.material-check.show", ["check" => "__MID__"]) }}'.replace('__MID__', checkId) + '" class="btn btn-xs btn-info" target="_blank"><i class="fa fa-eye"></i> Detail</a>';
-        html += '</div>';
+                $.each(res.results, function (i, d) {
+                    var checked = selectedChecks[d.id] ? 'checked' : '';
+                    var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
+                    var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
+                    var row = '<tr>' +
+                        '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + '></td>' +
+                        '<td><strong>' + (d.po || '-') + '</strong></td>' +
+                        '<td>' + (d.product || '-') + '</td>' +
+                        '<td>' + (d.formula || '-') + '</td>' +
+                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td>' + oh + '</td>' +
+                        '<td>' + bahan + '</td>' +
+                        '<td>' + (d.bb_booking || '0') + '</td>' +
+                        '</tr>';
+                    tbody.append(row);
 
-        html += '<div style="flex:1;min-width:180px;">';
-        html += '<strong style="font-size:12px;color:#555;">Kemasan</strong><br>';
-        html += '<span style="color:#4caf50;font-weight:600;">' + pckCukup + ' Cukup</span>';
-        if (pckKurang > 0) html += ' &nbsp;|&nbsp; <span style="color:#f44336;font-weight:600;">' + pckKurang + ' Kurang</span>';
-        html += ' &nbsp;|&nbsp; <span style="color:#337ab7;font-weight:600;">' + pckBooking + ' Booking</span>';
-        if (pckCheckId) {
-            html += ' &nbsp; <a href="' + '{{ route("ppic.packaging-check.show", ["check" => "__PID__"]) }}'.replace('__PID__', pckCheckId) + '" class="btn btn-xs btn-info" target="_blank"><i class="fa fa-eye"></i> Detail</a>';
+                    // store extra data as data attributes on checkbox
+                    var cb = tbody.find('.check-item:last');
+                    cb.data('po', d.po || '-')
+                        .data('product', d.product || '-')
+                        .data('formula', d.formula || '-')
+                        .data('netto', d.netto || 0)
+                        .data('uom', d.uom || 'gr')
+                        .data('uom_id', d.uom_id || '')
+                        .data('product_id', d.product_id || '')
+                        .data('formula_id', d.formula_id || '')
+                        .data('po_id', d.po_id || '')
+                        .data('po_item_id', d.po_item_id || '')
+                        .data('qty_remaining', d.qty_remaining || 0)
+                        .data('overhead_type', d.overhead_type || 'None')
+                        .data('overhead_value', d.overhead_value || 0)
+                        .data('bb_cukup', d.bb_cukup || 0)
+                        .data('bb_kurang', d.bb_kurang || 0)
+                        .data('bb_booking', d.bb_booking || 0);
+                });
+
+                updateModalButtons();
+                renderPagination();
+            },
+            error: function () {
+                hideLazyLoading();
+                $('#modal-loading').hide();
+                $('#modal-body').html('<tr><td colspan="8" class="text-center">Gagal memuat data.</td></tr>');
+            }
+        });
+    }
+
+    function renderPagination() {
+        var $p = $('#modal-pagination');
+        $p.empty();
+        if (currentPage > 1) {
+            $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage - 1) + '">&laquo; Sebelumnya</button> ');
         }
-        html += '</div>';
+        $p.append('<span style="padding:0 10px;">Halaman ' + currentPage + '</span> ');
+        $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage + 1) + '">Selanjutnya &raquo;</button> ');
+    }
 
-        html += '</div>';
+    $(document).on('click', '.page-btn', function () {
+        loadModalData($(this).data('page'));
+    });
 
-        var allCukup = (bbKurang === 0 && pckKurang === 0);
-        var anyCheckExists = (bbCukup + bbKurang + pckCukup + pckKurang) > 0;
-        $alert.removeClass('alert-success alert-warning alert-danger');
-        if (!anyCheckExists) {
-            $status.hide();
-        } else if (allCukup) {
-            $alert.addClass('alert-success').html('<i class="fa fa-check-circle"></i> Semua bahan baku & kemasan tersedia. ' + html);
-            $status.show();
+    $('#modal-search').on('keyup', function () {
+        searchTerm = $(this).val();
+        showLazyLoading();
+        debouncedSearch();
+    });
+
+    function debouncedSearch() {
+        if (window._searchTimer) clearTimeout(window._searchTimer);
+        window._searchTimer = setTimeout(function () {
+            loadModalData(1);
+        }, 600);
+    }
+
+    function showLazyLoading() {
+        $('#modal-search-spinner').show();
+        $('#modal-pagination').empty();
+        $('#btn-gabungkan, #btn-mulai').hide();
+    }
+
+    function hideLazyLoading() {
+        $('#modal-search-spinner').hide();
+    }
+
+    $('#check-all').on('change', function () {
+        $('#modal-body .check-item').prop('checked', $(this).is(':checked'));
+        updateModalButtons();
+    });
+
+    $(document).on('change', '.check-item', function () {
+        updateModalButtons();
+    });
+
+    function updateModalButtons() {
+        var checked = $('#modal-body .check-item:checked');
+        var count = checked.length;
+        if (count === 0) {
+            $('#btn-gabungkan, #btn-mulai').hide();
+        } else if (count === 1) {
+            $('#btn-gabungkan').hide();
+            $('#btn-mulai').show();
         } else {
-            $alert.addClass('alert-warning').html('<i class="fa fa-exclamation-triangle"></i> Masih ada bahan/kemasan kurang. ' + html);
-            $status.show();
+            $('#btn-gabungkan').show();
+            $('#btn-mulai').hide();
+        }
+    }
+
+    // Gabungkan / Mulai
+    function confirmSelection() {
+        var checked = $('#modal-body .check-item:checked');
+        if (checked.length === 0) return;
+
+        // Validate same product & formula
+        var first = checked.first();
+        var valid = true;
+        checked.each(function () {
+            if ($(this).data('product') !== first.data('product') || $(this).data('formula') !== first.data('formula')) {
+                valid = false;
+                return false;
+            }
+        });
+        if (!valid) {
+            alert('Produk dan/atau formula tidak sama. Pilih PO dengan produk & formula yang sama.');
+            return false;
         }
 
-        $('#product_name').val(d.product);
-        $('#netto_display').val(fmt(d.netto));
-        $('#uom_label').text(uom);
-        $('#total_uom_label').text(uom);
-        $('#total_uom').text(uom);
-        $('.batch-uom').text(uom);
-        $('#formula_no').val(d.formula);
-        $('#qty_po_display').val(fmt(d.qty_po));
+        // Build selectedChecks
+        selectedChecks = {};
+        checked.each(function () {
+            var id = $(this).val();
+            var remaining = parseFloat($(this).data('qty_remaining')) || 0;
+            selectedChecks[id] = remaining;
+        });
 
-        $('#check_id').val(d.id);
-        $('#po_id').val(d.po_id);
-        $('#po_item_id').val(d.po_item_id);
+        var d = $(checked[0]).data();
+
+        // Update display text
+        var names = [];
+        checked.each(function () { names.push($(this).data('po')); });
+        $('#po_display').val(names.join(', '));
+
+        // Update all fields
+        uomSymbol = d.uom || 'gr';
+        kgFactor = (uomSymbol === 'kg' || uomSymbol === 'L') ? 1 : 0.001;
+        $('#total_uom_label').text(uomSymbol);
+        $('#total_uom_label2').text(uomSymbol);
+        $('#total_uom').text(uomSymbol);
+        $('.batch-uom').text(uomSymbol);
         $('#product_id').val(d.product_id);
         $('#formula_id').val(d.formula_id);
         $('#netto').val(fmt(d.netto));
         $('#uom_id').val(d.uom_id);
-        $('#qty_po').val(fmt(d.qty_po));
-
-        $('#qty_production').val(fmt(d.qty_prod)).prop('readonly', false);
-
         $('#overhead_type_hidden').val(d.overhead_type || 'None');
+        $('#overhead_value_display').val(fmt(d.overhead_value || 0));
 
-        if (d.overhead_type && d.overhead_type !== 'None') {
-            $('#overhead-col').show();
-            $('#total-prod-col, #total-kg-col').removeClass('col-md-6').addClass('col-md-4');
-            $('#overhead_value_display').val(fmt(d.overhead_value || 0));
-            $('#overhead_suffix').text(d.overhead_type === 'Persentase' ? '%' : uom);
-        } else {
-            $('#overhead-col').hide();
-            $('#total-prod-col, #total-kg-col').removeClass('col-md-4').addClass('col-md-6');
+        // Render PO cards
+        renderPOCards();
+        $('#modal-pilih-po').modal('hide');
+        return true;
+    }
+
+    $('#btn-gabungkan').on('click', confirmSelection);
+    $('#btn-mulai').on('click', confirmSelection);
+
+    function renderPOCards() {
+        var $container = $('#po-cards');
+        $container.empty();
+
+        var ids = Object.keys(selectedChecks);
+        if (ids.length === 0) {
+            $('#detail-form').hide();
+            $('#po_display').val('');
+            return;
         }
 
-        calculateTotal();
+        // Rebuild data by fetching from checkbox data (still in modal)
+        var checked = $('#modal-body .check-item:checked');
+        if (checked.length === 0) {
+            // fallback: reload modal
+            $('#detail-form').hide();
+            return;
+        }
+
+        var $container = $('#po-cards');
+        $container.empty();
+
+        checked.each(function (i) {
+            var d = $(this).data();
+            var id = $(this).val();
+            var cardId = 'po-card-' + id;
+            var qtyVal = selectedChecks[id] || d.qty_remaining;
+            var card = '<div class="po-card" id="' + cardId + '">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                    '<div>' +
+                        '<div class="po-number">' + (d.po || '-') + '</div>' +
+                        '<div class="po-info">' + (d.product || '-') + ' — ' + (d.formula || '-') + '</div>' +
+                        '<div class="po-info">Sisa: ' + (d.qty_remaining || '0') + ' ' + uomSymbol + ' | Bahan: ' + (d.bb_cukup || '0') + ' Cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' Kurang' : '') + ' | Booking: ' + (d.bb_booking || '0') + '</div>' +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>' +
+                        '<input type="number" step="0.001" class="form-control input-sm po-qty-input" data-check-id="' + id + '" value="' + qtyVal + '" min="0" max="' + d.qty_remaining + '">' +
+                        '<span style="font-size:12px;color:#666;">' + uomSymbol + '</span>' +
+                        '<input type="hidden" name="po_items[' + i + '][check_id]" value="' + id + '">' +
+                        '<input type="hidden" name="po_items[' + i + '][po_id]" value="' + (d.po_id || '') + '">' +
+                        '<input type="hidden" name="po_items[' + i + '][po_item_id]" value="' + (d.po_item_id || '') + '">' +
+                        '<input type="hidden" name="po_items[' + i + '][qty]" class="po-qty-hidden" value="' + qtyVal + '">' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+            $container.append(card);
+            selectedChecks[id] = qtyVal;
+        });
+
+        $('#detail-form').show();
+        updateTotals();
+    }
+
+    $(document).on('input', '.po-qty-input', function () {
+        var checkId = $(this).data('check-id');
+        var val = parseFloat($(this).val()) || 0;
+        var max = parseFloat($(this).attr('max')) || 0;
+        if (val > max) { val = max; $(this).val(max); }
+        $(this).closest('.po-card').find('.po-qty-hidden').val(val);
+        selectedChecks[checkId] = val;
+        updateTotals();
     });
 
-    $('#machine_id').on('change', function () { if ($('#qty_production').val() && !_recommendingMachine) calculateTotal(); });
-    $('#qty_production').on('input', function () {
-        clearTimeout(_calcTimer);
-        _calcTimer = setTimeout(calculateTotal, 400);
+    function updateTotals() {
+        var totalQty = getTotalQty();
+        $('#total_qty_display').val(fmt(totalQty));
+        $('#qty_production').val(totalQty);
+
+        // Pre-compute totalKg to auto-select machine
+        var netto = parseFloat($('#netto').val()) || 0;
+        var totalBase = totalQty * netto;
+        var ohType = $('#overhead_type_hidden').val();
+        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
+        var totalProd = totalBase;
+        if (ohType === 'Nominal') {
+            totalProd = totalBase + ohValue;
+        } else if (ohType === 'Persentase') {
+            totalProd = totalBase * (1 + ohValue / 100);
+        }
+        var totalKg = totalProd * kgFactor;
+
+        autoSelectMachine(totalKg);
+        calculateTotal();
+    }
+
+    function autoSelectMachine(totalKg) {
+        if (!totalKg || totalKg <= 0) return;
+        var best = null, bestDiff = Infinity;
+        $('#machine_id option').each(function () {
+            var cap = parseFloat($(this).data('cap')) || 0;
+            if (cap <= 0) return;
+            var diff = cap - totalKg;
+            if (diff >= 0 && diff < bestDiff) {
+                bestDiff = diff;
+                best = $(this).val();
+            }
+        });
+        if (!best) {
+            var maxCap = 0;
+            $('#machine_id option').each(function () {
+                var cap = parseFloat($(this).data('cap')) || 0;
+                if (cap > maxCap) { maxCap = cap; best = $(this).val(); }
+            });
+        }
+        if (best) {
+            $('#machine_id').val(best);
+            $('#machine_id').trigger('change.select2');
+        }
+    }
+
+    $('#machine_id').on('change', function () {
+        if ($('#qty_production').val() > 0) calculateTotal();
+    });
+
+    $('#total_lot_display').on('input', function () {
+        var lot = parseInt($(this).val()) || 0;
+        if (lot > 0 && $('#qty_production').val() > 0) {
+            calculateTotal(lot);
+        }
     });
 
     $('#form-produksi').on('submit', function (e) {
@@ -347,17 +545,16 @@ $(document).ready(function () {
         var form = $(this);
         var btn = form.find('button[type="submit"]');
 
-        if (!$('#po_select').val()) {
-            $('#po_select').next('.select2-container').find('.select2-selection').addClass('is-invalid');
+        if (Object.keys(selectedChecks).length === 0) {
+            $('#po_display').addClass('is-invalid');
             return;
         }
-        if (!$('#qty_production').val() || parseFloat($('#qty_production').val()) <= 0) {
-            $('#qty_production').addClass('is-invalid').after('<div class="invalid-feedback">Qty produksi wajib diisi.</div>');
-            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+        if (getTotalQty() <= 0) {
+            alert('Total qty produksi harus lebih dari 0.');
             return;
         }
         if ($('#batch-body tr').length === 0) {
-            alert('Silakan generate batch terlebih dahulu.');
+            alert('Silakan pilih mesin dan generate batch terlebih dahulu.');
             btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
             return;
         }
@@ -408,43 +605,8 @@ $(document).ready(function () {
         });
     });
 
-    function recommendMachine(totalKg) {
-        var bestId = null;
-        var bestCap = 0;
-        var bestLot = Infinity;
-
-        $('#machine_id option').each(function () {
-            var cap = parseFloat($(this).data('cap')) || 0;
-            if (cap <= 0) return;
-            var lot = Math.ceil(totalKg / cap);
-
-            // prefer machine with smallest cap that fits in 1 lot
-            // else pick machine with fewest lots
-            if (lot === 1) {
-                if (bestLot > 1 || cap < bestCap || bestCap === 0) {
-                    bestId = $(this).val();
-                    bestCap = cap;
-                    bestLot = 1;
-                }
-            } else if (bestLot > 1 && lot < bestLot) {
-                bestId = $(this).val();
-                bestCap = cap;
-                bestLot = lot;
-            } else if (bestLot > 1 && lot === bestLot && cap < bestCap) {
-                bestId = $(this).val();
-                bestCap = cap;
-            }
-        });
-
-        if (bestId) {
-            _recommendingMachine = true;
-            $('#machine_id').val(bestId).trigger('change');
-            _recommendingMachine = false;
-        }
-    }
-
-    function calculateTotal() {
-        var qtyProd = parseFloat($('#qty_production').val()) || 0;
+    function calculateTotal(manualLot) {
+        var qtyProd = getTotalQty();
         var netto = parseFloat($('#netto').val()) || 0;
 
         var totalBase = qtyProd * netto;
@@ -458,8 +620,6 @@ $(document).ready(function () {
         }
         var totalKg = totalProd * kgFactor;
 
-        recommendMachine(totalKg);
-
         $('#total_production_display').val(fmt(totalProd));
         $('#total_production_hidden').val(totalProd);
         $('#total_kg_display').val(fmt(totalKg));
@@ -469,19 +629,23 @@ $(document).ready(function () {
 
         if (totalKg > 0 && machineId && productId) {
             $('#calc-loading').show();
+            var postData = {
+                product_id: productId,
+                total_qty: qtyProd,
+                netto: netto,
+                machine_id: machineId,
+                uom: uomSymbol,
+                overhead_type: ohType,
+                overhead_value: ohValue,
+                _token: '{{ csrf_token() }}'
+            };
+            if (manualLot && manualLot > 0) {
+                postData.total_lot = manualLot;
+            }
             $.ajax({
                 url: '{{ route("ppic.produksi.calculate-batches") }}',
                 method: 'POST',
-                data: {
-                    product_id: productId,
-                    qty_production: qtyProd,
-                    netto: netto,
-                    machine_id: machineId,
-                    uom: uomSymbol,
-                    overhead_type: ohType,
-                    overhead_value: ohValue,
-                    _token: '{{ csrf_token() }}'
-                },
+                data: postData,
                 success: function (res) {
                     $('#calc-loading').hide();
                     $('#total_lot_display').val(fmt(res.total_lot));
@@ -505,18 +669,17 @@ $(document).ready(function () {
 
     function renderBatches(items, defaultMachineId) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
-
         $('#batch-section').show();
         var tbody = $('#batch-body');
         tbody.empty();
 
-        var formulaNo = $('#formula_no').val() || '-';
-        var productName = $('#product_name').val() || '-';
-        var nettoVal = $('#netto_display').val() || '0';
+        var machineOptions = '<option value="">-- Pilih Mesin --</option>';
+        @foreach($machines as $m)
+            machineOptions += '<option value="{{ $m->id }}" data-cap="{{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }}">{{ $m->machine_name }} ({{ rtrim(rtrim(number_format($m->max_cap_kg, 3, '.', ''), '0'), '.') }} kg - {{ $m->process_type }})</option>';
+        @endforeach
 
         $.each(items, function (i, item) {
             var qtyGr = item.qty_kg / kgFactor;
-
             var selectedAttr = defaultMachineId ? ' selected' : '';
             var machineSelect = '<select name="items[' + item.index + '][machine_id]" class="form-control input-sm machine-select">' +
                 machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '"' + selectedAttr) +
@@ -525,15 +688,10 @@ $(document).ready(function () {
             var row = '<tr>' +
                 '<td class="text-center">' + item.index + '</td>' +
                 '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
-                '<td>' + formulaNo + '</td>' +
-                '<td>' + productName + '</td>' +
-                '<td>' + nettoVal + ' ' + uomSymbol + '</td>' +
+                '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-ml" value="' + fmt(qtyGr) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
-                '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
-                '<td><input type="number" step="0.001" name="items[' + item.index + '][qty_ml]" class="form-control input-sm batch-ml" value="' + fmt(qtyGr) + '" readonly></td>' +
-                '<td style="display:none;">' +
-                    '<input type="date" name="items[' + item.index + '][expired_date]">' +
-                '</td>' +
+                '<td><textarea name="items[' + item.index + '][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%" data-height="100"></textarea></td>' +
                 '</tr>';
             tbody.append(row);
         });
@@ -544,6 +702,94 @@ $(document).ready(function () {
     $('#batch-body').on('input', '.batch-kg', function () {
         var kg = parseFloat($(this).val()) || 0;
         $(this).closest('tr').find('.batch-ml').val(parseFloat((kg / kgFactor).toFixed(3)));
+    });
+
+    // === Draft persistence + beforeunload ===
+    function saveDraft() {
+        if (Object.keys(selectedChecks).length === 0) {
+            sessionStorage.removeItem('ppic_produksi_draft');
+            return;
+        }
+        sessionStorage.setItem('ppic_produksi_draft', JSON.stringify({
+            selectedChecks: selectedChecks,
+            uomSymbol: uomSymbol,
+            kgFactor: kgFactor,
+        }));
+    }
+
+    function loadDraft() {
+        var raw = sessionStorage.getItem('ppic_produksi_draft');
+        if (!raw) return;
+        try {
+            var draft = JSON.parse(raw);
+            if (!draft.selectedChecks || Object.keys(draft.selectedChecks).length === 0) {
+                sessionStorage.removeItem('ppic_produksi_draft');
+                return;
+            }
+            uomSymbol = draft.uomSymbol || uomSymbol;
+            kgFactor = draft.kgFactor || kgFactor;
+            selectedChecks = draft.selectedChecks;
+            var notice = '<div class="alert alert-info" style="margin-bottom:10px;padding:8px 12px;" id="draft-notice">' +
+                '<i class="fa fa-info-circle"></i> Ditemukan draft produksi yang belum disimpan.' +
+                ' <button type="button" class="btn btn-sm btn-primary" id="btn-restore-draft"><i class="fa fa-refresh"></i> Lanjutkan</button>' +
+                ' <button type="button" class="btn btn-sm btn-default" id="btn-discard-draft">Hapus Draft</button>' +
+                '</div>';
+            $(notice).insertBefore('#form-produksi');
+        } catch(e) {
+            sessionStorage.removeItem('ppic_produksi_draft');
+        }
+    }
+
+    $(document).on('click', '#btn-restore-draft', function () {
+        $('#draft-notice').remove();
+        openModal();
+        var wait = setInterval(function () {
+            if ($('#modal-body .check-item').length > 0 && !$('#modal-loading').is(':visible')) {
+                clearInterval(wait);
+                $('#modal-body .check-item').each(function () {
+                    $(this).prop('checked', selectedChecks[$(this).val()] !== undefined);
+                });
+                setTimeout(function () {
+                    var btn = $('#modal-body .check-item:checked').length > 1 ? '#btn-gabungkan' : '#btn-mulai';
+                    $(btn).click();
+                    sessionStorage.removeItem('ppic_produksi_draft');
+                }, 50);
+            }
+        }, 200);
+    });
+
+    $(document).on('click', '#btn-discard-draft', function () {
+        sessionStorage.removeItem('ppic_produksi_draft');
+        selectedChecks = {};
+        $('#draft-notice').remove();
+    });
+
+    $(window).on('beforeunload', function () {
+        if (Object.keys(selectedChecks).length > 0) {
+            return 'Ada data produksi yang belum disimpan. Yakin ingin meninggalkan halaman?';
+        }
+    });
+
+    var _origConfirmSelection = confirmSelection;
+    confirmSelection = function () {
+        var r = _origConfirmSelection.apply(this, arguments);
+        if (r) saveDraft();
+        return r;
+    };
+    $(document).on('change', '.po-qty-input', function () { setTimeout(saveDraft, 50); });
+
+    // Load draft on page load
+    loadDraft();
+
+    // Clear draft on submit success
+    var _origSubmitDone = false;
+    $(document).ajaxSuccess(function (e, xhr, settings) {
+        if (settings.url.indexOf('produksi/store') > -1 || settings.url.indexOf('produksi') && settings.type === 'POST') {
+            if (xhr.status === 200) {
+                sessionStorage.removeItem('ppic_produksi_draft');
+                $(window).off('beforeunload');
+            }
+        }
     });
 
 });

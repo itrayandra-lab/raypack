@@ -84,3 +84,9 @@
 
 ## Referensi PO Produk
 60. `view po product` - melihat referensi produk
+
+## REPORT
+61. `view report sample request` — Akses menu Report Sample Request
+62. `view report formulasi` — Akses menu Report Formulasi
+63. `view report feedback sample` — Akses menu Report Feedback Sample
+64. `view report purchase order` — Akses menu Report Purchase Order
