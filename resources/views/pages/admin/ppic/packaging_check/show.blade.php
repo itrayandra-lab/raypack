@@ -177,7 +177,7 @@
                                 @forelse($check->details as $i => $detail)
                                     @php
                                         $pt = $detail->packagingType;
-                                        $namaPT = $pt ? $pt->package_name : '-';
+                                        $namaPT = $pt ? $pt->full_name : '-';
                                         $tipePT = $pt ? $pt->type : '-';
                                         $supName = $pt && $pt->supplier ? $pt->supplier->full_name : ($detail->supplier ? $detail->supplier->full_name : '-');
                                         $bisaAlokasi = $detail->status_ketersediaan === 'CUKUP';
@@ -334,7 +334,7 @@
     @foreach ($check->details as $detail)
         @php
             $pt2 = $detail->packagingType;
-            $namaPT2 = $pt2 ? $pt2->package_name : '-';
+            $namaPT2 = $pt2 ? $pt2->full_name : '-';
         @endphp
 
         {{-- Modal Ubah Supplier --}}

@@ -24,7 +24,7 @@
                             </tr>
                             <tr>
                                 <th>Nama Item</th>
-                                <td>{{ optional($stock->packagingType)->package_name ?? '-' }}</td>
+                                <td>{{ $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Kategori Item</th>

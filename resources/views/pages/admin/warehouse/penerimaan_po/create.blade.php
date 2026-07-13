@@ -95,7 +95,13 @@
                     @if(($isIngredient || $isPackaging) && $item->qty_sisa > 0)
                     <div class="panel panel-default" style="margin-bottom:16px">
                         <div class="panel-heading" style="background:#f5f5f5; padding:10px 15px">
-                            <strong style="font-size:14px">#{{ $loop->iteration }}. {{ $item->item_name }}</strong>
+                            <strong style="font-size:14px">#{{ $loop->iteration }}.
+                                @if($isPackaging && $item->packagingType)
+                                    {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                @else
+                                    {{ $item->item_name }}
+                                @endif
+                            </strong>
                             <span class="pull-right text-muted" style="font-size:12px">
                                 Sisa: <strong class="text-primary sisa-value">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                             </span>
@@ -104,7 +110,7 @@
                             <input type="hidden" name="items[{{ $idx }}][procurement_order_item_id]" value="{{ $item->id }}">
                             <input type="hidden" name="items[{{ $idx }}][item_type]" value="{{ $item->item_type }}">
                             <input type="hidden" name="items[{{ $idx }}][item_id]" value="{{ $item->item_id }}">
-                            <input type="hidden" name="items[{{ $idx }}][item_name]" value="{{ $item->item_name }}">
+                            <input type="hidden" name="items[{{ $idx }}][item_name]" value="{{ $isPackaging && $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name }}">
                             <input type="hidden" name="items[{{ $idx }}][uom_id]" value="{{ $item->uom_id }}">
                             <input type="hidden" name="items[{{ $idx }}][uom_symbol]" value="{{ $item->uom?->symbol }}">
 

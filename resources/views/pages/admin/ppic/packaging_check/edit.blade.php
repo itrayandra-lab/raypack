@@ -242,7 +242,7 @@
                                 <tbody>
                                     @forelse($check->details as $detail)
                                         <tr>
-                                            <td>{{ $detail->packagingType ? $detail->packagingType->package_name : '-' }}</td>
+                                            <td>{{ $detail->packagingType ? $detail->packagingType->full_name : '-' }}</td>
                                             <td class="text-right">{{ $fmtQty($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</td>
                                             <td class="text-center">
                                                 @if($detail->status_ketersediaan === 'CUKUP')

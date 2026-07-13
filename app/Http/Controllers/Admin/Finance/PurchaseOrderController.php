@@ -1438,6 +1438,7 @@ class PurchaseOrderController extends Controller
             'No', 'PO NUMBER', 'PRODUK / DESKRIPSI', 'PO DATE', 'CUSTOMER', 'BRAND',
             'CATEGORY', 'STATUS',
             'NETTO', 'UOM', 'QTY', 'PRICE', 'SUBTOTAL',
+            'PPN STATUS', 'PPN', 'GRAND TOTAL',
         ];
 
         foreach ($hdrCols as $i => $title) {
@@ -1464,8 +1465,13 @@ class PurchaseOrderController extends Controller
                 $desc = $prodName ?? $item->description ?? '-';
                 $uomName = optional($item->uom)->name ?? '-';
 
+                $isFirstItem = ($i === 0);
+                $ppnStatus   = $po->tax_status ? 'PKP (11%)' : 'Non PKP';
+                $ppn         = (float) $po->tax;
+                $grandTotal  = (float) $po->grand_total;
+
                 $data = [
-                    ($i === 0) ? $no++ : '',
+                    $isFirstItem ? $no++ : '',
                     $po->po_number ?? '-',
                     $desc,
                     $poDate,
@@ -1478,6 +1484,9 @@ class PurchaseOrderController extends Controller
                     (int) $item->qty,
                     (float) $item->price_per_qty,
                     (float) $item->price_per_qty * (int) $item->qty,
+                    $isFirstItem ? $ppnStatus : '',
+                    $isFirstItem ? $ppn : '',
+                    $isFirstItem ? $grandTotal : '',
                 ];
 
                 foreach ($data as $j => $val) {
@@ -1487,8 +1496,8 @@ class PurchaseOrderController extends Controller
                     $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
                 }
 
-                // Right-align numeric columns (netto, qty, price, subtotal)
-                foreach ([9, 11, 12, 13] as $ci) {
+                // Right-align numeric columns (netto, qty, price, subtotal, ppn, grand total)
+                foreach ([9, 11, 12, 13, 15, 16] as $ci) {
                     $col = Coordinate::stringFromColumnIndex($ci);
                     $hs->getStyle($col . $row)->applyFromArray($styles['cellRight']);
                 }

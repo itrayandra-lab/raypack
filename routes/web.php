@@ -847,6 +847,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('/pengeluaran/{movement}', 'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-ing.stock.release');
         Route::post('/keluar',          'prosesKeluar')->name('keluar')->middleware('permission:wh-ing.stock.release');
         Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
+        Route::get('/api/search-ingredient-masters', 'searchIngredientMasters')->name('search-ingredient-masters');
+        Route::get('/api/search-ingredients-technical', 'searchIngredientsTechnical')->name('search-ingredients-technical');
         Route::get('/api/suppliers-by-ingredient', 'getSuppliersByIngredient')->name('suppliers-by-ingredient');
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
@@ -904,6 +906,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/keluar',                      'prosesKeluar')->name('keluar')->middleware('permission:wh-bk.stock.release');
         Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-bk.stock.view');
         Route::get('/api/search-batches',            'searchBatches')->name('search-batches');
+        Route::get('/api/search-packaging-types',    'searchPackagingTypes')->name('search-packaging-types');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
         Route::get('/{stock}',                      'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');
@@ -1016,6 +1019,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/history', [PpicPackagingCheckController::class, 'history'])->name('history')->middleware('permission:ppic.packaging-check.view');
             Route::get('/create', [PpicPackagingCheckController::class, 'create'])->name('create')->middleware('permission:ppic.packaging-check.create');
             Route::get('/get-batches', [PpicPackagingCheckController::class, 'getBatches'])->name('get-batches');
+            Route::get('/search-packaging-types', [PpicPackagingCheckController::class, 'searchPackagingTypes'])->name('search-packaging-types');
             Route::get('/get-stock-uom', [PpicPackagingCheckController::class, 'getStockUom'])->name('get-stock-uom');
             Route::get('/get-batches-cascade', [PpicPackagingCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
             Route::get('/get-pr-progress', [PpicPackagingCheckController::class, 'getPrProgress'])->name('get-pr-progress');

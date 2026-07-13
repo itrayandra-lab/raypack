@@ -73,7 +73,13 @@
                         <tr>
                             <td>{{ $i + 1 }}</td>
                             <td><span class="label label-default">{{ $item->item_type }}</span></td>
-                            <td>{{ $item->item_name ?? '-' }}</td>
+                            <td>
+                                @if($item->item_type === 'PACKAGING' && $item->packagingType)
+                                    {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                @else
+                                    {{ $item->item_name ?? '-' }}
+                                @endif
+                            </td>
                             <td>{{ rtrim(rtrim(number_format($item->quantity, 4, ',', '.'), '0'), ',') }}</td>
                             <td>{{ $item->uom?->symbol ?? '-' }}</td>
                             <td>{{ $item->required_date ? $item->required_date->format('d/m/Y') : '-' }}</td>

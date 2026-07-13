@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PpicPackagingCheck;
 use App\Models\PpicPackagingCheckDetail;
 use App\Models\PurchaseOrderItem;
+use App\Models\PackagingType;
 use App\Models\Stock;
 use App\Models\StockReserve;
 use App\Services\PackagingRequirementService;
@@ -198,27 +199,112 @@ class PpicPackagingCheckController extends Controller
         return view('pages.admin.ppic.packaging_check.create', compact('po', 'poItem', 'formula', 'page', 'existingChecks'));
     }
 
+    public function searchPackagingTypes(Request $request)
+    {
+        $search = $request->get('search', '');
+        $page   = (int) $request->get('page', 1);
+        $limit  = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = PackagingType::with(['supplier', 'product.brand', 'uom'])
+            ->where('is_active', true)
+            ->whereNotIn('type', ['Primary Master', 'Secondary Master']);
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('package_name', 'like', '%' . $search . '%')
+                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        $total    = $query->count();
+        $packaging = $query->limit($limit)->offset($offset)->get();
+
+        return response()->json([
+            'results'    => $packaging->map(function ($pt) {
+                return [
+                    'id'            => $pt->id,
+                    'text'          => PackagingType::formatDisplayName($pt),
+                    'supplier_id'   => $pt->supplier_id,
+                    'supplier_name' => $pt->supplier ? $pt->supplier->supplier_name : null,
+                ];
+            }),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ]);
+    }
+
     public function store(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.create'), 403);
         $validated = $request->validate([
-            'po_item_id'     => 'required|exists:t_purchase_orders_items,id',
-            'qty_produksi'   => 'required|numeric|min:0.001',
-            'overhead_type'  => 'required|in:Persentase,Nominal,None',
-            'overhead_value' => 'required|numeric|min:0',
+            'po_item_id'                      => 'required|exists:t_purchase_orders_items,id',
+            'qty_produksi'                    => 'required|numeric|min:0.001',
+            'overhead_type'                   => 'required|in:Persentase,Nominal,None',
+            'overhead_value'                  => 'required|numeric|min:0',
+            'packaging_types'                 => 'required|array|min:1',
+            'packaging_types.*.packaging_type_id' => 'required|exists:m_packaging_type,id',
+            'packaging_types.*.qty_kebutuhan' => 'required|numeric|min:0.001',
         ]);
 
         try {
             $poItem = PurchaseOrderItem::with('product.brand', 'formula', 'uom')
                 ->findOrFail($validated['po_item_id']);
 
-            $check = $this->service->runCheck(
-                $poItem,
+            $nettoProduk   = (float) $poItem->netto;
+            $totalProduksi = $this->service->calculateTotalProduksi(
                 (float) $validated['qty_produksi'],
+                $nettoProduk,
                 $validated['overhead_type'],
-                (float) $validated['overhead_value'],
-                Auth::id()
+                (float) $validated['overhead_value']
             );
+
+            $check = DB::transaction(function () use ($poItem, $validated, $totalProduksi, $nettoProduk) {
+                $check = PpicPackagingCheck::create([
+                    'po_id'          => $poItem->purchase_orders_id,
+                    'po_item_id'     => $poItem->id,
+                    'qty_produksi'   => (float) $validated['qty_produksi'],
+                    'netto_produk'   => $nettoProduk,
+                    'overhead_type'  => $validated['overhead_type'],
+                    'overhead_value' => (float) $validated['overhead_value'],
+                    'total_produksi' => $totalProduksi,
+                    'uom_id'         => $poItem->uom_id,
+                    'created_by'     => Auth::id(),
+                ]);
+
+                $today = \Carbon\Carbon::today()->toDateString();
+
+                foreach ($validated['packaging_types'] as $ptData) {
+                    $packagingType = PackagingType::find($ptData['packaging_type_id']);
+
+                    $qtyKebutuhan = (float) $ptData['qty_kebutuhan'];
+
+                    $stokGudang = Stock::where('status_qc', 'Release')
+                        ->where('item_type', 'PackagingType')
+                        ->where('warehouses_category', 'Gudang Bahan Pengemas')
+                        ->where(function ($q) use ($today) {
+                            $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+                        })
+                        ->where('item_id', $packagingType->id)
+                        ->sum('qty_available');
+
+                    $stokGudang = (float) $stokGudang;
+                    $status     = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+                    $selisih    = max(0.0, $qtyKebutuhan - $stokGudang);
+
+                    PpicPackagingCheckDetail::create([
+                        'check_id'            => $check->id,
+                        'packaging_type_id'   => $packagingType->id,
+                        'supplier_id'         => $packagingType->supplier_id,
+                        'qty_kebutuhan'       => $qtyKebutuhan,
+                        'status_ketersediaan' => $status,
+                        'selisih_kekurangan'  => $selisih,
+                    ]);
+                }
+
+                return $check;
+            });
 
             return redirect()->route('ppic.packaging-check.show', $check->id)
                 ->with('success', 'Pengecekan kebutuhan kemasan berhasil dilakukan.');
@@ -233,7 +319,9 @@ class PpicPackagingCheckController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.view'), 403);
         $check->load([
-            'details.packagingType',
+            'details.packagingType.product.brand',
+            'details.packagingType.uom',
+            'details.packagingType.supplier',
             'details.supplier',
             'details.stockReserve.stock',
             'details.prItem',

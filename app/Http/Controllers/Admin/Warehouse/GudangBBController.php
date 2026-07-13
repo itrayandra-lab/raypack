@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\ProcurementOrder;
 use App\Models\Stock;
@@ -584,7 +585,6 @@ class GudangBBController extends Controller
     public function create()
     {
         abort_unless(auth()->user()->can('wh-ing.stock.create'), 403);
-        $ingredientMasters = \App\Models\IngredientMaster::orderBy('name')->get();
         
         // Filter UOM hanya untuk bahan baku: gr, kg, ml, L
         $uoms = Uom::whereIn('symbol', ['gr', 'kg', 'ml', 'L'])
@@ -595,7 +595,65 @@ class GudangBBController extends Controller
         $itemCategories = form_types();
         $page = 'Gudang Bahan Baku - Penerimaan';
 
-        return view('pages.admin.warehouse.gudang_bb.create', compact('ingredientMasters', 'uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.create', compact('uoms', 'warehouses', 'itemCategories', 'page'));
+    }
+
+    public function searchIngredientMasters(Request $request)
+    {
+        $search = $request->get('search', '');
+        $page   = (int) $request->get('page', 1);
+        $limit  = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = IngredientMaster::orderBy('name');
+
+        if ($search) {
+            $query->where('name', 'like', '%' . $search . '%');
+        }
+
+        $total  = $query->count();
+        $results = $query->limit($limit)->offset($offset)->get();
+
+        return response()->json([
+            'results'    => $results->map(function ($im) {
+                return [
+                    'id'   => $im->id,
+                    'text' => $im->name,
+                ];
+            }),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ]);
+    }
+
+    public function searchIngredientsTechnical(Request $request)
+    {
+        $search = $request->get('search', '');
+        $page   = (int) $request->get('page', 1);
+        $limit  = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = IngredientsTechnical::orderBy('ingredient_name');
+
+        if ($search) {
+            $query->where('ingredient_name', 'like', '%' . $search . '%');
+        }
+
+        $total   = $query->count();
+        $results = $query->limit($limit)->offset($offset)->get();
+
+        return response()->json([
+            'results'    => $results->map(function ($it) {
+                return [
+                    'id'   => $it->id,
+                    'text' => $it->ingredient_name,
+                ];
+            }),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ]);
     }
 
     /**
@@ -744,7 +802,6 @@ class GudangBBController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $items      = IngredientsTechnical::orderBy('ingredient_name')->get();
         
         // Filter UOM hanya untuk bahan baku: gr, kg, ml, L
         $uoms = Uom::whereIn('symbol', ['gr', 'kg', 'ml', 'L'])
@@ -764,7 +821,7 @@ class GudangBBController extends Controller
             ->orderBy('batch_number')
             ->get();
         
-        return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
+        return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
     }
 
     /**

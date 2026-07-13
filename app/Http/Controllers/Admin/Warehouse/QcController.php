@@ -22,7 +22,7 @@ class QcController extends Controller
     {
         abort_unless(auth()->user()->can('qc.view'), 403);
         if ($request->ajax()) {
-            $query = Stock::with(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'warehouse'])
+            $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
                 ->whereIn('status_qc', ['Check QC', 'Karantina'])
                 ->orderBy('date_in', 'desc');
 
@@ -54,7 +54,7 @@ class QcController extends Controller
                 ->addIndexColumn()
                 ->addColumn('item_name', function ($stock) {
                     if ($stock->item_type === 'PackagingType') {
-                        return $stock->packagingType?->package_name ?? '-';
+                        return $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-';
                     }
                     return $stock->ingredientTechnical?->ingredient_name ?? '-';
                 })
@@ -128,7 +128,7 @@ class QcController extends Controller
     public function prosesQc(Stock $stock)
     {
         abort_unless(auth()->user()->can('qc.process'), 403);
-        $stock->load(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements']);
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements']);
         
         // Ambil data sampling terakhir (jika ada)
         $lastSampling = $stock->movements()
@@ -211,7 +211,7 @@ class QcController extends Controller
 
             // Notify Product Development (PRD) about QC result
             $itemName = $stock->item_type === 'PackagingType'
-                ? ($stock->packagingType?->package_name ?? '-')
+                ? ($stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
                 : ($stock->ingredientTechnical?->ingredient_name ?? '-');
             $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
             if ($prdDiv) {
@@ -258,7 +258,7 @@ class QcController extends Controller
     {
         abort_unless(auth()->user()->can('qc.view'), 403);
         if ($request->ajax()) {
-            $query = Stock::with(['ingredientTechnical', 'packagingType', 'supplier', 'uom', 'warehouse', 'coa', 'movements'])
+            $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'coa', 'movements'])
                 ->whereIn('status_qc', ['Release', 'Tolak'])
                 ->orderBy('last_updated', 'desc');
 
@@ -296,7 +296,7 @@ class QcController extends Controller
                 ->addIndexColumn()
                 ->addColumn('item_name', function ($stock) {
                     if ($stock->item_type === 'PackagingType') {
-                        return $stock->packagingType?->package_name ?? '-';
+                        return $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-';
                     }
                     return $stock->ingredientTechnical?->ingredient_name ?? '-';
                 })

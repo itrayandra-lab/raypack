@@ -30,6 +30,9 @@ class PurchaseRequestController extends Controller
                     'uom',
                     'approvedBy',
                     'supplier',
+                    'packagingType.product.brand',
+                    'packagingType.uom',
+                    'packagingType.supplier',
                 ])
                 ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
                 ->select('t_purchase_request_item.*')
@@ -180,7 +183,11 @@ class PurchaseRequestController extends Controller
                     $typeMap = ['INGREDIENT' => ['label' => 'Bahan Baku', 'color' => 'info'], 'PACKAGING' => ['label' => 'Kemasan', 'color' => 'primary'], 'OTHER' => ['label' => 'Lainnya', 'color' => 'default']];
                     $t    = $typeMap[$row->item_type] ?? ['label' => $row->item_type, 'color' => 'default'];
                     $html = '<span class="label label-' . $t['color'] . '">' . $t['label'] . '</span> ';
-                    $html .= '<strong>' . e($row->item_name ?? '-') . '</strong>';
+                    $displayName = $row->item_name;
+                    if ($row->item_type === 'PACKAGING' && $row->packagingType) {
+                        $displayName = \App\Models\PackagingType::formatDisplayName($row->packagingType);
+                    }
+                    $html .= '<strong>' . e($displayName ?? '-') . '</strong>';
                     
                     // Tampilkan supplier jika ada
                     if ($row->supplier) {
@@ -415,7 +422,7 @@ class PurchaseRequestController extends Controller
     {
         abort_unless(auth()->user()->can('view purchase requests'), 403);
 
-        $purchaseRequest->load(['requester', 'items.uom']);
+        $purchaseRequest->load(['requester', 'items.uom', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
         return view('pages.admin.purchasing.purchase_request.show', [
             'page'            => 'Detail Permintaan Pembelian',
             'purchaseRequest' => $purchaseRequest,
@@ -638,7 +645,7 @@ class PurchaseRequestController extends Controller
     public function itemsDetail(PurchaseRequest $purchaseRequest)
     {
         abort_unless(auth()->user()->can('view purchase requests'), 403);
-        $purchaseRequest->load('items.uom');
+        $purchaseRequest->load(['items.uom', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
 
         $statusMap = [
             'Pending'  => ['label' => 'Pending',  'color' => 'default'],
@@ -670,12 +677,13 @@ class PurchaseRequestController extends Controller
         }
 
         if ($type === 'PACKAGING') {
-            $items = \App\Models\PackagingType::where('package_name', 'like', "%{$q}%")
+            $items = \App\Models\PackagingType::with(['product.brand', 'uom', 'supplier'])
+                ->where('package_name', 'like', "%{$q}%")
                 ->limit(30)
                 ->get()
                 ->map(fn($i) => [
                     'id'   => $i->id,
-                    'text' => $i->package_name,
+                    'text' => \App\Models\PackagingType::formatDisplayName($i),
                 ]);
             return response()->json(['results' => $items]);
         }
@@ -757,12 +765,14 @@ class PurchaseRequestController extends Controller
             'item_ids.*' => 'exists:t_purchase_request_item,id',
         ]);
 
-        $items = PurchaseRequestItem::with(['uom', 'supplier', 'purchaseRequest.requester'])
+        $items = PurchaseRequestItem::with(['uom', 'supplier', 'purchaseRequest.requester', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier'])
             ->whereIn('id', $request->item_ids)
             ->get()
             ->map(fn($item) => [
                 'id'               => $item->id,
-                'item_name'        => $item->item_name,
+                'item_name'        => $item->item_type === 'PACKAGING' && $item->packagingType
+                                        ? \App\Models\PackagingType::formatDisplayName($item->packagingType)
+                                        : ($item->item_name ?? '-'),
                 'item_type_label'  => match ($item->item_type) {
                     'INGREDIENT' => 'Bahan Baku',
                     'PACKAGING'  => 'Kemasan',

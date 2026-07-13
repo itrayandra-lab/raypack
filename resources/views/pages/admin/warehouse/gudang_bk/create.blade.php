@@ -26,32 +26,8 @@
                         <div class="col-md-6">
                             <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
-                                <select name="item_id" id="item_id" class="form-control select2" required>
+                                <select name="item_id" id="item_id" class="form-control" required>
                                     <option value="">-- Pilih Bahan Pengemas --</option>
-                                    @foreach($packagingTypes as $pt)
-                                        @php
-                                            $parts = [];
-                                            if ($pt->product && $pt->product->brand) {
-                                                $parts[] = strtolower($pt->product->brand->brand_name);
-                                            }
-                                            $parts[] = strtolower($pt->package_name);
-                                            if ($pt->product) {
-                                                $parts[] = strtolower($pt->product->name);
-                                            }
-                                            if ($pt->netto && $pt->uom) {
-                                                $netto = $pt->netto;
-                                                if (floor($netto) == $netto) $netto = (int)$netto;
-                                                $parts[] = $netto . ' ' . $pt->uom->symbol;
-                                            }
-                                            if ($pt->supplier) {
-                                                $parts[] = strtolower($pt->supplier->supplier_name);
-                                            }
-                                            $display = implode(' ', $parts);
-                                        @endphp
-                                        <option value="{{ $pt->id }}" {{ old('item_id') == $pt->id ? 'selected' : '' }}>
-                                            {{ $display }}
-                                        </option>
-                                    @endforeach
                                 </select>
                                 @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
@@ -253,7 +229,32 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+    $('.select2').not('#item_id').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    $('#item_id').select2({
+        ajax: {
+            url: '{{ route("warehouse.gudang-bk.search-packaging-types") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama bahan pengemas...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
 
     // Normalize numeric input: comma → dot, strip thousand separators
     function normalizeNumericInput($el) {

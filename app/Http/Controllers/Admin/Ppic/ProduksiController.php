@@ -69,6 +69,7 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->orderByRaw('CASE WHEN pi.production_date IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('pi.created_at');
 
             if ($request->filled('status') && $request->status !== 'all') {

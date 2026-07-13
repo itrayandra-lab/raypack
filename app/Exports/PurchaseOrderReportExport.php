@@ -37,9 +37,9 @@ class PurchaseOrderReportExport
         ];
 
         $hdrCols = [
-            'No', 'PO Number', 'PO Date', 'Customer', 'Brand', 'Supplier',
+            'No', 'PO Number', 'PO Date', 'Customer', 'Brand',
             'Category', 'Status', 'Company', 'Product', 'Qty', 'UOM',
-            'Price', 'Subtotal',
+            'Price', 'Subtotal', 'PPN Status', 'PPN', 'Grand Total',
         ];
 
         foreach ($hdrCols as $i => $title) {
@@ -58,17 +58,20 @@ class PurchaseOrderReportExport
             $statusName = optional($po->statusOrder)->name ?? '-';
             $custName = optional($po->customer)->nama_customer ?? '-';
             $brandName = optional($po->brand)->brand_name ?? '-';
-            $supplierName = optional($po->supplier)->nama ?? '-';
             $companyName = optional($po->poSource)->nama ?? '-';
             $poDate = $po->po_date ? $po->po_date->format('d/m/Y') : '-';
+            $ppnStatus  = $po->tax_status ? 'PKP (11%)' : 'Non PKP';
+            $ppn        = $po->tax ? (float) $po->tax : 0;
+            $grandTotal = $po->grand_total ? (float) $po->grand_total : 0;
 
             if ($po->items->isEmpty()) {
                 $useAlt = ($row % 2 == 0);
                 $data = [
                     $no++, $po->po_number ?? '-', $poDate,
-                    $custName, $brandName, $supplierName,
+                    $custName, $brandName,
                     $catName, $statusName, $companyName,
                     '-', '', '', '', '',
+                    $ppnStatus, $ppn, $grandTotal,
                 ];
                 foreach ($data as $j => $val) {
                     $col = Coordinate::stringFromColumnIndex($j + 1);
@@ -84,13 +87,13 @@ class PurchaseOrderReportExport
                     $uomName = optional($item->uom)->name ?? '-';
                     $subtotalItem = $item->qty * $item->price_per_qty;
 
+                    $isFirstItem = ($i === 0);
                     $data = [
-                        ($i === 0) ? $no++ : '',
+                        $isFirstItem ? $no++ : '',
                         $po->po_number ?? '-',
                         $poDate,
                         $custName,
                         $brandName,
-                        $supplierName,
                         $catName,
                         $statusName,
                         $companyName,
@@ -99,6 +102,9 @@ class PurchaseOrderReportExport
                         $uomName,
                         $item->price_per_qty ? number_format($item->price_per_qty, 0) : '',
                         $subtotalItem ? number_format($subtotalItem, 0) : '',
+                        $isFirstItem ? $ppnStatus : '',
+                        $isFirstItem ? $ppn : '',
+                        $isFirstItem ? $grandTotal : '',
                     ];
 
                     foreach ($data as $j => $val) {

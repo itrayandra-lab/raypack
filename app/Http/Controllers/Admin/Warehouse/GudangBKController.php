@@ -89,15 +89,12 @@ class GudangBKController extends Controller
         $item = \App\Models\ProcurementOrderItem::with([
             'procurementOrder.supplier',
             'uom',
-            'packagingType'
+            'packagingType.product.brand',
+            'packagingType.uom',
+            'packagingType.supplier'
         ])->findOrFail($itemId);
 
         $po = $item->procurementOrder;
-
-        // Load relationships berdasarkan item_type
-        if ($item->item_type === 'PACKAGING' && $item->item_id) {
-            $item->load('packagingType');
-        }
 
         // Cek apakah item masih ada sisa yang belum diterima
         $sisa = max(0, $item->quantity - $item->qty_received);
@@ -111,7 +108,8 @@ class GudangBKController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $page = 'Detail Item Pembelian - ' . $item->item_name;
+        $itemName = $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name;
+        $page = 'Detail Item Pembelian - ' . $itemName;
         return view('pages.admin.warehouse.gudang_bk.show_pembelian_item', compact('item', 'po', 'page', 'canReceive', 'stocks', 'sisa'));
     }
 
@@ -124,7 +122,7 @@ class GudangBKController extends Controller
         if ($request->ajax()) {
             // Jika view_mode = items, tampilkan per item
             if ($request->view_mode === 'items') {
-                $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'packagingType'])
+                $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier'])
                     ->whereHas('procurementOrder', function($q) use ($request) {
                         $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
                         
@@ -165,6 +163,11 @@ class GudangBKController extends Controller
                             $searchValue = $request->search['value'];
                             $query->where(function($q) use ($searchValue) {
                                 $q->where('item_name', 'like', "%{$searchValue}%")
+                                  ->orWhereHas('packagingType', function($pq) use ($searchValue) {
+                                      $pq->where('package_name', 'like', "%{$searchValue}%")
+                                         ->orWhereHas('product', fn($pq2) => $pq2->where('name', 'like', "%{$searchValue}%"))
+                                         ->orWhereHas('supplier', fn($pq2) => $pq2->where('supplier_name', 'like', "%{$searchValue}%"));
+                                  })
                                   ->orWhereHas('procurementOrder', function($po) use ($searchValue) {
                                       $po->where('po_number', 'like', "%{$searchValue}%")
                                          ->orWhereHas('supplier', function($sup) use ($searchValue) {
@@ -175,7 +178,7 @@ class GudangBKController extends Controller
                         }
                     })
                     ->addColumn('item_name', function($item) {
-                        return $item->item_name;
+                        return $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name;
                     })
                     ->addColumn('supplier_name', function($item) {
                         return $item->procurementOrder->supplier?->full_name ?? '-';
@@ -247,7 +250,7 @@ class GudangBKController extends Controller
     {
         abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         if ($request->ajax()) {
-            $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
+            $query = Stock::with(['packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Pengemas')
                 ->leftJoin('m_packaging_type', 't_stock.item_id', '=', 'm_packaging_type.id')
                 ->select('t_stock.*', 'm_packaging_type.package_name');
@@ -337,7 +340,7 @@ class GudangBKController extends Controller
                     }
                     return $html;
                 })
-                ->addColumn('item_name', fn($stock) => optional($stock->packagingType)->package_name ?? '-')
+                ->addColumn('item_name', fn($stock) => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
                 ->addColumn('supplier_name', fn($stock) => optional($stock->supplier)->supplier_name ?? '-')
                 ->addColumn('source_display', function($stock) {
                     if ($stock->po_reference) {
@@ -403,7 +406,7 @@ class GudangBKController extends Controller
                             $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                             $btn .= 'data-stock-id="' . $stock->id . '" ';
                             $btn .= 'data-batch="' . $stock->batch_number . '" ';
-                            $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
+                            $btn .= 'data-item="' . ($stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-') . '" ';
                             $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
                             $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
                             $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
@@ -441,17 +444,12 @@ class GudangBKController extends Controller
     public function create()
     {
         abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
-        $packagingTypes = PackagingType::with(['product.brand', 'uom', 'supplier'])
-            ->where('is_active', true)
-            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
-            ->orderBy('package_name')
-            ->get();
         $uoms = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
         $page = 'Gudang Bahan Pengemas - Penerimaan';
 
-        return view('pages.admin.warehouse.gudang_bk.create', compact('packagingTypes', 'uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bk.create', compact('uoms', 'warehouses', 'itemCategories', 'page'));
     }
 
     /**
@@ -599,10 +597,7 @@ class GudangBKController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $items = PackagingType::with(['product.brand', 'uom', 'supplier'])
-            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
-            ->orderBy('package_name')
-            ->get();
+        $stock->loadMissing('packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier');
         $uoms       = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
@@ -616,7 +611,7 @@ class GudangBKController extends Controller
             ->orderBy('batch_number')
             ->get();
         
-        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
+        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
     }
 
     /**
@@ -724,7 +719,7 @@ class GudangBKController extends Controller
         abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
-        $stock->load(['packagingType', 'supplier', 'uom', 'warehouse', 'coa', 'originalUom', 'convertedUom']);
+        $stock->load(['packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'coa', 'originalUom', 'convertedUom']);
 
         $movements = $stock->movements()
             ->orderBy('transaction_date', 'desc')
@@ -748,7 +743,7 @@ class GudangBKController extends Controller
     {
         abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
         if ($request->ajax()) {
-            $query = \App\Models\StockMovement::with(['stock.packagingType', 'stock.supplier', 'stock.uom', 'creator'])
+            $query = \App\Models\StockMovement::with(['stock.packagingType.product.brand', 'stock.packagingType.uom', 'stock.packagingType.supplier', 'stock.supplier', 'stock.uom', 'creator'])
                 ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Pengemas'))
                 ->where('movement_type', 'Keluar')
                 ->orderBy('transaction_date', 'desc')
@@ -789,7 +784,7 @@ class GudangBKController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('batch_number_display',     fn($m) => $m->batch_number ?? '-')
-                ->addColumn('item_name',                fn($m) => optional($m->stock->packagingType)->package_name ?? '-')
+                ->addColumn('item_name',                fn($m) => $m->stock->packagingType ? \App\Models\PackagingType::formatDisplayName($m->stock->packagingType) : '-')
                 ->addColumn('supplier_name',            fn($m) => optional($m->stock->supplier)->supplier_name ?? '-')
                 ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)) . ' ' . uom_lowest_label($m->stock->uom))
                 ->addColumn('reference_no_display',     fn($m) => $m->reference_no ?? '-')
@@ -1057,6 +1052,40 @@ class GudangBKController extends Controller
 
         return redirect()->route('warehouse.gudang-bk.pengeluaran')
             ->with('success', 'Data pengeluaran berhasil dihapus dan stok dikembalikan.');
+    }
+
+    public function searchPackagingTypes(Request $request)
+    {
+        $search = $request->get('search', '');
+        $page   = (int) $request->get('page', 1);
+        $limit  = 10;
+        $offset = ($page - 1) * $limit;
+
+        $query = PackagingType::with(['supplier', 'product.brand', 'uom'])->where('is_active', true);
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('package_name', 'like', '%' . $search . '%')
+                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        $total    = $query->count();
+        $packaging = $query->limit($limit)->offset($offset)->get();
+
+        return response()->json([
+            'results'    => $packaging->map(function ($pt) {
+                return [
+                    'id'            => $pt->id,
+                    'text'          => PackagingType::formatDisplayName($pt),
+                    'supplier_id'   => $pt->supplier_id,
+                    'supplier_name' => $pt->supplier ? $pt->supplier->supplier_name : null,
+                ];
+            }),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ]);
     }
 
     public function searchBatches(Request $request)

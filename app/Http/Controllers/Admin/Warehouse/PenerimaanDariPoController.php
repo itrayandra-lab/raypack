@@ -87,7 +87,7 @@ class PenerimaanDariPoController extends Controller
      */
     public function create(Request $request)
     {
-        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster'])->findOrFail($request->po_id);
+        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])->findOrFail($request->po_id);
 
         // Jika ada item_id, filter hanya item tersebut
         if ($request->filled('item_id')) {
