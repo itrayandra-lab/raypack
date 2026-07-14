@@ -1,100 +1,194 @@
 @extends('layouts.admin.app')
 @section('title', $page)
+
+@include('pages.admin.ppic.packaging_check.partials._styles')
+
 @section('content')
 <div class="row">
     <div class="col-md-12">
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
-            </div>
-            <div class="panel-body">
-                <div class="row">
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>Tanggal Dari</label>
-                            <input type="date" id="filter-date-from" class="form-control">
-                        </div>
+        <div class="row">
+            <div class="col-md-6">
+                {{-- Card Filter --}}
+                <div class="panel panel-default">
+                    <div class="panel-heading">
+                        <h3 class="panel-title" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="$(this).closest('.panel-heading').next().slideToggle(200);$(this).find('.toggle-icon').toggleClass('fa-minus fa-plus');">
+                            <span><i class="fa fa-filter"></i> Filter Pencarian</span>
+                            <i class="fa fa-minus toggle-icon" style="font-size:14px;"></i>
+                        </h3>
                     </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>Tanggal Sampai</label>
-                            <input type="date" id="filter-date-to" class="form-control">
+                    <div class="panel-body" id="filter-panel-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Tanggal Dari</label>
+                                    <input type="date" id="filter-date-from" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Tanggal Sampai</label>
+                                    <input type="date" id="filter-date-to" class="form-control">
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>Nomor PO</label>
-                            <input type="text" id="filter-po-number" class="form-control" placeholder="Nomor PO">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Nomor PO</label>
+                                    <input type="text" id="filter-po-number" class="form-control" placeholder="Nomor PO">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Nama Produk</label>
+                                    <input type="text" id="filter-product-name" class="form-control" placeholder="Nama Produk">
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>Nama Produk</label>
-                            <input type="text" id="filter-product-name" class="form-control" placeholder="Nama Produk">
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <button type="button" id="btn-filter" class="btn btn-primary btn-block">
+                        <div>
+                            <button type="button" id="btn-filter" class="btn btn-primary btn-sm">
                                 <i class="fa fa-search"></i> Cari
                             </button>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <button type="button" id="btn-reset" class="btn btn-default btn-block">
+                            <button type="button" id="btn-reset" class="btn btn-default btn-sm">
                                 <i class="fa fa-times"></i> Reset
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
+            <div class="col-md-6">
+                {{-- Card Cari Pemakaian Kemasan --}}
+                <div class="panel panel-default">
+                    <div class="panel-heading">
+                        <h3 class="panel-title" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="$(this).closest('.panel-heading').next().slideToggle(200);$(this).find('.toggle-icon').toggleClass('fa-minus fa-plus');">
+                            <span><i class="fa fa-search"></i> Cari Pemakaian Kemasan</span>
+                            <i class="fa fa-minus toggle-icon" style="font-size:14px;"></i>
+                        </h3>
+                    </div>
+                    <div class="panel-body" id="kemasan-panel-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Kemasan</label>
+                                    <select id="filter-kemasan" class="form-control" style="width:100%;">
+                                        <option value="">-- Pilih Kemasan --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Status Booking</label>
+                                    <select id="filter-booking-status" class="form-control">
+                                        <option value="">Semua</option>
+                                        <option value="booked">Sudah Dibooking</option>
+                                        <option value="unbooked">Belum Dibooking</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Dari</label>
+                                    <input type="date" id="filter-date-from-kem" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Sampai</label>
+                                    <input type="date" id="filter-date-to-kem" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="button" id="btn-search-kemasan" class="btn btn-primary btn-sm">
+                                <i class="fa fa-search"></i> Cari
+                            </button>
+                            <button type="button" id="btn-reset-kemasan" class="btn btn-default btn-sm">
+                                <i class="fa fa-times"></i> Reset
+                            </button>
+                            <span id="search-info" class="text-muted" style="margin-left:8px;font-size:12px;"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
+        {{-- Card Riwayat Cek --}}
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('success') }}
+
+                {{-- Status Summary Bar --}}
+                <div class="status-filter-container" style="margin-bottom:16px;">
+                    <div class="status-nav-wrapper">
+                        <ul class="status-nav">
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                                    <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Semua</span>
+                                        <span class="status-count" id="count-all">0</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="hanya_cek">
+                                    <span class="status-icon bg-secondary"><i class="fa fa-file-o"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Hanya Cek</span>
+                                        <span class="status-count" id="count-hanya_cek">0</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="ada_booking">
+                                    <span class="status-icon bg-warning"><i class="fa fa-clock-o"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Booking Aktif</span>
+                                        <span class="status-count" id="count-ada_booking">0</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="selesai">
+                                    <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Selesai</span>
+                                        <span class="status-count" id="count-selesai">0</span>
+                                    </div>
+                                </a>
+                            </li>
+                        </ul>
                     </div>
-                @endif
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('error') }}
-                    </div>
-                @endif
+                </div>
+
                 <div class="table-responsive">
-                    <table id="check-table" class="table table-bordered table-striped table-hover" style="width:100%">
+                    <table id="history-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
                                 <th style="width: 40px;">#</th>
                                 <th>Tanggal Cek</th>
-                                <th>Nomor PO</th>
-                                <th>Produk</th>
+                                <th>PO / Produk</th>
                                 <th>Qty Produksi</th>
-                                <th>Overhead</th>
                                 <th>Status Bahan</th>
-                                <th>Booking</th>
+                                <th>Progress Booking</th>
+                                <th>Status</th>
                                 <th>Revisi</th>
                                 <th style="width: 140px;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
                     </table>
                 </div>
+
             </div>
         </div>
     </div>
 </div>
 
-{{-- Modal Booking Warning --}}
+{{-- Modal Booking Warning (shared: edit & delete) --}}
 <div class="modal fade" id="modal-booking-warning" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -149,60 +243,170 @@
     @csrf
     @method('DELETE')
 </form>
+
+{{-- Modal Cari Pemakaian Kemasan --}}
+<div class="modal fade" id="modal-cari-kemasan" tabindex="-1" role="dialog" style="z-index:9999;">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-search"></i> Hasil Pencarian Pemakaian Kemasan</h4>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive" style="max-height:400px;overflow-y:auto;">
+                    <table id="table-cari-kemasan" class="table table-bordered table-striped table-hover" style="width:100%;font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>PO / Produk</th>
+                                <th>Kemasan</th>
+                                <th>Qty</th>
+                                <th>Batch</th>
+                                <th>Status Booking</th>
+                                <th>Dibooking Oleh</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-cari-kemasan-body">
+                            <tr><td colspan="8" class="text-muted text-center">Pilih kemasan dan klik Cari</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
-$(document).ready(function() {
-    var table = $('#check-table').DataTable({
+$(document).ready(function () {
+    let filterDateFrom = '';
+    let filterDateTo = '';
+    let filterPoNumber = '';
+    let filterProductName = '';
+    let filterStatus = 'all';
+
+    // Baca URL parameter
+    function getUrlParam(name) {
+        var url = new URL(window.location.href);
+        return url.searchParams.get(name) || '';
+    }
+
+    var urlPoItemId = getUrlParam('po_item_id');
+    var urlStatus = getUrlParam('status_filter');
+    if (urlPoItemId) {
+        $('#filter-po-number').val(urlPoItemId);
+        filterPoNumber = urlPoItemId;
+    }
+    if (urlStatus) {
+        filterStatus = urlStatus;
+        $('.status-filter').removeClass('active');
+        $('.status-filter[data-status="' + urlStatus + '"]').addClass('active');
+    }
+
+    function updateStatusCounts() {
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.history-status-counts") }}',
+            data: {
+                date_from: filterDateFrom,
+                date_to: filterDateTo,
+                po_number: filterPoNumber,
+                product_name: filterProductName
+            },
+            success: function(res) {
+                $('#count-all').text(res.total);
+                $('#count-hanya_cek').text(res.hanya_cek);
+                $('#count-ada_booking').text(res.ada_booking);
+                $('#count-selesai').text(res.selesai);
+            }
+        });
+    }
+
+    $('.status-filter').on('click', function() {
+        var status = $(this).data('status');
+        $('.status-filter').removeClass('active');
+        $(this).addClass('active');
+        filterStatus = status;
+        table.ajax.reload();
+    });
+
+    const table = $('#history-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
             url: "{{ route('ppic.packaging-check.history') }}",
-            type: 'GET',
-            data: function(d) {
-                d.date_from = $('#filter-date-from').val();
-                d.date_to = $('#filter-date-to').val();
-                d.po_number = $('#filter-po-number').val();
-                d.product_name = $('#filter-product-name').val();
+            data: function (d) {
+                d.date_from = filterDateFrom;
+                d.date_to = filterDateTo;
+                d.po_number = filterPoNumber;
+                d.product_name = filterProductName;
+                d.status_filter = filterStatus;
             }
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'created_info', name: 'created_at' },
-            { data: 'po_number', name: 'purchaseOrder.po_number', orderable: false },
-            { data: 'product_name', name: 'poItem.product.name', orderable: false },
+            { data: 'po_produk', name: 'purchaseOrder.po_number' },
             { data: 'qty_produksi', orderable: false, searchable: false },
-            { data: 'overhead_display', orderable: false, searchable: false },
             { data: 'status_summary', orderable: false, searchable: false },
-            { data: 'booking_status', orderable: false, searchable: false },
+            { data: 'progress_booking', orderable: false, searchable: false },
+            { data: 'status_pengecekan', orderable: false, searchable: false },
             { data: 'revision_info', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [[1, 'desc']],
+        createdRow: function(row, data, index) {
+            if (data.status_pengecekan && data.status_pengecekan.indexOf('Booking Aktif') > -1) {
+                $(row).addClass('warning');
+            }
+        },
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
             zeroRecords: "Tidak ada riwayat sesi cek",
-            info: "Menampilkan _START_ s/d _END_ dari _TOTAL_ data",
-            infoEmpty: "Tidak ada data",
-            infoFiltered: "(difilter dari _MAX_ total data)",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
             search: "Cari:",
             paginate: {
-                first: "Awal",
-                previous: "&laquo;",
-                next: "&raquo;",
-                last: "Akhir"
-            },
-        },
-        pageLength: 25,
-        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
     });
 
-    $('#btn-filter').on('click', function() { table.draw(); });
-    $('#btn-reset').on('click', function() {
-        $('#filter-date-from, #filter-date-to, #filter-po-number, #filter-product-name').val('');
-        table.draw();
+    // Load counts on page load
+    updateStatusCounts();
+
+    $('#btn-filter').on('click', function () {
+        filterDateFrom = $('#filter-date-from').val();
+        filterDateTo = $('#filter-date-to').val();
+        filterPoNumber = $('#filter-po-number').val();
+        filterProductName = $('#filter-product-name').val();
+        table.ajax.reload();
+        updateStatusCounts();
+    });
+
+    $('#btn-reset').on('click', function () {
+        $('#filter-date-from').val('');
+        $('#filter-date-to').val('');
+        $('#filter-po-number').val('');
+        $('#filter-product-name').val('');
+        filterDateFrom = '';
+        filterDateTo = '';
+        filterPoNumber = '';
+        filterProductName = '';
+        filterStatus = 'all';
+        $('.status-filter').removeClass('active');
+        $('.status-filter[data-status="all"]').addClass('active');
+        table.ajax.reload();
+        updateStatusCounts();
     });
 
     // Edit button
@@ -224,6 +428,7 @@ $(document).ready(function() {
     });
 
     // Delete button
+    var deleteCheckId = null;
     var deleteUrl = null;
 
     $(document).on('click', '.btn-delete-check', function () {
@@ -239,6 +444,7 @@ $(document).ready(function() {
             $('#btn-modal-go-detail').attr('href', '{{ route("ppic.packaging-check.show", ["check" => "__ID__"]) }}'.replace('__ID__', checkId));
             $('#modal-booking-warning').modal('show');
         } else {
+            deleteCheckId = checkId;
             deleteUrl = delUrl;
             $('#delete-error').hide();
             $('#modal-confirm-delete').modal('show');
@@ -261,10 +467,16 @@ $(document).ready(function() {
             success: function (res) {
                 if (res.success) {
                     $('#modal-confirm-delete').modal('hide');
-                    $('.panel-body .alert-success').remove();
-                    var alertHtml = '<div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>' + res.message + '</div>';
-                    $('.panel-body').prepend(alertHtml);
-                    table.draw();
+                    $('#modal-booking-warning').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: res.message,
+                        timer: 3000,
+                        showConfirmButton: false
+                    });
+                    table.ajax.reload(null, false);
+                    updateStatusCounts();
                 } else {
                     $btn.prop('disabled', false).html('<i class="fa fa-trash"></i> Ya, Hapus');
                     $('#delete-error').text(res.message).show();
@@ -280,10 +492,125 @@ $(document).ready(function() {
     });
 
     $('#modal-confirm-delete').on('hidden.bs.modal', function () {
+        deleteCheckId = null;
         deleteUrl = null;
         $('#delete-error').hide();
         $('#btn-confirm-delete').prop('disabled', false).html('<i class="fa fa-trash"></i> Ya, Hapus');
     });
+
+    // ── Cari Pemakaian Kemasan ──
+    $('#filter-kemasan').select2({
+        ajax: {
+            url: '{{ route("ppic.packaging-check.get-packaging-masters") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1
+                };
+            },
+            processResults: function(data, params) {
+                params.page = params.page || 1;
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more }
+                };
+            },
+            cache: true
+        },
+        minimumInputLength: 1,
+        placeholder: '-- Pilih Kemasan --',
+        allowClear: true,
+        width: '100%'
+    });
+
+    function loadKemasanUsage() {
+        var kemasanId = $('#filter-kemasan').val();
+        var statusBooking = $('#filter-booking-status').val();
+        var dateFrom = $('#filter-date-from-kem').val();
+        var dateTo = $('#filter-date-to-kem').val();
+
+        if (!kemasanId) {
+            $('#table-cari-kemasan-body').html('<tr><td colspan="8" class="text-muted text-center">Pilih kemasan terlebih dahulu</td></tr>');
+            $('#search-info').text('');
+            return;
+        }
+
+        $('#search-info').text('Mencari...');
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.search-packaging-usage") }}',
+            data: {
+                packaging_type_id: kemasanId,
+                status_booking: statusBooking,
+                date_from: dateFrom,
+                date_to: dateTo
+            },
+            success: function(res) {
+                if (res.success && res.data.length > 0) {
+                    var html = '';
+                    $.each(res.data, function(i, d) {
+                        var statusBadge = '';
+                        if (d.status_booking === 'Sudah Dibooking') {
+                            statusBadge = '<span class="badge badge-warning">Sudah Dibooking</span>';
+                        } else if (d.status_booking === 'Sudah Dialokasikan') {
+                            statusBadge = '<span class="badge badge-success">Sudah Dialokasikan</span>';
+                        } else if (d.status_booking === 'Dibatalkan') {
+                            statusBadge = '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Dibatalkan</span>';
+                        } else {
+                            statusBadge = '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Belum Dibooking</span>';
+                        }
+                        html += '<tr>'
+                            + '<td>' + d.tanggal + '</td>'
+                            + '<td>' + d.po_produk + '</td>'
+                            + '<td><strong>' + d.packaging_name + '</strong></td>'
+                            + '<td>' + d.qty_kebutuhan.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 3}) + '</td>'
+                            + '<td>' + (d.batch_numbers || '-') + '</td>'
+                            + '<td>' + statusBadge + '</td>'
+                            + '<td>' + d.dibooking_oleh + '</td>'
+                            + '<td><a href="' + d.check_url + '" class="btn btn-info btn-xs" target="_blank"><i class="fa fa-eye"></i></a></td>'
+                            + '</tr>';
+                    });
+                    $('#table-cari-kemasan-body').html(html);
+                    $('#search-info').text(res.total + ' data ditemukan');
+                    $('#modal-cari-kemasan').modal('show');
+                } else {
+                    $('#table-cari-kemasan-body').html('<tr><td colspan="8" class="text-muted text-center">Tidak ada data</td></tr>');
+                    $('#search-info').text('0 data ditemukan');
+                    $('#modal-cari-kemasan').modal('show');
+                }
+            },
+            error: function() {
+                $('#table-cari-kemasan-body').html('<tr><td colspan="8" class="text-danger text-center">Terjadi kesalahan</td></tr>');
+                $('#search-info').text('Error');
+            }
+        });
+    }
+
+    $('#btn-search-kemasan').on('click', loadKemasanUsage);
+
+    $('#btn-reset-kemasan').on('click', function() {
+        $('#filter-kemasan').val(null).trigger('change');
+        $('#filter-booking-status').val('');
+        $('#filter-date-from-kem').val('');
+        $('#filter-date-to-kem').val('');
+        $('#table-cari-kemasan-body').html('<tr><td colspan="8" class="text-muted text-center">Pilih kemasan dan klik Cari</td></tr>');
+        $('#search-info').text('');
+    });
+
+    $('#filter-kemasan, #filter-booking-status, #filter-date-from-kem, #filter-date-to-kem').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadKemasanUsage();
+        }
+    });
 });
+
+@if(session('success'))
+Swal.fire({icon:'success',title:'Berhasil',text:'{{ session('success') }}',timer:3000,showConfirmButton:false});
+@endif
+@if(session('error'))
+Swal.fire({icon:'error',title:'Gagal',text:'{{ session('error') }}',timer:5000,showConfirmButton:false});
+@endif
 </script>
 @endpush

@@ -32,8 +32,45 @@
                     </div>
                 @endif
 
+                <div class="panel panel-default" style="margin-bottom:16px;">
+                    <div class="panel-body" style="padding:10px 15px;">
+                        <form id="filter-form" class="form-inline" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <select name="sort_order" class="form-control input-sm">
+                                    <option value="terbaru">Terbaru</option>
+                                    <option value="terlama">Terlama</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <select name="status_filter" class="form-control input-sm">
+                                    <option value="all">Semua Status</option>
+                                    <option value="belum_selesai">Belum Selesai</option>
+                                    <option value="baru_dicek">Baru Dicek</option>
+                                    <option value="selesai">Selesai</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <select name="progress_filter" class="form-control input-sm">
+                                    <option value="all">Semua Progress</option>
+                                    <option value="sisa">Sisa</option>
+                                    <option value="pas">Pas</option>
+                                    <option value="lebih">Lebih</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <input type="date" name="date_from" class="form-control input-sm" placeholder="Dari Tgl">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <input type="date" name="date_to" class="form-control input-sm" placeholder="Sampai Tgl">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-filter"></i> Filter</button>
+                            <button type="button" class="btn btn-default btn-sm" id="reset-filter"><i class="fa fa-refresh"></i> Reset</button>
+                        </form>
+                    </div>
+                </div>
+
                 <div class="alert alert-info" style="margin-bottom: 16px;">
-                    <i class="fa fa-info-circle"></i> Menampilkan PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
+                    <i class="fa fa-info-circle"></i> Menampilkan item produk PO <strong>Finish Good</strong> dengan status <strong>Proses</strong>
                 </div>
 
                 <div class="table-responsive">
@@ -41,16 +78,13 @@
                         <thead>
                             <tr>
                                 <th style="width: 40px;">#</th>
-                                <th>Nomor PO</th>
-                                <th>Tanggal PO</th>
-                                <th>Nama Customer</th>
-                                <th>Produk & Detail</th>
-                                <th>Verifikasi Formulasi</th>
+                                <th>PO / Produk</th>
+                                <th>Status Formulasi</th>
+                                <th style="width:90px;">Progress</th>
                                 <th>Cek Kemasan</th>
-                                <th style="width: 130px;">Aksi</th>
+                                <th style="width: 160px;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
                     </table>
                 </div>
 
@@ -78,7 +112,7 @@ function remindRnd(btn) {
     });
 }
 
-function ingatkanRnd(poId) {
+function ingatkanRnd(poItemId) {
     Swal.fire({
         title: 'Ingatkan RND?',
         text: 'Notifikasi akan dikirim ke divisi RND untuk segera menyelesaikan verifikasi formulasi.',
@@ -95,7 +129,7 @@ function ingatkanRnd(poId) {
                 type: 'POST',
                 data: {
                     _token: '{{ csrf_token() }}',
-                    po_id: poId
+                    po_item_id: poItemId
                 },
                 success: function(res) {
                     Swal.fire('Berhasil', res.message, 'success');
@@ -108,30 +142,73 @@ function ingatkanRnd(poId) {
     });
 }
 
-$(document).ready(function() {
-    $('#po-table').DataTable({
+function reloadTable() {
+    var data = {};
+    $('#filter-form').serializeArray().forEach(function(f) {
+        if (f.value) data[f.name] = f.value;
+    });
+    table.ajax.url("{{ route('ppic.packaging-check.index') }}?" + $.param(data)).load();
+}
+
+$(document).ready(function () {
+    const table = $('#po-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
             url: "{{ route('ppic.packaging-check.index') }}",
-            type: 'GET'
+            data: function(d) {
+                $('#filter-form').serializeArray().forEach(function(f) {
+                    if (f.value) d[f.name] = f.value;
+                });
+            }
         },
         columns: [
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'po_number_display', name: 'po_number' },
-            { data: 'po_date_display', name: 'po_date' },
-            { data: 'customer_name', name: 'customer_name', orderable: false },
-            { data: 'items_info', name: 'items_info', orderable: false },
-            { data: 'verification_status', orderable: false, searchable: false },
-            { data: 'status', name: 'status', orderable: false, searchable: false },
-            { data: 'action', name: 'action', orderable: false, searchable: false },
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'informasi_po', name: 'informasi_po', orderable: false, searchable: false },
+            { data: 'status_formulasi', orderable: false, searchable: false },
+            { data: 'progress', orderable: false, searchable: false },
+            { data: 'cek_bahan', orderable: false, searchable: false },
+            { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[1, 'desc']],
+        order: [[0, 'asc']],
         language: {
-            url: '//cdn.datatables.net/plug-ins/1.13.7/i18n/id.json'
-        },
-        pageLength: 25,
-        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada data item produk PO Finish Good status Proses",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+
+    $('#filter-form').on('submit', function(e) {
+        e.preventDefault();
+        table.ajax.reload();
+    });
+
+    $('#reset-filter').on('click', function() {
+        $('#filter-form')[0].reset();
+        table.ajax.reload();
+    });
+
+    $(document).on('click', '.notes-toggle', function(e) {
+        e.stopPropagation();
+        var $span = $(this).closest('.notes-inline');
+        var full = $span.data('fullnotes');
+        if ($(this).text() === 'lagi') {
+            $span.text(full).append(' <span class="notes-toggle" style="color:#337ab7;cursor:pointer;text-decoration:none;">tutup</span>');
+        } else {
+            var words = full.split(/\s+/);
+            var short = words.slice(0, 3).join(' ') + '…';
+            $span.text(short).append(' <span class="notes-toggle" style="color:#337ab7;cursor:pointer;text-decoration:none;">lagi</span>');
+        }
     });
 });
 </script>

@@ -868,8 +868,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.penerimaan-po.',
         'controller' => PenerimaanDariPoController::class,
     ], function () {
-        Route::get('/create',       'create')->name('create');
-        Route::post('/',            'store')->name('store');
+        Route::get('/generate-batch-codes', 'generateBatchCodes')->name('generate-batch-codes');
+        Route::get('/create',              'create')->name('create');
+        Route::post('/',                   'store')->name('store');
+        Route::get('/{penerimaanPo}/edit-batch', 'editBatch')->name('edit-batch');
+        Route::put('/{penerimaanPo}/batch',      'updateBatch')->name('update-batch');
+        Route::get('/{penerimaanPo}',            'show')->name('show');
     });
 
     # Retur Barang ke Supplier
@@ -1028,6 +1032,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/get-batches-cascade', [PpicPackagingCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
             Route::get('/get-pr-progress', [PpicPackagingCheckController::class, 'getPrProgress'])->name('get-pr-progress');
             Route::get('/get-suppliers', [PpicPackagingCheckController::class, 'getSuppliers'])->name('get-suppliers');
+            Route::get('/history-status-counts', [PpicPackagingCheckController::class, 'historyStatusCounts'])->name('history-status-counts')->middleware('permission:ppic.packaging-check.view');
+            Route::get('/get-packaging-masters', [PpicPackagingCheckController::class, 'getPackagingMasters'])->name('get-packaging-masters');
+            Route::get('/search-packaging-usage', [PpicPackagingCheckController::class, 'searchPackagingUsage'])->name('search-packaging-usage')->middleware('permission:ppic.packaging-check.view');
             Route::post('/', [PpicPackagingCheckController::class, 'store'])->name('store')->middleware('permission:ppic.packaging-check.create');
 
             Route::get('/{check}', [PpicPackagingCheckController::class, 'show'])->name('show')->middleware('permission:ppic.packaging-check.view');
@@ -1041,6 +1048,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/booking', [PpicPackagingCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/booking-multi', [PpicPackagingCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/cancel-booking', [PpicPackagingCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.packaging-check.cancel-booking');
+            Route::post('/{check}/bulk-booking', [PpicPackagingCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.packaging-check.manage');
+            Route::post('/{check}/update-notes', [PpicPackagingCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.packaging-check.manage');
         });
 
 

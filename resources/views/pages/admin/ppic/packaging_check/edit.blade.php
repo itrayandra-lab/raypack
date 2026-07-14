@@ -235,15 +235,26 @@
                                 <thead>
                                     <tr>
                                         <th>Nama Kemasan</th>
-                                        <th class="text-right">Qty Kebutuhan</th>
+                                        <th class="text-right">Qty Kebutuhan <span class="text-danger">*</span></th>
                                         <th class="text-center">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse($check->details as $detail)
+                                    @forelse($check->details as $i => $detail)
                                         <tr>
-                                            <td>{{ $detail->packagingType ? $detail->packagingType->full_name : '-' }}</td>
-                                            <td class="text-right">{{ $fmtQty($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</td>
+                                            <td>
+                                                <strong>{{ $detail->packagingType ? $detail->packagingType->full_name : '-' }}</strong>
+                                                <input type="hidden" name="details[{{ $i }}][detail_id]" value="{{ $detail->id }}">
+                                                <input type="hidden" name="details[{{ $i }}][packaging_type_id]" value="{{ $detail->packaging_type_id }}">
+                                            </td>
+                                            <td class="text-right">
+                                                <div class="input-group" style="max-width:220px;margin-left:auto;">
+                                                    <input type="number" name="details[{{ $i }}][qty_kebutuhan]"
+                                                        class="form-control text-right" required step="0.001" min="0.001"
+                                                        value="{{ rtrim(rtrim(number_format((float) $detail->qty_kebutuhan, 3, '.', ''), '0'), '.') }}">
+                                                    <span class="input-group-addon">Unit</span>
+                                                </div>
+                                            </td>
                                             <td class="text-center">
                                                 @if($detail->status_ketersediaan === 'CUKUP')
                                                     <span class="label label-success">CUKUP</span>
@@ -259,6 +270,10 @@
                                     @endforelse
                                 </tbody>
                             </table>
+                            <div style="padding:8px 12px;background:#f9f9f9;border-top:1px solid #ddd;font-size:12px;">
+                                <i class="fa fa-info-circle text-info"></i>
+                                Sesuaikan Qty Kebutuhan jika diperlukan. Status ketersediaan akan dihitung ulang setelah disimpan.
+                            </div>
                         </div>
                     </div>
 
