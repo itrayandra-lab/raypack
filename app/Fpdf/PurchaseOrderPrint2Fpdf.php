@@ -186,7 +186,11 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
 
             if ($item) {
                 $prodName = '';
-                if ($item->product) {
+                if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
+                    $prodName = $item->ingredient->ingredient_name ?? '-';
+                } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
+                    $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
+                } elseif ($item->product) {
                     $prodName = $item->product->name ?? '-';
                     if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 }

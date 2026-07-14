@@ -894,7 +894,7 @@ class InvoiceController extends Controller
         $totalDpPaid = 0;
 
         if ($request->po_id) {
-            $po = PurchaseOrder::with(['items.product.brand', 'items.uom', 'supplier', 'customer', 'currency'])->findOrFail($request->po_id);
+            $po = PurchaseOrder::with(['items.product.brand', 'items.uom', 'items.ingredient', 'items.packaging.product.brand', 'items.packaging.uom', 'items.packaging.supplier', 'items.formula', 'supplier', 'customer', 'currency'])->findOrFail($request->po_id);
             $existingProformas = Invoice::where('po_id', $po->id)->where('type', 'PROFORMA')->with('paymentLogs')->get();
             $totalDpPaid = $this->invoiceService->getTotalDpPaidForPO($po->id);
         }

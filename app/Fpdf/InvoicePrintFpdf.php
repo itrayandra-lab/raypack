@@ -203,7 +203,9 @@ class InvoicePrintFpdf extends Fpdf
         $this->SetFont('Arial', 'B', 18);
         $this->SetTextColor(...$this->blue);
         $this->SetXY($rightBoxX, $kepY + 8);
-        $this->Cell($rightBoxW, 10, number_format($this->invoice->grand_total, 0, ',', '.'), 0, 1, 'C');
+        $unpaid = $this->invoice->unpaid_balance;
+        $totalDisplay = $unpaid <= 0 ? 'LUNAS' : number_format($unpaid, 0, ',', '.');
+        $this->Cell($rightBoxW, 10, $totalDisplay, 0, 1, 'C');
 
         return $boxH;
     }
@@ -328,11 +330,11 @@ class InvoicePrintFpdf extends Fpdf
 
         $paymentEmail = 'info@lunaray.id';
         $company = $this->company;
-        if ($company->code === 'DIA') {
+        if ($company && $company->code === 'DIA') {
             $paymentEmail = 'po.dianindahabadi@gmail.com';
-        } elseif ($company->code === 'LCA') {
+        } elseif ($company && $company->code === 'LCA') {
             $paymentEmail = 'po.lunaraycahyaabadi@gmail.com';
-        } elseif (!empty($company->email)) {
+        } elseif ($company && !empty($company->email)) {
             $paymentEmail = $company->email;
         }
 

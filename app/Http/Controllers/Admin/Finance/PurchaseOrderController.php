@@ -493,9 +493,15 @@ class PurchaseOrderController extends Controller
             ]);
 
             foreach ($request->items as $item) {
+                $itemType = $item['item_type'] ?? null;
+                $itemId = $item['item_id'] ?? null;
+                // Product item: gunakan product_id, item_type=null
+                // INGREDIENT/PACKAGING: simpan item_type + item_id
                 PurchaseOrderItem::create([
                     'purchase_orders_id' => $po->id, 
-                    'product_id' => $item['product_id'] ?? null,
+                    'product_id' => $itemType ? null : ($item['product_id'] ?? null),
+                    'item_type' => $itemType,
+                    'item_id' => $itemType ? $itemId : null,
                     'description' => $item['description'] ?? null,
                     'netto' => $parseNumber($item['netto'] ?? 0),
                     'uom_id' => $item['uom_id'] ?? null,
@@ -555,7 +561,9 @@ class PurchaseOrderController extends Controller
             'items.product.brand', 
             'items.product.formulation',
             'items.formula',
-            'items.uom', 
+            'items.uom',
+            'items.ingredient',
+            'items.packaging',
             'customer', 
             'supplier', 
             'brand', 
@@ -589,6 +597,12 @@ class PurchaseOrderController extends Controller
         $purchaseOrder->load('signoffs.signedBy');
 
         if (request()->ajax() || request()->wantsJson()) {
+            $purchaseOrder->items->each(function ($item) {
+                if ($item->relationLoaded('packaging') && $item->packaging) {
+                    $item->packaging->loadMissing(['product.brand', 'uom', 'supplier']);
+                    $item->packaging->append('full_name');
+                }
+            });
             return response()->json($purchaseOrder);
         }
         
@@ -601,7 +615,7 @@ class PurchaseOrderController extends Controller
 
     public function edit($id)
     {
-        $purchaseOrder = PurchaseOrder::with(['items.product', 'items.uom'])->findOrFail($id);
+        $purchaseOrder = PurchaseOrder::with(['items.product', 'items.uom', 'items.ingredient', 'items.packaging'])->findOrFail($id);
         $page = 'Edit Purchase Order';
         
         $user = Auth::user();
@@ -709,9 +723,13 @@ class PurchaseOrderController extends Controller
             foreach ($request->items as $itemInput) {
                 $productId   = $itemInput['product_id'] ?? null;
                 $description = $itemInput['description'] ?? null;
+                $itemType    = $itemInput['item_type'] ?? null;
+                $itemId      = $itemInput['item_id'] ?? null;
 
                 $newItemData = [
-                    'product_id'    => $productId ? (int)$productId : null,
+                    'product_id'    => $itemType ? null : ($productId ? (int)$productId : null),
+                    'item_type'     => $itemType ?: null,
+                    'item_id'       => $itemType ? ($itemId ? (int)$itemId : null) : null,
                     'netto'         => ($itemInput['netto'] && (float)$itemInput['netto'] > 0) ? round((float)$itemInput['netto'], 3) : null,
                     'uom_id'        => $itemInput['uom_id'] ? (int)$itemInput['uom_id'] : null,
                     'formula_id'    => $itemInput['formula_id'] ? (int)$itemInput['formula_id'] : null,
@@ -737,7 +755,7 @@ class PurchaseOrderController extends Controller
                         } elseif ($field === 'price_per_qty') {
                             $oldNorm = round((float)$oldVal, 2);
                             $newNorm = round((float)$newVal, 2);
-                        } elseif (in_array($field, ['product_id', 'uom_id', 'formula_id', 'qty'])) {
+                        } elseif (in_array($field, ['product_id', 'item_type', 'item_id', 'uom_id', 'formula_id', 'qty'])) {
                             $oldNorm = $oldVal ? (int)$oldVal : null;
                             $newNorm = $newVal ? (int)$newVal : null;
                         } else {
@@ -965,49 +983,106 @@ class PurchaseOrderController extends Controller
     public function searchProducts(Request $request)
     {
         $search = $request->get('q', '');
+        $category = $request->get('category', '');
         $customerId = $request->get('customer_id');
         $page = $request->get('page', 1);
         $perPage = 20;
 
-        $query = Product::with(['brand', 'variants.uom', 'formulation']);
+        if ($category === 'BB') {
+            // === INGREDIENT (Bahan Baku) ===
+            $query = \App\Models\IngredientsTechnical::with('supplier');
+            if ($search) {
+                $query->where('ingredient_name', 'like', "%{$search}%");
+            }
+            $total = $query->count();
+            $items = $query->orderBy('ingredient_name')
+                ->skip(($page - 1) * $perPage)
+                ->take($perPage)
+                ->get();
 
-        if ($customerId) {
-            $brandIds = Brand::where('customer_id', $customerId)
-                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
-                ->pluck('id');
-            $query->whereIn('brand_id', $brandIds);
-        }
+            $results = $items->map(fn($i) => [
+                'id'            => $i->id,
+                'text'          => $i->ingredient_name,
+                'item_type'     => 'INGREDIENT',
+                'brand_id'      => null,
+                'variants'      => [],
+                'formula_id'    => null,
+                'formula_text'  => '',
+            ]);
+        } elseif (in_array($category, ['KMS', 'PACK'])) {
+            // === PACKAGING ===
+            $query = \App\Models\PackagingType::with(['supplier', 'product.brand', 'uom'])
+                ->whereIn('type', ['Primary', 'Secondary', 'Tertiary', 'Packaging Features']);
+            if ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('package_name', 'like', "%{$search}%")
+                      ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"))
+                      ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$search}%"))
+                      ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$search}%"));
+                });
+            }
+            $total = $query->count();
+            $items = $query->orderBy('package_name')
+                ->skip(($page - 1) * $perPage)
+                ->take($perPage)
+                ->get();
 
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhereHas('brand', fn($b) => $b->where('brand_name', 'like', "%{$search}%"))
-                  ->orWhereHas('formulation', fn($f) => $f->where('product_name', 'like', "%{$search}%")
-                      ->orWhere('formula_no', 'like', "%{$search}%"));
+            $results = $items->map(fn($i) => [
+                'id'            => $i->id,
+                'text'          => \App\Models\PackagingType::formatDisplayName($i),
+                'item_type'     => 'PACKAGING',
+                'brand_id'      => null,
+                'variants'      => [[
+                    'netto'      => $i->netto,
+                    'uom_id'     => $i->uom_id,
+                    'uom_symbol' => $i->uom?->symbol ?? '',
+                ]],
+                'formula_id'    => null,
+                'formula_text'  => '',
+            ]);
+        } else {
+            // === PRODUCT (FG, ADMIN, HKI, etc) ===
+            $query = Product::with(['brand', 'variants.uom', 'formulation']);
+
+            if ($customerId) {
+                $brandIds = Brand::where('customer_id', $customerId)
+                    ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
+                    ->pluck('id');
+                $query->whereIn('brand_id', $brandIds);
+            }
+
+            if ($search) {
+                $query->where(function($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhereHas('brand', fn($b) => $b->where('brand_name', 'like', "%{$search}%"))
+                      ->orWhereHas('formulation', fn($f) => $f->where('product_name', 'like', "%{$search}%")
+                          ->orWhere('formula_no', 'like', "%{$search}%"));
+                });
+            }
+
+            $total = $query->count();
+            $products = $query->orderBy('name')
+                ->skip(($page - 1) * $perPage)
+                ->take($perPage)
+                ->get();
+
+            $results = $products->map(function($prod) {
+                return [
+                    'id'            => $prod->id,
+                    'text'          => ($prod->brand->brand_name ?? 'No Brand') . ' ' . ($prod->name ?: '-'),
+                    'item_type'     => 'PRODUCT',
+                    'brand_id'      => $prod->brand_id,
+                    'variants'      => $prod->variants->map(fn($v) => [
+                        'id'         => $v->id,
+                        'netto'      => $v->netto,
+                        'uom_id'     => $v->uom_id,
+                        'uom_symbol' => $v->uom->symbol ?? ''
+                    ]),
+                    'formula_id'    => $prod->formulation->id ?? null,
+                    'formula_text'  => $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : ''
+                ];
             });
         }
-
-        $total = $query->count();
-        $products = $query->orderBy('name')
-            ->skip(($page - 1) * $perPage)
-            ->take($perPage)
-            ->get();
-
-        $results = $products->map(function($prod) {
-            return [
-                'id' => $prod->id,
-                'text' => ($prod->brand->brand_name ?? 'No Brand') . ' ' . ($prod->name ?: '-'),
-                'brand_id' => $prod->brand_id,
-                'variants' => $prod->variants->map(fn($v) => [
-                    'id' => $v->id,
-                    'netto' => $v->netto,
-                    'uom_id' => $v->uom_id,
-                    'uom_symbol' => $v->uom->symbol ?? ''
-                ]),
-                'formula_id' => $prod->formulation->id ?? null,
-                'formula_text' => $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : ''
-            ];
-        });
 
         return response()->json([
             'results' => $results,

@@ -16,6 +16,8 @@ class PurchaseOrderPdfController extends Controller
             'items.product.formulation',
             'items.formula',
             'items.uom',
+            'items.ingredient',
+            'items.packaging',
             'items.purchaseOrder.category',
             'customer.salesPic',
             'supplier',
