@@ -17,10 +17,13 @@ class PackagingTypeController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier'])->withTrashed()->get();
+            $packagingTypes = PackagingType::with(['materialRelation', 'uom', 'product', 'supplier', 'product.brand'])->withTrashed()->get();
             
             return DataTables::of($packagingTypes)
                 ->addIndexColumn()
+                ->addColumn('full_name', function($row) {
+                    return \App\Models\PackagingType::formatDisplayName($row);
+                })
                 ->addColumn('material_name', function($row) {
                     // Prioritas: relasi materialRelation, fallback ke kolom material (string)
                     if ($row->materialRelation) {
@@ -30,7 +33,12 @@ class PackagingTypeController extends Controller
                     return $row->material ?: '-';
                 })
                 ->addColumn('product_name', function($row) {
-                    return $row->product ? $row->product->name : '-';
+                    if (!$row->product) return '-';
+                    $name = $row->product->name;
+                    if ($row->product->brand) {
+                        $name = $row->product->brand->brand_name . ' — ' . $name;
+                    }
+                    return $name;
                 })
                 ->addColumn('item', function($row) {
                     return $row->item ?: '-';

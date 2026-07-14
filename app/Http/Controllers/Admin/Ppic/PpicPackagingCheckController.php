@@ -291,38 +291,13 @@ class PpicPackagingCheckController extends Controller
 
     public function searchPackagingTypes(Request $request)
     {
-        $search = $request->get('search', '');
-        $page   = (int) $request->get('page', 1);
-        $limit  = 10;
-        $offset = ($page - 1) * $limit;
-
-        $query = PackagingType::with(['supplier', 'product.brand', 'uom'])
-            ->where('is_active', true)
-            ->whereNotIn('type', ['Primary Master', 'Secondary Master']);
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('package_name', 'like', '%' . $search . '%')
-                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"));
-            });
-        }
-
-        $total    = $query->count();
-        $packaging = $query->limit($limit)->offset($offset)->get();
-
-        return response()->json([
-            'results'    => $packaging->map(function ($pt) {
-                return [
-                    'id'            => $pt->id,
-                    'text'          => PackagingType::formatDisplayName($pt),
-                    'supplier_id'   => $pt->supplier_id,
-                    'supplier_name' => $pt->supplier ? $pt->supplier->supplier_name : null,
-                ];
-            }),
-            'pagination' => [
-                'more' => ($offset + $limit) < $total,
-            ],
-        ]);
+        return response()->json(
+            PackagingType::search($request->get('search', ''), [
+                'page'          => (int) $request->get('page', 1),
+                'limit'         => 10,
+                'exclude_types' => ['Primary Master', 'Secondary Master'],
+            ])
+        );
     }
 
     public function store(Request $request)
@@ -781,35 +756,14 @@ class PpicPackagingCheckController extends Controller
 
     public function getPackagingMasters(Request $request)
     {
-        $search = $request->search ?? '';
-        $page = $request->page ?? 1;
-        $perPage = 10;
-
-        $query = PackagingType::where('is_active', true);
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('package_name', 'like', "%{$search}%")
-                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"));
-            });
-        }
-
-        $query->orderBy('package_name');
-
-        $total = $query->count();
-        $items = $query->skip(($page - 1) * $perPage)->take($perPage)->get();
-
-        $results = $items->map(fn($pt) => [
-            'id'   => $pt->id,
-            'text' => PackagingType::formatDisplayName($pt),
+        $result = PackagingType::search($request->search ?? '', [
+            'page'          => (int) ($request->page ?? 1),
+            'limit'         => 10,
+            'order_by'      => 'package_name',
+            'load_relations' => false,
         ]);
 
-        return response()->json([
-            'results'    => $results,
-            'pagination' => [
-                'more' => ($page * $perPage) < $total,
-            ],
-        ]);
+        return response()->json($result);
     }
 
     public function searchPackagingUsage(Request $request)

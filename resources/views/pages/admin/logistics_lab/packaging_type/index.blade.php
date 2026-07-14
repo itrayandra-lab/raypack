@@ -100,7 +100,7 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'image_thumb', name: 'image', orderable: false, searchable: false },
-            { data: 'package_name', name: 'package_name' },
+            { data: 'full_name', name: 'full_name' },
             { data: 'type_badge', name: 'type_badge' },
             { data: 'material_name', name: 'material_name' },
             { data: 'product_name', name: 'product_name' },

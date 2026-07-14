@@ -106,11 +106,11 @@
                                 <th width="5%" class="text-center">#</th>
                                 <th width="25%">Nama Barang</th>
                                 <th width="10%" class="text-center">Qty Diterima</th>
-                                <th width="15%">Batch Number</th>
+                                <th width="13%">Batch Number</th>
                                 <th width="8%" class="text-center">Qty per Batch</th>
                                 <th width="10%" class="text-center">Expired Date</th>
                                 <th width="10%" class="text-center">COA</th>
-                                <th width="17%">Catatan</th>
+                                <th width="24%">Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -201,7 +201,10 @@
                     <a href="{{ route('warehouse.penerimaan-po.edit-batch', $penerimaanPo->id) }}" class="btn btn-warning">
                         <i class="fa fa-edit"></i> Edit Batch
                     </a>
-                    <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
+                    @php
+                        $isPackagingReceipt = $penerimaanPo->items->contains(fn($i) => $i->procurementOrderItem?->item_type === 'PACKAGING');
+                    @endphp
+                    <a href="{{ $isPackagingReceipt ? route('warehouse.gudang-bk.pembelian') : route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                 </div>

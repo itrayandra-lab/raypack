@@ -76,4 +76,49 @@ class PackagingType extends Model
     {
         return static::formatDisplayName($this);
     }
+
+    public static function search(string $keyword = '', array $options = []): array
+    {
+        $limit  = $options['limit'] ?? 10;
+        $page   = $options['page'] ?? 1;
+        $offset = ($page - 1) * $limit;
+        $loadRelations = $options['load_relations'] ?? true;
+
+        $query = static::where('is_active', true);
+        if ($loadRelations) {
+            $query->with(['supplier', 'product.brand', 'uom']);
+        }
+
+        if (!empty($options['exclude_types'])) {
+            $query->whereNotIn('type', (array) $options['exclude_types']);
+        }
+
+        if ($keyword) {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('package_name', 'like', "%{$keyword}%")
+                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
+                  ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"))
+                  ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+            });
+        }
+
+        if (!empty($options['order_by'])) {
+            $query->orderBy($options['order_by']);
+        }
+
+        $total = $query->count();
+        $items = $query->limit($limit)->offset($offset)->get();
+
+        return [
+            'results' => $items->map(fn($pt) => [
+                'id'            => $pt->id,
+                'text'          => static::formatDisplayName($pt),
+                'supplier_id'   => $pt->supplier_id,
+                'supplier_name' => $pt->supplier?->supplier_name,
+            ]),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ];
+    }
 }

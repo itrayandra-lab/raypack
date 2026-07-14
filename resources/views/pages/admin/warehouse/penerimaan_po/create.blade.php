@@ -157,6 +157,7 @@
                                         {{-- JS akan generate input per kemasan di sini --}}
                                     </div>
 
+                                    @if(!$isPackaging)
                                     <div class="form-group">
                                         <label>Upload COA</label>
                                         <input type="file" name="items[{{ $idx }}][coa_file]"
@@ -164,6 +165,8 @@
                                             accept=".pdf,.jpg,.jpeg,.png">
                                         <small class="text-muted">PDF/Image max 10MB (opsional)</small>
                                     </div>
+                                    @endif
+
                                 </div>
 
                                 {{-- KOLOM KANAN --}}
@@ -469,6 +472,7 @@ $(document).ready(function() {
             if (itemIdInput.length === 0) return; // Skip jika bukan panel item
             
             const itemIndex = itemIdInput.attr('name').match(/\[(\d+)\]/)[1];
+            const itemType = $('input[name="items[' + itemIndex + '][item_type]"]').val();
             
             // Cek kategori item
             const category = $panel.find('select[name="items[' + itemIndex + '][item_category]"]').val();
@@ -476,16 +480,18 @@ $(document).ready(function() {
                 missingFields.push('Kategori Item untuk "' + itemName + '"');
             }
             
-            // Cek tanggal kedaluwarsa
-            const expiredDate = $panel.find('input[name="items[' + itemIndex + '][expired_date]"]').val();
-            if (!expiredDate) {
-                missingFields.push('Tanggal Kedaluwarsa untuk "' + itemName + '"');
-            }
-            
-            // Cek COA file
-            const coaFile = $panel.find('input[name="items[' + itemIndex + '][coa_file]"]')[0];
-            if (!coaFile || !coaFile.files || coaFile.files.length === 0) {
-                missingFields.push('Upload COA untuk "' + itemName + '"');
+            if (itemType !== 'PACKAGING') {
+                // Cek tanggal kedaluwarsa (hanya untuk INGREDIENT)
+                const expiredDate = $panel.find('input[name="items[' + itemIndex + '][expired_date]"]').val();
+                if (!expiredDate) {
+                    missingFields.push('Tanggal Kedaluwarsa untuk "' + itemName + '"');
+                }
+                
+                // Cek COA file (hanya untuk INGREDIENT)
+                const coaFile = $panel.find('input[name="items[' + itemIndex + '][coa_file]"]')[0];
+                if (!coaFile || !coaFile.files || coaFile.files.length === 0) {
+                    missingFields.push('Upload COA untuk "' + itemName + '"');
+                }
             }
         });
         

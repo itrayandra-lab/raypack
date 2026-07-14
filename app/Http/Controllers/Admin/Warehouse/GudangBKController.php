@@ -28,6 +28,7 @@ class GudangBKController extends Controller
     public const ITEM_CATEGORIES = [
         'Case Botol',
         'Tube',
+        'Botol',
         'Pot',
         'Pouch',
         'Sachet',
@@ -1074,36 +1075,12 @@ class GudangBKController extends Controller
 
     public function searchPackagingTypes(Request $request)
     {
-        $search = $request->get('search', '');
-        $page   = (int) $request->get('page', 1);
-        $limit  = 10;
-        $offset = ($page - 1) * $limit;
-
-        $query = PackagingType::with(['supplier', 'product.brand', 'uom'])->where('is_active', true);
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('package_name', 'like', '%' . $search . '%')
-                  ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$search}%"));
-            });
-        }
-
-        $total    = $query->count();
-        $packaging = $query->limit($limit)->offset($offset)->get();
-
-        return response()->json([
-            'results'    => $packaging->map(function ($pt) {
-                return [
-                    'id'            => $pt->id,
-                    'text'          => PackagingType::formatDisplayName($pt),
-                    'supplier_id'   => $pt->supplier_id,
-                    'supplier_name' => $pt->supplier ? $pt->supplier->supplier_name : null,
-                ];
-            }),
-            'pagination' => [
-                'more' => ($offset + $limit) < $total,
-            ],
-        ]);
+        return response()->json(
+            PackagingType::search($request->get('search', ''), [
+                'page'  => (int) $request->get('page', 1),
+                'limit' => 10,
+            ])
+        );
     }
 
     public function searchBatches(Request $request)

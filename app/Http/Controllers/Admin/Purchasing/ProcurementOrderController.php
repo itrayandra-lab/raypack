@@ -96,9 +96,15 @@ class ProcurementOrderController extends Controller
                 ];
             }
         } else {
+            $keyword = $q;
             $masters = \App\Models\PackagingType::with(['supplier', 'product.brand', 'uom'])
-                ->where('package_name', 'like', "%{$q}%")
                 ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
+                ->where(function ($query) use ($keyword) {
+                    $query->where('package_name', 'like', "%{$keyword}%")
+                        ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
+                        ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"))
+                        ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                })
                 ->orderBy('package_name')->limit(20)->get();
             foreach ($masters as $i) {
                 $results[] = [

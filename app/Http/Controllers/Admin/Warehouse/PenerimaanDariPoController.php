@@ -244,19 +244,16 @@ class PenerimaanDariPoController extends Controller
                     throw new \Exception("Qty terima untuk item '{$itemData['item_name']}' melebihi sisa yang belum diterima.");
                 }
 
-                // 3. Upload COA file jika ada
+                // 3. Upload COA file
                 $coaPath = null;
                 if (isset($itemData['coa_file']) && $itemData['coa_file'] instanceof \Illuminate\Http\UploadedFile) {
                     $file = $itemData['coa_file'];
-                    
-                    // Validasi tambahan
                     if (!$file->isValid()) {
-                        throw new \Exception("File COA tidak valid atau gagal diupload. Pastikan ukuran file tidak melebihi 10MB.");
+                        throw new \Exception("File COA tidak valid. Pastikan ukuran file tidak melebihi 10MB.");
                     }
-                    
                     $coaPath = FileHelper::saveFile(
-                        $itemData['coa_file'], 
-                        'stock/coa', 
+                        $itemData['coa_file'],
+                        'stock/coa',
                         'coa_' . time() . '_' . $idx
                     );
                 }
