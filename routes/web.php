@@ -1066,6 +1066,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

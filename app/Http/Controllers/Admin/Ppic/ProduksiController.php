@@ -1362,6 +1362,68 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function printCatatanPengemasanBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = \App\Models\ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.details.ingredientMaster',
+                'production.check.details.supplier',
+                'production.check.details.formulaDetail.formula',
+                'production.check.details.stockReserve.stock',
+                'production.poItems.check.details.ingredientMaster',
+                'production.poItems.check.details.supplier',
+                'production.poItems.check.details.formulaDetail.formula',
+                'production.poItems.check.details.stockReserve.stock',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+
+            // Load packaging check details via po_item_id
+            if ($item && $item->production?->po_item_id) {
+                $item->setRelation('packagingCheckDetails',
+                    \App\Models\PpicPackagingCheckDetail::whereHas('check', function ($q) use ($item) {
+                        $q->where('po_item_id', $item->production->po_item_id);
+                    })
+                    ->with([
+                        'packagingType.product.brand',
+                        'packagingType.uom',
+                        'packagingType.supplier',
+                        'stockReserve.stock',
+                    ])
+                    ->get()
+                );
+            } else {
+                $item?->setRelation('packagingCheckDetails', collect());
+            }
+        }
+
+        $pdf = new \App\Fpdf\CatatanPengemasanBatchFpdf(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
     protected function buildPrintQuery(Request $request)
     {
         return ProductionItem::query()->setEagerLoads([])

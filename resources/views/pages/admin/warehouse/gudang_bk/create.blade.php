@@ -35,7 +35,7 @@
                         <div class="col-md-3">
                             <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
                                 <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" id="uom_id" class="form-control select2" disabled>
+                                <select id="uom_id" class="form-control select2" disabled>
                                     <option value="">-- Pilih Bahan Pengemas Dulu --</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}">
@@ -43,6 +43,7 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
                                 @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
@@ -283,6 +284,7 @@ $(document).ready(function () {
         $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
         $uomSelect.val('').prop('disabled', true);
         $('#supplier_id_hidden').val('');
+        $('#uom_id_hidden').val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
@@ -310,8 +312,10 @@ $(document).ready(function () {
                 $uomSelect.find('option:first').prop('selected', true);
                 if (res.uom && res.has_uom) {
                     $uomSelect.val(res.uom.id).prop('disabled', true);
+                    $('#uom_id_hidden').val(res.uom.id);
                 } else {
                     $uomSelect.prop('disabled', false).val('');
+                    $('#uom_id_hidden').val('');
                 }
                 $uomSelect.trigger('change.select2');
             })

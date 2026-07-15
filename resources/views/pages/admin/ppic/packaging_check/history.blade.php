@@ -1,9 +1,9 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 
-@include('pages.admin.ppic.packaging_check.partials._styles')
 
 @section('content')
+@include('pages.admin.ppic.packaging_check.partials._styles')
 <div class="row">
     <div class="col-md-12">
         <div class="row">

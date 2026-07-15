@@ -442,7 +442,7 @@ class ProcurementOrderController extends Controller
     public function show(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
-        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
+        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts', 'items.ingredientTechnical', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
         
         // Hitung qty retur per item
         foreach ($procurementOrder->items as $item) {

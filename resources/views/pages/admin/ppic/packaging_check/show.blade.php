@@ -1,9 +1,9 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 
-@include('pages.admin.ppic.packaging_check.partials._styles')
-
 @section('content')
+    @include('pages.admin.ppic.packaging_check.partials._styles')
+    
     <div class="row">
         <div class="col-md-12">
 
@@ -47,7 +47,7 @@
                             @csrf
                             <button type="button" class="btn btn-warning btn-sm"
                                 style="color:#000 !important;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;" id="btn-refresh-stock"
-                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop=''"
                                 onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
                                 <i class="fa fa-refresh"></i> Refresh Stok
                             </button>

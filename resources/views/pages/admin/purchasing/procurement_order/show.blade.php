@@ -136,6 +136,8 @@
                                     <strong>
                                         @if($item->item_type === 'PACKAGING' && $item->packagingType)
                                             {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                        @elseif($item->item_type === 'INGREDIENT' && $item->ingredientTechnical)
+                                            {{ $item->ingredientTechnical->ingredient_name }}
                                         @else
                                             {{ $item->item_name }}
                                         @endif

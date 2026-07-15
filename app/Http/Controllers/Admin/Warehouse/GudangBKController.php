@@ -1130,40 +1130,74 @@ class GudangBKController extends Controller
         if ($request->ajax()) {
             $query = \DB::table('t_stock')
                 ->select([
-                    'item_id',
-                    \DB::raw('COALESCE(SUM(qty_available), 0) as total_available'),
-                    \DB::raw('COALESCE(SUM(qty_reserved), 0) as total_reserved'),
+                    't_stock.item_id',
+                    \DB::raw('COALESCE(SUM(t_stock.qty_available), 0) as total_available'),
+                    \DB::raw('COALESCE(SUM(t_stock.qty_reserved), 0) as total_reserved'),
+                    'pt.package_name',
+                    'pt.netto',
+                    'u.symbol',
+                    's.supplier_name',
+                    'p.name as product_name',
+                    'b.brand_name',
                 ])
-                ->where('warehouses_category', 'Gudang Bahan Pengemas')
-                ->groupBy('item_id');
+                ->leftJoin('m_packaging_type as pt', 't_stock.item_id', '=', 'pt.id')
+                ->leftJoin('m_products as p', 'pt.product_id', '=', 'p.id')
+                ->leftJoin('m_brand as b', 'p.brand_id', '=', 'b.id')
+                ->leftJoin('m_uom as u', 'pt.uom_id', '=', 'u.id')
+                ->leftJoin('m_supplier as s', 'pt.supplier_id', '=', 's.id')
+                ->where('t_stock.warehouses_category', 'Gudang Bahan Pengemas')
+                ->whereNull('t_stock.deleted_at')
+                ->groupBy('t_stock.item_id', 'pt.package_name', 'pt.netto', 'u.symbol', 's.supplier_name', 'p.name', 'b.brand_name');
 
             // Filter kondisi stok
             if ($request->filled('condition')) {
                 switch ($request->condition) {
                     case 'habis':
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) <= 0')
-                              ->havingRaw('COALESCE(SUM(qty_reserved), 0) <= 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) <= 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) <= 0');
                         break;
                     case 'ready':
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0');
                         break;
                     case 'reserved':
-                        $query->havingRaw('COALESCE(SUM(qty_reserved), 0) > 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) > 0');
                         break;
                     case 'menipis':
                         $threshold = $request->filled('threshold') ? (float) $request->threshold : 10;
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0')
-                              ->havingRaw('COALESCE(SUM(qty_available), 0) < ?', [$threshold]);
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) < ?', [$threshold]);
                         break;
                 }
             }
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filterColumn('item_name', function ($q, $keyword) {
+                    $q->where(function ($q) use ($keyword) {
+                        $q->where('pt.package_name', 'like', "%{$keyword}%")
+                          ->orWhere('p.name', 'like', "%{$keyword}%")
+                          ->orWhere('b.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('s.supplier_name', 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('item_name', function ($row) {
-                    $item = \App\Models\PackagingType::find($row->item_id);
-                    $name = $item ? $item->package_name : '-';
-                    return '<a href="javascript:void(0)" class="btn-item-detail" data-item-id="' . $row->item_id . '" data-type="bk">' . $name . '</a>';
+                    $parts = [];
+                    if ($row->brand_name) {
+                        $parts[] = strtolower($row->brand_name);
+                    }
+                    $parts[] = strtolower($row->package_name ?? '-');
+                    if ($row->product_name) {
+                        $parts[] = strtolower($row->product_name);
+                    }
+                    if ($row->netto && $row->symbol) {
+                        $netto = $row->netto;
+                        if (floor($netto) == $netto) $netto = (int) $netto;
+                        $parts[] = $netto . ' ' . $row->symbol;
+                    }
+                    if ($row->supplier_name) {
+                        $parts[] = strtolower($row->supplier_name);
+                    }
+                    return implode(' ', $parts);
                 })
                 ->addColumn('total_available_display', function ($row) {
                     return number_format($row->total_available, 3, ',', '.');
@@ -1183,7 +1217,7 @@ class GudangBKController extends Controller
                     }
                     return '<span class="label label-default">-</span>';
                 })
-                ->rawColumns(['item_name', 'badge'])
+                ->rawColumns(['badge'])
                 ->make(true);
         }
 

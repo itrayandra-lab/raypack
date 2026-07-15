@@ -149,9 +149,11 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'item_name', name: 'item_name' },
-            { data: 'total_available_display', name: 'total_available', className: 'text-right' },
-            { data: 'total_reserved_display', name: 'total_reserved', className: 'text-right' },
+            { data: 'item_name', name: 'item_name', render: function(data, type, row) {
+                return '<a href="javascript:void(0)" class="btn-item-detail" data-item-id="' + row.item_id + '" data-type="bb">' + data + '</a>';
+            }},
+            { data: 'total_available_display', className: 'text-right', searchable: false, orderable: false },
+            { data: 'total_reserved_display', className: 'text-right', searchable: false, orderable: false },
             { data: 'badge', orderable: false, searchable: false },
         ],
         order: [],

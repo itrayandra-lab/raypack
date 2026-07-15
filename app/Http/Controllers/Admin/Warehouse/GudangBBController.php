@@ -1413,41 +1413,42 @@ class GudangBBController extends Controller
         if ($request->ajax()) {
             $query = \DB::table('t_stock')
                 ->select([
-                    'item_id',
-                    \DB::raw('COALESCE(SUM(qty_available), 0) as total_available'),
-                    \DB::raw('COALESCE(SUM(qty_reserved), 0) as total_reserved'),
-                    \DB::raw('COUNT(DISTINCT batch_number) as batch_count'),
+                    't_stock.item_id',
+                    \DB::raw('COALESCE(SUM(t_stock.qty_available), 0) as total_available'),
+                    \DB::raw('COALESCE(SUM(t_stock.qty_reserved), 0) as total_reserved'),
+                    \DB::raw('COUNT(DISTINCT t_stock.batch_number) as batch_count'),
+                    \DB::raw('COALESCE(it.ingredient_name, \'-\') as item_name'),
                 ])
-                ->where('warehouses_category', 'Gudang Bahan Baku')
-                ->groupBy('item_id');
+                ->leftJoin('m_ingredients_technical as it', 't_stock.item_id', '=', 'it.id')
+                ->where('t_stock.warehouses_category', 'Gudang Bahan Baku')
+                ->whereNull('t_stock.deleted_at')
+                ->groupBy('t_stock.item_id', 'it.ingredient_name');
 
             // Filter kondisi stok
             if ($request->filled('condition')) {
                 switch ($request->condition) {
                     case 'habis':
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) <= 0')
-                              ->havingRaw('COALESCE(SUM(qty_reserved), 0) <= 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) <= 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) <= 0');
                         break;
                     case 'ready':
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0');
                         break;
                     case 'reserved':
-                        $query->havingRaw('COALESCE(SUM(qty_reserved), 0) > 0');
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) > 0');
                         break;
                     case 'menipis':
                         $threshold = $request->filled('threshold') ? (float) $request->threshold : 10;
-                        $query->havingRaw('COALESCE(SUM(qty_available), 0) > 0')
-                              ->havingRaw('COALESCE(SUM(qty_available), 0) < ?', [$threshold]);
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) < ?', [$threshold]);
                         break;
                 }
             }
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('item_name', function ($row) {
-                    $item = \App\Models\IngredientsTechnical::find($row->item_id);
-                    $name = $item ? $item->ingredient_name : '-';
-                    return '<a href="javascript:void(0)" class="btn-item-detail" data-item-id="' . $row->item_id . '" data-type="bb">' . $name . '</a>';
+                ->filterColumn('item_name', function ($q, $keyword) {
+                    $q->where('it.ingredient_name', 'like', "%{$keyword}%");
                 })
                 ->addColumn('total_available_display', function ($row) {
                     return number_format($row->total_available, 3, ',', '.');
@@ -1467,7 +1468,7 @@ class GudangBBController extends Controller
                     }
                     return '<span class="label label-default">-</span>';
                 })
-                ->rawColumns(['item_name', 'badge'])
+                ->rawColumns(['badge'])
                 ->make(true);
         }
 
