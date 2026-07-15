@@ -454,13 +454,18 @@ class CatatanPengemasanBatchFpdf extends Fpdf
             }
         } else {
             foreach ($packagingDetails as $pd) {
+                $pkgCode = $pd->stockReserve?->stock?->batch_number ?? $pd->packagingType?->id ?? '';
+                $pkgName = $pd->packagingType ? \App\Models\PackagingType::formatDisplayName($pd->packagingType) : '-';
+                $qtyButuhkan = $fmt($pd->qty_kebutuhan);
+
+                // Hitung tinggi baris sesuai panjang nama
+                $nameW = $pkgCols[1] - 2;
+                $nameLines = max(1, ceil($this->GetStringWidth($pkgName) / $nameW));
+                $rowH = max(9, $nameLines * 3 + 2);
+
                 $this->checkPageBreak($rowH + 3);
                 $yr = $this->GetY();
                 $xc = $margin;
-
-                $pkgCode = $pd->packagingType?->id ?? '';
-                $pkgName = $pd->packagingType ? \App\Models\PackagingType::formatDisplayName($pd->packagingType) : '-';
-                $qtyButuhkan = $fmt($pd->qty_kebutuhan);
 
                 $colData = [
                     $pkgCode,    // Kode bahan
@@ -547,32 +552,76 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $this->SetY($ySign + $sigH);
         $this->Ln(4);
 
-        // 2. Spesifikasi
-        $this->checkPageBreak(60);
+        // 2. Prosedur Pengisian
+        $this->checkPageBreak(30);
         $this->SetFont('Arial', 'B', 10);
-        $this->Cell(0, 6, '2.  Spesifikasi', 0, 1, 'L');
+        $this->Cell(0, 6, '2.  Prosedur Pengisian', 0, 1, 'L');
         $this->Ln(2);
 
-        $this->SetFont('Arial', '', 8);
-        $specItems = [
-            ['Bentuk', $spec?->form_types ?? 'krim'],
-            ['Warna', $spec?->color ?? 'putih'],
-            ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '')],
-            ['Waktu Viscosity', $spec?->viscosity_time_standard ?? ''],
-            ['pH', $spec?->ph_standard ?? '6-7'],
-            ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : ', 1,5 rpm')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
-            ['Bau', $spec?->odor ?? 'khas bb'],
+        $this->SetFont('Arial', 'B', 7);
+        $fillH = 6;
+        $prosedurCols = [8, 80, 30, 22, 22];
+        $prosedurW = array_sum($prosedurCols);
+        $prosedurHeader = ['No', 'Cara Kerja', 'Hasil', 'Paraf Operator', 'Paraf QC'];
+
+        $this->SetFillColor(230, 230, 230);
+        $x0 = $margin;
+        $y0 = $this->GetY();
+        $xc = $x0;
+        foreach ($prosedurCols as $i => $cw) {
+            $this->Rect($xc, $y0, $cw, $fillH);
+            $this->SetXY($xc, $y0 + 1);
+            $this->Cell($cw, 4, $prosedurHeader[$i], 0, 0, 'C');
+            $xc += $cw;
+        }
+        $this->SetY($y0 + $fillH);
+        $this->SetFont('Arial', '', 7);
+
+        $steps = [
+            ['Lakukan "Line Clearance" sebelum memulai pengisian'],
+            ['Periksa kondisi bahan pengemas'],
+            ['Periksa kesiapan peralatan kemas'],
+            ['Periksa kesiapan produk ruahan'],
+            ['Mengisi dengan mesin filling/alat filling dan ditimbang'],
+            ["Mengecek Keseragaman Bobot \nTriplo tiap waktu.\nRata-rata : rA + rT + rAk\n                     3\nAwal    :\n    rA =\nTengah :\n    rT =\nAkhir    :\n    rAk =\nRata-rata :"],
+            ['Menutup Pot/botol/tube/kemasan lain yang sudah diisi dengan tutup.'],
+            ["Bila pengisian sudah selesai hitung:\n\nJumlah produk yang diperoleh\nJumlah bahan pengemas primer yang dipakai\nJumlah bahan pengemas primer yang rusak\nBerat rata-rata produk jadi (keseragaman bobot)\nProduk ruahan yang tersisa"],
+            ['Kembalikan sisa bahan pengemas primer yang belum terpakai ke gudang bahan pengemas dengan menggunakan surat pengembalian barang'],
         ];
 
-        $specCols = [60, 80];
-        foreach ($specItems as $si) {
-            $this->checkPageBreak(10);
-            $this->SetX($margin);
-            $this->Cell($specCols[0], 5, $si[0], 1, 0, 'L');
-            $this->Cell($specCols[1], 5, ' ' . $si[1], 1, 1, 'L');
+        foreach ($steps as $idx => $step) {
+            $text = $step[0];
+            $lines = max(1, substr_count($text, "\n") + 1, ceil($this->GetStringWidth($text) / ($prosedurCols[1] - 2)));
+            $rowH = max($fillH, $lines * 3 + 1);
+
+            $this->checkPageBreak($rowH + 2);
+            $yr = $this->GetY();
+            $xc = $x0;
+
+            // No
+            $this->Rect($xc, $yr, $prosedurCols[0], $rowH);
+            $this->SetXY($xc, $yr + ($rowH - 5) / 2);
+            $this->Cell($prosedurCols[0], 5, ($idx + 1) . '.', 0, 0, 'C');
+            $xc += $prosedurCols[0];
+
+            // Cara Kerja
+            $this->Rect($xc, $yr, $prosedurCols[1], $rowH);
+            $this->SetXY($xc + 1, $yr + 1);
+            $this->MultiCell($prosedurCols[1] - 2, 3, $text, 0, 'L');
+            $xc += $prosedurCols[1];
+
+            // Hasil
+            $this->Rect($xc, $yr, $prosedurCols[2], $rowH);
+            $xc += $prosedurCols[2];
+
+            // Paraf Operator
+            $this->Rect($xc, $yr, $prosedurCols[3], $rowH);
+            $xc += $prosedurCols[3];
+
+            // Paraf QC
+            $this->Rect($xc, $yr, $prosedurCols[4], $rowH);
+
+            $this->SetY($yr + $rowH);
         }
 
         $this->Ln(4);

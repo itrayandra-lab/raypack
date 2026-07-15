@@ -2037,6 +2037,100 @@ return response()->json([
         }
     }
 
+    public function bulkBooking(Request $request, PpicMaterialCheck $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+        $request->validate([
+            'bookings'                => 'required|array|min:1',
+            'bookings.*.detail_id'    => 'required|exists:t_ppic_material_check_detail,id',
+            'bookings.*.batches'      => 'required|array|min:1',
+            'bookings.*.batches.*.stock_id' => 'required|exists:t_stock,id',
+            'bookings.*.batches.*.qty'      => 'required|numeric|min:0.001',
+            'keterangan'              => 'nullable|string',
+        ]);
+
+        try {
+            $userId = Auth::id();
+            $keterangan = $request->keterangan ?? '';
+            $successCount = 0;
+            $errors = [];
+
+            foreach ($request->bookings as $bookingData) {
+                try {
+                    $detail = PpicMaterialCheckDetail::findOrFail($bookingData['detail_id']);
+
+                    if ($detail->check_id !== $check->id) {
+                        $errors[] = "Detail ID {$detail->id} tidak ditemukan pada sesi ini.";
+                        continue;
+                    }
+
+                    if ($detail->stock_reserve_id) {
+                        $errors[] = "{$detail->ingredientMaster?->name} sudah dibooking.";
+                        continue;
+                    }
+
+                    if ($detail->status_ketersediaan !== 'CUKUP') {
+                        $errors[] = "{$detail->ingredientMaster?->name} statusnya bukan CUKUP.";
+                        continue;
+                    }
+
+                    $reserveIds = [];
+                    $batchNumbers = [];
+
+                    DB::transaction(function () use ($bookingData, $check, $detail, $userId, $keterangan, &$reserveIds, &$batchNumbers) {
+                        foreach ($bookingData['batches'] as $batchData) {
+                            $stock = Stock::findOrFail($batchData['stock_id']);
+                            $qty = (float) $batchData['qty'];
+                            if ($qty <= 0) continue;
+
+                            $reserve = $this->stockService->bookStock(
+                                $stock,
+                                $qty,
+                                $check->purchaseOrder->po_number,
+                                $keterangan,
+                                $userId
+                            );
+
+                            if ($check->poItem && $check->poItem->product) {
+                                $reserve->update([
+                                    'referensi_product' => $check->poItem->product->name,
+                                    'product_id'        => $check->poItem->product->id,
+                                ]);
+                            }
+
+                            $reserveIds[] = $reserve->id;
+                            $batchNumbers[] = $stock->batch_number;
+                        }
+
+                        if (!empty($reserveIds)) {
+                            $detail->update([
+                                'stock_reserve_id'    => $reserveIds[0],
+                                'status_ketersediaan' => 'CUKUP',
+                                'selisih_kekurangan'  => 0,
+                            ]);
+                        }
+                    });
+
+                    $successCount++;
+                } catch (Exception $e) {
+                    $errors[] = $e->getMessage();
+                }
+            }
+
+            $message = "Berhasil booking {$successCount} bahan.";
+            if (!empty($errors)) {
+                $message .= ' Dengan error: ' . implode('; ', array_slice($errors, 0, 3));
+            }
+
+            return response()->json([
+                'success' => $successCount > 0,
+                'message' => $message,
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     /**
      * 5.6: Book stock for a material check detail.
      *

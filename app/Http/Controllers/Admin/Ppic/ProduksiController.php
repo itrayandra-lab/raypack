@@ -1410,18 +1410,15 @@ class ProduksiController extends Controller
                     ->get();
                 }
 
-                // Fallback: ambil dari production -> poItems -> check -> details
+                // Fallback: ambil dari PpicPackagingCheck via po_item_id di ProductionPoItem
                 if ($packagingDetails->isEmpty()) {
-                    foreach ($item->production->poItems as $poItem) {
-                        if ($poItem->check && $poItem->check->details->isNotEmpty()) {
-                            $poItem->check->details->load([
-                                'packagingType.product.brand',
-                                'packagingType.uom',
-                                'packagingType.supplier',
-                                'stockReserve.stock',
-                            ]);
-                            $packagingDetails = $poItem->check->details;
-                            break;
+                    $poItemIds = $item->production->poItems->pluck('po_item_id')->filter();
+                    if ($poItemIds->isNotEmpty()) {
+                        $packagingCheck = \App\Models\PpicPackagingCheck::whereIn('po_item_id', $poItemIds)
+                            ->with(['details.packagingType.product.brand', 'details.packagingType.uom', 'details.packagingType.supplier', 'details.stockReserve.stock'])
+                            ->first();
+                        if ($packagingCheck) {
+                            $packagingDetails = $packagingCheck->details;
                         }
                     }
                 }
