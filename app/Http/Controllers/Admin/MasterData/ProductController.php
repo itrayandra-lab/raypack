@@ -251,6 +251,24 @@ class ProductController extends Controller
             'variants.*.uom_id' => 'required|exists:m_uom,id'
         ]);
 
+        if ($request->filled('no_bpom')) {
+            $exists = Product::where('name', ucwords(strtolower($request->name)))
+                ->where('no_bpom', $request->no_bpom)
+                ->exists();
+
+            if ($exists) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Validasi gagal',
+                        'errors' => ['no_bpom' => ['Produk dengan nama dan nomor BPOM ini sudah ada.']]
+                    ], 422);
+                }
+                return back()->withInput()->withErrors([
+                    'no_bpom' => 'Produk dengan nama dan nomor BPOM ini sudah ada.',
+                ]);
+            }
+        }
+
         $data = $request->only([
             'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'status'
         ]);
@@ -270,6 +288,14 @@ class ProductController extends Controller
                     'uom_id' => $variantData['uom_id']
                 ]);
             }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk berhasil ditambahkan',
+                'redirect' => route('products.index'),
+            ]);
         }
 
         return redirect()->route('products.index')->with('success', 'Produk berhasil ditambahkan');

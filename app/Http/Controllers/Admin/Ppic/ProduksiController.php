@@ -1393,10 +1393,13 @@ class ProduksiController extends Controller
                 'uom',
             ])->where('batch_no', $batchNo)->first();
 
-            // Load packaging check details via po_item_id
-            if ($item && $item->production?->po_item_id) {
-                $item->setRelation('packagingCheckDetails',
-                    \App\Models\PpicPackagingCheckDetail::whereHas('check', function ($q) use ($item) {
+            // Load packaging check details
+            if ($item) {
+                $packagingDetails = collect();
+
+                // Priority: PpicPackagingCheckDetail via po_item_id
+                if ($item->production?->po_item_id) {
+                    $packagingDetails = \App\Models\PpicPackagingCheckDetail::whereHas('check', function ($q) use ($item) {
                         $q->where('po_item_id', $item->production->po_item_id);
                     })
                     ->with([
@@ -1405,8 +1408,25 @@ class ProduksiController extends Controller
                         'packagingType.supplier',
                         'stockReserve.stock',
                     ])
-                    ->get()
-                );
+                    ->get();
+                }
+
+                // Fallback: m_packaging_type via product_id
+                if ($packagingDetails->isEmpty() && $item->production?->product_id) {
+                    $packagingTypes = \App\Models\PackagingType::with(['product.brand', 'uom', 'supplier'])
+                        ->where('product_id', $item->production->product_id)
+                        ->where('is_active', true)
+                        ->get();
+
+                    $packagingDetails = $packagingTypes->map(function ($pt) {
+                        return (object) [
+                            'packagingType' => $pt,
+                            'qty_kebutuhan' => null,
+                        ];
+                    });
+                }
+
+                $item->setRelation('packagingCheckDetails', $packagingDetails);
             } else {
                 $item?->setRelation('packagingCheckDetails', collect());
             }
