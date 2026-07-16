@@ -1073,6 +1073,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
             Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
+            Route::post('/penimbangan/{item}/pending', [PenimbanganController::class, 'pending'])->name('penimbangan.pending')->middleware('permission:ppic.produksi.update');
+            Route::post('/penimbangan/{item}/lanjut-proses', [PenimbanganController::class, 'lanjutProses'])->name('penimbangan.lanjut-proses')->middleware('permission:ppic.produksi.update');
 
             # From development
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

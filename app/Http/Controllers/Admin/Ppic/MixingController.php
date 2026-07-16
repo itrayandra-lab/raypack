@@ -18,6 +18,7 @@ use App\Models\ProductionItem;
 use App\Models\Penimbangan;
 use App\Models\FormulaProcedure;
 use App\Models\FormulaSpecification;
+use App\Models\OperationActivity;
 use App\Models\Stock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -60,6 +61,10 @@ class MixingController extends Controller
                     'm.id as mixing_id',
                     'm.status as mixing_status',
                     'm.operator_id as mixing_operator_id',
+                    'm.started_at as mixing_started_at',
+                    'm.completed_at as mixing_completed_at',
+                    'm.durasi_menit as mixing_durasi_menit',
+                    'm.berat_ruahan_aktual as mixing_berat_ruahan_aktual',
                     'op.name as operator_name',
                 ])
                 ->selectSub(function ($q) {
@@ -107,49 +112,73 @@ class MixingController extends Controller
             $getMixingStatusLabel = function($pi) {
                 $mixingStatus = $pi->mixing_status ?? null;
                 $processMap = [
-                    'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
-                    'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
-                    'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
-                    'check_qc' => ['label' => 'SELESAI',  'class' => 'label-success'],
-                    'revisi'   => ['label' => 'SELESAI',  'class' => 'label-success'],
-                    'diterima' => ['label' => 'SELESAI',  'class' => 'label-success'],
-                    'ditolak'  => ['label' => 'SELESAI',  'class' => 'label-success'],
+                    'draft'    => ['label' => 'Draft',    'class' => 'label-default'],
+                    'proses'   => ['label' => 'Diproses', 'class' => 'label-warning'],
+                    'pending'  => ['label' => 'Ditunda',  'class' => 'label-info'],
+                    'check_qc' => ['label' => 'Selesai',  'class' => 'label-success'],
+                    'revisi'   => ['label' => 'Selesai',  'class' => 'label-success'],
+                    'diterima' => ['label' => 'Selesai',  'class' => 'label-success'],
+                    'ditolak'  => ['label' => 'Selesai',  'class' => 'label-success'],
                 ];
                 $qcMap = [
-                    'check_qc' => ['label' => 'CHECK QC',  'class' => 'label-primary'],
-                    'revisi'   => ['label' => 'REVISI',    'class' => 'label-warning'],
-                    'diterima' => ['label' => 'DITERIMA',  'class' => 'label-success'],
-                    'ditolak'  => ['label' => 'DITOLAK',   'class' => 'label-danger'],
+                    'check_qc' => ['label' => 'Menunggu QC',  'class' => 'label-primary'],
+                    'revisi'   => ['label' => 'Revisi',       'class' => 'label-warning'],
+                    'diterima' => ['label' => 'Diterima',     'class' => 'label-success'],
+                    'ditolak'  => ['label' => 'Ditolak',      'class' => 'label-danger'],
                 ];
-                $process = $processMap[$mixingStatus] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+                $process = $processMap[$mixingStatus] ?? ['label' => 'Draft', 'class' => 'label-default'];
                 $qc = isset($qcMap[$mixingStatus]) ? $qcMap[$mixingStatus] : null;
                 $html = '<span class="label ' . $process['class'] . '">' . $process['label'] . '</span>';
                 if ($qc) {
-                    $html .= ' <span class="label ' . $qc['class'] . '">QC: ' . $qc['label'] . '</span>';
+                    $html .= '<br><span class="label ' . $qc['class'] . '" style="margin-top:4px;display:inline-block;">QC: ' . $qc['label'] . '</span>';
                 }
                 return $html;
             };
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('no_batch', function($pi) {
-                    return '<strong>' . $pi->batch_no . '</strong>';
+                ->addColumn('batch_produksi', function($pi) use ($fmtQty) {
+                    $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $totalProd = (float)($pi->production_total_production ?? 0);
+                    return '<div style="line-height:1.6">'
+                        . '<strong>' . $pi->batch_no . '</strong><br>'
+                        . '<small class="text-muted">' . $fmtQty($totalProd) . ' ' . $uomSymbol . '</small>'
+                        . '</div>';
                 })
-                ->addColumn('produk', function($pi) {
+                ->addColumn('produk', function($pi) use ($fmtQty) {
                     $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
                     $formulaNo = $pi->formula_no ?? '-';
+                    $netto = (float)($pi->production_netto ?? 0);
                     return '<div style="line-height:1.6">'
-                        . '<strong>' . $productName . '</strong><br>'
+                        . '<strong>' . $productName . ' ' . $fmtQty($netto) . ' ' . ($pi->uom_symbol ?? 'gr') . '</strong><br>'
                         . '<small class="text-muted">#' . $formulaNo . '</small>'
                         . '</div>';
                 })
-                ->addColumn('total_produksi', function($pi) use ($fmtQty) {
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $totalProd = (float)($pi->production_total_production ?? 0);
-                    return $fmtQty($totalProd) . ' ' . $uomSymbol;
-                })
-                ->addColumn('no_formula', function($pi) {
-                    return $pi->formula_no ?? '-';
+                ->addColumn('waktu_pengerjaan', function($pi) {
+                    $html = '<div style="line-height:1.6;font-size:12px;">';
+                    if ($pi->mixing_started_at) {
+                        $start = date('d/m/Y H:i', strtotime($pi->mixing_started_at));
+                        $html .= '<span class="text-muted">Mulai:</span> ' . $start . '<br>';
+                    } else {
+                        $html .= '<span class="text-muted">Mulai:</span> -<br>';
+                    }
+                    if ($pi->mixing_completed_at) {
+                        $end = date('d/m/Y H:i', strtotime($pi->mixing_completed_at));
+                        $html .= '<span class="text-muted">Selesai:</span> ' . $end . '<br>';
+                    } else {
+                        $html .= '<span class="text-muted">Selesai:</span> -<br>';
+                    }
+                    $dm = (int)($pi->mixing_durasi_menit ?? 0);
+                    if ($dm > 0) {
+                        $h = intdiv($dm, 60);
+                        $m = $dm % 60;
+                        $durasi = ($h > 0 ? $h . 'j ' : '') . $m . 'm';
+                        $html .= '<strong>Durasi: ' . $durasi . '</strong>';
+                    } else {
+                        $html .= '<strong>Durasi: -</strong>';
+                    }
+                    $html .= '</div>';
+                    return $html;
                 })
                 ->addColumn('operator', function($pi) {
                     return $pi->operator_name ?? '-';
@@ -167,19 +196,26 @@ class MixingController extends Controller
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="' . route('ppic.mixing.detail', $pi->id) . '"><i class="fa fa-print"></i> Detail</a></li>';
                     if (!$mixingStatus || $mixingStatus === 'draft') {
-                        $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-play"></i> Mulai Mixing</button></form></li>';
+                        $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-play"></i> Mulai Proses</button></form></li>';
                     } elseif ($mixingStatus === 'proses') {
-                        $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-forward"></i> Lanjut Mixing</button></form></li>';
+                        $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-forward"></i> Lanjutkan Proses</button></form></li>';
                     } elseif ($mixingStatus === 'pending') {
                         $hasRevisi = ($pi->qc_revisi_count ?? 0) > 0;
                         if ($hasRevisi) {
                             $csrfToken = $csrf;
-                            $btn .= '<li><form method="POST" action="' . route('ppic.mixing.lanjut-perbaikan', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrfToken . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-wrench"></i> Lanjut Perbaikan</button></form></li>';
+                            $btn .= '<li><form method="POST" action="' . route('ppic.mixing.lanjut-perbaikan', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrfToken . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-wrench"></i> Perbaiki</button></form></li>';
                         } else {
-                            $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-forward"></i> Lanjut Mixing</button></form></li>';
+                            $btn .= '<li><form method="POST" action="' . route('ppic.mixing.start', $pi->id) . '" style="display:inline"><input type="hidden" name="_token" value="' . $csrf . '"><button type="submit" class="btn btn-link" style="padding:3px 20px;border:none;display:block;width:100%;text-align:left;"><i class="fa fa-forward"></i> Lanjutkan Proses</button></form></li>';
                         }
                     } elseif ($mixingStatus === 'revisi') {
-                        $btn .= '<li><a href="' . route('ppic.mixing.edit', $pi->id) . '"><i class="fa fa-wrench"></i> Lanjut Perbaikan</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.mixing.edit', $pi->id) . '"><i class="fa fa-wrench"></i> Perbaiki</a></li>';
+                    } elseif ($mixingStatus === 'diterima') {
+                        if (!$pi->mixing_berat_ruahan_aktual) {
+                            $batchNo = e($pi->batch_no);
+                            $btn .= '<li><a href="#" class="kirim-ruahan-btn" data-item-id="' . $pi->id . '" data-batch="' . $batchNo . '"><i class="fa fa-arrow-right"></i> Kirim ke Gudang Ruahan</a></li>';
+                        } else {
+                            $btn .= '<li class="disabled"><a href="#" style="color:#999;"><i class="fa fa-check"></i> Sudah Kirim</a></li>';
+                        }
                     }
                     $btn .= '</ul>';
                     $btn .= '</div>';
@@ -192,10 +228,10 @@ class MixingController extends Controller
                           ->orWhere('f.formula_no', 'like', "%{$keyword}%");
                     });
                 })
-                ->filterColumn('no_batch', function($query, $keyword) {
+                ->filterColumn('batch_produksi', function($query, $keyword) {
                     $query->where('pi.batch_no', 'like', "%{$keyword}%");
                 })
-                ->rawColumns(['no_batch', 'produk', 'status_mixing', 'action'])
+                ->rawColumns(['batch_produksi', 'produk', 'waktu_pengerjaan', 'status_mixing', 'action'])
                 ->make(true);
         }
 
@@ -265,7 +301,9 @@ class MixingController extends Controller
         // Map formula procedures + tracking
         $procedures = collect();
         if ($check?->formula) {
-            $procedures = $check->formula->procedures->map(function ($proc) use ($mixing) {
+            $procedures = $check->formula->procedures
+                ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
+                ->map(function ($proc) use ($mixing) {
                 $tracking = null;
                 if ($mixing) {
                     $tracking = $mixing->procedureTracking->firstWhere('procedure_id', $proc->id);
@@ -383,7 +421,9 @@ class MixingController extends Controller
         // Map formula procedures + tracking
         $procedures = collect();
         if ($check?->formula) {
-            $procedures = $check->formula->procedures->map(function ($proc) use ($mixing) {
+            $procedures = $check->formula->procedures
+                ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
+                ->map(function ($proc) use ($mixing) {
                 $tracking = null;
                 if ($mixing) {
                     $tracking = $mixing->procedureTracking->firstWhere('procedure_id', $proc->id);
@@ -502,7 +542,9 @@ class MixingController extends Controller
 
         $procedures = collect();
         if ($check?->formula) {
-            $procedures = $check->formula->procedures->map(function ($proc) use ($mixing) {
+            $procedures = $check->formula->procedures
+                ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
+                ->map(function ($proc) use ($mixing) {
                 $tracking = $mixing?->procedureTracking->firstWhere('procedure_id', $proc->id);
                 return (object) [
                     'id'          => $proc->id,
@@ -566,6 +608,14 @@ class MixingController extends Controller
         if ($item->mixing) {
             if ($item->mixing->status === 'pending') {
                 $item->mixing->update(['status' => 'proses']);
+                OperationActivity::create([
+                    'context_type' => Mixing::class,
+                    'context_id'   => $item->mixing->id,
+                    'activity'     => 'RESUME',
+                    'note'         => 'Lanjutkan Proses',
+                    'created_by'   => Auth::id(),
+                    'started_at'   => now(),
+                ]);
                 return redirect()->route('ppic.mixing.show', $item->id)
                     ->with('success', 'Mixing dilanjutkan kembali.');
             }
@@ -604,6 +654,15 @@ class MixingController extends Controller
                 ]);
             }
         }
+
+        OperationActivity::create([
+            'context_type' => Mixing::class,
+            'context_id'   => $mixing->id,
+            'activity'     => 'START',
+            'note'         => 'Mulai Proses',
+            'created_by'   => Auth::id(),
+            'started_at'   => now(),
+        ]);
 
         return redirect()->route('ppic.mixing.show', $item->id)
             ->with('success', 'Mixing dimulai.');
@@ -1023,10 +1082,13 @@ class MixingController extends Controller
             }
             if ($targetStep === 3) {
                 // Step 2 → 3: semua prosedur harus Sudah Dikerjakan
-                $belumSelesai = $mixing->procedureTracking()->where('procedure_status', '!=', 'done')->count();
+                $belumSelesai = $mixing->procedureTracking()
+                    ->whereHas('procedure', fn($q) => $q->where('description', 'not like', '%pengecekan%'))
+                    ->where('procedure_status', '!=', 'done')
+                    ->count();
                 if ($belumSelesai > 0) {
                     return redirect()->back()
-                        ->with('error', 'Semua prosedur harus berstatus "Sudah Dikerjakan" sebelum lanjut ke Step 3.');
+                        ->with('error', 'Semua prosedur harus berstatus Sudah Dikerjakan sebelum lanjut ke Step 3.');
                 }
             }
         }
@@ -1037,14 +1099,27 @@ class MixingController extends Controller
             ->with('success', 'Berpindah ke step ' . $targetStep . '.');
     }
 
-    public function pending(ProductionItem $item)
+    public function pending(Request $request, ProductionItem $item)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
         $mixing = $item->mixing;
         abort_if(!$mixing || !in_array($mixing->status, ['proses', 'revisi']), 404);
 
+        $request->validate([
+            'note' => 'required|string|max:500',
+        ]);
+
         $mixing->update(['status' => 'pending']);
+
+        OperationActivity::create([
+            'context_type' => Mixing::class,
+            'context_id'   => $mixing->id,
+            'activity'     => 'PENDING',
+            'note'         => $request->note,
+            'created_by'   => Auth::id(),
+            'started_at'   => now(),
+        ]);
 
         return redirect()->route('ppic.mixing.edit', $item->id)
             ->with('success', 'Mixing di-pending.');
@@ -1057,9 +1132,22 @@ class MixingController extends Controller
         $mixing = $item->mixing;
         abort_if(!$mixing || !in_array($mixing->status, ['proses', 'revisi']) || $mixing->step < 3, 404);
 
+        $now = now();
+
         $mixing->update([
-            'status'       => 'check_qc',
-            'completed_at' => now(),
+            'status'        => 'check_qc',
+            'completed_at'  => $now,
+            'durasi_menit'  => $this->hitungDurasiMixing($mixing),
+        ]);
+
+        OperationActivity::create([
+            'context_type' => Mixing::class,
+            'context_id'   => $mixing->id,
+            'activity'     => 'FINISH',
+            'note'         => 'Selesaikan Proses',
+            'created_by'   => Auth::id(),
+            'started_at'   => $now,
+            'ended_at'     => $now,
         ]);
 
         return redirect()->route('ppic.mixing.detail', $item->id)
@@ -1373,6 +1461,29 @@ class MixingController extends Controller
             $mixing->update(['status' => 'revisi', 'step' => 3]);
         }
 
+        $isResume = false;
+        $activities = $mixing->activities()->orderBy('started_at')->get();
+        $firstFinish = $activities->where('activity', 'FINISH')->first();
+        if ($firstFinish) {
+            $revStart = $activities->where('activity', 'START')->firstWhere('started_at', '>', $firstFinish->started_at);
+            if ($revStart) {
+                $lastRevPending = $activities->where('activity', 'PENDING')->where('started_at', '>', $revStart->started_at)->last();
+                $resumeAfterPending = $lastRevPending ? $activities->where('activity', 'RESUME')->where('started_at', '>', $lastRevPending->started_at)->first() : null;
+                if ($lastRevPending && !$resumeAfterPending) {
+                    $isResume = true;
+                }
+            }
+        }
+
+        OperationActivity::create([
+            'context_type' => Mixing::class,
+            'context_id'   => $mixing->id,
+            'activity'     => $isResume ? 'RESUME' : 'START',
+            'note'         => $isResume ? 'Lanjutkan Revisi' : 'Mulai Revisi',
+            'created_by'   => Auth::id(),
+            'started_at'   => now(),
+        ]);
+
         return redirect()->route('ppic.mixing.edit', $item->id);
     }
 
@@ -1423,13 +1534,13 @@ class MixingController extends Controller
                 ->addColumn('tgl_selesai', fn($pi) => $pi->mixing_completed_at ? date('d/m/Y H:i', strtotime($pi->mixing_completed_at)) : '-')
                 ->addColumn('status_qc', function($pi) {
                     $processMap = [
-                        'draft'    => 'DRAFT',
-                        'proses'   => 'PROSES',
-                        'pending'  => 'PENDING',
-                        'check_qc' => 'SELESAI',
-                        'revisi'   => 'SELESAI',
-                        'diterima' => 'SELESAI',
-                        'ditolak'  => 'SELESAI',
+                        'draft'    => 'Draft',
+                        'proses'   => 'Diproses',
+                        'pending'  => 'Ditunda',
+                        'check_qc' => 'Selesai',
+                        'revisi'   => 'Selesai',
+                        'diterima' => 'Selesai',
+                        'ditolak'  => 'Selesai',
                     ];
                     $processClass = [
                         'draft'    => 'label-default',
@@ -1441,13 +1552,13 @@ class MixingController extends Controller
                         'ditolak'  => 'label-success',
                     ];
                     $qcLabels = [
-                        'check_qc' => ['label' => 'MENUNGGU QC', 'class' => 'label-primary'],
-                        'revisi'   => ['label' => 'REVISI', 'class' => 'label-warning'],
-                        'diterima' => ['label' => 'DITERIMA', 'class' => 'label-success'],
-                        'ditolak'  => ['label' => 'DITOLAK', 'class' => 'label-danger'],
+                        'check_qc' => ['label' => 'Menunggu QC', 'class' => 'label-primary'],
+                        'revisi'   => ['label' => 'Revisi', 'class' => 'label-warning'],
+                        'diterima' => ['label' => 'Diterima', 'class' => 'label-success'],
+                        'ditolak'  => ['label' => 'Ditolak', 'class' => 'label-danger'],
                     ];
                     $st = $pi->mixing_status;
-                    $pLabel = $processMap[$st] ?? 'DRAFT';
+                    $pLabel = $processMap[$st] ?? 'Draft';
                     $pClass = $processClass[$st] ?? 'label-default';
                     $html = '<span class="label ' . $pClass . '">' . $pLabel . '</span>';
                     if (isset($qcLabels[$st])) {
@@ -1492,6 +1603,41 @@ class MixingController extends Controller
 
         $page = 'PPIC - QC Mixing';
         return view('pages.admin.ppic.mixing.qc_index', compact('page', 'statusCounts', 'statusFilter'));
+    }
+
+    private function hitungDurasiMixing(Mixing $mixing): int
+    {
+        $activities = $mixing->activities()->orderBy('started_at')->get();
+
+        $totalSeconds = 0;
+        $currentStart = null;
+        $currentPendingSeconds = 0;
+        $pendingStarted = null;
+
+        foreach ($activities as $act) {
+            if ($act->activity === 'START') {
+                $currentStart = $act->started_at;
+                $currentPendingSeconds = 0;
+                $pendingStarted = null;
+            } elseif ($act->activity === 'PENDING') {
+                $pendingStarted = $act->started_at;
+            } elseif ($act->activity === 'RESUME' && $pendingStarted) {
+                $currentPendingSeconds += $act->started_at->diffInSeconds($pendingStarted, true);
+                $pendingStarted = null;
+            } elseif ($act->activity === 'FINISH' && $currentStart) {
+                $totalSeconds += $act->started_at->diffInSeconds($currentStart, true) - $currentPendingSeconds;
+                $currentStart = null;
+                $currentPendingSeconds = 0;
+                $pendingStarted = null;
+            }
+        }
+
+        // Siklus terakhir yang belum ada FINISH (karena hitungDurasiMixing dipanggil sebelum FINISH dibuat)
+        if ($currentStart) {
+            $totalSeconds += now()->diffInSeconds($currentStart, true) - $currentPendingSeconds;
+        }
+
+        return max(0, (int) round($totalSeconds / 60));
     }
 
     public function qcShow(ProductionItem $item)

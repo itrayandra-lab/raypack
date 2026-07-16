@@ -20,7 +20,7 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
                             <span class="status-icon bg-gray-dark"><i class="fa fa-file-o"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DRAFT</span>
+                                <span class="status-label">Draft</span>
                                 <span class="status-count" id="count-draft">{{ $statusCounts['draft'] }}</span>
                             </div>
                         </a>
@@ -29,8 +29,17 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="diproses">
                             <span class="status-icon bg-warning"><i class="fa fa-spinner"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DIPROSES</span>
+                                <span class="status-label">Diproses</span>
                                 <span class="status-count" id="count-diproses">{{ $statusCounts['diproses'] }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li class="status-item">
+                        <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                            <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
+                            <div class="status-info">
+                                <span class="status-label">Ditunda</span>
+                                <span class="status-count" id="count-pending">{{ $statusCounts['pending'] }}</span>
                             </div>
                         </a>
                     </li>
@@ -38,7 +47,7 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="menunggu_qc">
                             <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
                             <div class="status-info">
-                                <span class="status-label">MENUNGGU QC</span>
+                                <span class="status-label">Menunggu QC</span>
                                 <span class="status-count" id="count-menunggu_qc">{{ $statusCounts['menunggu_qc'] }}</span>
                             </div>
                         </a>
@@ -47,7 +56,7 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="karantina">
                             <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
                             <div class="status-info">
-                                <span class="status-label">KARANTINA</span>
+                                <span class="status-label">Karantina</span>
                                 <span class="status-count" id="count-karantina">{{ $statusCounts['karantina'] }}</span>
                             </div>
                         </a>
@@ -56,7 +65,7 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="release">
                             <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
                             <div class="status-info">
-                                <span class="status-label">RELEASE</span>
+                                <span class="status-label">Release</span>
                                 <span class="status-count" id="count-release">{{ $statusCounts['release'] }}</span>
                             </div>
                         </a>
@@ -65,7 +74,7 @@
                         <a href="javascript:void(0)" class="status-link status-filter" data-status="reject">
                             <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DITOLAK</span>
+                                <span class="status-label">Reject</span>
                                 <span class="status-count" id="count-reject">{{ $statusCounts['reject'] }}</span>
                             </div>
                         </a>

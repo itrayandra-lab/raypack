@@ -8,13 +8,13 @@
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $canEdit = auth()->user()->can('ppic.produksi.update');
     $mixingProcessStatus = [
-        'draft'     => 'DRAFT',
-        'proses'    => 'PROSES',
-        'pending'   => 'PENDING',
-        'check_qc'  => 'SELESAI',
-        'revisi'    => 'SELESAI',
-        'diterima'  => 'SELESAI',
-        'ditolak'   => 'SELESAI',
+        'draft'     => 'Draft',
+        'proses'    => 'Diproses',
+        'pending'   => 'Ditunda',
+        'check_qc'  => 'Selesai',
+        'revisi'    => 'Selesai',
+        'diterima'  => 'Selesai',
+        'ditolak'   => 'Selesai',
     ];
     $mixingProcessClass = [
         'draft'     => 'label-default',
@@ -26,18 +26,36 @@
         'ditolak'   => 'label-success',
     ];
     $qcStatus = [
-        'check_qc'  => ['label' => 'CHECK QC',  'class' => 'label-primary'],
-        'revisi'    => ['label' => 'REVISI',    'class' => 'label-warning'],
-        'diterima'  => ['label' => 'DITERIMA',  'class' => 'label-success'],
-        'ditolak'   => ['label' => 'DITOLAK',   'class' => 'label-danger'],
+        'check_qc'  => ['label' => 'Menunggu QC',  'class' => 'label-primary'],
+        'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
+        'diterima'  => ['label' => 'Diterima',  'class' => 'label-success'],
+        'ditolak'   => ['label' => 'Ditolak',   'class' => 'label-danger'],
     ];
-    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'DRAFT';
+    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'Draft';
     $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
     $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
     $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
     $currentStep = $mixing ? min((int)($mixing->step ?? 1), 4) : 1;
     if ($mixing && $mixing->status === 'revisi') {
         $currentStep = 3;
+    }
+
+    $revisionStarted = false;
+    $revisionIsPending = false;
+    if ($mixing) {
+        $actList = $mixing->activities()->orderBy('started_at')->get();
+        $firstFinish = $actList->where('activity', 'FINISH')->first();
+        if ($firstFinish) {
+            $revStart = $actList->where('activity', 'START')->firstWhere('started_at', '>', $firstFinish->started_at);
+            if ($revStart) {
+                $revisionStarted = true;
+                $lastRevPending = $actList->where('activity', 'PENDING')->where('started_at', '>', $revStart->started_at)->last();
+                $resumeAfterPending = $lastRevPending ? $actList->where('activity', 'RESUME')->where('started_at', '>', $lastRevPending->started_at)->first() : null;
+                if ($lastRevPending && !$resumeAfterPending) {
+                    $revisionIsPending = true;
+                }
+            }
+        }
     }
 
     $stepTitles = [
@@ -584,19 +602,32 @@
                         </a>
                         @if($mixing)
                             @php $hasQcRevisi = $mixing->qcRecords->where('status', 'revisi')->count() > 0; @endphp
-                            @if(in_array($mixing->status, ['proses', 'revisi']))
-                                <form method="POST" action="{{ route('ppic.mixing.pending', $item->id) }}" style="display: inline;">
+                            @if($mixing->status === 'revisi' && !$revisionStarted)
+                                <form method="POST" action="{{ route('ppic.mixing.lanjut-perbaikan', $item->id) }}" style="display: inline;">
                                     @csrf
                                     <button type="submit" class="action-btn warning">
-                                        <i class="fa fa-pause"></i>
-                                        Pending
+                                        <i class="fa fa-play"></i>
+                                        Mulai Perbaikan
                                     </button>
                                 </form>
+                            @elseif($mixing->status === 'revisi' && $revisionIsPending)
+                                <form method="POST" action="{{ route('ppic.mixing.lanjut-perbaikan', $item->id) }}" style="display: inline;">
+                                    @csrf
+                                    <button type="submit" class="action-btn warning">
+                                        <i class="fa fa-play"></i>
+                                        Lanjut Perbaikan
+                                    </button>
+                                </form>
+                            @elseif(($mixing->status === 'revisi' && $revisionStarted) || $mixing->status === 'proses')
+                                <button type="button" class="action-btn warning" data-toggle="modal" data-target="#modalTunda">
+                                    <i class="fa fa-pause"></i>
+                                    Tunda
+                                </button>
                             @elseif($mixing->status === 'pending' && $hasQcRevisi)
                                 <form method="POST" action="{{ route('ppic.mixing.lanjut-perbaikan', $item->id) }}" style="display: inline;">
                                     @csrf
                                     <button type="submit" class="action-btn warning">
-                                        <i class="fa fa-wrench"></i>
+                                        <i class="fa fa-play"></i>
                                         Lanjut Perbaikan
                                     </button>
                                 </form>
@@ -605,14 +636,14 @@
                                     @csrf
                                     <button type="submit" class="action-btn primary">
                                         <i class="fa fa-play"></i>
-                                        Lanjutkan
+                                        Lanjutkan Proses
                                     </button>
                                 </form>
                             @endif
                         @endif
                     </div>
                 </div>
-                <div class="info-grid" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="info-grid" style="grid-template-columns: repeat(4, 1fr);">
                     <div class="info-item">
                         <span class="info-label">No. Batch</span>
                         <span class="info-value">{{ $item->batch_no }}</span>
@@ -658,11 +689,31 @@
                         <span class="info-label">Operator Mixing</span>
                         <span class="info-value">{{ $mixing && $mixing->operator ? $mixing->operator->name : '-' }}</span>
                     </div>
+                    <div class="info-item">
+                        <span class="info-label">Tgl Mulai</span>
+                        <span class="info-value">{{ $mixing?->started_at ? date('d/m/Y H:i', strtotime($mixing->started_at)) : '-' }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Tgl Selesai</span>
+                        <span class="info-value">{{ $mixing?->completed_at ? date('d/m/Y H:i', strtotime($mixing->completed_at)) : '-' }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Waktu Efektif</span>
+                        <span class="info-value">
+                            @php $dm = (int)($mixing?->durasi_menit ?? 0); @endphp
+                            @if($dm > 0)
+                                @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp
+                                {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit
+                            @else
+                                -
+                            @endif
+                        </span>
+                    </div>
                 </div>
                 <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #f3f4f6;">
                     <span class="status-badge success" style="background: #d1fae5; color: #065f46;">
                         <i class="fa fa-check-circle"></i>
-                        Data ini telah dilakukan penimbangan dengan status RELEASE
+                        Data ini telah dilakukan penimbangan dengan status Release
                     </span>
                 </div>
             </div>
@@ -801,6 +852,20 @@
                                                 </tbody>
                                             </table>
                                         </div>
+                                    @endif
+
+                                    @if($mixing->status === 'diterima')
+                                        @if($canEdit && !$mixing->berat_ruahan_aktual)
+                                        <div style="margin-top:20px; padding:15px; border:2px dashed #4caf50; border-radius:8px; text-align:center;">
+                                            <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> QC Diterima</h4>
+                                            <p style="margin-bottom:0;">Ruahan dari proses mixing ini siap untuk dikirim ke gudang ruahan. <br><small class="text-muted">Gunakan tombol Kirim di halaman daftar mixing.</small></p>
+                                        </div>
+                                        @elseif($mixing->berat_ruahan_aktual)
+                                        <div style="margin-top:20px; padding:15px; border:2px solid #4caf50; border-radius:8px; text-align:center; background:#f1f8e9;">
+                                            <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> Ruahan Sudah Dikirim ke Gudang</h4>
+                                            <p>Berat: <strong>{{ number_format((float)$mixing->berat_ruahan_aktual, 2, ',', '.') }} gr</strong></p>
+                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             @else
@@ -1586,14 +1651,14 @@
                                             </button>
                                         </form>
                                     </div>
-                                    @if(in_array($mixing->status, ['proses', 'revisi']))
+                                    @if($mixing->status === 'proses' || ($mixing->status === 'revisi' && $revisionStarted))
                                     <form method="POST" action="{{ route('ppic.mixing.selesai', $item->id) }}" style="display: inline;"
-                                           onsubmit="return confirm('Selesaikan proses mixing? Status akan berubah menjadi CHECK QC dan menunggu pengecekan QC.');"
+                                           onsubmit="return confirm('Selesaikan proses mixing? Status akan berubah menjadi Menunggu QC.');"
                                     >
                                         @csrf
                                         <button type="submit" class="action-btn success">
                                             <i class="fa fa-check"></i>
-                                            Selesai Mixing
+                                            Selesaikan Proses
                                         </button>
                                     </form>
                                     @endif
@@ -1623,7 +1688,7 @@
                             @csrf
                             <button type="submit" class="action-btn primary">
                                 <i class="fa fa-play"></i>
-                                Mulai Mixing
+                                Mulai Proses
                             </button>
                         </form>
                     </div>
@@ -1631,6 +1696,31 @@
             </div>
         </div>
     @endif
+</div>
+
+{{-- Modal Tunda --}}
+<div class="modal fade" id="modalTunda" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form method="POST" action="{{ route('ppic.mixing.pending', $item->id) }}">
+            @csrf
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">Tunda Proses Mixing</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Alasan Penundaan <span style="color:red;">*</span></label>
+                        <textarea name="note" class="form-control" rows="3" placeholder="Masukkan alasan penundaan..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning"><i class="fa fa-pause"></i> Tunda Proses</button>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
 @endsection
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Models\OperationActivity;
 use App\Models\Penimbangan;
 use App\Models\ProductionItem;
 use App\Models\Stock;
@@ -18,16 +19,44 @@ class PenimbanganController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        if (in_array($item->penimbangan_status, ['draft', 'revisi', 'karantina'])) {
-            $item->update(['penimbangan_status' => 'diproses']);
-        }
-
         $item->load([
             'production.check.poItem.product.brand',
             'production.check.formula',
             'production.check.uom',
+            'production.product.brand',
+            'production.formula',
             'machine',
+            'penimbanganActivities',
         ]);
+
+        if (in_array($item->penimbangan_status, ['draft', 'revisi', 'karantina'])) {
+            $item->update(['penimbangan_status' => 'diproses']);
+        }
+
+        if ($item->penimbangan_status === 'pending') {
+            $item->update(['penimbangan_status' => 'diproses']);
+            OperationActivity::create([
+                'context_type' => ProductionItem::class,
+                'context_id'   => $item->id,
+                'activity'     => 'RESUME',
+                'note'         => 'Lanjutkan Proses',
+                'created_by'   => Auth::id(),
+                'started_at'   => now(),
+            ]);
+        }
+
+        if (!$item->penimbangan_started_at) {
+            $now = now();
+            $item->update(['penimbangan_started_at' => $now]);
+            OperationActivity::create([
+                'context_type' => ProductionItem::class,
+                'context_id'   => $item->id,
+                'activity'     => 'START',
+                'note'         => 'Mulai Proses',
+                'created_by'   => Auth::id(),
+                'started_at'   => $now,
+            ]);
+        }
 
         $prod = $item->production;
         $check = $prod?->check;
@@ -98,66 +127,121 @@ class PenimbanganController extends Controller
 
         $request->validate([
             'qty_actual'           => 'required|array',
-            'qty_actual.*'         => 'numeric|min:0',
+            'qty_actual.*'         => 'nullable|numeric|min:0',
             'check_detail_id'      => 'required|array',
             'check_detail_id.*'    => 'numeric',
         ]);
 
         $user = Auth::user();
-        $checkDetailIds = $request->check_detail_id;
-        $qtyActuals = $request->qty_actual;
+        $this->simpanDataPenimbangan($request, $item, $user);
 
-        DB::transaction(function () use ($checkDetailIds, $qtyActuals, $item, $user) {
-            foreach ($checkDetailIds as $i => $cdId) {
-                $qtyActual = (float)($qtyActuals[$i] ?? 0);
-                $existing = Penimbangan::where('production_item_id', $item->id)
-                    ->where('check_detail_id', $cdId)
-                    ->first();
+        $completedStatuses = ['menunggu_qc', 'revisi', 'karantina', 'release', 'reject'];
+        if (in_array($item->penimbangan_status, $completedStatuses)) {
+            return redirect()->route('ppic.produksi.penimbangan')
+                ->with('success', 'Data penimbangan berhasil diperbarui.');
+        }
 
-                if ($existing) {
-                    $existing->update([
-                        'qty_actual'  => $qtyActual,
-                        'operator_id' => $user->id,
-                        'status'      => 'pending',
-                    ]);
-                } else {
-                    $dt = PpicMaterialCheckDetail::with('ingredientMaster')->find($cdId);
-                    if (!$dt) continue;
+        $item->update(['penimbangan_status' => 'menunggu_qc']);
 
-                    $reserve = StockReserve::with('stock.supplier')->find($dt->stock_reserve_id);
+        if ($item->penimbangan_started_at) {
+            $now = now();
+            $item->update(['penimbangan_completed_at' => $now]);
 
-                    Penimbangan::create([
-                        'production_item_id'   => $item->id,
-                        'check_detail_id'      => $cdId,
-                        'ingredient_master_id' => $dt->ingredient_master_id,
-                        'stock_id'             => $reserve?->stock_id,
-                        'nama_bahan'           => $dt->ingredientMaster?->name ?? '-',
-                        'supplier_name'        => $reserve?->stock?->supplier?->supplier_name ?? $dt->supplier?->name ?? '-',
-                        'batch_no'             => $reserve?->stock?->batch_number ?? '-',
-                        'qty_required'         => (float)($dt->qty_kebutuhan ?? 0),
-                        'qty_actual'           => $qtyActual,
-                        'operator_id'          => $user->id,
-                        'status'               => 'pending',
-                    ]);
-                }
-            }
+            $activities = $item->penimbanganActivities()->orderBy('started_at')->get();
+            $durasiMenit = $this->hitungDurasiPenimbangan($activities);
 
-            $totalItems = Penimbangan::where('production_item_id', $item->id)->count();
-            $completedItems = Penimbangan::where('production_item_id', $item->id)
-                ->where('qty_actual', '>', 0)
-                ->count();
+            $item->update(['penimbangan_durasi_menit' => $durasiMenit]);
 
-            if ($totalItems > 0 && $completedItems >= $totalItems) {
-                $item->update(['penimbangan_status' => 'menunggu_qc']);
-            } else {
-                if (in_array($item->penimbangan_status, ['draft', 'revisi', 'karantina'])) {
-                    $item->update(['penimbangan_status' => 'diproses']);
-                }
-            }
-        });
+            OperationActivity::create([
+                'context_type' => ProductionItem::class,
+                'context_id'   => $item->id,
+                'activity'     => 'FINISH',
+                'note'         => 'Selesaikan Proses',
+                'created_by'   => Auth::id(),
+                'started_at'   => $now,
+                'ended_at'     => $now,
+            ]);
+        }
 
         return redirect()->route('ppic.produksi.penimbangan')
             ->with('success', 'Data penimbangan berhasil disimpan.');
+    }
+
+    public function pending(Request $request, ProductionItem $item)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        abort_if(!$item->penimbangan_started_at || $item->penimbangan_completed_at, 404);
+
+        $request->validate([
+            'qty_actual'           => 'required|array',
+            'qty_actual.*'         => 'nullable|numeric|min:0',
+            'check_detail_id'      => 'required|array',
+            'check_detail_id.*'    => 'numeric',
+        ]);
+
+        $user = Auth::user();
+        $this->simpanDataPenimbangan($request, $item, $user);
+
+        $now = now();
+        $item->update(['penimbangan_status' => 'pending']);
+        OperationActivity::create([
+            'context_type' => ProductionItem::class,
+            'context_id'   => $item->id,
+            'activity'     => 'PENDING',
+            'note'         => $request->pending_note ?? 'Ditunda',
+            'created_by'   => Auth::id(),
+            'started_at'   => $now,
+        ]);
+
+        return redirect()->route('ppic.produksi.penimbangan')
+            ->with('success', 'Penimbangan di-pending. Data telah tersimpan.');
+    }
+
+    public function lanjutProses(ProductionItem $item)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        abort_if(!$item->penimbangan_started_at || $item->penimbangan_completed_at, 404);
+
+        $now = now();
+        $item->update(['penimbangan_status' => 'diproses']);
+        OperationActivity::create([
+            'context_type' => ProductionItem::class,
+            'context_id'   => $item->id,
+            'activity'     => 'RESUME',
+            'note'         => 'Lanjutkan Proses',
+            'created_by'   => Auth::id(),
+            'started_at'   => $now,
+        ]);
+
+        return redirect()->route('ppic.produksi.penimbangan.proses', $item->id)
+            ->with('success', 'Penimbangan dilanjutkan.');
+    }
+
+    private function hitungDurasiPenimbangan($activities)
+    {
+        $start = null;
+        $totalPendingSeconds = 0;
+        $pendingTime = null;
+
+        foreach ($activities as $act) {
+            if ($act->activity === 'START') {
+                $start = $act->started_at;
+            } elseif ($act->activity === 'PENDING') {
+                $pendingTime = $act->started_at;
+            } elseif ($act->activity === 'RESUME' && $pendingTime) {
+                $totalPendingSeconds += $act->started_at->diffInSeconds($pendingTime, true);
+                $pendingTime = null;
+            }
+        }
+
+        if (!$start) return 0;
+
+        $finish = $activities->where('activity', 'FINISH')->first()?->started_at ?? now();
+        $totalSeconds = $finish->diffInSeconds($start, true) - $totalPendingSeconds;
+
+        return max(0, (int) round($totalSeconds / 60));
     }
 
     public function qcIndex(Request $request)
@@ -290,5 +374,47 @@ class PenimbanganController extends Controller
         $statusLabel = $statusLabels[$request->status] ?? $request->status;
         return redirect()->route('ppic.penimbangan.qc.index')
             ->with('success', "Hasil penimbangan batch {$item->batch_no} telah {$statusLabel}.");
+    }
+
+    private function simpanDataPenimbangan(Request $request, ProductionItem $item, $user)
+    {
+        $checkDetailIds = $request->check_detail_id;
+        $qtyActuals = $request->qty_actual;
+
+        DB::transaction(function () use ($checkDetailIds, $qtyActuals, $item, $user) {
+            foreach ($checkDetailIds as $i => $cdId) {
+                $qtyActual = (float)($qtyActuals[$i] ?? 0);
+                $existing = Penimbangan::where('production_item_id', $item->id)
+                    ->where('check_detail_id', $cdId)
+                    ->first();
+
+                if ($existing) {
+                    $existing->update([
+                        'qty_actual'  => $qtyActual,
+                        'operator_id' => $user->id,
+                        'status'      => 'pending',
+                    ]);
+                } else {
+                    $dt = PpicMaterialCheckDetail::with('ingredientMaster')->find($cdId);
+                    if (!$dt) continue;
+
+                    $reserve = StockReserve::with('stock.supplier')->find($dt->stock_reserve_id);
+
+                    Penimbangan::create([
+                        'production_item_id'   => $item->id,
+                        'check_detail_id'      => $cdId,
+                        'ingredient_master_id' => $dt->ingredient_master_id,
+                        'stock_id'             => $reserve?->stock_id,
+                        'nama_bahan'           => $dt->ingredientMaster?->name ?? '-',
+                        'supplier_name'        => $reserve?->stock?->supplier?->supplier_name ?? $dt->supplier?->name ?? '-',
+                        'batch_no'             => $reserve?->stock?->batch_number ?? '-',
+                        'qty_required'         => (float)($dt->qty_kebutuhan ?? 0),
+                        'qty_actual'           => $qtyActual,
+                        'operator_id'          => $user->id,
+                        'status'               => 'pending',
+                    ]);
+                }
+            }
+        });
     }
 }

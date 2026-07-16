@@ -292,7 +292,7 @@ class ProduksiController extends Controller
 
             if ($request->filled('status_filter') && $request->status_filter !== 'all') {
                 if ($request->status_filter === 'revisi') {
-                    $query->whereIn('pi.penimbangan_status', ['revisi', 'pending', 'karantina']);
+                    $query->whereIn('pi.penimbangan_status', ['revisi', 'karantina']);
                 } else {
                     $query->where('pi.penimbangan_status', $request->status_filter);
                 }
@@ -331,10 +331,8 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('setup_produksi', function($pi) {
-                    $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong>'
-                        . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
@@ -342,12 +340,8 @@ class ProduksiController extends Controller
                     $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
                     $qtyInUom = $pi->qty / $kgFactor;
                     $qtyBatch = $fmtQty($qtyInUom) . ' ' . $uomSymbol;
-                    $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
-                    $estimasi = number_format(round($hasil), 0, ',', '.');
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $qtyBatch . '</span><br>'
-                        . '<span>Estimasi: ' . $estimasi . ' pcs</span>'
+                        . '<span>Qty: ' . $qtyBatch . '</span>'
                         . '</div>';
                 })
                 ->addColumn('keterangan', function($pi) {
@@ -367,17 +361,17 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('status', function($pi) {
                     $labels = [
-                        'draft'       => ['label' => 'DRAFT',       'class' => 'label-default'],
-                        'diproses'    => ['label' => 'DIPROSES',    'class' => 'label-warning'],
-                        'menunggu_qc' => ['label' => 'MENUNGGU QC', 'class' => 'label-info'],
-                        'revisi'      => ['label' => 'REVISI',      'class' => 'label-danger'],
-                        'karantina'   => ['label' => 'KARANTINA',   'class' => 'label-warning'],
-                        'pending'     => ['label' => 'PENDING',     'class' => 'label-default'],
-                        'release'     => ['label' => 'RELEASE',     'class' => 'label-success'],
-                        'reject'      => ['label' => 'DITOLAK',     'class' => 'label-danger'],
+                        'draft'       => ['label' => 'Draft',       'class' => 'label-default'],
+                        'diproses'    => ['label' => 'Diproses',    'class' => 'label-warning'],
+                        'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
+                        'revisi'      => ['label' => 'Revisi',      'class' => 'label-danger'],
+                        'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
+                        'pending'     => ['label' => 'Ditunda',     'class' => 'label-default'],
+                        'release'     => ['label' => 'Release',     'class' => 'label-success'],
+                        'reject'      => ['label' => 'Reject',      'class' => 'label-danger'],
                     ];
                     $status = $pi->penimbangan_status ?? 'draft';
-                    $s = $labels[$status] ?? ['label' => 'DRAFT', 'class' => 'label-default'];
+                    $s = $labels[$status] ?? ['label' => 'Draft', 'class' => 'label-default'];
                     return '<span class="label ' . $s['class'] . '" style="font-size:11px;">' . $s['label'] . '</span>';
                 })
                 ->addColumn('action', function($pi) {
@@ -386,17 +380,21 @@ class ProduksiController extends Controller
                     $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                     $btn .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span>';
                     $btn .= '</button>';
-                    $btn .= '<ul class="dropdown-menu">';
+                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $btn .= '<li><a href="' . route('ppic.produksi.show-item', $pi->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                    $btn .= '<li class="divider"></li>';
                     if ($status === 'draft') {
-                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-play"></i> Mulai Penimbangan</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-play"></i> Mulai Proses</a></li>';
                     } elseif ($status === 'diproses') {
-                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-forward"></i> Lanjutkan Penimbangan</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-forward"></i> Lanjutkan Proses</a></li>';
+                    } elseif ($status === 'pending') {
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-play"></i> Lanjutkan Proses</a></li>';
                     } elseif (in_array($status, ['revisi', 'karantina'])) {
-                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-pencil"></i> Perbaiki Penimbangan</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-pencil"></i> Perbaiki</a></li>';
                     } elseif ($status === 'menunggu_qc') {
+                        $btn .= '<li><a href="' . route('ppic.produksi.penimbangan.proses', $pi->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                         $btn .= '<li><a href="' . route('ppic.penimbangan.qc.index') . '"><i class="fa fa-check-circle"></i> Lihat QC</a></li>';
                     }
-                    $btn .= '<li><a href="' . route('ppic.produksi.show-item', $pi->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
                     $btn .= '</ul>';
                     $btn .= '</div>';
                     return $btn;
@@ -407,14 +405,15 @@ class ProduksiController extends Controller
 
         $baseQuery = ProductionItem::where(function($q) {
             $q->where('status', 'in_progress')
-              ->orWhereIn('penimbangan_status', ['draft', 'diproses', 'menunggu_qc', 'revisi', 'karantina']);
+              ->orWhereIn('penimbangan_status', ['draft', 'diproses', 'pending', 'menunggu_qc', 'revisi', 'karantina']);
         });
 
         $statusCounts = [
             'draft'       => (clone $baseQuery)->where('penimbangan_status', 'draft')->count(),
             'diproses'    => (clone $baseQuery)->where('penimbangan_status', 'diproses')->count(),
+            'pending'     => (clone $baseQuery)->where('penimbangan_status', 'pending')->count(),
             'menunggu_qc' => (clone $baseQuery)->where('penimbangan_status', 'menunggu_qc')->count(),
-            'revisi'      => (clone $baseQuery)->whereIn('penimbangan_status', ['revisi', 'pending'])->count(),
+            'revisi'      => (clone $baseQuery)->where('penimbangan_status', 'revisi')->count(),
             'karantina'   => (clone $baseQuery)->where('penimbangan_status', 'karantina')->count(),
             'release'     => (clone $baseQuery)->where('penimbangan_status', 'release')->count(),
             'reject'      => (clone $baseQuery)->where('penimbangan_status', 'reject')->count(),

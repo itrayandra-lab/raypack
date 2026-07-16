@@ -8,11 +8,11 @@
     $nettoLabel = $prod?->netto ?? 0;
 
     $statusLabels = [
-        'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
-        'proses'   => ['label' => 'PROSES',   'class' => 'label-success'],
-        'pending'  => ['label' => 'PENDING',  'class' => 'label-warning'],
-        'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
-        'selesai'  => ['label' => 'SELESAI',  'class' => 'label-success'],
+        'draft'    => ['label' => 'Draft',   'class' => 'label-default'],
+        'proses'   => ['label' => 'Diproses','class' => 'label-success'],
+        'pending'  => ['label' => 'Ditunda', 'class' => 'label-warning'],
+        'revisi'   => ['label' => 'Revisi',  'class' => 'label-warning'],
+        'selesai'  => ['label' => 'Selesai', 'class' => 'label-success'],
     ];
     $sl = $statusLabels[$filling->status] ?? $statusLabels['draft'];
     $canEdit = auth()->user()->can('ppic.produksi.update');
@@ -201,7 +201,7 @@
                             <div class="form-group">
                                 <label>Status QC Mixing</label>
                                 <p class="form-control-static">
-                                    <span id="status-qc-mixing" class="label label-success">DITERIMA</span>
+                                    <span id="status-qc-mixing" class="label label-success">Diterima</span>
                                 </p>
                             </div>
                         </div>
@@ -389,7 +389,7 @@
                     <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalMulai"
                             style="margin-left:15px;"
                             {{ !$filling->mesin_filling || !$filling->metode_transfer ? 'disabled' : '' }}>
-                        <i class="fa fa-play"></i> Mulai Filling
+                        <i class="fa fa-play"></i> Mulai Proses
                     </button>
                 </div>
             </div>
@@ -399,12 +399,12 @@
             @csrf
         </form>
 
-        {{-- Modal Konfirmasi Mulai Filling --}}
+        {{-- Modal Konfirmasi Mulai Proses --}}
         <div class="modal fade" id="modalMulai" tabindex="-1">
             <div class="modal-dialog modal-sm">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h4 class="modal-title">Konfirmasi Mulai Filling</h4>
+                        <h4 class="modal-title">Konfirmasi Mulai Proses</h4>
                     </div>
                     <div class="modal-body">
                         <p>Apakah Anda yakin ingin memulai proses filling?</p>
@@ -481,7 +481,7 @@
                                 </div>
                                 <div class="col-md-3">
                                     <label>Status QC Mixing</label>
-                                    <p class="form-control-static"><span class="label label-success">DITERIMA</span></p>
+                                    <p class="form-control-static"><span class="label label-success">Diterima</span></p>
                                 </div>
                             </div>
                         </div>
@@ -625,13 +625,13 @@
                                 @csrf
                                 <div style="display:flex;gap:4px;">
                                     <input type="text" name="note" class="form-control input-sm" placeholder="Alasan pending" style="width:140px;">
-                                    <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-pause"></i> Pending</button>
+                                    <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-pause"></i> Tunda</button>
                                 </div>
                             </form>
                             @elseif($filling->status === 'pending' && $canEdit)
                             <form method="POST" action="{{ route('ppic.filling.lanjut-proses', $item->id) }}">
                                 @csrf
-                                <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-play"></i> Resume</button>
+                                <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-play"></i> Lanjutkan Proses</button>
                             </form>
                             @endif
                             @if($filling->step == 2 && $filling->status === 'proses')
@@ -1131,18 +1131,18 @@
                     <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Perubahan</button>
                     @else
                     <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalSelesai">
-                        <i class="fa fa-check"></i> Selesai Filling
+                        <i class="fa fa-check"></i> Selesaikan Proses
                     </button>
                     @endif
                 </form>
 
                 @if($filling->status !== 'selesai')
-                {{-- Modal Konfirmasi Selesai Filling --}}
+                {{-- Modal Konfirmasi Selesai Proses --}}
                 <div class="modal fade" id="modalSelesai" tabindex="-1">
                     <div class="modal-dialog modal-sm">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <h4 class="modal-title">Konfirmasi Selesai Filling</h4>
+                                <h4 class="modal-title">Konfirmasi Selesaikan Proses</h4>
                             </div>
                             <div class="modal-body">
                                 <p>Selesaikan proses filling? Status akan berubah menunggu pengecekan QC.</p>
@@ -1267,34 +1267,32 @@ $(function() {
             $label.text('-').removeClass('label-success label-warning label-danger').addClass('label-default');
             return;
         }
-        var status = batchDataMap[batchNo].toUpperCase();
-        var labelClass = 'label-default';
-        if (status === 'DITERIMA') {
-            labelClass = 'label-success';
-        } else if (status === 'DITOLAK' || status === 'REVISI') {
-            labelClass = 'label-danger';
-        } else if (status === 'PENDING') {
-            labelClass = 'label-warning';
-        } else if (status === 'DRAFT') {
-            labelClass = 'label-default';
-        }
-        $label.text(status).removeClass('label-success label-warning label-danger label-default').addClass(labelClass);
+        var status = batchDataMap[batchNo];
+        var statusLabels = {
+            'diterima': { text: 'Diterima', class: 'label-success' },
+            'ditolak':  { text: 'Ditolak',  class: 'label-danger' },
+            'revisi':   { text: 'Revisi',   class: 'label-danger' },
+            'pending':  { text: 'Ditunda',  class: 'label-warning' },
+            'draft':    { text: 'Draft',    class: 'label-default' },
+        };
+        var mapped = statusLabels[status] || { text: status, class: 'label-default' };
+        $label.text(mapped.text).removeClass('label-success label-warning label-danger label-default').addClass(mapped.class);
     }
 
     // Set initial status if batch already selected
     var initialBatch = $('.select2-batch').val();
     if (initialBatch) {
-        var initialStatus = '{{ $mixingQcStatus ?? "DITERIMA" }}';
+        var initialStatus = '{{ $mixingQcStatus ?? "diterima" }}';
         var $label = $('#status-qc-mixing');
-        var labelClass = 'label-success';
-        if (initialStatus === 'DITOLAK' || initialStatus === 'REVISI') {
-            labelClass = 'label-danger';
-        } else if (initialStatus === 'PENDING') {
-            labelClass = 'label-warning';
-        } else if (initialStatus === 'DRAFT') {
-            labelClass = 'label-default';
-        }
-        $label.text(initialStatus.toUpperCase()).removeClass('label-success label-warning label-danger label-default').addClass(labelClass);
+        var statusLabels = {
+            'diterima': { text: 'Diterima', class: 'label-success' },
+            'ditolak':  { text: 'Ditolak',  class: 'label-danger' },
+            'revisi':   { text: 'Revisi',   class: 'label-danger' },
+            'pending':  { text: 'Ditunda',  class: 'label-warning' },
+            'draft':    { text: 'Draft',    class: 'label-default' },
+        };
+        var mapped = statusLabels[initialStatus] || { text: initialStatus, class: 'label-default' };
+        $label.text(mapped.text).removeClass('label-success label-warning label-danger label-default').addClass(mapped.class);
     }
 
     // Kemasan dynamic rows
@@ -1411,7 +1409,7 @@ $(function() {
         });
     });
 
-    // Selesai Filling: set hidden flag and submit via modal
+    // Selesaikan Proses: set hidden flag and submit via modal
     $('#btnSelesaiConfirm').on('click', function() {
         $('#isSelesaiFilling').val('1');
         $('#formStep3').submit();

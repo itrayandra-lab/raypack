@@ -9,30 +9,30 @@
     $spec = $check?->formula?->specification;
     $qcItems = $mixing && $mixing->qc ? $mixing->qc->items->keyBy('point_pengecekan') : collect();
     $mixingProcessStatus = [
-        'draft'    => 'DRAFT',
-        'proses'   => 'PROSES',
-        'pending'  => 'PENDING',
-        'check_qc' => 'SELESAI',
-        'revisi'   => 'SELESAI',
-        'diterima' => 'SELESAI',
-        'ditolak'  => 'SELESAI',
+        'draft'     => 'Draft',
+        'proses'    => 'Diproses',
+        'pending'   => 'Ditunda',
+        'check_qc'  => 'Selesai',
+        'revisi'    => 'Selesai',
+        'diterima'  => 'Selesai',
+        'ditolak'   => 'Selesai',
     ];
     $mixingProcessClass = [
-        'draft'    => 'label-default',
-        'proses'   => 'label-warning',
-        'pending'  => 'label-info',
-        'check_qc' => 'label-success',
-        'revisi'   => 'label-success',
-        'diterima' => 'label-success',
-        'ditolak'  => 'label-success',
+        'draft'     => 'label-default',
+        'proses'    => 'label-warning',
+        'pending'   => 'label-info',
+        'check_qc'  => 'label-success',
+        'revisi'    => 'label-success',
+        'diterima'  => 'label-success',
+        'ditolak'   => 'label-success',
     ];
     $qcStatus = [
-        'check_qc' => ['label' => 'CHECK QC',  'class' => 'label-primary'],
-        'revisi'   => ['label' => 'REVISI',    'class' => 'label-warning'],
-        'diterima' => ['label' => 'DITERIMA',  'class' => 'label-success'],
-        'ditolak'  => ['label' => 'DITOLAK',   'class' => 'label-danger'],
+        'check_qc'  => ['label' => 'Menunggu QC',  'class' => 'label-primary'],
+        'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
+        'diterima'  => ['label' => 'Diterima',  'class' => 'label-success'],
+        'ditolak'   => ['label' => 'Ditolak',   'class' => 'label-danger'],
     ];
-    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'DRAFT';
+    $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'Draft';
     $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
     $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
     $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
@@ -70,7 +70,7 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</td></tr>
-                                    <tr><th>Qty Produksi</th><td>{{ $fmt($prod?->qty_production ?? 0) }} pcs</td></tr>
+                                    <tr><th>Waktu Pengerjaan</th><td>@php $dm = (int)($mixing?->durasi_menit ?? 0); @endphp @if($dm > 0) @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit @else - @endif</td></tr>
                                     <tr><th>Tanggal Mixing</th><td>{{ $mixing?->started_at ? date('d/m/Y H:i', strtotime($mixing->started_at)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
                                     <tr><th>Operator Mixing</th><td>{{ $mixing?->operator?->name ?? '-' }}</td></tr>
@@ -324,42 +324,7 @@
                 @if($mixing && $mixing->status === 'diterima' && $canEdit && !$mixing->berat_ruahan_aktual)
                 <div style="margin-top:20px; padding:15px; border:2px dashed #4caf50; border-radius:8px; text-align:center;">
                     <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> QC Diterima</h4>
-                    <p style="margin-bottom:15px;">Ruahan dari proses mixing ini siap untuk dikirim ke gudang ruahan.</p>
-                    <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalKirimRuahan">
-                        <i class="fa fa-arrow-right"></i> Kirim ke Gudang Ruahan
-                    </button>
-                </div>
-
-                {{-- Modal Input Berat Ruahan --}}
-                <div class="modal fade" id="modalKirimRuahan" tabindex="-1" role="dialog">
-                    <div class="modal-dialog" role="document">
-                        <form method="POST" action="{{ route('ppic.mixing.kirim-gudang-ruahan', $item->id) }}">
-                            @csrf
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                    <h4 class="modal-title">Kirim Ruahan ke Gudang</h4>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="form-group">
-                                        <label>Batch Number</label>
-                                        <p class="form-control-static"><strong>{{ $item->batch_no }}</strong></p>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Berat Ruahan Aktual (gr) <span style="color:red;">*</span></label>
-                                        <div class="input-group">
-                                            <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat ruahan" required style="text-align:right;">
-                                            <span class="input-group-addon">gr</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Kirim ke Gudang</button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
+                    <p style="margin-bottom:0;">Ruahan dari proses mixing ini siap untuk dikirim ke gudang ruahan. <br><small class="text-muted">Gunakan tombol Kirim di halaman daftar mixing.</small></p>
                 </div>
                 @elseif($mixing && $mixing->status === 'diterima' && $mixing->berat_ruahan_aktual)
                 <div style="margin-top:20px; padding:15px; border:2px solid #4caf50; border-radius:8px; text-align:center; background:#f1f8e9;">

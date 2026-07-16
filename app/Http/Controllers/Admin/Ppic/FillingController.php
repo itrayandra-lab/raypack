@@ -106,9 +106,9 @@ class FillingController extends Controller
                 ->addColumn('qc_status', function ($pi) {
                     if ($pi->latest_qc_status) {
                         $labels = [
-                            'diterima' => ['label' => 'DITERIMA', 'class' => 'label-success'],
-                            'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
-                            'ditolak'  => ['label' => 'DITOLAK',  'class' => 'label-danger'],
+                            'diterima' => ['label' => 'Diterima', 'class' => 'label-success'],
+                            'revisi'   => ['label' => 'Revisi',   'class' => 'label-warning'],
+                            'ditolak'  => ['label' => 'Ditolak',  'class' => 'label-danger'],
                         ];
                         $s = $labels[$pi->latest_qc_status] ?? ['label' => strtoupper($pi->latest_qc_status), 'class' => 'label-default'];
                         return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
@@ -118,14 +118,14 @@ class FillingController extends Controller
                 ->addColumn('status_filling', function ($pi) {
                     $status = $pi->filling_status ?? null;
                     $labels = [
-                        'draft'    => ['label' => 'DRAFT',    'class' => 'label-default'],
-                        'proses'   => ['label' => 'PROSES',   'class' => 'label-warning'],
-                        'pending'  => ['label' => 'PENDING',  'class' => 'label-info'],
-                        'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
-                        'selesai'  => ['label' => 'SELESAI',  'class' => 'label-success'],
+                        'draft'    => ['label' => 'Draft',   'class' => 'label-default'],
+                        'proses'   => ['label' => 'Diproses','class' => 'label-warning'],
+                        'pending'  => ['label' => 'Ditunda', 'class' => 'label-info'],
+                        'revisi'   => ['label' => 'Revisi',  'class' => 'label-warning'],
+                        'selesai'  => ['label' => 'Selesai', 'class' => 'label-success'],
                     ];
                     if (!$status) {
-                        return '<span class="label label-default">BELUM MULAI</span>';
+                        return '<span class="label label-default">Belum Mulai</span>';
                     }
                     $s = $labels[$status] ?? ['label' => $status, 'class' => 'label-default'];
                     return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
@@ -440,7 +440,7 @@ class FillingController extends Controller
             'context_type' => Filling::class,
             'context_id' => $filling->id,
             'activity' => 'START',
-            'note' => 'Mulai proses Filling',
+            'note' => 'Mulai Proses',
             'created_by' => Auth::id(),
             'started_at' => $now,
         ]);
@@ -470,7 +470,7 @@ class FillingController extends Controller
             'context_type' => Filling::class,
             'context_id' => $filling->id,
             'activity' => 'PENDING',
-            'note' => $request->note ?? 'Pending',
+            'note' => $request->note ?? 'Ditunda',
             'created_by' => Auth::id(),
             'started_at' => $now,
         ]);
@@ -497,7 +497,7 @@ class FillingController extends Controller
             'context_type' => Filling::class,
             'context_id' => $filling->id,
             'activity' => 'RESUME',
-            'note' => 'Lanjutkan proses filling',
+            'note' => 'Lanjutkan Proses',
             'created_by' => Auth::id(),
             'started_at' => $now,
         ]);
@@ -729,7 +729,7 @@ class FillingController extends Controller
                 'context_type' => Filling::class,
                 'context_id' => $filling->id,
                 'activity' => 'FINISH',
-                'note' => 'Selesai Filling',
+                'note' => 'Selesaikan Proses',
                 'created_by' => Auth::id(),
                 'started_at' => $startActivity?->started_at ?? $filling->started_at ?? $now,
                 'ended_at' => $now,
@@ -769,7 +769,7 @@ class FillingController extends Controller
             'context_type' => Filling::class,
             'context_id' => $filling->id,
             'activity' => 'FINISH',
-            'note' => 'Selesai Filling',
+            'note' => 'Selesaikan Proses',
             'created_by' => Auth::id(),
             'started_at' => $startActivity?->started_at ?? $filling->started_at ?? $now,
             'ended_at' => $now,

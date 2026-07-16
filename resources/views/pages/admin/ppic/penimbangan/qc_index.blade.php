@@ -20,7 +20,7 @@
                         <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'menunggu_qc']) }}" class="status-link {{ $statusFilter === 'menunggu_qc' ? 'active' : '' }}">
                             <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
                             <div class="status-info">
-                                <span class="status-label">MENUNGGU QC</span>
+                                <span class="status-label">Menunggu QC</span>
                                 <span class="status-count">{{ $statusCounts['menunggu_qc'] }}</span>
                             </div>
                         </a>
@@ -29,7 +29,7 @@
                         <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'karantina']) }}" class="status-link {{ $statusFilter === 'karantina' ? 'active' : '' }}">
                             <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
                             <div class="status-info">
-                                <span class="status-label">KARANTINA</span>
+                                <span class="status-label">Karantina</span>
                                 <span class="status-count">{{ $statusCounts['karantina'] }}</span>
                             </div>
                         </a>
@@ -38,7 +38,7 @@
                         <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'release']) }}" class="status-link {{ $statusFilter === 'release' ? 'active' : '' }}">
                             <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
                             <div class="status-info">
-                                <span class="status-label">RELEASE</span>
+                                <span class="status-label">Release</span>
                                 <span class="status-count">{{ $statusCounts['release'] }}</span>
                             </div>
                         </a>
@@ -47,7 +47,7 @@
                         <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'reject']) }}" class="status-link {{ $statusFilter === 'reject' ? 'active' : '' }}">
                             <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DITOLAK</span>
+                                <span class="status-label">Reject</span>
                                 <span class="status-count">{{ $statusCounts['reject'] }}</span>
                             </div>
                         </a>
@@ -111,14 +111,14 @@
                                 <td>
                                     @php
                                         $statusLabels = [
-                                            'menunggu_qc' => ['label' => 'MENUNGGU QC', 'class' => 'label-info'],
-                                            'revisi'      => ['label' => 'REVISI',      'class' => 'label-warning'],
-                                            'karantina'   => ['label' => 'KARANTINA',   'class' => 'label-warning'],
-                                            'release'     => ['label' => 'RELEASE',     'class' => 'label-success'],
-                                            'reject'      => ['label' => 'DITOLAK',       'class' => 'label-danger'],
+                                            'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
+                                            'revisi'      => ['label' => 'Revisi',      'class' => 'label-warning'],
+                                            'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
+                                            'release'     => ['label' => 'Release',     'class' => 'label-success'],
+                                            'reject'      => ['label' => 'Reject',       'class' => 'label-danger'],
                                         ];
                                         $st = $item->penimbangan_status ?? 'menunggu_qc';
-                                        $s = $statusLabels[$st] ?? ['label' => 'MENUNGGU QC', 'class' => 'label-info'];
+                                        $s = $statusLabels[$st] ?? ['label' => 'Menunggu QC', 'class' => 'label-info'];
                                     @endphp
                                     <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
                                 </td>

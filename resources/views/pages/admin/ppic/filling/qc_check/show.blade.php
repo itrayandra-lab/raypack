@@ -34,10 +34,10 @@
                                         <td>
                                     @php
                                         $sl = [
-                                            'proses' => ['label' => 'PROSES', 'class' => 'label-warning'],
-                                            'pending' => ['label' => 'PENDING', 'class' => 'label-info'],
-                                            'selesai' => ['label' => 'SELESAI', 'class' => 'label-success'],
-                                            'revisi' => ['label' => 'REVISI', 'class' => 'label-warning'],
+                                            'proses' => ['label' => 'Diproses', 'class' => 'label-warning'],
+                                            'pending' => ['label' => 'Ditunda', 'class' => 'label-info'],
+                                            'selesai' => ['label' => 'Selesai', 'class' => 'label-success'],
+                                            'revisi' => ['label' => 'Revisi', 'class' => 'label-warning'],
                                         ][$filling->status] ?? ['label' => strtoupper($filling->status), 'class' => 'label-default'];
                                             @endphp
                                             <span class="label {{ $sl['class'] }}">{{ $sl['label'] }}</span>

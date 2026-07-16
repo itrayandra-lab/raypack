@@ -22,6 +22,14 @@ class ProductionItem extends Model
         'status',
         'notes',
         'penimbangan_status',
+        'penimbangan_started_at',
+        'penimbangan_completed_at',
+        'penimbangan_durasi_menit',
+    ];
+
+    protected $casts = [
+        'penimbangan_started_at'   => 'datetime',
+        'penimbangan_completed_at' => 'datetime',
     ];
 
     public function production()
@@ -52,5 +60,10 @@ class ProductionItem extends Model
     public function filling()
     {
         return $this->hasOne(Filling::class, 'production_item_id');
+    }
+
+    public function penimbanganActivities()
+    {
+        return $this->morphMany(OperationActivity::class, 'context');
     }
 }

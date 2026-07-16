@@ -124,7 +124,7 @@
                                 <th>Produk</th>
                                 <th>No. Formula</th>
                                 <th>Operator</th>
-                                <th>Tgl Selesai Mixing</th>
+                                <th>Tgl Selesai Proses</th>
                                 <th>Status QC</th>
                                 <th style="width:120px;">Aksi</th>
                             </tr>

@@ -25,12 +25,6 @@ class Penimbangan extends Model
         'qc_at',
     ];
 
-    protected $casts = [
-        'qty_required' => 'decimal:3',
-        'qty_actual'   => 'decimal:3',
-        'qc_at'        => 'datetime',
-    ];
-
     public function productionItem()
     {
         return $this->belongsTo(ProductionItem::class, 'production_item_id');

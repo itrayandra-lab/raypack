@@ -7,11 +7,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("ALTER TABLE t_production_items MODIFY COLUMN penimbangan_status ENUM('draft', 'diproses', 'menunggu_qc', 'revisi', 'karantina', 'release', 'reject') DEFAULT 'draft'");
+        DB::statement("ALTER TABLE t_production_items MODIFY COLUMN penimbangan_status ENUM('draft', 'diproses', 'pending', 'menunggu_qc', 'revisi', 'karantina', 'release', 'reject') DEFAULT 'draft'");
     }
 
     public function down(): void
     {
-        DB::statement("ALTER TABLE t_production_items MODIFY COLUMN penimbangan_status ENUM('draft', 'diproses', 'menunggu_qc', 'revisi', 'release', 'reject') DEFAULT 'draft'");
+        DB::statement("ALTER TABLE t_production_items MODIFY COLUMN penimbangan_status ENUM('draft', 'diproses', 'pending', 'menunggu_qc', 'revisi', 'release', 'reject') DEFAULT 'draft'");
     }
 };

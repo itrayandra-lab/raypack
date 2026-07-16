@@ -51,6 +51,33 @@
                                     <tr><th>Qty Produksi</th><td>{{ $fmt($prod?->qty_production ?? 0) }} pcs</td></tr>
                                     <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
+                                    <tr><th>Tgl Mulai Penimbangan</th><td>{{ $item->penimbangan_started_at ? date('d/m/Y H:i', strtotime($item->penimbangan_started_at)) : '-' }}</td></tr>
+                                    <tr><th>Waktu Pengerjaan</th><td>
+                                        @php $dm = (int)$item->penimbangan_durasi_menit; @endphp
+                                        @if($dm > 0)
+                                            @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp
+                                            {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit
+                                        @else
+                                            -
+                                        @endif
+                                    </td></tr>
+                                    <tr><th>Status Penimbangan</th><td>
+                                        @php
+                                            $st = $item->penimbangan_status ?? 'draft';
+                                            $pLabels = [
+                                                'draft'       => ['label' => 'Draft',       'class' => 'label-default'],
+                                                'diproses'    => ['label' => 'Diproses',    'class' => 'label-warning'],
+                                                'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
+                                                'revisi'      => ['label' => 'Revisi',      'class' => 'label-danger'],
+                                                'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
+                                                'pending'     => ['label' => 'Ditunda',     'class' => 'label-default'],
+                                                'release'     => ['label' => 'Release',     'class' => 'label-success'],
+                                                'reject'      => ['label' => 'Reject',      'class' => 'label-danger'],
+                                            ];
+                                            $s = $pLabels[$st] ?? ['label' => 'Draft', 'class' => 'label-default'];
+                                        @endphp
+                                        <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
+                                    </td></tr>
                                 </table>
                             </div>
                         </div>

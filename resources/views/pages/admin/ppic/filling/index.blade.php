@@ -51,7 +51,7 @@
                         <a href="{{ route('ppic.filling.index', ['status' => 'proses']) }}" class="status-link {{ $statusFilter === 'proses' ? 'active' : '' }}" data-status="proses">
                             <span class="status-icon bg-warning"><i class="fa fa-play"></i></span>
                             <div class="status-info">
-                                <span class="status-label">Proses</span>
+                                <span class="status-label">Diproses</span>
                                 <span class="status-count">{{ $statusCounts['proses'] }}</span>
                             </div>
                         </a>
@@ -60,7 +60,7 @@
                         <a href="{{ route('ppic.filling.index', ['status' => 'pending']) }}" class="status-link {{ $statusFilter === 'pending' ? 'active' : '' }}" data-status="pending">
                             <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
                             <div class="status-info">
-                                <span class="status-label">Pending</span>
+                                <span class="status-label">Ditunda</span>
                                 <span class="status-count">{{ $statusCounts['pending'] }}</span>
                             </div>
                         </a>

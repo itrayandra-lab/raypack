@@ -20,7 +20,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'draft']) }}" class="status-link {{ $statusFilter === 'draft' ? 'active' : '' }}" data-status="draft">
                             <span class="status-icon bg-gray-dark"><i class="fa fa-file-o"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DRAFT</span>
+                                <span class="status-label">Draft</span>
                                 <span class="status-count">{{ $statusCounts['draft'] }}</span>
                             </div>
                         </a>
@@ -29,7 +29,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'proses']) }}" class="status-link {{ $statusFilter === 'proses' ? 'active' : '' }}" data-status="proses">
                             <span class="status-icon bg-warning"><i class="fa fa-spinner"></i></span>
                             <div class="status-info">
-                                <span class="status-label">PROSES</span>
+                                <span class="status-label">Diproses</span>
                                 <span class="status-count">{{ $statusCounts['proses'] }}</span>
                             </div>
                         </a>
@@ -38,7 +38,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'pending']) }}" class="status-link {{ $statusFilter === 'pending' ? 'active' : '' }}" data-status="pending">
                             <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
                             <div class="status-info">
-                                <span class="status-label">PENDING</span>
+                                <span class="status-label">Ditunda</span>
                                 <span class="status-count">{{ $statusCounts['pending'] }}</span>
                             </div>
                         </a>
@@ -47,7 +47,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'check_qc']) }}" class="status-link {{ $statusFilter === 'check_qc' ? 'active' : '' }}" data-status="check_qc">
                             <span class="status-icon bg-primary"><i class="fa fa-flask"></i></span>
                             <div class="status-info">
-                                <span class="status-label">CHECK QC</span>
+                                <span class="status-label">Menunggu QC</span>
                                 <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
                             </div>
                         </a>
@@ -56,7 +56,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'revisi']) }}" class="status-link {{ $statusFilter === 'revisi' ? 'active' : '' }}" data-status="revisi">
                             <span class="status-icon bg-warning"><i class="fa fa-repeat"></i></span>
                             <div class="status-info">
-                                <span class="status-label">REVISI</span>
+                                <span class="status-label">Revisi</span>
                                 <span class="status-count">{{ $statusCounts['revisi'] }}</span>
                             </div>
                         </a>
@@ -65,7 +65,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'diterima']) }}" class="status-link {{ $statusFilter === 'diterima' ? 'active' : '' }}" data-status="diterima">
                             <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DITERIMA</span>
+                                <span class="status-label">Diterima</span>
                                 <span class="status-count">{{ $statusCounts['diterima'] }}</span>
                             </div>
                         </a>
@@ -74,7 +74,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'ditolak']) }}" class="status-link {{ $statusFilter === 'ditolak' ? 'active' : '' }}" data-status="ditolak">
                             <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
                             <div class="status-info">
-                                <span class="status-label">DITOLAK</span>
+                                <span class="status-label">Ditolak</span>
                                 <span class="status-count">{{ $statusCounts['ditolak'] }}</span>
                             </div>
                         </a>
@@ -111,10 +111,9 @@
                         <thead>
                             <tr>
                                 <th style="width:30px;">No</th>
-                                <th>No. Batch</th>
+                                <th>Batch / Produksi</th>
                                 <th>Produk</th>
-                                <th>Total Produksi</th>
-                                <th>No. Formula</th>
+                                <th>Waktu Pengerjaan</th>
                                 <th>Operator</th>
                                 <th>Status Mixing</th>
                                 <th style="width:140px;">Aksi</th>
@@ -125,6 +124,38 @@
 
             </div>
         </div>
+    </div>
+</div>
+
+{{-- Modal Kirim Ruahan --}}
+<div class="modal fade" id="modalKirimRuahan" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form method="POST" action="" id="formKirimRuahan">
+            @csrf
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">Kirim Ruahan ke Gudang</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Batch Number</label>
+                        <p class="form-control-static"><strong id="batchNoDisplay">-</strong></p>
+                    </div>
+                    <div class="form-group">
+                        <label>Berat Ruahan Aktual (gr) <span style="color:red;">*</span></label>
+                        <div class="input-group">
+                            <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat ruahan" required style="text-align:right;">
+                            <span class="input-group-addon">gr</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Kirim ke Gudang</button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 @endsection
@@ -199,10 +230,9 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'no_batch', name: 'no_batch', orderable: false },
+            { data: 'batch_produksi', name: 'batch_produksi', orderable: false },
             { data: 'produk', name: 'produk', orderable: false },
-            { data: 'total_produksi', name: 'total_produksi', orderable: false, searchable: false },
-            { data: 'no_formula', name: 'no_formula', orderable: false, searchable: false },
+            { data: 'waktu_pengerjaan', name: 'waktu_pengerjaan', orderable: false, searchable: false },
             { data: 'operator', name: 'operator', orderable: false, searchable: false },
             { data: 'status_mixing', name: 'status_mixing', orderable: false, searchable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false },
@@ -231,6 +261,16 @@ $(document).ready(function () {
         $(this).addClass('active');
         currentStatus = $(this).data('status');
         table.ajax.reload();
+    });
+
+    $(document).on('click', '.kirim-ruahan-btn', function (e) {
+        e.preventDefault();
+        var itemId = $(this).data('item-id');
+        var batch = $(this).data('batch');
+        var url = '{{ route("ppic.mixing.kirim-gudang-ruahan", "__ID__") }}'.replace('__ID__', itemId);
+        $('#batchNoDisplay').text(batch);
+        $('#formKirimRuahan').attr('action', url);
+        $('#modalKirimRuahan').modal('show');
     });
 });
 </script>

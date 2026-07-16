@@ -19,13 +19,20 @@ class Mixing extends Model
         'step',
         'started_at',
         'completed_at',
+        'durasi_menit',
     ];
 
     protected $casts = [
         'step'         => 'integer',
         'started_at'   => 'datetime',
         'completed_at' => 'datetime',
+        'durasi_menit' => 'integer',
     ];
+
+    public function activities()
+    {
+        return $this->morphMany(OperationActivity::class, 'context');
+    }
 
     public function productionItem()
     {

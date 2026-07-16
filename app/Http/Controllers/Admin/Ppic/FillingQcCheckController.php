@@ -77,11 +77,11 @@ class FillingQcCheckController extends Controller
                 ->addColumn('operator', fn($pi) => $pi->operators_text ?? '-')
                 ->addColumn('status_filling', function ($pi) {
                     $labels = [
-                        'proses'  => ['label' => 'PROSES',  'class' => 'label-warning'],
-                        'pending' => ['label' => 'PENDING', 'class' => 'label-info'],
-                        'selesai' => ['label' => 'SELESAI', 'class' => 'label-success'],
-                        'revisi'  => ['label' => 'REVISI',  'class' => 'label-warning'],
-                        'ditolak' => ['label' => 'DITOLAK', 'class' => 'label-danger'],
+                        'proses'  => ['label' => 'Diproses',  'class' => 'label-warning'],
+                        'pending' => ['label' => 'Ditunda', 'class' => 'label-info'],
+                        'selesai' => ['label' => 'Selesai', 'class' => 'label-success'],
+                        'revisi'  => ['label' => 'Revisi',  'class' => 'label-warning'],
+                        'ditolak' => ['label' => 'Ditolak', 'class' => 'label-danger'],
                     ];
                     $s = $labels[$pi->filling_status] ?? ['label' => strtoupper($pi->filling_status ?? '-'), 'class' => 'label-default'];
                     return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';
@@ -89,9 +89,9 @@ class FillingQcCheckController extends Controller
                 ->addColumn('status_qc', function ($pi) {
                     if ($pi->qc_result) {
                         $labels = [
-                            'diterima' => ['label' => 'DITERIMA', 'class' => 'label-success'],
-                            'revisi'   => ['label' => 'REVISI',   'class' => 'label-warning'],
-                            'ditolak'  => ['label' => 'DITOLAK',  'class' => 'label-danger'],
+                            'diterima' => ['label' => 'Diterima', 'class' => 'label-success'],
+                            'revisi'   => ['label' => 'Revisi',   'class' => 'label-warning'],
+                            'ditolak'  => ['label' => 'Ditolak',  'class' => 'label-danger'],
                         ];
                         $s = $labels[$pi->qc_result] ?? ['label' => strtoupper($pi->qc_result), 'class' => 'label-default'];
                         return '<span class="label ' . $s['class'] . '">' . $s['label'] . '</span>';

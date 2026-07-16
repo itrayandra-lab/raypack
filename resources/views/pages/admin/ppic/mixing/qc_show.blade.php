@@ -83,8 +83,8 @@
                                         <div class="form-group">
                                             <label>Status</label>
                                             <select name="status" class="form-control" required>
-                                                <option value="draft" {{ $activeQc && $activeQc->status === 'draft' ? 'selected' : '' }}>Draft (Simpan Sementara)</option>
-                                                <option value="pending" {{ $activeQc && $activeQc->status === 'pending' ? 'selected' : '' }}>Pending</option>
+                                                <option value="draft" {{ $activeQc && $activeQc->status === 'draft' ? 'selected' : '' }}>Draft</option>
+                                                <option value="pending" {{ $activeQc && $activeQc->status === 'pending' ? 'selected' : '' }}>Ditunda</option>
                                                 <option value="diterima" {{ $activeQc && $activeQc->status === 'diterima' ? 'selected' : '' }}>Diterima</option>
                                                 <option value="revisi" {{ $activeQc && $activeQc->status === 'revisi' ? 'selected' : '' }}>Revisi</option>
                                                 <option value="ditolak" {{ $activeQc && $activeQc->status === 'ditolak' ? 'selected' : '' }}>Ditolak</option>

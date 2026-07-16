@@ -79,7 +79,7 @@
                                     @elseif($p->status === 'rejected')
                                         <span class="label label-danger">Ditolak</span>
                                     @else
-                                        <span class="label label-warning">Pending</span>
+                                        <span class="label label-warning">Ditunda</span>
                                     @endif
                                 </td>
                             </tr>
@@ -107,7 +107,7 @@
                                         <label>Status QC</label>
                                         <select name="status" class="form-control" required>
                                             <option value="">-- Pilih Status --</option>
-                                            <option value="pending">Pending</option>
+                                            <option value="pending">Ditunda</option>
                                             <option value="approved">Release</option>
                                             <option value="karantina">Karantina</option>
                                             <option value="revisi">Revisi</option>
