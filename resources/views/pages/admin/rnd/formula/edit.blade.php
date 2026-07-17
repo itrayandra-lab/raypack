@@ -407,8 +407,14 @@
                                     <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
                                     <td>
                                         {{ $detail->ingredientMaster->name ?? '-' }}
+                                        @php $ingStatus = $detail->ingredientMaster ? ($ingredientStatuses[$detail->ingredientMaster->id] ?? null) : null; @endphp
                                         @if($detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds))
                                             <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>
+                                        @endif
+                                        @if($ingStatus == 'Depleted')
+                                            <span class="badge badge-warning" style="background-color: #e67e22; color: #fff;">Habis</span>
+                                        @elseif($ingStatus == 'Discontinued')
+                                            <span class="badge badge-danger" style="background-color: #e74c3c; color: #fff;">Tidak Dipakai</span>
                                         @endif
                                     </td>
                                     <td>{{ $detail->supplier ? $detail->supplier->full_name : '-' }}</td>
@@ -423,6 +429,7 @@
                                             data-ingredient="{{ $detail->ingredient_master_id }}"
                                             data-ingredient-name="{{ $detail->ingredientMaster->name ?? '' }}"
                                             data-ingredient-sample="{{ $detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds) ? '1' : '0' }}"
+                                            data-ingredient-status="{{ $ingStatus ?? '' }}"
                                             data-supplier="{{ $detail->supplier_id }}"
                                             data-function="{{ $detail->function_id }}"
                                             data-percentage="{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}"
@@ -710,20 +717,35 @@ $(document).ready(function() {
             if (data.is_sample) {
                 $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Sample</span>');
             }
+            if (data.status === 'Depleted') {
+                $result.append(' <span class="badge badge-warning" style="background-color: #e67e22; color: #fff; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Habis</span>');
+            } else if (data.status === 'Discontinued') {
+                $result.append(' <span class="badge badge-danger" style="background-color: #e74c3c; color: #fff; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Tidak Dipakai</span>');
+            }
             return $result;
         },
         templateSelection: function(data) {
             if (!data.id) return data.text;
             const isSample = data.is_sample || (data.element && $(data.element).data('isSample'));
+            const status = data.status || (data.element && $(data.element).data('status'));
             const $result = $('<span>' + data.text + '</span>');
             if (isSample) {
                 $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Sample</span>');
+            }
+            if (status === 'Depleted') {
+                $result.append(' <span class="badge badge-warning" style="background-color: #e67e22; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Habis</span>');
+            } else if (status === 'Discontinued') {
+                $result.append(' <span class="badge badge-danger" style="background-color: #e74c3c; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Tidak Dipakai</span>');
             }
             return $result;
         }
     });
 
     const sampleIngredientIds = @json($sampleIngredientIds);
+    const ingredientStatuses = @json($ingredientStatuses);
+    function getIngredientStatus(id) {
+        return ingredientStatuses[id] || null;
+    }
     let saveTimeout;
     let ingredientCounter = {{ $formula->details->count() }};
     let isAutoSaving = false;
@@ -899,12 +921,16 @@ $(document).ready(function() {
                 $('#no-ingredients-row').remove();
                 
                 const isSample = sampleIngredientIds.includes(response.detail.ingredient_master_id);
+                const ingStatus = getIngredientStatus(response.detail.ingredient_master_id);
+                let statusBadge = '';
+                if (ingStatus === 'Depleted') statusBadge = '<span class="badge badge-warning" style="background-color: #e67e22; color: #fff;">Habis</span>';
+                else if (ingStatus === 'Discontinued') statusBadge = '<span class="badge badge-danger" style="background-color: #e74c3c; color: #fff;">Tidak Dipakai</span>';
                 ingredientCounter++;
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
                         <td>${ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
-                        <td>${response.detail.ingredient_master?.name || '-'} ${isSample ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>' : ''}</td>
+                        <td>${response.detail.ingredient_master?.name || '-'} ${isSample ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>' : ''} ${statusBadge}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
                         <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
@@ -1135,6 +1161,7 @@ $(document).ready(function() {
         if (data.ingredient && data.ingredientName) {
             const option = new Option(data.ingredientName, data.ingredient, true, true);
             option.setAttribute('data-is-sample', data.ingredientSample);
+            option.setAttribute('data-status', data.ingredientStatus || '');
             ingredientSelect.append(option).trigger('change');
         } else {
             ingredientSelect.val(data.ingredient).trigger('change');

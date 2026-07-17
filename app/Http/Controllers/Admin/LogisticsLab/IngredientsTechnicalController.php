@@ -60,6 +60,15 @@ class IngredientsTechnicalController extends Controller
                     if ($row->type_stock == 'sample') return '<span class="badge badge-info">Sample</span>';
                     return '<span class="badge badge-default">-</span>';
                 })
+                ->addColumn('status', function($row) {
+                    if (!$row->status) return '<span class="badge badge-default">-</span>';
+                    $label = $row->status;
+                    $badge = 'badge-default';
+                    if ($row->status == 'Available') { $label = 'Tersedia'; $badge = 'badge-success'; }
+                    elseif ($row->status == 'Depleted') { $label = 'Habis'; $badge = 'badge-warning'; }
+                    elseif ($row->status == 'Discontinued') { $label = 'Tidak Dipakai'; $badge = 'badge-danger'; }
+                    return '<span class="badge ' . $badge . '">' . $label . '</span>';
+                })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
@@ -85,7 +94,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['halal_status', 'type_stock', 'action'])
+                ->rawColumns(['halal_status', 'type_stock', 'status', 'action'])
                 ->make(true);
         }
 
@@ -124,6 +133,7 @@ class IngredientsTechnicalController extends Controller
             'producer_country' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
+            'status' => 'nullable|string|max:50',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
@@ -204,6 +214,7 @@ class IngredientsTechnicalController extends Controller
             'producer_country' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
+            'status' => 'nullable|string|max:50',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'

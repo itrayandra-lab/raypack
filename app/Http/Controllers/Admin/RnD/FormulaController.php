@@ -522,11 +522,23 @@ class FormulaController extends Controller
             ->unique()
             ->values()
             ->toArray();
+
+        $ingredientStatuses = IngredientsTechnical::whereNotNull('ingredient_master_id')
+            ->whereIn('status', ['Available', 'Depleted', 'Discontinued'])
+            ->select('ingredient_master_id', 'status')
+            ->get()
+            ->groupBy('ingredient_master_id')
+            ->map(function ($group) {
+                $priority = ['Discontinued' => 3, 'Depleted' => 2, 'Available' => 1];
+                return $group->sortByDesc(fn($item) => $priority[$item->status] ?? 0)->first()->status;
+            })
+            ->toArray();
+
         $functions = IngredientFunction::all();
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.edit', compact(
-            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'functions', 'uoms'
+            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'functions', 'uoms'
         ));
     }
 
@@ -540,6 +552,7 @@ class FormulaController extends Controller
         $query = IngredientMaster::query()
             ->select('m_ingredient_master.*')
             ->selectRaw('EXISTS (SELECT 1 FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND m_ingredients_technical.type_stock = "sample") as is_sample')
+            ->selectRaw('(SELECT MAX(CASE status WHEN "Discontinued" THEN 3 WHEN "Depleted" THEN 2 WHEN "Available" THEN 1 ELSE 0 END) FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND status IS NOT NULL) as status_priority')
             ->orderBy('name');
 
         if ($search) {
@@ -551,10 +564,12 @@ class FormulaController extends Controller
 
         return response()->json([
             'results'    => $results->map(function ($im) {
+                $statusMap = [3 => 'Discontinued', 2 => 'Depleted', 1 => 'Available'];
                 return [
                     'id'        => $im->id,
                     'text'      => $im->name,
                     'is_sample' => (bool) $im->is_sample,
+                    'status'    => $statusMap[(int) $im->status_priority] ?? null,
                 ];
             }),
             'pagination' => [

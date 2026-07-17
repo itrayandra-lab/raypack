@@ -134,6 +134,20 @@
                                 @enderror
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Status</label>
+                                <select name="status" class="form-control">
+                                    <option value="">-- Pilih Status --</option>
+                                    <option value="Available" {{ old('status', $ingredient->status) == 'Available' ? 'selected' : '' }}>Tersedia</option>
+                                    <option value="Depleted" {{ old('status', $ingredient->status) == 'Depleted' ? 'selected' : '' }}>Habis</option>
+                                    <option value="Discontinued" {{ old('status', $ingredient->status) == 'Discontinued' ? 'selected' : '' }}>Tidak Dipakai</option>
+                                </select>
+                                @error('status')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
                     </div>
 
                     <div class="row">

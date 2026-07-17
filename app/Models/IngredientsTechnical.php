@@ -27,7 +27,8 @@ class IngredientsTechnical extends Model
         'specification_file_path',
         'producer_country',
         'technical_note',
-        'type_stock'
+        'type_stock',
+        'status'
     ];
 
     protected $casts = [
