@@ -492,13 +492,9 @@ $(document).ready(function () {
         var totalBase = totalQty * netto;
         var ohType = $('#overhead_type_hidden').val();
         var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalProd = totalBase;
-        if (ohType === 'Nominal') {
-            totalProd = totalBase + ohValue;
-        } else if (ohType === 'Persentase') {
-            totalProd = totalBase * (1 + ohValue / 100);
-        }
-        var totalKg = totalProd * kgFactor;
+        var totalKg = totalBase * kgFactor;
+        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
+        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
 
         autoSelectMachine(totalKg);
         calculateTotal();
@@ -612,16 +608,12 @@ $(document).ready(function () {
         var totalBase = qtyProd * netto;
         var ohType = $('#overhead_type_hidden').val();
         var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalProd = totalBase;
-        if (ohType === 'Nominal') {
-            totalProd = totalBase + ohValue;
-        } else if (ohType === 'Persentase') {
-            totalProd = totalBase * (1 + ohValue / 100);
-        }
-        var totalKg = totalProd * kgFactor;
+        var totalKg = totalBase * kgFactor;
+        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
+        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
 
-        $('#total_production_display').val(fmt(totalProd));
-        $('#total_production_hidden').val(totalProd);
+        $('#total_production_display').val(fmt(qtyProd));
+        $('#total_production_hidden').val(qtyProd);
         $('#total_kg_display').val(fmt(totalKg));
 
         var machineId = $('#machine_id').val();
@@ -679,7 +671,7 @@ $(document).ready(function () {
         @endforeach
 
         $.each(items, function (i, item) {
-            var qtyGr = item.qty_kg / kgFactor;
+            var qtyUnit = item.qty_unit !== undefined ? item.qty_unit : (item.qty_kg / (kgFactor * (parseFloat($('#netto').val()) || 1)));
             var selectedAttr = defaultMachineId ? ' selected' : '';
             var machineSelect = '<select name="items[' + item.index + '][machine_id]" class="form-control input-sm machine-select">' +
                 machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '"' + selectedAttr) +
@@ -689,7 +681,7 @@ $(document).ready(function () {
                 '<td class="text-center">' + item.index + '</td>' +
                 '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
-                '<td><input type="text" class="form-control input-sm batch-ml" value="' + fmt(qtyGr) + '" readonly style="width:80px"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
                 '<td><textarea name="items[' + item.index + '][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%" data-height="100"></textarea></td>' +
                 '</tr>';
@@ -701,7 +693,8 @@ $(document).ready(function () {
 
     $('#batch-body').on('input', '.batch-kg', function () {
         var kg = parseFloat($(this).val()) || 0;
-        $(this).closest('tr').find('.batch-ml').val(parseFloat((kg / kgFactor).toFixed(3)));
+        var netto = parseFloat($('#netto').val()) || 1;
+        $(this).closest('tr').find('.batch-unit').val(parseFloat((kg / (netto * kgFactor)).toFixed(3)));
     });
 
     // === Draft persistence + beforeunload ===

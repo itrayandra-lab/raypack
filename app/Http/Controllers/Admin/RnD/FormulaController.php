@@ -12,6 +12,7 @@ use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\IngredientFunction;
 use App\Models\IngredientMaster;
+use App\Models\IngredientsTechnical;
 use App\Models\Notification;
 use App\Models\ProductCategory;
 use App\Models\SampleRequest;
@@ -515,13 +516,51 @@ class FormulaController extends Controller
             $q->where('code_div', 'RND');
         })->get();
         $companies = Company::orderBy('nama', 'asc')->get();
-        $ingredients = IngredientMaster::all();
+        $sampleIngredientIds = IngredientsTechnical::where('type_stock', 'sample')
+            ->whereNotNull('ingredient_master_id')
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->values()
+            ->toArray();
         $functions = IngredientFunction::all();
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.edit', compact(
-            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'ingredients', 'functions', 'uoms'
+            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'functions', 'uoms'
         ));
+    }
+
+    public function searchIngredients(Request $request)
+    {
+        $search = $request->get('search', '');
+        $page   = (int) $request->get('page', 1);
+        $limit  = 20;
+        $offset = ($page - 1) * $limit;
+
+        $query = IngredientMaster::query()
+            ->select('m_ingredient_master.*')
+            ->selectRaw('EXISTS (SELECT 1 FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND m_ingredients_technical.type_stock = "sample") as is_sample')
+            ->orderBy('name');
+
+        if ($search) {
+            $query->where('name', 'like', '%' . $search . '%');
+        }
+
+        $total   = $query->count();
+        $results = $query->limit($limit)->offset($offset)->get();
+
+        return response()->json([
+            'results'    => $results->map(function ($im) {
+                return [
+                    'id'        => $im->id,
+                    'text'      => $im->name,
+                    'is_sample' => (bool) $im->is_sample,
+                ];
+            }),
+            'pagination' => [
+                'more' => ($offset + $limit) < $total,
+            ],
+        ]);
     }
 
     public function update(Request $request, $id)

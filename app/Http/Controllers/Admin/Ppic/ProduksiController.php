@@ -109,13 +109,20 @@ class ProduksiController extends Controller
                               ->orWhere('f.formula_no', 'like', "%{$keyword}%")
                               ->orWhere('pi.batch_no', 'like', "%{$keyword}%")
                               ->orWhere('mc.machine_name', 'like', "%{$keyword}%")
-                              ->orWhere('mp.machine_name', 'like', "%{$keyword}%");
+                              ->orWhere('mp.machine_name', 'like', "%{$keyword}%")
+                              ->orWhereExists(function($sub) use ($keyword) {
+                                  $sub->select(DB::raw(1))
+                                      ->from('t_production_po_items as ppi2')
+                                      ->join('t_purchase_orders as po2', 'ppi2.po_id', '=', 'po2.id')
+                                      ->whereRaw('ppi2.production_id = p.id')
+                                      ->where('po2.po_number', 'like', "%{$keyword}%");
+                              });
                         });
                     }
                 })
                 ->addColumn('info_po', function($pi) use ($fmtQty) {
                     $poNumber = $pi->po_number ?? $pi->multi_po_number ?? '-';
-                    $qtyPo = $pi->po_item_qty ?? $pi->production_qty_po ?? 0;
+                    $qtyPo = $pi->production_qty_po ?? $pi->po_item_qty ?? 0;
                     $overhead = '';
                     if ($pi->overhead_type && $pi->overhead_type !== 'None') {
                         $ohVal = $fmtQty($pi->overhead_value);
@@ -153,16 +160,11 @@ class ProduksiController extends Controller
                     return $html;
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-                    $qtyInUom = $pi->qty / $kgFactor;
-                    $qtyBatch = $fmtQty($qtyInUom) . ' ' . $uomSymbol;
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
-                    $estimasi = number_format(round($hasil), 0, ',', '.');
+                    $kgFactor = 0.001;
+                    $qtyUnit = ($nettoVal > 0) ? $pi->qty / ($nettoVal * $kgFactor) : 0;
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $qtyBatch . '</span><br>'
-                        . '<span>Estimasi: ' . $estimasi . ' pcs</span>'
+                        . '<span>Qty: ' . $fmtQty($qtyUnit) . ' unit</span>'
                         . '</div>';
                 })
                 ->addColumn('status_produksi', function($pi) {
@@ -329,16 +331,11 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $uomSymbol = $pi->uom_symbol ?? 'gr';
-                    $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-                    $qtyInUom = $pi->qty / $kgFactor;
-                    $qtyBatch = $fmtQty($qtyInUom) . ' ' . $uomSymbol;
                     $nettoVal = (float)($pi->production_netto ?? 0);
-                    $hasil    = ($nettoVal > 0) ? $qtyInUom / $nettoVal : 0;
-                    $estimasi = number_format(round($hasil), 0, ',', '.');
+                    $kgFactor = 0.001;
+                    $qtyUnit = ($nettoVal > 0) ? $pi->qty / ($nettoVal * $kgFactor) : 0;
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $qtyBatch . '</span><br>'
-                        . '<span>Estimasi: ' . $estimasi . ' pcs</span>'
+                        . '<span>Qty: ' . $fmtQty($qtyUnit) . ' unit</span>'
                         . '</div>';
                 })
                 ->addColumn('keterangan', function($pi) {
@@ -374,6 +371,7 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
         $machines = ResourceMachine::where('status', 'Active')
+            ->where('process_type', 'Mixing')
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
@@ -475,9 +473,13 @@ class ProduksiController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $production->load([
             'poItems.check.purchaseOrder.customer',
+            'poItems.check.purchaseOrder.brand',
             'poItems.check.poItem.product.brand',
             'poItems.check.formula',
+            'poItems.purchaseOrder.customer',
+            'poItems.purchaseOrder.brand',
             'check.purchaseOrder.customer',
+            'check.purchaseOrder.brand',
             'check.poItem.product.brand',
             'check.formula',
             'check.uom',
@@ -510,15 +512,17 @@ class ProduksiController extends Controller
             'machine',
         ]);
 
-        $uomSymbol = 'gr';
+        $actualUom = 'gr';
         if ($production->poItems->isNotEmpty() && $production->poItems->first()->check->uom) {
-            $uomSymbol = $production->poItems->first()->check->uom->symbol;
+            $actualUom = $production->poItems->first()->check->uom->symbol;
         } elseif ($production->check && $production->check->uom) {
-            $uomSymbol = $production->check->uom->symbol;
+            $actualUom = $production->check->uom->symbol;
         }
-        $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+        $uomSymbol = 'unit';
+        $kgFactor = in_array($actualUom, ['kg', 'L']) ? 1 : 0.001;
 
         $machines = ResourceMachine::where('status', 'Active')
+            ->where('process_type', 'Mixing')
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
@@ -589,12 +593,13 @@ class ProduksiController extends Controller
         $netto = (float) $first->netto_produk;
         $uom_id = $first->uom_id ?? null;
 
-        $uomSymbol = 'gr';
+        $actualUom = 'gr';
         $kgFactor = 0.001;
         if ($first->uom) {
-            $uomSymbol = $first->uom->symbol;
-            $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+            $actualUom = $first->uom->symbol;
+            $kgFactor = in_array($actualUom, ['kg', 'L']) ? 1 : 0.001;
         }
+        $uomSymbol = 'unit';
 
         $poItemsData = $checks->map(function($c) use ($production) {
             $consumedByOthers = $c->productions()
@@ -704,15 +709,22 @@ class ProduksiController extends Controller
                         'qty' => $item['qty'],
                         'machine_id' => $item['machine_id'],
                         'production_date' => $item['production_date'] ?? null,
+                        'notes' => $item['notes'] ?? $prodItem->notes,
+                        'status' => $item['status'] ?? $prodItem->status,
                     ]);
                     $updatedIds[] = $item['id'];
                 }
             } else {
                 $prodItem = $production->items()->create([
                     'batch_no' => $item['batch_no'],
+                    'lot_total' => 1,
                     'qty' => $item['qty'],
+                    'qty_produced' => 0,
+                    'qty_rejected' => 0,
+                    'uom_id' => $validated['uom_id'],
                     'machine_id' => $item['machine_id'],
                     'production_date' => $item['production_date'] ?? null,
+                    'status' => 'pending',
                 ]);
                 $updatedIds[] = $prodItem->id;
             }
@@ -810,7 +822,7 @@ class ProduksiController extends Controller
                 'product' => $productName,
                 'formula' => $formulaNo,
                 'netto' => $c->netto_produk,
-                'uom' => $c->uom->symbol ?? '',
+                'uom' => 'unit',
                 'uom_id' => $c->uom_id,
                 'qty_po' => $c->poItem->qty ?? 0,
                 'qty_remaining' => $qty,
@@ -905,10 +917,38 @@ class ProduksiController extends Controller
         }
 
         $production = $item->production;
+        $netto = (float) ($production->netto ?? 1);
+        $kgFactor = 0.001;
         $item->delete();
 
-        if ($production && $production->items()->count() === 0) {
+        $remainingItems = $production->items()->where('status', '!=', 'rejected')->get();
+
+        if ($remainingItems->count() === 0) {
+            $production->poItems()->delete();
             $production->delete();
+        } else {
+            $production->update(['total_lot' => $remainingItems->count()]);
+
+            $remainingTotalUnit = $remainingItems->sum(function($i) use ($netto, $kgFactor) {
+                return $i->qty / ($netto * $kgFactor);
+            });
+            $poItems = $production->poItems;
+            $poItemsTotal = $poItems->sum('qty');
+
+            if ($poItemsTotal > 0) {
+                foreach ($poItems as $poi) {
+                    $proportion = $poi->qty / $poItemsTotal;
+                    $newQty = round($remainingTotalUnit * $proportion, 3);
+                    $poi->update(['qty' => max($newQty, 0)]);
+                }
+            }
+
+            $newQtyPo = $production->poItems()->sum('qty');
+            $production->update([
+                'qty_po' => $newQtyPo,
+                'qty_production' => $newQtyPo,
+                'total_production' => $newQtyPo,
+            ]);
         }
 
         return response()->json(['success' => true, 'message' => 'Item produksi berhasil dihapus.']);
@@ -1324,7 +1364,7 @@ class ProduksiController extends Controller
 
         $kop = \App\Models\KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->latest()->first();
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -1368,7 +1408,7 @@ class ProduksiController extends Controller
 
         $kop = \App\Models\KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->latest()->first();
+        ])->where('is_active', true)->where('type', 'packaging')->latest()->first();
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -1379,6 +1419,7 @@ class ProduksiController extends Controller
         if ($batchNo) {
             $item = \App\Models\ProductionItem::with([
                 'production.product.brand',
+                'production.uom',
                 'production.formula.specification.packagingType',
                 'production.formula.details.ingredientMaster',
                 'production.formula.procedures',
@@ -1528,24 +1569,29 @@ class ProduksiController extends Controller
             $totalLot = $cap > 0 ? max(1, (int) ceil($totalKg / $cap)) : 1;
         }
 
-        $yearMonth = date('ym');
+        $yearMonth = date('my');
         $lastBatch = ProductionItem::where('batch_no', 'like', $yearMonth . '%')
             ->orderBy('id', 'desc')->first();
         $batchSeq = $lastBatch && preg_match('/^(\d{4})\s(\d{3})/', $lastBatch->batch_no, $m) ? (int) $m[2] + 1 : 1;
 
         $items = [];
+        $nettoVal = (float) $validated['netto'];
+        $totalUnit = (float) $validated['total_qty'];
         $qtyPerLot = $totalKg / $totalLot;
         $roundedPerLot = round($qtyPerLot, 3);
+        $unitPerLot = ($totalLot > 0 && $nettoVal > 0) ? round($totalUnit / $totalLot, 3) : 0;
         for ($i = 1; $i <= $totalLot; $i++) {
             $seqPad = str_pad($batchSeq + $i - 1, 3, '0', STR_PAD_LEFT);
             $batchNo = $yearMonth . ' ' . $seqPad;
 
             $qtyKg = ($i < $totalLot) ? $roundedPerLot : round($totalKg - ($totalLot - 1) * $roundedPerLot, 3);
+            $qtyUnit = ($i < $totalLot) ? $unitPerLot : round($totalUnit - ($totalLot - 1) * $unitPerLot, 3);
 
             $items[] = [
                 'index' => $i,
                 'batch_no' => $batchNo,
                 'qty_kg' => $qtyKg,
+                'qty_unit' => $qtyUnit,
             ];
         }
 

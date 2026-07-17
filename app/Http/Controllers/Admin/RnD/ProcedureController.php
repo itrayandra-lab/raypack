@@ -87,10 +87,8 @@ class ProcedureController extends Controller
     {
         abort_unless(auth()->user()->can('create procedures'), 403);
         
-        $formulas = Formula::with(['customer', 'specification', 'details.ingredientMaster', 'details.function'])->get();
-        
         $page = 'Buat Prosedur Pembuatan';
-        return view('pages.admin.rnd.procedure.create', compact('page', 'formulas'));
+        return view('pages.admin.rnd.procedure.create', compact('page'));
     }
 
     public function print($formulaId)
@@ -227,6 +225,19 @@ class ProcedureController extends Controller
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function getByFormula($id)
+    {
+        $formula = Formula::with('procedures')->findOrFail($id);
+
+        return response()->json([
+            'formula_no' => $formula->formula_no,
+            'procedures' => $formula->procedures->map(fn($p) => [
+                'phase'       => $p->phase,
+                'description' => $p->description,
+            ]),
+        ]);
     }
 
     public function getFormulaInfo($id)

@@ -380,6 +380,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('formulas/status-counts', [FormulaController::class , 'getStatusCounts'])->name('formulas.status-counts');
         Route::get('formulas-detailed-data', [FormulaController::class , 'getDetailedData'])->name('formulas.detailed-data');
     });
+    Route::get('formulas/search-ingredients', [FormulaController::class , 'searchIngredients'])->name('formulas.search-ingredients');
     Route::get('formulas-pending-requests', [FormulaController::class , 'pendingSampleRequests'])->name('formulas.pending-requests')->middleware('permission:view pending requests');
     Route::get('formulas/{id}/print', [FormulaController::class , 'print'])->name('formulas.print')->middleware('permission:view formulas');
     Route::get('formulas/create', [FormulaController::class , 'create'])->name('formulas.create');
@@ -435,6 +436,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('procedures/{procedure}/print', [ProcedureController::class , 'print'])->name('procedures.print')->middleware('permission:view procedures');
     Route::get('procedures/{procedure}', [ProcedureController::class , 'show'])->name('procedures.show')->middleware('permission:view procedures');
     Route::get('procedures-formula-info/{id}', [ProcedureController::class , 'getFormulaInfo'])->name('procedures.formula-info');
+    Route::get('procedures-get-by-formula/{id}', [ProcedureController::class , 'getByFormula'])->name('procedures.get-by-formula');
     Route::post('procedures', [ProcedureController::class , 'store'])->name('procedures.store');
     Route::get('procedures/{procedure}/edit', [ProcedureController::class , 'edit'])->name('procedures.edit');
     Route::put('procedures/{procedure}', [ProcedureController::class , 'update'])->name('procedures.update');
@@ -487,14 +489,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/{id}/approve',        [DeliveryNoteController::class , 'approve'])->name('approve')->middleware('permission:create trial');
 
         # Feedback Sample
-        Route::prefix('feedback')->name('feedback.')->group(function () {
+            Route::prefix('feedback')->name('feedback.')->group(function () {
             Route::group(['middleware' => 'permission:view sample feedback'], function () {
                 Route::get('/list',                 [FeedbackController::class , 'index'])->name('index');
                 Route::get('/status-counts',        [FeedbackController::class , 'getStatusCounts'])->name('status-counts');
                 Route::get('/export-excel',         [FeedbackController::class , 'exportExcel'])->name('export-excel');
+                Route::get('/search-formulas-release', [FeedbackController::class , 'searchFormulasRelease'])->name('search-formulas-release');
                 Route::get('/{id}',                 [FeedbackController::class , 'show'])->name('show');
             });
             Route::post('/update-item-status/{id}', [FeedbackController::class , 'updateStatus'])->name('update-item-status');
+            Route::post('/replace-formula', [FeedbackController::class , 'replaceFormula'])->name('replace-formula')->middleware('permission:view sample feedback');
         });
 
         # Monitoring

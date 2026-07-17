@@ -55,11 +55,15 @@
                         <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         @php
                             $_bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                            $_hasConsumed = $check->details->whereNotNull('stock_reserve_id')->contains(function($d) {
+                                return $d->stockReserve && $d->stockReserve->status === 'Consumed';
+                            });
                         @endphp
                         <button type="button" class="btn btn-warning btn-sm btn-edit-check-show"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             data-edit-url="{{ route('ppic.packaging-check.edit', $check->id) }}"
                             data-has-booking="{{ $_bookingCount > 0 ? '1' : '0' }}"
+                            data-has-consumed="{{ $_hasConsumed ? '1' : '0' }}"
                             data-booking-count="{{ $_bookingCount }}"
                             onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
                             onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
@@ -69,6 +73,7 @@
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             data-delete-url="{{ route('ppic.packaging-check.destroy', $check->id) }}"
                             data-has-booking="{{ $_bookingCount > 0 ? '1' : '0' }}"
+                            data-has-consumed="{{ $_hasConsumed ? '1' : '0' }}"
                             data-booking-count="{{ $_bookingCount }}"
                             onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
                             onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
@@ -691,15 +696,27 @@
 $(document).ready(function() {
     $(document).on('click', '.btn-edit-check-show', function() {
         var hasBooking = $(this).data('has-booking');
+        var hasConsumed = $(this).data('has-consumed');
         var editUrl = $(this).data('edit-url');
         var bookingCount = $(this).data('booking-count');
 
-        if (hasBooking == 1) {
+        if (hasConsumed == 1) {
             Swal.fire({
                 icon: 'warning',
                 title: 'Tidak Dapat Mengedit',
-                text: bookingCount + ' kemasan sudah dibooking. Batalkan booking terlebih dahulu melalui halaman ini.',
+                text: bookingCount + ' kemasan sudah diturunkan. Tidak dapat mengedit sesi yang sudah diturunkan.',
                 confirmButtonText: 'Tutup'
+            });
+        } else if (hasBooking == 1) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Konfirmasi Edit',
+                text: bookingCount + ' kemasan sudah dibooking. Edit akan tetap dilanjutkan, booking tidak terpengaruh.',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Edit',
+                cancelButtonText: 'Batal'
+            }).then(function(result) {
+                if (result.isConfirmed) window.location.href = editUrl;
             });
         } else {
             window.location.href = editUrl;

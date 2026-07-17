@@ -334,11 +334,8 @@
                                 <div class="col-md-3">
                                     <div class="form-group">
                                         <label>Bahan Baku <span class="text-danger">*</span></label>
-                                        <select name="ingredient_master_id" class="form-control select2" required>
+                                        <select name="ingredient_master_id" class="form-control select2 select2-ingredient" required>
                                             <option value="">Pilih Bahan Baku</option>
-                                            @foreach($ingredients as $ingredient)
-                                                <option value="{{ $ingredient->id }}">{{ $ingredient->name }}</option>
-                                            @endforeach
                                         </select>
                                     </div>
                                 </div>
@@ -408,7 +405,12 @@
                                 <tr id="ingredient-row-{{ $detail->id }}">
                                     <td>{{ $index + 1 }}</td>
                                     <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
-                                    <td>{{ $detail->ingredientMaster->name ?? '-' }}</td>
+                                    <td>
+                                        {{ $detail->ingredientMaster->name ?? '-' }}
+                                        @if($detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds))
+                                            <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $detail->supplier ? $detail->supplier->full_name : '-' }}</td>
                                     <td>{{ $detail->function->function_name ?? '-' }}</td>
                                     <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
@@ -419,6 +421,8 @@
                                             data-id="{{ $detail->id }}"
                                             data-phase="{{ $detail->phase }}"
                                             data-ingredient="{{ $detail->ingredient_master_id }}"
+                                            data-ingredient-name="{{ $detail->ingredientMaster->name ?? '' }}"
+                                            data-ingredient-sample="{{ $detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds) ? '1' : '0' }}"
                                             data-supplier="{{ $detail->supplier_id }}"
                                             data-function="{{ $detail->function_id }}"
                                             data-percentage="{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}"
@@ -677,6 +681,49 @@ $(document).ready(function() {
         width: '100%'
     });
 
+    $('.select2-ingredient').select2({
+        width: '100%',
+        minimumInputLength: 0,
+        ajax: {
+            url: '{{ route("formulas.search-ingredients") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: {
+                        more: data.pagination.more
+                    }
+                };
+            },
+            cache: true
+        },
+        templateResult: function(data) {
+            if (!data.id) return data.text;
+            const $result = $('<span>' + data.text + '</span>');
+            if (data.is_sample) {
+                $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Sample</span>');
+            }
+            return $result;
+        },
+        templateSelection: function(data) {
+            if (!data.id) return data.text;
+            const isSample = data.is_sample || (data.element && $(data.element).data('isSample'));
+            const $result = $('<span>' + data.text + '</span>');
+            if (isSample) {
+                $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Sample</span>');
+            }
+            return $result;
+        }
+    });
+
+    const sampleIngredientIds = @json($sampleIngredientIds);
     let saveTimeout;
     let ingredientCounter = {{ $formula->details->count() }};
     let isAutoSaving = false;
@@ -851,12 +898,13 @@ $(document).ready(function() {
             success: function(response) {
                 $('#no-ingredients-row').remove();
                 
+                const isSample = sampleIngredientIds.includes(response.detail.ingredient_master_id);
                 ingredientCounter++;
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
                         <td>${ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
-                        <td>${response.detail.ingredient_master?.name || '-'}</td>
+                        <td>${response.detail.ingredient_master?.name || '-'} ${isSample ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>' : ''}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
                         <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
@@ -1081,7 +1129,17 @@ $(document).ready(function() {
         
         // Populate the form fields
         $('select[name="phase"]').val(data.phase).trigger('change');
-        $('select[name="ingredient_master_id"]').val(data.ingredient).trigger('change');
+
+        // Set ingredient select with AJAX option
+        const ingredientSelect = $('select[name="ingredient_master_id"]');
+        if (data.ingredient && data.ingredientName) {
+            const option = new Option(data.ingredientName, data.ingredient, true, true);
+            option.setAttribute('data-is-sample', data.ingredientSample);
+            ingredientSelect.append(option).trigger('change');
+        } else {
+            ingredientSelect.val(data.ingredient).trigger('change');
+        }
+
         $('select[name="function_id"]').val(data.function).trigger('change');
         $('input[name="percentage"]').val(data.percentage);
         $('input[name="note_change"]').val(data.note);

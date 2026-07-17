@@ -479,10 +479,10 @@ class PpicPackagingCheckController extends Controller
             }
 
             if ($request->filled('date_from')) {
-                $query->whereDate('created_at', '>=', $request->date_from);
+                $query->whereDate('t_ppic_packaging_check.created_at', '>=', $request->date_from);
             }
             if ($request->filled('date_to')) {
-                $query->whereDate('created_at', '<=', $request->date_to);
+                $query->whereDate('t_ppic_packaging_check.created_at', '<=', $request->date_to);
             }
             if ($request->filled('po_number')) {
                 $query->whereHas('purchaseOrder', fn($q) => $q->where('po_number', 'like', "%{$request->po_number}%"));
@@ -499,7 +499,7 @@ class PpicPackagingCheckController extends Controller
                 });
             }
 
-            if ($request->filled('search') && $request->search['value'] != '') {
+            if ($request->filled('search') && !empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $query->where(function($q) use ($searchValue) {
                     $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
@@ -536,7 +536,7 @@ class PpicPackagingCheckController extends Controller
                 }
             }
 
-            $query->orderByDesc('created_at');
+            $query->orderByDesc('t_ppic_packaging_check.created_at');
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -859,17 +859,16 @@ class PpicPackagingCheckController extends Controller
 
         $check->load([
             'details.packagingType',
+            'details.stockReserve',
             'purchaseOrder.customer',
             'poItem.product.brand',
             'poItem.uom',
             'uom',
         ]);
 
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
-        if ($hasBooking) {
-            return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
-        }
+        $hasConsumed = $check->details->whereNotNull('stock_reserve_id')->contains(function ($d) {
+            return $d->stockReserve && $d->stockReserve->status === 'Consumed';
+        });
 
         $existingChecks = PpicPackagingCheck::with(['details', 'creator', 'uom'])
             ->where('po_id', $check->po_id)
@@ -881,18 +880,21 @@ class PpicPackagingCheckController extends Controller
         $poItem  = $check->poItem;
 
         $page = 'PPIC - Edit Cek Kebutuhan Kemasan';
-        return view('pages.admin.ppic.packaging_check.edit', compact('check', 'page', 'po', 'poItem', 'existingChecks'));
+        $readonly = $hasConsumed;
+        return view('pages.admin.ppic.packaging_check.edit', compact('check', 'page', 'po', 'poItem', 'existingChecks', 'readonly'));
     }
 
     public function update(Request $request, PpicPackagingCheck $check)
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.manage'), 403);
 
-        $check->load('details');
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
-        if ($hasBooking) {
+        $check->load('details.stockReserve');
+        $hasConsumed = $check->details->whereNotNull('stock_reserve_id')->contains(function ($d) {
+            return $d->stockReserve && $d->stockReserve->status === 'Consumed';
+        });
+        if ($hasConsumed) {
             return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+                ->with('error', 'Tidak dapat mengedit sesi yang sudah diturunkan.');
         }
 
         $validated = $request->validate([
@@ -901,7 +903,7 @@ class PpicPackagingCheckController extends Controller
             'overhead_value'                    => 'numeric|min:0',
             'notes'                             => 'nullable|string|max:1000',
             'details'                           => 'required|array|min:1',
-            'details.*.detail_id'               => 'required|exists:t_ppic_packaging_check_detail,id',
+            'details.*.detail_id'               => 'nullable|exists:t_ppic_packaging_check_detail,id',
             'details.*.packaging_type_id'        => 'required|exists:m_packaging_type,id',
             'details.*.qty_kebutuhan'           => 'required|numeric|min:0.001',
         ]);
@@ -938,7 +940,7 @@ class PpicPackagingCheckController extends Controller
                     'notes'          => $validated['notes'] ?? null,
                 ]);
 
-                $submittedIds = collect($validated['details'])->pluck('detail_id')->toArray();
+                $submittedIds = collect($validated['details'])->pluck('detail_id')->filter()->toArray();
 
                 $check->details()->whereNotIn('id', $submittedIds)->delete();
 
@@ -958,24 +960,29 @@ class PpicPackagingCheckController extends Controller
                     $status     = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
                     $selisih    = max(0.0, $qtyKebutuhan - $stokGudang);
 
-                    $existingDetail = $check->details()->where('id', $item['detail_id'])->first();
+                    if (!empty($item['detail_id'])) {
+                        $existingDetail = $check->details()->where('id', $item['detail_id'])->first();
 
-                    if ($existingDetail) {
-                        $existingDetail->update([
-                            'qty_kebutuhan'       => $qtyKebutuhan,
-                            'status_ketersediaan' => $status,
-                            'selisih_kekurangan'  => $selisih,
-                        ]);
-                    } else {
-                        PpicPackagingCheckDetail::create([
-                            'check_id'            => $check->id,
-                            'packaging_type_id'   => $item['packaging_type_id'],
-                            'supplier_id'         => null,
-                            'qty_kebutuhan'       => $qtyKebutuhan,
-                            'status_ketersediaan' => $status,
-                            'selisih_kekurangan'  => $selisih,
-                        ]);
+                        if ($existingDetail) {
+                            $existingDetail->update([
+                                'qty_kebutuhan'       => $qtyKebutuhan,
+                                'status_ketersediaan' => $status,
+                                'selisih_kekurangan'  => $selisih,
+                            ]);
+                            continue;
+                        }
                     }
+
+                    $packagingType = \App\Models\PackagingType::find($item['packaging_type_id']);
+
+                    PpicPackagingCheckDetail::create([
+                        'check_id'            => $check->id,
+                        'packaging_type_id'   => $item['packaging_type_id'],
+                        'supplier_id'         => $packagingType ? $packagingType->supplier_id : null,
+                        'qty_kebutuhan'       => $qtyKebutuhan,
+                        'status_ketersediaan' => $status,
+                        'selisih_kekurangan'  => $selisih,
+                    ]);
                 }
             });
 

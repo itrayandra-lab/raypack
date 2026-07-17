@@ -189,7 +189,7 @@ class FeedbackController extends Controller
                     if ($row->status_item === 'revision' && $row->formula_id) {
                         $feedbackRevision = FeedbackRevision::where('feedback_item_id', $row->id)
                             ->where('original_formula_id', $row->formula_id)
-                            ->with(['revisionFormula.creator'])
+                            ->with(['revisionFormula.creator', 'creator'])
                             ->first();
                         
                         if ($feedbackRevision && $feedbackRevision->revisionFormula) {
@@ -200,10 +200,18 @@ class FeedbackController extends Controller
                             $html .= '<strong class="text-primary">' . $revisionFormula->formula_no . '</strong>';
                             $html .= '</div>';
                             $html .= '<small class="text-muted" style="font-size: 10px; line-height: 1.4;">';
-                            $html .= 'oleh: ' . ($revisionFormula->creator->name ?? '-') . '<br>';
-                            $html .= $revisionFormula->created_at->format('d/m/Y H:i');
+                            $html .= 'oleh: ' . ($feedbackRevision->creator->name ?? '-') . '<br>';
+                            $html .= $feedbackRevision->updated_at->format('d/m/Y H:i');
                             $html .= '</small>';
                             $html .= '</div>';
+                            
+                            if ($revisionFormula->status === 'release' && auth()->user()->can('view rnd update formula feedback')) {
+                                $html .= '
+                                    <button type="button" class="btn btn-success btn-xs btn-ganti-formula" data-item-id="' . $row->id . '" style="margin-top: 4px;">
+                                        <i class="fa fa-exchange"></i> Ganti Formulasi Trial
+                                    </button>
+                                ';
+                            }
                             
                             if ($revisionFormula->status === 'draft' && auth()->user()->can('create formulas')) {
                                 $html .= '
@@ -479,6 +487,78 @@ class FeedbackController extends Controller
             $writer->save('php://output');
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function replaceFormula(Request $request)
+    {
+        $request->validate([
+            'item_id'        => 'required|exists:t_sample_delivery_item,id',
+            'formula_id'     => 'required|exists:t_formula,id',
+        ]);
+
+        $item = SampleDeliveryItem::findOrFail($request->item_id);
+        $originalFormulaId = $item->formula_id;
+
+        if (!$originalFormulaId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Item ini tidak memiliki formula asli.'
+            ], 400);
+        }
+
+        $revisionFormula = Formula::findOrFail($request->formula_id);
+        if ($revisionFormula->status !== 'release') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya formula dengan status Release yang dapat digunakan.'
+            ], 400);
+        }
+
+        FeedbackRevision::updateOrCreate(
+            [
+                'feedback_item_id'    => $item->id,
+                'original_formula_id' => $originalFormulaId,
+            ],
+            [
+                'revision_formula_id' => $revisionFormula->id,
+                'created_by'          => auth()->id(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Formulasi trial berhasil diganti.'
+        ]);
+    }
+
+    public function searchFormulasRelease(Request $request)
+    {
+        $search = $request->get('q', '');
+        $page = $request->get('page', 1);
+
+        $query = Formula::where('status', 'release')
+            ->where(function($q) use ($search) {
+                $q->where('formula_no', 'like', "%{$search}%")
+                  ->orWhere('product_name', 'like', "%{$search}%");
+            })
+            ->orderBy('formula_no');
+
+        $total = $query->count();
+        $formulas = $query->paginate(20, ['*'], 'page', $page);
+
+        $results = $formulas->map(function($formula) {
+            return [
+                'id'   => $formula->id,
+                'text' => $formula->formula_no . ' - ' . $formula->product_name,
+            ];
+        });
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => [
+                'more' => $formulas->hasMorePages(),
+            ],
         ]);
     }
 

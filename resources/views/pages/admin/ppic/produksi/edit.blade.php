@@ -80,7 +80,7 @@
                                 <div class="form-group">
                                     <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label2">{{ $uomSymbol }}</span>)</label>
                                     <div class="input-group">
-                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;" value="{{ $fmtNum($production->total_production) }}">
+                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;" value="{{ $fmtNum($production->qty_production) }}">
                                         <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;">{{ $uomSymbol }}</span>
                                     </div>
                                 </div>
@@ -89,7 +89,7 @@
                                 <div class="form-group">
                                     <label style="font-weight:700;color:#2980b9;">Total Produksi (kg)</label>
                                     <div class="input-group">
-                                        <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;" value="{{ $fmtNum($production->total_production * $kgFactor) }}">
+                                        <input type="text" id="total_kg_display" class="form-control" readonly style="font-weight:700;color:#2980b9;" value="{{ $fmtNum($production->qty_production * $production->netto * $kgFactor) }}">
                                         <span class="input-group-addon" style="font-weight:700;color:#2980b9;">kg</span>
                                     </div>
                                 </div>
@@ -134,15 +134,20 @@
                                             <th>Qty (<span class="batch-uom">{{ $uomSymbol }}</span>)</th>
                                             <th>Mesin</th>
                                             <th>Tgl Produksi</th>
+                                            <th>Keterangan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="batch-body">
                                         @forelse($production->items as $idx => $pi)
                                         <tr>
                                             <td class="text-center">{{ $idx + 1 }}</td>
-                                            <td><input type="hidden" name="items[{{ $idx }}][id]" value="{{ $pi->id }}"><input type="text" name="items[{{ $idx }}][batch_no]" class="form-control input-sm" value="{{ $pi->batch_no }}"></td>
+                                            <td>
+                                                <input type="hidden" name="items[{{ $idx }}][id]" value="{{ $pi->id }}">
+                                                <input type="hidden" name="items[{{ $idx }}][status]" value="{{ $pi->status }}">
+                                                <input type="text" name="items[{{ $idx }}][batch_no]" class="form-control input-sm" value="{{ $pi->batch_no }}">
+                                            </td>
                                             <td><input type="number" step="0.001" name="items[{{ $idx }}][qty]" class="form-control input-sm batch-kg" value="{{ $fmtNum($pi->qty) }}" min="0"></td>
-                                            <td><input type="text" class="form-control input-sm batch-ml" value="{{ $fmtNum($pi->qty / $kgFactor) }}" readonly></td>
+                                            <td><input type="text" class="form-control input-sm batch-unit" value="{{ $fmtNum($pi->qty / ($production->netto * $kgFactor)) }}" readonly></td>
                                             <td>
                                                 <select name="items[{{ $idx }}][machine_id]" class="form-control input-sm machine-select">
                                                     <option value="">-- Pilih Mesin --</option>
@@ -152,9 +157,10 @@
                                                 </select>
                                             </td>
                                             <td><input type="date" name="items[{{ $idx }}][production_date]" class="form-control input-sm" value="{{ $pi->production_date }}"></td>
+                                            <td><textarea name="items[{{ $idx }}][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%;min-height:32px;" data-height="100">{{ $pi->notes }}</textarea></td>
                                         </tr>
                                         @empty
-                                        <tr><td colspan="6" class="text-center">Tidak ada item produksi</td></tr>
+                                        <tr><td colspan="7" class="text-center">Tidak ada item produksi</td></tr>
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -167,7 +173,7 @@
                     <input type="hidden" name="netto" id="netto" value="{{ $fmtNum($production->netto) }}">
                     <input type="hidden" name="uom_id" id="uom_id" value="{{ $production->uom_id }}">
                     <input type="hidden" name="qty_production" id="qty_production" value="{{ $production->qty_production }}">
-                    <input type="hidden" name="total_production" id="total_production_hidden" value="{{ $production->total_production }}">
+                    <input type="hidden" name="total_production" id="total_production_hidden" value="{{ $production->qty_production }}">
                     <input type="hidden" name="total_lot" id="total_lot_hidden" value="{{ $production->total_lot }}">
                     @php
                         $firstCheck = $production->poItems->first()?->check ?? $production->check;
@@ -315,7 +321,7 @@ $(document).ready(function () {
                         .data('product', d.product || '-')
                         .data('formula', d.formula || '-')
                         .data('netto', d.netto || 0)
-                        .data('uom', d.uom || 'gr')
+                        .data('uom', 'unit')
                         .data('uom_id', d.uom_id || '')
                         .data('product_id', d.product_id || '')
                         .data('formula_id', d.formula_id || '')
@@ -499,13 +505,12 @@ $(document).ready(function () {
         var totalBase = totalQty * netto;
         var ohType = $('#overhead_type_hidden').val();
         var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalProd = totalBase;
-        if (ohType === 'Nominal') totalProd = totalBase + ohValue;
-        else if (ohType === 'Persentase') totalProd = totalBase * (1 + ohValue / 100);
-        var totalKg = totalProd * kgFactor;
+        var totalKg = totalBase * kgFactor;
+        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
+        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
 
-        $('#total_production_display').val(fmt(totalProd));
-        $('#total_production_hidden').val(totalProd);
+        $('#total_production_display').val(fmt(totalQty));
+        $('#total_production_hidden').val(totalQty);
         $('#total_kg_display').val(fmt(totalKg));
 
         autoSelectMachine(totalKg);
@@ -554,13 +559,12 @@ $(document).ready(function () {
         var totalBase = qtyProd * netto;
         var ohType = $('#overhead_type_hidden').val();
         var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalProd = totalBase;
-        if (ohType === 'Nominal') totalProd = totalBase + ohValue;
-        else if (ohType === 'Persentase') totalProd = totalBase * (1 + ohValue / 100);
-        var totalKg = totalProd * kgFactor;
+        var totalKg = totalBase * kgFactor;
+        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
+        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
 
-        $('#total_production_display').val(fmt(totalProd));
-        $('#total_production_hidden').val(totalProd);
+        $('#total_production_display').val(fmt(qtyProd));
+        $('#total_production_hidden').val(qtyProd);
         $('#total_kg_display').val(fmt(totalKg));
 
         var machineId = $('#machine_id').val();
@@ -602,8 +606,30 @@ $(document).ready(function () {
         }
     }
 
+    function captureExistingBatches() {
+        var data = {};
+        $('#batch-body tr').each(function() {
+            var $inputs = $(this).find('input, select');
+            var idx = null;
+            $inputs.each(function() {
+                var name = $(this).attr('name') || '';
+                var m = name.match(/items\[(\d+)\]/);
+                if (m) idx = m[1];
+            });
+            if (idx === null) return;
+            data[idx] = {};
+            $inputs.each(function() {
+                var name = $(this).attr('name') || '';
+                var field = name.replace(/items\[\d+\]\[(\w+)\]/, '$1');
+                data[idx][field] = $(this).val();
+            });
+        });
+        return data;
+    }
+
     function renderBatches(items, defaultMachineId) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
+        var existingData = captureExistingBatches();
         $('#batch-section').show();
         var tbody = $('#batch-body');
         tbody.empty();
@@ -614,17 +640,26 @@ $(document).ready(function () {
         @endforeach
 
         $.each(items, function (i, item) {
-            var qtyGr = item.qty_kg / kgFactor;
-            var machineSelect = '<select name="items[' + item.index + '][machine_id]" class="form-control input-sm machine-select">' +
+            var idx = item.index;
+            var saved = existingData[idx] || {};
+            var idHtml = saved.id ? '<input type="hidden" name="items[' + idx + '][id]" value="' + saved.id + '">' : '';
+            var prodDate = saved.production_date || '';
+            var savedNotes = saved.notes || '';
+            var savedStatus = saved.status || '';
+            var qtyUnit = item.qty_unit !== undefined ? item.qty_unit : (item.qty_kg / (kgFactor * (parseFloat($('#netto').val()) || 1)));
+            var machineSelect = '<select name="items[' + idx + '][machine_id]" class="form-control input-sm machine-select">' +
                 machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '" selected') +
                 '</select>';
+            var notesVal = savedNotes || '';
+            var statusHtml = savedStatus ? '<input type="hidden" name="items[' + idx + '][status]" value="' + savedStatus + '">' : '';
             var row = '<tr>' +
-                '<td class="text-center">' + item.index + '</td>' +
-                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
-                '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
-                '<td><input type="text" class="form-control input-sm batch-ml" value="' + fmt(qtyGr) + '" readonly></td>' +
+                '<td class="text-center">' + idx + '</td>' +
+                '<td>' + idHtml + statusHtml + '<input type="text" name="items[' + idx + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
+                '<td><input type="number" step="0.001" name="items[' + idx + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly></td>' +
                 '<td>' + machineSelect + '</td>' +
-                '<td><input type="date" name="items[' + item.index + '][production_date]" class="form-control input-sm"></td>' +
+                '<td><input type="date" name="items[' + idx + '][production_date]" class="form-control input-sm" value="' + prodDate + '"></td>' +
+                '<td><textarea name="items[' + idx + '][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%;min-height:32px;" data-height="100">' + notesVal + '</textarea></td>' +
                 '</tr>';
             tbody.append(row);
         });
@@ -633,7 +668,8 @@ $(document).ready(function () {
 
     $('#batch-body').on('input', '.batch-kg', function () {
         var kg = parseFloat($(this).val()) || 0;
-        $(this).closest('tr').find('.batch-ml').val(parseFloat((kg / kgFactor).toFixed(3)));
+        var netto = parseFloat($('#netto').val()) || 1;
+        $(this).closest('tr').find('.batch-unit').val(parseFloat((kg / (netto * kgFactor)).toFixed(3)));
     });
 
     $('#form-produksi').on('submit', function () {
@@ -646,6 +682,13 @@ $(document).ready(function () {
         var btn = $(this).find('button[type="submit"]');
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
     });
+
+    // Initial calculation — pass existing total_lot so it's preserved
+    if (Object.keys(selectedChecks).length > 0) {
+        var existingLot = parseInt($('#total_lot_display').val()) || 0;
+        // Skip calculateTotal inside updateTotals by passing a flag
+        calculateTotal(existingLot > 0 ? existingLot : undefined);
+    }
 
 });
 </script>
