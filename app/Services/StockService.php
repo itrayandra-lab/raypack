@@ -434,6 +434,72 @@ StockMovement::create([
     }
 
     /**
+     * Correct an already-consumed release: adjust stock by the difference between old total and new qty.
+     *
+     * @throws Exception
+     */
+    public function correctRelease(StockReserve $reserve, float $newQty, string $referenceNo, int $userId, ?string $notes = null, ?string $transactionDate = null): void
+    {
+        if ($reserve->status !== 'Consumed') {
+            throw new Exception("Koreksi hanya untuk booking yang sudah dikeluarkan (Consumed).");
+        }
+
+        // Hitung total yg sudah diturunkan (SUM semua movement untuk reserve ini)
+        $totalReleased = (float) StockMovement::where('stock_reserve_id', $reserve->id)
+            ->where('movement_type', 'Keluar')
+            ->sum('converted_qty');
+
+        if ($totalReleased <= 0) {
+            throw new Exception("Tidak ditemukan movement pengeluaran untuk booking ini.");
+        }
+
+        $diff = $newQty - $totalReleased;
+
+        if (abs($diff) < 0.001) {
+            return; // no change
+        }
+
+        $date = $transactionDate ?? now()->toDateString();
+        DB::transaction(function () use ($reserve, $diff, $totalReleased, $newQty, $referenceNo, $userId, $notes, $date) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
+
+            // Cek ketersediaan stok untuk koreksi tambahan
+            if ($diff > 0 && $locked->qty_available < $diff) {
+                throw new Exception("Stok tersedia tidak mencukupi untuk koreksi penambahan {$diff}.");
+            }
+
+            // Adjust stock
+            $locked->qty_total    -= $diff;
+            $locked->qty_available -= $diff;
+            $locked->last_updated  = now();
+            $locked->save();
+
+            $originalQty   = $this->calcOriginalQty($locked, $newQty);
+            $originalUomId = $locked->original_uom_id ?? $locked->uom_id;
+
+            // Create correction movement with the diff
+            StockMovement::create([
+                'stock_id'          => $locked->id,
+                'transaction_date'  => $date,
+                'batch_number'      => $locked->batch_number,
+                'movement_type'     => 'Keluar',
+                'qty_change'        => -$diff,
+                'original_uom_id'   => $originalUomId,
+                'converted_uom_id'  => $locked->uom_id,
+                'original_qty'      => $originalQty,
+                'converted_qty'     => $diff,
+                'reference_no'      => $referenceNo,
+                'referensi_product' => $reserve->referensi_product,
+                'product_id'        => $reserve->product_id,
+                'stock_reserve_id'  => $reserve->id,
+                'notes'             => ($notes ? $notes . ' ' : '') . "(Koreksi: {$totalReleased} → {$newQty})",
+                'created_by'        => $userId,
+            ]);
+        });
+    }
+
+    /**
      * Direct release (e.g. RND request): only reduces qty_available, no reservation involved.
      *
      * @throws Exception

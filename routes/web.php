@@ -857,6 +857,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
         Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
+        Route::get('/booking-releases',            'bookingReleases')->name('booking-releases')->middleware('permission:wh-ing.stock.view');
+        Route::get('/booking-releases/detail/{id}', 'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-ing.stock.view');
         Route::get('/stock-condition',              'stockCondition')->name('stock-condition')->middleware('permission:wh-ing.stock.view');
         Route::get('/stock-condition/batch-detail', 'getItemBatchDetails')->name('stock-condition.batch-detail');
         Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
@@ -920,7 +922,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/search-batches',            'searchBatches')->name('search-batches');
         Route::get('/api/search-packaging-types',    'searchPackagingTypes')->name('search-packaging-types');
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
-        Route::get('/{stock}',                      'show')->name('show')->middleware('permission:wh-bk.stock.view');
+        Route::get('/booking-releases',                      'bookingReleases')->name('booking-releases')->middleware('permission:wh-bk.stock.view');
+        Route::get('/booking-releases/detail/{id}',          'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-bk.stock.view');
+        Route::get('/booking-releases/print/{id?}',          'printBookingReleases')->name('print-booking-releases')->middleware('permission:wh-bk.stock.view');
+        Route::get('/{stock}',                              'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');
         Route::put('/{stock}',                      'update')->name('update')->middleware('permission:wh-bk.stock.edit');
         Route::delete('/{stock}',                   'destroy')->name('destroy')->middleware('permission:wh-bk.stock.delete');
@@ -1068,7 +1073,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::put('/item/{item}/update', [ProduksiController::class, 'updateItem'])->name('update-item')->middleware('permission:ppic.produksi.update');
             Route::delete('/item/{item}/destroy', [ProduksiController::class, 'destroyItem'])->name('destroy-item')->middleware('permission:ppic.produksi.update');
             Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
-            Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');

@@ -173,13 +173,16 @@
                     </div>
                 @endif
 
-                @can('wh-bk.stock.create')
-                <div style="margin-bottom: 15px;">
+                <div style="margin-bottom: 15px; display:flex; gap:6px; align-items:center;">
+                    @can('wh-bk.stock.create')
                     <a href="{{ route('warehouse.gudang-bk.create') }}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Tambah BK Manual
                     </a>
+                    @endcan
+                    <a href="{{ route('warehouse.gudang-bk.booking-releases') }}" class="btn btn-info">
+                        <i class="fa fa-download"></i> Booking Releases
+                    </a>
                 </div>
-                @endcan
 
                 <div class="table-responsive">
                     <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">

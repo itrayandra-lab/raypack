@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Fpdf\BookingReleaseFpdf;
 use App\Fpdf\PackagingLabelFpdf;
 use App\Models\PackagingType;
 use App\Models\ProcurementOrder;
@@ -889,16 +890,30 @@ class GudangBKController extends Controller
         try {
             if ($request->mode === 'reserve') {
                 \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
+                    $transactionDate = $request->transaction_date ?? now()->toDateString();
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
-                        $this->stockService->releaseStock(
-                            $reserve,
-                            (float) $item['qty'],
-                            $ref,
-                            $userId,
-                            $notes
-                        );
+
+                        if ($reserve->status === 'Consumed') {
+                            $this->stockService->correctRelease(
+                                $reserve,
+                                (float) $item['qty'],
+                                $ref,
+                                $userId,
+                                $notes,
+                                $transactionDate
+                            );
+                        } else {
+                            $this->stockService->releaseStock(
+                                $reserve,
+                                (float) $item['qty'],
+                                $ref,
+                                $userId,
+                                $notes,
+                                $transactionDate
+                            );
+                        }
                     }
                 });
             } else {
@@ -1253,6 +1268,228 @@ class GudangBKController extends Controller
             });
 
         return response()->json($batches);
+    }
+
+    public function bookingReleases(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        if ($request->ajax()) {
+            $query = \App\Models\PpicPackagingCheck::query()
+                ->with(['details.stockReserve.stock.item', 'details.packagingType', 'details.supplier'])
+                ->select([
+                    't_ppic_packaging_check.*',
+                    'u.name as creator_name',
+                    'po.po_number',
+                ])
+                ->selectSub(function ($q) {
+                    $q->select('pi.batch_no')
+                      ->from('t_production_items as pi')
+                      ->join('t_production_po_items as ppi', 'pi.production_id', '=', 'ppi.production_id')
+                      ->whereColumn('ppi.po_item_id', 't_ppic_packaging_check.po_item_id')
+                      ->limit(1);
+                }, 'production_batch_no')
+                ->selectSub(function ($q) {
+                    $q->select(DB::raw("CONCAT(COALESCE(b.brand_name,''), ' ', pr.name)"))
+                      ->from('t_purchase_orders_items as poi')
+                      ->leftJoin('m_products as pr', 'poi.product_id', '=', 'pr.id')
+                      ->leftJoin('m_brand as b', 'pr.brand_id', '=', 'b.id')
+                      ->whereColumn('poi.id', 't_ppic_packaging_check.po_item_id')
+                      ->limit(1);
+                }, 'product_name')
+                ->from('t_ppic_packaging_check')
+                ->leftJoin('users as u', 't_ppic_packaging_check.created_by', '=', 'u.id')
+                ->leftJoin('t_purchase_orders as po', 't_ppic_packaging_check.po_id', '=', 'po.id')
+                ->whereHas('details', function ($q) {
+                    $q->whereNotNull('stock_reserve_id');
+                });
+
+            return \Yajra\DataTables\Facades\DataTables::of($query)
+                ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->filled('search') && $request->search['value'] != '') {
+                        $search = $request->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('po.po_number', 'like', "%{$search}%")
+                              ->orWhere('u.name', 'like', "%{$search}%")
+                              ->orWhereRaw('(SELECT pi2.batch_no FROM t_production_items pi2 JOIN t_production_po_items ppi2 ON pi2.production_id = ppi2.production_id WHERE ppi2.po_item_id = t_ppic_packaging_check.po_item_id LIMIT 1) LIKE ?', ["%{$search}%"])
+                              ->orWhereRaw('(SELECT CONCAT(COALESCE(b.brand_name,\'\'), \' \', pr.name) FROM t_purchase_orders_items poi LEFT JOIN m_products pr ON poi.product_id = pr.id LEFT JOIN m_brand b ON pr.brand_id = b.id WHERE poi.id = t_ppic_packaging_check.po_item_id LIMIT 1) LIKE ?', ["%{$search}%"]);
+                        });
+                    }
+                })
+                ->addColumn('booking_date_fmt', function ($c) {
+                    return $c->created_at ? $c->created_at->format('d/m/Y H:i') : '-';
+                })
+                ->addColumn('product_name', function ($c) {
+                    return $c->product_name ?? '-';
+                })
+                ->addColumn('production_batch_no', function ($c) {
+                    return $c->production_batch_no ?? '-';
+                })
+                ->addColumn('release_status', function ($c) {
+                    $details = $c->details;
+                    $total = $details->count();
+                    $reserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
+                    if (empty($reserveIds)) {
+                        return '<span class="label label-default">-</span>';
+                    }
+                    $consumedCount = \App\Models\StockReserve::whereIn('id', $reserveIds)
+                        ->where('status', 'Consumed')
+                        ->count();
+                    if ($consumedCount === 0) {
+                        $badge = 'warning'; $label = 'Belum';
+                    } elseif ($consumedCount >= $total) {
+                        $badge = 'success'; $label = 'Selesai';
+                    } else {
+                        $badge = 'info'; $label = 'Sebagian';
+                    }
+                    return '<div style="white-space:nowrap;"><span class="label label-' . $badge . '">' . $label . '</span> <small class="text-muted">' . $consumedCount . '/' . $total . '</small></div>';
+                })
+                ->addColumn('action', function ($c) {
+                    $detailUrl = route('warehouse.gudang-bk.booking-releases.detail', $c->id);
+                    $printUrl = route('warehouse.gudang-bk.print-booking-releases', $c->id);
+                    return '<div class="btn-group" style="display:flex;gap:3px;">' .
+                        '<a href="' . $printUrl . '" target="_blank" class="btn btn-danger btn-xs"><i class="fa fa-file-pdf-o"></i> Print</a>' .
+                        '<a href="' . $detailUrl . '" class="btn btn-info btn-xs"><i class="fa fa-list"></i> Detail dan Turunkan Kemasan</a>' .
+                        '</div>';
+                })
+                ->rawColumns(['release_status', 'action'])
+                ->make(true);
+        }
+
+        $page = 'Booking Releases — Bahan Pengemas';
+        return view('pages.admin.warehouse.gudang_bk.booking_releases', compact('page'));
+    }
+
+    public function bookingReleaseDetail($id)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        $check = \App\Models\PpicPackagingCheck::with([
+            'details.packagingType',
+            'details.supplier',
+            'details.stockReserve.stock',
+            'purchaseOrder',
+            'creator',
+        ])->findOrFail($id);
+
+        $details = $check->details;
+        $canRelease = auth()->user()->can('wh-bk.stock.release');
+
+        // Build per-detail batch rows
+        $detailBatchRows = [];
+        $allBatchItems = [];
+        foreach ($details as $dt) {
+            $rows = [];
+            if ($dt->stockReserve && $dt->stockReserve->stock) {
+                $row = [
+                    'batch_no'   => $dt->stockReserve->stock->batch_number,
+                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
+                    'stock_id'   => $dt->stockReserve->stock_id,
+                    'reserve_id' => $dt->stockReserve->id,
+                ];
+                $rows[] = $row;
+                $allBatchItems[] = $row;
+            }
+            $detailBatchRows[$dt->id] = $rows;
+        }
+
+        // Determine consumed reserves and their original qty
+        $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+        $consumedReserveIds = [];
+        $consumedQtyMap = [];
+        if (count($allReserveIds)) {
+            $reserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
+                ->where('status', 'Consumed')
+                ->pluck('id')
+                ->map(fn($v) => (int) $v)
+                ->values()
+                ->toArray();
+            $consumedReserveIds = $reserves;
+
+            if (count($consumedReserveIds)) {
+                $movements = \App\Models\StockMovement::whereIn('stock_reserve_id', $consumedReserveIds)
+                    ->where('movement_type', 'Keluar')
+                    ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty')
+                    ->groupBy('stock_reserve_id')
+                    ->pluck('total_qty', 'stock_reserve_id');
+                foreach ($movements as $rid => $qty) {
+                    $consumedQtyMap[(int) $rid] = (float) $qty;
+                }
+            }
+        }
+
+        $defaultRef = $check->purchaseOrder?->po_number ?? '';
+        $page = 'Detail Bahan Pengemas';
+
+        return view('pages.admin.warehouse.gudang_bk.booking_release_detail', compact(
+            'check', 'details', 'detailBatchRows', 'allBatchItems', 'page', 'canRelease', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap'
+        ));
+    }
+
+    public function printBookingReleases(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        $id = $request->route('id');
+
+        $check = \App\Models\PpicPackagingCheck::with([
+            'details.packagingType',
+            'details.supplier',
+            'details.stockReserve.stock',
+            'purchaseOrder',
+            'creator',
+            'poItem.product.brand',
+            'poItem.formula.specification.packagingType',
+            'poItem.uom',
+            'uom',
+        ])->whereHas('details', function ($q) {
+            $q->whereNotNull('stock_reserve_id');
+        })->when($id, fn($q) => $q->where('id', $id))
+          ->when(!$id && $request->filled('batch'), function ($q) use ($request) {
+              $q->whereHas('details.stockReserve.stock', fn($sq) => $sq->where('batch_number', 'like', '%' . $request->batch . '%'));
+          })->when(!$id && $request->filled('po'), function ($q) use ($request) {
+              $q->whereHas('purchaseOrder', fn($sq) => $sq->where('po_number', 'like', '%' . $request->po . '%'));
+          })->orderByDesc('created_at')
+          ->first();
+
+        if (!$check) {
+            return back()->with('error', 'Booking release tidak ditemukan.');
+        }
+
+        $details = $check->details;
+
+        $detailBatchRows = [];
+        foreach ($details as $dt) {
+            $rows = [];
+            if ($dt->stockReserve && $dt->stockReserve->stock) {
+                $rows[] = [
+                    'batch_no'   => $dt->stockReserve->stock->batch_number,
+                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
+                    'reserve_id' => $dt->stockReserve->id,
+                ];
+            }
+            $detailBatchRows[$dt->id] = $rows;
+        }
+
+        // Find production batch number via po_item_id through t_production_po_items
+        $productionBatchNo = '-';
+        if ($check->po_item_id) {
+            $prodItem = \App\Models\ProductionItem::whereHas('production.poItems', function ($q) use ($check) {
+                $q->where('po_item_id', $check->po_item_id);
+            })->first();
+            if ($prodItem) {
+                $productionBatchNo = $prodItem->batch_no;
+            }
+        }
+
+        $pdf = new BookingReleaseFpdf($check, $details, $detailBatchRows, $productionBatchNo);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     public function printLabelBatch(Request $request)

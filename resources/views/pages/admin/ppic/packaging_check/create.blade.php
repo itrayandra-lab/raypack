@@ -149,7 +149,7 @@
                                     value="{{ old('qty_produksi', $poItem->qty) }}">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        {{-- <div class="col-md-4">
                             <div class="form-group">
                                 <label>Overhead</label>
                                 <div class="input-group">
@@ -168,7 +168,9 @@
                                 <input type="number" name="overhead_value" id="overhead_value"
                                     class="form-control" step="0.001" min="0" value="{{ old('overhead_value', 0) }}">
                             </div>
-                        </div>
+                        </div> --}}
+                        <input type="hidden" name="overhead_type" value="None">
+                        <input type="hidden" name="overhead_value" value="0">
                     </div>
 
                     <div class="row" style="margin-top:12px;">
@@ -417,7 +419,16 @@ $(document).ready(function() {
         }
     });
 
-    $('#qty_produksi, #overhead_type, #overhead_value').on('input change', updatePreview);
+    $('#qty_produksi, #overhead_type, #overhead_value').on('input change', function() {
+        updatePreview();
+        var qtyProduksi = parseFloat($('#qty_produksi').val()) || 0;
+        if (qtyProduksi > 0 && Object.keys(selectedPackaging).length > 0) {
+            Object.keys(selectedPackaging).forEach(function(key) {
+                selectedPackaging[key].qty = qtyProduksi;
+            });
+            renderTable();
+        }
+    });
     updatePreview();
 });
 </script>

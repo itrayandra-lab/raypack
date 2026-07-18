@@ -883,9 +883,13 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $this->SetFont('Arial', '', 8);
         $batchNo      = $item?->batch_no ?? '';
         $pomNa        = $item?->production?->product?->no_bpom ?? '';
-        $nettoDisplay = $item?->production?->netto
-            ? $item->production->netto . ' ' . ($item->production?->uom?->symbol ?? 'gr')
-            : '';
+        $rawNetto = $item?->production?->netto;
+        if ($rawNetto) {
+            $fmt = rtrim(rtrim(number_format((float) $rawNetto, 3, '.', ''), '0'), '.');
+            $nettoDisplay = $fmt . ' ' . ($item->production?->uom?->symbol ?? 'gr');
+        } else {
+            $nettoDisplay = '';
+        }
 
         $specData = [
             ['Bentuk',              $spec?->form_types      ?? 'krim'],
