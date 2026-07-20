@@ -52,7 +52,7 @@ class PpicMaterialCheckController extends Controller
                   ->orWhere('name', 'LIKE', '%Finish Good%');
             })
             ->whereHas('purchaseOrder.statusOrder', function ($q) {
-                $q->where('code', 'PROCESS_PO');
+                $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
             });
             $orderDir = $request->input('sort_order') === 'terlama' ? 'asc' : 'desc';
             $query->orderBy(

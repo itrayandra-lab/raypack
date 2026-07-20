@@ -160,7 +160,7 @@
                                 </div>
                             </a>
                         </li>
-                        <li class="status-item">
+                        {{-- <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="proses">
                                 <span class="status-icon bg-info"><i class="fa fa-refresh"></i></span>
                                 <div class="status-info">
@@ -186,7 +186,7 @@
                                     <span class="status-count">{{ $counts['send'] ?? 0 }}</span>
                                 </div>
                             </a>
-                        </li>
+                        </li> --}}
                         @if(!isset($isPPIC) || !$isPPIC)
                         <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="cancel">

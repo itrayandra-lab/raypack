@@ -130,12 +130,12 @@ class PurchaseOrderController extends Controller
                     case 'confirmed':
                         $data->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id');
                         break;
-                    case 'proses':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
-                        break;
-                    case 'kirim':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id');
-                        break;
+                    // case 'proses':
+                    //     $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
+                    //     break;
+                    // case 'kirim':
+                    //     $data->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id');
+                    //     break;
                     case 'cancel':
                         $data->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']));
                         break;
@@ -160,8 +160,8 @@ class PurchaseOrderController extends Controller
                     $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
                     $isPending = $row->statusOrder?->code == 'PENDING_PO';
                     $isConfirmed = $row->statusOrder?->code == 'CONFIRM_PO';
-                    $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
-                    $isDone = $row->statusOrder?->code == 'DONE_PO';
+                    // $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
+                    // $isDone = $row->statusOrder?->code == 'DONE_PO';
                     $isCanceled = in_array($row->statusOrder?->code, ['CANCELED_PO', 'CANCEL_PO']);
                     $canModify = ($isDraft || $isPending || $isConfirmed || $isCanceled) && !$hasPendingCR;
                     $canEdit   = $user->can($editPerm);
@@ -277,10 +277,10 @@ class PurchaseOrderController extends Controller
             'request' => (clone $baseQuery)->whereHas('poChangeRequests', fn($q) => $q->where('status', 'pending'))->count(),
             'pending' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id')->count(),
             'confirmed' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id')->count(),
-            'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
-            'send' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id')->count(),
+            // 'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
+            // 'send' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id')->count(),
             'cancel' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']))->count(),
-            'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
+            // 'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
         ];
 
         $bankAccounts = [];
