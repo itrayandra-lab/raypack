@@ -336,10 +336,10 @@
                         
                         {{-- PPIC/Regis can Process (Confirmed → Process) --}}
                         @if($canProcessPO && !$hasPendingRequest)
-                            <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                            {{-- <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
-                            </form>
+                            </form> --}}
                         @endif
                         
                     @elseif($status === 'PENDING_PO')
