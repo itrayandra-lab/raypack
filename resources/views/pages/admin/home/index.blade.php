@@ -78,16 +78,16 @@
 @endpush
 
 @section('content')
-{{-- New feature: Discussion --}}
-<div id="feature-discussion-alert" class="alert alert-info alert-dismissible fade in" role="alert" style="display:none;border-left:4px solid #3498db;background:#f0f9ff;margin-bottom:15px;">
-    <button type="button" class="close" id="dismiss-feature-alert" aria-label="Close" style="margin-left:10px;"><span aria-hidden="true">&times;</span></button>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <div style="width:40px;height:40px;border-radius:50%;background:#3498db;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0;"><i class="fa fa-comments"></i></div>
-        <div style="flex:1;min-width:200px;">
-            <strong style="font-size:15px;">Fitur Baru: Diskusi</strong><br>
-            <span style="font-size:13px;">Sekarang kamu bisa chat dengan pengguna lain secara real-time langsung dari ERP. Klik tombol di bawah untuk mulai.</span>
+{{-- Modal: New feature Discussion --}}
+<div id="feature-discussion-modal" class="modal fade" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-content" style="border-radius:12px;text-align:center;padding:30px 20px 20px;">
+            <div style="width:60px;height:60px;border-radius:50%;background:#3498db;display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px;margin:0 auto 15px;"><i class="fa fa-comments"></i></div>
+            <h4 style="font-weight:700;margin:0 0 8px;">Fitur Baru: Diskusi</h4>
+            <p style="color:#666;font-size:13px;margin:0 0 20px;line-height:1.5;">Sekarang kamu bisa chat dengan pengguna lain secara real-time langsung dari ERP. Klik tombol di bawah untuk mulai.</p>
+            <a href="{{ route('discussion.index') }}" class="btn btn-primary" style="border-radius:20px;padding:8px 24px;width:100%;">Mulai Sekarang <i class="fa fa-arrow-right" style="margin-left:4px;"></i></a>
+            <button type="button" class="btn btn-link" id="dismiss-feature-modal" style="margin-top:8px;color:#999;font-size:12px;width:100%;">Nanti Saja</button>
         </div>
-        <a href="{{ route('discussion.index') }}" class="btn btn-primary btn-sm" style="border-radius:20px;padding:6px 18px;white-space:nowrap;">Mulai Sekarang <i class="fa fa-arrow-right" style="margin-left:4px;"></i></a>
     </div>
 </div>
 
@@ -95,10 +95,13 @@
 (function() {
     var key = 'feature_discussion_seen';
     if (!localStorage.getItem(key)) {
-        document.getElementById('feature-discussion-alert').style.display = 'block';
+        $('#feature-discussion-modal').modal('show');
     }
-    document.getElementById('dismiss-feature-alert').addEventListener('click', function() {
-        document.getElementById('feature-discussion-alert').style.display = 'none';
+    $('#dismiss-feature-modal').on('click', function() {
+        $('#feature-discussion-modal').modal('hide');
+        localStorage.setItem(key, '1');
+    });
+    $('#feature-discussion-modal').on('hidden.bs.modal', function() {
         localStorage.setItem(key, '1');
     });
 })();
