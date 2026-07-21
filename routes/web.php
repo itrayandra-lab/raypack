@@ -1028,6 +1028,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
 
             Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
+            Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
         });
 
         # PPIC Packaging Check
@@ -1059,6 +1060,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/cancel-booking', [PpicPackagingCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.packaging-check.cancel-booking');
             Route::post('/{check}/bulk-booking', [PpicPackagingCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/update-notes', [PpicPackagingCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.packaging-check.manage');
+            Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
         });
 
 

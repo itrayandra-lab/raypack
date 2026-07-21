@@ -1,5 +1,12 @@
 @extends('layouts.admin.app')
 @section('title', $page)
+@push('styles')
+<style>
+.row-finish td {
+    background-color: #e8f5e9 !important;
+}
+</style>
+@endpush
 @section('content')
 <div class="row">
     <div class="col-md-12">
@@ -94,8 +101,49 @@
 </div>
 @endsection
 
+<div class="modal fade" id="modal-ubah-status" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-flag"></i> Ubah Status Kemasan</h4>
+            </div>
+            <form id="form-ubah-status">
+                @csrf
+                <input type="hidden" name="po_item_id" id="status-po-item-id">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Status Packaging</label>
+                        <select name="status_po_packaging" id="status-po-packaging" class="form-control">
+                            <option value="pending">Pending</option>
+                            <option value="process">Proses</option>
+                            <option value="finish">Selesai</option>
+                            <option value="cancel">Batal</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <textarea name="notes" id="status-po-notes" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
 <script>
+function openStatusModal(poItemId, statusPackaging, notes) {
+    $('#status-po-item-id').val(poItemId);
+    $('#status-po-packaging').val(statusPackaging);
+    $('#status-po-notes').val(notes);
+    $('#modal-ubah-status').modal('show');
+}
+
 function remindRnd(btn) {
     var form = $(btn).closest('form');
     $.ajax({
@@ -196,6 +244,28 @@ $(document).ready(function () {
     $('#reset-filter').on('click', function() {
         $('#filter-form')[0].reset();
         table.ajax.reload();
+    });
+
+    $('#form-ubah-status').on('submit', function(e) {
+        e.preventDefault();
+        var btn = $(this).find('button[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.update-status-po") }}',
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function(res) {
+                $('#modal-ubah-status').modal('hide');
+                Swal.fire('Berhasil', res.message, 'success');
+                table.ajax.reload();
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memperbarui status', 'error');
+            },
+            complete: function() {
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            }
+        });
     });
 
     $(document).on('click', '.notes-toggle', function(e) {

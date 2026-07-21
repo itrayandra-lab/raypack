@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 use Codedge\Fpdf\Facades\Fpdf;
+use Illuminate\Support\Facades\Log;
 
 class ProduksiController extends Controller
 {
@@ -892,6 +893,29 @@ class ProduksiController extends Controller
 
         $item = ProductionItem::findOrFail($id);
         $item->update($data);
+
+        if ($request->has('status')) {
+            $poStatus = match ($request->status) {
+                'pending' => 'pending',
+                'planned' => 'process',
+                'in_progress' => 'process',
+                'completed' => 'finish',
+                'rejected' => 'pending',
+            };
+            $production = $item->production;
+            $poItem = $production->poItem;
+            if (!$poItem) {
+                $poItem = $production->poItems()->first()?->poItem;
+            }
+            if ($poItem) {
+                $poItem->status_po_ingredient = $poStatus;
+                $poItem->status_po_packaging = $poStatus;
+                $poItem->save();
+            }
+
+            Log::info("log po status", [$item->production, $poItem]);
+
+        }
 
         return response()->json(['success' => true, 'message' => 'Rencana produksi berhasil diperbarui.']);
     }

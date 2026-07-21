@@ -54,6 +54,7 @@ class PpicMaterialCheckController extends Controller
             ->whereHas('purchaseOrder.statusOrder', function ($q) {
                 $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
             });
+            $query->orderByRaw("CASE WHEN status_po_ingredient IN ('process', 'pending') THEN 0 ELSE 1 END");
             $orderDir = $request->input('sort_order') === 'terlama' ? 'asc' : 'desc';
             $query->orderBy(
                 \App\Models\PurchaseOrder::select('po_date')
@@ -122,6 +123,9 @@ class PpicMaterialCheckController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->setRowClass(function($item) {
+                    return $item->status_po_ingredient === 'finish' ? 'row-finish' : '';
+                })
                 ->addColumn('informasi_po', function($item) {
                     static $lastPoId = null;
                     static $poColors = ['#f0f8ff', '#fff8f0', '#f0fff0', '#fff0f8', '#f8f0ff', '#fffff0'];
@@ -151,10 +155,19 @@ class PpicMaterialCheckController extends Controller
 
                     $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>';
 
+                    $statusIcon = match ($item->status_po_ingredient) {
+                        'pending' => '<i class="fa fa-clock-o" style="color:#6c757d;"></i> Pending',
+                        'process' => '<i class="fa fa-refresh" style="color:#f0ad4e;"></i> Proses',
+                        'finish' => '<i class="fa fa-check-circle" style="color:#28a745;"></i> Selesai',
+                        'cancel' => '<i class="fa fa-times-circle" style="color:#d9534f;"></i> Batal',
+                        default => '<i class="fa fa-clock-o" style="color:#6c757d;"></i> Pending',
+                    };
+
                     return '<div style="background:' . $bgColor . ';padding:3px 6px;border-radius:3px;margin-bottom:4px;font-size:11px;color:#555;">'
                         . '<i class="fa fa-file-text-o"></i> ' . e($noPo) . ' · ' . $tglPo . '</div>'
                         . '<div>' . $produkHtml . '</div>'
-                        . '<small class="text-muted"><i class="fa fa-balance-scale" style="color:#999;"></i> ' . $qty . ' pcs · ' . $nettoFormatted . ' ' . e($satuan) . '</small>';
+                        . '<small class="text-muted"><i class="fa fa-balance-scale" style="color:#999;"></i> ' . $qty . ' pcs · ' . $nettoFormatted . ' ' . e($satuan) . '</small>'
+                        . '<div style="margin-top:4px;font-size:13px;font-weight:bold;">' . $statusIcon . '</div>';
                 })
                 ->addColumn('status_formulasi', function($item) {
                     $formulaNo = $item->formula ? $item->formula->formula_no : '-';
@@ -229,15 +242,25 @@ class PpicMaterialCheckController extends Controller
                 })
                 ->addColumn('action', function($item) {
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
+                    $isFinish = $item->status_po_ingredient === 'finish';
                     $btn = '<div style="display:flex;flex-direction:column;gap:3px;">';
-                    if (!$isVerified) {
+                    if (!$isVerified && !$isFinish) {
                         $btn .= '<button type="button" class="btn btn-warning btn-xs" onclick="ingatkanRnd(' . $item->id . ')" title="Ingatkan RND" style="width:100%;">
                                     <i class="fa fa-bell"></i> Ingatkan RND
                                 </button>';
                     }
-                    $btn .= '<a href="' . route('ppic.material-check.create', ['po_item_id' => $item->id]) . '" class="btn btn-primary btn-xs" style="width:100%;">
-                                <i class="fa fa-search"></i> Cek Kebutuhan
-                            </a>';
+                    if (!$isFinish) {
+                        $btn .= '<a href="' . route('ppic.material-check.create', ['po_item_id' => $item->id]) . '" class="btn btn-primary btn-xs" style="width:100%;">
+                                    <i class="fa fa-search"></i> Cek Kebutuhan
+                                </a>';
+                    }
+                    if (auth()->user()->can('ppic.material-check.update-status-po')) {
+                        $statusIngredient = $item->status_po_ingredient ?? 'pending';
+                        $notes = e($item->notes ?? '');
+                        $btn .= '<button type="button" class="btn btn-info btn-xs" style="width:100%;" onclick="openStatusModal(' . $item->id . ', \'' . $statusIngredient . '\', \'' . $notes . '\')">
+                                    <i class="fa fa-flag"></i> Ubah Status
+                                </button>';
+                    }
                     $btn .= '</div>';
                     return $btn;
                 })
@@ -323,6 +346,30 @@ class PpicMaterialCheckController extends Controller
         ]);
 
         return response()->json(['success' => true, 'message' => 'Notifikasi berhasil dikirim ke RND.']);
+    }
+
+    public function updateStatusPo(Request $request)
+    {
+        $request->validate([
+            'po_item_id' => 'required|exists:t_purchase_orders_items,id',
+            'status_po_ingredient' => 'nullable|in:pending,process,finish,cancel',
+            'status_po_packaging' => 'nullable|in:pending,process,finish,cancel',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $item = PurchaseOrderItem::findOrFail($request->po_item_id);
+        if ($request->has('status_po_ingredient')) {
+            $item->status_po_ingredient = $request->status_po_ingredient;
+        }
+        if ($request->has('status_po_packaging')) {
+            $item->status_po_packaging = $request->status_po_packaging;
+        }
+        if ($request->filled('notes')) {
+            $item->notes = $request->notes;
+        }
+        $item->save();
+
+        return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui.']);
     }
 
     /**

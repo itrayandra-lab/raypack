@@ -32,6 +32,8 @@ class PurchaseOrderItem extends Model
         'manufacture_id',
         'status_pembayaran',
         'status_harga',
+        'status_po_ingredient',
+        'status_po_packaging',
     ];
 
     protected $casts = [

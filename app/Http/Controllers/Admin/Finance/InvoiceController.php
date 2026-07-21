@@ -208,6 +208,7 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::with([
             'po.brand',
+            'po.category',
             'po.customer',
             'items',
             'paymentLogs',
@@ -266,10 +267,11 @@ class InvoiceController extends Controller
         ];
 
         $hdrCols = [
-            'No', 'PO ORDER NUMBER', 'INVOICE NUMBER', 'MONTH', 'INVOICE DATE',
+            'No', 'PO ORDER NUMBER', 'PO CATEGORY', 'INVOICE NUMBER', 'MONTH', 'INVOICE DATE',
             'INVOICE DUE DATE', 'BRAND', 'CUSTOMOR', 'DESCRIPTION', 'NETTO',
             'UNIT', 'QTY', 'PRICE', 'TOTAL', 'PPN',
-            'GRAND TOTAL', 'DP', 'PAID', 'KURANG BAYAR', 'KETERANGAN',
+            'GRAND TOTAL', 'DP', 'PAID', 'KURANG BAYAR', '',
+            'KETERANGAN', 'NOMINAL PEMBAYARAN', 'STATUS VERIFIKASI', 'LINK BUKTI',
         ];
 
         foreach ($hdrCols as $i => $title) {
@@ -286,6 +288,7 @@ class InvoiceController extends Controller
         foreach ($invoices as $inv) {
             $brandName = optional(optional($inv->po)->brand)->brand_name ?? '-';
             $custName  = optional(optional($inv->po)->customer)->nama_customer ?? '-';
+            $poCategory = optional(optional($inv->po)->category)->name ?? '-';
             $monthName = $inv->created_at ? $inv->created_at->format('F') : '-';
             $invDate   = $inv->created_at ? $inv->created_at->format('d/m/Y') : '-';
             $dueDate   = $inv->due_date ? $inv->due_date->format('d/m/Y') : '-';
@@ -302,6 +305,7 @@ class InvoiceController extends Controller
                 $data = [
                     ($i === 0) ? $no++ : '',
                     $inv->po->po_number ?? '-',
+                    $poCategory,
                     $inv->invoice_no ?? '-',
                     $monthName,
                     $invDate,
@@ -314,7 +318,7 @@ class InvoiceController extends Controller
                     (float) $item->qty,
                     (float) $item->price,
                     (float) $item->subtotal,
-                    '', '', '', '', '', '',
+                    '', '', '', '', '', '', '', '', '', '',
                 ];
 
                 foreach ($data as $j => $val) {
@@ -328,46 +332,67 @@ class InvoiceController extends Controller
             }
 
             // ── Summary section ──
-            $paymentInfo = [];
-            foreach ($inv->paymentLogs as $log) {
-                $paidDate = $log->created_at ? $log->created_at->format('d/m/Y') : '';
-                if ($log->verified_at) {
-                    $paymentInfo[] = 'LUNAS ' . $paidDate;
-                } else {
-                    $paymentInfo[] = 'DP ' . ($inv->dp_percentage ?? '') . '% ' . $paidDate;
-                }
-            }
-            $keterangan = !empty($paymentInfo) ? implode(', ', $paymentInfo) : '';
-
             $totalQty = (float) $inv->items->sum('qty');
 
-            // Apply summary bg + border to all columns
             for ($c = 1; $c <= count($hdrCols); $c++) {
                 $col = Coordinate::stringFromColumnIndex($c);
                 $hs->getStyle($col . $row)->applyFromArray($styles['summary']);
             }
 
-            // Merge & label
             $hs->mergeCells('B' . $row . ':K' . $row);
             $hs->setCellValue('B' . $row, 'Total Keseluruhan');
             $hs->getStyle('B' . $row)->applyFromArray($styles['summaryLabel']);
 
-            // Numeric values
             $vals = [
-                12 => $totalQty,
-                14 => $subtotalItems,
-                15 => $ppnAmt,
-                16 => (float) $inv->grand_total,
-                17 => (float) $inv->dp_amount,
-                18 => (float) $inv->total_paid,
-                19 => (float) $inv->unpaid_balance,
-                20 => $keterangan,
+                13 => $totalQty,
+                15 => $subtotalItems,
+                16 => $ppnAmt,
+                17 => (float) $inv->grand_total,
+                18 => (float) $inv->dp_amount,
+                19 => (float) $inv->total_paid,
+                20 => (float) $inv->unpaid_balance,
             ];
             foreach ($vals as $colIdx => $val) {
                 $col = Coordinate::stringFromColumnIndex($colIdx);
                 $cell = $col . $row;
                 $hs->setCellValue($cell, $val);
                 $hs->getStyle($cell)->applyFromArray($styles['summaryCurrency']);
+            }
+
+            $row++;
+
+            // ── Payment rows per invoice ──
+            foreach ($inv->paymentLogs as $log) {
+                $paidDate = $log->created_at ? $log->created_at->format('d/m/Y') : '';
+                $paymentDesc = $log->verified_at ? 'LUNAS ' . $paidDate : 'DP ' . ($inv->dp_percentage ?? '') . '% ' . $paidDate;
+                $evidenceUrl = $log->evidence_file ? url(Storage::url($log->evidence_file)) : '';
+                $isVerified = $log->verified_at ? 'Terverifikasi' : 'Belum';
+
+                $payData = [
+                    '', '', '', '', '', '', '',
+                    '', '', '', '', '', '', '',
+                    '', '', '', '', '', '', '',
+                    $paymentDesc,
+                    (float) $log->amount_paid,
+                    $isVerified,
+                    $evidenceUrl,
+                ];
+
+                foreach ($payData as $j => $val) {
+                    $col = Coordinate::stringFromColumnIndex($j + 1);
+                    $cell = $col . $row;
+                    $hs->setCellValue($cell, $val);
+                    $hs->getStyle($cell)->applyFromArray($styles['cell']);
+                }
+
+                $hs->getStyle(Coordinate::stringFromColumnIndex(23) . $row)->applyFromArray($styles['currency']);
+
+                if ($evidenceUrl) {
+                    $hs->getCell(Coordinate::stringFromColumnIndex(26) . $row)->getHyperlink()->setUrl($evidenceUrl);
+                    $hs->getStyle(Coordinate::stringFromColumnIndex(26) . $row)->applyFromArray($styles['link']);
+                }
+
+                $row++;
             }
         }
 
@@ -403,6 +428,7 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::with([
             'po.supplier',
+            'po.category',
             'po.customer',
             'bankAccount.bank',
             'company',
@@ -419,6 +445,7 @@ class InvoiceController extends Controller
         if ($invoices->isEmpty()) {
             return back()->with('error', 'Tidak ada data invoice pada periode tersebut.');
         }
+
 
         $spreadsheet = new Spreadsheet();
 
@@ -459,25 +486,35 @@ class InvoiceController extends Controller
                 'font' => ['bold' => true, 'color' => ['rgb' => '9C0006'], 'size' => 10],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFC7CE']],
             ],
+            'summary' => [
+                'font' => ['bold' => true, 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryLabel' => [
+                'font' => ['bold' => true, 'size' => 11],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2EFDA']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
+            'summaryCurrency' => [
+                'numberFormat' => ['formatCode' => '#,##0'],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+            ],
         ];
 
         // ────────────────────────────────────────────────────────
-        // SHEET 1: HEADER INVOICE
+        // SHEET 1: INVOICE DETAIL (combined header + item + payment)
         // ────────────────────────────────────────────────────────
         $hs = $spreadsheet->getActiveSheet();
-        $hs->setTitle('Header Invoice');
+        $hs->setTitle('Invoice Detail');
 
         $hdrCols = [
-            'No', 'No Invoice', 'Tgl Invoice', 'Jatuh Tempo', 'Tipe',
-            'Status Bayar', 'No PO', 'Tgl PO', 'Supplier', 'Customer',
-            'Telp Customer', 'Alamat Customer', 'Company',
-            'Bank', 'No Rekening', 'A/N',
-            'Subtotal', 'Diskon', '% Diskon', 'Setelah Diskon',
-            'DP', '% DP', '% PPN', 'PPN', '% PPh23', 'PPh 23',
-            'Grand Total', 'Dibayar', 'Sisa',
-            'Catatan',
-            'Ditandatangani Oleh', 'Tgl Tanda Tangan', 'Link Verifikasi',
-            'Jml Pembayaran', 'Total Pd Pembayaran',
+            'No', 'PO ORDER NUMBER', 'PO CATEGORY', 'INVOICE NUMBER', 'MONTH', 'INVOICE DATE',
+            'INVOICE DUE DATE', 'BRAND', 'CUSTOMOR', 'DESCRIPTION', 'NETTO',
+            'UNIT', 'QTY', 'PRICE', 'TOTAL', 'PPN',
+            'GRAND TOTAL', 'DP', 'PAID', 'KURANG BAYAR', '',
+            'KETERANGAN', 'NOMINAL PEMBAYARAN', 'STATUS VERIFIKASI', 'LINK BUKTI',
         ];
 
         $colCount = count($hdrCols);
@@ -488,167 +525,128 @@ class InvoiceController extends Controller
             $hs->getColumnDimension($col)->setAutoSize(true);
         }
 
-        // freeze header
         $hs->freezePane('A2');
 
         $row = 2;
         $no = 1;
 
         foreach ($invoices as $inv) {
+            $brandName = optional(optional($inv->po)->brand)->brand_name ?? '-';
+            $custName  = optional(optional($inv->po)->customer)->nama_customer ?? '-';
+            $poCategory = optional(optional($inv->po)->category)->name ?? '-';
+            $monthName = $inv->created_at ? $inv->created_at->format('F') : '-';
+            $invDate   = $inv->created_at ? $inv->created_at->format('d/m/Y') : '-';
+            $dueDate   = $inv->due_date ? $inv->due_date->format('d/m/Y') : '-';
+
             $subtotalItems = (float) $inv->items->sum('subtotal');
             $discountAmt   = (float) $inv->discount_amount;
             $afterDiscount = $subtotalItems - $discountAmt;
             $baseTagihan   = ($inv->type === 'PROFORMA' && (float) $inv->dp_amount > 0)
                 ? (float) $inv->dp_amount : $afterDiscount;
-            $ppnAmt   = $inv->is_ppn ? $baseTagihan * (float) $inv->tax_rate_value / 100 : 0;
-            $pph23Amt = (float) $inv->pph23_amount;
-            $grandTotal = (float) $inv->grand_total;
-            $totalPaid  = (float) $inv->total_paid;
-            $sisa       = (float) $inv->unpaid_balance;
+            $ppnAmt = $inv->is_ppn ? $baseTagihan * (float) $inv->tax_rate_value / 100 : 0;
 
-            $statusBayar = 'BELUM BAYAR';
-            if ($sisa <= 0 && $grandTotal > 0) $statusBayar = 'LUNAS';
-            elseif ($totalPaid > 0) $statusBayar = 'SEBAGIAN';
-
-            $paymentsCount = $inv->paymentLogs->count();
-            $totalPaymentAmount = (float) $inv->paymentLogs->sum('amount_paid');
-
-            $data = [
-                $no++,
-                $inv->invoice_no ?? '-',
-                $inv->created_at ? $inv->created_at->format('d/m/Y') : '-',
-                $inv->due_date ? $inv->due_date->format('d/m/Y') : '-',
-                $inv->type ?? '-',
-                $statusBayar,
-                $inv->po->po_number ?? '-',
-                $inv->po->po_date ? $inv->po->po_date->format('d/m/Y') : '-',
-                $inv->po->supplier ? ($inv->po->supplier->prefix ? $inv->po->supplier->prefix . ' ' : '') . $inv->po->supplier->supplier_name : '-',
-                $inv->po->customer->full_name ?? $inv->po->customer->nama_customer ?? '-',
-                $inv->po->customer->phone ?? '-',
-                $inv->po->customer->address ?? '-',
-                $inv->company->nama ?? '-',
-                $inv->bankAccount->bank->bank_name ?? '-',
-                $inv->bankAccount->account_number ?? '-',
-                $inv->bankAccount->account_name ?? '-',
-                $subtotalItems,
-                $discountAmt,
-                (float) $inv->discount_percentage,
-                $afterDiscount,
-                (float) $inv->dp_amount,
-                (float) $inv->dp_percentage,
-                $inv->is_ppn ? (float) $inv->tax_rate_value : 0,
-                $ppnAmt,
-                $inv->is_pph23 ? (float) $inv->pph23_rate : 0,
-                $pph23Amt,
-                $grandTotal,
-                $totalPaid,
-                $sisa,
-                $inv->notes ?? '',
-                $inv->signed_by ?? '-',
-                $inv->signed_at ? $inv->signed_at->format('d/m/Y H:i:s') : '-',
-                $inv->sign_token ? url('/verify/' . $inv->sign_token) : '-',
-                $paymentsCount,
-                $totalPaymentAmount,
-            ];
-
-            $useAlt = ($row % 2 == 0);
-            foreach ($data as $j => $val) {
-                $col = Coordinate::stringFromColumnIndex($j + 1);
-                $cell = $col . $row;
-                $hs->setCellValue($cell, $val);
-                $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
-            }
-
-            // Currency formatting
-            $currIdx = [17, 18, 20, 21, 24, 26, 27, 28, 29, 35]; // 1-based
-            foreach ($currIdx as $ci) {
-                $c = Coordinate::stringFromColumnIndex($ci);
-                $hs->getStyle($c . $row)->applyFromArray($styles['currency']);
-                $hs->getStyle($c . $row)->applyFromArray($styles['cellRight']);
-            }
-            // After Discount
-            $adCol = Coordinate::stringFromColumnIndex(20);
-            $hs->getStyle($adCol . $row)->applyFromArray($styles['currency']);
-            $hs->getStyle($adCol . $row)->applyFromArray($styles['cellRight']);
-
-            // Status badge
-            $statusCol = Coordinate::stringFromColumnIndex(6);
-            $statusStyle = match($statusBayar) {
-                'LUNAS'     => $styles['statusLunas'],
-                'SEBAGIAN'  => $styles['statusSebagian'],
-                default     => $styles['statusBelum'],
-            };
-            $hs->getStyle($statusCol . $row)->applyFromArray($statusStyle);
-
-            // Signature link
-            if ($inv->sign_token) {
-                $linkColN = Coordinate::stringFromColumnIndex(33);
-                $lc = $linkColN . $row;
-                $hs->getCell($lc)->getHyperlink()->setUrl(url('/verify/' . $inv->sign_token));
-                $hs->getStyle($lc)->applyFromArray($styles['link']);
-            }
-
-            $row++;
-        }
-
-        // Auto-filter
-        $lastCol = Coordinate::stringFromColumnIndex($colCount);
-        $hs->setAutoFilter("A1:{$lastCol}1");
-
-        // ────────────────────────────────────────────────────────
-        // SHEET 2: ITEM DETAIL
-        // ────────────────────────────────────────────────────────
-        $is = $spreadsheet->createSheet();
-        $is->setTitle('Item Detail');
-
-        $itmCols = ['No', 'No Invoice', 'Keterangan', 'Qty', 'Harga', 'Subtotal'];
-        foreach ($itmCols as $i => $title) {
-            $col = Coordinate::stringFromColumnIndex($i + 1);
-            $is->setCellValue($col . '1', $title);
-            $is->getStyle($col . '1')->applyFromArray($styles['header']);
-            $is->getColumnDimension($col)->setAutoSize(true);
-        }
-        $is->freezePane('A2');
-
-        $row = 2;
-        $itemNo = 1;
-
-        foreach ($invoices as $inv) {
-            foreach ($inv->items as $item) {
+            foreach ($inv->items as $i => $item) {
                 $useAlt = ($row % 2 == 0);
                 $data = [
-                    $itemNo++,
+                    ($i === 0) ? $no++ : '',
+                    $inv->po->po_number ?? '-',
+                    $poCategory,
                     $inv->invoice_no ?? '-',
+                    $monthName,
+                    $invDate,
+                    $dueDate,
+                    $brandName,
+                    $custName,
                     $item->description ?? '-',
+                    (float) $item->netto,
+                    '',
                     (float) $item->qty,
                     (float) $item->price,
+                    (float) $item->subtotal,
+                    '', '', '', '', '', '', '', '', '', '',
                 ];
 
                 foreach ($data as $j => $val) {
                     $col = Coordinate::stringFromColumnIndex($j + 1);
                     $cell = $col . $row;
-                    $is->setCellValue($cell, $val);
-                    $is->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
+                    $hs->setCellValue($cell, $val);
+                    $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
                 }
 
-                // Subtotal formula
-                $dCol = Coordinate::stringFromColumnIndex(4);
-                $eCol = Coordinate::stringFromColumnIndex(5);
-                $fCol = Coordinate::stringFromColumnIndex(6);
-                $is->setCellValue("{$fCol}{$row}", "={$dCol}{$row}*{$eCol}{$row}");
-                $is->getStyle("{$fCol}{$row}")->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
-                $is->getStyle("{$fCol}{$row}")->applyFromArray($styles['currency']);
-                $is->getStyle("{$fCol}{$row}")->applyFromArray($styles['cellRight']);
+                $row++;
+            }
 
-                // Qty & Harga format
-                $is->getStyle("{$dCol}{$row}")->applyFromArray($styles['currency']);
-                $is->getStyle("{$eCol}{$row}")->applyFromArray($styles['currency']);
+            // ── Summary row ──
+            $totalQty = (float) $inv->items->sum('qty');
+
+            for ($c = 1; $c <= $colCount; $c++) {
+                $col = Coordinate::stringFromColumnIndex($c);
+                $hs->getStyle($col . $row)->applyFromArray($styles['summary']);
+            }
+
+            $hs->mergeCells('B' . $row . ':K' . $row);
+            $hs->setCellValue('B' . $row, 'Total Keseluruhan');
+            $hs->getStyle('B' . $row)->applyFromArray($styles['summaryLabel']);
+
+            $vals = [
+                13 => $totalQty,
+                15 => $subtotalItems,
+                16 => $ppnAmt,
+                17 => (float) $inv->grand_total,
+                18 => (float) $inv->dp_amount,
+                19 => (float) $inv->total_paid,
+                20 => (float) $inv->unpaid_balance,
+            ];
+            foreach ($vals as $colIdx => $val) {
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $cell = $col . $row;
+                $hs->setCellValue($cell, $val);
+                $hs->getStyle($cell)->applyFromArray($styles['summaryCurrency']);
+            }
+
+            $row++;
+
+            // ── Payment rows per invoice ──
+            foreach ($inv->paymentLogs as $log) {
+                $paidDate = $log->created_at ? $log->created_at->format('d/m/Y') : '';
+                $paymentDesc = $log->verified_at ? 'LUNAS ' . $paidDate : 'DP ' . ($inv->dp_percentage ?? '') . '% ' . $paidDate;
+                $evidenceUrl = $log->evidence_file ? url(Storage::url($log->evidence_file)) : '';
+                $isVerified = $log->verified_at ? 'Terverifikasi' : 'Belum';
+
+                $payData = [
+                    '', '', '', '', '', '', '',
+                    '', '', '', '', '', '', '',
+                    '', '', '', '', '', '', '',
+                    $paymentDesc,
+                    (float) $log->amount_paid,
+                    $isVerified,
+                    $evidenceUrl,
+                ];
+
+                foreach ($payData as $j => $val) {
+                    $col = Coordinate::stringFromColumnIndex($j + 1);
+                    $cell = $col . $row;
+                    $hs->setCellValue($cell, $val);
+                    $hs->getStyle($cell)->applyFromArray($styles['cell']);
+                }
+
+                $hs->getStyle(Coordinate::stringFromColumnIndex(23) . $row)->applyFromArray($styles['currency']);
+
+                if ($evidenceUrl) {
+                    $hs->getCell(Coordinate::stringFromColumnIndex(26) . $row)->getHyperlink()->setUrl($evidenceUrl);
+                    $hs->getStyle(Coordinate::stringFromColumnIndex(26) . $row)->applyFromArray($styles['link']);
+                }
 
                 $row++;
             }
         }
 
-        $is->setAutoFilter("A1:F1");
+        // Auto-size & auto-filter
+        foreach (range(1, $colCount) as $ci) {
+            $hs->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+        $lastCol = Coordinate::stringFromColumnIndex($colCount);
+        $hs->setAutoFilter("A1:{$lastCol}1");
 
         // ────────────────────────────────────────────────────────
         // SHEET 3: PEMBAYARAN
@@ -680,7 +678,7 @@ class InvoiceController extends Controller
                     $inv->invoice_no ?? '-',
                     $log->created_at ? $log->created_at->format('d/m/Y') : '-',
                     (float) $log->amount_paid,
-                    $log->evidence_file ? basename($log->evidence_file) : '-',
+                    
                     $evidenceUrl,
                     $isVerified,
                     $verifiedAt,
