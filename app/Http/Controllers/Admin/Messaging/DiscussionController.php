@@ -28,7 +28,7 @@ class DiscussionController extends Controller
 
         $users = User::with('employee.division')
             ->where('is_active', true)
-            ->where('id', '!=', auth()->id())
+            // ->where('id', '!=', auth()->id())
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($q2) use ($search) {
                     $q2->where('name', 'like', "%{$search}%")
@@ -241,9 +241,7 @@ class DiscussionController extends Controller
         $otherId = (int)$request->user_id;
         $myId = Auth::id();
 
-        if ($otherId === $myId) {
-            return response()->json(['error' => 'Tidak bisa chat dengan diri sendiri'], 422);
-        }
+
 
         $myConvIds = ConversationParticipant::where('participant_type', 'user')
             ->where('participant_id', $myId)
