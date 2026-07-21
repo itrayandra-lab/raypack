@@ -145,6 +145,24 @@
             });
         });
 
+        $(document).on('click', '#clear-notif-topbar', function(e) {
+            e.preventDefault();
+            $.ajax({
+                url: '{{ route("notifications.clear-all") }}',
+                method: 'POST',
+                data: { _token: '{{ csrf_token() }}' },
+                success: function() {
+                    $('#notif-badge').text('0').hide();
+                    $('#notif-badge-header').text('0').hide();
+                    $('#clear-notif-topbar').closest('li').remove();
+                    $('.list-group').html(
+                        '<a href="javascript:void(0);" class="list-group-item text-center">' +
+                        '<small class="text-muted">Tidak ada notifikasi baru</small></a>'
+                    );
+                }
+            });
+        });
+
         $('.switch-company').on('click', function(e) {
             e.preventDefault();
             

@@ -158,7 +158,7 @@
                                     <span class="badge badge-xs badge-success" id="notif-badge-header" style="display:none">0</span>
                                 @endif
                             </li>
-                            <li class="list-group" style="max-height: 400px; overflow-y: auto;">
+                            <li class="list-group" style="max-height: 360px; overflow-y: auto;">
                                 @forelse($unreadNotifications as $notification)
                                     <a href="{{ $notification->redirect_url ?? 'javascript:void(0);' }}" 
                                        class="list-group-item notification-item" 
@@ -182,6 +182,13 @@
                                     </a>
                                 @endforelse
                             </li>
+                            @if($unreadCount > 0)
+                                <li class="text-center" style="border-top:1px solid #eee;">
+                                    <a href="javascript:void(0)" id="clear-notif-topbar" style="display:block;padding:8px;font-size:12px;color:#e74c3c;">
+                                        <i class="fa fa-check-circle"></i> Clear All
+                                    </a>
+                                </li>
+                            @endif
                         </ul>
                     </li>
                     <li class="hidden-xs">
