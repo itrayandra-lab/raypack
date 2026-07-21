@@ -808,7 +808,7 @@ function loadMoreMessages() {
 
     $.get('{{ url("portal/discussion/conversations") }}/' + activeConvId, {
         page: convPage,
-        per_page: 10
+        per_page: 20
     }, function (res) {
         convHasMore = res.has_more;
         convLoading = false;
@@ -817,13 +817,14 @@ function loadMoreMessages() {
 
         var $container = $('#msg-container');
         var scrollTopBefore = $container.scrollTop();
-        var firstMsgId = $container.find('.chat-msg:first').data('id');
-        var firstNewId = res.messages[res.messages.length - 1].id;
+        var existingIds = {};
+        $container.find('.chat-msg').each(function () { existingIds[$(this).data('id')] = true; });
 
-        // Prepend messages
+        // Prepend messages (skip duplicates)
         var prevDate = '';
         var html = '';
         $.each(res.messages, function (i, m) {
+            if (existingIds[m.id]) return;
             var sep = buildDateSeparator(prevDate, m.created_at);
             if (sep) {
                 html += sep;
@@ -842,9 +843,9 @@ function loadMoreMessages() {
         });
 
         // Scroll to keep position after prepend
-        var $firstOld = $container.find('.chat-msg[data-id="' + firstMsgId + '"]');
+        var $firstOld = $container.find('.chat-msg:first');
         if ($firstOld.length) {
-            $container.scrollTop($firstOld.position().top + $container.scrollTop() - 60);
+            $container.scrollTop($container.scrollTop() + $firstOld.outerHeight() * 2);
         }
     }).fail(function () {
         convLoading = false;
