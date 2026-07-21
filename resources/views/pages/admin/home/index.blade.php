@@ -94,14 +94,22 @@
 <script>
 (function() {
     var key = 'feature_discussion_seen';
-    if (!localStorage.getItem(key)) {
-        $('#feature-discussion-modal').modal('show');
-    }
-    $('#dismiss-feature-modal').on('click', function() {
-        $('#feature-discussion-modal').modal('hide');
-        localStorage.setItem(key, '1');
-    });
-    $('#feature-discussion-modal').on('hidden.bs.modal', function() {
+    if (localStorage.getItem(key)) return;
+    var el = document.getElementById('feature-discussion-modal');
+    if (!el) return;
+    el.style.display = 'block';
+    var dialog = el.querySelector('.modal-dialog');
+    if (dialog) dialog.style.marginTop = Math.max(0, (window.innerHeight - dialog.offsetHeight) / 2 - 40) + 'px';
+    el.classList.add('in');
+    document.body.classList.add('modal-open');
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop fade in';
+    document.body.appendChild(backdrop);
+    document.getElementById('dismiss-feature-modal').addEventListener('click', function() {
+        el.style.display = 'none';
+        el.classList.remove('in');
+        document.body.classList.remove('modal-open');
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         localStorage.setItem(key, '1');
     });
 })();
