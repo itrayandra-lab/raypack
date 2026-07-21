@@ -657,28 +657,26 @@ function subscribeToConversation(convId) {
 
     echoChannel = Echo.private('conversation.' + convId);
     echoChannel.listen('.message.sent', function (e) {
-        // Only append if it's not our own message (we already appended it optimistically)
-        if (e.message && e.message.sender_id !== undefined && e.message.sender_id != {{ auth()->id() }}) {
-            var msg = e.message;
+        // Only append if it's not our own message
+        if (e.sender_id !== undefined && e.sender_id != {{ auth()->id() }}) {
             var formatted = {
-                id: msg.id,
-                body: msg.body,
-                created_at: msg.created_at || formatServerDate(new Date().toISOString()),
+                id: e.id,
+                body: e.body,
+                created_at: e.created_at || formatServerDate(new Date().toISOString()),
                 is_mine: false,
-                sender: { id: msg.sender_id, name: msg.sender_name || msg.sender?.name || 'User' },
-                reply_to: msg.reply_to ? { id: msg.reply_to.id, body: msg.reply_to.body, sender: msg.reply_to.sender?.name || '-' } : null,
+                sender: { id: e.sender_id, name: e.sender_name || 'User' },
+                reply_to: e.reply_to ? { id: e.reply_to.id, body: e.reply_to.body, sender: e.reply_to.sender?.name || '-' } : null,
                 reads: []
             };
 
-            // If this conversation is active, append message
-            if (activeConvId == (e.conversation_id || msg.conversation_id)) {
+            if (activeConvId == (e.conversation_id)) {
                 appendMessage(formatted);
                 scrollToBottom();
                 $.post('{{ url("portal/discussion/conversations") }}/' + activeConvId + '/read', {
                     _token: '{{ csrf_token() }}'
                 });
             } else {
-                showNotificationToast(msg.sender_name || 'Pesan baru', msg.body);
+                showNotificationToast(e.sender_name || 'Pesan baru', e.body);
                 playNotificationSound();
             }
 
