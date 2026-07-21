@@ -686,18 +686,14 @@ function subscribeToConversation(convId) {
 }
 
 function refreshConversationSidebar() {
-    // Debounced refresh
-    if (window._convRefreshTimer) clearTimeout(window._convRefreshTimer);
-    window._convRefreshTimer = setTimeout(function () {
-        $.get('{{ route("discussion.conversations") }}')
-            .done(function (data) {
-                var html = '';
-                $.each(data, function (i, conv) {
-                    html += renderConvItem(conv);
-                });
-                $('#conv-list-inner').html(html);
+    $.get('{{ route("discussion.conversations") }}')
+        .done(function (data) {
+            var html = '';
+            $.each(data, function (i, conv) {
+                html += renderConvItem(conv);
             });
-    }, 500);
+            $('#conv-list-inner').html(html);
+        });
 }
 
 // ── Notification Toast ──────────────────────────────────
