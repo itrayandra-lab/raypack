@@ -73,6 +73,32 @@ class DiscussionController extends Controller
     {
         $user = Auth::user();
         $userId = $user->id;
+
+        // Auto-create self-chat jika belum ada
+        $selfConv = Conversation::whereNull('context_type')
+            ->whereHas('participants', function ($q) use ($userId) {
+                $q->where('participant_type', 'user')->where('participant_id', $userId);
+            })
+            ->whereDoesntHave('participants', function ($q) use ($userId) {
+                $q->where('participant_id', '!=', $userId);
+            })
+            ->first();
+
+        if (!$selfConv) {
+            $selfConv = Conversation::create([
+                'type' => 'direct',
+                'name' => $user->name . ' (catatan)',
+                'created_by' => $userId,
+            ]);
+            ConversationParticipant::create([
+                'conversation_id' => $selfConv->id,
+                'participant_type' => 'user',
+                'participant_id' => $userId,
+                'role' => 'member',
+                'joined_at' => now(),
+            ]);
+        }
+
         $convIds = ConversationParticipant::where('participant_type', 'user')
             ->where('participant_id', $userId)
             ->pluck('conversation_id');
@@ -82,12 +108,14 @@ class DiscussionController extends Controller
             ->whereNull('context_type')
             ->orderByDesc('updated_at')
             ->get()
-            ->map(function ($conv) use ($userId) {
-                // Cari participant lain (prioritas user, fallback ke division)
+            ->map(function ($conv) use ($userId, $user) {
                 $otherPart = ConversationParticipant::where('conversation_id', $conv->id)
                     ->where('participant_id', '!=', $userId)
                     ->where('participant_type', 'user')
                     ->first()?->participantModel;
+
+                // Self-chat: hanya 1 participant (user sendiri)
+                $isSelfChat = !$otherPart && ConversationParticipant::where('conversation_id', $conv->id)->count() === 1;
 
                 $isUser = $otherPart instanceof \App\Models\User;
                 $displayName = $conv->name;
@@ -109,13 +137,14 @@ class DiscussionController extends Controller
                 return [
                     'id' => $conv->id,
                     'name' => $displayName,
-                    'other_user_id' => $isUser ? $otherPart->id : null,
-                    'avatar' => $isUser ? $this->getAvatarUrl($otherPart) : null,
-                    'initials' => $isUser ? $this->getInitials($otherPart->name) : '?',
+                    'other_user_id' => $isSelfChat ? $userId : ($isUser ? $otherPart->id : null),
+                    'avatar' => $isSelfChat ? $this->getAvatarUrl($user) : ($isUser ? $this->getAvatarUrl($otherPart) : null),
+                    'initials' => $isSelfChat ? $this->getInitials($user->name) : ($isUser ? $this->getInitials($otherPart->name) : '?'),
                     'last_message' => $lastMsg ? Str::limit($lastMsg->body, 60) : null,
                     'last_sender' => $lastMsg?->sender?->name ?? null,
                     'last_time' => $lastMsg ? $this->formatTimeAgo($lastMsg->created_at) : null,
                     'unread' => $unread,
+                    'is_self' => $isSelfChat,
                 ];
             });
 
@@ -175,19 +204,28 @@ class DiscussionController extends Controller
             ->where('participant_id', '!=', Auth::id())
             ->first()?->participantModel;
 
+        $isSelfChat = !$other && ConversationParticipant::where('conversation_id', $conv->id)->count() === 1;
         $isUser = $other instanceof \App\Models\User;
         $displayName = $conv->name;
         if (!$displayName) {
-            $displayName = $isUser ? $other->name : 'Percakapan';
+            if ($isSelfChat) {
+                $displayName = Auth::user()->name . ' (catatan)';
+            } elseif ($isUser) {
+                $displayName = $other->name;
+            } else {
+                $displayName = 'Percakapan';
+            }
         }
+
+        $userModel = $isSelfChat ? Auth::user() : $other;
 
         return response()->json([
             'conversation' => [
                 'id' => $conv->id,
                 'name' => $displayName,
-                'other_user_id' => $isUser ? $other->id : null,
-                'avatar' => $isUser ? $this->getAvatarUrl($other) : null,
-                'initials' => $isUser ? $this->getInitials($other->name) : '?',
+                'other_user_id' => $isSelfChat ? Auth::id() : ($isUser ? $other->id : null),
+                'avatar' => $userModel ? $this->getAvatarUrl($userModel) : null,
+                'initials' => $userModel ? $this->getInitials($userModel->name) : '?',
             ],
             'messages' => $messages,
             'has_more' => $hasMore,
