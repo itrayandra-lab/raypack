@@ -95,6 +95,8 @@ class GuidanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
         }
 
+        $this->validateImages($request);
+
         $data = $this->buildData($request);
         $data['created_by'] = Auth::id();
 
@@ -161,6 +163,7 @@ class GuidanceController extends Controller
         }
 
         $guidance = Guidance::findOrFail($id);
+        $this->validateImages($request);
         $data = $this->buildData($request);
         $data['updated_by'] = Auth::id();
 
@@ -351,6 +354,53 @@ class GuidanceController extends Controller
         $data['signatures'] = $signatures;
 
         return $data;
+    }
+
+    private function validateImages(Request $request)
+    {
+        $rules = [];
+        $attributeNames = [];
+
+        if ($request->hasFile('primary_images')) {
+            foreach ($request->file('primary_images') as $idx => $file) {
+                if ($file instanceof \Illuminate\Http\UploadedFile) {
+                    $key = "primary_images.{$idx}";
+                    $rules[$key] = 'mimes:jpg,jpeg,png|max:2048';
+                    $attributeNames[$key] = "Gambar Primary ke-" . ($idx + 1);
+                }
+            }
+        }
+
+        if ($request->hasFile('secondary_images')) {
+            foreach ($request->file('secondary_images') as $idx => $file) {
+                if ($file instanceof \Illuminate\Http\UploadedFile) {
+                    $key = "secondary_images.{$idx}";
+                    $rules[$key] = 'mimes:jpg,jpeg,png|max:2048';
+                    $attributeNames[$key] = "Gambar Secondary ke-" . ($idx + 1);
+                }
+            }
+        }
+
+        if ($request->hasFile('marking_images')) {
+            foreach ($request->file('marking_images') as $sectionIdx => $images) {
+                if (is_array($images)) {
+                    foreach ($images as $imgIdx => $file) {
+                        if ($file instanceof \Illuminate\Http\UploadedFile) {
+                            $key = "marking_images.{$sectionIdx}.{$imgIdx}";
+                            $rules[$key] = 'mimes:jpg,jpeg,png|max:2048';
+                            $attributeNames[$key] = "Gambar Marking Section {$sectionIdx} ke-" . ($imgIdx + 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!empty($rules)) {
+            $request->validate($rules, [
+                'mimes' => ':attribute harus berformat jpg, jpeg, atau png.',
+                'max' => ':attribute maksimal 2MB.',
+            ], $attributeNames);
+        }
     }
 
     private function handleImages($guidance, $request)

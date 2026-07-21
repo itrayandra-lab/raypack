@@ -1322,60 +1322,7 @@ class ProduksiController extends Controller
 
         // Signature
         if (Fpdf::GetY() < $pageH - 60) {
-            Fpdf::SetAutoPageBreak(false);
             Fpdf::Ln(4);
-            $scw = ($pageW - $margin * 2) / 3;
-            $sy = Fpdf::GetY();
-
-            $preparedName = $kop?->preparedBy?->employee?->name ?? $kop?->preparedBy?->name ?? $user->name;
-            $reviewedName = $kop?->reviewedBy?->employee?->name ?? $kop?->reviewedBy?->name ?? 'Apt. Rina Susanti, S.Si';
-            $approvedName = $kop?->approvedBy?->employee?->name ?? $kop?->approvedBy?->name ?? 'Ir. AB Adikusumah, M.M';
-            $names = [$preparedName, $reviewedName, $approvedName];
-
-            $preparedSig = $kop?->preparedBy?->employee?->signature;
-            $reviewedSig = $kop?->reviewedBy?->employee?->signature;
-            $approvedSig = $kop?->approvedBy?->employee?->signature;
-            $sigs = [$preparedSig, $reviewedSig, $approvedSig];
-
-            // Row 1: titles
-            $titles = ['Diajukan oleh:', 'Diperiksa oleh:', 'Disetujui oleh:'];
-            Fpdf::SetFont('Arial', '', 10);
-            foreach ($titles as $ti => $t) {
-                Fpdf::SetXY($margin + $ti * $scw, $sy);
-                Fpdf::Cell($scw, 6, $t, 0, 0, 'C');
-            }
-
-            // Signature images (between titles and line)
-            $sigY = $sy + 7;
-            $sigH = 10;
-            foreach ($sigs as $si => $sig) {
-                if ($sig) {
-                    $sigPath = \Storage::disk('public')->path(preg_replace('#^storage/#', '', $sig));
-                    if (file_exists($sigPath)) {
-                        $imgW = 25;
-                        $imgX = $margin + $si * $scw + ($scw - $imgW) / 2;
-                        Fpdf::Image($sigPath, $imgX, $sigY, $imgW, $sigH);
-                    }
-                }
-            }
-
-            // Row 2: lines
-            $ly = $sy + 19;
-            Fpdf::SetLineWidth(0.5);
-            foreach ($titles as $ti => $t) {
-                $lx = $margin + $ti * $scw;
-                Fpdf::Line($lx + 5, $ly, $lx + $scw - 5, $ly);
-            }
-
-            // Row 3: names
-            $ny = $ly + 7;
-            Fpdf::SetFont('Arial', '', 10);
-            foreach ($names as $ni => $n) {
-                Fpdf::SetXY($margin + $ni * $scw, $ny);
-                Fpdf::Cell($scw, 6, $n, 0, 0, 'C');
-            }
-
-            Fpdf::SetY($ny + 6);
         }
 
         Fpdf::Output('I', 'Cetak_Batch_' . date('Ymd') . '.pdf');

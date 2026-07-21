@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
 use App\Models\Division;
+use App\Models\Formula;
+use App\Models\FormulaSpecification;
 use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
@@ -323,6 +325,31 @@ class PpicMaterialCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
         return view('pages.admin.ppic.material_check.create', compact('po', 'poItem', 'formula', 'page', 'existingChecks'));
+    }
+
+    public function getFormulaSpec($formulaId)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
+
+        $spec = FormulaSpecification::with('packagingType')
+            ->where('formula_id', $formulaId)
+            ->first();
+
+        $formula = Formula::with(['formulator', 'sales', 'operator', 'customer'])
+            ->findOrFail($formulaId);
+
+        $specData = null;
+        if ($spec) {
+            $specData = $spec->toArray();
+            $specData['status_label'] = $spec->status_label;
+            $specData['status_color'] = $spec->status_color;
+        }
+
+        return response()->json([
+            'success' => true,
+            'specification' => $specData,
+            'formula' => $formula
+        ]);
     }
 
     public function remindRnd(Request $request)
@@ -1564,7 +1591,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
             ]);
 
             $user = Auth::user();
-            if (!$user->hasRole('Admin')) {
+            if (!$user->can('ppic.packaging-check.view-all')) {
                 $query->where('created_by', $user->id);
             }
 

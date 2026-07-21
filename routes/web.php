@@ -374,6 +374,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get ('messages/{id}/reads',   [ContextualMessageController::class, 'reads'])->name('reads');
     });
 
+    Route::get('discussion', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'index'])->name('discussion.index');
+    Route::get('discussion/contacts', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'contacts'])->name('discussion.contacts');
+    Route::get('discussion/conversations', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'conversations'])->name('discussion.conversations');
+    Route::post('discussion/conversations', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'startConversation'])->name('discussion.conversations.store');
+    Route::get('discussion/conversations/{id}', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'showConversation'])->name('discussion.conversations.show');
+    Route::post('discussion/conversations/{id}/messages', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'sendMessage'])->name('discussion.conversations.messages.send');
+    Route::post('discussion/conversations/{id}/read', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'markAsRead'])->name('discussion.conversations.read');
+    Route::get('discussion/conversations/{id}/search', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'searchMessages'])->name('discussion.conversations.search');
+    Route::delete('discussion/messages/{id}', [\App\Http\Controllers\Admin\Messaging\DiscussionController::class, 'deleteMessage'])->name('discussion.messages.delete');
+
     # Formulation management (RnD)
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas', [FormulaController::class , 'index'])->name('formulas.index');
@@ -400,6 +410,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Formula Details management
     Route::post('formula-details', [FormulaDetailController::class , 'store'])->name('formula-details.store');
     Route::put('formula-details/{formulaDetail}', [FormulaDetailController::class , 'update'])->name('formula-details.update');
+    Route::delete('formula-details/batch-delete', [FormulaDetailController::class , 'batchDestroy'])->name('formula-details.batch-destroy');
     Route::delete('formula-details/{formulaDetail}', [FormulaDetailController::class , 'destroy'])->name('formula-details.destroy');
     Route::post('formula-details/{formulaId}/recalculate', [FormulaDetailController::class , 'recalculate'])->name('formula-details.recalculate');
     Route::get('formula-details/suppliers/{ingredientId}', [FormulaDetailController::class , 'getSuppliersByIngredient'])->name('formula-details.suppliers');
@@ -1007,6 +1018,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/get-batches-cascade', [PpicMaterialCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
             Route::get('/get-ingredient-masters', [PpicMaterialCheckController::class, 'getIngredientMasters'])->name('get-ingredient-masters');
             Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
+            Route::get('/get-formula-spec/{formulaId}', [PpicMaterialCheckController::class, 'getFormulaSpec'])->name('get-formula-spec');
             Route::post('/', [PpicMaterialCheckController::class, 'store'])->name('store')->middleware('permission:ppic.material-check.create');
             Route::get('/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('search-ingredient-usage');
 

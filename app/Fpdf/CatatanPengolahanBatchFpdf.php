@@ -570,7 +570,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '5.  Prosedur Pengolahan', 0, 1, 'L');
         $this->Ln(2);
 
-        $procCols = [7, 95, 32, 30, 30];
+        $procCols = [7, 122, 25, 20, 20];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
         $this->SetX($margin);

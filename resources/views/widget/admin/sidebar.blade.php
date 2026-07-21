@@ -894,6 +894,13 @@
                 </li>
                 @endcan
 
+                <!-- Discussion -->
+                <li>
+                    <a href="{{ route('discussion.index') }}" class="waves-effect {{ isActive($page, 'Diskusi') }}">
+                        <i class="fa fa-comments"></i><span>Diskusi</span>
+                    </a>
+                </li>
+
             </ul>
         </div>
         <div class="clearfix"></div>

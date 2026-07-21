@@ -68,6 +68,9 @@
                         <td>
                             @if($formula)
                                 {{ $formula->formula_no }}
+                                <button type="button" class="btn btn-info btn-xs" id="btn-spec-modal" style="margin-left:6px;">
+                                    <i class="fa fa-eye"></i> Lihat Spesifikasi
+                                </button>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
@@ -296,6 +299,83 @@
 
     </div>
 </div>
+
+{{-- Modal Spesifikasi Formulasi --}}
+<div class="modal fade" id="modal-spec" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Spesifikasi Formulasi</h4>
+            </div>
+            <div class="modal-body">
+                <div id="spec-loading" class="text-center" style="padding:40px;">
+                    <i class="fa fa-spinner fa-spin fa-2x"></i>
+                    <p>Memuat data...</p>
+                </div>
+                <div id="spec-content" style="display:none;">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-striped table-condensed" style="margin-bottom:0;">
+                                <tr><th style="width:35%;">No. Formula</th><td id="spec-formula-no"></td></tr>
+                                <tr><th>Nama Produk</th><td id="spec-product-name"></td></tr>
+                                <tr><th>Customer</th><td id="spec-customer"></td></tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-striped table-condensed" style="margin-bottom:0;">
+                                <tr><th style="width:35%;">Operator</th><td id="spec-operator"></td></tr>
+                                <tr><th>Tgl Dev R&D</th><td id="spec-dev-date"></td></tr>
+                                <tr><th>Status</th><td id="spec-status"></td></tr>
+                            </table>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="panel panel-default">
+                        <div class="panel-heading"><h4 class="panel-title">Spesifikasi Fisik</h4></div>
+                        <div class="panel-body" style="padding:0;">
+                            <table class="table table-bordered" style="margin-bottom:0;">
+                                <tr><th style="width:20%;background:#f8f9fa;">Warna</th><td id="spec-color"></td></tr>
+                                <tr><th style="background:#f8f9fa;">Bentuk</th><td id="spec-form-types"></td></tr>
+                                <tr><th style="background:#f8f9fa;">Bau</th><td id="spec-odor"></td></tr>
+                                <tr><th style="background:#f8f9fa;">Kemasan</th><td id="spec-packaging"></td></tr>
+                                <tr><th style="background:#f8f9fa;">Homogenitas</th><td id="spec-homogeneity"></td></tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel panel-default">
+                        <div class="panel-heading"><h4 class="panel-title">Parameter Uji</h4></div>
+                        <div class="panel-body" style="padding:0;">
+                            <table class="table table-bordered" style="margin-bottom:0;">
+                                <thead style="background:#343a40;color:#fff;">
+                                    <tr><th colspan="2">Parameter Uji</th><th style="width:30%;">Standar</th><th style="width:30%;">Hasil Pemeriksaan</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="2" style="background:#f8f9fa;"><strong>pH</strong></td><td id="spec-ph-std"></td><td id="spec-ph-result"></td></tr>
+                                    <tr><td rowspan="5" style="vertical-align:middle;background:#f8f9fa;"><strong>Viskositas</strong></td><td style="background:#f8f9fa;"><strong>Rotor</strong></td><td id="spec-vis-rotor-std"></td><td id="spec-vis-rotor-result"></td></tr>
+                                    <tr><td style="background:#f8f9fa;"><strong>Revs</strong></td><td id="spec-revs-std"></td><td id="spec-revs-result"></td></tr>
+                                    <tr><td style="background:#f8f9fa;"><strong>Time</strong></td><td id="spec-vis-time-std"></td><td id="spec-vis-time-result"></td></tr>
+                                    <tr><td style="background:#f8f9fa;"><strong>Angel</strong></td><td id="spec-angle-std"></td><td id="spec-angle-result"></td></tr>
+                                    <tr><td style="background:#f8f9fa;"><strong>Range</strong></td><td id="spec-range-std"></td><td id="spec-range-result"></td></tr>
+                                    <tr><td colspan="2" style="background:#f8f9fa;"><strong>Berat Jenis</strong></td><td id="spec-density-std"></td><td id="spec-density-result"></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div id="spec-note-wrap" style="display:none;">
+                        <div class="well"><strong>Catatan:</strong><br><span id="spec-note"></span></div>
+                    </div>
+                </div>
+                <div id="spec-not-found" style="display:none;" class="alert alert-warning">
+                    <i class="fa fa-exclamation-triangle"></i> Belum ada spesifikasi untuk formulasi ini.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -374,6 +454,75 @@ $(document).ready(function () {
                 e.preventDefault();
             }
         }
+    });
+
+    $('#btn-spec-modal').on('click', function () {
+        var formulaId = {{ $formula ? $formula->id : 'null' }};
+        if (!formulaId) return;
+
+        $('#spec-loading').show();
+        $('#spec-content').hide();
+        $('#spec-not-found').hide();
+        $('#modal-spec').modal('show');
+
+        $.get('{{ route("ppic.material-check.get-formula-spec", ":id") }}'.replace(':id', formulaId), function (res) {
+            $('#spec-loading').hide();
+
+            if (res.success) {
+                var f = res.formula;
+                var s = res.specification;
+
+                $('#spec-formula-no').text(f.formula_no || '-');
+                $('#spec-product-name').text(f.product_name || '-');
+                $('#spec-customer').text(f.customer ? f.customer.full_name : '-');
+                $('#spec-operator').text(f.operator ? f.operator.name : '-');
+                $('#spec-dev-date').text(s && s.dev_rnd_date ? s.dev_rnd_date : '-');
+                if (s && s.status_label) {
+                    $('#spec-status').html('<span class="badge ' + (s.status_color || '') + '">' + s.status_label + '</span>');
+                } else {
+                    $('#spec-status').text('-');
+                }
+
+                if (s) {
+                    $('#spec-color').text(s.color || '-');
+                    $('#spec-form-types').text(s.form_types || '-');
+                    $('#spec-odor').text(s.odor || '-');
+                    $('#spec-packaging').text(s.packaging_type ? s.packaging_type.package_name : '-');
+                    $('#spec-homogeneity').text(s.homogeneity || '-');
+
+                    $('#spec-ph-std').text(s.ph_standard || '-');
+                    $('#spec-ph-result').text(s.ph_result || '-');
+                    $('#spec-vis-rotor-std').text(s.viscosity_standard_rotor || '-');
+                    $('#spec-vis-rotor-result').text(s.viscosity_result_rotor || '-');
+                    $('#spec-revs-std').text(s.revs_standard || '-');
+                    $('#spec-revs-result').text(s.revs_result || '-');
+                    $('#spec-vis-time-std').text(s.viscosity_time_standard || '-');
+                    $('#spec-vis-time-result').text(s.viscosity_time_result || '-');
+                    $('#spec-angle-std').text(s.angle_standard || '-');
+                    $('#spec-angle-result').text(s.angle_result || '-');
+                    $('#spec-range-std').text(s.range_standard || '-');
+                    $('#spec-range-result').text(s.range_result || '-');
+                    $('#spec-density-std').text(s.density_standard || '-');
+                    $('#spec-density-result').text(s.density_result || '-');
+
+                    if (s.note) {
+                        $('#spec-note').text(s.note);
+                        $('#spec-note-wrap').show();
+                    } else {
+                        $('#spec-note-wrap').hide();
+                    }
+
+                    $('#spec-content').show();
+                } else {
+                    $('#spec-not-found').show();
+                }
+            } else {
+                $('#spec-not-found').show();
+            }
+        }).fail(function () {
+            $('#spec-loading').hide();
+            $('#spec-not-found').show();
+        });
     });
 });
 </script>

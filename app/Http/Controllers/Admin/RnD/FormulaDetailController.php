@@ -8,6 +8,7 @@ use App\Models\FormulaDetail;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class FormulaDetailController extends Controller
@@ -129,10 +130,63 @@ class FormulaDetailController extends Controller
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
-        $detail->delete();
+        try {
+            $detail->delete();
+        } catch (QueryException $e) {
+            if ($e->getCode() == 23000 && str_contains($e->getMessage(), '1451')) {
+                return response()->json([
+                    'error' => 'Tidak dapat menghapus bahan ini karena sudah digunakan di Cek Bahan Baku (PPIC Material Check).'
+                ], 409);
+            }
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Bahan berhasil dihapus',
+            'total_percentage' => $formula->fresh()->total_percentage,
+            'netto' => $formula->netto
+        ]);
+    }
+
+    public function batchDestroy(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'exists:t_formula_detail,id'
+        ]);
+
+        $details = FormulaDetail::whereIn('id', $request->ids)->get();
+        if ($details->isEmpty()) {
+            return response()->json(['error' => 'Tidak ada bahan yang dipilih.'], 422);
+        }
+
+        $formula = $details->first()->formula;
+        if (!$this->canEditFormulaStatus($formula->status)) {
+            return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
+        }
+
+        $deleted = 0;
+        $errors = [];
+        foreach ($details as $detail) {
+            try {
+                $detail->delete();
+                $deleted++;
+            } catch (QueryException $e) {
+                if ($e->getCode() == 23000 && str_contains($e->getMessage(), '1451')) {
+                    $errors[] = $detail->ingredientMaster?->name ?? 'ID ' . $detail->id;
+                } else {
+                    throw $e;
+                }
+            }
+        }
+
+        $message = "{$deleted} bahan berhasil dihapus.";
+        if (!empty($errors)) {
+            $message .= ' Tidak dapat menghapus: ' . implode(', ', $errors) . ' (sudah digunakan di Cek Bahan Baku).';
+        }
+
+        return response()->json([
+            'message' => $message,
             'total_percentage' => $formula->fresh()->total_percentage,
             'netto' => $formula->netto
         ]);

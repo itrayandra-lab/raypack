@@ -385,10 +385,16 @@
                     </div>
                 </div>
             
+                <div style="margin-bottom:8px;">
+                    <button type="button" class="btn btn-danger btn-sm" id="btn-delete-selected" disabled>
+                        <i class="fa fa-trash"></i> Hapus Terpilih (<span id="selected-count">0</span>)
+                    </button>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-striped table-bordered" id="ingredients-table">
                         <thead>
                             <tr>
+                                <th width="30"><input type="checkbox" id="check-all"></th>
                                 <th>No</th>
                                 <th>Fase</th>
                                 <th>Bahan Baku</th>
@@ -403,6 +409,7 @@
                         <tbody id="ingredients-tbody">
                             @forelse($formula->details->sortBy('phase') as $index => $detail)
                                 <tr id="ingredient-row-{{ $detail->id }}">
+                                    <td><input type="checkbox" class="check-item" value="{{ $detail->id }}"></td>
                                     <td>{{ $index + 1 }}</td>
                                     <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
                                     <td>
@@ -443,14 +450,14 @@
                                 </tr>
                             @empty
                                 <tr id="no-ingredients-row">
-                                    <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                    <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
                                 </tr>
                             @endforelse
                         </tbody>
                         @if($formula->details->count() > 0)
                         <tfoot id="ingredients-footer">
                             <tr class="bg-light">
-                                <th colspan="5">Total</th>
+                                <th colspan="6">Total</th>
                                 <th class="text-right" id="total-percentage">{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</th>
                                 <th class="text-right" id="total-quantity">
                                     {{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} / {{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}
@@ -762,7 +769,7 @@ $(document).ready(function() {
     function calculateTotalQuantity() {
         let total = 0;
         $('#ingredients-tbody tr').each(function() {
-            const quantityText = $(this).find('td:nth-child(7)').text();
+            const quantityText = $(this).find('td:nth-child(8)').text();
             // Parse Indonesian format: remove dots (thousands), replace comma with dot (decimal)
             const quantity = parseFloat(quantityText.replace(/\./g, '').replace(',', '.'));
             if (!isNaN(quantity)) {
@@ -928,6 +935,7 @@ $(document).ready(function() {
                 ingredientCounter++;
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
+                        <td><input type="checkbox" class="check-item" value="${response.detail.id}"></td>
                         <td>${ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
                         <td>${response.detail.ingredient_master?.name || '-'} ${isSample ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>' : ''} ${statusBadge}</td>
@@ -962,7 +970,7 @@ $(document).ready(function() {
                     $('#ingredients-table').append(`
                         <tfoot id="ingredients-footer">
                             <tr class="bg-light">
-                                <th colspan="5">Total</th>
+                                <th colspan="6">Total</th>
                                 <th class="text-right" id="total-percentage">${formatNumber(response.total_percentage)}%</th>
                                 <th class="text-right" id="total-quantity">
                                     ${formatNumber(totalQty)} / ${formatNumber(response.netto)} {{ $formula->unit }}
@@ -1109,7 +1117,7 @@ $(document).ready(function() {
                         if ($('#ingredients-tbody tr').length === 0) {
                             $('#ingredients-tbody').append(`
                                 <tr id="no-ingredients-row">
-                                    <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                    <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
                                 </tr>
                             `);
                             $('#ingredients-footer').remove();
@@ -1122,15 +1130,15 @@ $(document).ready(function() {
                             $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
 
                             $('#ingredients-tbody tr').each(function(index) {
-                                $(this).find('td:first').text(index + 1);
+                                $(this).find('td:nth-child(2)').text(index + 1);
                             });
                         }
                     },
                     error: function(xhr) {
                         Swal.fire({
-                            icon: 'error',
-                            title: 'Error!',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus bahan',
+                            icon: 'warning',
+                            title: 'Warning!',
+                            text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal menghapus bahan',
                             confirmButtonText: 'OK'
                         });
                     }
@@ -1193,7 +1201,7 @@ $(document).ready(function() {
                 if ($('#ingredients-tbody tr').length === 0) {
                     $('#ingredients-tbody').append(`
                         <tr id="no-ingredients-row">
-                            <td colspan="9" class="text-center text-muted">Belum ada komposisi bahan</td>
+                            <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
                         </tr>
                     `);
                     $('#ingredients-footer').remove();
@@ -1204,7 +1212,7 @@ $(document).ready(function() {
                     $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
 
                     $('#ingredients-tbody tr').each(function(index) {
-                        $(this).find('td:first').text(index + 1);
+                        $(this).find('td:nth-child(2)').text(index + 1);
                     });
                 }
 
@@ -1215,6 +1223,14 @@ $(document).ready(function() {
                     showConfirmButton: false,
                     toast: true,
                     timer: 2000
+                });
+            },
+            error: function(xhr) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Warning!',
+                    text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal memproses bahan',
+                    confirmButtonText: 'OK'
                 });
             }
         });
@@ -1375,6 +1391,94 @@ $(document).ready(function() {
     function formatNumber(num) {
         return parseFloat(num).toFixed(3).replace(/\.?0+$/, '').replace('.', ',');
     }
+
+    // Checkbox select all
+    $('#check-all').on('change', function() {
+        $('.check-item').prop('checked', $(this).is(':checked'));
+        updateDeleteButton();
+    });
+
+    $(document).on('change', '.check-item', function() {
+        updateDeleteButton();
+    });
+
+    function updateDeleteButton() {
+        const selected = $('.check-item:checked').length;
+        $('#selected-count').text(selected);
+        $('#btn-delete-selected').prop('disabled', selected === 0);
+    }
+
+    // Batch delete
+    $('#btn-delete-selected').on('click', function() {
+        const ids = $('.check-item:checked').map(function() {
+            return $(this).val();
+        }).get();
+
+        if (ids.length === 0) return;
+
+        Swal.fire({
+            title: 'Hapus ' + ids.length + ' Bahan?',
+            text: 'Bahan yang dipilih akan dihapus dari komposisi formula.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus Semua!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("formula-details.batch-destroy") }}',
+                    method: 'DELETE',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        ids: ids
+                    },
+                    success: function(response) {
+                        ids.forEach(function(id) {
+                            $(`#ingredient-row-${id}`).remove();
+                        });
+
+                        if ($('#ingredients-tbody tr').length === 0) {
+                            $('#ingredients-tbody').append(`
+                                <tr id="no-ingredients-row">
+                                    <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                </tr>
+                            `);
+                            $('#ingredients-footer').remove();
+                        } else {
+                            const totalQty = calculateTotalQuantity();
+                            $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                            $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
+                            $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+
+                            $('#ingredients-tbody tr').each(function(index) {
+                                $(this).find('td:nth-child(2)').text(index + 1);
+                            });
+                        }
+
+                        $('#check-all').prop('checked', false);
+                        updateDeleteButton();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: response.message,
+                            confirmButtonText: 'OK'
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Warning!',
+                            text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal menghapus bahan',
+                            confirmButtonText: 'OK'
+                        });
+                    }
+                });
+            }
+        });
+    });
 });
 </script>
 
