@@ -237,7 +237,7 @@
         // Load messages
         $.get('{{ url("portal/discussion/conversations") }}/' + convId, function (res) {
             var html = '';
-            $.each((res.messages||[]).reverse(), function (i, m) {
+            $.each((res.messages||[]), function (i, m) {
                 var isMine = m.is_mine || (m.sender && m.sender.id == $('meta[name="user-id"]').attr('content'));
                 html += '<div class="pm ' + (isMine ? 'mine' : 'theirs') + '">' +
                     escHtml(m.body) +
