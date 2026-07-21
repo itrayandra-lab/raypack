@@ -47,16 +47,38 @@ class NotificationBroadcast implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
+        $this->notification->loadMissing('fromUser.employee');
+
+        $avatar = null;
+        if ($this->notification->fromUser?->employee?->avatar) {
+            $path = $this->notification->fromUser->employee->avatar;
+            if (\Illuminate\Support\Str::startsWith($path, 'http')) {
+                $avatar = $path;
+            } else {
+                $diskPath = preg_replace('#^storage/#', '', $path);
+                if (\Storage::disk('public')->exists($diskPath)) {
+                    $avatar = asset($path);
+                }
+            }
+        } elseif ($this->notification->fromUser?->avatar) {
+            $path = 'storage/' . $this->notification->fromUser->avatar;
+            $diskPath = preg_replace('#^storage/#', '', $path);
+            if (\Storage::disk('public')->exists($diskPath)) {
+                $avatar = asset($path);
+            }
+        }
+
         return [
-            'id'            => $this->notification->id,
-            'title'         => $this->notification->title,
-            'message'       => $this->notification->message,
-            'type'          => $this->notification->type,
-            'redirect_url'  => $this->notification->redirect_url,
-            'from_user_id'  => $this->notification->from_user_id,
-            'from_user_name' => $this->notification->fromUser?->name,
-            'created_at'    => $this->notification->created_at?->toDateTimeString(),
-            'time_ago'      => $this->notification->time_ago,
+            'id'              => $this->notification->id,
+            'title'           => $this->notification->title,
+            'message'         => $this->notification->message,
+            'type'            => $this->notification->type,
+            'redirect_url'    => $this->notification->redirect_url,
+            'from_user_id'    => $this->notification->from_user_id,
+            'from_user_name'  => $this->notification->fromUser?->name,
+            'from_user_avatar' => $avatar,
+            'created_at'      => $this->notification->created_at?->toDateTimeString(),
+            'time_ago'        => $this->notification->time_ago,
         ];
     }
 }

@@ -335,6 +335,7 @@ class DiscussionController extends Controller
             ['read_at' => now()]
         );
 
+        $this->markAllRead($conv->id);
         $conv->touch();
 
         try {
@@ -397,7 +398,7 @@ class DiscussionController extends Controller
                 'title' => 'Pesan baru',
                 'message' => Auth::user()->name . ': ' . Str::limit($body, 100),
                 'type' => 'info',
-                'redirect_url' => route('discussion.index'),
+                'redirect_url' => route('discussion.index', ['conv' => $convId]),
                 'from_user_id' => Auth::id(),
                 'to_user_id' => $uid,
             ]);

@@ -49,6 +49,7 @@
 /* Scroll to bottom button */
 #scroll-bottom-btn { position: absolute; bottom: 95px; right: 20px; width: 38px; height: 38px; border-radius: 50%; background: #3498db; border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 10; color: #fff; font-size: 16px; transition: 0.15s; padding: 0; line-height: 1; }
 #scroll-bottom-btn:hover { background: #2980b9; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
 .discussion-input textarea { flex: 1; border-radius: 20px; resize: none; font-size: 13px; padding: 8px 14px; border: 1px solid #ccc; }
 .discussion-input textarea:focus { border-color: #3498db; box-shadow: none; }
 .discussion-input button { border-radius: 50%; width: 38px; height: 38px; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -303,6 +304,13 @@ function loadConversations() {
                 html += renderConvItem(conv);
             });
             $('#conv-list-inner').html(html);
+
+            // Load floating bubbles for unread conversations not currently active
+            $.each(data, function (i, conv) {
+                if (conv.unread > 0 && conv.id != activeConvId) {
+                    showFloatingBubble(conv.id, conv.name, conv.last_message || 'Pesan baru', conv.other_user_id, conv.avatar, conv.initials);
+                }
+            });
         })
         .fail(function () {
             $('#conv-loading').hide();
@@ -430,15 +438,11 @@ function openConversation(convId, el) {
             // Subscribe to real-time
             subscribeToConversation(convId);
 
-            // Mark as read after a moment
-            setTimeout(function () {
-                $.post('{{ url("portal/discussion/conversations") }}/' + convId + '/read', {
-                    _token: '{{ csrf_token() }}'
-                });
-                // Update unread badge
-                var badge = $(el).find('.badge-unread');
-                if (badge.length) badge.remove();
-            }, 500);
+            // Update unread badge
+            var badge = $(el).find('.badge-unread');
+            if (badge.length) badge.remove();
+            // Hapus bubble floating untuk percakapan ini
+            $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]').remove();
         })
         .fail(function () {
             $('#msg-container').html('<div class="empty"><i class="fa fa-exclamation-triangle" style="color:#e74c3c;"></i> Gagal memuat pesan</div>');
@@ -495,6 +499,8 @@ function sendMessage() {
         appendMessage(msg);
         scrollToBottom();
         updateConvPreview(activeConvId, msg.body);
+        // Hapus bubble floating untuk percakapan ini (read by reply)
+        $('#chat-bubbles .floating-bubble[data-conv="' + activeConvId + '"]').remove();
     }).fail(function () {
         $('#btn-send').prop('disabled', false);
         alert('Gagal mengirim pesan');
@@ -678,6 +684,8 @@ function subscribeToConversation(convId) {
             } else {
                 showNotificationToast(e.sender_name || 'Pesan baru', e.body);
                 playNotificationSound();
+                var initials = (e.sender_name || '?').charAt(0).toUpperCase();
+                showFloatingBubble(e.conversation_id, e.sender_name || 'User', e.body, e.sender_id, e.sender_avatar, initials);
             }
 
             refreshConversationSidebar();
@@ -693,6 +701,13 @@ function refreshConversationSidebar() {
                 html += renderConvItem(conv);
             });
             $('#conv-list-inner').html(html);
+
+            // Refresh unread bubbles
+            $.each(data, function (i, conv) {
+                if (conv.unread > 0 && conv.id != activeConvId) {
+                    showFloatingBubble(conv.id, conv.name, conv.last_message || 'Pesan baru', conv.other_user_id, conv.avatar, conv.initials);
+                }
+            });
         });
 }
 
@@ -715,6 +730,38 @@ function playNotificationSound() {
         audio.currentTime = 0;
         audio.play().catch(function () {});
     }
+}
+
+// ── Floating Bubbles ─────────────────────────────────────
+
+function showFloatingBubble(convId, senderName, body, otherUserId, avatar, initials) {
+    var $existing = $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]');
+    if ($existing.length) {
+        $existing.find('.tt-preview').text((body||'').length > 50 ? body.substring(0,50)+'...' : body);
+        $existing.find('.tt-name').text(senderName);
+        return;
+    }
+    var colorIdx = otherUserId ? otherUserId % colors.length : 0;
+    var init2 = initials || (senderName||'?').charAt(0).toUpperCase();
+    var avatarHtml = avatar ? '<img src="' + avatar + '">' : esc(init2);
+    var preview = (body||'').substring(0,50) + ((body||'').length > 50 ? '...' : '');
+    var $bubble = $(
+        '<div class="floating-bubble" data-conv="' + convId + '">' +
+        '<button class="bub-close">&times;</button>' +
+        '<div class="bub-avatar" style="background:' + colors[colorIdx] + ';">' + avatarHtml + '</div>' +
+        '<div class="bub-tooltip"><div class="tt-name">' + esc(senderName) + '</div><div class="tt-preview">' + esc(preview) + '</div></div>' +
+        '</div>'
+    );
+    $bubble.on('click', function () {
+        var $item = $('.discussion-item[data-id="' + convId + '"]');
+        openConversation(convId, $item.length ? $item : null);
+        if ($(window).width() < 768) {
+            $('.discussion-sidebar').removeClass('hide-mobile');
+            $('.discussion-main').removeClass('show-mobile');
+        }
+    });
+    $bubble.find('.bub-close').on('click', function (e) { e.stopPropagation(); $bubble.remove(); });
+    $('#chat-bubbles').append($bubble);
 }
 
 // ── Helpers ──────────────────────────────────────────────
