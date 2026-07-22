@@ -106,7 +106,11 @@ class FormulationIncinameController extends Controller
                         ->first();
 
                     if ($bpomProduct) {
-                        return '<small class="text-success">' . $bpomProduct->brand_name . ' ' . $bpomProduct->product_name . '</small>';
+                        $bpomName = $bpomProduct->product_name;
+                        if (strpos($bpomName, $bpomProduct->brand_name) !== 0) {
+                            $bpomName = $bpomProduct->brand_name . ' ' . $bpomName;
+                        }
+                        return '<small class="text-success">' . $bpomName . '</small>';
                     }
                     return '<small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data</small>';
                 })
