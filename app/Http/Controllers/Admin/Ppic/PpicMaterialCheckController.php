@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Ppic;
 use App\Http\Controllers\Controller;
 use App\Models\Division;
 use App\Models\Formula;
+use App\Models\Supplier;
 use App\Models\FormulaSpecification;
 use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
@@ -74,6 +75,17 @@ class PpicMaterialCheckController extends Controller
                 $query->whereHas('purchaseOrder', function ($q) use ($request) {
                     $q->whereDate('po_date', '<=', $request->input('date_to'));
                 });
+            }
+
+            if ($request->filled('supplier_filter') && $request->input('supplier_filter') !== 'all') {
+                $sf = $request->input('supplier_filter');
+                if ($sf === 'lca') {
+                    $query->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', 9));
+                } elseif ($sf === 'dia') {
+                    $query->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', 10));
+                } elseif ($sf === 'lainnya') {
+                    $query->whereHas('purchaseOrder', fn($q) => $q->whereNotIn('supplier_id', [9, 10]));
+                }
             }
 
             if ($request->filled('status_filter') && $request->input('status_filter') !== 'all') {
@@ -287,7 +299,21 @@ class PpicMaterialCheckController extends Controller
         }
 
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
-        return view('pages.admin.ppic.material_check.index', compact('page'));
+
+        $baseQuery = \App\Models\PurchaseOrderItem::whereHas('purchaseOrder.category', function ($q) {
+            $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+        })->whereHas('purchaseOrder.statusOrder', function ($q) {
+            $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
+        });
+
+        $countAll    = (clone $baseQuery)->count();
+        $countLca    = (clone $baseQuery)->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', 9))->count();
+        $countDia    = (clone $baseQuery)->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', 10))->count();
+        $countLainnya = (clone $baseQuery)->whereHas('purchaseOrder', fn($q) => $q->whereNotIn('supplier_id', [9, 10]))->count();
+
+        return view('pages.admin.ppic.material_check.index', compact(
+            'page', 'countAll', 'countLca', 'countDia', 'countLainnya'
+        ));
     }
 
     /**

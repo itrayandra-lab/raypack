@@ -295,16 +295,17 @@ class TrackingNotificationController extends Controller
 
     public function show($id)
     {
-        $item = PurchaseOrderItem::with([
-            'purchaseOrder.customer',
-            'purchaseOrder.brand',
-            'purchaseOrder.category',
-            'purchaseOrder.statusOrder',
-            'formula',
-            'product.brand',
-            'product.formulation',
-            'statusNotifAttribute'
-        ])->findOrFail($id);
+    $item = PurchaseOrderItem::with([
+        'purchaseOrder.customer',
+        'purchaseOrder.brand',
+        'purchaseOrder.category',
+        'purchaseOrder.statusOrder',
+        'formula',
+        'formula.specification',
+        'product.brand',
+        'product.formulation',
+        'statusNotifAttribute'
+    ])->findOrFail($id);
 
         if (!$item->purchaseOrder->category || !in_array($item->purchaseOrder->category->code, ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'])) {
             abort(404, 'Item not found in registration category');

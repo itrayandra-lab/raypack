@@ -109,13 +109,13 @@
                         <h4 class="text-primary" style="margin-top: 20px;">Detail Penamaan BPOM</h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm">
-                                <thead class="bg-primary" style="background-color: #337ab7; color: white;">
+                                <thead style="background-color: #337ab7;">
                                     <tr>
-                                        <th>PENAMAAN</th>
-                                        <th>NETTO</th>
-                                        <th>KEMASAN PRIMER</th>
-                                        <th>BENTUK</th>
-                                        <th>WARNA</th>
+                                        <th style="color:#fff;font-size:13px;">PENAMAAN</th>
+                                        <th style="color:#fff;font-size:13px;">NETTO</th>
+                                        <th style="color:#fff;font-size:13px;">KEMASAN PRIMER</th>
+                                        <th style="color:#fff;font-size:13px;">BENTUK</th>
+                                        <th style="color:#fff;font-size:13px;">WARNA</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -125,6 +125,79 @@
                                         <td>{{ $bpomData['packaging_primer'] }}</td>
                                         <td>{{ $bpomData['product_form'] }}</td>
                                         <td>{{ $bpomData['product_color'] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        @endif
+
+                        @if($item->formula && $item->formula->specification)
+                        @php $spec = $item->formula->specification; @endphp
+                        <h4 class="text-primary" style="margin-top: 20px;">Spesifikasi Formula</h4>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm">
+                                <thead style="background-color: #337ab7;">
+                                    <tr>
+                                        <th style="color:#fff;font-size:13px;">Parameter</th>
+                                        <th style="color:#fff;font-size:13px;">Standar</th>
+                                        <th style="color:#fff;font-size:13px;">Hasil</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Warna</strong></td>
+                                        <td>-</td>
+                                        <td>{{ $spec->color ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Bentuk</strong></td>
+                                        <td>-</td>
+                                        <td>{{ $spec->form_types ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Bau</strong></td>
+                                        <td>-</td>
+                                        <td>{{ $spec->odor ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Homogenitas</strong></td>
+                                        <td>-</td>
+                                        <td>{{ $spec->homogeneity ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>pH</strong></td>
+                                        <td>{{ $spec->ph_standard ?? '-' }}</td>
+                                        <td>{{ $spec->ph_result ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Viskositas (Rotor)</strong></td>
+                                        <td>{{ $spec->viscosity_standard_rotor ?? '-' }}</td>
+                                        <td>{{ $spec->viscosity_result_rotor ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Revs (RPM)</strong></td>
+                                        <td>{{ $spec->revs_standard ?? '-' }}</td>
+                                        <td>{{ $spec->revs_result ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Viskositas Time</strong></td>
+                                        <td>{{ $spec->viscosity_time_standard ?? '-' }}</td>
+                                        <td>{{ $spec->viscosity_time_result ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Angle</strong></td>
+                                        <td>{{ $spec->angle_standard ?? '-' }}</td>
+                                        <td>{{ $spec->angle_result ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Range</strong></td>
+                                        <td>{{ $spec->range_standard ?? '-' }}</td>
+                                        <td>{{ $spec->range_result ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Berat Jenis (Density)</strong></td>
+                                        <td>{{ $spec->density_standard ?? '-' }}</td>
+                                        <td>{{ $spec->density_result ?? '-' }}</td>
                                     </tr>
                                 </tbody>
                             </table>

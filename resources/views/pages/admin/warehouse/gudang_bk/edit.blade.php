@@ -37,7 +37,7 @@
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" id="uom_id" class="form-control select2" disabled>
+                                <select name="uom_id" id="uom_id" class="form-control select2">
                                     <option value="">-- Pilih Bahan Pengemas Dulu --</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" {{ $stock->uom_id == $uom->id ? 'selected' : '' }}>
@@ -272,13 +272,13 @@ $(document).ready(function () {
         var $uomSelect = $('#uom_id');
         var $supplierSelect = $('#supplier_id');
 
-        $uomSelect.val('').prop('disabled', true);
+        $uomSelect.val('').prop('disabled', false);
         $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
         $('#supplier_id_hidden').val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
-            $uomSelect.val('').prop('disabled', true).trigger('change.select2');
+            $uomSelect.val('').trigger('change.select2');
             return;
         }
 
@@ -298,17 +298,17 @@ $(document).ready(function () {
                 }
                 $supplierSelect.prop('disabled', true);
 
-                // UOM
+                // UOM — tetap enable agar user bisa memilih
                 if (res.uom && res.has_uom) {
-                    $uomSelect.val(res.uom.id).prop('disabled', true);
+                    $uomSelect.val(res.uom.id);
                 } else {
-                    $uomSelect.prop('disabled', false).val('');
+                    $uomSelect.val('');
                 }
                 $uomSelect.trigger('change.select2');
             })
             .fail(function () {
                 $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
-                $uomSelect.val('').prop('disabled', false).trigger('change.select2');
+                $uomSelect.val('').trigger('change.select2');
             });
     });
 

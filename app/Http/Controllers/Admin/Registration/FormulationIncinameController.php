@@ -159,7 +159,7 @@ class FormulationIncinameController extends Controller
                 })
                 ->addColumn('action', function($row) {
                     $html = '<a href="' . route('registration.formulation-inciname.show', $row->id) . '" class="btn btn-primary btn-xs">
-                                <i class="fa fa-edit"></i> Update Inciname
+                                <i class="fa fa-list"></i> Inciname
                               </a>';
                     
                     return $html;

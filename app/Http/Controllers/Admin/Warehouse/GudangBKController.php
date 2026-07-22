@@ -662,6 +662,7 @@ class GudangBKController extends Controller
             'batch_number'  => $request->batch_number,
             'item_id'       => $request->item_id,
             'supplier_id'   => $request->supplier_id,
+            'uom_id'        => $request->uom_id,
             'warehouse_id'  => $request->warehouse_id,
             'date_in'       => $request->date_in,
             'expiry_date'   => $request->expiry_date ?: null,
