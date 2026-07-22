@@ -151,23 +151,25 @@ class FormulaDetailController extends Controller
         $ingredientName = $detail->ingredientMaster?->name ?? '-';
 
         $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
-            ->with('creator')
-            ->get();
+            ->with(['creator', 'details' => function ($q) use ($id) {
+                $q->where('formula_detail_id', $id);
+            }])
+            ->get()
+            ->filter(function ($check) {
+                return $check->details->isNotEmpty() && $check->creator;
+            });
 
         $detail->delete();
 
         foreach ($relatedChecks as $check) {
-            $deletedCount = $check->details()->where('formula_detail_id', $id)->count();
-            if ($deletedCount > 0 && $check->creator) {
-                Notification::create([
-                    'title'          => 'Bahan Baku Dihapus dari Formula',
-                    'message'        => 'Bahan <strong>' . $ingredientName . '</strong> telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
-                    'type'           => 'warning',
-                    'redirect_url'   => route('ppic.material-check.show', $check->id),
-                    'from_user_id'   => Auth::id(),
-                    'to_user_id'     => $check->creator->id,
-                ]);
-            }
+            Notification::create([
+                'title'          => 'Bahan Baku Dihapus dari Formula',
+                'message'        => 'Bahan <strong>' . $ingredientName . '</strong> telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
+                'type'           => 'warning',
+                'redirect_url'   => route('ppic.material-check.show', $check->id),
+                'from_user_id'   => Auth::id(),
+                'to_user_id'     => $check->creator->id,
+            ]);
         }
 
         return response()->json([
@@ -194,32 +196,35 @@ class FormulaDetailController extends Controller
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
-        $deleted = [];
-        $deletedIngredientNames = [];
+        $deletedIds = $details->pluck('id')->toArray();
+        $deletedIngredientNames = $details->pluck('ingredientMaster.name')->map(function ($name, $i) use ($details) {
+            return $name ?? 'ID ' . $details[$i]->id;
+        })->toArray();
+
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with(['creator', 'details' => function ($q) use ($deletedIds) {
+                $q->whereIn('formula_detail_id', $deletedIds);
+            }])
+            ->get()
+            ->filter(function ($check) {
+                return $check->details->isNotEmpty() && $check->creator;
+            });
+
         foreach ($details as $detail) {
-            $deletedIngredientNames[] = $detail->ingredientMaster?->name ?? 'ID ' . $detail->id;
-            $deleted[] = $detail->id;
             $detail->delete();
         }
 
-        $message = count($deleted) . ' bahan berhasil dihapus.';
-
-        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
-            ->with('creator')
-            ->get();
+        $message = count($deletedIds) . ' bahan berhasil dihapus.';
 
         foreach ($relatedChecks as $check) {
-            $affectedCount = $check->details()->whereIn('formula_detail_id', $deleted)->count();
-            if ($affectedCount > 0 && $check->creator) {
-                Notification::create([
-                    'title'          => 'Bahan Baku Dihapus dari Formula',
-                    'message'        => count($deleted) . ' bahan (' . implode(', ', $deletedIngredientNames) . ') telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
-                    'type'           => 'warning',
-                    'redirect_url'   => route('ppic.material-check.show', $check->id),
-                    'from_user_id'   => Auth::id(),
-                    'to_user_id'     => $check->creator->id,
-                ]);
-            }
+            Notification::create([
+                'title'          => 'Bahan Baku Dihapus dari Formula',
+                'message'        => count($deletedIds) . ' bahan (' . implode(', ', $deletedIngredientNames) . ') telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
+                'type'           => 'warning',
+                'redirect_url'   => route('ppic.material-check.show', $check->id),
+                'from_user_id'   => Auth::id(),
+                'to_user_id'     => $check->creator->id,
+            ]);
         }
 
         if ($relatedChecks->isNotEmpty()) {
