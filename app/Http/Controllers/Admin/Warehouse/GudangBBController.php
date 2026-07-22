@@ -1418,6 +1418,82 @@ class GudangBBController extends Controller
     }
 
     /**
+     * Batalkan semua penurunan stok (release) untuk suatu production item.
+     */
+    public function cancelRelease($id)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
+
+        try {
+            $item = ProductionItem::with([
+                'production.check.details.stockReserve',
+                'production.poItems.check.details.stockReserve',
+            ])->findOrFail($id);
+
+            $prod = $item->production;
+            $check = $prod?->check ?? $prod?->poItems->first()?->check;
+            if (!$check) {
+                return response()->json(['success' => false, 'message' => 'Tidak ditemukan sesi pengecekan.'], 404);
+            }
+
+            $detailReserveIds = $check->details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
+            if (empty($detailReserveIds)) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada booking bahan baku.'], 404);
+            }
+
+            $refNos = StockReserve::whereIn('id', $detailReserveIds)
+                ->pluck('reference_no')->filter()->unique()->values()->toArray();
+
+            $allReserveIds = StockReserve::whereIn('reference_no', $refNos)
+                ->pluck('id')->toArray();
+
+            $movements = StockMovement::whereIn('stock_reserve_id', $allReserveIds)
+                ->where('movement_type', 'Keluar')
+                ->get();
+
+            if ($movements->isEmpty()) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada penurunan stok yang dapat dibatalkan.'], 404);
+            }
+
+            $userId = Auth::id();
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($movements, $allReserveIds, $userId) {
+                foreach ($movements as $mov) {
+                    $stock = Stock::lockForUpdate()->findOrFail($mov->stock_id);
+
+                    $qty = (float) $mov->converted_qty;
+                    $reserve = StockReserve::find($mov->stock_reserve_id);
+                    $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
+
+                    $stock->qty_total    += $qty;
+                    $stock->qty_available += $qty;
+                    $stock->qty_reserved += $reserveQty;
+                    $stock->last_updated = now();
+                    $stock->save();
+
+                    if ($reserve) {
+                        $reserve->status = 'Pending';
+                        $reserve->save();
+                    }
+
+                    $mov->delete();
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua penurunan stok berhasil dibatalkan. Stok dikembalikan.',
+                'redirect' => route('warehouse.gudang-bb.booking-releases.detail', $id),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membatalkan penurunan: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Halaman Cek Kondisi Stok (per item, akumulasi semua batch).
      */
     public function stockCondition(Request $request)

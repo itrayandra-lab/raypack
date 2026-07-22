@@ -862,6 +862,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/pengeluaran/{movement}', 'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:wh-ing.stock.release');
         Route::delete('/pengeluaran/{movement}', 'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:wh-ing.stock.release');
         Route::post('/keluar',          'prosesKeluar')->name('keluar')->middleware('permission:wh-ing.stock.release');
+        Route::post('/booking-releases/detail/{id}/cancel-release', 'cancelRelease')->name('booking-releases.cancel-release')->middleware('permission:wh-ing.stock.release');
         Route::post('/cancel-booking/{id}', 'cancelBooking')->name('cancel-booking')->middleware('permission:wh-ing.booking.cancel');
         Route::get('/api/search-ingredient-masters', 'searchIngredientMasters')->name('search-ingredient-masters');
         Route::get('/api/search-ingredients-technical', 'searchIngredientsTechnical')->name('search-ingredients-technical');

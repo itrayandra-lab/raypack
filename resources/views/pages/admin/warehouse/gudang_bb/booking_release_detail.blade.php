@@ -226,10 +226,16 @@
                         </div>
                     </div>
 
-                    <div style="margin-top:10px;">
+                    <div style="margin-top:10px;display:flex;gap:6px;align-items:center;">
                         <button type="submit" class="btn btn-danger btn-mass-release">
                             <i class="fa fa-sign-out"></i> Proses Pengeluaran
                         </button>
+                        @if(!empty($consumedReserveIds))
+                        <button type="button" class="btn btn-warning btn-cancel-release"
+                            data-url="{{ route('warehouse.gudang-bb.booking-releases.cancel-release', $item->id) }}">
+                            <i class="fa fa-undo"></i> Batalkan Semua Penurunan
+                        </button>
+                        @endif
                         <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
@@ -315,6 +321,59 @@ $(document).ready(function() {
         var checked = $('.check-batch-item:checked').length;
         $('#check-all-batch').prop('indeterminate', checked > 0 && checked < total);
         $('#check-all-batch').prop('checked', checked === total);
+    });
+
+    // Cancel all releases
+    $(document).on('click', '.btn-cancel-release', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var url = $btn.data('url');
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Batalkan Semua Penurunan?',
+            html: 'Semua stok yang sudah diturunkan akan <strong>dikembalikan</strong> ke gudang.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}' },
+                dataType: 'json',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            html: res.message,
+                            confirmButtonText: 'OK',
+                            confirmButtonColor: '#00a65a'
+                        }).then(function() {
+                            window.location.href = res.redirect || window.location.href;
+                        });
+                    } else {
+                        $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                error: function(xhr) {
+                    $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' });
+                }
+            });
+        });
     });
 
     // Submit mass release
