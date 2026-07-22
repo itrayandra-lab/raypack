@@ -1399,6 +1399,8 @@ $stokGudang = Stock::where('status_qc', 'Release')
     {
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
         try {
+            $this->syncFormula($check, true);
+
             $details = $check->details()->with(['ingredientMaster', 'stockReserve'])->get();
             $today   = \Carbon\Carbon::today()->toDateString();
 
@@ -1431,13 +1433,13 @@ $stokGudang = Stock::where('status_qc', 'Release')
             if (request()->expectsJson() || request()->ajax()) {
                 return response()->json([
                     'success'  => true,
-                    'message'  => 'Data stok berhasil diperbarui.',
+                    'message'  => 'Formula diselaraskan dan data stok berhasil diperbarui.',
                     'redirect' => route('ppic.material-check.show', $check->id),
                 ]);
             }
 
             return redirect()->route('ppic.material-check.show', $check->id)
-                ->with('success', 'Data stok berhasil diperbarui.');
+                ->with('success', 'Formula diselaraskan dan data stok berhasil diperbarui.');
         } catch (Exception $e) {
             if (request()->expectsJson() || request()->ajax()) {
                 return response()->json([
@@ -1451,9 +1453,11 @@ $stokGudang = Stock::where('status_qc', 'Release')
         }
     }
 
-    public function syncFormula(PpicMaterialCheck $check)
+    public function syncFormula(PpicMaterialCheck $check, bool $silent = false)
     {
-        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+        if (!$silent) {
+            abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+        }
         try {
             $check->load('formula.details.ingredientMaster', 'details');
 
@@ -1511,12 +1515,16 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 }
             }
 
+            if ($silent) return;
+
             return response()->json([
                 'success'  => true,
                 'message'  => 'Detail bahan baku disesuaikan dengan formula terbaru.',
                 'redirect' => route('ppic.material-check.show', $check->id),
             ]);
         } catch (\Exception $e) {
+            if ($silent) throw $e;
+
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal sinkronisasi: ' . $e->getMessage(),
