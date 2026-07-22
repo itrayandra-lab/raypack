@@ -120,6 +120,9 @@ class FormulaDetailController extends Controller
 
         $quantityWeighted = ($request->percentage / 100) * $formula->netto;
 
+        $oldPercentage = $detail->percentage;
+        $oldIngredient = $detail->ingredientMaster?->name ?? '-';
+
         $detail->update([
             'phase' => $request->phase ?? '-',
             'ingredient_master_id' => $request->ingredient_master_id,
@@ -130,6 +133,32 @@ class FormulaDetailController extends Controller
             'note_change' => $request->note_change,
             'logged_at' => now()
         ]);
+
+        $newIngredient = $detail->ingredientMaster?->name ?? '-';
+        $changes = [];
+        if ($oldIngredient !== $newIngredient) {
+            $changes[] = 'bahan: ' . $oldIngredient . ' → ' . $newIngredient;
+        }
+        if ((float) $oldPercentage !== (float) $request->percentage) {
+            $changes[] = 'persentase: ' . $oldPercentage . '% → ' . $request->percentage . '%';
+        }
+        if ($changes) {
+            $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+                ->with('creator')
+                ->get();
+            foreach ($relatedChecks as $check) {
+                if ($check->creator) {
+                    Notification::create([
+                        'title'          => 'Bahan Baku Diperbarui di Formula',
+                        'message'        => 'Bahan <strong>' . $newIngredient . '</strong> pada formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') diubah oleh ' . Auth::user()->name . ': ' . implode('; ', $changes) . '. Silakan periksa kembali Cek Bahan Baku.',
+                        'type'           => 'info',
+                        'redirect_url'   => route('ppic.material-check.show', $check->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_user_id'     => $check->creator->id,
+                    ]);
+                }
+            }
+        }
 
         return response()->json([
             'message' => 'Bahan berhasil diperbarui',
