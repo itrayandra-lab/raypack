@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Models\Notification;
+use App\Models\PpicMaterialCheck;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class FormulaDetailController extends Controller
@@ -74,6 +75,23 @@ class FormulaDetailController extends Controller
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
 
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with('creator')
+            ->get();
+
+        foreach ($relatedChecks as $check) {
+            if ($check->creator) {
+                Notification::create([
+                    'title'          => 'Bahan Baku Baru Ditambahkan ke Formula',
+                    'message'        => 'Bahan <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> telah ditambahkan ke formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Silakan periksa kembali Cek Bahan Baku.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('ppic.material-check.show', $check->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_user_id'     => $check->creator->id,
+                ]);
+            }
+        }
+
         return response()->json([
             'message' => 'Bahan berhasil ditambahkan',
             'detail' => $detail,
@@ -130,19 +148,30 @@ class FormulaDetailController extends Controller
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
-        try {
-            $detail->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() == 23000 && str_contains($e->getMessage(), '1451')) {
-                return response()->json([
-                    'error' => 'Tidak dapat menghapus bahan ini karena sudah digunakan di Cek Bahan Baku (PPIC Material Check).'
-                ], 409);
+        $ingredientName = $detail->ingredientMaster?->name ?? '-';
+
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with('creator')
+            ->get();
+
+        $detail->delete();
+
+        foreach ($relatedChecks as $check) {
+            $deletedCount = $check->details()->where('formula_detail_id', $id)->count();
+            if ($deletedCount > 0 && $check->creator) {
+                Notification::create([
+                    'title'          => 'Bahan Baku Dihapus dari Formula',
+                    'message'        => 'Bahan <strong>' . $ingredientName . '</strong> telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('ppic.material-check.show', $check->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_user_id'     => $check->creator->id,
+                ]);
             }
-            throw $e;
         }
 
         return response()->json([
-            'message' => 'Bahan berhasil dihapus',
+            'message' => 'Bahan berhasil dihapus' . ($relatedChecks->isNotEmpty() ? ' dan data Cek Bahan Baku terkait telah disesuaikan.' : ''),
             'total_percentage' => $formula->fresh()->total_percentage,
             'netto' => $formula->netto
         ]);
@@ -165,24 +194,36 @@ class FormulaDetailController extends Controller
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
-        $deleted = 0;
-        $errors = [];
+        $deleted = [];
+        $deletedIngredientNames = [];
         foreach ($details as $detail) {
-            try {
-                $detail->delete();
-                $deleted++;
-            } catch (QueryException $e) {
-                if ($e->getCode() == 23000 && str_contains($e->getMessage(), '1451')) {
-                    $errors[] = $detail->ingredientMaster?->name ?? 'ID ' . $detail->id;
-                } else {
-                    throw $e;
-                }
+            $deletedIngredientNames[] = $detail->ingredientMaster?->name ?? 'ID ' . $detail->id;
+            $deleted[] = $detail->id;
+            $detail->delete();
+        }
+
+        $message = count($deleted) . ' bahan berhasil dihapus.';
+
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with('creator')
+            ->get();
+
+        foreach ($relatedChecks as $check) {
+            $affectedCount = $check->details()->whereIn('formula_detail_id', $deleted)->count();
+            if ($affectedCount > 0 && $check->creator) {
+                Notification::create([
+                    'title'          => 'Bahan Baku Dihapus dari Formula',
+                    'message'        => count($deleted) . ' bahan (' . implode(', ', $deletedIngredientNames) . ') telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('ppic.material-check.show', $check->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_user_id'     => $check->creator->id,
+                ]);
             }
         }
 
-        $message = "{$deleted} bahan berhasil dihapus.";
-        if (!empty($errors)) {
-            $message .= ' Tidak dapat menghapus: ' . implode(', ', $errors) . ' (sudah digunakan di Cek Bahan Baku).';
+        if ($relatedChecks->isNotEmpty()) {
+            $message .= ' Data Cek Bahan Baku terkait telah disesuaikan.';
         }
 
         return response()->json([
