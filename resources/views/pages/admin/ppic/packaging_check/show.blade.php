@@ -29,19 +29,7 @@
                     <div style="display:flex;gap:6px;align-items:center;">
                         <span style="font-size:11px;font-weight:600;color:#7a9cc6;text-transform:uppercase;letter-spacing:.5px;">Aksi</span>
                         <span style="width:1px;height:20px;background:#c5d9ed;"></span>
-                        @php
-                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
-                        @endphp
-                        @if ($eligibleBulkBooking > 0)
-                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
-                                data-count="{{ $eligibleBulkBooking }}"
-                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
-                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
-                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
-                                <i class="fa fa-bookmark"></i> Booking Semuanya
-                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
-                            </button>
-                        @endif
+                        
                         <form action="{{ route('ppic.packaging-check.refresh-stock', $check->id) }}" method="POST"
                             style="display:inline;" id="form-refresh-stock">
                             @csrf
@@ -186,13 +174,32 @@
             <div class="panel panel-default">
                 <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                     <h3 class="panel-title"><i class="fa fa-list"></i> Detail Kebutuhan Kemasan</h3>
-                    <div id="bulk-action-bar" style="display:none;">
-                        <span class="text-muted" style="margin-right:8px;">
-                            <span id="selected-count">0</span> item dipilih
-                        </span>
-                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
-                            <i class="fa fa-shopping-cart"></i> Ajukan Semua Terpilih
-                        </button>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+
+                        <div id="bulk-action-bar" style="display:none;">
+                            <span class="text-muted" style="margin-right:8px;">
+                                <span id="selected-count">0</span> item dipilih
+                            </span>
+                            <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
+                                <i class="fa fa-shopping-cart"></i> Ajukan Semua Terpilih
+                            </button>
+                        </div>
+
+                        @php
+                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
+                        @endphp
+
+                        @if ($eligibleBulkBooking > 0)
+                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
+                                data-count="{{ $eligibleBulkBooking }}"
+                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                                <i class="fa fa-bookmark"></i> Booking Semuanya
+                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
+                            </button>
+                        @endif
+
                     </div>
                 </div>
                 <div class="panel-body">
@@ -473,7 +480,7 @@
 
                                 <div class="form-group" style="margin-top:10px;">
                                     <label>Keterangan</label>
-                                    <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)"></textarea>
+                                    <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)">Booking dari PPIC untuk {{ $prodDisplay }}</textarea>
                                 </div>
                             </div>
                             <div class="modal-footer">
@@ -627,7 +634,7 @@
                     </div>
                     <div class="form-group">
                         <label>Keterangan (opsional)</label>
-                        <textarea id="bulk-booking-keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking..."></textarea>
+                        <textarea id="bulk-booking-keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking...">Booking massal dari PPIC untuk {{ $prodDisplay }}</textarea>
                     </div>
                     <hr>
                     <h5><i class="fa fa-list"></i> Kemasan yang Akan Dibooking:</h5>

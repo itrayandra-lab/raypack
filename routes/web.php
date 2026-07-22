@@ -314,6 +314,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('purchase-requests/{purchase_request}/review-items', [PurchaseRequestController::class, 'reviewItems'])->name('purchase-requests.review-items')->middleware('permission:approve purchase requests');
     Route::post('purchase-requests/review-item/{item}', [PurchaseRequestController::class, 'reviewSingleItem'])->name('purchase-requests.review-single-item')->middleware('permission:approve purchase requests');
     Route::post('purchase-requests/review-selected', [PurchaseRequestController::class, 'reviewSelectedItems'])->name('purchase-requests.review-selected')->middleware('permission:approve purchase requests');
+    Route::post('purchase-requests/warehouse-check/{item}', [PurchaseRequestController::class, 'warehouseCheckItem'])->name('purchase-requests.warehouse-check')->middleware('permission:warehouse check purchase requests');
     Route::put('purchase-requests/item/{item}', [PurchaseRequestController::class, 'updateItem'])->name('purchase-requests.update-item')->middleware('permission:edit purchase requests');
     Route::delete('purchase-requests/item/{item}', [PurchaseRequestController::class, 'destroyItem'])->name('purchase-requests.destroy-item')->middleware('permission:delete purchase requests');
     Route::resource('purchase-requests', PurchaseRequestController::class)->middleware('permission:view purchase requests');
@@ -1036,6 +1037,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/bulk-booking', [PpicMaterialCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+            Route::post('/{check}/bulk-cancel-booking', [PpicMaterialCheckController::class, 'bulkCancelBooking'])->name('bulk-cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+            Route::post('/{check}/cancel-purchase-request', [PpicMaterialCheckController::class, 'cancelPurchaseRequest'])->name('cancel-purchase-request')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/sync-formula', [PpicMaterialCheckController::class, 'syncFormula'])->name('sync-formula')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
 

@@ -1,7 +1,10 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-
+@php
+    $divCode = auth()->user()->division_code;
+    $defaultStage = match ($divCode) { 'WH', 'GDG' => 'purchasing', 'PCR', 'PCH' => 'warehouse', default => 'purchasing' };
+@endphp
 <div class="row">
     <div class="col-md-12">
         <form action="{{ route('purchase-requests.store') }}" method="POST" id="pr-form">
@@ -12,13 +15,22 @@
                 </div>
                 <div class="panel-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Tanggal Request <span class="text-danger">*</span></label>
                                 <input type="date" name="request_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-8">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Tujuan <span class="text-danger">*</span></label>
+                                <select name="submission_type" class="form-control">
+                                    <option value="warehouse" {{ $defaultStage === 'warehouse' ? 'selected' : '' }}>Cek Gudang</option>
+                                    <option value="purchasing" {{ $defaultStage === 'purchasing' ? 'selected' : '' }}>Langsung ke Purchasing</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Catatan</label>
                                 <textarea name="note" class="form-control" rows="2" placeholder="Catatan tambahan..."></textarea>

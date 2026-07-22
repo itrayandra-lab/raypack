@@ -16,6 +16,7 @@ class PurchaseRequest extends Model
         'request_date',
         'requester_id',
         'note',
+        'stage',
     ];
 
     protected $casts = [

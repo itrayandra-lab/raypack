@@ -16,6 +16,10 @@ class PurchaseRequestItem extends Model
         'item_type',
         'item_model',
         'item_status',
+        'warehouse_status',
+        'warehouse_note',
+        'warehouse_checked_by',
+        'warehouse_checked_at',
         'item_id',
         'item_name',
         'supplier_id',
@@ -30,10 +34,11 @@ class PurchaseRequestItem extends Model
     ];
 
     protected $casts = [
-        'quantity'      => 'decimal:4',
-        'qty_approved'  => 'decimal:4',
-        'required_date' => 'date',
-        'approved_at'   => 'datetime',
+        'quantity'            => 'decimal:4',
+        'qty_approved'        => 'decimal:4',
+        'required_date'       => 'date',
+        'approved_at'         => 'datetime',
+        'warehouse_checked_at' => 'datetime',
     ];
 
     public function purchaseRequest()
@@ -71,6 +76,11 @@ class PurchaseRequestItem extends Model
     public function approvedBy()
     {
         return $this->belongsTo(\App\Models\User::class, 'approved_by');
+    }
+
+    public function warehouseChecker()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'warehouse_checked_by');
     }
 
     public function supplier()
