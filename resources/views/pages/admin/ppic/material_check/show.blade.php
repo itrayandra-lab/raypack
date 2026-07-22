@@ -55,7 +55,9 @@
                         
                         <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         @php
-                            $_bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                            $_bookingCount = $check->details->filter(function ($d) {
+                                return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                            })->count();
                         @endphp
                         <button type="button" class="btn btn-warning btn-sm btn-edit-check-show"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
@@ -409,7 +411,10 @@
                                             @endif
                                         </td>
                                         <td style="white-space:nowrap;">
-                                            @php $reserveConsumed = $detail->stockReserve && $detail->stockReserve->status !== 'Pending'; @endphp
+                                            @php
+                                                $reserveStatus = $detail->stockReserve?->status;
+                                                $reserveConsumed = $reserveStatus && !in_array($reserveStatus, ['Pending', 'Cancelled']);
+                                            @endphp
                                             @if (!$reserveConsumed)
                                                 <button type="button" class="btn btn-default btn-xs" data-toggle="modal"
                                                     data-target="#modal-ubah-{{ $detail->id }}" title="Ubah Supplier">
@@ -418,7 +423,7 @@
                                             @endif
 
                                             @if ($bisaAlokasi)
-                                                @if ($detail->stock_reserve_id)
+                                                @if ($detail->stock_reserve_id && $reserveStatus !== 'Cancelled')
                                                     @if ($reserveConsumed)
                                                         <span class="label label-success" style="margin-left:2px;">
                                                             <i class="fa fa-check-circle"></i> Sudah Diturunkan
@@ -435,7 +440,7 @@
                                                             {{ $batchInfoByDetail[$detail->id] }}
                                                         </small>
                                                     @endif
-                                                    @if (!$reserveConsumed)
+                                                    @if ($reserveStatus === 'Pending')
                                                         <button type="button" class="btn btn-danger btn-xs btn-batal-alokasi"
                                                             style="margin-left:2px;" title="Batalkan Booking"
                                                             data-detail-id="{{ $detail->id }}"

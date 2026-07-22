@@ -212,7 +212,9 @@ class PpicMaterialCheckController extends Controller
                         foreach ($checks as $i => $c) {
                             $details = $c->details;
                             $totalD = $details->count();
-                            $booked = $details->whereNotNull('stock_reserve_id')->count();
+                            $booked = $details->filter(function($d) {
+                                return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                            })->count();
                             $pct = $totalD > 0 ? round(($booked / $totalD) * 100) : 0;
                             $kurang = $details->where('status_ketersediaan', 'KURANG')->count();
                             $status = $c->booking_status;
@@ -1597,7 +1599,9 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
         // ── Batch info per allocated detail ─────────────────────────────
         $batchInfoByDetail = [];
-        $allocated = $check->details->whereNotNull('stock_reserve_id');
+        $allocated = $check->details->filter(function ($d) {
+            return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+        });
         if ($allocated->isNotEmpty()) {
             $allocReserveIds = $allocated->pluck('stock_reserve_id')->toArray();
             $refNos = StockReserve::whereIn('id', $allocReserveIds)
@@ -1772,7 +1776,9 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 })
                 ->addColumn('progress_booking', function($check) {
                     $total = $check->details->count();
-                    $terbooking = $check->details->whereNotNull('stock_reserve_id')->count();
+                    $terbooking = $check->details->filter(function($d) {
+                        return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                    })->count();
                     $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
                     $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
                     $qtyKurang = $check->details->where('status_ketersediaan', 'KURANG')->count();
@@ -1818,7 +1824,9 @@ $stokGudang = Stock::where('status_qc', 'Release')
                     return '<strong>' . $date . '</strong><br><small class="text-muted">' . $user . '</small>';
                 })
                 ->addColumn('action', function($check) {
-                    $bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                    $bookingCount = $check->details->filter(function($d) {
+                        return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                    })->count();
                     $hasBooking = $bookingCount > 0;
 
                     $btn = '<a href="' . route('ppic.material-check.show', $check->id) . '" class="btn btn-info btn-xs">
@@ -1887,6 +1895,7 @@ $stokGudang = Stock::where('status_qc', 'Release')
 
         $check->load([
             'details.ingredientMaster',
+            'details.stockReserve',
             'purchaseOrder.customer',
             'poItem.product.brand',
             'poItem.uom',
@@ -1894,10 +1903,12 @@ $stokGudang = Stock::where('status_qc', 'Release')
             'uom',
         ]);
 
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
-        if ($hasBooking) {
+        $hasPending = $check->details->contains(function ($detail) {
+            return optional($detail->stockReserve)->status === 'Pending';
+        });
+        if ($hasPending) {
             return redirect()->route('ppic.material-check.show', $check->id)
-                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+                ->with('error', 'Tidak dapat mengedit sesi yang masih memiliki booking aktif. Batalkan booking terlebih dahulu.');
         }
 
         // Ambil sesi cek lain untuk PO yang sama (untuk accordion existing checks)
@@ -1922,12 +1933,14 @@ $stokGudang = Stock::where('status_qc', 'Release')
     {
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
 
-        $check->load('details');
+        $check->load('details.stockReserve');
 
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
-        if ($hasBooking) {
+        $hasPending = $check->details->contains(function ($detail) {
+            return optional($detail->stockReserve)->status === 'Pending';
+        });
+        if ($hasPending) {
             return redirect()->route('ppic.material-check.show', $check->id)
-                ->with('error', 'Tidak dapat mengedit sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+                ->with('error', 'Tidak dapat mengedit sesi yang masih memiliki booking aktif. Batalkan booking terlebih dahulu.');
         }
 
         $validated = $request->validate([
@@ -2001,16 +2014,24 @@ $stokGudang = Stock::where('status_qc', 'Release')
     {
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
 
-        $check->load('details');
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
+        $check->load('details.stockReserve');
+        $hasPending = $check->details->contains(function ($detail) {
+            return optional($detail->stockReserve)->status === 'Pending';
+        });
 
-        if ($hasBooking) {
+        if ($hasPending) {
+            $bookingCount = $check->details->filter(function ($detail) {
+                return optional($detail->stockReserve)->status === 'Pending';
+            })->count();
+
+            $msg = "Tidak dapat menghapus sesi yang masih memiliki {$bookingCount} booking aktif. Batalkan booking terlebih dahulu.";
+
             if (request()->expectsJson() || request()->ajax()) {
-                return response()->json(['success' => false, 'message' => 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.'], 422);
+                return response()->json(['success' => false, 'message' => $msg], 422);
             }
 
             return redirect()->route('ppic.material-check.show', $check->id)
-                ->with('error', 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+                ->with('error', $msg);
         }
 
         try {

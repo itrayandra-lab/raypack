@@ -193,7 +193,9 @@ class PpicPackagingCheckController extends Controller
                         foreach ($checks as $i => $c) {
                             $details = $c->details;
                             $totalD = $details->count();
-                            $booked = $details->whereNotNull('stock_reserve_id')->count();
+                            $booked = $details->filter(function($d) {
+                                return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                            })->count();
                             $kurang = $details->where('status_ketersediaan', 'KURANG')->count();
                             $status = $c->booking_status;
 
@@ -440,7 +442,9 @@ class PpicPackagingCheckController extends Controller
         }
 
         $batchInfoByDetail = [];
-        $allocated = $check->details->whereNotNull('stock_reserve_id');
+        $allocated = $check->details->filter(function ($d) {
+            return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+        });
         if ($allocated->isNotEmpty()) {
             $allocReserveIds = $allocated->pluck('stock_reserve_id')->toArray();
             $refNos = StockReserve::whereIn('id', $allocReserveIds)
@@ -612,7 +616,9 @@ class PpicPackagingCheckController extends Controller
                 })
                 ->addColumn('progress_booking', function($c) {
                     $total = $c->details->count();
-                    $terbooking = $c->details->whereNotNull('stock_reserve_id')->count();
+                    $terbooking = $c->details->filter(function($d) {
+                        return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                    })->count();
                     $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
                     $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
                     $qtyKurang = $c->details->where('status_ketersediaan', 'KURANG')->count();
@@ -663,7 +669,9 @@ class PpicPackagingCheckController extends Controller
                     return '<strong>' . $date . '</strong><br><small class="text-muted">' . $user . '</small>';
                 })
                 ->addColumn('action', function($c) {
-                    $bookingCount = $c->details->whereNotNull('stock_reserve_id')->count();
+                    $bookingCount = $c->details->filter(function($d) {
+                        return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                    })->count();
                     $hasBooking = $bookingCount > 0;
 
                     $btn = '<a href="' . route('ppic.packaging-check.show', $c->id) . '" class="btn btn-info btn-xs">
@@ -1021,15 +1029,23 @@ class PpicPackagingCheckController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.manage'), 403);
 
-        $check->load('details');
-        $hasBooking = $check->details->whereNotNull('stock_reserve_id')->isNotEmpty();
+        $check->load('details.stockReserve');
+        $hasPending = $check->details->contains(function ($detail) {
+            return optional($detail->stockReserve)->status === 'Pending';
+        });
 
-        if ($hasBooking) {
+        if ($hasPending) {
+            $bookingCount = $check->details->filter(function ($detail) {
+                return optional($detail->stockReserve)->status === 'Pending';
+            })->count();
+
+            $msg = "Tidak dapat menghapus sesi yang masih memiliki {$bookingCount} booking aktif. Batalkan booking terlebih dahulu.";
+
             if (request()->expectsJson() || request()->ajax()) {
-                return response()->json(['success' => false, 'message' => 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.'], 422);
+                return response()->json(['success' => false, 'message' => $msg], 422);
             }
             return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('error', 'Tidak dapat menghapus sesi yang sudah memiliki booking. Batalkan booking terlebih dahulu.');
+                ->with('error', $msg);
         }
 
         try {
