@@ -184,9 +184,14 @@
                             </li>
                             @if($unreadCount > 0)
                                 <li class="text-center" style="border-top:1px solid #eee;">
-                                    <a href="javascript:void(0)" id="clear-notif-topbar" style="display:block;padding:8px;font-size:12px;color:#e74c3c;">
-                                        <i class="fa fa-check-circle"></i> Clear All
-                                    </a>
+                                    <div style="display:flex;">
+                                        <a href="javascript:void(0)" id="clear-notif-topbar" style="flex:1;padding:8px;font-size:12px;color:#e74c3c;border-right:1px solid #eee;">
+                                            <i class="fa fa-check-circle"></i> Clear All
+                                        </a>
+                                        <a href="{{ url('portal/home') }}" style="flex:1;padding:8px;font-size:12px;color:#337ab7;">
+                                            <i class="fa fa-eye"></i> Lihat Semua
+                                        </a>
+                                    </div>
                                 </li>
                             @endif
                         </ul>

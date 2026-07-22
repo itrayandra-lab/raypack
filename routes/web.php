@@ -872,6 +872,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
         Route::get('/booking-releases',            'bookingReleases')->name('booking-releases')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/detail/{id}', 'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-ing.stock.view');
+        Route::get('/booking-releases/material-check-data', 'bookingReleasesMaterialCheck')->name('booking-releases.material-check-data')->middleware('permission:wh-ing.stock.view');
+        Route::get('/booking-releases/material-check-detail/{id}', 'bookingReleaseMcDetail')->name('booking-releases.material-check-detail')->middleware('permission:wh-ing.stock.view');
         Route::get('/stock-condition',              'stockCondition')->name('stock-condition')->middleware('permission:wh-ing.stock.view');
         Route::get('/stock-condition/batch-detail', 'getItemBatchDetails')->name('stock-condition.batch-detail');
         Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
@@ -1025,6 +1027,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('search-ingredient-usage');
 
             Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
+            Route::get('/{check}/history', [PpicMaterialCheckController::class, 'getDetailHistory'])->name('detail-history')->middleware('permission:ppic.material-check.view');
             Route::get('/{check}/edit', [PpicMaterialCheckController::class, 'edit'])->name('edit')->middleware('permission:ppic.material-check.manage');
             Route::put('/{check}', [PpicMaterialCheckController::class, 'update'])->name('update')->middleware('permission:ppic.material-check.manage');
             Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');

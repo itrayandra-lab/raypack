@@ -37,7 +37,7 @@ class PurchaseRequestController extends Controller
                 ])
                 ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
                 ->select('t_purchase_request_item.*')
-                ->orderBy('t_purchase_request_item.created_at', 'desc');
+                ->orderBy('t_purchase_request_item.updated_at', 'desc');
 
             // Filter visibility: view all vs milik sendiri + pernah di gudang
             if (!auth()->user()->can('view all purchase requests')) {

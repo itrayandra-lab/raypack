@@ -132,7 +132,7 @@
                             <div class="supplier-nav-wrapper">
                                 <ul class="supplier-nav">
                                     <li class="supplier-item">
-                                        <a href="javascript:void(0)" class="supplier-link supplier-filter active" data-supplier="all">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter" data-supplier="all">
                                             <span class="supplier-icon bg-gray"><i class="fa fa-list"></i></span>
                                             <div class="supplier-info">
                                                 <span class="supplier-label">Semua Supplier</span>
@@ -141,7 +141,7 @@
                                         </a>
                                     </li>
                                     <li class="supplier-item">
-                                        <a href="javascript:void(0)" class="supplier-link supplier-filter" data-supplier="lca">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter active" data-supplier="lca">
                                             <span class="supplier-icon bg-lca"><i class="fa fa-building-o"></i></span>
                                             <div class="supplier-info">
                                                 <span class="supplier-label">LCA</span>
@@ -332,7 +332,7 @@ function reloadTable() {
     table.ajax.url("{{ route('ppic.material-check.index') }}?" + $.param(data)).load();
 }
 
-let currentSupplierFilter = 'all';
+let currentSupplierFilter = 'lca';
 
 $(document).ready(function () {
     const table = $('#po-table').DataTable({

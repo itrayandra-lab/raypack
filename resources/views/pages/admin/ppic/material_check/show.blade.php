@@ -59,6 +59,12 @@
                                 return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
                             })->count();
                         @endphp
+                        <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                            <i class="fa fa-history"></i> Riwayat Perubahan Bahan
+                        </button>
                         <button type="button" class="btn btn-warning btn-sm btn-edit-check-show"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             data-edit-url="{{ route('ppic.material-check.edit', $check->id) }}"
@@ -90,7 +96,8 @@
                                 ? $check->poItem->product->brand->brand_name
                                 : null;
                         $prodN = $check->poItem->product ? $check->poItem->product->name : '-';
-                        $prodDisplay = $brandN ? $brandN . ' ' . $prodN : $prodN;
+                        $prodDisplay = $brandN ? $prodN . ' (' . $brandN . ')' : $prodN;
+                        $brandDisplay = $brandN ?? '-';
 
                         if (!function_exists('fmtNum')) {
                             function fmtNum($val)
@@ -1011,6 +1018,30 @@
         </div>
     </div>
 
+    {{-- ===== MODAL RIWAYAT PERUBAHAN ===== --}}
+    <div class="modal fade" id="modal-riwayat" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-md" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">
+                        <i class="fa fa-history"></i> Riwayat Perubahan
+                        <small class="text-muted">Cek Bahan Baku</small>
+                    </h4>
+                </div>
+                <div class="modal-body" id="riwayat-body">
+                    <div class="text-center" style="padding:30px;">
+                        <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
+                        <p class="text-muted" style="margin-top:10px;">Memuat data...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- ===== MODAL PR PROGRESS TREE ===== --}}
     <div class="modal fade" id="modal-pr-progress" tabindex="-1" role="dialog">
         <div class="modal-dialog modal-md" role="document">
@@ -1184,6 +1215,30 @@ $(document).ready(function() {
                 }
             });
         }
+    });
+
+    $('#btn-lihat-riwayat').on('click', function() {
+        $('#riwayat-body').html('<div class="text-center" style="padding:30px;"><i class="fa fa-spinner fa-spin fa-2x text-muted"></i><p class="text-muted" style="margin-top:10px;">Memuat data...</p></div>');
+        $('#modal-riwayat').modal('show');
+        $.get('{{ route("ppic.material-check.detail-history", $check->id) }}', function(data) {
+            if (!data || data.length === 0) {
+                $('#riwayat-body').html('<div class="alert alert-info" style="margin:0;">Belum ada riwayat perubahan.</div>');
+                return;
+            }
+            var html = '<table class="table table-condensed table-hover" style="margin:0;"><thead><tr><th>#</th><th>Perubahan</th><th>User</th><th>Waktu</th></tr></thead><tbody>';
+            $.each(data, function(i, r) {
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + r.deskripsi + '</td>' +
+                    '<td>' + r.user + '</td>' +
+                    '<td style="white-space:nowrap;">' + r.waktu + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            $('#riwayat-body').html(html);
+        }).fail(function() {
+            $('#riwayat-body').html('<div class="alert alert-danger" style="margin:0;">Gagal memuat riwayat.</div>');
+        });
     });
 });
 </script>

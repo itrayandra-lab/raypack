@@ -1326,6 +1326,9 @@ class GudangBBController extends Controller
         $transactionDate = $request->transaction_date;
 
         try {
+            $productName = '';
+            $batchNo = '';
+
             if ($request->mode === 'reserve') {
                 \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes, $transactionDate) {
                     foreach ($request->reserves as $item) {
@@ -1353,16 +1356,29 @@ class GudangBBController extends Controller
                         }
                     }
                 });
-            } else {
-                $stock = Stock::findOrFail($request->stock_id);
-                $this->stockService->directRelease(
-                    $stock,
-                    (float) $request->qty,
-                    $request->reference_no,
-                    $userId,
-                    $notes,
-                    $transactionDate
-                );
+
+                $firstReserve = StockReserve::with('stock')->find($request->reserves[0]['reserve_id']);
+                if ($firstReserve) {
+                    $batchNo = $firstReserve->stock?->batch_number ?? '';
+                }
+            }
+
+            $checkId = null;
+            if ($request->mode === 'reserve' && !empty($request->reserves[0]['reserve_id'])) {
+                $detail = \App\Models\PpicMaterialCheckDetail::where('stock_reserve_id', $request->reserves[0]['reserve_id'])->first();
+                $checkId = $detail?->check_id;
+            }
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                \App\Models\Notification::create([
+                    'title'          => 'Penurunan Stok Bahan Baku',
+                    'message'        => Auth::user()->name . ' melakukan penurunan stok bahan baku' . ($batchNo ? ' dari Batch: ' . $batchNo : '') . ' pada ' . $transactionDate . '.',
+                    'type'           => 'info',
+                    'redirect_url'   => $checkId ? route('ppic.material-check.show', $checkId) : route('warehouse.gudang-bb.booking-releases'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
             }
 
             if ($request->expectsJson() || $request->ajax()) {
@@ -1379,15 +1395,14 @@ class GudangBBController extends Controller
     }
 
     /**
-     * Batalkan booking pengeluaran.
+     * Keluarkan booking (change from cancel to release).
      */
     public function cancelBooking($id)
     {
-        abort_unless(auth()->user()->can('wh-ing.booking.cancel'), 403);
+        abort_unless(auth()->user()->can('wh-ing.stock.release'), 403);
         try {
             $reserve = StockReserve::findOrFail($id);
-            
-            // Pastikan booking masih pending
+
             if ($reserve->status !== 'Pending') {
                 return response()->json([
                     'success' => false,
@@ -1395,24 +1410,23 @@ class GudangBBController extends Controller
                 ], 400);
             }
 
-            // Kembalikan qty ke stock
-            $stock = $reserve->stock;
-            $stock->qty_available += $reserve->converted_qty;
-            $stock->qty_reserved -= $reserve->converted_qty;
-            $stock->save();
-
-            // Update status booking menjadi Cancelled
-            $reserve->status = 'Cancelled';
-            $reserve->save();
+            $qty = $reserve->qty_number;
+            $this->stockService->releaseStock(
+                $reserve,
+                (float) $qty,
+                $reserve->reference_no ?? '',
+                Auth::id(),
+                'Pengeluaran penuh booking'
+            );
 
             return response()->json([
                 'success' => true,
-                'message' => 'Booking berhasil dibatalkan'
+                'message' => 'Booking berhasil dikeluarkan (' . number_format($qty, 2) . ')'
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal membatalkan booking: ' . $e->getMessage()
+                'message' => 'Gagal mengeluarkan booking: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -1476,9 +1490,41 @@ class GudangBBController extends Controller
                         $reserve->save();
                     }
 
+                    \App\Models\StockMovement::create([
+                        'stock_id'         => $mov->stock_id,
+                        'movement_type'    => 'Masuk',
+                        'qty_change'       => $qty,
+                        'converted_qty'    => $qty,
+                        'original_qty'     => $mov->original_qty,
+                        'original_uom_id'  => $mov->original_uom_id,
+                        'converted_uom_id' => $mov->converted_uom_id,
+                        'reference_no'     => $mov->reference_no,
+                        'stock_reserve_id' => $mov->stock_reserve_id,
+                        'notes'            => 'Pembatalan pengeluaran (otomatis oleh sistem)',
+                        'created_by'       => $userId,
+                        'transaction_date' => now()->toDateString(),
+                    ]);
+
                     $mov->delete();
                 }
             });
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $checkId = null;
+                $firstDetail = \App\Models\PpicMaterialCheckDetail::whereIn('stock_reserve_id', $allReserveIds)->first();
+                if ($firstDetail) {
+                    $checkId = $firstDetail->check_id;
+                }
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Penurunan Stok Bahan Baku',
+                    'message'        => Auth::user()->name . ' membatalkan penurunan stok bahan baku untuk ' . ($item->production->product?->name ?? '') . ' (Batch: ' . ($item->batch_no ?? '-') . ').',
+                    'type'           => 'warning',
+                    'redirect_url'   => $checkId ? route('ppic.material-check.show', $checkId) : route('warehouse.gudang-bb.booking-releases'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
 
             return response()->json([
                 'success' => true,
@@ -1669,6 +1715,7 @@ class GudangBBController extends Controller
                     'u.name as creator_name',
                     'pr.name as product_name',
                     'b.brand_name',
+                    't_production_items.production_date',
                 ])
                 ->from('t_production_items')
                 ->join('t_production as p', 't_production_items.production_id', '=', 'p.id')
@@ -1697,6 +1744,9 @@ class GudangBBController extends Controller
                 })
                 ->addColumn('booking_date_fmt', function ($pi) {
                     return $pi->booking_date ? \Carbon\Carbon::parse($pi->booking_date)->format('d/m/Y H:i') : '-';
+                })
+                ->addColumn('production_date_fmt', function ($pi) {
+                    return $pi->production_date ? \Carbon\Carbon::parse($pi->production_date)->format('d/m/Y') : '-';
                 })
                 ->addColumn('release_status', function ($pi) {
                     // Find check from production or poItems
@@ -1748,8 +1798,101 @@ class GudangBBController extends Controller
                 ->make(true);
         }
 
-        $page = 'Booking Releases';
+        $page = 'Booking Releases & Pengecekan Bahan';
         return view('pages.admin.warehouse.gudang_bb.booking_releases', compact('page'));
+    }
+
+    public function bookingReleasesMaterialCheck(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+
+        if ($request->ajax()) {
+            $query = \App\Models\PpicMaterialCheck::query()
+                ->select([
+                    't_ppic_material_check.id',
+                    't_ppic_material_check.created_by',
+                    'pr.name as product_name',
+                    'b.brand_name',
+                    'u.name as creator_name',
+                    't_ppic_material_check.created_at as booking_date',
+                    \DB::raw('COUNT(d.id) as total_items'),
+                    \DB::raw('SUM(CASE WHEN d.stock_reserve_id IS NULL THEN 1 ELSE 0 END) as unbooked_items'),
+                    \DB::raw('SUM(CASE WHEN sr.status = \'Consumed\' THEN 1 ELSE 0 END) as consumed_items'),
+                    \DB::raw('SUM(CASE WHEN sr.status = \'Pending\' THEN 1 ELSE 0 END) as pending_items'),
+                ])
+                ->join('t_ppic_material_check_detail as d', 'd.check_id', '=', 't_ppic_material_check.id')
+                ->leftJoin('t_purchase_orders_items as poi', 't_ppic_material_check.po_item_id', '=', 'poi.id')
+                ->leftJoin('m_products as pr', 'poi.product_id', '=', 'pr.id')
+                ->leftJoin('m_brand as b', 'pr.brand_id', '=', 'b.id')
+                ->leftJoin('users as u', 't_ppic_material_check.created_by', '=', 'u.id')
+                ->leftJoin('t_stock_reserve as sr', 'd.stock_reserve_id', '=', 'sr.id')
+                ->whereNull('d.stock_reserve_id')
+                ->orWhere(function ($q) {
+                    $q->whereNotNull('d.stock_reserve_id')
+                      ->where('sr.status', '!=', 'Cancelled');
+                })
+                ->groupBy('t_ppic_material_check.id', 't_ppic_material_check.created_by', 'pr.name', 'b.brand_name', 'u.name', 't_ppic_material_check.created_at');
+
+            return \DataTables::of($query)
+                ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->filled('search') && $request->search['value'] != '') {
+                        $search = $request->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('pr.name', 'like', "%{$search}%")
+                              ->orWhere('b.brand_name', 'like', "%{$search}%")
+                              ->orWhere('u.name', 'like', "%{$search}%");
+                        });
+                    }
+                })
+                ->addColumn('product_display', function ($d) {
+                    $brand = $d->brand_name ?? '';
+                    $name  = $d->product_name ?? '-';
+                    return $brand ? $brand . ' ' . $name : $name;
+                })
+                ->addColumn('booking_date_fmt', function ($d) {
+                    return $d->booking_date ? \Carbon\Carbon::parse($d->booking_date)->format('d/m/Y H:i') : '-';
+                })
+                ->addColumn('release_status', function ($d) {
+                    if ($d->unbooked_items > 0) {
+                        return '<span class="label label-default">Belum Booking (' . $d->unbooked_items . ')</span>';
+                    }
+                    if ($d->pending_items > 0) {
+                        return '<span class="label label-warning">Pending (' . $d->pending_items . '/' . $d->total_items . ')</span>';
+                    }
+                    return '<span class="label label-success">Selesai</span>';
+                })
+                ->addColumn('action', function ($d) {
+                    $url = route('warehouse.gudang-bb.booking-releases.material-check-detail', $d->id);
+                    return '<a href="' . $url . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>';
+                })
+                ->rawColumns(['release_status', 'action'])
+                ->make(true);
+        }
+
+        abort(404);
+    }
+
+    public function bookingReleaseMcDetail($id)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+
+        $check = \App\Models\PpicMaterialCheck::with([
+            'purchaseOrder',
+            'poItem.product.brand',
+            'creator',
+            'details.ingredientMaster.technicalIngredients.supplier',
+            'details.supplier',
+            'details.stockReserve.stock',
+        ])->findOrFail($id);
+
+        $details = $check->details->filter(function ($d) {
+            if (!$d->stock_reserve_id) return true;
+            return optional($d->stockReserve)->status !== 'Cancelled';
+        });
+
+        $page = 'Rencana Penurunan Bahan';
+        return view('pages.admin.warehouse.gudang_bb.material_check_booking_detail', compact('check', 'details', 'page'));
     }
 
     public function bookingReleaseDetail($id)
@@ -1774,7 +1917,7 @@ class GudangBBController extends Controller
 
         $prod = $item->production;
         $check = $prod?->check ?? $prod?->poItems->first()?->check;
-        $details = $check ? $check->details : collect();
+        $details = $check ? $check->details->filter(fn($d) => !$d->stock_reserve_id || optional($d->stockReserve)->status !== 'Cancelled') : collect();
 
         // Collect all direct reserve IDs and reference numbers
         $directReserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
@@ -1786,6 +1929,7 @@ class GudangBBController extends Controller
         if (count($directRefNos) > 0) {
             $allCheckReserves = \App\Models\StockReserve::whereIn('reference_no', $directRefNos)
                 ->whereNotIn('id', $directReserveIds)
+                ->where('status', 'Pending')
                 ->with('stock.item.ingredientMaster')
                 ->get()
                 ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);

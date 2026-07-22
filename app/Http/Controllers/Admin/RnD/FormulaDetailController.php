@@ -9,6 +9,7 @@ use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\Stock;
+use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,6 +42,20 @@ class FormulaDetailController extends Controller
             return Auth::user()->can('edit formulas checking');
         }
         return false;
+    }
+
+    private function logDetailHistory($checkId, $detailId, $ingredientMasterId, $action, $fieldChanged, $oldValue, $newValue): void
+    {
+        PpicMaterialCheckDetailHistory::create([
+            'check_id'             => $checkId,
+            'check_detail_id'      => $detailId,
+            'ingredient_master_id' => $ingredientMasterId,
+            'action'               => $action,
+            'field_changed'        => $fieldChanged,
+            'old_value'            => $oldValue !== null ? (is_string($oldValue) ? $oldValue : json_encode($oldValue)) : null,
+            'new_value'            => $newValue !== null ? (is_string($newValue) ? $newValue : json_encode($newValue)) : null,
+            'created_by'           => Auth::id(),
+        ]);
     }
 
     private function syncMaterialChecks(Formula $formula): void
@@ -137,6 +152,7 @@ class FormulaDetailController extends Controller
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
 
+        $newIngName = $detail->ingredientMaster?->name ?? '-';
         $this->syncMaterialChecks($formula);
 
         $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
@@ -144,10 +160,15 @@ class FormulaDetailController extends Controller
             ->get();
 
         foreach ($relatedChecks as $check) {
+            $this->logDetailHistory(
+                $check->id, null, $detail->ingredient_master_id,
+                'tambah_bahan', null, null,
+                ['ingredient_master_id' => $detail->ingredient_master_id, 'percentage' => (float) $request->percentage]
+            );
             if ($check->creator) {
                 Notification::create([
                     'title'          => 'Bahan Baku Baru Ditambahkan ke Formula',
-                    'message'        => 'Bahan <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong> telah ditambahkan ke formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data Cek Bahan Baku telah diselaraskan.',
+                    'message'        => 'Bahan <strong>' . $newIngName . '</strong> telah ditambahkan ke formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data Cek Bahan Baku telah diselaraskan.',
                     'type'           => 'info',
                     'redirect_url'   => route('ppic.material-check.show', $check->id),
                     'from_user_id'   => Auth::id(),
@@ -200,6 +221,7 @@ class FormulaDetailController extends Controller
 
         $newIngredient = $detail->ingredientMaster?->name ?? '-';
         $changes = [];
+        $oldIngId = $detail->getOriginal('ingredient_master_id');
         if ($oldIngredient !== $newIngredient) {
             $changes[] = 'bahan: ' . $oldIngredient . ' → ' . $newIngredient;
         }
@@ -208,21 +230,34 @@ class FormulaDetailController extends Controller
         }
         $this->syncMaterialChecks($formula);
 
-        if ($changes) {
-            $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
-                ->with('creator')
-                ->get();
-            foreach ($relatedChecks as $check) {
-                if ($check->creator) {
-                    Notification::create([
-                        'title'          => 'Bahan Baku Diperbarui di Formula',
-                        'message'        => 'Bahan <strong>' . $newIngredient . '</strong> pada formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') diubah oleh ' . Auth::user()->name . ': ' . implode('; ', $changes) . '. Data Cek Bahan Baku telah diselaraskan.',
-                        'type'           => 'info',
-                        'redirect_url'   => route('ppic.material-check.show', $check->id),
-                        'from_user_id'   => Auth::id(),
-                        'to_user_id'     => $check->creator->id,
-                    ]);
-                }
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with('creator')
+            ->get();
+        foreach ($relatedChecks as $check) {
+            if ($oldIngredient !== $newIngredient) {
+                $this->logDetailHistory(
+                    $check->id, null, $detail->ingredient_master_id,
+                    'ganti_bahan', null,
+                    ['ingredient_master_id' => $oldIngId],
+                    ['ingredient_master_id' => $detail->ingredient_master_id, 'percentage' => (float) $request->percentage]
+                );
+            } elseif ((float) $oldPercentage !== (float) $request->percentage) {
+                $this->logDetailHistory(
+                    $check->id, null, $detail->ingredient_master_id,
+                    'ubah_persen', null,
+                    ['percentage' => (float) $oldPercentage],
+                    ['percentage' => (float) $request->percentage]
+                );
+            }
+            if ($check->creator) {
+                Notification::create([
+                    'title'          => 'Bahan Baku Diperbarui di Formula',
+                    'message'        => 'Bahan <strong>' . $newIngredient . '</strong> pada formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') diubah oleh ' . Auth::user()->name . ': ' . implode('; ', $changes) . '. Data Cek Bahan Baku telah diselaraskan.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('ppic.material-check.show', $check->id),
+                    'from_user_id'   => Auth::id(),
+                    'to_user_id'     => $check->creator->id,
+                ]);
             }
         }
 
@@ -244,6 +279,7 @@ class FormulaDetailController extends Controller
         }
 
         $ingredientName = $detail->ingredientMaster?->name ?? '-';
+        $ingredientId = $detail->ingredient_master_id;
 
         $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
             ->with(['creator', 'details' => function ($q) use ($id) {
@@ -259,6 +295,12 @@ class FormulaDetailController extends Controller
         $this->syncMaterialChecks($formula);
 
         foreach ($relatedChecks as $check) {
+            $this->logDetailHistory(
+                $check->id, null, $ingredientId,
+                'hapus_bahan', null,
+                ['ingredient_master_id' => $ingredientId],
+                null
+            );
             Notification::create([
                 'title'          => 'Bahan Baku Dihapus dari Formula',
                 'message'        => 'Bahan <strong>' . $ingredientName . '</strong> telah dihapus dari formula produk <strong>' . ($formula->product_name ?? '-') . '</strong> (' . $formula->formula_no . ') oleh ' . Auth::user()->name . '. Data terkait di Cek Bahan Baku otomatis dihapus.',
