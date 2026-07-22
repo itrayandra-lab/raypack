@@ -1746,14 +1746,14 @@ $stokGudang = Stock::where('status_qc', 'Release')
                 })
                 ->addColumn('qty_produksi', function($check) {
                     $qty = rtrim(rtrim(number_format($check->qty_produksi, 3), '0'), '.');
-                    $html = $qty . ' gr';
+                    $text = $qty . ' gr';
                     if ($check->overhead_type !== 'None') {
                         $over = $check->overhead_type === 'Persentase'
                             ? number_format($check->overhead_value, 2) . '%'
                             : 'Rp ' . number_format($check->overhead_value, 0, ',', '.');
-                        $html .= '<br><small style="color:#888;">Over ' . $over . '</small>';
+                        $text .= ' (Over ' . $over . ')';
                     }
-                    return $html;
+                    return $text;
                 })
                 ->addColumn('status_summary', function($check) {
                     $cukup = $check->details->where('status_ketersediaan', 'CUKUP')->count();
