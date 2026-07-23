@@ -94,9 +94,9 @@
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="checkbox" style="margin-top:25px;">
-                                    <label>
-                                        <input type="checkbox" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
+                                <div class="checkbox checkbox-primary" style="margin-top:25px;">
+                                    <input type="checkbox" id="is_unlimited" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
+                                    <label for="is_unlimited">
                                         <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited</strong>
                                         <small class="text-muted">(Stok otomatis)</small>
                                     </label>
