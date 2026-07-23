@@ -1361,6 +1361,16 @@ class GudangBBController extends Controller
                 if ($firstReserve) {
                     $batchNo = $firstReserve->stock?->batch_number ?? '';
                 }
+            } else {
+                $stock = Stock::findOrFail($request->stock_id);
+                $this->stockService->directRelease(
+                    $stock,
+                    (float) $request->qty,
+                    $request->reference_no,
+                    $userId,
+                    $notes,
+                    $transactionDate
+                );
             }
 
             $checkId = null;
