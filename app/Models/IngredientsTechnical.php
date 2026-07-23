@@ -28,11 +28,13 @@ class IngredientsTechnical extends Model
         'producer_country',
         'technical_note',
         'type_stock',
-        'status'
+        'status',
+        'is_unlimited'
     ];
 
     protected $casts = [
-        'shelf_life_months' => 'integer'
+        'shelf_life_months' => 'integer',
+        'is_unlimited'      => 'boolean',
     ];
 
     public function ingredientMaster()

@@ -7,6 +7,7 @@ use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\PurchaseOrderItem;
 use App\Models\Stock;
+use App\Services\StockAutoCreateService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -15,6 +16,12 @@ use Illuminate\Support\Facades\DB;
 
 class MaterialRequirementService
 {
+    protected StockAutoCreateService $stockAutoCreate;
+
+    public function __construct(StockAutoCreateService $stockAutoCreate)
+    {
+        $this->stockAutoCreate = $stockAutoCreate;
+    }
     /**
      * Get paginated list of Purchase Orders with po_category = 'Finish Good'.
      *
@@ -156,40 +163,54 @@ class MaterialRequirementService
       *
       * Requirements: 6.1, 6.2, 6.3, 6.4, 6.8
       */
-     public function checkStockAvailability(Collection $materialNeeds): Collection
-     {
-         $today = Carbon::today()->toDateString();
+    public function checkStockAvailability(Collection $materialNeeds): Collection
+    {
+        $today = Carbon::today()->toDateString();
 
-         return $materialNeeds->map(function ($need) use ($today) {
-             $ingredientMasterId = $need['ingredient_master_id'];
-             $qtyKebutuhan       = (float) $need['qty_kebutuhan'];
+        return $materialNeeds->map(function ($need) use ($today) {
+            $ingredientMasterId = $need['ingredient_master_id'];
+            $qtyKebutuhan       = (float) $need['qty_kebutuhan'];
 
-             // Sum qty_available from all valid batches for this ingredient.
-             // t_stock.item_id references m_ingredients_technical.id,
-             // which in turn references m_ingredient_master via ingredient_master_id.
-             $stokGudang = Stock::where('status_qc', 'Release')
-                 ->where('item_type', 'IngredientsTechnical')
-                 ->where(function ($q) use ($today) {
-                     $q->whereNull('expiry_date')
-                       ->orWhere('expiry_date', '>=', $today);
-                 })
-                 ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
-                     $q->where('ingredient_master_id', $ingredientMasterId);
-                 })
-                 ->sum('qty_available');
+            $stokGudang = Stock::where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('expiry_date')
+                      ->orWhere('expiry_date', '>=', $today);
+                })
+                ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
+                    $q->where('ingredient_master_id', $ingredientMasterId);
+                })
+                ->sum('qty_available');
 
-             $stokGudang = (float) $stokGudang;
+            $stokGudang = (float) $stokGudang;
 
-             $statusKetersediaan = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
-             $selisihKekurangan  = max(0.0, $qtyKebutuhan - $stokGudang);
+            if ($stokGudang < $qtyKebutuhan) {
+                $this->stockAutoCreate->ensureStock($ingredientMasterId, $qtyKebutuhan);
 
-             return array_merge($need, [
-                 'stok_gudang'         => $stokGudang,
-                 'status_ketersediaan' => $statusKetersediaan,
-                 'selisih_kekurangan'  => $selisihKekurangan,
-             ]);
-         });
-     }
+                $stokGudang = Stock::where('status_qc', 'Release')
+                    ->where('item_type', 'IngredientsTechnical')
+                    ->where(function ($q) use ($today) {
+                        $q->whereNull('expiry_date')
+                          ->orWhere('expiry_date', '>=', $today);
+                    })
+                    ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
+                        $q->where('ingredient_master_id', $ingredientMasterId);
+                    })
+                    ->sum('qty_available');
+
+                $stokGudang = (float) $stokGudang;
+            }
+
+            $statusKetersediaan = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
+            $selisihKekurangan  = max(0.0, $qtyKebutuhan - $stokGudang);
+
+            return array_merge($need, [
+                'stok_gudang'         => $stokGudang,
+                'status_ketersediaan' => $statusKetersediaan,
+                'selisih_kekurangan'  => $selisihKekurangan,
+            ]);
+        });
+    }
 
     /**
      * Orchestrate the full material requirement check process.

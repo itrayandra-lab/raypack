@@ -339,6 +339,9 @@
                                         $uomSymbol = $check->uom ? $check->uom->symbol : '';
                                         // Bisa diajukan: KURANG dan belum ada PR
                                         $bisaAjukan = $detail->status_ketersediaan === 'KURANG' && !$detail->pr_item_id;
+                                        $isUnlimited = $im && $im->technicalIngredients->contains(function ($t) {
+                                            return $t->is_unlimited;
+                                        });
                                     @endphp
                                     <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}"
                                         data-detail-id="{{ $detail->id }}">
@@ -356,6 +359,11 @@
                                         <td>{{ $i + 1 }}</td>
                                         <td>
                                             <strong>{{ $namaIM }}</strong>
+                                            @if ($isUnlimited)
+                                                <span class="label label-info" style="font-size:9px;vertical-align:middle;margin-left:2px;">
+                                                    <i class="fa fa-infinity"></i> Unlimited
+                                                </span>
+                                            @endif
                                             @if ($isChanged)
                                                 @if ($rndStatus === 'pending')
                                                     <br><span class="label label-warning" style="font-size:10px;"><i
@@ -399,13 +407,15 @@
                                          </span>
                                      @endif
                                 </td>
-                                <td>
-                                    @if($detail->status_ketersediaan === 'CUKUP')
-                                        <span class="label label-success">CUKUP</span>
-                                    @else
-                                        <span class="label label-danger">KURANG</span>
-                                    @endif
-                                        </td>
+                                    <td>
+                                        @if($isUnlimited)
+                                            <span class="label label-info"><i class="fa fa-infinity"></i> UNLIMITED</span>
+                                        @elseif($detail->status_ketersediaan === 'CUKUP')
+                                            <span class="label label-success">CUKUP</span>
+                                        @else
+                                            <span class="label label-danger">KURANG</span>
+                                        @endif
+                                    </td>
                                         <td>
                                             @if ($detail->status_ketersediaan === 'KURANG')
                                                 <span class="text-danger">
