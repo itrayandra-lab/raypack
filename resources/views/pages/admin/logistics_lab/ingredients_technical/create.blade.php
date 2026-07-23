@@ -94,15 +94,12 @@
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="form-group">
-                                    <label>&nbsp;</label>
-                                    <div class="checkbox" style="margin-top:0;padding-top:6px;">
-                                        <label>
-                                            <input type="checkbox" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
-                                            <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited</strong>
-                                            <small class="text-muted">(Stok otomatis, tidak perlu pembelian)</small>
-                                        </label>
-                                    </div>
+                                <div class="checkbox" style="margin-top:25px;">
+                                    <label>
+                                        <input type="checkbox" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
+                                        <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited</strong>
+                                        <small class="text-muted">(Stok otomatis)</small>
+                                    </label>
                                 </div>
                             </div>
                         </div>
