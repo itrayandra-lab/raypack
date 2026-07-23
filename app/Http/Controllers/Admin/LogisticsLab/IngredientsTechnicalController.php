@@ -69,6 +69,11 @@ class IngredientsTechnicalController extends Controller
                     elseif ($row->status == 'Discontinued') { $label = 'Tidak Dipakai'; $badge = 'badge-danger'; }
                     return '<span class="badge ' . $badge . '">' . $label . '</span>';
                 })
+                ->addColumn('is_unlimited', function($row) {
+                    return $row->is_unlimited
+                        ? '<span class="badge" style="background:#5bc0de;"><i class="fa fa-infinity"></i> Unlimited</span>'
+                        : '<span class="badge badge-default">-</span>';
+                })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
                                     <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
@@ -94,7 +99,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['halal_status', 'type_stock', 'status', 'action'])
+                ->rawColumns(['halal_status', 'type_stock', 'status', 'is_unlimited', 'action'])
                 ->make(true);
         }
 
@@ -134,12 +139,14 @@ class IngredientsTechnicalController extends Controller
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
             'status' => 'nullable|string|max:50',
+            'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
+        $data['is_unlimited'] = $request->boolean('is_unlimited');
 
         // Generate ingredient_code otomatis: BB + YYMM + no urut 3 digit
         $prefix = 'BB' . now()->format('ym');
@@ -215,12 +222,14 @@ class IngredientsTechnicalController extends Controller
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
             'status' => 'nullable|string|max:50',
+            'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
+        $data['is_unlimited'] = $request->boolean('is_unlimited');
 
         if ($request->hasFile('msds_file')) {
             if ($ingredientsTechnical->msds_file_path) {
