@@ -363,7 +363,7 @@ $(document).ready(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'created_info', name: 'created_at' },
-            { data: 'po_produk', name: 'purchaseOrder.po_number' },
+            { data: 'po_produk', name: 'purchaseOrder.po_number', orderable: false },
             { data: 'qty_produksi', orderable: false, searchable: false },
             { data: 'status_summary', orderable: false, searchable: false },
             { data: 'progress_booking', orderable: false, searchable: false },

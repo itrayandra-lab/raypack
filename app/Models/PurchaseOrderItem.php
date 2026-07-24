@@ -14,6 +14,8 @@ class PurchaseOrderItem extends Model
     protected $fillable = [
         'purchase_orders_id', 
         'product_id',
+        'item_type',
+        'item_id',
         'netto',
         'uom_id',
         'formula_id',
@@ -30,6 +32,8 @@ class PurchaseOrderItem extends Model
         'manufacture_id',
         'status_pembayaran',
         'status_harga',
+        'status_po_ingredient',
+        'status_po_packaging',
     ];
 
     protected $casts = [
@@ -37,6 +41,7 @@ class PurchaseOrderItem extends Model
         'netto' => 'decimal:3',
         'price_per_qty' => 'decimal:2',
         'currency_rate' => 'decimal:2',
+        'item_id' => 'integer',
     ];
 
     /**
@@ -69,6 +74,34 @@ class PurchaseOrderItem extends Model
     public function formula()
     {
         return $this->belongsTo(Formula::class, 'formula_id');
+    }
+
+    /**
+     * Relasi ke IngredientsTechnical (item_type = INGREDIENT)
+     */
+    public function ingredient()
+    {
+        return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    /**
+     * Relasi ke PackagingType (item_type = PACKAGING)
+     */
+    public function packaging()
+    {
+        return $this->belongsTo(PackagingType::class, 'item_id');
+    }
+
+    /**
+     * Get the item model polymorphically.
+     */
+    public function getItemModelAttribute()
+    {
+        return match ($this->item_type) {
+            'INGREDIENT' => $this->ingredient,
+            'PACKAGING'  => $this->packaging,
+            default      => $this->product,
+        };
     }
 
     /**

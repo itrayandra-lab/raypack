@@ -83,7 +83,9 @@ class PpicMaterialCheck extends Model
     public function getBookingStatusAttribute(): string
     {
         $details = $this->details;
-        $withReserve = $details->whereNotNull('stock_reserve_id');
+        $withReserve = $details->filter(function ($detail) {
+            return $detail->stock_reserve_id && optional($detail->stockReserve)->status !== 'Cancelled';
+        });
 
         if ($withReserve->isEmpty()) {
             return 'Hanya Cek';

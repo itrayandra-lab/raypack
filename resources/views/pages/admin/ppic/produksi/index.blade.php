@@ -39,6 +39,7 @@
                         <li><a href="javascript:void(0)" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</a></li>
                         <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</a></li>
                         <li><a href="javascript:void(0)" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</a></li>
+                        <li><a href="javascript:void(0)" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</a></li>
                     </ul>
                 </div>
             </div>
@@ -467,7 +468,11 @@ $(document).ready(function () {
     // Print Filter
     function enablePrintBtn() {
         var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || $('#print_batch').val();
+        var hasBatch  = $('#print_batch').val().trim() !== '';
         $('#btn-print-pdf').prop('disabled', !hasFilter);
+        $('#print-batch').closest('li').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-pengolahan-batch').closest('li').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-pengemasan-batch').closest('li').toggleClass('disabled', !hasBatch);
     }
     $('#print_date_start, #print_date_end, #print_status, #print_batch').on('change', enablePrintBtn);
     $('#print_batch').on('keyup', enablePrintBtn);
@@ -533,6 +538,7 @@ $(document).ready(function () {
     });
 
     $('#print-batch').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Penimbangan Batch.'); return; }
         var url = '{{ route("ppic.produksi.print-batch") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
@@ -542,7 +548,18 @@ $(document).ready(function () {
     });
 
     $('#print-catatan-pengolahan-batch').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengolahan Batch.'); return; }
         var url = '{{ route("ppic.produksi.print-catatan-pengolahan-batch") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-catatan-pengemasan-batch').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengemasan Batch.'); return; }
+        var url = '{{ route("ppic.produksi.print-catatan-pengemasan-batch") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
             + '&status=' + encodeURIComponent($('#print_status').val())

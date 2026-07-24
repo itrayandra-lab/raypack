@@ -701,6 +701,9 @@ $(document).ready(function() {
     });
     
     $('#productForm').on('submit', function(e) {
+        e.preventDefault();
+
+        // Client-side validation
         let isValid = true;
         let errorMessage = '';
         
@@ -741,13 +744,55 @@ $(document).ready(function() {
         }
         
         if (!isValid) {
-            e.preventDefault();
             Swal.fire({
                 icon: 'error',
                 title: 'Validasi Error',
                 text: errorMessage
             });
+            return;
         }
+
+        // AJAX submit
+        var $form = $(this);
+        var $btn = $form.find('button[type="submit"]');
+        var originalHtml = $btn.html();
+
+        // Remove old errors
+        $form.find('.alert-danger').remove();
+        $form.find('.has-error').removeClass('has-error');
+        $form.find('.help-block.text-danger').remove();
+
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $form.attr('action'),
+            method: 'POST',
+            data: $form.serialize(),
+            success: function (res) {
+                if (res.redirect) {
+                    window.location.href = res.redirect;
+                }
+            },
+            error: function (xhr) {
+                $btn.prop('disabled', false).html(originalHtml);
+
+                if (xhr.status === 422) {
+                    var errors = xhr.responseJSON.errors;
+                    var list = '<ul class="mb-0">';
+                    $.each(errors, function (field, msgs) {
+                        list += '<li>' + msgs[0] + '</li>';
+                        var $input = $form.find('[name="' + field + '"]');
+                        $input.closest('.form-group').addClass('has-error');
+                        $input.after('<span class="help-block text-danger">' + msgs[0] + '</span>');
+                    });
+                    list += '</ul>';
+                    $form.prepend('<div class="alert alert-danger">' + list + '</div>');
+                } else {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan server.';
+                    $form.prepend('<div class="alert alert-danger">' + msg + '</div>');
+                }
+            }
+        });
     });
     function handleStatusChange() {
         const status = $('#status').val();

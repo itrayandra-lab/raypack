@@ -79,6 +79,29 @@
                                     @enderror
                                 </div>
                             </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Status</label>
+                                    <select name="status" class="form-control">
+                                        <option value="">-- Pilih Status --</option>
+                                        <option value="Available" {{ old('status', 'Available') == 'Available' ? 'selected' : '' }}>Tersedia</option>
+                                        <option value="Depleted" {{ old('status') == 'Depleted' ? 'selected' : '' }}>Habis</option>
+                                        <option value="Discontinued" {{ old('status') == 'Discontinued' ? 'selected' : '' }}>Tidak Dipakai</option>
+                                    </select>
+                                    @error('status')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="checkbox checkbox-primary" style="margin-top:25px;">
+                                    <input type="checkbox" id="is_unlimited" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
+                                    <label for="is_unlimited">
+                                        <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited</strong>
+                                        <small class="text-muted">(Stok otomatis)</small>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     

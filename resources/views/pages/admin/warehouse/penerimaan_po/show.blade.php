@@ -106,18 +106,18 @@
                                 <th width="5%" class="text-center">#</th>
                                 <th width="25%">Nama Barang</th>
                                 <th width="10%" class="text-center">Qty Diterima</th>
-                                <th width="12%">Batch Number</th>
+                                <th width="13%">Batch Number</th>
+                                <th width="8%" class="text-center">Qty per Batch</th>
                                 <th width="10%" class="text-center">Expired Date</th>
                                 <th width="10%" class="text-center">COA</th>
-                                <th width="18%">Catatan</th>
-                                <th width="10%">Lampiran Item</th>
+                                <th width="24%">Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($penerimaanPo->items as $i => $item)
                             <tr>
-                                <td class="text-center">{{ $i + 1 }}</td>
-                                <td>
+                                <td class="text-center" style="vertical-align:middle">{{ $i + 1 }}</td>
+                                <td style="vertical-align:middle">
                                     <strong>{{ $item->description }}</strong>
                                     @if($item->procurementOrderItem)
                                         @php
@@ -127,25 +127,49 @@
                                         <br><span class="label label-{{ $t[1] }}" style="font-size:9px">{{ $t[0] }}</span>
                                     @endif
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center" style="vertical-align:middle">
                                     <strong style="font-size:15px">{{ rtrim(rtrim(number_format($item->qty, 3), '0'), '.') }}</strong>
                                     <small class="text-muted">{{ $item->unit?->symbol ?? '-' }}</small>
                                 </td>
-                                <td>
-                                    @if($item->batch_number)
+                                <td style="vertical-align:middle">
+                                    @if($item->stocks && $item->stocks->isNotEmpty())
+                                        @foreach($item->stocks as $stock)
+                                            <div style="margin-bottom:4px">
+                                                <span class="badge badge-info" style="font-size:11px">{{ $stock->batch_number }}</span>
+                                            </div>
+                                        @endforeach
+                                    @elseif($item->batch_number)
                                         <span class="badge badge-info">{{ $item->batch_number }}</span>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td class="text-center">
-                                    @if($item->expired_date)
+                                <td class="text-center" style="vertical-align:middle">
+                                    @if($item->stocks && $item->stocks->isNotEmpty())
+                                        @foreach($item->stocks as $stock)
+                                            <div style="margin-bottom:4px;font-size:12px">
+                                                {{ rtrim(rtrim(number_format($stock->original_qty, 3), '0'), '.') }}
+                                                <small class="text-muted">{{ $item->unit?->symbol ?? '' }}</small>
+                                            </div>
+                                        @endforeach
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-center" style="vertical-align:middle">
+                                    @if($item->stocks && $item->stocks->isNotEmpty())
+                                        @foreach($item->stocks as $stock)
+                                            <div style="margin-bottom:4px;font-size:12px">
+                                                {{ $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '-' }}
+                                            </div>
+                                        @endforeach
+                                    @elseif($item->expired_date)
                                         {{ $item->expired_date->format('d/m/Y') }}
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center" style="vertical-align:middle">
                                     @if($item->coa_file)
                                         @php $ext = strtolower(pathinfo($item->coa_file, PATHINFO_EXTENSION)); @endphp
                                         @if(in_array($ext, ['jpg','jpeg','png']))
@@ -162,24 +186,7 @@
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td>{{ $item->notes ?? '-' }}</td>
-                                <td>
-                                    @if($item->attachment)
-                                        @php $ext = strtolower(pathinfo($item->attachment, PATHINFO_EXTENSION)); @endphp
-                                        @if(in_array($ext, ['jpg','jpeg','png']))
-                                            <a href="{{ asset('storage/' . $item->attachment) }}" target="_blank">
-                                                <img src="{{ asset('storage/' . $item->attachment) }}"
-                                                     style="max-height:50px; border-radius:3px; border:1px solid #ddd;">
-                                            </a>
-                                        @else
-                                            <a href="{{ asset('storage/' . $item->attachment) }}" target="_blank" class="btn btn-xs btn-default">
-                                                <i class="fa fa-file-o"></i> Lihat
-                                            </a>
-                                        @endif
-                                    @else
-                                        <span class="text-muted">-</span>
-                                    @endif
-                                </td>
+                                <td style="vertical-align:middle">{{ $item->notes ?? '-' }}</td>
                             </tr>
                             @empty
                             <tr>
@@ -191,21 +198,15 @@
                 </div>
 
                 <div style="margin-top:16px">
-                    <a href="{{ route('warehouse.penerimaan-po.index') }}" class="btn btn-default">
+                    <a href="{{ route('warehouse.penerimaan-po.edit-batch', $penerimaanPo->id) }}" class="btn btn-warning">
+                        <i class="fa fa-edit"></i> Edit Batch
+                    </a>
+                    @php
+                        $isPackagingReceipt = $penerimaanPo->items->contains(fn($i) => $i->procurementOrderItem?->item_type === 'PACKAGING');
+                    @endphp
+                    <a href="{{ $isPackagingReceipt ? route('warehouse.gudang-bk.pembelian') : route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
-                    @if($penerimaanPo->status === 'draft')
-                        <a href="{{ route('warehouse.penerimaan-po.edit', $penerimaanPo->id) }}" class="btn btn-warning">
-                            <i class="fa fa-edit"></i> Edit
-                        </a>
-                        <form action="{{ route('warehouse.penerimaan-po.confirm', $penerimaanPo->id) }}"
-                              method="POST" style="display:inline" id="form-confirm-penerimaan">
-                            @csrf
-                            <button type="button" class="btn btn-success" id="btn-confirm-penerimaan">
-                                <i class="fa fa-check"></i> Konfirmasi Penerimaan
-                            </button>
-                        </form>
-                    @endif
                 </div>
 
             </div>

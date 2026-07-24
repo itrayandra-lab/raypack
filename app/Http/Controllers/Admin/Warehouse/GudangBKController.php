@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Fpdf\BookingReleaseFpdf;
 use App\Fpdf\PackagingLabelFpdf;
 use App\Models\PackagingType;
 use App\Models\ProcurementOrder;
@@ -28,6 +29,7 @@ class GudangBKController extends Controller
     public const ITEM_CATEGORIES = [
         'Case Botol',
         'Tube',
+        'Botol',
         'Pot',
         'Pouch',
         'Sachet',
@@ -89,15 +91,12 @@ class GudangBKController extends Controller
         $item = \App\Models\ProcurementOrderItem::with([
             'procurementOrder.supplier',
             'uom',
-            'packagingType'
+            'packagingType.product.brand',
+            'packagingType.uom',
+            'packagingType.supplier'
         ])->findOrFail($itemId);
 
         $po = $item->procurementOrder;
-
-        // Load relationships berdasarkan item_type
-        if ($item->item_type === 'PACKAGING' && $item->item_id) {
-            $item->load('packagingType');
-        }
 
         // Cek apakah item masih ada sisa yang belum diterima
         $sisa = max(0, $item->quantity - $item->qty_received);
@@ -111,7 +110,8 @@ class GudangBKController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $page = 'Detail Item Pembelian - ' . $item->item_name;
+        $itemName = $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name;
+        $page = 'Detail Item Pembelian - ' . $itemName;
         return view('pages.admin.warehouse.gudang_bk.show_pembelian_item', compact('item', 'po', 'page', 'canReceive', 'stocks', 'sisa'));
     }
 
@@ -124,7 +124,7 @@ class GudangBKController extends Controller
         if ($request->ajax()) {
             // Jika view_mode = items, tampilkan per item
             if ($request->view_mode === 'items') {
-                $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'packagingType'])
+                $query = \App\Models\ProcurementOrderItem::with(['procurementOrder.supplier', 'uom', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier'])
                     ->whereHas('procurementOrder', function($q) use ($request) {
                         $q->whereIn('status', ['Sent', 'InDelivery', 'Partial', 'Received', 'Return']);
                         
@@ -165,6 +165,11 @@ class GudangBKController extends Controller
                             $searchValue = $request->search['value'];
                             $query->where(function($q) use ($searchValue) {
                                 $q->where('item_name', 'like', "%{$searchValue}%")
+                                  ->orWhereHas('packagingType', function($pq) use ($searchValue) {
+                                      $pq->where('package_name', 'like', "%{$searchValue}%")
+                                         ->orWhereHas('product', fn($pq2) => $pq2->where('name', 'like', "%{$searchValue}%"))
+                                         ->orWhereHas('supplier', fn($pq2) => $pq2->where('supplier_name', 'like', "%{$searchValue}%"));
+                                  })
                                   ->orWhereHas('procurementOrder', function($po) use ($searchValue) {
                                       $po->where('po_number', 'like', "%{$searchValue}%")
                                          ->orWhereHas('supplier', function($sup) use ($searchValue) {
@@ -175,7 +180,7 @@ class GudangBKController extends Controller
                         }
                     })
                     ->addColumn('item_name', function($item) {
-                        return $item->item_name;
+                        return $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name;
                     })
                     ->addColumn('supplier_name', function($item) {
                         return $item->procurementOrder->supplier?->full_name ?? '-';
@@ -250,7 +255,15 @@ class GudangBKController extends Controller
             $query = Stock::with(['packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Pengemas')
                 ->leftJoin('m_packaging_type', 't_stock.item_id', '=', 'm_packaging_type.id')
-                ->select('t_stock.*', 'm_packaging_type.package_name');
+                ->select('t_stock.*', 'm_packaging_type.package_name')
+                ->orderByRaw("CASE
+                    WHEN t_stock.expiry_date IS NULL THEN 999
+                    WHEN t_stock.expiry_date < CURDATE() THEN 0
+                    WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 7 THEN 1
+                    WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 30 THEN 2
+                    WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 90 THEN 3
+                    ELSE 4
+                END ASC");
 
             $sortKey = $request->input('filter_sort', 'date_desc');
             switch ($sortKey) {
@@ -293,7 +306,7 @@ class GudangBKController extends Controller
                 $query->whereDate('date_in', '<=', $request->date_to);
             }
 
-            // Filter kondisi stok
+            // Filter kondisi stok (per batch — seperti aslinya)
             if ($request->filled('stock_condition')) {
                 switch ($request->stock_condition) {
                     case 'habis':
@@ -307,8 +320,7 @@ class GudangBKController extends Controller
                         break;
                     case 'menipis':
                         $threshold = $request->filled('stock_threshold') ? (float) $request->stock_threshold : 10;
-                        $query->where('qty_available', '>', 0)
-                              ->where('qty_available', '<', $threshold);
+                        $query->where('qty_available', '>', 0)->where('qty_available', '<', $threshold);
                         break;
                 }
             }
@@ -343,26 +355,7 @@ class GudangBKController extends Controller
                     }
                     return $html;
                 })
-                ->addColumn('item_name', function($stock) {
-                    $pt = $stock->packagingType;
-                    if (!$pt) return '-';
-                    $parts[] = strtolower($pt->package_name);
-                    if ($pt->item) {
-                        $parts[] = strtolower($pt->item);
-                    }
-                    if ($pt->product && $pt->product->brand) {
-                        $parts[] = strtolower($pt->product->brand->brand_name);
-                    }
-                    if ($pt->product) {
-                        $parts[] = strtolower($pt->product->name);
-                    }
-                    if ($pt->netto && $pt->uom) {
-                        $netto = $pt->netto;
-                        if (floor($netto) == $netto) $netto = (int)$netto;
-                        $parts[] = $netto . ' ' . $pt->uom->symbol;
-                    }
-                    return implode(' ', $parts);
-                })
+->addColumn('item_name', fn($stock) => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
                 ->addColumn('supplier_name', fn($stock) => optional($stock->supplier)->supplier_name ?? '-')
                 ->addColumn('source_display', function($stock) {
                     if ($stock->po_reference) {
@@ -370,21 +363,32 @@ class GudangBKController extends Controller
                     }
                     return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
                 })
-                ->addColumn('date_expiry_display', function($stock) {
-                    $dateIn = $stock->date_in ? $stock->date_in->format('d/m/Y') : '-';
-                    if (!$stock->expiry_date) {
-                        return $dateIn . '<br><small class="text-muted">Exp: -</small>';
+->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
+                ->addColumn('expiry_date_display', function($stock) {
+                    if (!$stock->expiry_date) return '-';
+                    
+                    $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
+                    $isExpired = $daysLeft < 0;
+                    
+                    $html = $stock->expiry_date->format('d/m/Y');
+                    
+                    if ($isExpired) {
+                        $html .= ' <span class="label label-danger">KADALUWARSA</span>';
+                    } elseif ($daysLeft <= 7) {
+                        $label = $daysLeft == 0 ? 'Hari ini exp' : ($daysLeft == 1 ? '1 hari lagi exp' : $daysLeft . ' hari lagi exp');
+                        $html .= ' <span class="label label-danger">' . $label . '</span>';
+                    } elseif ($daysLeft <= 30) {
+                        $weeks = ceil($daysLeft / 7);
+                        $label = $weeks >= 4 ? '1 bulan lagi exp' : $weeks . ' minggu lagi exp';
+                        $html .= ' <span class="label label-warning">' . $label . '</span>';
+                    } elseif ($daysLeft <= 90) {
+                        $months = ceil($daysLeft / 30);
+                        $label = $months . ' bulan lagi exp';
+                        $html .= ' <span class="label label-info">' . $label . '</span>';
                     }
-                    $isExpired = $stock->expiry_date->isPast();
-                    $isExpiringSoon = !$isExpired && $stock->expiry_date->diffInDays(now()) <= 30;
-                    $expClass = $isExpired ? 'text-danger' : ($isExpiringSoon ? 'text-warning' : 'text-muted');
-                    $expLabel = '';
-                    if ($isExpiringSoon) {
-                        $expLabel = ' <span class="label label-warning" style="font-size:10px;">Segera Exp</span>';
-                    } elseif ($isExpired) {
-                        $expLabel = ' <span class="label label-danger" style="font-size:10px;">Expired</span>';
-                    }
-                    return $dateIn . '<br><small class="' . $expClass . '">Exp: ' . $stock->expiry_date->format('d/m/Y') . $expLabel . '</small>';
+                    
+                    return $html;
+                })
                 })
                 ->addColumn('qty_total_display', function($stock) {
                     return fmt_qty($stock->qty_total);
@@ -429,7 +433,7 @@ class GudangBKController extends Controller
                             $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                             $btn .= 'data-stock-id="' . $stock->id . '" ';
                             $btn .= 'data-batch="' . $stock->batch_number . '" ';
-                            $btn .= 'data-item="' . optional($stock->packagingType)->package_name . '" ';
+                            $btn .= 'data-item="' . ($stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-') . '" ';
                             $btn .= 'data-qty="' . fmt_qty($stock->qty_available) . '" ';
                             $btn .= 'data-qty-reserved="' . fmt_qty($stock->qty_reserved) . '" ';
                             $btn .= 'data-uom="' . uom_lowest_label($stock->uom) . '" ';
@@ -467,17 +471,12 @@ class GudangBKController extends Controller
     public function create()
     {
         abort_unless(auth()->user()->can('wh-bk.stock.create'), 403);
-        $packagingTypes = PackagingType::with(['product.brand', 'uom', 'supplier'])
-            ->where('is_active', true)
-            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
-            ->orderBy('package_name')
-            ->get();
         $uoms = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
         $page = 'Gudang Bahan Pengemas - Penerimaan';
 
-        return view('pages.admin.warehouse.gudang_bk.create', compact('packagingTypes', 'uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bk.create', compact('uoms', 'warehouses', 'itemCategories', 'page'));
     }
 
     /**
@@ -625,10 +624,7 @@ class GudangBKController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
         
         $suppliers  = Supplier::orderBy('supplier_name')->get();
-        $items = PackagingType::with(['product.brand', 'uom', 'supplier'])
-            ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
-            ->orderBy('package_name')
-            ->get();
+        $stock->loadMissing('packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier');
         $uoms       = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = self::ITEM_CATEGORIES;
@@ -642,7 +638,7 @@ class GudangBKController extends Controller
             ->orderBy('batch_number')
             ->get();
         
-        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'items', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
+        return view('pages.admin.warehouse.gudang_bk.edit', compact('stock', 'suppliers', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
     }
 
     /**
@@ -673,6 +669,7 @@ class GudangBKController extends Controller
             'batch_number'  => $request->batch_number,
             'item_id'       => $request->item_id,
             'supplier_id'   => $request->supplier_id,
+            'uom_id'        => $request->uom_id,
             'warehouse_id'  => $request->warehouse_id,
             'date_in'       => $request->date_in,
             'expiry_date'   => $request->expiry_date ?: null,
@@ -750,7 +747,7 @@ class GudangBKController extends Controller
         abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         abort_if($stock->warehouses_category !== 'Gudang Bahan Pengemas', 404);
 
-        $stock->load(['packagingType', 'supplier', 'uom', 'warehouse', 'coa', 'originalUom', 'convertedUom']);
+        $stock->load(['packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'coa', 'originalUom', 'convertedUom']);
 
         $movements = $stock->movements()
             ->orderBy('transaction_date', 'desc')
@@ -774,7 +771,7 @@ class GudangBKController extends Controller
     {
         abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
         if ($request->ajax()) {
-            $query = \App\Models\StockMovement::with(['stock.packagingType', 'stock.supplier', 'stock.uom', 'creator'])
+            $query = \App\Models\StockMovement::with(['stock.packagingType.product.brand', 'stock.packagingType.uom', 'stock.packagingType.supplier', 'stock.supplier', 'stock.uom', 'creator'])
                 ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Bahan Pengemas'))
                 ->where('movement_type', 'Keluar')
                 ->orderBy('transaction_date', 'desc')
@@ -815,7 +812,7 @@ class GudangBKController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('batch_number_display',     fn($m) => $m->batch_number ?? '-')
-                ->addColumn('item_name',                fn($m) => optional($m->stock->packagingType)->package_name ?? '-')
+                ->addColumn('item_name',                fn($m) => $m->stock->packagingType ? \App\Models\PackagingType::formatDisplayName($m->stock->packagingType) : '-')
                 ->addColumn('supplier_name',            fn($m) => optional($m->stock->supplier)->supplier_name ?? '-')
                 ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)))
                 ->addColumn('reference_no_display',     fn($m) => $m->reference_no ?? '-')
@@ -901,16 +898,30 @@ class GudangBKController extends Controller
         try {
             if ($request->mode === 'reserve') {
                 \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
+                    $transactionDate = $request->transaction_date ?? now()->toDateString();
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
-                        $this->stockService->releaseStock(
-                            $reserve,
-                            (float) $item['qty'],
-                            $ref,
-                            $userId,
-                            $notes
-                        );
+
+                        if ($reserve->status === 'Consumed') {
+                            $this->stockService->correctRelease(
+                                $reserve,
+                                (float) $item['qty'],
+                                $ref,
+                                $userId,
+                                $notes,
+                                $transactionDate
+                            );
+                        } else {
+                            $this->stockService->releaseStock(
+                                $reserve,
+                                (float) $item['qty'],
+                                $ref,
+                                $userId,
+                                $notes,
+                                $transactionDate
+                            );
+                        }
                     }
                 });
             } else {
@@ -1085,6 +1096,16 @@ class GudangBKController extends Controller
             ->with('success', 'Data pengeluaran berhasil dihapus dan stok dikembalikan.');
     }
 
+    public function searchPackagingTypes(Request $request)
+    {
+        return response()->json(
+            PackagingType::search($request->get('search', ''), [
+                'page'  => (int) $request->get('page', 1),
+                'limit' => 10,
+            ])
+        );
+    }
+
     public function searchBatches(Request $request)
     {
         $search = $request->input('q', '');
@@ -1119,6 +1140,363 @@ class GudangBKController extends Controller
         return response()->json([
             'results'    => $results,
             'pagination' => ['more' => ($offset + $limit) < $total],
+        ]);
+    }
+
+    /**
+     * Halaman Cek Kondisi Stok (per item, akumulasi semua batch).
+     */
+    public function stockCondition(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        if ($request->ajax()) {
+            $query = \DB::table('t_stock')
+                ->select([
+                    't_stock.item_id',
+                    \DB::raw('COALESCE(SUM(t_stock.qty_available), 0) as total_available'),
+                    \DB::raw('COALESCE(SUM(t_stock.qty_reserved), 0) as total_reserved'),
+                    'pt.package_name',
+                    'pt.netto',
+                    'u.symbol',
+                    's.supplier_name',
+                    'p.name as product_name',
+                    'b.brand_name',
+                ])
+                ->leftJoin('m_packaging_type as pt', 't_stock.item_id', '=', 'pt.id')
+                ->leftJoin('m_products as p', 'pt.product_id', '=', 'p.id')
+                ->leftJoin('m_brand as b', 'p.brand_id', '=', 'b.id')
+                ->leftJoin('m_uom as u', 'pt.uom_id', '=', 'u.id')
+                ->leftJoin('m_supplier as s', 'pt.supplier_id', '=', 's.id')
+                ->where('t_stock.warehouses_category', 'Gudang Bahan Pengemas')
+                ->whereNull('t_stock.deleted_at')
+                ->groupBy('t_stock.item_id', 'pt.package_name', 'pt.netto', 'u.symbol', 's.supplier_name', 'p.name', 'b.brand_name');
+
+            // Filter kondisi stok
+            if ($request->filled('condition')) {
+                switch ($request->condition) {
+                    case 'habis':
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) <= 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) <= 0');
+                        break;
+                    case 'ready':
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0');
+                        break;
+                    case 'reserved':
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_reserved), 0) > 0');
+                        break;
+                    case 'menipis':
+                        $threshold = $request->filled('threshold') ? (float) $request->threshold : 10;
+                        $query->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) > 0')
+                              ->havingRaw('COALESCE(SUM(t_stock.qty_available), 0) < ?', [$threshold]);
+                        break;
+                }
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->filterColumn('item_name', function ($q, $keyword) {
+                    $q->where(function ($q) use ($keyword) {
+                        $q->where('pt.package_name', 'like', "%{$keyword}%")
+                          ->orWhere('p.name', 'like', "%{$keyword}%")
+                          ->orWhere('b.brand_name', 'like', "%{$keyword}%")
+                          ->orWhere('s.supplier_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->addColumn('item_name', function ($row) {
+                    $parts = [];
+                    if ($row->brand_name) {
+                        $parts[] = strtolower($row->brand_name);
+                    }
+                    $parts[] = strtolower($row->package_name ?? '-');
+                    if ($row->product_name) {
+                        $parts[] = strtolower($row->product_name);
+                    }
+                    if ($row->netto && $row->symbol) {
+                        $netto = $row->netto;
+                        if (floor($netto) == $netto) $netto = (int) $netto;
+                        $parts[] = $netto . ' ' . $row->symbol;
+                    }
+                    if ($row->supplier_name) {
+                        $parts[] = strtolower($row->supplier_name);
+                    }
+                    return implode(' ', $parts);
+                })
+                ->addColumn('total_available_display', function ($row) {
+                    return number_format($row->total_available, 3, ',', '.');
+                })
+                ->addColumn('total_reserved_display', function ($row) {
+                    return number_format($row->total_reserved, 3, ',', '.');
+                })
+                ->addColumn('badge', function ($row) {
+                    if ($row->total_available <= 0 && $row->total_reserved <= 0) {
+                        return '<span class="label label-danger">Habis</span>';
+                    }
+                    if ($row->total_reserved > 0 && $row->total_available > 0) {
+                        return '<span class="label label-warning">Ada Booking</span>';
+                    }
+                    if ($row->total_available > 0) {
+                        return '<span class="label label-success">Ready</span>';
+                    }
+                    return '<span class="label label-default">-</span>';
+                })
+                ->rawColumns(['badge'])
+                ->make(true);
+        }
+
+        $page = 'Gudang Bahan Pengemas - Status Item Stok';
+        return view('pages.admin.warehouse.gudang_bk.stock_condition', compact('page'));
+    }
+
+    /**
+     * AJAX: Get batch details for a specific item (for modal).
+     */
+    public function getItemBatchDetails(Request $request)
+    {
+        $itemId = $request->item_id;
+        if (!$itemId) return response()->json([]);
+
+        $batches = Stock::with(['supplier', 'uom'])
+            ->where('warehouses_category', 'Gudang Bahan Pengemas')
+            ->where('item_id', $itemId)
+            ->orderBy('expiry_date', 'asc')
+            ->orderBy('batch_number', 'asc')
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'batch_number' => $s->batch_number,
+                    'supplier'     => optional($s->supplier)->supplier_name ?? '-',
+                    'date_in'      => $s->date_in ? $s->date_in->format('d/m/Y') : '-',
+                    'expiry_date'  => $s->expiry_date ? $s->expiry_date->format('d/m/Y') : '-',
+                    'is_expired'   => $s->expiry_date ? $s->expiry_date->isPast() : false,
+                    'qty_available' => fmt_qty($s->qty_available) . ' ' . uom_lowest_label($s->uom),
+                    'qty_reserved'  => fmt_qty($s->qty_reserved) . ' ' . uom_lowest_label($s->uom),
+                    'status_qc'    => $s->status_qc ?? '-',
+                ];
+            });
+
+        return response()->json($batches);
+    }
+
+    public function bookingReleases(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        if ($request->ajax()) {
+            $query = \App\Models\PpicPackagingCheck::query()
+                ->with(['details.stockReserve.stock.item', 'details.packagingType', 'details.supplier'])
+                ->select([
+                    't_ppic_packaging_check.*',
+                    'u.name as creator_name',
+                    'po.po_number',
+                ])
+                ->selectSub(function ($q) {
+                    $q->select('pi.batch_no')
+                      ->from('t_production_items as pi')
+                      ->join('t_production_po_items as ppi', 'pi.production_id', '=', 'ppi.production_id')
+                      ->whereColumn('ppi.po_item_id', 't_ppic_packaging_check.po_item_id')
+                      ->limit(1);
+                }, 'production_batch_no')
+                ->selectSub(function ($q) {
+                    $q->select(DB::raw("CONCAT(COALESCE(b.brand_name,''), ' ', pr.name)"))
+                      ->from('t_purchase_orders_items as poi')
+                      ->leftJoin('m_products as pr', 'poi.product_id', '=', 'pr.id')
+                      ->leftJoin('m_brand as b', 'pr.brand_id', '=', 'b.id')
+                      ->whereColumn('poi.id', 't_ppic_packaging_check.po_item_id')
+                      ->limit(1);
+                }, 'product_name')
+                ->from('t_ppic_packaging_check')
+                ->leftJoin('users as u', 't_ppic_packaging_check.created_by', '=', 'u.id')
+                ->leftJoin('t_purchase_orders as po', 't_ppic_packaging_check.po_id', '=', 'po.id')
+                ->whereHas('details', function ($q) {
+                    $q->whereNotNull('stock_reserve_id');
+                });
+
+            return \Yajra\DataTables\Facades\DataTables::of($query)
+                ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->filled('search') && $request->search['value'] != '') {
+                        $search = $request->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('po.po_number', 'like', "%{$search}%")
+                              ->orWhere('u.name', 'like', "%{$search}%")
+                              ->orWhereRaw('(SELECT pi2.batch_no FROM t_production_items pi2 JOIN t_production_po_items ppi2 ON pi2.production_id = ppi2.production_id WHERE ppi2.po_item_id = t_ppic_packaging_check.po_item_id LIMIT 1) LIKE ?', ["%{$search}%"])
+                              ->orWhereRaw('(SELECT CONCAT(COALESCE(b.brand_name,\'\'), \' \', pr.name) FROM t_purchase_orders_items poi LEFT JOIN m_products pr ON poi.product_id = pr.id LEFT JOIN m_brand b ON pr.brand_id = b.id WHERE poi.id = t_ppic_packaging_check.po_item_id LIMIT 1) LIKE ?', ["%{$search}%"]);
+                        });
+                    }
+                })
+                ->addColumn('booking_date_fmt', function ($c) {
+                    return $c->created_at ? $c->created_at->format('d/m/Y H:i') : '-';
+                })
+                ->addColumn('product_name', function ($c) {
+                    return $c->product_name ?? '-';
+                })
+                ->addColumn('production_batch_no', function ($c) {
+                    return $c->production_batch_no ?? '-';
+                })
+                ->addColumn('release_status', function ($c) {
+                    $details = $c->details;
+                    $total = $details->count();
+                    $reserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
+                    if (empty($reserveIds)) {
+                        return '<span class="label label-default">-</span>';
+                    }
+                    $consumedCount = \App\Models\StockReserve::whereIn('id', $reserveIds)
+                        ->where('status', 'Consumed')
+                        ->count();
+                    if ($consumedCount === 0) {
+                        $badge = 'warning'; $label = 'Belum';
+                    } elseif ($consumedCount >= $total) {
+                        $badge = 'success'; $label = 'Selesai';
+                    } else {
+                        $badge = 'info'; $label = 'Sebagian';
+                    }
+                    return '<div style="white-space:nowrap;"><span class="label label-' . $badge . '">' . $label . '</span> <small class="text-muted">' . $consumedCount . '/' . $total . '</small></div>';
+                })
+                ->addColumn('action', function ($c) {
+                    $detailUrl = route('warehouse.gudang-bk.booking-releases.detail', $c->id);
+                    $printUrl = route('warehouse.gudang-bk.print-booking-releases', $c->id);
+                    return '<div class="btn-group" style="display:flex;gap:3px;">' .
+                        '<a href="' . $printUrl . '" target="_blank" class="btn btn-danger btn-xs"><i class="fa fa-file-pdf-o"></i> Print</a>' .
+                        '<a href="' . $detailUrl . '" class="btn btn-info btn-xs"><i class="fa fa-list"></i> Detail dan Turunkan Kemasan</a>' .
+                        '</div>';
+                })
+                ->rawColumns(['release_status', 'action'])
+                ->make(true);
+        }
+
+        $page = 'Booking Releases — Bahan Pengemas';
+        return view('pages.admin.warehouse.gudang_bk.booking_releases', compact('page'));
+    }
+
+    public function bookingReleaseDetail($id)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        $check = \App\Models\PpicPackagingCheck::with([
+            'details.packagingType',
+            'details.supplier',
+            'details.stockReserve.stock',
+            'purchaseOrder',
+            'creator',
+        ])->findOrFail($id);
+
+        $details = $check->details;
+        $canRelease = auth()->user()->can('wh-bk.stock.release');
+
+        // Build per-detail batch rows
+        $detailBatchRows = [];
+        $allBatchItems = [];
+        foreach ($details as $dt) {
+            $rows = [];
+            if ($dt->stockReserve && $dt->stockReserve->stock) {
+                $row = [
+                    'batch_no'   => $dt->stockReserve->stock->batch_number,
+                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
+                    'stock_id'   => $dt->stockReserve->stock_id,
+                    'reserve_id' => $dt->stockReserve->id,
+                ];
+                $rows[] = $row;
+                $allBatchItems[] = $row;
+            }
+            $detailBatchRows[$dt->id] = $rows;
+        }
+
+        // Determine consumed reserves and their original qty
+        $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+        $consumedReserveIds = [];
+        $consumedQtyMap = [];
+        if (count($allReserveIds)) {
+            $reserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
+                ->where('status', 'Consumed')
+                ->pluck('id')
+                ->map(fn($v) => (int) $v)
+                ->values()
+                ->toArray();
+            $consumedReserveIds = $reserves;
+
+            if (count($consumedReserveIds)) {
+                $movements = \App\Models\StockMovement::whereIn('stock_reserve_id', $consumedReserveIds)
+                    ->where('movement_type', 'Keluar')
+                    ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty')
+                    ->groupBy('stock_reserve_id')
+                    ->pluck('total_qty', 'stock_reserve_id');
+                foreach ($movements as $rid => $qty) {
+                    $consumedQtyMap[(int) $rid] = (float) $qty;
+                }
+            }
+        }
+
+        $defaultRef = $check->purchaseOrder?->po_number ?? '';
+        $page = 'Detail Bahan Pengemas';
+
+        return view('pages.admin.warehouse.gudang_bk.booking_release_detail', compact(
+            'check', 'details', 'detailBatchRows', 'allBatchItems', 'page', 'canRelease', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap'
+        ));
+    }
+
+    public function printBookingReleases(Request $request)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
+
+        $id = $request->route('id');
+
+        $check = \App\Models\PpicPackagingCheck::with([
+            'details.packagingType',
+            'details.supplier',
+            'details.stockReserve.stock',
+            'purchaseOrder',
+            'creator',
+            'poItem.product.brand',
+            'poItem.formula.specification.packagingType',
+            'poItem.uom',
+            'uom',
+        ])->whereHas('details', function ($q) {
+            $q->whereNotNull('stock_reserve_id');
+        })->when($id, fn($q) => $q->where('id', $id))
+          ->when(!$id && $request->filled('batch'), function ($q) use ($request) {
+              $q->whereHas('details.stockReserve.stock', fn($sq) => $sq->where('batch_number', 'like', '%' . $request->batch . '%'));
+          })->when(!$id && $request->filled('po'), function ($q) use ($request) {
+              $q->whereHas('purchaseOrder', fn($sq) => $sq->where('po_number', 'like', '%' . $request->po . '%'));
+          })->orderByDesc('created_at')
+          ->first();
+
+        if (!$check) {
+            return back()->with('error', 'Booking release tidak ditemukan.');
+        }
+
+        $details = $check->details;
+
+        $detailBatchRows = [];
+        foreach ($details as $dt) {
+            $rows = [];
+            if ($dt->stockReserve && $dt->stockReserve->stock) {
+                $rows[] = [
+                    'batch_no'   => $dt->stockReserve->stock->batch_number,
+                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
+                    'reserve_id' => $dt->stockReserve->id,
+                ];
+            }
+            $detailBatchRows[$dt->id] = $rows;
+        }
+
+        // Find production batch number via po_item_id through t_production_po_items
+        $productionBatchNo = '-';
+        if ($check->po_item_id) {
+            $prodItem = \App\Models\ProductionItem::whereHas('production.poItems', function ($q) use ($check) {
+                $q->where('po_item_id', $check->po_item_id);
+            })->first();
+            if ($prodItem) {
+                $productionBatchNo = $prodItem->batch_no;
+            }
+        }
+
+        $pdf = new BookingReleaseFpdf($check, $details, $detailBatchRows, $productionBatchNo);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
         ]);
     }
 

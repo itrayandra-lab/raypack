@@ -1,0 +1,468 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-info">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-list"></i> {{ $page }}</h3>
+            </div>
+            <div class="panel-body">
+                <div class="row" style="margin-bottom:12px;">
+                    <div class="col-md-6">
+                        <table class="table table-condensed table-borderless" style="margin-bottom:0;">
+                            <tr>
+                                <th style="width:30%;border:none;padding:3px 8px;">No. Produksi</th>
+                                <td style="border:none;padding:3px 8px;">: {{ $item->production->production_no ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th style="border:none;padding:3px 8px;">Nama Produk</th>
+                                <td style="border:none;padding:3px 8px;">: 
+                                    @php $p = $item->production; @endphp
+                                    @if($p && $p->product)
+                                        {{ $p->product->brand ? $p->product->brand->brand_name . ' ' : '' }}{{ $p->product->name }}
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <th style="border:none;padding:3px 8px;">No. Batch</th>
+                                <td style="border:none;padding:3px 8px;">: {{ $item->batch_no ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th style="border:none;padding:3px 8px;">Dibooking Oleh</th>
+                                <td style="border:none;padding:3px 8px;">: {{ optional($item->production->creator)->name ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th style="border:none;padding:3px 8px;">Tanggal Booking</th>
+                                <td style="border:none;padding:3px 8px;">: {{ $item->production->created_at ? $item->production->created_at->format('d/m/Y H:i') : '-' }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        @php
+                            $totalIngredients = $details->count();
+                            $totalBatchRows = count($allBatchItems);
+                            $totalQty = 0;
+                            $cukupCount = 0;
+                            foreach ($details as $d) {
+                                if ($d->status_ketersediaan === 'CUKUP') $cukupCount++;
+                            }
+                            foreach ($allBatchItems as $bi) { $totalQty += $bi['qty']; }
+                        @endphp
+                        <div class="row">
+                            <div class="col-sm-4">
+                                <div class="small-box text-center" style="background:#f0f8ff;border-radius:6px;padding:8px;margin-bottom:6px;">
+                                    <div style="font-size:22px;font-weight:bold;">{{ $totalIngredients }}</div>
+                                    <div style="font-size:11px;color:#666;">Total Bahan</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="small-box text-center" style="background:#f0fff0;border-radius:6px;padding:8px;margin-bottom:6px;">
+                                    <div style="font-size:22px;font-weight:bold;color:#2e7d32;">{{ $cukupCount }} / {{ $totalIngredients }}</div>
+                                    <div style="font-size:11px;color:#666;">Status CUKUP</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="small-box text-center" style="background:#fff8f0;border-radius:6px;padding:8px;margin-bottom:6px;">
+                                    <div style="font-size:22px;font-weight:bold;">{{ $totalBatchRows }}</div>
+                                    <div style="font-size:11px;color:#666;">Total Batch BB</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if($details->isEmpty())
+                    <div class="text-center text-muted" style="padding:24px;">Tidak ada data bahan baku</div>
+                @elseif(!$canRelease)
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover" style="margin-bottom:0;">
+                            <thead>
+                                <tr style="background:#e8e8e8;">
+                                    <th style="width:1%;white-space:nowrap;">No</th>
+                                    <th style="width:30%;">Nama Bahan</th>
+                                    <th style="width:18%;">Supplier</th>
+                                    <th style="width:18%;">No. Batch BB</th>
+                                    <th style="width:12%;">Qty</th>
+                                    <th style="width:8%;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @php $no = 0; @endphp
+                                @foreach($details as $d)
+                                @php
+                                    $no++;
+                                    $batchRows = $detailBatchRows[$d->id] ?? [];
+                                    $totalSubRows = max(1, count($batchRows));
+                                    $sup = $d->supplier ?? $d->formulaDetail?->supplier;
+                                    $supplierName = '-';
+                                    if ($sup) {
+                                        $name = trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? ''));
+                                        $supplierName = $name ?: '-';
+                                    }
+                                @endphp
+                                @for($r = 0; $r < $totalSubRows; $r++)
+                                @php
+                                    $batchNo = $batchRows[$r]['batch_no'] ?? '-';
+                                    $qty = $batchRows[$r]['qty'] ?? 0;
+                                @endphp
+                                <tr>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
+                                    <td>{{ $r === 0 ? ($d->ingredientMaster ? $d->ingredientMaster->name : '-') : '' }}</td>
+                                    <td>{{ $r === 0 ? $supplierName : '' }}</td>
+                                    <td>{{ $batchNo }}</td>
+                                    <td class="text-right">{{ fmt_qty($qty) }}</td>
+                                    <td class="text-center">
+                                        @if($r === 0)
+                                            @if($d->status_ketersediaan === 'CUKUP')
+                                                <span class="label label-success">CUKUP</span>
+                                            @else
+                                                <span class="label label-danger">KURANG</span>
+                                            @endif
+                                        @endif
+                                    </td>
+                                </tr>
+                                @endfor
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                <form id="form-mass-release" method="post" action="javascript:;">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover" style="margin-bottom:0;">
+                            <thead>
+                                <tr style="background:#e8e8e8;">
+                                    <th style="width:1%;white-space:nowrap;">
+                                        <input type="checkbox" id="check-all-batch" title="Pilih semua">
+                                    </th>
+                                    <th style="width:1%;white-space:nowrap;">No</th>
+                                    <th style="width:22%;">Nama Bahan</th>
+                                    <th style="width:15%;">Supplier</th>
+                                    <th style="width:15%;">No. Batch BB</th>
+                                    <th style="width:8%;">Qty Booking</th>
+                                    <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @php $no = 0; $rowIdx = 0; @endphp
+                                @foreach($details as $d)
+                                @php
+                                    $no++;
+                                    $batchRows = $detailBatchRows[$d->id] ?? [];
+                                    $totalSubRows = count($batchRows);
+                                    $sup = $d->supplier ?? $d->formulaDetail?->supplier;
+                                    $supplierName = '-';
+                                    if ($sup) {
+                                        $name = trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? ''));
+                                        $supplierName = $name ?: '-';
+                                    }
+                                @endphp
+                                @for($r = 0; $r < $totalSubRows; $r++)
+                                @php
+                                    $br = $batchRows[$r];
+                                    $batchNo = $br['batch_no'] ?? '-';
+                                    $qty = $br['qty'] ?? 0;
+                                    $reserveId = $br['reserve_id'] ?? null;
+                                @endphp
+                                <tr>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
+                                        <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]" checked
+                                            value="1"
+                                            data-reserve-id="{{ $reserveId }}"
+                                            data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}">
+                                        <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
+                                    </td>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
+                                    <td>{{ $r === 0 ? ($d->ingredientMaster ? $d->ingredientMaster->name : '-') : '' }}</td>
+                                    <td>{{ $r === 0 ? $supplierName : '' }}</td>
+                                    <td>{{ $batchNo }}</td>
+                                    <td class="text-right">{{ fmt_qty($qty) }}</td>
+                                    @php
+                                        $defaultQty = $qty;
+                                        $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
+                                        if ($consumedQty !== null) {
+                                            $defaultQty = $consumedQty;
+                                        }
+                                    @endphp
+                                    <td>
+                                        <input type="number" class="form-control input-sm qty-keluar-item"
+                                            name="items[{{ $rowIdx }}][qty]"
+                                            value="{{ is_float($defaultQty) ? $defaultQty : (float) $defaultQty }}"
+                                            step="0.001" min="0.001"
+                                            data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
+                                            style="width:120px;">
+                                        @if($consumedQty !== null)
+                                        <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @php $rowIdx++; @endphp
+                                @endfor
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <hr>
+
+                    <input type="hidden" id="release_date" value="{{ date('Y-m-d') }}">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Keterangan</label>
+                                <textarea id="release_notes" class="form-control" rows="1" data-height="200" placeholder="Catatan pengeluaran..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Nomor Referensi</label>
+                                <input type="text" id="release_ref" class="form-control" value="{{ $defaultRef }}" placeholder="PO-001">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:10px;display:flex;gap:6px;align-items:center;">
+                        <button type="submit" class="btn btn-danger btn-mass-release">
+                            <i class="fa fa-sign-out"></i> Proses Pengeluaran
+                        </button>
+                        @if(!empty($consumedReserveIds))
+                        <button type="button" class="btn btn-warning btn-cancel-release"
+                            data-url="{{ route('warehouse.gudang-bb.booking-releases.cancel-release', $item->id) }}">
+                            <i class="fa fa-undo"></i> Batalkan Semua Penurunan
+                        </button>
+                        @endif
+                        <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-default">
+                            <i class="fa fa-arrow-left"></i> Kembali
+                        </a>
+                    </div>
+                </form>
+                @endif
+
+                @if(!$canRelease)
+                <div style="margin-top:12px;">
+                    <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-default">
+                        <i class="fa fa-arrow-left"></i> Kembali
+                    </a>
+                </div>
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('styles')
+<style>
+.qty-keluar-item {
+    border: 2px solid #d73925 !important;
+    background: #fff8f8 !important;
+}
+tr.row-checked {
+    background-color: #cce5ff !important;
+}
+tr.row-done {
+    background-color: #d4edda !important;
+}
+tr.row-done .qty-keluar-item {
+    border-color: #28a745 !important;
+    background: #f0fff0 !important;
+}
+.consumed-label {
+    font-size: 10px;
+    color: #28a745;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+</style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+$(document).ready(function() {
+    // Mark already-consumed rows as done on load
+    var consumedIds = @json($consumedReserveIds);
+    if (consumedIds.length > 0) {
+        $.each(consumedIds, function(i, rid) {
+            var $cb = $('.check-batch-item[data-reserve-id="' + rid + '"]');
+            if ($cb.length) {
+                var $tr = $cb.closest('tr');
+                $tr.addClass('row-done').removeClass('row-checked');
+                $cb.prop('checked', false); // uncheck consumed rows by default
+                // checkbox & qty input tetap ada, bisa diedit & di-submit ulang untuk koreksi
+            }
+        });
+    }
+
+    // Apply row-checked on load for remaining checked
+    $('.check-batch-item:checked').each(function() {
+        $(this).closest('tr').addClass('row-checked');
+    });
+
+    // Check-all (only for non-done rows)
+    $(document).on('change', '#check-all-batch', function() {
+        var checked = $(this).is(':checked');
+        $('.check-batch-item').not(':disabled').each(function() {
+            $(this).prop('checked', checked);
+            $(this).closest('tr').toggleClass('row-checked', checked);
+        });
+    });
+
+    // Per-row checkbox
+    $(document).on('change', '.check-batch-item', function() {
+        $(this).closest('tr').toggleClass('row-checked', $(this).is(':checked'));
+        var total = $('.check-batch-item').length;
+        var checked = $('.check-batch-item:checked').length;
+        $('#check-all-batch').prop('indeterminate', checked > 0 && checked < total);
+        $('#check-all-batch').prop('checked', checked === total);
+    });
+
+    // Cancel all releases
+    $(document).on('click', '.btn-cancel-release', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var url = $btn.data('url');
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Batalkan Semua Penurunan?',
+            html: 'Semua stok yang sudah diturunkan akan <strong>dikembalikan</strong> ke gudang.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}' },
+                dataType: 'json',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            html: res.message,
+                            confirmButtonText: 'OK',
+                            confirmButtonColor: '#00a65a'
+                        }).then(function() {
+                            window.location.href = res.redirect || window.location.href;
+                        });
+                    } else {
+                        $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                error: function(xhr) {
+                    $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' });
+                }
+            });
+        });
+    });
+
+    // Submit mass release
+    $(document).on('click', '.btn-mass-release', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+
+        // Collect checked items
+        var selected = [];
+        $('.check-batch-item:checked').each(function() {
+            var $row = $(this).closest('tr');
+            var reserveId = $(this).data('reserve-id');
+            var qty = parseFloat($row.find('.qty-keluar-item').val()) || 0;
+            if (reserveId && qty > 0) {
+                selected.push({ reserve_id: reserveId, qty: qty });
+            }
+        });
+
+        if (selected.length === 0) {
+            Swal.fire({ icon: 'warning', title: 'Tidak ada item dipilih', text: 'Pilih minimal 1 item dengan qty > 0.', confirmButtonColor: '#3085d6' });
+            return;
+        }
+
+        // Build payload
+        var payload = {
+            _token: '{{ csrf_token() }}',
+            mode: 'reserve',
+            notes: $('#release_notes').val(),
+            transaction_date: $('#release_date').val(),
+            reference_no: $('#release_ref').val().trim() || ('MASS/' + Date.now()),
+        };
+        $.each(selected, function(i, item) {
+            payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
+            payload['reserves[' + i + '][qty]']        = item.qty;
+        });
+
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+        $.ajax({
+            url: '{{ route("warehouse.gudang-bb.keluar") }}',
+            type: 'POST',
+            data: payload,
+            dataType: 'json',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function(res) {
+                if (res.success) {
+                    $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
+
+                    // Mark processed rows as done and update labels
+                    $.each(selected, function(i, item) {
+                        var $checkbox = $('.check-batch-item[data-reserve-id="' + item.reserve_id + '"]');
+                        if ($checkbox.length) {
+                            var $tr = $checkbox.closest('tr');
+                            $tr.addClass('row-done').removeClass('row-checked');
+                            $checkbox.prop('checked', false);
+
+                            // Update input value & consumed label
+                            var $qtyInput = $tr.find('.qty-keluar-item');
+                            var newVal = parseFloat($qtyInput.val()) || 0;
+                            $qtyInput.val(newVal);
+
+                            var $label = $('#consumed-label-' + item.reserve_id);
+                            if ($label.length) {
+                                $label.text('Diturunkan: ' + newVal + ' gr');
+                            } else {
+                                $tr.find('td:last').append('<span class="consumed-label" id="consumed-label-' + item.reserve_id + '">Diturunkan: ' + newVal + ' gr</span>');
+                            }
+                        }
+                    });
+
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 2000, showConfirmButton: false });
+                } else {
+                    $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message || 'Terjadi kesalahan.', confirmButtonColor: '#d33' });
+                }
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
+                var msg = 'Terjadi kesalahan.';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    else if (xhr.responseJSON.errors) {
+                        msg = $.map(xhr.responseJSON.errors, function(v) { return v[0]; }).join('<br>');
+                    }
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' });
+            }
+        });
+    });
+});
+</script>
+@endpush

@@ -55,7 +55,7 @@
                                 <strong>Nama Item:</strong>
                                 <span>
                                     @if($stock->item_type === 'PackagingType')
-                                        {{ $stock->packagingType?->package_name ?? '-' }}
+                                        {{ $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-' }}
                                     @else
                                         {{ $stock->ingredientTechnical?->ingredient_name ?? '-' }}
                                     @endif

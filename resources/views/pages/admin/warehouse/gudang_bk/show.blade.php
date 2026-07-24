@@ -24,7 +24,7 @@
                             </tr>
                             <tr>
                                 <th>Nama Item</th>
-                                <td>{{ optional($stock->packagingType)->package_name ?? '-' }}</td>
+                                <td>{{ $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Kategori Item</th>
@@ -58,11 +58,19 @@
                                 <th>Tanggal Exp.</th>
                                 <td>
                                     @if($stock->expiry_date)
+                                        @php
+                                            $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
+                                        @endphp
                                         {{ $stock->expiry_date->format('d/m/Y') }}
-                                        @if($stock->expiry_date->isPast())
+                                        @if($daysLeft < 0)
                                             <span class="label label-danger">KADALUWARSA</span>
-                                        @elseif($stock->expiry_date->diffInDays(now()) <= 30)
-                                            <span class="label label-warning">Segera Exp.</span>
+                                        @elseif($daysLeft <= 7)
+                                            <span class="label label-danger">{{ $daysLeft == 0 ? 'Hari ini exp' : ($daysLeft == 1 ? '1 hari lagi exp' : $daysLeft . ' hari lagi exp') }}</span>
+                                        @elseif($daysLeft <= 30)
+                                            @php $weeks = ceil($daysLeft / 7); @endphp
+                                            <span class="label label-warning">{{ $weeks >= 4 ? '1 bulan lagi exp' : $weeks . ' minggu lagi exp' }}</span>
+                                        @elseif($daysLeft <= 90)
+                                            <span class="label label-info">{{ ceil($daysLeft / 30) . ' bulan lagi exp' }}</span>
                                         @endif
                                     @else
                                         -
@@ -131,12 +139,18 @@
                                 <th>Tanggal</th>
                                 <th>Jenis</th>
                                 <th>Qty Perubahan</th>
+                                <th>Sisa</th>
                                 <th>Referensi</th>
                                 <th>Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
+                            @php $runningBalance = (float) $stock->qty_available; @endphp
                             @forelse($movements as $mv)
+                            @php
+                                $sisaSetelah = $runningBalance;
+                                $runningBalance = $runningBalance - (float) $mv->qty_change;
+                            @endphp
                             <tr>
                                 <td>{{ \Carbon\Carbon::parse($mv->transaction_date)->format('d/m/Y') }}</td>
                                 <td>
@@ -149,12 +163,13 @@
                                 <td class="{{ $mv->qty_change >= 0 ? 'text-success' : 'text-danger' }}">
                                     {{ $mv->qty_change >= 0 ? '+' : '' }}{{ fmt_qty($mv->qty_change) }}
                                 </td>
+                                <td class="text-bold">{{ fmt_qty($sisaSetelah) }}</td>
                                 <td>{{ $mv->referensi_product ?? $mv->reference_no ?? '-' }}</td>
                                 <td>{{ $mv->notes ?? '-' }}</td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted">Belum ada riwayat pergerakan.</td>
+                                <td colspan="6" class="text-center text-muted">Belum ada riwayat pergerakan.</td>
                             </tr>
                             @endforelse
                         </tbody>

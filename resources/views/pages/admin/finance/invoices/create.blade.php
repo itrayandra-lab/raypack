@@ -202,11 +202,17 @@
                                 @if($po)
                                     @foreach($po->items as $idx => $item)
                                         @php
-                                            $product = $item->product;
-                                            $brand = $product?->brand?->brand_name ?? '';
-                                            $prodName = $product ? ($product->name ?? '-') : '';
+                                            $prodName = '';
+                                            if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
+                                                $prodName = $item->ingredient->ingredient_name ?? '-';
+                                            } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
+                                                $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
+                                            } elseif ($item->product) {
+                                                $brand = $item->product->brand->brand_name ?? '';
+                                                $prodName = $brand ? strtoupper($brand) . ' ' . $item->product->name : $item->product->name ?? '-';
+                                            }
                                             $descText = $item->description ?? '';
-                                            $label = trim(($descText ? $descText . ' - ' : '') . ($prodName ? strtoupper($brand) . ' ' . $prodName : ''));
+                                            $label = trim(($descText ? $descText . ' - ' : '') . ($prodName ? $prodName : ''));
                                             if (!$label) $label = '-';
                                         @endphp
                                         <tr>
@@ -408,10 +414,17 @@ $(document).ready(function() {
             $('#items-body').empty(); rowIdx = 0;
             if (res.items && res.items.length) {
                 res.items.forEach(function(item) {
-                    var brand = (item.product && item.product.brand) ? item.product.brand.brand_name : '';
-                    var prodName = (item.product && item.product.name) ? item.product.name : '';
+                    var prodName = '';
+                    if (item.item_type === 'INGREDIENT' && item.ingredient) {
+                        prodName = item.ingredient.ingredient_name || '';
+                    } else if (item.item_type === 'PACKAGING' && item.packaging) {
+                        prodName = item.packaging.full_name || item.packaging.package_name || '';
+                    } else if (item.product) {
+                        var brand = item.product.brand ? item.product.brand.brand_name : '';
+                        prodName = brand ? brand.toUpperCase() + ' ' + (item.product.name || '') : (item.product.name || '');
+                    }
                     var descText = item.description || '';
-                    var label = ((descText ? descText + ' - ' : '') + (prodName ? brand.toUpperCase() + ' ' + prodName : '')).trim();
+                    var label = ((descText ? descText + ' - ' : '') + (prodName ? prodName : '')).trim();
                     if (!label) label = '-';
                     var formulaNo = (item.formula && item.formula.formula_no) ? item.formula.formula_no : '';
                     var netto = parseFloat(item.netto)||0;

@@ -45,6 +45,7 @@
                         <tr>
                             <th>No</th>
                             <th>Nomor Dokumen</th>
+                            <th>Type</th>
                             <th>Tanggal Berlaku</th>
                             <th>Mengganti</th>
                             <th>Disusun Oleh</th>
@@ -91,6 +92,15 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
+                                <label>Type <span class="text-danger">*</span></label>
+                                <select name="type" class="form-control" required>
+                                    <option value="packaging">Packaging</option>
+                                    <option value="raw_material">Raw Material</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
                                 <label>Mengganti (Nomor Sebelumnya)</label>
                                 <select name="replaces_id" class="form-control">
                                     <option value="">-- Tidak Ada --</option>
@@ -100,6 +110,8 @@
                                 </select>
                             </div>
                         </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Aktif</label><br>
@@ -199,6 +211,15 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
+                                <label>Type <span class="text-danger">*</span></label>
+                                <select name="type" id="edit_type" class="form-control" required>
+                                    <option value="packaging">Packaging</option>
+                                    <option value="raw_material">Raw Material</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
                                 <label>Mengganti (Nomor Sebelumnya)</label>
                                 <select name="replaces_id" id="edit_replaces_id" class="form-control">
                                     <option value="">-- Tidak Ada --</option>
@@ -208,6 +229,8 @@
                                 </select>
                             </div>
                         </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Aktif</label><br>
@@ -319,6 +342,7 @@ $(document).ready(function() {
         const d = $(this).data();
         const nextNumber = getNextNumber(d.number);
         $('#createKopModal').find('[name=number]').val(nextNumber);
+        $('#createKopModal').find('[name=type]').val(d.type);
         $('#createKopModal').find('[name=effective_date]').val(d.effective_date);
         $('#createKopModal').find('[name=replaces_id]').val(d.id).trigger('change');
         $('#createKopModal').find('[name=prepared_by_id]').val(d.prepared_by_id).trigger('change');
@@ -340,6 +364,7 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'number', name: 'number' },
+            { data: 'type_label', name: 'type', orderable: false },
             { data: 'effective_date', name: 'effective_date' },
             { data: 'replaces_number', name: 'replaces_number', orderable: false },
             { data: 'prepared_by', name: 'prepared_by', orderable: false },
@@ -404,6 +429,7 @@ $(document).ready(function() {
     $(document).on('click', '.edit-kop', function() {
         const d = $(this).data();
         $('#edit_number').val(d.number);
+        $('#edit_type').val(d.type);
         $('#edit_effective_date').val(d.effective_date);
         $('#edit_replaces_id').val(d.replaces_id || '').trigger('change');
         $('#edit_prepared_by_id').val(d.prepared_by_id).trigger('change');

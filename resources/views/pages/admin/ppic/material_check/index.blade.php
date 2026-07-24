@@ -1,5 +1,99 @@
 @extends('layouts.admin.app')
 @section('title', $page)
+@push('styles')
+<style>
+.row-finish td {
+    background-color: #e8f5e9 !important;
+}
+
+.supplier-nav-wrapper {
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+
+.supplier-nav-wrapper::-webkit-scrollbar {
+    display: none;
+}
+
+.supplier-nav {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 12px;
+    min-width: max-content;
+}
+
+.supplier-item {
+    flex: 1;
+}
+
+.supplier-link {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    text-decoration: none !important;
+    transition: all 0.2s ease-in-out;
+}
+
+.supplier-link:hover {
+    background: #fcfcfc;
+    border-color: #ccc;
+}
+
+.supplier-link.active {
+    border-color: #337ab7;
+    background: #f4f8fb;
+    border-width: 2px;
+}
+
+.supplier-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    color: #fff;
+    font-size: 14px;
+}
+
+.bg-gray { background-color: #808b96; }
+.bg-lca { background-color: #27ae60; }
+.bg-dia { background-color: #3498db; }
+.bg-lainnya { background-color: #f39c12; }
+
+.supplier-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.supplier-label {
+    font-size: 11px;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.supplier-count {
+    font-size: 16px;
+    font-weight: 700;
+    color: #333;
+    line-height: 1;
+}
+
+.supplier-link.active .supplier-label {
+    color: #337ab7;
+}
+</style>
+@endpush
 @section('content')
 <div class="row">
     <div class="col-md-12">
@@ -31,6 +125,53 @@
                         @endif
                     </div>
                 @endif
+
+                <div class="row" style="margin-bottom:16px;">
+                    <div class="col-md-12">
+                        <div class="supplier-filter-container">
+                            <div class="supplier-nav-wrapper">
+                                <ul class="supplier-nav">
+                                    <li class="supplier-item">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter" data-supplier="all">
+                                            <span class="supplier-icon bg-gray"><i class="fa fa-list"></i></span>
+                                            <div class="supplier-info">
+                                                <span class="supplier-label">Semua Supplier</span>
+                                                <span class="supplier-count">{{ $countAll }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="supplier-item">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter active" data-supplier="lca">
+                                            <span class="supplier-icon bg-lca"><i class="fa fa-building-o"></i></span>
+                                            <div class="supplier-info">
+                                                <span class="supplier-label">LCA</span>
+                                                <span class="supplier-count">{{ $countLca }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="supplier-item">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter" data-supplier="dia">
+                                            <span class="supplier-icon bg-dia"><i class="fa fa-building-o"></i></span>
+                                            <div class="supplier-info">
+                                                <span class="supplier-label">DIA</span>
+                                                <span class="supplier-count">{{ $countDia }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li class="supplier-item">
+                                        <a href="javascript:void(0)" class="supplier-link supplier-filter" data-supplier="lainnya">
+                                            <span class="supplier-icon bg-lainnya"><i class="fa fa-building-o"></i></span>
+                                            <div class="supplier-info">
+                                                <span class="supplier-label">Lainnya</span>
+                                                <span class="supplier-count">{{ $countLainnya }}</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="panel panel-default" style="margin-bottom:16px;">
                     <div class="panel-body" style="padding:10px 15px;">
@@ -92,10 +233,51 @@
         </div>
     </div>
 </div>
+<div class="modal fade" id="modal-ubah-status" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-flag"></i> Ubah Status PO</h4>
+            </div>
+            <form id="form-ubah-status">
+                @csrf
+                <input type="hidden" name="po_item_id" id="status-po-item-id">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Status Ingredient</label>
+                        <select name="status_po_ingredient" id="status-po-ingredient" class="form-control">
+                            <option value="pending">Pending</option>
+                            <option value="process">Proses</option>
+                            <option value="finish">Selesai</option>
+                            <option value="cancel">Batal</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <textarea name="notes" id="status-po-notes" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
+
 
 @push('scripts')
 <script>
+function openStatusModal(poItemId, statusIngredient, notes) {
+    $('#status-po-item-id').val(poItemId);
+    $('#status-po-ingredient').val(statusIngredient);
+    $('#status-po-notes').val(notes);
+    $('#modal-ubah-status').modal('show');
+}
+
 function remindRnd(btn) {
     var form = $(btn).closest('form');
     $.ajax({
@@ -150,6 +332,8 @@ function reloadTable() {
     table.ajax.url("{{ route('ppic.material-check.index') }}?" + $.param(data)).load();
 }
 
+let currentSupplierFilter = 'lca';
+
 $(document).ready(function () {
     const table = $('#po-table').DataTable({
         processing: true,
@@ -157,6 +341,7 @@ $(document).ready(function () {
         ajax: {
             url: "{{ route('ppic.material-check.index') }}",
             data: function(d) {
+                d.supplier_filter = currentSupplierFilter;
                 $('#filter-form').serializeArray().forEach(function(f) {
                     if (f.value) d[f.name] = f.value;
                 });
@@ -188,6 +373,14 @@ $(document).ready(function () {
         }
     });
 
+    $('.supplier-filter').on('click', function() {
+        const supplier = $(this).data('supplier');
+        $('.supplier-filter').removeClass('active');
+        $(this).addClass('active');
+        currentSupplierFilter = supplier;
+        table.ajax.reload();
+    });
+
     $('#filter-form').on('submit', function(e) {
         e.preventDefault();
         table.ajax.reload();
@@ -196,6 +389,28 @@ $(document).ready(function () {
     $('#reset-filter').on('click', function() {
         $('#filter-form')[0].reset();
         table.ajax.reload();
+    });
+
+    $('#form-ubah-status').on('submit', function(e) {
+        e.preventDefault();
+        var btn = $(this).find('button[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: '{{ route("ppic.material-check.update-status-po") }}',
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function(res) {
+                $('#modal-ubah-status').modal('hide');
+                Swal.fire('Berhasil', res.message, 'success');
+                table.ajax.reload();
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memperbarui status', 'error');
+            },
+            complete: function() {
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            }
+        });
     });
 
     $(document).on('click', '.notes-toggle', function(e) {

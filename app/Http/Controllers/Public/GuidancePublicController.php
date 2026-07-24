@@ -57,7 +57,7 @@ class GuidancePublicController extends Controller
         $guidance = Guidance::where('token', $token)->firstOrFail();
 
         $request->validate([
-            'file' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'file' => 'required|image|mimes:jpeg,png,jpg|max:5120',
             'section' => 'required|string',
             'index' => 'nullable|integer',
         ]);

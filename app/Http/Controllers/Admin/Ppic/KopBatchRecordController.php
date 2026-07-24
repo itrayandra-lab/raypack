@@ -28,6 +28,11 @@ class KopBatchRecordController extends Controller
                 ->addColumn('reviewed_by', fn($r) => $r->reviewedBy?->name ?? '-')
                 ->addColumn('approved_by', fn($r) => $r->approvedBy?->name ?? '-')
                 ->addColumn('replaces_number', fn($r) => $r->replaces?->number ?? '-')
+                ->addColumn('type_label', fn($r) => match($r->type) {
+                    'packaging'    => '<span class="label label-primary">Packaging</span>',
+                    'raw_material' => '<span class="label label-warning">Raw Material</span>',
+                    default        => '<span class="label label-default">' . $r->type . '</span>',
+                })
                 ->addColumn('is_active_label', fn($r) => $r->is_active
                     ? '<span class="label label-success">Active</span>'
                     : '<span class="label label-default">Inactive</span>')
@@ -37,6 +42,7 @@ class KopBatchRecordController extends Controller
                         $actions .= '<button class="btn btn-info btn-xs duplicate-kop" '
                             . 'data-id="' . $row->id . '" '
                             . 'data-number="' . e($row->number) . '" '
+                            . 'data-type="' . $row->type . '" '
                             . 'data-effective_date="' . $row->effective_date->format('Y-m-d') . '" '
                             . 'data-replaces_id="' . ($row->replaces_id ?? '') . '" '
                             . 'data-prepared_by_id="' . $row->prepared_by_id . '" '
@@ -51,6 +57,7 @@ class KopBatchRecordController extends Controller
                         $actions .= '<button class="btn btn-warning btn-xs edit-kop" '
                             . 'data-id="' . $row->id . '" '
                             . 'data-number="' . e($row->number) . '" '
+                            . 'data-type="' . $row->type . '" '
                             . 'data-effective_date="' . $row->effective_date->format('Y-m-d') . '" '
                             . 'data-replaces_id="' . ($row->replaces_id ?? '') . '" '
                             . 'data-prepared_by_id="' . $row->prepared_by_id . '" '
@@ -73,7 +80,7 @@ class KopBatchRecordController extends Controller
                     }
                     return $actions;
                 })
-                ->rawColumns(['is_active_label', 'action'])
+                ->rawColumns(['type_label', 'is_active_label', 'action'])
                 ->make(true);
         }
 
@@ -87,6 +94,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
+            'type'            => 'required|in:packaging,raw_material',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -101,8 +109,11 @@ class KopBatchRecordController extends Controller
         $data = $request->all();
         $data['created_by'] = Auth::id();
 
+        // Hanya 1 aktif per type — nonaktifkan yang lain dari type yang sama
         if ($request->boolean('is_active')) {
-            KopBatchRecord::where('is_active', true)->update(['is_active' => false]);
+            KopBatchRecord::where('is_active', true)
+                ->where('type', $request->type)
+                ->update(['is_active' => false]);
         }
 
         KopBatchRecord::create($data);
@@ -114,6 +125,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
+            'type'            => 'required|in:packaging,raw_material',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -128,8 +140,12 @@ class KopBatchRecordController extends Controller
         $data = $request->all();
         $data['updated_by'] = Auth::id();
 
+        // Hanya 1 aktif per type — nonaktifkan yang lain dari type yang sama (kecuali diri sendiri)
         if ($request->boolean('is_active')) {
-            KopBatchRecord::where('is_active', true)->where('id', '!=', $kopBatchRecord->id)->update(['is_active' => false]);
+            KopBatchRecord::where('is_active', true)
+                ->where('type', $request->type)
+                ->where('id', '!=', $kopBatchRecord->id)
+                ->update(['is_active' => false]);
         }
 
         $kopBatchRecord->update($data);

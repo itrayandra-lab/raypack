@@ -96,14 +96,20 @@ class ProcurementOrderController extends Controller
                 ];
             }
         } else {
-            $masters = \App\Models\PackagingType::with('supplier')
-                ->where('package_name', 'like', "%{$q}%")
+            $keyword = $q;
+            $masters = \App\Models\PackagingType::with(['supplier', 'product.brand', 'uom'])
                 ->whereNotIn('type', ['Primary Master', 'Secondary Master'])
+                ->where(function ($query) use ($keyword) {
+                    $query->where('package_name', 'like', "%{$keyword}%")
+                        ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
+                        ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"))
+                        ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                })
                 ->orderBy('package_name')->limit(20)->get();
             foreach ($masters as $i) {
                 $results[] = [
                     'id'            => 'MASTER_' . $i->id,
-                    'item_name'     => $i->package_name,
+                    'item_name'     => \App\Models\PackagingType::formatDisplayName($i),
                     'item_type'     => 'PACKAGING',
                     'item_id'       => $i->id,
                     'supplier_id'   => $i->supplier_id,
@@ -120,7 +126,7 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $q = $request->input('q', '');
-        $items = \App\Models\PurchaseRequestItem::with(['purchaseRequest', 'uom'])
+        $items = \App\Models\PurchaseRequestItem::with(['purchaseRequest', 'uom', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier'])
             ->whereIn('item_status', ['Approved', 'Partial'])
             ->whereNotExists(function ($query) {
                 // Exclude item yang sudah masuk ke PO dengan status selain Cancelled
@@ -153,7 +159,9 @@ class ProcurementOrderController extends Controller
 
                 return [
                     'id'          => $i->id,
-                    'item_name'   => $i->item_name,
+                    'item_name'   => $i->item_type === 'PACKAGING' && $i->packagingType
+                                        ? \App\Models\PackagingType::formatDisplayName($i->packagingType)
+                                        : $i->item_name,
                     'item_type'   => $i->item_type,
                     'item_id'     => $resolvedItemId,
                     'qty'         => rtrim(rtrim(number_format($i->qty_approved ?? $i->quantity, 4, '.', ''), '0'), '.'),
@@ -434,7 +442,7 @@ class ProcurementOrderController extends Controller
     public function show(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
-        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts']);
+        $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts', 'items.ingredientTechnical', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
         
         // Hitung qty retur per item
         foreach ($procurementOrder->items as $item) {
@@ -729,7 +737,7 @@ class ProcurementOrderController extends Controller
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
         abort_unless($procurementOrder->status === 'Draft', 403);
 
-        $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts']);
+        $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
 
         $suppliers  = Supplier::orderBy('supplier_name')->get();
         $uoms       = Uom::orderBy('name')->get();
@@ -753,7 +761,9 @@ class ProcurementOrderController extends Controller
             'purchase_request_item_id' => $item->purchase_request_item_id,
             'item_type'    => $item->item_type,
             'item_id'      => $item->item_id,
-            'item_name'    => $item->item_name,
+            'item_name'    => $item->item_type === 'PACKAGING' && $item->packagingType
+                                ? \App\Models\PackagingType::formatDisplayName($item->packagingType)
+                                : $item->item_name,
             'quantity'     => (float) $item->quantity,
             'uom_id'       => $item->uom_id,
             'converter_id' => $item->converter_id,

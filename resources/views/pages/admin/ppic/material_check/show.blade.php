@@ -52,23 +52,19 @@
                             onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
                             <i class="fa fa-refresh"></i> Sesuaikan dengan Formula
                         </button>
-                        @php
-                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
-                        @endphp
-                        @if ($eligibleBulkBooking > 0)
-                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
-                                data-count="{{ $eligibleBulkBooking }}"
-                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
-                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
-                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
-                                <i class="fa fa-bookmark"></i> Booking Semuanya
-                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
-                            </button>
-                         @endif
+                        
                         <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         @php
-                            $_bookingCount = $check->details->whereNotNull('stock_reserve_id')->count();
+                            $_bookingCount = $check->details->filter(function ($d) {
+                                return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
+                            })->count();
                         @endphp
+                        <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                            <i class="fa fa-history"></i> Riwayat Perubahan Bahan
+                        </button>
                         <button type="button" class="btn btn-warning btn-sm btn-edit-check-show"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             data-edit-url="{{ route('ppic.material-check.edit', $check->id) }}"
@@ -100,7 +96,8 @@
                                 ? $check->poItem->product->brand->brand_name
                                 : null;
                         $prodN = $check->poItem->product ? $check->poItem->product->name : '-';
-                        $prodDisplay = $brandN ? $brandN . ' ' . $prodN : $prodN;
+                        $prodDisplay = $brandN ? $prodN . ' (' . $brandN . ')' : $prodN;
+                        $brandDisplay = $brandN ?? '-';
 
                         if (!function_exists('fmtNum')) {
                             function fmtNum($val)
@@ -270,15 +267,49 @@
             <div class="panel panel-default">
                 <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                     <h3 class="panel-title"><i class="fa fa-list"></i> Detail Kebutuhan Bahan Baku</h3>
-                    <div id="bulk-action-bar" style="display:none;">
-                        <span class="text-muted" style="margin-right:8px;">
-                            <span id="selected-count">0</span> item dipilih
-                        </span>
-                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
-                            <i class="fa fa-shopping-cart"></i> Ajukan Semua Terpilih
-                        </button>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+
+                        <div id="bulk-action-bar" style="display:none;">
+                            <span class="text-muted" style="margin-right:8px;">
+                                <span id="selected-count">0</span> item dipilih
+                            </span>
+                            <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
+                                <i class="fa fa-shopping-cart"></i> Ajukan Semua Terpilih
+                            </button>
+                        </div>
+
+                        @php
+                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
+                            $eligibleBulkCancel = $check->details->filter(function ($d) {
+                                return $d->stock_reserve_id && $d->stockReserve && $d->stockReserve->status === 'Pending';
+                            })->count();
+                        @endphp
+
+                        @if ($eligibleBulkCancel > 0)
+                            <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-booking"
+                                data-url="{{ route('ppic.material-check.bulk-cancel-booking', $check->id) }}"
+                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;margin-right:4px;"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                                <i class="fa fa-times"></i> Batal Booking Semua
+                                <span class="badge" style="background:#fff;color:#dd4b39;">{{ $eligibleBulkCancel }}</span>
+                            </button>
+                        @endif
+
+                        @if ($eligibleBulkBooking > 0)
+                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
+                                data-count="{{ $eligibleBulkBooking }}"
+                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                                <i class="fa fa-bookmark"></i> Booking Semuanya
+                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
+                            </button>
+                        @endif
+
                     </div>
                 </div>
+                
                 <div class="panel-body">
                     <div class="table-responsive">
                         <table class="table table-bordered table-striped">
@@ -317,6 +348,9 @@
                                         $uomSymbol = $check->uom ? $check->uom->symbol : '';
                                         // Bisa diajukan: KURANG dan belum ada PR
                                         $bisaAjukan = $detail->status_ketersediaan === 'KURANG' && !$detail->pr_item_id;
+                                        $isUnlimited = $im && $im->technicalIngredients->contains(function ($t) {
+                                            return $t->is_unlimited;
+                                        });
                                     @endphp
                                     <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}"
                                         data-detail-id="{{ $detail->id }}">
@@ -334,6 +368,11 @@
                                         <td>{{ $i + 1 }}</td>
                                         <td>
                                             <strong>{{ $namaIM }}</strong>
+                                            @if ($isUnlimited)
+                                                <span class="label label-info" style="font-size:9px;vertical-align:middle;margin-left:2px;">
+                                                    <i class="fa fa-infinity"></i> Unlimited
+                                                </span>
+                                            @endif
                                             @if ($isChanged)
                                                 @if ($rndStatus === 'pending')
                                                     <br><span class="label label-warning" style="font-size:10px;"><i
@@ -377,13 +416,15 @@
                                          </span>
                                      @endif
                                 </td>
-                                <td>
-                                    @if($detail->status_ketersediaan === 'CUKUP')
-                                        <span class="label label-success">CUKUP</span>
-                                    @else
-                                        <span class="label label-danger">KURANG</span>
-                                    @endif
-                                        </td>
+                                    <td>
+                                        @if($isUnlimited)
+                                            <span class="label label-info"><i class="fa fa-infinity"></i> UNLIMITED</span>
+                                        @elseif($detail->status_ketersediaan === 'CUKUP')
+                                            <span class="label label-success">CUKUP</span>
+                                        @else
+                                            <span class="label label-danger">KURANG</span>
+                                        @endif
+                                    </td>
                                         <td>
                                             @if ($detail->status_ketersediaan === 'KURANG')
                                                 <span class="text-danger">
@@ -396,7 +437,10 @@
                                             @endif
                                         </td>
                                         <td style="white-space:nowrap;">
-                                            @php $reserveConsumed = $detail->stockReserve && $detail->stockReserve->status !== 'Pending'; @endphp
+                                            @php
+                                                $reserveStatus = $detail->stockReserve?->status;
+                                                $reserveConsumed = $reserveStatus && !in_array($reserveStatus, ['Pending', 'Cancelled']);
+                                            @endphp
                                             @if (!$reserveConsumed)
                                                 <button type="button" class="btn btn-default btn-xs" data-toggle="modal"
                                                     data-target="#modal-ubah-{{ $detail->id }}" title="Ubah Supplier">
@@ -405,7 +449,7 @@
                                             @endif
 
                                             @if ($bisaAlokasi)
-                                                @if ($detail->stock_reserve_id)
+                                                @if ($detail->stock_reserve_id && $reserveStatus !== 'Cancelled')
                                                     @if ($reserveConsumed)
                                                         <span class="label label-success" style="margin-left:2px;">
                                                             <i class="fa fa-check-circle"></i> Sudah Diturunkan
@@ -422,7 +466,7 @@
                                                             {{ $batchInfoByDetail[$detail->id] }}
                                                         </small>
                                                     @endif
-                                                    @if (!$reserveConsumed)
+                                                    @if ($reserveStatus === 'Pending')
                                                         <button type="button" class="btn btn-danger btn-xs btn-batal-alokasi"
                                                             style="margin-left:2px;" title="Batalkan Booking"
                                                             data-detail-id="{{ $detail->id }}"
@@ -449,6 +493,12 @@
                                                         data-pr-item-id="{{ $detail->pr_item_id }}"
                                                         data-nama="{{ $namaIM }}">
                                                         <i class="fa fa-history"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-danger btn-xs btn-batal-ajukan"
+                                                        style="margin-left:2px;" title="Batalkan Pengajuan"
+                                                        data-detail-id="{{ $detail->id }}"
+                                                        data-nama="{{ $namaIM }}">
+                                                        <i class="fa fa-times"></i> Batal
                                                     </button>
                                                 @else
                                                     <button type="button" class="btn btn-warning btn-xs"
@@ -693,7 +743,7 @@
 
                                 <div class="form-group" style="margin-top:10px;">
                                     <label>Keterangan</label>
-                                    <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)"></textarea>
+                                    <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)">Booking dari PPIC untuk {{ $prodDisplay }}</textarea>
                                 </div>
                             </div>
                             <div class="modal-footer">
@@ -762,14 +812,21 @@
                                         value="{{ now()->addDays(7)->format('Y-m-d') }}">
                                 </div>
                                 <div class="form-group">
+                                    <label>Tujuan <span class="text-danger">*</span></label>
+                                    <select name="submission_type" class="form-control" required>
+                                        <option value="warehouse">Cek Gudang</option>
+                                        <option value="purchasing">Langsung ke Purchasing</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
                                     <label>Catatan</label>
-                                    <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk PO {{ $check->purchaseOrder->po_number }}</textarea>
+                                    <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk {{ $prodDisplay }}</textarea>
                                 </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                                 <button type="submit" class="btn btn-warning btn-submit-pr">
-                                    <i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing
+                                    <i class="fa fa-shopping-cart"></i> Ajukan
                                 </button>
                             </div>
                         </form>
@@ -801,7 +858,7 @@
                     </div>
                     <div class="form-group">
                         <label>Keterangan (opsional)</label>
-                        <textarea id="bulk-booking-keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking..."></textarea>
+                        <textarea id="bulk-booking-keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking...">Booking massal dari PPIC untuk {{ $prodDisplay }}</textarea>
                     </div>
                     <hr>
                     <h5><i class="fa fa-list"></i> Bahan Baku yang Akan Dibooking:</h5>
@@ -860,8 +917,15 @@
                             value="{{ now()->addDays(7)->format('Y-m-d') }}" required>
                     </div>
                     <div class="form-group">
+                        <label>Tujuan <span class="text-danger">*</span></label>
+                        <select id="bulk-submission-type" class="form-control" required>
+                            <option value="warehouse">Cek Gudang</option>
+                            <option value="purchasing">Langsung ke Purchasing</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>Catatan</label>
-                        <textarea id="bulk-note" class="form-control" rows="2">Pengajuan massal dari PPIC untuk PO {{ $check->purchaseOrder->po_number }}</textarea>
+                        <textarea id="bulk-note" class="form-control" rows="2">Pengajuan massal dari PPIC untuk {{ $prodDisplay }}</textarea>
                     </div>
                     <hr>
                     <h5><i class="fa fa-list"></i> Item yang Akan Diajukan:</h5>
@@ -882,7 +946,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                     <button type="button" class="btn btn-warning" id="btn-submit-bulk-pr">
-                        <i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing
+                        <i class="fa fa-shopping-cart"></i> Ajukan Semua
                     </button>
                 </div>
             </div>
@@ -969,6 +1033,30 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- ===== MODAL RIWAYAT PERUBAHAN ===== --}}
+    <div class="modal fade" id="modal-riwayat" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-md" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">
+                        <i class="fa fa-history"></i> Riwayat Perubahan
+                        <small class="text-muted">Cek Bahan Baku</small>
+                    </h4>
+                </div>
+                <div class="modal-body" id="riwayat-body">
+                    <div class="text-center" style="padding:30px;">
+                        <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
+                        <p class="text-muted" style="margin-top:10px;">Memuat data...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                </div>
             </div>
         </div>
     </div>
@@ -1146,6 +1234,30 @@ $(document).ready(function() {
                 }
             });
         }
+    });
+
+    $('#btn-lihat-riwayat').on('click', function() {
+        $('#riwayat-body').html('<div class="text-center" style="padding:30px;"><i class="fa fa-spinner fa-spin fa-2x text-muted"></i><p class="text-muted" style="margin-top:10px;">Memuat data...</p></div>');
+        $('#modal-riwayat').modal('show');
+        $.get('{{ route("ppic.material-check.detail-history", $check->id) }}', function(data) {
+            if (!data || data.length === 0) {
+                $('#riwayat-body').html('<div class="alert alert-info" style="margin:0;">Belum ada riwayat perubahan.</div>');
+                return;
+            }
+            var html = '<table class="table table-condensed table-hover" style="margin:0;"><thead><tr><th>#</th><th>Perubahan</th><th>User</th><th>Waktu</th></tr></thead><tbody>';
+            $.each(data, function(i, r) {
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + r.deskripsi + '</td>' +
+                    '<td>' + r.user + '</td>' +
+                    '<td style="white-space:nowrap;">' + r.waktu + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            $('#riwayat-body').html(html);
+        }).fail(function() {
+            $('#riwayat-body').html('<div class="alert alert-danger" style="margin:0;">Gagal memuat riwayat.</div>');
+        });
     });
 });
 </script>

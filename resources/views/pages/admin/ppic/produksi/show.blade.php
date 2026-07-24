@@ -55,7 +55,6 @@
                     </div>
                     <div class="col-md-6">
                         <table class="table table-bordered">
-                            <tr><th style="width:140px;">Tanggal Produksi</th><td>{{ $production->production_date ? date('d/m/Y', strtotime($production->production_date)) : '-' }}</td></tr>
                             <tr><th>Qty Produksi</th><td>{{ $fmt($production->qty_production) }}</td></tr>
                             <tr><th>Total Produksi</th><td>{{ $fmt($production->total_production) }} {{ $uomSymbol }}</td></tr>
                             @php $firstPoItem = $production->poItems->first(); $firstCheck = $firstPoItem?->check ?? $check; @endphp
@@ -75,6 +74,7 @@
                             <tr>
                                 <th>No. PO</th>
                                 <th>Customer</th>
+                                <th>Brand</th>
                                 <th>Qty</th>
                                 <th>Satuan</th>
                             </tr>
@@ -83,14 +83,15 @@
                             @foreach($production->poItems as $poi)
                                 <tr>
                                     <td>
-                                        @php $p = $poi->check?->purchaseOrder; @endphp
+                                        @php $p = $poi->purchaseOrder ?? $poi->check?->purchaseOrder; @endphp
                                         @if($p)
                                             <a href="{{ route('purchase-orders-in.show', $p->id) }}">{{ $p->po_number }}</a>
                                         @else
                                             -
                                         @endif
                                     </td>
-                                    <td>{{ $poi->check?->purchaseOrder?->customer?->name ?? '-' }}</td>
+                                    <td>{{ $poi->purchaseOrder?->customer?->nama_customer ?? $poi->check?->purchaseOrder?->customer?->nama_customer ?? '-' }}</td>
+                                    <td>{{ $poi->purchaseOrder?->brand?->brand_name ?? $poi->check?->purchaseOrder?->brand?->brand_name ?? '-' }}</td>
                                     <td>{{ $fmt($poi->qty) }}</td>
                                     <td>{{ $poi->check?->uom?->symbol ?? $uomSymbol }}</td>
                                 </tr>
@@ -117,6 +118,7 @@
                                 <th>Tanggal Produksi</th>
                                 <th>Expired Date</th>
                                 <th>Status</th>
+                                <th>Keterangan</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -125,7 +127,7 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $pi->batch_no }}</td>
                                     <td>{{ $fmt($pi->qty) }}</td>
-                                    <td>{{ $fmt($pi->qty / $kgFactor) }}</td>
+                                    <td>{{ $fmt($pi->qty / ($production->netto * $kgFactor)) }}</td>
                                     <td>{{ $pi->machine->machine_name ?? '-' }}</td>
                                     <td>{{ $pi->production_date ? date('d/m/Y', strtotime($pi->production_date)) : '-' }}</td>
                                     <td>{{ $pi->expired_date ? date('d/m/Y', strtotime($pi->expired_date)) : '-' }}</td>
@@ -136,9 +138,10 @@
                                         @endphp
                                         <span class="label {{ $itemLabels[$pi->status] ?? 'label-default' }}">{{ $itemTexts[$pi->status] ?? $pi->status }}</span>
                                     </td>
+                                    <td>{{ $pi->notes ?? '-' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="text-center">Tidak ada item produksi</td></tr>
+                                <tr><td colspan="9" class="text-center">Tidak ada item produksi</td></tr>
                             @endforelse
                         </tbody>
                     </table>

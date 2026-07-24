@@ -32,37 +32,28 @@
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('item_id') ? 'has-error' : '' }}">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
-                                <select name="item_id" id="item_id" class="form-control select2" required>
+                                <select name="item_id" id="item_id" class="form-control" required>
                                     <option value="">-- Pilih Bahan Pengemas --</option>
-                                    @foreach($packagingTypes as $pt)
-                                        @php
-                                            $parts = [];
-                                            if ($pt->product && $pt->product->brand) {
-                                                $parts[] = strtolower($pt->product->brand->brand_name);
-                                            }
-                                            $parts[] = strtolower($pt->package_name);
-                                            if ($pt->product) {
-                                                $parts[] = strtolower($pt->product->name);
-                                            }
-                                            if ($pt->netto && $pt->uom) {
-                                                $netto = $pt->netto;
-                                                if (floor($netto) == $netto) $netto = (int)$netto;
-                                                $parts[] = $netto . ' ' . $pt->uom->symbol;
-                                            }
-                                            if ($pt->supplier) {
-                                                $parts[] = strtolower($pt->supplier->supplier_name);
-                                            }
-                                            $display = implode(' ', $parts);
-                                        @endphp
-                                        <option value="{{ $pt->id }}" {{ old('item_id') == $pt->id ? 'selected' : '' }}>
-                                            {{ $display }}
-                                        </option>
-                                    @endforeach
                                 </select>
                                 @error('item_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
+<div class="col-md-3">
+                            <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
+                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
+                                <select id="uom_id" class="form-control select2" disabled>
+                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
+                                    @foreach($uoms as $uom)
+                                        <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}">
+                                            {{ $uom->name }} ({{ $uom->symbol }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
+                                @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="form-group {{ $errors->has('supplier_id') ? 'has-error' : '' }}">
                                 <label>Supplier <span class="text-danger">*</span></label>
                                 <select id="supplier_id" class="form-control" required disabled>
@@ -222,7 +213,32 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+    $('.select2').not('#item_id').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    $('#item_id').select2({
+        ajax: {
+            url: '{{ route("warehouse.gudang-bk.search-packaging-types") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama bahan pengemas...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
 
     // Normalize numeric input: comma → dot, strip thousand separators
     function normalizeNumericInput($el) {
@@ -274,8 +290,10 @@ $(document).ready(function () {
 
                 // UOM (hidden, auto-fill)
                 if (res.uom && res.has_uom) {
+                    $uomSelect.val(res.uom.id).prop('disabled', true);
                     $('#uom_id_hidden').val(res.uom.id);
                 } else {
+                    $uomSelect.prop('disabled', false).val('');
                     $('#uom_id_hidden').val('');
                 }
             })

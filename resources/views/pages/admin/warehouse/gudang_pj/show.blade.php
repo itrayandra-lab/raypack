@@ -127,12 +127,18 @@
                                 <th>Tanggal</th>
                                 <th>Jenis</th>
                                 <th>Qty Perubahan</th>
+                                <th>Sisa</th>
                                 <th>Referensi</th>
                                 <th>Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
+                            @php $runningBalance = (float) $stock->qty_available; @endphp
                             @forelse($movements as $mv)
+                            @php
+                                $sisaSetelah = $runningBalance;
+                                $runningBalance = $runningBalance - (float) $mv->qty_change;
+                            @endphp
                             <tr>
                                 <td>{{ \Carbon\Carbon::parse($mv->transaction_date)->format('d/m/Y') }}</td>
                                 <td>
@@ -145,12 +151,13 @@
                                 <td class="{{ $mv->qty_change >= 0 ? 'text-success' : 'text-danger' }}">
                                     {{ $mv->qty_change >= 0 ? '+' : '' }}{{ fmt_qty($mv->qty_change) }}
                                 </td>
+                                <td class="text-bold">{{ fmt_qty($sisaSetelah) }}</td>
                                 <td>{{ $mv->reference_no ?? '-' }}</td>
                                 <td>{{ $mv->notes ?? '-' }}</td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted">Belum ada riwayat pergerakan.</td>
+                                <td colspan="6" class="text-center text-muted">Belum ada riwayat pergerakan.</td>
                             </tr>
                             @endforelse
                         </tbody>

@@ -17,6 +17,7 @@ class PpicPermissionSeeder extends Seeder
             'ppic.material-check.booking'          => ['PPIC'],
             'ppic.material-check.cancel-booking'    => ['PPIC', 'Admin'],
             'ppic.material-check.view-all'         => ['Admin'],
+            'ppic.material-check.update-status-po' => ['PPIC', 'Admin'],
             'ppic.packaging-check.view'            => ['PPIC', 'Admin'],
             'ppic.packaging-check.create'           => ['PPIC'],
             'ppic.packaging-check.manage'           => ['PPIC'],

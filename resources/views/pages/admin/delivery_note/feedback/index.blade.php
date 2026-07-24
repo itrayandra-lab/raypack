@@ -236,6 +236,33 @@
         </div>
     </div>
 </div>
+<!-- Modal Ganti Formulasi Trial -->
+<div class="modal fade" id="gantiFormulaModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-exchange"></i> Ganti Formulasi Trial</h4>
+            </div>
+            <form id="ganti-formula-form">
+                @csrf
+                <input type="hidden" id="ganti-formula-item-id" name="item_id">
+                <input type="hidden" id="ganti-formula-selected-id" name="formula_id">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Cari Formulasi <span class="text-danger">*</span></label>
+                        <select id="ganti-formula-select" class="form-control" style="width:100%;"></select>
+                        <small class="text-muted">Cari berdasarkan nomor formula atau nama produk. Hanya formula dengan status Release yang ditampilkan.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 <!-- Modal Riwayat Catatan -->
 <div class="modal fade" id="notesHistoryModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
@@ -682,6 +709,92 @@ $(document).ready(function() {
         });
     });
     @endcan
+
+    // Ganti Formulasi Trial
+    $(document).on('click', '.btn-ganti-formula', function() {
+        const itemId = $(this).data('item-id');
+        $('#ganti-formula-item-id').val(itemId);
+        $('#gantiFormulaModal').modal('show');
+    });
+
+    $('#gantiFormulaModal').on('shown.bs.modal', function() {
+        if (!$('#ganti-formula-select').hasClass('select2-hidden-accessible')) {
+            $('#ganti-formula-select').select2({
+                placeholder: 'Cari formulasi...',
+                allowClear: true,
+                theme: 'bootstrap',
+                dropdownParent: $('#gantiFormulaModal'),
+                ajax: {
+                    url: "{{ route('delivery-note.feedback.search-formulas-release') }}",
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return {
+                            q: params.term,
+                            page: params.page || 1
+                        };
+                    },
+                    processResults: function(data) {
+                        return {
+                            results: data.results,
+                            pagination: data.pagination
+                        };
+                    },
+                    cache: true
+                },
+                minimumInputLength: 0
+            });
+        }
+    });
+
+    $('#ganti-formula-select').on('change', function() {
+        $('#ganti-formula-selected-id').val($(this).val());
+    });
+
+    $('#ganti-formula-form').on('submit', function(e) {
+        e.preventDefault();
+
+        const formulaId = $('#ganti-formula-selected-id').val();
+        if (!formulaId) {
+            Swal.fire({ icon: 'warning', title: 'Peringatan', text: 'Silakan pilih formulasi terlebih dahulu' });
+            return;
+        }
+
+        $.ajax({
+            url: "{{ route('delivery-note.feedback.replace-formula') }}",
+            method: 'POST',
+            data: {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                item_id: $('#ganti-formula-item-id').val(),
+                formula_id: formulaId,
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#gantiFormulaModal').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(function() {
+                        table.ajax.reload();
+                        updateStatusCounts();
+                    });
+                }
+            },
+            error: function(xhr) {
+                let msg = 'Terjadi kesalahan';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                Swal.fire({ icon: 'error', title: 'Error', text: msg });
+            }
+        });
+    });
+
+    $('#gantiFormulaModal').on('hidden.bs.modal', function() {
+        $('#ganti-formula-select').val(null).trigger('change');
+        $('#ganti-formula-selected-id').val('');
+    });
 
     // Init tooltip untuk badge catatan
     $(document).on('mouseenter', '.btn-show-notes', function() {

@@ -26,13 +26,8 @@
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('ingredient_master_id') ? 'has-error' : '' }}">
                                 <label>Bahan Baku <span class="text-danger">*</span></label>
-                                <select name="ingredient_master_id" id="ingredient_master_id" class="form-control select2" required>
+                                <select name="ingredient_master_id" id="ingredient_master_id" class="form-control" required>
                                     <option value="">-- Pilih Bahan Baku --</option>
-                                    @foreach($ingredientMasters as $im)
-                                        <option value="{{ $im->id }}" {{ old('ingredient_master_id') == $im->id ? 'selected' : '' }}>
-                                            {{ $im->name }}
-                                        </option>
-                                    @endforeach
                                 </select>
                                 @error('ingredient_master_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
@@ -264,7 +259,32 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+    $('.select2').not('#ingredient_master_id').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    $('#ingredient_master_id').select2({
+        ajax: {
+            url: '{{ route("warehouse.gudang-bb.search-ingredient-masters") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama bahan baku...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
 
     // Normalize numeric input: comma → dot, strip thousand separators
     function normalizeNumericInput($el) {

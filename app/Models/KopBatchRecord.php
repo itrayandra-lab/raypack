@@ -10,6 +10,7 @@ class KopBatchRecord extends Model
 
     protected $fillable = [
         'number',
+        'type',
         'effective_date',
         'replaces_id',
         'prepared_by_id',
@@ -21,6 +22,11 @@ class KopBatchRecord extends Model
         'is_active',
         'created_by',
         'updated_by',
+    ];
+
+    const TYPES = [
+        'packaging'    => 'Packaging',
+        'raw_material' => 'Raw Material',
     ];
 
     protected function casts(): array

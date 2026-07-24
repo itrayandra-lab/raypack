@@ -34,7 +34,11 @@
                     </td>
                     <td><span class="label label-{{ $t['color'] }}">{{ $t['label'] }}</span></td>
                     <td>
-                        {{ $item->item_name ?? '-' }}
+                        @if($item->item_type === 'PACKAGING' && $item->packagingType)
+                            {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                        @else
+                            {{ $item->item_name ?? '-' }}
+                        @endif
                         @if($isUrgent && $item->required_date)
                             @php $diff = now()->startOfDay()->diffInDays($item->required_date, false); @endphp
                             <br><small class="text-danger"><i class="fa fa-exclamation-circle"></i>

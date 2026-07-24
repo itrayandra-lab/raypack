@@ -18,7 +18,13 @@
                                 <td width="35%"><strong>Nama Item</strong></td>
                                 <td width="5%">:</td>
                                 <td>
-                                    <strong class="text-primary" style="font-size:16px">{{ $item->item_name }}</strong>
+                                    <strong class="text-primary" style="font-size:16px">
+                                        @if($item->item_type === 'PACKAGING' && $item->packagingType)
+                                            {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                        @else
+                                            {{ $item->item_name }}
+                                        @endif
+                                    </strong>
                                     <br><span class="badge badge-primary">{{ $item->item_type === 'PACKAGING' ? 'Bahan Pengemas' : $item->item_type }}</span>
                                 </td>
                             </tr>

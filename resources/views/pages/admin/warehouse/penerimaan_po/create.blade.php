@@ -95,7 +95,13 @@
                     @if(($isIngredient || $isPackaging) && $item->qty_sisa > 0)
                     <div class="panel panel-default" style="margin-bottom:16px">
                         <div class="panel-heading" style="background:#f5f5f5; padding:10px 15px">
-                            <strong style="font-size:14px">#{{ $loop->iteration }}. {{ $item->item_name }}</strong>
+                            <strong style="font-size:14px">#{{ $loop->iteration }}.
+                                @if($isPackaging && $item->packagingType)
+                                    {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                @else
+                                    {{ $item->item_name }}
+                                @endif
+                            </strong>
                             <span class="pull-right text-muted" style="font-size:12px">
                                 Sisa: <strong class="text-primary sisa-value">{{ rtrim(rtrim(number_format($item->qty_sisa, 3, '.', ''), '0'), '.') }} {{ $item->uom?->symbol }}</strong>
                             </span>
@@ -104,7 +110,7 @@
                             <input type="hidden" name="items[{{ $idx }}][procurement_order_item_id]" value="{{ $item->id }}">
                             <input type="hidden" name="items[{{ $idx }}][item_type]" value="{{ $item->item_type }}">
                             <input type="hidden" name="items[{{ $idx }}][item_id]" value="{{ $item->item_id }}">
-                            <input type="hidden" name="items[{{ $idx }}][item_name]" value="{{ $item->item_name }}">
+                            <input type="hidden" name="items[{{ $idx }}][item_name]" value="{{ $isPackaging && $item->packagingType ? \App\Models\PackagingType::formatDisplayName($item->packagingType) : $item->item_name }}">
                             <input type="hidden" name="items[{{ $idx }}][uom_id]" value="{{ $item->uom_id }}">
                             <input type="hidden" name="items[{{ $idx }}][uom_symbol]" value="{{ $item->uom?->symbol }}">
 
@@ -151,6 +157,7 @@
                                         {{-- JS akan generate input per kemasan di sini --}}
                                     </div>
 
+                                    @if(!$isPackaging)
                                     <div class="form-group">
                                         <label>Upload COA</label>
                                         <input type="file" name="items[{{ $idx }}][coa_file]"
@@ -158,6 +165,8 @@
                                             accept=".pdf,.jpg,.jpeg,.png">
                                         <small class="text-muted">PDF/Image max 10MB (opsional)</small>
                                     </div>
+                                    @endif
+
                                 </div>
 
                                 {{-- KOLOM KANAN --}}
@@ -304,55 +313,89 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function() {
+    function getItemType(idx) {
+        return $('input[name="items[' + idx + '][item_type]"]').val();
+    }
+
+    function getPrefix(itemType) {
+        return itemType === 'PACKAGING' ? 'BK' : 'BB';
+    }
+
+    function fetchBatchCodes(idx, jumlah, callback) {
+        var itemType = getItemType(idx);
+        var prefix = getPrefix(itemType);
+        var dateIn = $('input[name="date_in"]').val();
+
+        $.ajax({
+            url: '{{ route("warehouse.penerimaan-po.generate-batch-codes") }}',
+            data: { prefix: prefix, jumlah: jumlah, date_in: dateIn },
+            success: function(res) {
+                callback(res.codes || []);
+            },
+            error: function() {
+                callback([]);
+            }
+        });
+    }
+
     // Generate input per kemasan
     function renderKemasan(idx, jumlah) {
         const $list = $('#kemasan-list-' + idx);
         const uomSymbol = $('#qty-total-uom-' + idx).text();
-        const sisa = getSisa(idx);
 
-        let html = '<div class="row" style="margin-bottom:8px;font-weight:800;color:#d35400;padding:8px 15px;border-bottom:3px solid #f39c12;border-left:4px solid #e67e22;background:#fff8f0;border-radius:4px">' +
-            '<div class="col-sm-12"><i class="fa fa-cubes" style="margin-right:6px"></i><strong>Daftar Kemasan</strong></div></div>';
+        $list.html('<div class="text-muted" style="padding:10px"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
 
-        for (var i = 1; i <= jumlah; i++) {
-            var lastItem = (i === jumlah);
-            var borderLeft = lastItem ? '4px solid #27ae60;background:#f0faf4' : '1px solid #ddd';
-            var extraLabel = lastItem ? ' <small class="text-muted">(otomatis)</small>' : '';
-            html += '<div class="row" style="margin-bottom:4px;align-items:center;padding:4px 15px;border-left:' + borderLeft + '">' +
-                '<div class="col-xs-4"><strong>Kemasan ' + i + '</strong>' + extraLabel + '</div>' +
-                '<div class="col-xs-8"><div class="input-group">' +
-                '<input type="number" name="items[' + idx + '][kemasan][' + (i - 1) + '][qty]" ' +
-                'class="form-control qty-kemasan" data-idx="' + idx + '" ' +
-                'data-kemasan="' + i + '" data-jumlah="' + jumlah + '" data-last="' + (lastItem ? '1' : '0') + '" ' +
-                'min="0.001" step="0.001" required placeholder="0" style="font-weight:bold">' +
-                '<span class="input-group-addon">' + uomSymbol + '</span></div></div></div>';
-        }
+        fetchBatchCodes(idx, jumlah, function(codes) {
+            const sisa = getSisa(idx);
 
-        $list.html(html);
+            var html = '<div class="row" style="margin-bottom:6px;font-weight:800;color:#d35400;padding:8px 15px;border-bottom:3px solid #f39c12;border-left:4px solid #e67e22;background:#fff8f0;border-radius:4px">' +
+                '<div class="col-sm-12"><i class="fa fa-cubes" style="margin-right:6px"></i><strong>Daftar Kemasan</strong></div></div>';
 
-        // Auto-distribute equally
-        if (jumlah > 0 && sisa > 0) {
-            var defaultQty = parseFloat((sisa / jumlah).toFixed(3));
-            var sum = 0;
-            $('.qty-kemasan[data-idx="' + idx + '"]').not('[data-last="1"]').each(function() {
-                $(this).val(defaultQty);
-                sum += defaultQty;
-            });
-            // Last = remainder
-            var lastQty = parseFloat((sisa - sum).toFixed(3));
-            if (lastQty < 0.001) lastQty = 0.001;
-            $('.qty-kemasan[data-idx="' + idx + '"][data-last="1"]').val(lastQty);
-            calculateTotal(idx);
-        }
+            for (var i = 1; i <= jumlah; i++) {
+                var lastItem = (i === jumlah);
+                var borderLeft = lastItem ? '4px solid #27ae60;background:#f0faf4' : '1px solid #ddd';
+                var extraLabel = lastItem ? ' <small class="text-muted">(otomatis)</small>' : '';
+                var batchCode = (codes && codes[i - 1]) || '';
+
+                html += '<div class="row" style="margin-bottom:4px;align-items:center;padding:4px 15px;border-left:' + borderLeft + '">' +
+                    '<div class="col-xs-4" style="padding-right:4px">' +
+                    '<input type="text" name="items[' + idx + '][kemasan][' + (i - 1) + '][batch_number]" ' +
+                    'class="form-control input-sm" value="' + batchCode + '" ' +
+                    'placeholder="Batch" style="font-family:monospace;font-weight:bold;font-size:12px">' +
+                    '</div>' +
+                    '<div class="col-xs-3" style="padding:0 4px;line-height:28px;white-space:nowrap"><strong>Kemasan ' + i + '</strong>' + extraLabel + '</div>' +
+                    '<div class="col-xs-5" style="padding-left:4px"><div class="input-group input-group-sm">' +
+                    '<input type="number" name="items[' + idx + '][kemasan][' + (i - 1) + '][qty]" ' +
+                    'class="form-control qty-kemasan" data-idx="' + idx + '" ' +
+                    'data-kemasan="' + i + '" data-jumlah="' + jumlah + '" data-last="' + (lastItem ? '1' : '0') + '" ' +
+                    'min="0.001" step="0.001" required placeholder="0" style="font-weight:bold">' +
+                    '<span class="input-group-addon">' + uomSymbol + '</span></div></div></div>';
+            }
+
+            $list.html(html);
+
+            // Auto-distribute equally
+            if (jumlah > 0 && sisa > 0) {
+                var defaultQty = parseFloat((sisa / jumlah).toFixed(3));
+                var sum = 0;
+                $('.qty-kemasan[data-idx="' + idx + '"]').not('[data-last="1"]').each(function() {
+                    $(this).val(defaultQty);
+                    sum += defaultQty;
+                });
+                var lastQty = parseFloat((sisa - sum).toFixed(3));
+                if (lastQty < 0.001) lastQty = 0.001;
+                $('.qty-kemasan[data-idx="' + idx + '"][data-last="1"]').val(lastQty);
+                calculateTotal(idx);
+            }
+        });
     }
 
     function getSisa(idx) {
         var sisaText = $('.panel[data-idx="' + idx + '"]').find('.sisa-value').text().trim();
-        // Format: "33.333 kg" — ambil angka pertama
         var parts = sisaText.split(' ');
         return parseFloat(parts[0]) || 0;
     }
 
-    // Hitung total semua kemasan
     function calculateTotal(idx) {
         var total = 0;
         $('.qty-kemasan[data-idx="' + idx + '"]').each(function() {
@@ -362,7 +405,6 @@ $(document).ready(function() {
         $('#qty-total-' + idx).val(formatted);
     }
 
-    // Recalculate last kemasan when any non-last changes
     function recalcLast(idx) {
         var sisa = getSisa(idx);
         var sum = 0;
@@ -380,19 +422,16 @@ $(document).ready(function() {
         calculateTotal(idx);
     }
 
-    // Event: jumlah kemasan berubah
     $('.jumlah-kemasan').on('input change', function() {
         const idx = $(this).data('idx');
         const jumlah = parseInt($(this).val()) || 0;
         renderKemasan(idx, Math.max(1, jumlah));
     });
 
-    // Delegated: user edit qty kemasan
     $(document).on('input', '.qty-kemasan', function() {
         const $input = $(this);
         const idx = $input.data('idx');
         const isLast = $input.data('last') == '1';
-
         if (isLast) {
             calculateTotal(idx);
         } else {
@@ -405,7 +444,6 @@ $(document).ready(function() {
         calculateTotal(idx);
     });
 
-    // Inisialisasi awal
     $('.jumlah-kemasan').each(function() {
         const idx = $(this).data('idx');
         const jumlah = parseInt($(this).val()) || 1;
@@ -434,6 +472,7 @@ $(document).ready(function() {
             if (itemIdInput.length === 0) return; // Skip jika bukan panel item
             
             const itemIndex = itemIdInput.attr('name').match(/\[(\d+)\]/)[1];
+            const itemType = $('input[name="items[' + itemIndex + '][item_type]"]').val();
             
             // Cek kategori item
             const category = $panel.find('select[name="items[' + itemIndex + '][item_category]"]').val();
@@ -441,16 +480,18 @@ $(document).ready(function() {
                 missingFields.push('Kategori Item untuk "' + itemName + '"');
             }
             
-            // Cek tanggal kedaluwarsa
-            const expiredDate = $panel.find('input[name="items[' + itemIndex + '][expired_date]"]').val();
-            if (!expiredDate) {
-                missingFields.push('Tanggal Kedaluwarsa untuk "' + itemName + '"');
-            }
-            
-            // Cek COA file
-            const coaFile = $panel.find('input[name="items[' + itemIndex + '][coa_file]"]')[0];
-            if (!coaFile || !coaFile.files || coaFile.files.length === 0) {
-                missingFields.push('Upload COA untuk "' + itemName + '"');
+            if (itemType !== 'PACKAGING') {
+                // Cek tanggal kedaluwarsa (hanya untuk INGREDIENT)
+                const expiredDate = $panel.find('input[name="items[' + itemIndex + '][expired_date]"]').val();
+                if (!expiredDate) {
+                    missingFields.push('Tanggal Kedaluwarsa untuk "' + itemName + '"');
+                }
+                
+                // Cek COA file (hanya untuk INGREDIENT)
+                const coaFile = $panel.find('input[name="items[' + itemIndex + '][coa_file]"]')[0];
+                if (!coaFile || !coaFile.files || coaFile.files.length === 0) {
+                    missingFields.push('Upload COA untuk "' + itemName + '"');
+                }
             }
         });
         

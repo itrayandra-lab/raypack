@@ -149,7 +149,7 @@
                                     value="{{ old('qty_produksi', $poItem->qty) }}">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        {{-- <div class="col-md-4">
                             <div class="form-group">
                                 <label>Overhead</label>
                                 <div class="input-group">
@@ -168,7 +168,9 @@
                                 <input type="number" name="overhead_value" id="overhead_value"
                                     class="form-control" step="0.001" min="0" value="{{ old('overhead_value', 0) }}">
                             </div>
-                        </div>
+                        </div> --}}
+                        <input type="hidden" name="overhead_type" value="None">
+                        <input type="hidden" name="overhead_value" value="0">
                     </div>
 
                     <div class="row" style="margin-top:12px;">
@@ -194,6 +196,47 @@
                         </div>
                     </div>
 
+                    {{-- Packaging Type Selection --}}
+                    <div class="panel panel-default" style="margin-top:16px;">
+                        <div class="panel-heading">
+                            <h4 class="panel-title"><i class="fa fa-cube"></i> Pilih Kemasan</h4>
+                        </div>
+                        <div class="panel-body">
+                            <div class="row">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label>Cari & Pilih Kemasan</label>
+                                        <select id="select-packaging-type" class="form-control" style="width:100%;"></select>
+                                    </div>
+                                </div>
+                                <div class="col-md-2" style="padding-top:25px;">
+                                    <button type="button" id="btn-add-packaging" class="btn btn-success" style="width:100%;">
+                                        <i class="fa fa-plus"></i> Tambah
+                                    </button>
+                                </div>
+                            </div>
+
+                            <table class="table table-bordered" id="table-selected-packaging" style="margin-top:12px;margin-bottom:0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:5%;">#</th>
+                                        <th>Nama Kemasan</th>
+                                        <th>Supplier</th>
+                                        <th style="width:15%;">Qty Kebutuhan</th>
+                                        <th style="width:8%;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr id="no-packaging-row">
+                                        <td colspan="5" class="text-center text-muted">Belum ada kemasan dipilih</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div id="packaging-hidden-inputs"></div>
+                        </div>
+                    </div>
+
                     <div class="row" style="margin-top:16px;">
                         <div class="col-md-12">
                             <a href="{{ route('ppic.packaging-check.index') }}" class="btn btn-default">
@@ -212,11 +255,20 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+.select2-container--open .select2-dropdown {
+    min-width: 100% !important;
+}
+</style>
+@endpush
 @push('scripts')
 <script>
 $(document).ready(function() {
     var netto = {{ (float) ($poItem->netto ?? 0) }};
     var uomSymbol = '{{ $poItem->uom ? $poItem->uom->symbol : '' }}';
+    var selectedPackaging = {};
+    var rowIndex = 0;
 
     function updatePreview() {
         var qty = parseFloat($('#qty_produksi').val()) || 0;
@@ -253,7 +305,130 @@ $(document).ready(function() {
         }
     }
 
-    $('#qty_produksi, #overhead_type, #overhead_value').on('input change', updatePreview);
+    function syncHiddenInputs() {
+        var container = $('#packaging-hidden-inputs');
+        container.empty();
+        var keys = Object.keys(selectedPackaging);
+        keys.forEach(function(key, idx) {
+            var item = selectedPackaging[key];
+            container.append('<input type="hidden" name="packaging_types[' + idx + '][packaging_type_id]" value="' + item.id + '">');
+            container.append('<input type="hidden" name="packaging_types[' + idx + '][qty_kebutuhan]" value="' + item.qty + '">');
+        });
+    }
+
+    function renderTable() {
+        var tbody = $('#table-selected-packaging tbody');
+        tbody.empty();
+        var keys = Object.keys(selectedPackaging);
+        if (keys.length === 0) {
+            tbody.html('<tr id="no-packaging-row"><td colspan="5" class="text-center text-muted">Belum ada kemasan dipilih</td></tr>');
+            syncHiddenInputs();
+            return;
+        }
+        keys.forEach(function(key, idx) {
+            var item = selectedPackaging[key];
+            var tr = '<tr>' +
+                '<td class="text-center">' + (idx + 1) + '</td>' +
+                '<td>' + $('<span>').text(item.text).html() + '</td>' +
+                '<td>' + (item.supplier_name ? $('<span>').text(item.supplier_name).html() : '<span class="text-muted">-</span>') + '</td>' +
+                '<td>' +
+                    '<input type="number" name="_qty_' + key + '" class="form-control input-sm qty-kebutuhan" data-key="' + key + '" value="' + item.qty + '" step="0.001" min="0.001" style="width:100%;">' +
+                '</td>' +
+                '<td class="text-center">' +
+                    '<button type="button" class="btn btn-danger btn-xs btn-remove-packaging" data-key="' + key + '"><i class="fa fa-trash"></i></button>' +
+                '</td>' +
+                '</tr>';
+            tbody.append(tr);
+        });
+        syncHiddenInputs();
+    }
+
+    $('#select-packaging-type').select2({
+        ajax: {
+            url: '{{ route("ppic.packaging-check.search-packaging-types") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama kemasan...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
+
+    $('#btn-add-packaging').on('click', function() {
+        var select = $('#select-packaging-type');
+        var data = select.select2('data');
+        if (!data || !data[0] || !data[0].id) {
+            alert('Silakan pilih kemasan terlebih dahulu.');
+            return;
+        }
+        var item = data[0];
+        if (selectedPackaging[item.id]) {
+            alert('Kemasan "' + item.text + '" sudah ditambahkan.');
+            return;
+        }
+        var qtyProduksi = parseFloat($('#qty_produksi').val()) || 0;
+        if (qtyProduksi <= 0) {
+            alert('Isi Qty Produksi terlebih dahulu.');
+            return;
+        }
+        selectedPackaging[item.id] = {
+            id: item.id,
+            text: item.text,
+            supplier_id: item.supplier_id || null,
+            supplier_name: item.supplier_name || null,
+            qty: qtyProduksi,
+        };
+        renderTable();
+        select.val(null).trigger('change');
+    });
+
+    $(document).on('click', '.btn-remove-packaging', function() {
+        var key = $(this).data('key');
+        delete selectedPackaging[key];
+        renderTable();
+    });
+
+    $(document).on('input change', '.qty-kebutuhan', function() {
+        var key = $(this).data('key');
+        var val = parseFloat($(this).val()) || 0;
+        if (selectedPackaging[key]) {
+            selectedPackaging[key].qty = val;
+            syncHiddenInputs();
+        }
+    });
+
+    $('#form-create-check').on('submit', function(e) {
+        if (Object.keys(selectedPackaging).length === 0) {
+            e.preventDefault();
+            alert('Silakan pilih minimal satu kemasan.');
+            return false;
+        }
+    });
+
+    $('#qty_produksi, #overhead_type, #overhead_value').on('input change', function() {
+        updatePreview();
+        var qtyProduksi = parseFloat($('#qty_produksi').val()) || 0;
+        if (qtyProduksi > 0 && Object.keys(selectedPackaging).length > 0) {
+            Object.keys(selectedPackaging).forEach(function(key) {
+                selectedPackaging[key].qty = qtyProduksi;
+            });
+            renderTable();
+        }
+    });
     updatePreview();
 });
 </script>

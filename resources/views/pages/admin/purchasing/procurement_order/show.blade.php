@@ -133,7 +133,15 @@
                                         $t = $typeMap[$item->item_type] ?? [$item->item_type, 'default'];
                                     @endphp
                                     <span class="label label-{{ $t[1] }}" style="font-size:10px">{{ $t[0] }}</span><br>
-                                    <strong>{{ $item->item_name }}</strong>
+                                    <strong>
+                                        @if($item->item_type === 'PACKAGING' && $item->packagingType)
+                                            {{ \App\Models\PackagingType::formatDisplayName($item->packagingType) }}
+                                        @elseif($item->item_type === 'INGREDIENT' && $item->ingredientTechnical)
+                                            {{ $item->ingredientTechnical->ingredient_name }}
+                                        @else
+                                            {{ $item->item_name }}
+                                        @endif
+                                    </strong>
                                     @if($item->note)
                                         <br><small class="text-muted"><i class="fa fa-comment-o"></i> {{ $item->note }}</small>
                                     @endif

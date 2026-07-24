@@ -30,13 +30,8 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Bahan Baku <span class="text-danger">*</span></label>
-                                <select name="item_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Bahan Baku --</option>
-                                    @foreach($items as $item)
-                                        <option value="{{ $item->id }}" {{ $stock->item_id == $item->id ? 'selected' : '' }}>
-                                            {{ $item->ingredient_name }}
-                                        </option>
-                                    @endforeach
+                                <select name="item_id" id="item_id" class="form-control" required>
+                                    <option value="{{ $stock->item_id }}" selected>{{ $stock->item->ingredient_name ?? 'Pilih Bahan Baku' }}</option>
                                 </select>
                             </div>
                         </div>
@@ -247,7 +242,32 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+    $('.select2').not('#item_id').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    $('#item_id').select2({
+        ajax: {
+            url: '{{ route("warehouse.gudang-bb.search-ingredients-technical") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama bahan baku...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
 
     // Conversion factors
     const conversionFactors = {

@@ -171,7 +171,11 @@
                             <tr data-item-id="{{ $item->id }}">
                             <td class="text-center">{{ $index + 1 }}</td>
                             @php
-                                $prodDisplay = $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '';
+                                $prodDisplay = match($item->item_type) {
+                                    'INGREDIENT' => $item->ingredient?->ingredient_name ?? '-',
+                                    'PACKAGING' => $item->packaging ? \App\Models\PackagingType::formatDisplayName($item->packaging) : '-',
+                                    default => $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '',
+                                };
                                 $desc = $item->display_description;
                                 $itemLabel = $desc ? trim($desc . ($prodDisplay ? ' - ' . $prodDisplay : '')) : ($prodDisplay ?: '-');
                             @endphp
@@ -332,10 +336,10 @@
                         
                         {{-- PPIC/Regis can Process (Confirmed → Process) --}}
                         @if($canProcessPO && !$hasPendingRequest)
-                            <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                            {{-- <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
-                            </form>
+                            </form> --}}
                         @endif
                         
                     @elseif($status === 'PENDING_PO')

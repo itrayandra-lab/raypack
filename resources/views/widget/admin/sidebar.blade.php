@@ -608,68 +608,94 @@
                 @endif
                 
                 <!-- Gudang Bahan Baku -->
-                @if(auth()->user()->can('wh-ing.purchase.view') || auth()->user()->can('wh-ing.stock.view') || auth()->user()->can('wh-ing.stock.release') || auth()->user()->can('wh-ing.return.view'))
+                @canany(['wh-ing.purchase.view', 'wh-ing.stock.view', 'wh-ing.stock.release', 'wh-ing.return.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Baku - Pembelian', 'Gudang Bahan Baku - Stok', 'Gudang Bahan Baku - Status Item Stok', 'Gudang Bahan Baku - Pengeluaran', 'Gudang Bahan Baku - Retur Barang']) }}">
                         <i class="fa fa-inbox"></i> <span>Gudang Bahan Baku</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('wh-ing.purchase.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Pembelian') }}" href="{{ route('warehouse.gudang-bb.pembelian') }}">
                                 <i class="mdi mdi-circle-small"></i> Pembelian
                             </a>
                         </li>
+                        @endcan
+                        @can('wh-ing.stock.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Stok') }}" href="{{ route('warehouse.gudang-bb.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Baku - Status Item Stok') }}" href="{{ route('warehouse.gudang-bb.stock-condition') }}">
+                                <i class="mdi mdi-circle-small"></i> Status Item Stok
+                            </a>
+                        </li>
+                        @endcan
+                        @can('wh-ing.stock.release')
+                        <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Pengeluaran') }}" href="{{ route('warehouse.gudang-bb.pengeluaran') }}">
                                 <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
+                        @endcan
+                        @can('wh-ing.return.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Baku - Retur Barang') }}" href="{{ route('warehouse.retur-barang.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Retur Barang
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
-                @endif
+                @endcanany
 
                 <!-- Gudang Bahan Pengemas -->
-                @if(auth()->user()->can('wh-bk.purchase.view') || auth()->user()->can('wh-bk.stock.view') || auth()->user()->can('wh-bk.stock.release') || auth()->user()->can('wh-bk.return.view'))
+                @canany(['wh-bk.purchase.view', 'wh-bk.stock.view', 'wh-bk.stock.release', 'wh-bk.return.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
+                        class="waves-effect {{ isActive($page, ['Gudang Bahan Pengemas - Pembelian', 'Gudang Bahan Pengemas - Stok', 'Gudang Bahan Pengemas - Status Item Stok', 'Gudang Bahan Pengemas - Pengeluaran', 'Gudang Bahan Pengemas - Retur Barang']) }}">
                         <i class="fa fa-cube"></i> <span>Gudang Pengemas</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('wh-bk.purchase.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Pembelian') }}" href="{{ route('warehouse.gudang-bk.pembelian') }}">
                                 <i class="mdi mdi-circle-small"></i> Pembelian
                             </a>
                         </li>
+                        @endcan
+                        @can('wh-bk.stock.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Stok') }}" href="{{ route('warehouse.gudang-bk.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
+                            <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Status Item Stok') }}" href="{{ route('warehouse.gudang-bk.stock-condition') }}">
+                                <i class="mdi mdi-circle-small"></i> Status Item Stok
+                            </a>
+                        </li>
+                        @endcan
+                        @can('wh-bk.stock.release')
+                        <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Pengeluaran') }}" href="{{ route('warehouse.gudang-bk.pengeluaran') }}">
                                 <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
+                        @endcan
+                        @can('wh-bk.return.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Bahan Pengemas - Retur Barang') }}" href="{{ route('warehouse.retur-barang-kemasan.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Retur Barang
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
-                @endif
+                @endcanany
 
                 <!-- Gudang Produk Jadi -->
                 @if(auth()->user()->can('gudang-pj.view'))
@@ -721,13 +747,14 @@
                 @endif
 
                 <!-- Quality Control -->
-                @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.process') || auth()->user()->can('view kop-batch-record'))
+                @canany(['qc.view', 'qc.process', 'view kop-batch-record'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Filling', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('qc.view')
                         <li class="sidebar-label">Pengecekan</li>
                         <li>
                             <a class="{{ isActive($page, 'QC - Bahan Baku') }}" href="{{ route('warehouse.qc.bahan-baku') }}">
@@ -739,7 +766,7 @@
                                 <i class="mdi mdi-circle-small"></i> Gudang Kemasan
                             </a>
                         </li>
-                        <li>
+<li>
                             <a class="{{ isActive($page, 'QC - Produk Jadi') }}" href="{{ route('warehouse.qc.produk-jadi') }}">
                                 <i class="mdi mdi-circle-small"></i> Gudang Produk Jadi
                             </a>
@@ -761,8 +788,9 @@
                             </a>
                         </li>
                         @endcan
-                        <li class="sidebar-label">Dokumen</li>
+                        @endcan
                         @can('view kop-batch-record')
+                        <li class="sidebar-label">Dokumen</li>
                         <li>
                             <a class="{{ isActive($page, 'Kop Batch Record') }}" href="{{ route('qc.kop-batch-records.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Kop Batch Record
@@ -771,7 +799,7 @@
                         @endcan
                     </ul>
                 </li>
-                @endif
+                @endcanany
 
                 <!-- PPIC -->
                 @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage'])
@@ -951,6 +979,13 @@
                     </a>
                 </li>
                 @endcan
+
+                <!-- Discussion -->
+                <li>
+                    <a href="{{ route('discussion.index') }}" class="waves-effect {{ isActive($page, 'Diskusi') }}">
+                        <i class="fa fa-comments"></i><span>Diskusi</span>
+                    </a>
+                </li>
 
             </ul>
         </div>

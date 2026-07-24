@@ -28,17 +28,8 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="formula_id">Formulasi <span class="text-danger">*</span></label>
-                                        <select class="form-control select2" id="formula_id" name="formula_id" required>
+                                        <select class="form-control" id="formula_id" name="formula_id" required style="width:100%;">
                                             <option value="">-- Pilih Formulasi --</option>
-                                            @foreach($formulas as $formula)
-                                                <option value="{{ $formula->id }}" 
-                                                        data-formula-no="{{ $formula->formula_no }}"
-                                                        data-product-name="{{ $formula->product_name }}"
-                                                        data-customer="{{ $formula->customer ? $formula->customer->full_name : '' }}"
-                                                        data-trial-no="{{ $formula->trial_no }}">
-                                                    {{ $formula->formula_no }} - {{ $formula->product_name }}
-                                                </option>
-                                            @endforeach
                                         </select>
                                     </div>
                                 </div>
@@ -202,6 +193,9 @@
 
                     <!-- Procedure Steps UI -->
                     <div id="procedure-section" style="display: none;">
+                        <button type="button" class="btn btn-info" id="btn-import-prosedur" style="margin-bottom:8px;">
+                            <i class="fa fa-copy"></i> Import Prosedur
+                        </button>
                         <div class="panel panel-success">
                             <div class="panel-heading">
                                 <h4 class="panel-title">
@@ -269,6 +263,52 @@
         </div>
     </div>
 </div>
+{{-- Modal Import Prosedur --}}
+<div class="modal fade" id="modal-import-prosedur" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-copy"></i> Import Prosedur</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Cari Formulasi (No. Formulasi / Nama Produk)</label>
+                    <select id="select-formula-import" class="form-control" style="width:100%;"></select>
+                </div>
+                <div id="import-preview" style="display:none;margin-top:12px;">
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h5 class="panel-title">
+                                Prosedur dari <strong id="import-formula-no-label">-</strong>
+                                <span class="badge pull-right" id="import-step-count">0 step</span>
+                            </h5>
+                        </div>
+                        <div class="panel-body" style="padding:0;">
+                            <table class="table table-bordered" style="margin-bottom:0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:10%;">Step</th>
+                                        <th>Prosedur</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="import-prosedur-tbody">
+                                    <tr><td colspan="2" class="text-center text-muted">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-confirm-import" disabled>
+                    <i class="fa fa-import"></i> Import Prosedur
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -316,7 +356,112 @@
 $(document).ready(function() {
     let procedures = [];
     
-    $('.select2').select2();
+    $('#formula_id').select2({
+        ajax: {
+            url: '{{ route("formulation-verification.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return { q: params.term, page: params.page || 1 };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: '-- Pilih Formulasi --',
+        minimumInputLength: 1,
+        allowClear: true,
+        width: '100%',
+    });
+
+    // === Modal Import Prosedur ===
+    $('#select-formula-import').select2({
+        dropdownParent: $('#modal-import-prosedur'),
+        ajax: {
+            url: '{{ route("formulation-verification.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return { q: params.term, page: params.page || 1 };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik no. formulasi atau nama produk...',
+        minimumInputLength: 1,
+        allowClear: true,
+        width: '100%',
+    });
+
+    var importProcedures = [];
+
+    $('#select-formula-import').on('change', function() {
+        var data = $(this).select2('data');
+        if (!data || !data[0] || !data[0].id) {
+            $('#import-preview').hide();
+            $('#btn-confirm-import').prop('disabled', true);
+            return;
+        }
+        var id = data[0].id;
+        $('#import-prosedur-tbody').html('<tr><td colspan="2" class="text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</td></tr>');
+        $('#import-preview').show();
+        $('#btn-confirm-import').prop('disabled', true);
+
+        $.get("{{ route('procedures.get-by-formula', ':id') }}".replace(':id', id))
+            .done(function(res) {
+                importProcedures = res.procedures || [];
+                $('#import-formula-no-label').text(res.formula_no);
+                $('#import-step-count').text(importProcedures.length + ' step');
+
+                var tbody = $('#import-prosedur-tbody');
+                tbody.empty();
+                if (importProcedures.length === 0) {
+                    tbody.append('<tr><td colspan="2" class="text-center text-muted">Formulasi ini belum memiliki prosedur</td></tr>');
+                } else {
+                    importProcedures.forEach(function(p, i) {
+                        tbody.append('<tr><td class="text-center"><span class="phase-badge">' + $('<span>').text(p.phase).html() + '</span></td><td>' + $('<span>').text(p.description).html() + '</td></tr>');
+                    });
+                    $('#btn-confirm-import').prop('disabled', false);
+                }
+            })
+            .fail(function() {
+                $('#import-prosedur-tbody').html('<tr><td colspan="2" class="text-center text-danger">Gagal memuat prosedur</td></tr>');
+            });
+    });
+
+    $('#btn-import-prosedur').on('click', function() {
+        importProcedures = [];
+        $('#select-formula-import').val(null).trigger('change');
+        $('#import-preview').hide();
+        $('#btn-confirm-import').prop('disabled', true);
+        $('#modal-import-prosedur').modal('show');
+    });
+
+    $('#btn-confirm-import').on('click', function() {
+        if (importProcedures.length === 0) return;
+
+        importProcedures.forEach(function(p) {
+            procedures.push({ phase: p.phase, description: p.description });
+        });
+        renderTable();
+        $('#modal-import-prosedur').modal('hide');
+        Swal.fire('Sukses', importProcedures.length + ' step prosedur berhasil diimport.', 'success');
+    });
+
+    $('#modal-import-prosedur').on('hidden.bs.modal', function() {
+        $('#select-formula-import').val(null).trigger('change');
+        $('#import-preview').hide();
+        $('#btn-confirm-import').prop('disabled', true);
+    });
 
     $('#formula_id').on('change', function() {
         const val = $(this).val();

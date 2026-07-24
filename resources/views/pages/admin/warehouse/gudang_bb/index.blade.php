@@ -184,13 +184,16 @@
                     </div>
                 @endif
 
-                @can('wh-ing.stock.create')
                 <div style="margin-bottom: 15px;">
+                    @can('wh-ing.stock.create')
                     <a href="{{ route('warehouse.gudang-bb.create') }}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Tambah BB Manual
                     </a>
+                    @endcan
+                    <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-info">
+                        <i class="fa fa-download"></i> Booking Releases
+                    </a>
                 </div>
-                @endcan
 
                 <div class="table-responsive">
                     <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">
@@ -453,6 +456,8 @@ $(document).ready(function () {
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [], // Order handled server-side via filter_sort
+        pageLength: 15,
+        lengthMenu: [[10, 15, 25, 50, -1], [10, 15, 25, 50, "Semua"]],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",

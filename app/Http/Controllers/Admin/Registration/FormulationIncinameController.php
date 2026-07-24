@@ -106,7 +106,11 @@ class FormulationIncinameController extends Controller
                         ->first();
 
                     if ($bpomProduct) {
-                        return '<small class="text-success">' . $bpomProduct->brand_name . ' ' . $bpomProduct->product_name . '</small>';
+                        $bpomName = $bpomProduct->product_name;
+                        if (strpos($bpomName, $bpomProduct->brand_name) !== 0) {
+                            $bpomName = $bpomProduct->brand_name . ' ' . $bpomName;
+                        }
+                        return '<small class="text-success">' . $bpomName . '</small>';
                     }
                     return '<small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data</small>';
                 })
@@ -159,7 +163,7 @@ class FormulationIncinameController extends Controller
                 })
                 ->addColumn('action', function($row) {
                     $html = '<a href="' . route('registration.formulation-inciname.show', $row->id) . '" class="btn btn-primary btn-xs">
-                                <i class="fa fa-edit"></i> Update Inciname
+                                <i class="fa fa-list"></i> Inciname
                               </a>';
                     
                     return $html;

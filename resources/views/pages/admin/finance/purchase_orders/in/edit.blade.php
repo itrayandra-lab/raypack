@@ -102,7 +102,7 @@
                         <thead>
                             <tr>
                                 <th width="15%" class="col-deskripsi">Deskripsi</th>
-                                <th width="18%">Product <span class="text-danger product-required">*</span></th>
+                                <th width="18%"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
                                 <th width="8%" class="col-netto">Netto</th>
                                 <th width="8%" class="col-satuan">Satuan</th>
                                 <th width="17%" class="col-formulasi">Formulasi</th>
@@ -113,25 +113,36 @@
                             </tr>
                         </thead>
                         <tbody>
+                            @php
+                                $initialTexts = [];
+                            @endphp
                             @foreach($purchaseOrder->items as $index => $item)
+                            @php
+                                $initText = '';
+                                $initId = '';
+                                if ($item->item_type === 'INGREDIENT') {
+                                    $initText = $item->ingredient?->ingredient_name ?? '-';
+                                    $initId = $item->item_id;
+                                } elseif ($item->item_type === 'PACKAGING') {
+                                    $initText = $item->packaging ? \App\Models\PackagingType::formatDisplayName($item->packaging) : '-';
+                                    $initId = $item->item_id;
+                                } else {
+                                    $initText = $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '';
+                                    $initId = $item->product_id;
+                                }
+                            @endphp
                             <tr class="item-row">
                                 <td class="col-deskripsi">
                                     <input type="hidden" name="items[{{ $index }}][_id]" value="{{ $item->id }}">
+                                    <input type="hidden" name="items[{{ $index }}][item_type]" class="item-type-h" value="{{ $item->item_type }}">
+                                    <input type="hidden" name="items[{{ $index }}][item_id]" class="item-id-h" value="{{ $item->item_type ? $item->item_id : '' }}">
                                     <input type="text" name="items[{{ $index }}][description]" class="form-control description-input" placeholder="Type description..." value="{{ $item->description }}">
                                 </td>
                                 <td>
-                                    <select name="items[{{ $index }}][product_id]" class="form-control select2 product-select">
+                                    <select name="items[{{ $index }}][product_id]" class="form-control select2 product-select"
+                                        data-init-text="{{ $initText }}"
+                                        data-init-value="{{ $initId }}">
                                         <option value="">Select Product</option>
-                                        @foreach($products as $prod)
-                                            <option value="{{ $prod->id }}" 
-                                                data-brand-id="{{ $prod->brand_id }}"
-                                                data-variants="{{ json_encode($prod->variants->map(function($v){ return ['id' => $v->id, 'netto' => $v->netto, 'uom_id' => $v->uom_id, 'uom_symbol' => $v->uom->symbol ?? '']; })) }}"
-                                                data-formula-id="{{ $prod->formulation->id ?? '' }}"
-                                                data-formula-text="{{ $prod->formulation ? ($prod->formulation->formula_no . ' - ' . $prod->formulation->product_name) : '' }}"
-                                                {{ $item->product_id == $prod->id ? 'selected' : '' }}>
-                                                {{ $prod->brand->brand_name ?? 'No Brand' }} - {{ $prod->name ?? '-' }}
-                                            </option>
-                                        @endforeach
                                     </select>
                                 </td>
                                 <td class="col-netto">
@@ -236,11 +247,59 @@ $(document).ready(function() {
 
     $('.select2:not(.product-select):not(.formulasi-select)').select2();
 
+    function getCategoryLabel(cat) {
+        if (cat === 'BB') return 'Cari Bahan Baku...';
+        if (['KMS', 'PACK'].includes(cat)) return 'Cari Kemasan...';
+        return 'Cari produk...';
+    }
+
     function initProductSelect(selector) {
-        $(selector).select2({
-            placeholder: "Select Product",
-            allowClear: true,
-            width: '100%'
+        var cat = $('select[name="po_category"]').val();
+        $(selector).each(function() {
+            var $sel = $(this);
+            var initVal = $sel.data('init-value');
+            var initText = $sel.data('init-text');
+
+            $sel.select2({
+                placeholder: getCategoryLabel(cat),
+                allowClear: true,
+                width: '100%',
+                minimumInputLength: 0,
+                ajax: {
+                    url: '{{ route("purchase-orders-in.search-products") }}',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return {
+                            q: params.term,
+                            category: $('select[name="po_category"]').val(),
+                            customer_id: $('select[name="customer_id"]').val(),
+                            page: params.page || 1
+                        };
+                    },
+                    processResults: function(data, params) {
+                        return {
+                            results: data.results,
+                            pagination: data.pagination
+                        };
+                    },
+                    cache: true
+                }
+            });
+
+            // Pre-select if data-init-value exists
+            if (initVal && initText) {
+                var option = new Option(initText, initVal, true, true);
+                $sel.append(option).trigger('change');
+            }
+        });
+
+        // Trigger search on open
+        $(selector).on('select2:open', function() {
+            var $search = $(this).data('select2').dropdown.$search;
+            if ($search && !$search.val()) {
+                $search.trigger('input');
+            }
         });
     }
 
@@ -276,107 +335,81 @@ $(document).ready(function() {
 
     let rowIdx = {{ $purchaseOrder->items->count() }};
 
+    function getCategoryLabel(cat) {
+        if (cat === 'BB') return 'Cari Bahan Baku...';
+        if (['KMS', 'PACK'].includes(cat)) return 'Cari Kemasan...';
+        return 'Cari produk...';
+    }
+
     $('.add-row').click(function() {
-        let brandId = $('select[name="brand_id"]').val();
-        
-        if (!brandId) {
-            alert('Please select a brand first');
-            return;
-        }
-        
-        // Fetch products from server
-        $.ajax({
-            url: '{{ route($routePrefix . ".get-products") }}',
-            method: 'GET',
-            data: { brand_id: brandId },
-            success: function(products) {
-                let productOptions = '<option value="">Select Product</option>';
-                products.forEach(function(prod) {
-                    let variantsJson = JSON.stringify(prod.variants).replace(/'/g, "&apos;");
-                    productOptions += `<option value="${prod.id}" 
-                        data-brand-id="${prod.brand_id}"
-                        data-variants='${variantsJson}'
-                        data-formula-id="${prod.formula_id || ''}"
-                        data-formula-text="${escHtml(prod.formula_text || '')}"
-                    >${prod.text}</option>`;
-                });
-                
-                let tr = `
-                    <tr class="item-row">
-                        <td class="col-deskripsi">
-                            <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Type description...">
-                        </td>
-                        <td>
-                            <select name="items[${rowIdx}][product_id]" class="form-control product-select">
-                                ${productOptions}
-                            </select>
-                        </td>
-                        <td class="col-netto">
-                            <select name="items[${rowIdx}][netto]" class="form-control netto-select">
-                                <option value="">-</option>
-                            </select>
-                        </td>
-                        <td class="col-satuan">
-                            <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
-                                <option value="">-</option>
-                                @foreach($uoms as $uom)
-                                    <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
-                                @endforeach
-                            </select>
-                        </td>
-                        <td class="col-formulasi">
-                            <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
-                                <option value="">-</option>
-                            </select>
-                        </td>
-                        <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
-                        <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0"></td>
-                        <td><input type="text" class="form-control subtotal-input" readonly></td>
-                        <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
-                    </tr>
-                `;
-                
-                $('#items-table tbody').append(tr);
-                
-                // Get the new row
-                let newRow = $('.item-row:last');
-                
-                // Initialize Select2 for product select
-                let productSelect = newRow.find('.product-select');
-                initProductSelect(productSelect);
-                
-                // Initialize Select2 for other selects
-                newRow.find('.satuan-select').select2({
-                    placeholder: 'Select',
-                    allowClear: true
-                });
+        let cat = $('select[name="po_category"]').val();
 
-                initFormulaSelect(newRow.find('.formulasi-select'));
-                
-                // Bind price input events
-                let newPriceInput = newRow.find('.price-input');
-                newPriceInput.on('blur', function() {
-                    let val = parseCurrency($(this).val());
-                    $(this).val(formatCurrency(val));
-                    calculateTotals();
-                });
+        let tr = `
+            <tr class="item-row">
+                <td class="col-deskripsi">
+                    <input type="hidden" name="items[${rowIdx}][item_type]" class="item-type-h">
+                    <input type="hidden" name="items[${rowIdx}][item_id]" class="item-id-h">
+                    <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Type description...">
+                </td>
+                <td>
+                    <select name="items[${rowIdx}][product_id]" class="form-control product-select">
+                        <option value="">Select Product</option>
+                    </select>
+                </td>
+                <td class="col-netto">
+                    <select name="items[${rowIdx}][netto]" class="form-control netto-select">
+                        <option value="">-</option>
+                    </select>
+                </td>
+                <td class="col-satuan">
+                    <select name="items[${rowIdx}][uom_id]" class="form-control satuan-select">
+                        <option value="">-</option>
+                        @foreach($uoms as $uom)
+                            <option value="{{ $uom->id }}">{{ $uom->symbol }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td class="col-formulasi">
+                    <select name="items[${rowIdx}][formula_id]" class="form-control formulasi-select">
+                        <option value="">-</option>
+                    </select>
+                </td>
+                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
+                <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0"></td>
+                <td><input type="text" class="form-control subtotal-input" readonly></td>
+                <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
+            </tr>
+        `;
 
-                toggleExtraColumns();
-                let catCode = $('select[name="po_category"]').val();
-                if (catCode === 'FG') {
-                    newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
-                } else if (catCode) {
-                    newRow.find('.description-input').val(catCode);
-                }
-                rowIdx++;
-            },
-            error: function() {
-                alert('Failed to load products');
-            }
+        $('#items-table tbody').append(tr);
+
+        let newRow = $('.item-row:last');
+        let productSelect = newRow.find('.product-select');
+        initProductSelect(productSelect);
+
+        newRow.find('.satuan-select').select2({
+            placeholder: 'Select',
+            allowClear: true
         });
-    });
 
-    // Remove filterProductsForRow function as it's no longer needed
+        initFormulaSelect(newRow.find('.formulasi-select'));
+
+        let newPriceInput = newRow.find('.price-input');
+        newPriceInput.on('blur', function() {
+            let val = parseCurrency($(this).val());
+            $(this).val(formatCurrency(val));
+            calculateTotals();
+        });
+
+        toggleExtraColumns();
+        let catCode = $('select[name="po_category"]').val();
+        if (catCode === 'FG') {
+            newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
+        } else if (catCode) {
+            newRow.find('.description-input').val(catCode);
+        }
+        rowIdx++;
+    });
 
     $(document).on('click', '.remove-row', function() {
         if ($('#items-table tbody tr').length > 1) {
@@ -428,16 +461,13 @@ $(document).ready(function() {
     let currentSequence = "{{ $currentSequence }}";
     let lastDate = $('input[name="po_date"]').val();
     let lastCategory = $('select[name="po_category"]').val();
-    // Edit mode: field sudah terisi nilai existing, anggap sudah "custom"
     let userCustomizedPoNumber = true;
 
-    // Track manual input on PO number field
     $('input[name="po_number"]').on('input', function() {
         userCustomizedPoNumber = true;
         $('#po-number-custom-badge').show();
     });
 
-    // Reset to auto-generate
     $('#reset-po-number').on('click', function(e) {
         e.preventDefault();
         userCustomizedPoNumber = false;
@@ -490,7 +520,7 @@ $(document).ready(function() {
     }
 
     function composePoNumber() {
-        if (userCustomizedPoNumber) return; // Don't overwrite user's custom value
+        if (userCustomizedPoNumber) return;
 
         let poDate = $('input[name="po_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
@@ -507,39 +537,54 @@ $(document).ready(function() {
         }
     }
 
-    $(document).on('change', '.product-select', function() {
-        let option = $(this).find('option:selected');
-        let row = $(this).closest('tr');
-        let nettoSelect = row.find('.netto-select');
-        
+    $(document).on('select2:select', '.product-select', function(e) {
+        var data = e.params.data;
+        var row = $(this).closest('tr');
+        var nettoSelect = row.find('.netto-select');
+
+        if (data.item_type === 'INGREDIENT' || data.item_type === 'PACKAGING') {
+            row.find('.item-type-h').val(data.item_type);
+            row.find('.item-id-h').val(data.id);
+        } else {
+            row.find('.item-type-h, .item-id-h').val('');
+        }
+
         nettoSelect.empty().append('<option value="">-</option>');
         row.find('.satuan-select').val('').trigger('change');
-        let formulaSelect = row.find('.formulasi-select');
+        var formulaSelect = row.find('.formulasi-select');
         if (formulaSelect.hasClass('select2-hidden-accessible')) {
             formulaSelect.select2('destroy');
         }
         formulaSelect.empty().append('<option value="">Pilih Formulasi</option>');
 
-        if (option.val()) {
-            let variants = option.data('variants');
-            let formulaId = option.data('formula-id');
-            
-            if (variants && variants.length > 0) {
-                variants.forEach(v => {
-                    nettoSelect.append(`<option value="${v.netto}" data-uom-id="${v.uom_id}">${formatNetto(v.netto)}</option>`);
+        if (data.item_type === 'INGREDIENT') {
+            // Bahan baku: user isi manual netto/uom
+        } else if (data.item_type === 'PACKAGING') {
+            var v = data.variants && data.variants[0];
+            if (v && v.netto) {
+                nettoSelect.append('<option value="' + v.netto + '" data-uom-id="' + v.uom_id + '">' + formatNetto(v.netto) + '</option>');
+                nettoSelect.val(v.netto).trigger('change');
+            }
+        } else {
+            var variants = data.variants || [];
+            if (variants.length > 0) {
+                variants.forEach(function(v) {
+                    nettoSelect.append('<option value="' + v.netto + '" data-uom-id="' + v.uom_id + '">' + formatNetto(v.netto) + '</option>');
                 });
                 if (variants.length === 1) {
                     nettoSelect.val(variants[0].netto).trigger('change');
                 }
             }
-            if (formulaId) {
-                let formulaText = option.data('formula-text');
-                if (formulaText) {
-                    formulaSelect.append(`<option value="${formulaId}" selected>${formulaText}</option>`);
-                }
+            if (data.formula_id) {
+                formulaSelect.append('<option value="' + data.formula_id + '" selected>' + escHtml(data.formula_text || '') + '</option>');
             }
+            initFormulaSelect(formulaSelect);
         }
-        initFormulaSelect(formulaSelect);
+    });
+
+    $(document).on('select2:clear', '.product-select', function() {
+        var row = $(this).closest('tr');
+        row.find('.item-type-h, .item-id-h').val('');
     });
 
     $(document).on('change', '.netto-select', function() {
@@ -554,7 +599,7 @@ $(document).ready(function() {
         if (['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
             $('.col-netto, .col-satuan').hide();
             $('.col-formulasi').show();
-        } else if (categoryCode === 'PACK') {
+        } else if (['BB', 'KMS', 'PACK'].includes(categoryCode)) {
             $('.col-netto, .col-satuan').show();
             $('.col-formulasi').hide();
         } else {
@@ -566,6 +611,12 @@ $(document).ready(function() {
         let categoryCode = $('select[name="po_category"]').val();
         $('.col-deskripsi').show();
 
+        $('.product-header-label').text(
+            categoryCode === 'BB' ? 'Nama Bahan Baku' :
+            ['KMS', 'PACK'].includes(categoryCode) ? 'Nama Kemasan' :
+            'Product'
+        );
+
         if (categoryCode === 'FG') {
             $('.description-input').prop('readonly', true).css('background', '#eee');
         } else {
@@ -575,7 +626,7 @@ $(document).ready(function() {
             }
         }
 
-        if (['ADMIN', 'HKI'].includes(categoryCode)) {
+        if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG', 'PACK'].includes(categoryCode)) {
             $('.product-required').hide();
         } else {
             $('.product-required').show();
@@ -589,30 +640,26 @@ $(document).ready(function() {
         
         if (!categoryCode) return;
         
-        // Store all options on first run
         if (!window.allSupplierOptions) {
             window.allSupplierOptions = supplierSelect.find('option').clone();
         }
 
-        // Destroy Select2 before manipulating options
         if (supplierSelect.hasClass('select2-hidden-accessible')) {
             supplierSelect.select2('destroy');
         }
 
-        // Clear and rebuild options
         supplierSelect.empty();
         window.allSupplierOptions.each(function() {
             let option = $(this).clone();
             let supplierTypeCode = option.data('type-code');
             
-            // Always add empty option
             if (option.val() === "") { 
                 supplierSelect.append(option); 
                 return; 
             }
 
             let isVisible = false;
-            if (categoryCode === 'PACK') {
+            if (['KMS', 'PACK'].includes(categoryCode)) {
                 isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
             } else if (['FG', 'ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
                 isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
@@ -628,75 +675,14 @@ $(document).ready(function() {
             }
         });
         
-        // Reinitialize Select2
-        supplierSelect.select2({
-            placeholder: 'Select Supplier',
-            allowClear: true
-        });
+        supplierSelect.select2({ placeholder: 'Select Supplier', allowClear: true });
         
-        // Set the value back if it's still in the filtered list
         if (currentSupplierId && supplierSelect.find('option[value="' + currentSupplierId + '"]').length > 0) {
             supplierSelect.val(currentSupplierId).trigger('change');
         }
     }
 
-    function filterProducts() {
-        let brandId = $('select[name="brand_id"]').val();
-        $('.product-select').each(function() {
-            let select = $(this);
-            
-            // IMPORTANT: Save current value BEFORE any manipulation
-            let currentValue = select.val();
-            
-            // Store all options on first run for this specific select
-            if (!this.allOptions) {
-                this.allOptions = select.find('option').clone();
-            }
-
-            // Clear and rebuild
-            select.empty();
-            
-            this.allOptions.each(function() {
-                let option = $(this).clone();
-                let productBrandId = option.data('brand-id');
-                let optionValue = option.val();
-                
-                // Show option if:
-                // 1. It's empty option, OR
-                // 2. No brand selected yet, OR
-                // 3. Product brand matches selected brand, OR
-                // 4. This is the currently selected value (keep it visible)
-                let shouldShow = (
-                    optionValue === "" || 
-                    !brandId || 
-                    productBrandId == brandId || 
-                    optionValue == currentValue
-                );
-                
-                if (shouldShow) {
-                    // Mark as selected if it matches current value
-                    if (optionValue == currentValue && currentValue !== "") {
-                        option.prop('selected', true);
-                    }
-                    select.append(option);
-                }
-            });
-            
-            // Set the value back explicitly
-            if (currentValue) {
-                select.val(currentValue);
-            }
-            
-            // Trigger change only if select2 is initialized
-            if (select.hasClass('select2-hidden-accessible')) {
-                select.trigger('change.select2');
-            }
-        });
-    }
-
-    function filterBrands() {
-        // Brand selection now drives customer filter — not the other way around
-    }
+    function filterBrands() {}
 
     function filterCustomersByBrand() {
         let brandOption = $('select[name="brand_id"] option:selected');
@@ -732,15 +718,31 @@ $(document).ready(function() {
         }
     }
 
+    function filterProducts() {
+        // AJAX-based — no static filtering needed
+    }
+
     $('input[name="po_date"]').on('change input', composePoNumber);
     $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterProducts(); filterCustomersByBrand(); });
-    $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); toggleItemFields(); });
+    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterCustomersByBrand(); });
+    $('select[name="po_category"]').on('change', function() {
+        composePoNumber();
+        filterSuppliers();
+        toggleExtraColumns();
+        toggleItemFields();
+        // Re-init product selects with new category
+        $('.product-select').each(function() {
+            var sel = $(this);
+            if (sel.data('select2')) {
+                sel.select2('destroy');
+            }
+            initProductSelect(sel);
+        });
+    });
 
     filterSuppliers();
     toggleExtraColumns();
     toggleItemFields();
-    filterProducts();
     filterBrands();
 
     // AJAX Form Submit

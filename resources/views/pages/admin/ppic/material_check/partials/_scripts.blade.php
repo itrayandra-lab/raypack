@@ -493,7 +493,7 @@
                 var form = $(this).find('.form-ajukan-pr');
                 form.find('input, select, textarea, button').prop('disabled', false);
                 form.find('.btn-submit-pr').html(
-                '<i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing');
+                '<i class="fa fa-shopping-cart"></i> Ajukan');
             });
 
             // ===== AJAX SUBMIT FORM ALOKASI =====
@@ -770,6 +770,66 @@
                 });
             });
 
+            // ===== BATAL AJUKAN PR =====
+            $(document).on('click', '.btn-batal-ajukan', function() {
+                var btn = $(this);
+                var detailId = btn.data('detail-id');
+                var nama = btn.data('nama');
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Batalkan Pengajuan?',
+                    html: 'Batalkan pengajuan PR untuk <strong>' + nama + '</strong>?',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Batalkan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#d33',
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+                    $.ajax({
+                        url: '{{ route('ppic.material-check.cancel-purchase-request', $check->id) }}',
+                        type: 'POST',
+                        data: {
+                            _token: '{{ csrf_token() }}',
+                            detail_id: detailId,
+                        },
+                        dataType: 'json',
+                        success: function(response) {
+                            if (response.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Berhasil!',
+                                    text: response.message,
+                                    confirmButtonColor: '#3c8dbc'
+                                }).then(function() {
+                                    window.location.reload();
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal!',
+                                    text: response.message,
+                                });
+                                btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batal');
+                            }
+                        },
+                        error: function(xhr) {
+                            var msg = 'Terjadi kesalahan.';
+                            if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal!',
+                                text: msg,
+                            });
+                            btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batal');
+                        }
+                    });
+                });
+            });
+
             // ===== BATAL ALOKASI =====
             $(document).on('click', '.btn-batal-alokasi', function() {
                 var btn = $(this);
@@ -834,6 +894,74 @@
                             var msg = 'Terjadi kesalahan saat membatalkan alokasi.';
                             if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr
                                 .responseJSON.message;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal!',
+                                text: msg,
+                                confirmButtonColor: '#d33'
+                            });
+                        }
+                    });
+                });
+            });
+
+            // ===== BATAL BOOKING SEMUA =====
+            $(document).on('click', '#btn-bulk-cancel-booking', function () {
+                var btn = $(this);
+                var url = btn.data('url');
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Batalkan Semua Booking?',
+                    html: 'Semua stok yang sudah dibooking akan <strong>dikembalikan</strong> ke gudang.',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fa fa-times"></i> Ya, Batalkan Semua',
+                    cancelButtonText: 'Tidak',
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    reverseButtons: true
+                }).then(function (result) {
+                    if (!result.isConfirmed) return;
+
+                    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+                    $.ajax({
+                        url: url,
+                        type: 'POST',
+                        data: {
+                            _token: $('meta[name="csrf-token"]').attr('content')
+                        },
+                        dataType: 'json',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        },
+                        success: function (response) {
+                            if (response.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Berhasil!',
+                                    html: response.message,
+                                    confirmButtonText: 'OK',
+                                    confirmButtonColor: '#00a65a'
+                                }).then(function () {
+                                    window.location.href = response.redirect || window.location.href;
+                                });
+                            } else {
+                                btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batal Booking Semua');
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal!',
+                                    text: response.message,
+                                    confirmButtonColor: '#d33'
+                                });
+                            }
+                        },
+                        error: function (xhr) {
+                            btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batal Booking Semua');
+                            var msg = 'Terjadi kesalahan saat membatalkan booking.';
+                            if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Gagal!',
@@ -937,6 +1065,8 @@
                 var btn = $(this);
                 btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
 
+                var submissionType = $('#bulk-submission-type').val();
+
                 $.ajax({
                     url: '{{ route('ppic.material-check.bulk-purchase-request', $check->id) }}',
                     type: 'POST',
@@ -944,7 +1074,8 @@
                         _token: '{{ csrf_token() }}',
                         detail_ids: detailIds,
                         required_date: requiredDate,
-                        note: note
+                        note: note,
+                        submission_type: submissionType
                     },
                     dataType: 'json',
                     success: function(response) {
@@ -962,7 +1093,7 @@
                             });
                         } else {
                             btn.prop('disabled', false).html(
-                                '<i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing'
+                                '<i class="fa fa-shopping-cart"></i> Ajukan Semua'
                                 );
                             Swal.fire({
                                 icon: 'error',
@@ -973,7 +1104,7 @@
                     },
                     error: function(xhr) {
                         btn.prop('disabled', false).html(
-                            '<i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing'
+                            '<i class="fa fa-shopping-cart"></i> Ajukan Semua'
                             );
                         var msg = 'Terjadi kesalahan.';
                         if (xhr.responseJSON) {
@@ -998,7 +1129,7 @@
             // Reset modal bulk saat ditutup
             $('#modal-bulk-ajukan').on('hidden.bs.modal', function() {
                 $('#btn-submit-bulk-pr').prop('disabled', false)
-                    .html('<i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing');
+                    .html('<i class="fa fa-shopping-cart"></i> Ajukan Semua');
             });
 
             // Saat modal Ubah Supplier dibuka, load supplier berdasarkan bahan baku saat ini (duplicate removed)

@@ -13,14 +13,23 @@
                 </div>
                 <div class="panel-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label>Tanggal Request <span class="text-danger">*</span></label>
                                 <input type="date" name="request_date" class="form-control"
                                        value="{{ $purchaseRequest->request_date->format('Y-m-d') }}" required>
                             </div>
                         </div>
-                        <div class="col-md-8">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Tujuan <span class="text-danger">*</span></label>
+                                <select name="submission_type" class="form-control">
+                                    <option value="warehouse" {{ $purchaseRequest->stage === 'warehouse' ? 'selected' : '' }}>Cek Gudang</option>
+                                    <option value="purchasing" {{ $purchaseRequest->stage === 'purchasing' ? 'selected' : '' }}>Langsung ke Purchasing</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label>Catatan</label>
                                 <textarea name="note" class="form-control" rows="2">{{ $purchaseRequest->note }}</textarea>

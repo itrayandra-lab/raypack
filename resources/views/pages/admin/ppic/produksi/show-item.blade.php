@@ -101,7 +101,7 @@
         <div class="panel panel-default">
             <div class="panel-body">
 
-                <div class="panel panel-success">
+<div class="panel panel-success">
                     <div class="panel-heading">
                         <h4 class="panel-title"><i class="fa fa-list"></i> Bahan Baku</h4>
                     </div>
@@ -137,6 +137,40 @@
                                     @endforeach
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Card Info Batch --}}
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="panel panel-success">
+                            <div class="panel-heading">
+                                <h4 class="panel-title"><i class="fa fa-cube"></i> Info Batch</h4>
+                            </div>
+                            <div class="panel-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <table class="table table-bordered">
+                                            <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
+                                            <tr><th>Qty (kg)</th><td>{{ $fmt($item->qty) }} kg</td></tr>
+                                            <tr><th>Qty ({{ $uom }})</th><td>{{ $fmt($item->qty / ($prod->netto * $kgFactor)) }} {{ $uom }}</td></tr>
+                                            <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
+                                            <tr><th>Expired Date</th><td>{{ $item->expired_date ? date('d/m/Y', strtotime($item->expired_date)) : '-' }}</td></tr>
+                                        </table>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <table class="table table-bordered">
+                                            <tr><th style="width:160px;">Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
+                                            <tr><th>Status</th><td>
+                                                <span class="label {{ $statusLabels[$item->status] ?? 'label-default' }}">
+                                                    {{ $statusTexts[$item->status] ?? $item->status }}
+                                                </span>
+                                            </td></tr>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

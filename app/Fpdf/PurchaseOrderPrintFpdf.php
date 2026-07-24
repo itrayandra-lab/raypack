@@ -232,7 +232,13 @@ class PurchaseOrderPrintFpdf extends Fpdf
         $rowNum = 1;
         foreach ($po->items as $item) {
             $desc = $item->display_description;
-            if ($item->product) {
+            if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
+                $prodName = $item->ingredient->ingredient_name ?? '-';
+                $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
+            } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
+                $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
+                $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
+            } elseif ($item->product) {
                 $prodName = $item->product->name ?? '-';
                 if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
                 $desc = $desc ? $desc . ' - ' . $prodName : $prodName;

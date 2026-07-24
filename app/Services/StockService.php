@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Helpers\UnitConverter;
+use App\Models\IngredientsTechnical;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
+use App\Services\StockAutoCreateService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +18,7 @@ class StockService
     public function __construct(
         private BatchCodeGenerator $batchCodeGenerator,
         private UnitConverter $unitConverter,
+        private StockAutoCreateService $stockAutoCreate,
     ) {}
 
     /**
@@ -375,12 +378,21 @@ StockMovement::create([
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
 
+            $tech = IngredientsTechnical::where('is_unlimited', true)
+                ->where('id', $locked->item_id)
+                ->first();
+
             // Jika actual qty > booking, kelebihan diambil dari qty_available
             $excess = max(0, $qty - $reserve->qty_number);
             if ($excess > 0) {
                 $availableForExcess = $locked->qty_available + $reserve->qty_number;
                 if ($excess > $availableForExcess) {
-                    throw new Exception("Stok tersedia tidak mencukupi untuk kelebihan {$excess} dari booking.");
+                    if ($tech) {
+                        $this->stockAutoCreate->ensureStock($tech->ingredient_master_id, $qty);
+                        $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
+                    } else {
+                        throw new Exception("Stok tersedia tidak mencukupi untuk kelebihan {$excess} dari booking.");
+                    }
                 }
             }
 
@@ -434,6 +446,72 @@ StockMovement::create([
     }
 
     /**
+     * Correct an already-consumed release: adjust stock by the difference between old total and new qty.
+     *
+     * @throws Exception
+     */
+    public function correctRelease(StockReserve $reserve, float $newQty, string $referenceNo, int $userId, ?string $notes = null, ?string $transactionDate = null): void
+    {
+        if ($reserve->status !== 'Consumed') {
+            throw new Exception("Koreksi hanya untuk booking yang sudah dikeluarkan (Consumed).");
+        }
+
+        // Hitung total yg sudah diturunkan (SUM semua movement untuk reserve ini)
+        $totalReleased = (float) StockMovement::where('stock_reserve_id', $reserve->id)
+            ->where('movement_type', 'Keluar')
+            ->sum('converted_qty');
+
+        if ($totalReleased <= 0) {
+            throw new Exception("Tidak ditemukan movement pengeluaran untuk booking ini.");
+        }
+
+        $diff = $newQty - $totalReleased;
+
+        if (abs($diff) < 0.001) {
+            return; // no change
+        }
+
+        $date = $transactionDate ?? now()->toDateString();
+        DB::transaction(function () use ($reserve, $diff, $totalReleased, $newQty, $referenceNo, $userId, $notes, $date) {
+            /** @var Stock $locked */
+            $locked = Stock::lockForUpdate()->findOrFail($reserve->stock_id);
+
+            // Cek ketersediaan stok untuk koreksi tambahan
+            if ($diff > 0 && $locked->qty_available < $diff) {
+                throw new Exception("Stok tersedia tidak mencukupi untuk koreksi penambahan {$diff}.");
+            }
+
+            // Adjust stock
+            $locked->qty_total    -= $diff;
+            $locked->qty_available -= $diff;
+            $locked->last_updated  = now();
+            $locked->save();
+
+            $originalQty   = $this->calcOriginalQty($locked, $newQty);
+            $originalUomId = $locked->original_uom_id ?? $locked->uom_id;
+
+            // Create correction movement with the diff
+            StockMovement::create([
+                'stock_id'          => $locked->id,
+                'transaction_date'  => $date,
+                'batch_number'      => $locked->batch_number,
+                'movement_type'     => 'Keluar',
+                'qty_change'        => -$diff,
+                'original_uom_id'   => $originalUomId,
+                'converted_uom_id'  => $locked->uom_id,
+                'original_qty'      => $originalQty,
+                'converted_qty'     => $diff,
+                'reference_no'      => $referenceNo,
+                'referensi_product' => $reserve->referensi_product,
+                'product_id'        => $reserve->product_id,
+                'stock_reserve_id'  => $reserve->id,
+                'notes'             => ($notes ? $notes . ' ' : '') . "(Koreksi: {$totalReleased} → {$newQty})",
+                'created_by'        => $userId,
+            ]);
+        });
+    }
+
+    /**
      * Direct release (e.g. RND request): only reduces qty_available, no reservation involved.
      *
      * @throws Exception
@@ -445,6 +523,10 @@ StockMovement::create([
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($stock->id);
 
+            $tech = IngredientsTechnical::where('is_unlimited', true)
+                ->where('id', $locked->item_id)
+                ->first();
+
             if ($locked->status_qc !== 'Release') {
                 throw new Exception("Stok tidak dapat dikeluarkan karena status QC: {$locked->status_qc}.");
             }
@@ -454,11 +536,21 @@ StockMovement::create([
             }
 
             if ($qty > $locked->qty_available) {
-                throw new Exception("Stok tidak mencukupi. Tersedia: {$locked->qty_available}.");
+                if ($tech) {
+                    $this->stockAutoCreate->ensureStock($tech->ingredient_master_id, $qty);
+                    $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+                } else {
+                    throw new Exception("Stok tidak mencukupi. Tersedia: {$locked->qty_available}.");
+                }
             }
 
             if ($locked->expiry_date !== null && Carbon::parse($locked->expiry_date)->isPast()) {
-                throw new Exception('Stok tidak dapat dikeluarkan karena sudah kadaluwarsa.');
+                if ($tech) {
+                    $this->stockAutoCreate->ensureStock($tech->ingredient_master_id, $qty);
+                    $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+                } else {
+                    throw new Exception('Stok tidak dapat dikeluarkan karena sudah kadaluwarsa.');
+                }
             }
 
             $locked->qty_available -= $qty;

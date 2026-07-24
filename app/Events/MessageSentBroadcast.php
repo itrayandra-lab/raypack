@@ -34,13 +34,27 @@ class MessageSentBroadcast implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        $this->message->loadMissing(['sender:id,name', 'replyTo:id,body,sender_id', 'replyTo.sender:id,name']);
+        $this->message->loadMissing(['sender:id,name', 'sender.employee:user_id,avatar', 'replyTo:id,body,sender_id', 'replyTo.sender:id,name']);
+
+        $avatar = null;
+        if ($this->message->sender?->employee?->avatar) {
+            if (\Illuminate\Support\Str::startsWith($this->message->sender->employee->avatar, 'http')) {
+                $avatar = $this->message->sender->employee->avatar;
+            } else {
+                $diskPath = preg_replace('#^storage/#', '', $this->message->sender->employee->avatar);
+                $fullPath = storage_path('app/public/' . $diskPath);
+                if (file_exists($fullPath)) {
+                    $avatar = asset('storage/' . $diskPath);
+                }
+            }
+        }
 
         $data = [
             'id'              => $this->message->id,
             'conversation_id' => $this->message->conversation_id,
             'sender_id'       => $this->message->sender_id,
             'sender_name'     => $this->message->sender?->name ?? '-',
+            'sender_avatar'   => $avatar,
             'body'            => $this->message->body,
             'type'            => $this->message->type,
             'color'           => $this->message->color,

@@ -221,9 +221,15 @@
             <tbody>
                 @foreach($po->items as $idx => $item)
                     @php
-                        $label = $item->product
-                            ? trim(($item->product->brand->brand_name ?? '') . ' ' . $item->product->name)
-                            : ($item->description ?? '-');
+                        if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
+                            $label = $item->ingredient->ingredient_name ?? '-';
+                        } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
+                            $label = \App\Models\PackagingType::formatDisplayName($item->packaging);
+                        } elseif ($item->product) {
+                            $label = trim(($item->product->brand->brand_name ?? '') . ' ' . $item->product->name);
+                        } else {
+                            $label = $item->description ?? '-';
+                        }
                     @endphp
                     <tr>
                         <td>

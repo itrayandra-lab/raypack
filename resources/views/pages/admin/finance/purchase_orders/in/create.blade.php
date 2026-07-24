@@ -104,7 +104,7 @@
                         <thead>
                             <tr>
                                 <th width="15%" class="col-deskripsi">Deskripsi</th>
-                                <th width="18%">Product <span class="text-danger product-required">*</span></th>
+                                <th width="18%"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
                                 <th width="8%" class="col-netto">Netto</th>
                                 <th width="8%" class="col-satuan">Satuan</th>
                                 <th width="17%" class="col-formulasi">Formulasi</th>
@@ -120,6 +120,8 @@
                                     <input type="text" name="items[0][description]" class="form-control description-input" placeholder="HKI">
                                 </td>
                                 <td>
+                                    <input type="hidden" name="items[0][item_type]" class="item-type-h">
+                                    <input type="hidden" name="items[0][item_id]" class="item-id-h">
                                     <select name="items[0][product_id]" class="form-control select2 product-select">
                                         <option value="">Select Product</option>
                                     </select>
@@ -286,9 +288,16 @@ $(document).ready(function() {
 
     function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+    function getCategoryLabel(cat) {
+        if (cat === 'BB') return 'Cari Bahan Baku...';
+        if (['KMS', 'PACK'].includes(cat)) return 'Cari Kemasan...';
+        return 'Cari produk...';
+    }
+
     function initProductSelect(selector) {
+        var cat = $('select[name="po_category"]').val();
         $(selector).select2({
-            placeholder: "Cari produk...",
+            placeholder: getCategoryLabel(cat),
             allowClear: true,
             width: '100%',
             minimumInputLength: 0,
@@ -299,6 +308,7 @@ $(document).ready(function() {
                 data: function(params) {
                     return {
                         q: params.term,
+                        category: $('select[name="po_category"]').val(),
                         customer_id: $('select[name="customer_id"]').val(),
                         page: params.page || 1
                     };
@@ -367,6 +377,8 @@ $(document).ready(function() {
                     <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="HKI">
                 </td>
                 <td>
+                    <input type="hidden" name="items[${rowIdx}][item_type]" class="item-type-h">
+                    <input type="hidden" name="items[${rowIdx}][item_id]" class="item-id-h">
                     <select name="items[${rowIdx}][product_id]" class="form-control product-select">
                         <option value="">Select Product</option>
                     </select>
@@ -575,6 +587,14 @@ $(document).ready(function() {
         var row = $(this).closest('tr');
         var nettoSelect = row.find('.netto-select');
 
+        // Set hidden fields: hanya untuk INGREDIENT/PACKAGING, PRODUCT biarkan kosong
+        if (data.item_type === 'INGREDIENT' || data.item_type === 'PACKAGING') {
+            row.find('.item-type-h').val(data.item_type);
+            row.find('.item-id-h').val(data.id);
+        } else {
+            row.find('.item-type-h, .item-id-h').val('');
+        }
+
         nettoSelect.empty().append('<option value="">-</option>');
         row.find('.satuan-select').val('').trigger('change');
         var formulaSelect = row.find('.formulasi-select');
@@ -583,19 +603,36 @@ $(document).ready(function() {
         }
         formulaSelect.empty().append('<option value="">Pilih Formulasi</option>');
 
-        var variants = data.variants || [];
-        if (variants.length > 0) {
-            variants.forEach(function(v) {
+        if (data.item_type === 'INGREDIENT') {
+            // Bahan baku: tidak ada netto/uom tetap dari master, user isi manual
+        } else if (data.item_type === 'PACKAGING') {
+            // Kemasan: single netto + uom
+            var v = data.variants && data.variants[0];
+            if (v && v.netto) {
                 nettoSelect.append('<option value="' + v.netto + '" data-uom-id="' + v.uom_id + '">' + formatNetto(v.netto) + '</option>');
-            });
-            if (variants.length === 1) {
-                nettoSelect.val(variants[0].netto).trigger('change');
+                nettoSelect.val(v.netto).trigger('change');
             }
+        } else {
+            // PRODUCT — existing logic with variants
+            var variants = data.variants || [];
+            if (variants.length > 0) {
+                variants.forEach(function(v) {
+                    nettoSelect.append('<option value="' + v.netto + '" data-uom-id="' + v.uom_id + '">' + formatNetto(v.netto) + '</option>');
+                });
+                if (variants.length === 1) {
+                    nettoSelect.val(variants[0].netto).trigger('change');
+                }
+            }
+            if (data.formula_id) {
+                formulaSelect.append('<option value="' + data.formula_id + '" selected>' + escHtml(data.formula_text || '') + '</option>');
+            }
+            initFormulaSelect(formulaSelect);
         }
-        if (data.formula_id) {
-            formulaSelect.append('<option value="' + data.formula_id + '" selected>' + escHtml(data.formula_text || '') + '</option>');
-        }
-        initFormulaSelect(formulaSelect);
+    });
+
+    $(document).on('select2:clear', '.product-select', function() {
+        var row = $(this).closest('tr');
+        row.find('.item-type-h, .item-id-h').val('');
     });
 
     // Fallback for programmatic changes (non-AJAX selects)
@@ -615,7 +652,7 @@ $(document).ready(function() {
         if (['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
             $('.col-netto, .col-satuan').hide();
             $('.col-formulasi').show();
-        } else if (categoryCode === 'PACK') {
+        } else if (['BB', 'KMS', 'PACK'].includes(categoryCode)) {
             $('.col-netto, .col-satuan').show();
             $('.col-formulasi').hide();
         } else {
@@ -627,6 +664,13 @@ $(document).ready(function() {
         let categoryCode = $('select[name="po_category"]').val();
         $('.col-deskripsi').show();
 
+        // Ganti label kolom Product
+        $('.product-header-label').text(
+            categoryCode === 'BB' ? 'Nama Bahan Baku' :
+            ['KMS', 'PACK'].includes(categoryCode) ? 'Nama Kemasan' :
+            'Product'
+        );
+
         if (categoryCode === 'FG') {
             $('.description-input').prop('readonly', true).css('background', '#eee');
         } else {
@@ -636,10 +680,17 @@ $(document).ready(function() {
             }
         }
 
-        if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG'].includes(categoryCode)) {
+        if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG', 'PACK'].includes(categoryCode)) {
             $('.product-required').hide();
         } else {
             $('.product-required').show();
+        }
+
+        // Sembunyikan link "buat produk" untuk BB/KMS/PACK
+        if (['BB', 'KMS', 'PACK'].includes(categoryCode)) {
+            $('.btn-tambah-produk-cepat').hide();
+        } else {
+            $('.btn-tambah-produk-cepat').show();
         }
     }
 
@@ -673,7 +724,7 @@ $(document).ready(function() {
             }
 
             let isVisible = false;
-            if (categoryCode === 'PACK') {
+            if (['KMS', 'PACK'].includes(categoryCode)) {
                 isVisible = (['SPLY_PACKAGING', 'SPLY_RAW_MAT_PKG'].includes(supplierTypeCode));
             } else if (['FG', 'ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
                 isVisible = (supplierTypeCode === 'SPLY_PRODUCTION');
@@ -769,7 +820,21 @@ $(document).ready(function() {
         if ($(this).closest('#modalTambahProduk').length) return;
         composePoNumber(); filterCustomersByBrand();
     });
-    $('select[name="po_category"]').on('change', function() { composePoNumber(); filterSuppliers(); toggleExtraColumns(); toggleItemFields(); });
+    $('select[name="po_category"]').on('change', function() {
+        composePoNumber();
+        filterSuppliers();
+        toggleExtraColumns();
+        toggleItemFields();
+        // Update placeholder di semua product select
+        var cat = $(this).val();
+        $('.product-select').each(function() {
+            var sel = $(this);
+            if (sel.data('select2')) {
+                sel.select2('destroy');
+            }
+            initProductSelect(sel);
+        });
+    });
 
     // Tambah Produk Baru — buka modal
     $(document).on('click', '.btn-tambah-produk-cepat', function() {

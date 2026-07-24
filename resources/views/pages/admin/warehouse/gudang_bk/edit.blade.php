@@ -29,39 +29,15 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Bahan Pengemas <span class="text-danger">*</span></label>
-                                <select name="item_id" id="item_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Bahan Pengemas --</option>
-                                    @foreach($items as $item)
-                                        @php
-                                            $parts = [];
-                                            if ($item->product && $item->product->brand) {
-                                                $parts[] = strtolower($item->product->brand->brand_name);
-                                            }
-                                            $parts[] = strtolower($item->package_name);
-                                            if ($item->product) {
-                                                $parts[] = strtolower($item->product->name);
-                                            }
-                                            if ($item->netto && $item->uom) {
-                                                $netto = $item->netto;
-                                                if (floor($netto) == $netto) $netto = (int)$netto;
-                                                $parts[] = $netto . ' ' . $item->uom->symbol;
-                                            }
-                                            if ($item->supplier) {
-                                                $parts[] = strtolower($item->supplier->supplier_name);
-                                            }
-                                            $display = implode(' ', $parts);
-                                        @endphp
-                                        <option value="{{ $item->id }}" {{ $stock->item_id == $item->id ? 'selected' : '' }}>
-                                            {{ $display }}
-                                        </option>
-                                    @endforeach
+                                <select name="item_id" id="item_id" class="form-control" required>
+                                    <option value="{{ $stock->item_id }}" selected>{{ $stock->packagingType?->full_name ?? '-' }}</option>
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" id="uom_id" class="form-control select2" disabled>
+                                <select name="uom_id" id="uom_id" class="form-control select2">
                                     <option value="">-- Pilih Bahan Pengemas Dulu --</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}" {{ $stock->uom_id == $uom->id ? 'selected' : '' }}>
@@ -263,7 +239,32 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function () {
-    $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+    $('.select2').not('#item_id').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    $('#item_id').select2({
+        ajax: {
+            url: '{{ route("warehouse.gudang-bk.search-packaging-types") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    search: params.term,
+                    page: params.page || 1,
+                };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik nama bahan pengemas...',
+        minimumInputLength: 0,
+        allowClear: true,
+        width: '100%',
+    });
 
     // Saat bahan pengemas berubah, auto-pilih supplier & uom
     $('#item_id').on('change', function () {
@@ -271,13 +272,13 @@ $(document).ready(function () {
         var $uomSelect = $('#uom_id');
         var $supplierSelect = $('#supplier_id');
 
-        $uomSelect.val('').prop('disabled', true);
+        $uomSelect.val('').prop('disabled', false);
         $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
         $('#supplier_id_hidden').val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
-            $uomSelect.val('').prop('disabled', true).trigger('change.select2');
+            $uomSelect.val('').trigger('change.select2');
             return;
         }
 
@@ -297,17 +298,17 @@ $(document).ready(function () {
                 }
                 $supplierSelect.prop('disabled', true);
 
-                // UOM
+                // UOM — tetap enable agar user bisa memilih
                 if (res.uom && res.has_uom) {
-                    $uomSelect.val(res.uom.id).prop('disabled', true);
+                    $uomSelect.val(res.uom.id);
                 } else {
-                    $uomSelect.prop('disabled', false).val('');
+                    $uomSelect.val('');
                 }
                 $uomSelect.trigger('change.select2');
             })
             .fail(function () {
                 $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
-                $uomSelect.val('').prop('disabled', false).trigger('change.select2');
+                $uomSelect.val('').trigger('change.select2');
             });
     });
 

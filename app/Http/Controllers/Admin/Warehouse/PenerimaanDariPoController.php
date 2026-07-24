@@ -83,11 +83,26 @@ class PenerimaanDariPoController extends Controller
     */
 
     /**
+     * Generate batch codes via AJAX untuk ditampilkan di form create.
+     */
+    public function generateBatchCodes(Request $request)
+    {
+        $prefix = $request->input('prefix', 'BB');
+        $jumlah = (int) $request->input('jumlah', 1);
+        $dateIn = $request->filled('date_in') ? Carbon::parse($request->date_in) : Carbon::today();
+
+        $generator = app(\App\Helpers\BatchCodeGenerator::class);
+        $codes = $generator->generate($prefix, max(1, $jumlah), $dateIn);
+
+        return response()->json(['codes' => $codes]);
+    }
+
+    /**
      * Form penerimaan barang dari PO tertentu.
      */
     public function create(Request $request)
     {
-        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster'])->findOrFail($request->po_id);
+        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])->findOrFail($request->po_id);
 
         // Jika ada item_id, filter hanya item tersebut
         if ($request->filled('item_id')) {
@@ -176,6 +191,7 @@ class PenerimaanDariPoController extends Controller
             'items.*.item_category'             => 'required|string',
             'items.*.kemasan'                   => 'required|array|min:1',
             'items.*.kemasan.*.qty'             => 'required|numeric|min:0.001',
+            'items.*.kemasan.*.batch_number'    => 'nullable|string|max:50',
             'items.*.qty_total'                 => 'required|numeric|min:0.001',
             'items.*.uom_id'                    => 'required|exists:m_uom,id',
             'items.*.uom_symbol'                => 'required|string',
@@ -228,19 +244,16 @@ class PenerimaanDariPoController extends Controller
                     throw new \Exception("Qty terima untuk item '{$itemData['item_name']}' melebihi sisa yang belum diterima.");
                 }
 
-                // 3. Upload COA file jika ada
+                // 3. Upload COA file
                 $coaPath = null;
                 if (isset($itemData['coa_file']) && $itemData['coa_file'] instanceof \Illuminate\Http\UploadedFile) {
                     $file = $itemData['coa_file'];
-                    
-                    // Validasi tambahan
                     if (!$file->isValid()) {
-                        throw new \Exception("File COA tidak valid atau gagal diupload. Pastikan ukuran file tidak melebihi 10MB.");
+                        throw new \Exception("File COA tidak valid. Pastikan ukuran file tidak melebihi 10MB.");
                     }
-                    
                     $coaPath = FileHelper::saveFile(
-                        $itemData['coa_file'], 
-                        'stock/coa', 
+                        $itemData['coa_file'],
+                        'stock/coa',
                         'coa_' . time() . '_' . $idx
                     );
                 }
@@ -300,15 +313,25 @@ class PenerimaanDariPoController extends Controller
                     }
                 }
                 
-                // Ekstrak daftar qty per kemasan
+                // Ekstrak daftar qty dan batch_number per kemasan
                 $kemasanList = $itemData['kemasan'] ?? [];
-                $qtyList = array_map(fn($k) => (float)($k['qty'] ?? 0), $kemasanList);
-                $qtyList = array_filter($qtyList, fn($q) => $q > 0);
+                $allQty = array_map(fn($k) => (float)($k['qty'] ?? 0), $kemasanList);
+                $allBatch = array_map(fn($k) => trim($k['batch_number'] ?? ''), $kemasanList);
+
+                // Filter hanya yang qty > 0, pertahankan pairing qty ↔ batch_number
+                $qtyList = [];
+                $batchList = [];
+                foreach ($allQty as $i => $qty) {
+                    if ($qty > 0) {
+                        $qtyList[] = $qty;
+                        $batchList[] = $allBatch[$i] ?? '';
+                    }
+                }
                 if (empty($qtyList)) {
                     throw new \Exception("Qty kemasan untuk item '{$itemData['item_name']}' tidak valid.");
                 }
 
-                $stocks = $stockService->receiveStock([
+                $stockParams = [
                     'prefix'              => $prefix,
                     'item_type'           => $modelType,
                     'item_id'             => $resolvedItemId,
@@ -325,7 +348,15 @@ class PenerimaanDariPoController extends Controller
                     'note'                => $itemData['notes'] ?? null,
                     'coa_file_path'       => $coaPath,
                     'converted_uom_id'    => $convertedUomId,
-                ], $userId);
+                ];
+
+                // Only pass batch_numbers if user actually modified any (non-empty)
+                $hasCustomBatch = !empty(array_filter($batchList, fn($b) => $b !== ''));
+                if ($hasCustomBatch) {
+                    $stockParams['batch_numbers'] = $batchList;
+                }
+
+                $stocks = $stockService->receiveStock($stockParams, $userId);
 
                 // 7. Create GoodsReceiptItem untuk log
                 $batchNumbers = collect($stocks)->pluck('batch_number')->implode(', ');
@@ -392,22 +423,15 @@ class PenerimaanDariPoController extends Controller
 
             DB::commit();
 
-            // Determine redirect based on item type
-            $firstItemType = $request->items[0]['item_type'] ?? 'INGREDIENT';
-            $redirectRoute = $firstItemType === 'PACKAGING' 
-                ? route('warehouse.gudang-bk.pembelian')
-                : route('warehouse.gudang-bb.pembelian');
-            
-            // Return JSON untuk AJAX request
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Penerimaan barang berhasil disimpan dan stok telah dibuat.',
-                    'redirect' => $redirectRoute
+                    'redirect' => route('warehouse.penerimaan-po.show', $receipt->id)
                 ]);
             }
-            
-            return redirect($redirectRoute)
+
+            return redirect()->route('warehouse.penerimaan-po.show', $receipt->id)
                 ->with('success', 'Penerimaan barang berhasil disimpan dan stok telah dibuat.');
         } catch (\Exception $e) {
             DB::rollBack();
@@ -424,18 +448,111 @@ class PenerimaanDariPoController extends Controller
         }
     }
 
-    /*
     /**
      * Detail penerimaan barang.
-     * UNUSED - Route removed
-     *
+     */
     public function show(GoodsReceipt $penerimaanPo)
     {
         $penerimaanPo->load(['supplier', 'procurementOrder.items.uom', 'creator', 'items.unit', 'items.procurementOrderItem']);
+
+        // Load Stock records for each item's batch numbers
+        foreach ($penerimaanPo->items as $item) {
+            $batchNums = array_filter(array_map('trim', explode(',', $item->batch_number ?? '')));
+            $item->stocks = !empty($batchNums)
+                ? \App\Models\Stock::whereIn('batch_number', $batchNums)->orderBy('batch_number')->get()
+                : collect();
+        }
+
         $page = 'Detail Penerimaan — ' . $penerimaanPo->receipt_number;
         return view('pages.admin.warehouse.penerimaan_po.show', compact('page', 'penerimaanPo'));
     }
 
+    /**
+     * Tampilkan form edit batch.
+     */
+    public function editBatch(GoodsReceipt $penerimaanPo)
+    {
+        $penerimaanPo->load(['supplier', 'procurementOrder.items.uom', 'creator', 'items.unit', 'items.procurementOrderItem']);
+
+        foreach ($penerimaanPo->items as $item) {
+            $batchNums = array_filter(array_map('trim', explode(',', $item->batch_number ?? '')));
+            $item->stocks = !empty($batchNums)
+                ? \App\Models\Stock::whereIn('batch_number', $batchNums)->orderBy('batch_number')->get()
+                : collect();
+        }
+
+        $page = 'Edit Batch — ' . $penerimaanPo->receipt_number;
+        return view('pages.admin.warehouse.penerimaan_po.edit_batch', compact('page', 'penerimaanPo'));
+    }
+
+    /**
+     * Simpan perubahan batch.
+     */
+    public function updateBatch(Request $request, GoodsReceipt $penerimaanPo)
+    {
+        $request->validate([
+            'batches'                         => 'required|array',
+            'batches.*.stock_id'              => 'required|exists:t_stock,id',
+            'batches.*.batch_number'          => 'required|string|max:50',
+            'batches.*.original_qty'          => 'required|numeric|min:0.001',
+            'batches.*.expiry_date'           => 'nullable|date',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            foreach ($request->batches as $data) {
+                $stock = \App\Models\Stock::findOrFail($data['stock_id']);
+
+                // Cek uniqueness batch_number (kecuali dirinya sendiri)
+                $exists = \App\Models\Stock::where('batch_number', $data['batch_number'])
+                    ->where('id', '!=', $stock->id)
+                    ->exists();
+                if ($exists) {
+                    throw new \Exception("Batch number '{$data['batch_number']}' sudah digunakan.");
+                }
+
+                $oldBatch = $stock->batch_number;
+                $stock->update([
+                    'batch_number'  => $data['batch_number'],
+                    'original_qty'  => $data['original_qty'],
+                    'converted_qty' => $data['original_qty'], // converted_qty follows original for PACKAGING, for INGREDIENT it should be converted
+                    'qty_total'     => $data['original_qty'],
+                    'qty_available' => $data['original_qty'],
+                    'expiry_date'   => $data['expiry_date'] ?? null,
+                    'last_updated'  => now(),
+                ]);
+
+                // Update StockMovement batch_number
+                \App\Models\StockMovement::where('stock_id', $stock->id)
+                    ->update(['batch_number' => $data['batch_number']]);
+
+                // Update batch_number in GoodsReceiptItem (comma-separated string)
+                foreach ($penerimaanPo->items as $item) {
+                    $batchNums = array_map('trim', explode(',', $item->batch_number ?? ''));
+                    $changed = false;
+                    foreach ($batchNums as $i => $bn) {
+                        if ($bn === $oldBatch) {
+                            $batchNums[$i] = $data['batch_number'];
+                            $changed = true;
+                        }
+                    }
+                    if ($changed) {
+                        $item->update(['batch_number' => implode(', ', $batchNums)]);
+                    }
+                }
+            }
+
+            DB::commit();
+
+            return redirect()->route('warehouse.penerimaan-po.show', $penerimaanPo->id)
+                ->with('success', 'Batch berhasil diperbarui.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->withInput()->with('error', 'Gagal: ' . $e->getMessage());
+        }
+    }
+
+    /*
     /**
      * Update penerimaan (hanya draft).
      * UNUSED - Route removed
