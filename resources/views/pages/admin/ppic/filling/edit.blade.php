@@ -76,12 +76,26 @@
                             &middot; Mesin: <strong>{{ $filling->mesin_filling ?? '-' }}</strong>
                         </div>
                     </div>
-                    <div class="col-md-4 text-right">
+                    <div class="col-md-4 text-right" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
                         <span class="label {{ $sl['class'] }}" style="font-size:14px;">{{ $sl['label'] }}</span>
                         @if($filling->metode_transfer)
-                            <span class="label label-default" style="font-size:12px;margin-left:5px;">
+                            <span class="label label-default" style="font-size:12px;">
                                 {{ strtoupper($filling->metode_transfer) }}
                             </span>
+                        @endif
+                        @if($canEdit && $filling->status === 'proses')
+                            <form method="POST" action="{{ route('ppic.filling.pending', $item->id) }}" style="display:inline;">
+                                @csrf
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <input type="text" name="note" class="form-control input-sm" placeholder="Alasan pending" style="width:130px;">
+                                    <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-pause"></i> Tunda</button>
+                                </div>
+                            </form>
+                        @elseif($canEdit && $filling->status === 'pending')
+                            <form method="POST" action="{{ route('ppic.filling.lanjut-proses', $item->id) }}" style="display:inline;">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-play"></i> Lanjutkan Proses</button>
+                            </form>
                         @endif
                     </div>
                 </div>
@@ -185,9 +199,10 @@
                                         data-url="{{ route('ppic.filling.api.batch-ruahan') }}">
                                     <option value="">-- Pilih Batch --</option>
                                     @if($filling->batch_ruahan)
-                                    <option value="{{ $filling->batch_ruahan }}" selected>{{ $filling->batch_ruahan }}</option>
+                                    <option value="{{ $filling->batch_ruahan }}" selected>{{ $batchRuahanLabel ? $filling->batch_ruahan . ' - ' . $batchRuahanLabel : $filling->batch_ruahan }}</option>
                                     @endif
                                 </select>
+    
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -197,16 +212,6 @@
                                        value="{{ old('berat_ruahan', $filling->berat_ruahan ? $fmt($filling->berat_ruahan) : '') }}" placeholder="Berat total ruahan">
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Status QC Mixing</label>
-                                <p class="form-control-static">
-                                    <span id="status-qc-mixing" class="label label-success">Diterima</span>
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>Tanggal Terima</label>
@@ -223,16 +228,17 @@
                 <div class="panel-heading"><strong>Informasi Kemasan</strong></div>
                 <div class="panel-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped" id="kemasan-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:40px;" class="text-center">No</th>
-                                    <th>Batch Kemasan</th>
-                                    <th>Nama Kemasan</th>
-                                    <th style="width:120px;">Qty Masuk</th>
-                                    <th style="width:50px;" class="text-center">Aksi</th>
-                                </tr>
-                            </thead>
+                                                    <table class="table table-bordered table-striped" id="kemasan-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th style="width:40px;" class="text-center">No</th>
+                                                                <th>Batch Kemasan</th>
+                                                                <th style="display:none;">Nama Kemasan</th>
+                                                                <th style="width:130px;">Tanggal Terima</th>
+                                                                <th style="width:120px;">Kemasan Diterima</th>
+                                                                <th style="width:50px;" class="text-center">Aksi</th>
+                                                            </tr>
+                                                        </thead>
                             <tbody id="kemasan-container">
                                 @php
                                     $kemasanList = old('kemasan_items', $filling->kemasanItems->toArray());
@@ -241,21 +247,24 @@
                                     @foreach($kemasanList as $ki => $km)
                                     <tr class="kemasan-row">
                                         <td class="text-center">{{ $loop->iteration }}</td>
-                                                    <td>
-                                                        <select name="kemasan_items[{{ $ki }}][stock_id]" class="form-control select2-kemasan" style="width:100%;"
-                                                                data-url="{{ route('ppic.filling.api.kemasan-stock') }}">
-                                                            <option value="">-- Pilih Batch --</option>
-                                                            @if(!empty($km['stock_id']))
-                                                            <option value="{{ $km['stock_id'] }}" selected data-name="{{ $km['kemasan_name'] ?? '' }}" data-batch="{{ $km['batch_no'] ?? '' }}">
-                                                                {{ $km['batch_no'] ?? '' }} - {{ $km['kemasan_name'] ?? '' }}
-                                                            </option>
-                                                            @endif
-                                                        </select>
-                                                        <input type="hidden" name="kemasan_items[{{ $ki }}][batch_no]" value="{{ $km['batch_no'] ?? '' }}">
-                                                    </td>
                                         <td>
-                                            <input type="text" name="kemasan_items[{{ $ki }}][kemasan_name]" class="form-control kemasan-name"
-                                                   value="{{ $km['kemasan_name'] ?? '' }}" readonly>
+                                            <select name="kemasan_items[{{ $ki }}][stock_id]" class="form-control select2-kemasan" style="width:100%;"
+                                                    data-url="{{ route('ppic.filling.api.kemasan-stock') }}">
+                                                <option value="">-- Pilih Batch --</option>
+                                                @if(!empty($km['stock_id']))
+                                                <option value="{{ $km['stock_id'] }}" selected data-name="{{ $km['kemasan_name'] ?? '' }}" data-batch="{{ $km['batch_no'] ?? '' }}">
+                                                    {{ $km['batch_no'] ?? '' }} - {{ $km['kemasan_name'] ?? '' }}
+                                                </option>
+                                                @endif
+                                            </select>
+                                            <input type="hidden" name="kemasan_items[{{ $ki }}][batch_no]" value="{{ $km['batch_no'] ?? '' }}">
+                                        </td>
+                                        <td style="display:none;">
+                                            <input type="hidden" name="kemasan_items[{{ $ki }}][kemasan_name]" class="kemasan-name" value="{{ $km['kemasan_name'] ?? '' }}">
+                                        </td>
+                                        <td>
+                                            <input type="date" name="kemasan_items[{{ $ki }}][tanggal_terima]" class="form-control"
+                                                   value="{{ old('kemasan_items.' . $ki . '.tanggal_terima', $km['tanggal_terima'] ?? now()->format('Y-m-d')) }}">
                                         </td>
                                         <td>
                                             <input type="number" name="kemasan_items[{{ $ki }}][qty]" class="form-control"
@@ -276,8 +285,12 @@
                                             </select>
                                             <input type="hidden" name="kemasan_items[0][batch_no]" value="">
                                         </td>
+                                        <td style="display:none;">
+                                            <input type="hidden" name="kemasan_items[0][kemasan_name]" class="kemasan-name" value="">
+                                        </td>
                                         <td>
-                                            <input type="text" name="kemasan_items[0][kemasan_name]" class="form-control kemasan-name" readonly>
+                                            <input type="date" name="kemasan_items[0][tanggal_terima]" class="form-control"
+                                                   value="{{ now()->format('Y-m-d') }}">
                                         </td>
                                         <td>
                                             <input type="number" name="kemasan_items[0][qty]" class="form-control" min="1" placeholder="Qty">
@@ -385,12 +398,11 @@
                     </table>
 
                     <hr>
-                    <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Setup</button>
-                    <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalMulai"
-                            style="margin-left:15px;"
-                            {{ !$filling->mesin_filling || !$filling->metode_transfer ? 'disabled' : '' }}>
+                    @if($filling->status === 'draft' && $canEdit)
+                    <button type="button" class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalMulai">
                         <i class="fa fa-play"></i> Mulai Proses
                     </button>
+                    @endif
                 </div>
             </div>
         </form>
@@ -409,7 +421,7 @@
                     <div class="modal-body">
                         <p>Apakah Anda yakin ingin memulai proses filling?</p>
                         <p><strong>Batch:</strong> {{ $item->batch_no ?? '-' }}<br>
-                        <strong>Mesin:</strong> {{ $filling->mesin_filling ?? $request->old('mesin_filling', '-') }}<br>
+                        <strong>Mesin:</strong> {{ $filling->mesin_filling ?? old('mesin_filling', '-') }}<br>
                         <strong>Transfer:</strong> {{ $filling->metode_transfer ? strtoupper($filling->metode_transfer) : '-' }}</p>
                     </div>
                     <div class="modal-footer">
@@ -456,32 +468,28 @@
                         <div class="panel-heading"><strong>Informasi Ruahan</strong></div>
                         <div class="panel-body">
                             <div class="row">
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>No Batch Ruahan</label>
                                         <select name="batch_ruahan" class="form-control select2-batch" style="width:100%;" data-url="{{ route('ppic.filling.api.batch-ruahan') }}">
                                             <option value="">-- Pilih --</option>
                                             @if($filling->batch_ruahan)
-                                            <option value="{{ $filling->batch_ruahan }}" selected>{{ $filling->batch_ruahan }}</option>
+                                            <option value="{{ $filling->batch_ruahan }}" selected>{{ $batchRuahanLabel ? $filling->batch_ruahan . ' - ' . $batchRuahanLabel : $filling->batch_ruahan }}</option>
                                             @endif
                                         </select>
                                     </div>
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Berat Ruahan (gr)</label>
                                         <input type="text" name="berat_ruahan" class="form-control input-id" value="{{ old('berat_ruahan', $filling->berat_ruahan ? $fmt($filling->berat_ruahan) : '') }}">
                                     </div>
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Tanggal Terima</label>
                                         <input type="date" name="tanggal_terima" class="form-control" value="{{ old('tanggal_terima', $filling->tanggal_terima ? $filling->tanggal_terima->format('Y-m-d') : date('Y-m-d')) }}">
                                     </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <label>Status QC Mixing</label>
-                                    <p class="form-control-static"><span class="label label-success">Diterima</span></p>
                                 </div>
                             </div>
                         </div>
@@ -492,13 +500,31 @@
                         <div class="panel-body">
                             @if($filling->kemasanItems->count())
                             <table class="table table-bordered table-striped">
-                                <thead><tr><th>No</th><th>Batch Kemasan</th><th>Nama Kemasan</th><th>Qty Masuk</th></tr></thead>
+                                <thead><tr><th>No</th><th>Batch Kemasan</th><th>Nama Kemasan</th><th>Tanggal Terima</th><th>Diterima</th></tr></thead>
                                 <tbody>
                                     @foreach($filling->kemasanItems as $ki => $km)
+                                    @php
+                                        $pt = $km->stock?->packagingType;
+                                        $labelParts = [];
+                                        if ($pt) {
+                                            $labelParts[] = ucwords(mb_strtolower($pt->package_name));
+                                            if ($pt->item) $labelParts[] = ucwords(mb_strtolower($pt->item));
+                                            if ($pt->product && $pt->product->brand)
+                                                $labelParts[] = ucwords(mb_strtolower($pt->product->brand->brand_name));
+                                            if ($pt->product)
+                                                $labelParts[] = ucwords(mb_strtolower($pt->product->name));
+                                            if ($pt->netto && $pt->uom) {
+                                                $n = $pt->netto;
+                                                $labelParts[] = (floor($n) == $n ? (int)$n : $n) . ' ' . $pt->uom->symbol;
+                                            }
+                                        }
+                                        $kl = $labelParts ? implode(' ', $labelParts) : ($km->kemasan_name ?? '-');
+                                    @endphp
                                     <tr>
                                         <td class="text-center">{{ $loop->iteration }}</td>
                                         <td>{{ $km->batch_no ?? '-' }}</td>
-                                        <td>{{ $km->kemasan_name ?? '-' }}</td>
+                                        <td>{{ $kl }}</td>
+                                        <td>{{ $km->tanggal_terima ? $km->tanggal_terima->format('d/m/Y') : '-' }}</td>
                                         <td>{{ number_format($km->qty, 0, ',', '.') }} pcs</td>
                                     </tr>
                                     @endforeach
@@ -620,22 +646,8 @@
                         </table>
                         @if($canEdit)
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            @if($filling->status === 'proses' && $canEdit)
-                            <form method="POST" action="{{ route('ppic.filling.pending', $item->id) }}">
-                                @csrf
-                                <div style="display:flex;gap:4px;">
-                                    <input type="text" name="note" class="form-control input-sm" placeholder="Alasan pending" style="width:140px;">
-                                    <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-pause"></i> Tunda</button>
-                                </div>
-                            </form>
-                            @elseif($filling->status === 'pending' && $canEdit)
-                            <form method="POST" action="{{ route('ppic.filling.lanjut-proses', $item->id) }}">
-                                @csrf
-                                <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-play"></i> Lanjutkan Proses</button>
-                            </form>
-                            @endif
                             @if($filling->step == 2 && $filling->status === 'proses')
-                            <form method="POST" action="{{ route('ppic.filling.advance-step', $item->id) }}">
+                            <form method="POST" action="{{ route('ppic.filling.advance-step', $item->id) }}" class="form-redirect-index">
                                 @csrf
                                 <input type="hidden" name="step" value="3">
                                 <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-flag"></i> Selesai</button>
@@ -791,7 +803,7 @@
 
                 <div class="modal fade" id="modalHandoverBox" tabindex="-1">
                     <div class="modal-dialog modal-sm">
-                        <form method="POST" action="{{ route('ppic.filling.handover', $item->id) }}">
+                        <form method="POST" action="{{ route('ppic.filling.handover', $item->id) }}" id="formHandoverBox">
                             @csrf
                             <div class="modal-content">
                                 <div class="modal-header"><h4 class="modal-title">Tambah Box</h4></div>
@@ -944,6 +956,11 @@
         <div class="panel panel-success">
             <div class="panel-heading"><strong>Laporan Produksi Filling</strong></div>
             <div class="panel-body">
+                {{-- Form Laporan --}}
+                @if($canEdit && in_array($filling->status, ['proses', 'revisi', 'selesai']))
+                <form method="POST" action="{{ route('ppic.filling.step3', $item->id) }}" id="formStep3">
+                    @csrf
+
                 {{-- Informasi Filling --}}
                 <div class="panel panel-info">
                     <div class="panel-heading"><strong>Informasi Filling</strong></div>
@@ -953,10 +970,14 @@
                                 <table class="table table-bordered">
                                     <tr>
                                         <th width="200">Qty Hasil Filling</th>
-                                        <td>{{ $filling->filling_output_qty !== null ? number_format($filling->filling_output_qty, 0, ',', '.') . ' pcs' : '-' }}</td>
+                                        <td>
+                                            <input type="text" name="filling_output_qty" class="form-control input-sm input-id" id="filling_output_qty"
+                                                   value="{{ old('filling_output_qty', $filling->filling_output_qty !== null ? number_format($filling->filling_output_qty, 0, ',', '.') : '') }}"
+                                                   placeholder="Jumlah pcs">
+                                        </td>
                                     </tr>
                                     <tr>
-                                        <th>Total Penyerahan ke Sekunder</th>
+                                        <th>Total Diserahkan</th>
                                         <td><strong>{{ number_format($totalHandoverQty, 0, ',', '.') }} pcs</strong></td>
                                     </tr>
                                     @if($filling->metode_transfer === 'box')
@@ -991,11 +1012,6 @@
                     </div>
                 </div>
 
-                {{-- Form Laporan --}}
-                @if($canEdit && in_array($filling->status, ['proses', 'revisi', 'selesai']))
-                <form method="POST" action="{{ route('ppic.filling.step3', $item->id) }}" id="formStep3">
-                    @csrf
-
                     {{-- Informasi Ruahan --}}
                     <div class="panel panel-info">
                         <div class="panel-heading"><strong>Informasi Ruahan</strong></div>
@@ -1007,9 +1023,12 @@
                                             <th style="width:40px;">No</th>
                                             <th>No Batch Ruahan</th>
                                             <th>Nama Produk</th>
-                                            <th style="width:90px;">Qty Masuk</th>
+                                            <th style="width:90px;">Tanggal</th>
+                                            <th style="width:90px;">Diterima</th>
+                                            <th style="width:100px;">Digunakan</th>
                                             <th style="width:100px;">Sisa</th>
                                             <th style="width:100px;">Reject</th>
+                                            <th style="width:100px;">Losses</th>
                                             <th>Keterangan</th>
                                         </tr>
                                     </thead>
@@ -1018,17 +1037,20 @@
                                             <td class="text-center">1</td>
                                             <td>{{ $filling->batch_ruahan ?? $item->batch_no ?? '-' }}</td>
                                             <td>{{ $prod?->product?->brand?->brand_name ?? '' }} {{ $prod?->product?->name ?? '-' }}</td>
-                                            <td class="text-right">{{ $filling->berat_ruahan ? $fmt($filling->berat_ruahan) . ' gr' : '-' }}</td>
+                                            <td>{{ $filling->tanggal_terima ? $filling->tanggal_terima->format('d/m/Y') : '-' }}</td>
+                                            <td class="text-right" id="ruahan-diterima">{{ $filling->berat_ruahan ? $fmt($filling->berat_ruahan) . ' gr' : '-' }}</td>
+                                            <td class="text-right" id="ruahan-digunakan">{{ $ruahanDigunakan ? $fmt($ruahanDigunakan) . ' gr' : '0 gr' }}</td>
                                             <td>
-                                                <input type="text" name="sisa_ruahan" class="form-control input-sm input-id"
+                                                <input type="text" name="sisa_ruahan" class="form-control input-sm input-id ruahan-input"
                                                        value="{{ old('sisa_ruahan', $filling->sisa_ruahan !== null ? $fmt($filling->sisa_ruahan) : '') }}" id="sisa_ruahan"
                                                        placeholder="gr">
                                             </td>
                                             <td>
-                                                <input type="text" name="reject_ruahan" class="form-control input-sm input-id"
+                                                <input type="text" name="reject_ruahan" class="form-control input-sm input-id ruahan-input"
                                                        value="{{ old('reject_ruahan', $filling->reject_ruahan !== null ? $fmt($filling->reject_ruahan) : '') }}"
                                                        placeholder="gr">
                                             </td>
+                                            <td class="text-right" id="ruahan-losses">{{ $totalLosses ? $fmt($totalLosses) . ' gr' : '0 gr' }}</td>
                                             <td>
                                                 <input type="text" name="keterangan_ruahan" class="form-control input-sm"
                                                        value="{{ old('keterangan_ruahan', $filling->keterangan_ruahan) }}" placeholder="Catatan">
@@ -1051,7 +1073,9 @@
                                             <th style="width:40px;">No</th>
                                             <th>Batch Kemasan</th>
                                             <th>Nama Kemasan</th>
-                                            <th style="width:90px;">Qty Masuk</th>
+                                            <th style="width:100px;">Tanggal</th>
+                                            <th style="width:90px;">Diterima</th>
+                                            <th style="width:90px;">Digunakan</th>
                                             <th style="width:80px;">Sisa</th>
                                             <th style="width:80px;">Reject</th>
                                             <th>Keterangan</th>
@@ -1059,14 +1083,36 @@
                                     </thead>
                                     <tbody>
                                         @forelse($filling->kemasanItems as $km)
+                                        @php
+                                            $pt = $km->stock?->packagingType;
+                                            $labelParts = [];
+                                            if ($pt) {
+                                                $labelParts[] = ucwords(mb_strtolower($pt->package_name));
+                                                if ($pt->item) $labelParts[] = ucwords(mb_strtolower($pt->item));
+                                                if ($pt->product && $pt->product->brand)
+                                                    $labelParts[] = ucwords(mb_strtolower($pt->product->brand->brand_name));
+                                                if ($pt->product)
+                                                    $labelParts[] = ucwords(mb_strtolower($pt->product->name));
+                                                if ($pt->netto && $pt->uom) {
+                                                    $n = $pt->netto;
+                                                    $labelParts[] = (floor($n) == $n ? (int)$n : $n) . ' ' . $pt->uom->symbol;
+                                                }
+                                            }
+                                            $kemasanLabel = $labelParts ? implode(' ', $labelParts) : ($km->kemasan_name ?? '-');
+                                        @endphp
                                         <tr>
                                             <td class="text-center">{{ $loop->iteration }}</td>
                                             <td>{{ $km->batch_no ?? '-' }}</td>
-                                            <td>{{ $km->kemasan_name ?? '-' }}</td>
+                                            <td>{{ $kemasanLabel }}</td>
+                                            <td>{{ $km->tanggal_terima ? $km->tanggal_terima->format('d/m/Y') : '-' }}</td>
                                             <td class="text-right">{{ number_format($km->qty, 0, ',', '.') }} pcs</td>
+                                            <td class="text-right kemasan-digunakan" data-index="{{ $loop->index }}">
+                                                <span id="kemasan-digunakan-{{ $loop->index }}">0</span>
+                                            </td>
                                             <td>
-                                                <input type="number" name="packaging_sisa[{{ $km->id }}]" class="form-control input-sm" min="0"
-                                                       value="{{ old('packaging_sisa.' . $km->id, $km->sisa_qty) }}" placeholder="0">
+                                                <input type="number" name="packaging_sisa[{{ $km->id }}]" class="form-control input-sm kemasan-input" min="0"
+                                                       value="{{ old('packaging_sisa.' . $km->id, $km->sisa_qty) }}" placeholder="0"
+                                                       data-index="{{ $loop->index }}" data-qty="{{ $km->qty }}">
                                             </td>
                                             <td>
                                                 <input type="number" name="packaging_reject[{{ $km->id }}]" class="form-control input-sm" min="0"
@@ -1078,7 +1124,7 @@
                                             </td>
                                         </tr>
                                         @empty
-                                        <tr><td colspan="7" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
+                                        <tr><td colspan="8" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -1145,7 +1191,7 @@
                                 <h4 class="modal-title">Konfirmasi Selesaikan Proses</h4>
                             </div>
                             <div class="modal-body">
-                                <p>Selesaikan proses filling? Status akan berubah menunggu pengecekan QC.</p>
+                                <p>Selesaikan proses filling?</p>
                                 <p><strong>Batch:</strong> {{ $item->batch_no ?? '-' }}</p>
                             </div>
                             <div class="modal-footer">
@@ -1237,63 +1283,35 @@ $(function() {
     });
 
     // Select2 Batch Ruahan
-    var batchDataMap = {};
     $('.select2-batch').select2({
         theme: 'bootstrap',
         placeholder: '-- Cari No Batch --',
         allowClear: true,
+        templateSelection: function(data) {
+            if (data.text) return data.text;
+            return $('<span>' + data.id + '</span>');
+        },
         ajax: {
             url: $('.select2-batch').data('url'),
             dataType: 'json',
             delay: 250,
             processResults: function(data) {
-                batchDataMap = {};
                 var results = data.map(function(item) {
-                    batchDataMap[item.batch_no] = item.status;
-                    return { id: item.batch_no, text: item.batch_no };
+                    var label = item.batch_no;
+                    if (item.product_name && item.product_name.trim()) {
+                        label += ' - ' + item.product_name;
+                    }
+                    return { id: item.batch_no, text: label };
                 });
                 return { results: results };
             },
             cache: true
         }
-    }).on('change', function(e) {
-        var batchNo = $(this).val();
-        updateStatusQcMixing(batchNo);
     });
-
-    function updateStatusQcMixing(batchNo) {
-        var $label = $('#status-qc-mixing');
-        if (!batchNo || !batchDataMap[batchNo]) {
-            $label.text('-').removeClass('label-success label-warning label-danger').addClass('label-default');
-            return;
-        }
-        var status = batchDataMap[batchNo];
-        var statusLabels = {
-            'diterima': { text: 'Diterima', class: 'label-success' },
-            'ditolak':  { text: 'Ditolak',  class: 'label-danger' },
-            'revisi':   { text: 'Revisi',   class: 'label-danger' },
-            'pending':  { text: 'Ditunda',  class: 'label-warning' },
-            'draft':    { text: 'Draft',    class: 'label-default' },
-        };
-        var mapped = statusLabels[status] || { text: status, class: 'label-default' };
-        $label.text(mapped.text).removeClass('label-success label-warning label-danger label-default').addClass(mapped.class);
-    }
-
-    // Set initial status if batch already selected
-    var initialBatch = $('.select2-batch').val();
-    if (initialBatch) {
-        var initialStatus = '{{ $mixingQcStatus ?? "diterima" }}';
-        var $label = $('#status-qc-mixing');
-        var statusLabels = {
-            'diterima': { text: 'Diterima', class: 'label-success' },
-            'ditolak':  { text: 'Ditolak',  class: 'label-danger' },
-            'revisi':   { text: 'Revisi',   class: 'label-danger' },
-            'pending':  { text: 'Ditunda',  class: 'label-warning' },
-            'draft':    { text: 'Draft',    class: 'label-default' },
-        };
-        var mapped = statusLabels[initialStatus] || { text: initialStatus, class: 'label-default' };
-        $label.text(mapped.text).removeClass('label-success label-warning label-danger label-default').addClass(mapped.class);
-    }
+    // Sync both batch selectors
+    $('.select2-batch').on('select2:select', function(e) {
+        $('.select2-batch').not(this).val($(this).val()).trigger('change');
+    });
 
     // Kemasan dynamic rows
     function initSelect2Kemasan($el) {
@@ -1309,9 +1327,15 @@ $(function() {
                 processResults: function(data) {
                     return {
                         results: data.map(function(item) {
+                            var label = item.batch_no;
+                            if (item.kemasan_label && item.kemasan_label.trim()) {
+                                label += ' - ' + item.kemasan_label;
+                            } else if (item.kemasan_name) {
+                                label += ' - ' + item.kemasan_name;
+                            }
                             return {
                                 id: item.id,
-                                text: item.batch_no + ' - ' + item.kemasan_name,
+                                text: label,
                                 kemasan_name: item.kemasan_name,
                                 batch_no: item.batch_no
                             };
@@ -1351,7 +1375,8 @@ $(function() {
         html += '</select>';
         html += '<input type="hidden" name="kemasan_items[' + kemasanIdx + '][batch_no]" value="">';
         html += '</td>';
-        html += '<td><input type="text" name="kemasan_items[' + kemasanIdx + '][kemasan_name]" class="form-control kemasan-name" readonly></td>';
+        html += '<td style="display:none;"><input type="hidden" name="kemasan_items[' + kemasanIdx + '][kemasan_name]" class="kemasan-name" value=""></td>';
+        html += '<td><input type="date" name="kemasan_items[' + kemasanIdx + '][tanggal_terima]" class="form-control" value="{{ now()->format('Y-m-d') }}"></td>';
         html += '<td><input type="number" name="kemasan_items[' + kemasanIdx + '][qty]" class="form-control" min="1" placeholder="Qty"></td>';
         html += '<td class="text-center"><button type="button" class="btn btn-danger btn-xs btn-remove-kemasan"><i class="fa fa-times"></i></button></td>';
         html += '</tr>';
@@ -1400,6 +1425,51 @@ $(function() {
 
     $('.input-id').trigger('blur');
 
+    @if($activeStep == 3)
+    // Hitung Digunakan = Qty Hasil Filling * Netto Pengisian
+    var nettoTarget = {{ (float)($filling->netto_target ?? 0) }};
+    var beratRuahan = {{ (float)($filling->berat_ruahan ?? 0) }};
+    function fmtNumber(num) {
+        if (num === 0) return '0';
+        var s = num.toFixed(3).replace(/0+$/, '');
+        if (s.endsWith('.')) s = s.slice(0, -1);
+        var parts = s.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts.length > 1 ? parts[0] + ',' + parts[1] : parts[0];
+    }
+    function hitungRuahan() {
+        var diterima = beratRuahan;
+        var sisa = parseFloat($('#sisa_ruahan').val().replace(/\./g, '').replace(',', '.')) || 0;
+        var reject = parseFloat($('input[name="reject_ruahan"]').val().replace(/\./g, '').replace(',', '.')) || 0;
+        var qtyFilling = parseFloat($('#filling_output_qty').val().replace(/\./g, '').replace(',', '.')) || 0;
+        var digunakan = qtyFilling * nettoTarget;
+        var losses = Math.max(0, diterima - digunakan - sisa - reject);
+        $('#ruahan-digunakan').text(fmtNumber(digunakan) + ' gr');
+        $('#ruahan-losses').text(fmtNumber(losses) + ' gr');
+    }
+    $(document).on('input', '.ruahan-input, #filling_output_qty', hitungRuahan);
+
+    // Hitung Digunakan Kemasan = Qty - Sisa (per row)
+    function hitungKemasanDigunakan() {
+        $('.kemasan-input').each(function() {
+            var idx = $(this).data('index');
+            var qty = parseFloat($(this).data('qty')) || 0;
+            var sisa = parseFloat($(this).val()) || 0;
+            var digunakan = Math.max(0, qty - sisa);
+            $('#kemasan-digunakan-' + idx).text(fmtNumber(digunakan));
+        });
+    }
+    $(document).on('input', '.kemasan-input', hitungKemasanDigunakan);
+    hitungKemasanDigunakan();
+
+    // Auto-fill Digunakan Kemasan dari Qty Hasil Filling
+    $('#filling_output_qty').on('input', function() {
+        var val = $(this).val().replace(/\./g, '').replace(',', '.');
+        var num = parseFloat(val) || 0;
+        $('[id^="kemasan-digunakan-"]').text(fmtNumber(num));
+    });
+    @endif
+
     $('#formSetup, #formStep3').on('submit', function() {
         $(this).find('.input-id').each(function() {
             let val = $(this).val();
@@ -1412,10 +1482,11 @@ $(function() {
     // Selesaikan Proses: set hidden flag and submit via modal
     $('#btnSelesaiConfirm').on('click', function() {
         $('#isSelesaiFilling').val('1');
-        $('#formStep3').submit();
+        // bypass AJAX handler, submit langsung ke server
+        document.getElementById('formStep3').submit();
     });
 
-    // Save formSetup first then submit formMulai
+    // Save formSetup first then submit formMulai via AJAX
     $('#btn-mulai-confirm').on('click', function() {
         let $btn = $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
@@ -1432,7 +1503,24 @@ $(function() {
             method: 'POST',
             data: $('#formSetup').serialize(),
             success: function() {
-                $('#formMulai').submit();
+                // Now submit formMulai via AJAX
+                $.ajax({
+                    url: $('#formMulai').attr('action'),
+                    method: 'POST',
+                    data: $('#formMulai').serialize(),
+                    success: function() {
+                        $('#modalMulai').modal('hide');
+                        location.reload();
+                    },
+                    error: function(xhr) {
+                        let msg = 'Gagal memulai proses.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg += '<br>' + xhr.responseJSON.message;
+                        }
+                        $btn.prop('disabled', false).html('<i class="fa fa-play"></i> Mulai');
+                        alert(msg);
+                    }
+                });
             },
             error: function(xhr) {
                 let msg = 'Gagal menyimpan data setup.';
@@ -1440,6 +1528,60 @@ $(function() {
                     msg += '<br>' + xhr.responseJSON.message;
                 }
                 $btn.prop('disabled', false).html('<i class="fa fa-play"></i> Mulai');
+                alert(msg);
+            }
+        });
+    });
+
+    // Tambah Box via AJAX
+    $('#formHandoverBox').on('submit', function(e) {
+        e.preventDefault();
+        var form = $(this);
+        var btn = form.find('[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: form.attr('action'),
+            method: 'POST',
+            data: form.serialize(),
+            success: function() {
+                $('#modalHandoverBox').modal('hide');
+                location.reload();
+            },
+            error: function(xhr) {
+                var msg = 'Gagal menyimpan.';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+                alert(msg);
+            }
+        });
+    });
+
+    // Global: semua form di halaman ini submit via AJAX biar gak pindah halaman
+    // Kecuali form dengan class .form-redirect-index (submit normal ke index)
+    $(document).on('submit', '#formSetupEdit, #formStep3, form[action*="pending"], form[action*="lanjut-proses"], form[action*="advance-step"], form[action*="handover/destroy"], form[action*="handover/edit"], form[action*="handover"][method="POST"]', function(e) {
+        if ($(this).attr('id') === 'formHandoverBox') return;
+        if ($(this).attr('id') === 'formSetup') return;
+        if ($(this).attr('id') === 'formMulai') return;
+        if ($(this).hasClass('form-redirect-index')) return;
+        e.preventDefault();
+        var form = $(this);
+        var btn = form.find('[type="submit"]');
+        if (btn.length) btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: form.attr('action'),
+            method: form.attr('method') || 'POST',
+            data: form.serialize(),
+            success: function() {
+                location.reload();
+            },
+            error: function(xhr) {
+                var msg = 'Gagal menyimpan data.';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    var errs = Object.values(xhr.responseJSON.errors).flat();
+                    msg = errs.join('<br>');
+                }
+                if (btn.length) btn.prop('disabled', false).html(form.find('[type="submit"]').data('original-text') || 'Simpan');
                 alert(msg);
             }
         });

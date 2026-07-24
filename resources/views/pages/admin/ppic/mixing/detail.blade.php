@@ -854,19 +854,6 @@
                                         </div>
                                     @endif
 
-                                    @if($mixing->status === 'diterima')
-                                        @if($canEdit && !$mixing->berat_ruahan_aktual)
-                                        <div style="margin-top:20px; padding:15px; border:2px dashed #4caf50; border-radius:8px; text-align:center;">
-                                            <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> QC Diterima</h4>
-                                            <p style="margin-bottom:0;">Ruahan dari proses mixing ini siap untuk dikirim ke gudang ruahan. <br><small class="text-muted">Gunakan tombol Kirim di halaman daftar mixing.</small></p>
-                                        </div>
-                                        @elseif($mixing->berat_ruahan_aktual)
-                                        <div style="margin-top:20px; padding:15px; border:2px solid #4caf50; border-radius:8px; text-align:center; background:#f1f8e9;">
-                                            <h4 style="color:#4caf50; margin-top:0;"><i class="fa fa-check-circle"></i> Ruahan Sudah Dikirim ke Gudang</h4>
-                                            <p>Berat: <strong>{{ number_format((float)$mixing->berat_ruahan_aktual, 2, ',', '.') }} gr</strong></p>
-                                        </div>
-                                        @endif
-                                    @endif
                                 </div>
                             @else
                                 <div style="text-align: center; padding: 40px;">

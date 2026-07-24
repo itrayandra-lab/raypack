@@ -22,6 +22,7 @@ use App\Models\OperationActivity;
 use App\Models\Stock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class MixingController extends Controller
@@ -212,7 +213,9 @@ class MixingController extends Controller
                     } elseif ($mixingStatus === 'diterima') {
                         if (!$pi->mixing_berat_ruahan_aktual) {
                             $batchNo = e($pi->batch_no);
-                            $btn .= '<li><a href="#" class="kirim-ruahan-btn" data-item-id="' . $pi->id . '" data-batch="' . $batchNo . '"><i class="fa fa-arrow-right"></i> Kirim ke Gudang Ruahan</a></li>';
+                            $produk = e(($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-'));
+                            $exp = $pi->expired_date ? date('m/y', strtotime($pi->expired_date)) : '-';
+                            $btn .= '<li><a href="#" class="kirim-ruahan-btn" data-item-id="' . $pi->id . '" data-batch="' . $batchNo . '" data-produk="' . $produk . '" data-expired="' . $exp . '"><i class="fa fa-arrow-right"></i> Kirim ke Gudang Ruahan</a></li>';
                         } else {
                             $btn .= '<li class="disabled"><a href="#" style="color:#999;"><i class="fa fa-check"></i> Sudah Kirim</a></li>';
                         }
@@ -1160,64 +1163,112 @@ class MixingController extends Controller
 
         $mixing = $item->mixing;
         abort_if(!$mixing || $mixing->status !== 'diterima', 404);
-        abort_if($mixing->berat_ruahan_aktual, 404); // already sent
+        abort_if($mixing->berat_ruahan_aktual, 404);
+
+        $raw = str_replace('.', '', $request->berat_ruahan_aktual);
+        $raw = str_replace(',', '.', $raw);
+        $request->merge(['berat_ruahan_aktual' => $raw]);
 
         $request->validate([
             'berat_ruahan_aktual' => 'required|numeric|min:0.001',
+            'date_in'             => 'nullable|date',
+            'uom_id'              => 'required|exists:m_uom,id',
+            'note'                => 'nullable|string|max:500',
         ]);
 
-        $value = str_replace('.', '', $request->berat_ruahan_aktual);
-        $value = str_replace(',', '.', $value);
-        $berat = (float) $value;
+        $berat = (float) $raw;
 
         $prod = $item->production;
-        $uom = $prod?->uom ?? \App\Models\Uom::where('symbol', 'gr')->first();
+        $selectedUom = \App\Models\Uom::find($request->uom_id);
+        $grUom = \App\Models\Uom::where('symbol', 'gr')->first() ?? \App\Models\Uom::find(3);
 
-        DB::transaction(function () use ($mixing, $item, $prod, $berat, $uom) {
+        // Conversion factor to grams based on UOM symbol
+        $factor = match (true) {
+            stripos($selectedUom?->symbol ?? '', 'kg') !== false  => 1000,
+            stripos($selectedUom?->symbol ?? '', 'kilogram') !== false => 1000,
+            stripos($selectedUom?->symbol ?? '', 'ton') !== false => 1000000,
+            stripos($selectedUom?->symbol ?? '', 'lb') !== false  => 453.592,
+            stripos($selectedUom?->symbol ?? '', 'ounce') !== false => 28.3495,
+            default => 1,
+        };
+        $convertedQty = $berat * $factor;
+
+        // Get formula specification for form_types
+        $formTypes = null;
+        if ($prod?->formula_id) {
+            $spec = \App\Models\FormulaSpecification::where('formula_id', $prod->formula_id)->first();
+            $formTypes = $spec?->form_types;
+        }
+
+        // Get PO reference
+        $poReference = null;
+        if ($prod?->purchaseOrder) {
+            $poReference = $prod->purchaseOrder->po_number;
+        }
+
+        DB::transaction(function () use ($request, $mixing, $item, $prod, $berat, $selectedUom, $grUom, $convertedQty, $formTypes, $poReference) {
             $mixing->update(['berat_ruahan_aktual' => $berat]);
 
-            $warehouse = \App\Models\Warehouse::where('type', 'Gudang Ruahan')->first();
-            if (!$warehouse) {
-                $warehouse = \App\Models\Warehouse::create([
+            $warehouse = \App\Models\Warehouse::firstOrCreate(
+                ['type' => 'Gudang Ruahan'],
+                [
                     'wh_name'  => 'Gudang Ruahan',
                     'code_wh'  => 'GD-RUAH',
                     'type'     => 'Gudang Ruahan',
                     'location' => 'Plant',
-                ]);
-            }
+                ]
+            );
 
             $stock = \App\Models\Stock::create([
                 'batch_number'        => $item->batch_no,
-                'item_type'           => 'IngredientsTechnical',
-                'item_id'             => $prod?->product_id ?? 1,
+                'item_type'           => 'ProductionItem',
+                'item_id'             => $item->id,
+                'supplier_id'         => null,
                 'warehouse_id'        => $warehouse->id,
                 'warehouses_category' => 'Gudang Ruahan',
-                'uom_id'              => $uom->id,
-                'date_in'             => now()->toDateString(),
-                'expiry_date'         => null,
-                'qty_total'           => $berat,
-                'qty_available'       => $berat,
+                'item_category'       => $formTypes,
+                'uom_id'              => $grUom->id,
+                'original_uom_id'     => $selectedUom->id,
+                'original_qty'        => $berat,
+                'converted_uom_id'    => $grUom->id,
+                'converted_qty'       => $convertedQty,
+                'date_in'             => $request->date_in ?? now()->toDateString(),
+                'expiry_date'         => $item->expired_date,
+                'qty_total'           => $convertedQty,
+                'qty_available'       => $convertedQty,
                 'qty_reserved'        => 0,
                 'status_qc'           => 'Release',
-                'note'                => 'Dari mixing batch ' . $item->batch_no,
+                'po_reference'        => $poReference,
+                'note'                => $request->note ?? 'Dari mixing batch ' . $item->batch_no,
                 'last_updated'        => now(),
                 'created_by'          => Auth::id(),
             ]);
 
             \App\Models\StockMovement::create([
                 'stock_id'         => $stock->id,
-                'transaction_date' => now()->toDateString(),
+                'transaction_date' => $request->date_in ?? now()->toDateString(),
                 'batch_number'     => $item->batch_no,
                 'movement_type'    => 'Masuk',
-                'qty_change'       => $berat,
+                'qty_change'       => $convertedQty,
+                'original_uom_id'  => $selectedUom->id,
+                'converted_uom_id' => $grUom->id,
+                'original_qty'     => $berat,
+                'converted_qty'    => $convertedQty,
                 'reference_no'     => 'MIX-' . $item->id,
-                'notes'            => 'Hasil mixing batch ' . $item->batch_no . ' - QC diterima',
+                'notes'            => $request->note ?? 'Hasil mixing batch ' . $item->batch_no . ' - QC diterima',
                 'created_by'       => Auth::id(),
             ]);
         });
 
-        return redirect()->route('ppic.mixing.detail', $item->id)
-            ->with('success', 'Ruahan batch ' . $item->batch_no . ' (' . number_format($berat, 2, ',', '.') . ' gr) berhasil dikirim ke Gudang Ruahan.');
+        $displayUnit = $selectedUom?->symbol ?? 'gr';
+        $message = 'Batch ' . $item->batch_no . ' (' . number_format($berat, 2, ',', '.') . ' ' . $displayUnit . ') berhasil dikirim ke Gudang Ruahan.';
+
+        if ($request->ajax()) {
+            return response()->json(['message' => $message]);
+        }
+
+        return redirect()->route('ppic.mixing.index')
+            ->with('success', $message);
     }
 
     private function generateQcNo(): string

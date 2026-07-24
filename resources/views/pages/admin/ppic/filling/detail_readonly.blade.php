@@ -149,39 +149,41 @@
                             </tbody>
                         </table>
 
-                        <table class="table table-bordered table-striped" style="margin-top:10px;">
-                            <thead>
-                                <tr>
-                                    <th>No Batch</th>
-                                    <th>Nama Kemasan</th>
-                                    <th>Kemasan Diterima</th>
-                                    <th>Kemasan Digunakan</th>
-                                    <th>Sisa Kemasan</th>
-                                    <th>Reject Kemasan</th>
-                                    <th>Keterangan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if($filling && $filling->kemasanItems->count())
-                                    @foreach($filling->kemasanItems as $km)
-                                    @php
-                                        $digunakan = max(0, ($km->qty ?? 0) - ($km->sisa_qty ?? 0) - ($km->reject_qty ?? 0));
-                                    @endphp
+                            <table class="table table-bordered table-striped" style="margin-top:10px;">
+                                <thead>
                                     <tr>
-                                        <td>{{ $km->batch_no ?? '-' }}</td>
-                                        <td>{{ $km->kemasan_name ?? '-' }}</td>
-                                        <td class="text-right">{{ number_format($km->qty ?? 0, 0, ',', '.') }} pcs</td>
-                                        <td class="text-right">{{ number_format($digunakan, 0, ',', '.') }} pcs</td>
-                                        <td class="text-right">{{ number_format($km->sisa_qty ?? 0, 0, ',', '.') }} pcs</td>
-                                        <td class="text-right">{{ number_format($km->reject_qty ?? 0, 0, ',', '.') }} pcs</td>
-                                        <td>{{ $km->keterangan ?? '-' }}</td>
+                                        <th>No Batch</th>
+                                        <th style="display:none;">Nama Kemasan</th>
+                                        <th>Tanggal Terima</th>
+                                        <th>Kemasan Diterima</th>
+                                        <th>Kemasan Digunakan</th>
+                                        <th>Sisa Kemasan</th>
+                                        <th>Reject Kemasan</th>
+                                        <th>Keterangan</th>
                                     </tr>
-                                    @endforeach
-                                @else
-                                    <tr><td colspan="7" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
-                                @endif
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @if($filling && $filling->kemasanItems->count())
+                                        @foreach($filling->kemasanItems as $km)
+                                        @php
+                                            $digunakan = max(0, ($km->qty ?? 0) - ($km->sisa_qty ?? 0) - ($km->reject_qty ?? 0));
+                                        @endphp
+                                        <tr>
+                                            <td>{{ $km->batch_no ?? '-' }}</td>
+                                            <td style="display:none;">{{ $km->kemasan_name ?? '-' }}</td>
+                                            <td>{{ $km->tanggal_terima ? $km->tanggal_terima->format('d/m/Y') : '-' }}</td>
+                                            <td class="text-right">{{ number_format($km->qty ?? 0, 0, ',', '.') }} pcs</td>
+                                            <td class="text-right">{{ number_format($digunakan, 0, ',', '.') }} pcs</td>
+                                            <td class="text-right">{{ number_format($km->sisa_qty ?? 0, 0, ',', '.') }} pcs</td>
+                                            <td class="text-right">{{ number_format($km->reject_qty ?? 0, 0, ',', '.') }} pcs</td>
+                                            <td>{{ $km->keterangan ?? '-' }}</td>
+                                        </tr>
+                                        @endforeach
+                                    @else
+                                        <tr><td colspan="8" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
+                                    @endif
+                                </tbody>
+                            </table>
 
                         {{-- C. Penyerahan ke Sekunder --}}
                         <h5 style="border-bottom:2px solid #f0ad4e;padding-bottom:5px;margin-top:20px;">C. Penyerahan ke Sekunder</h5>

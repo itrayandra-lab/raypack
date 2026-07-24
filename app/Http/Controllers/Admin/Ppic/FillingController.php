@@ -11,6 +11,7 @@ use App\Models\FillingSampling;
 use App\Models\OperationActivity;
 use App\Models\ProductionItem;
 use App\Models\Stock;
+use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,13 @@ use Yajra\DataTables\Facades\DataTables;
 
 class FillingController extends Controller
 {
+    protected StockService $stockService;
+
+    public function __construct(StockService $stockService)
+    {
+        $this->stockService = $stockService;
+    }
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -50,6 +58,7 @@ class FillingController extends Controller
                     'fl.status as filling_status',
                     'fl.filling_output_qty',
                     \DB::raw('(select coalesce(sum(qty),0) from t_filling_handovers where filling_id = fl.id and status = "diterima") as handover_diterima'),
+                    \DB::raw('(select id from t_stock where batch_number = pi.batch_no and warehouses_category = "Gudang Ruahan" limit 1) as stock_ruahan_id'),
                     'flqc.status as latest_qc_status',
                 ])
                 ->from('t_production_items as pi')
@@ -79,7 +88,11 @@ class FillingController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('no_batch', function ($pi) {
-                    return '<strong>' . ($pi->batch_no ?? '-') . '</strong>';
+                    $isAvailable = !is_null($pi->stock_ruahan_id ?? null);
+                    $badge = $isAvailable
+                        ? '<span class="label label-success" style="margin-left:4px;">Tersedia</span>'
+                        : '<span class="label label-danger" style="margin-left:4px;">Belum Tersedia</span>';
+                    return '<strong>' . ($pi->batch_no ?? '-') . '</strong> ' . $badge;
                 })
                 ->addColumn('produk', function ($pi) {
                     $name = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
@@ -139,12 +152,19 @@ class FillingController extends Controller
                     $btn .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span>';
                     $btn .= '</button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    if (!$fillingStatus || $fillingStatus === 'draft') {
+                        $btn .= '<li>';
+                        $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
+                        $btn .= '<i class="fa fa-play"></i> Mulai Filling';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
+                        $btn .= '<li class="divider"></li>';
+                    }
                     $btn .= '<li>';
                     $btn .= '<a href="' . route('ppic.filling.detail', $pi->id) . '">';
                     $btn .= '<i class="fa fa-eye"></i> Detail';
                     $btn .= '</a>';
                     $btn .= '</li>';
-                    $btn .= '<li>';
                     $btn .= '<li>';
                     $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
                     $btn .= '<i class="fa fa-pencil"></i> Edit';
@@ -339,10 +359,18 @@ class FillingController extends Controller
         $pageTitle = 'Edit Filling - ' . ($item->batch_no ?? '-');
         $page = 'PPIC - Filling';
 
+        $batchRuahanLabel = null;
+        if ($filling->batch_ruahan) {
+            $batchStock = Stock::where('batch_number', $filling->batch_ruahan)
+                ->where('warehouses_category', 'Gudang Ruahan')
+                ->first();
+            $batchRuahanLabel = $batchStock?->produk_label;
+        }
+
         return view('pages.admin.ppic.filling.edit', compact(
             'pageTitle', 'page', 'item', 'filling', 'fmt',
             'totalPendingTime', 'pendingCount', 'elapsedSeconds', 'activeActivity',
-            'mixingQcStatus'
+            'mixingQcStatus', 'batchRuahanLabel'
         ));
     }
 
@@ -402,6 +430,7 @@ class FillingController extends Controller
                         'stock_id' => $itemKemasan['stock_id'] ?? null,
                         'kemasan_name' => $itemKemasan['kemasan_name'] ?? '',
                         'batch_no' => $itemKemasan['batch_no'] ?? '',
+                        'tanggal_terima' => $itemKemasan['tanggal_terima'] ?? now()->format('Y-m-d'),
                         'qty' => $itemKemasan['qty'],
                     ]);
                 }
@@ -411,7 +440,7 @@ class FillingController extends Controller
         $totalKemasanMasuk = $filling->kemasanItems()->sum('qty');
         $filling->update(['kemasan_masuk' => $totalKemasanMasuk]);
 
-        return redirect()->route('ppic.filling.show', $item->id)
+        return redirect()->route('ppic.filling.edit', $item->id)
             ->with('success', 'Data setup produksi filling berhasil disimpan.');
     }
 
@@ -444,6 +473,10 @@ class FillingController extends Controller
             'created_by' => Auth::id(),
             'started_at' => $now,
         ]);
+
+        if (request()->ajax()) {
+            return response()->json(['message' => 'Proses filling dimulai.']);
+        }
 
         return redirect()->route('ppic.filling.show', $item->id)
             ->with('success', 'Proses filling dimulai.');
@@ -536,11 +569,15 @@ class FillingController extends Controller
             'created_by' => Auth::id(),
         ]);
 
+        if ($request->ajax()) {
+            return response()->json(['message' => 'Penyerahan ke sekunder berhasil dicatat.']);
+        }
+
         return redirect()->route('ppic.filling.show', $item->id)
             ->with('success', 'Penyerahan ke sekunder berhasil dicatat.');
     }
 
-    public function handoverUpdate($id, $handoverId)
+    public function handoverUpdate(Request $request, $id, $handoverId)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
@@ -552,13 +589,27 @@ class FillingController extends Controller
             ->where('id', $handoverId)
             ->firstOrFail();
 
+        $status = $request->input('status');
+        if (!in_array($status, ['diterima', 'menunggu_sekunder'])) {
+            $status = $handover->status === 'menunggu_sekunder' ? 'diterima' : 'menunggu_sekunder';
+        }
+
         $handover->update([
-            'status' => 'diterima',
+            'status' => $status,
             'updated_by' => Auth::id(),
         ]);
 
-        return redirect()->route('ppic.filling.show', $item->id)
-            ->with('success', 'Status penyerahan diubah menjadi diterima.');
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Status penyerahan diubah.',
+                'handover_id' => $handover->id,
+                'status' => $status,
+            ]);
+        }
+
+        return redirect()->back()
+            ->with('success', 'Status penyerahan diubah.');
     }
 
     public function handoverDestroy($id, $handoverId)
@@ -632,6 +683,11 @@ class FillingController extends Controller
             'updated_by' => Auth::id(),
         ]);
 
+        if ((int) $request->step === 3) {
+            return redirect()->route('ppic.filling.index')
+                ->with('success', 'Proses filling selesai.');
+        }
+
         return redirect()->route('ppic.filling.show', $item->id)
             ->with('success', 'Berpindah ke step ' . $request->step . '.');
     }
@@ -647,11 +703,13 @@ class FillingController extends Controller
         $request->merge([
             'sisa_ruahan' => $this->parseIndonesianNumber($request->sisa_ruahan),
             'reject_ruahan' => $this->parseIndonesianNumber($request->reject_ruahan),
+            'filling_output_qty' => $this->parseIndonesianNumber($request->filling_output_qty),
         ]);
 
         $request->validate([
             'sisa_ruahan' => 'nullable|numeric|min:0',
             'reject_ruahan' => 'nullable|numeric|min:0',
+            'filling_output_qty' => 'nullable|numeric|min:0',
             'keterangan_ruahan' => 'nullable|string|max:500',
             'operators_text' => 'nullable|string|max:500',
             'catatan' => 'nullable|string',
@@ -665,11 +723,11 @@ class FillingController extends Controller
 
         $beratRuahan = (float) ($filling->berat_ruahan ?? 0);
         $nettoPengisian = (float) ($filling->netto_target ?? 0);
-        $totalHandoverQty = (float) $filling->handovers->sum('qty');
-        $ruahanDigunakan = $nettoPengisian * $totalHandoverQty;
+        $fillingOutputQty = (float) ($request->filling_output_qty ?? 0);
+        $digunakanRuahan = $nettoPengisian * $fillingOutputQty;
         $sisaRuahan = (float) ($request->sisa_ruahan ?? 0);
         $rejectRuahan = (float) ($request->reject_ruahan ?? 0);
-        $losses = max(0, $beratRuahan - $ruahanDigunakan - $sisaRuahan - $rejectRuahan);
+        $losses = max(0, $beratRuahan - $digunakanRuahan - $sisaRuahan - $rejectRuahan);
 
         // Save per-packaging sisa, reject & keterangan
         $totalSisaKemasan = 0;
@@ -701,7 +759,7 @@ class FillingController extends Controller
         }
 
         $filling->update([
-            'filling_output_qty' => $totalHandoverQty,
+            'filling_output_qty' => $request->filling_output_qty !== null ? (float) $request->filling_output_qty : $filling->handovers->sum('qty'),
             'sisa_ruahan' => (float) ($request->sisa_ruahan ?? 0),
             'reject_ruahan' => (float) ($request->reject_ruahan ?? 0),
             'keterangan_ruahan' => $request->keterangan_ruahan,
@@ -734,6 +792,8 @@ class FillingController extends Controller
                 'started_at' => $startActivity?->started_at ?? $filling->started_at ?? $now,
                 'ended_at' => $now,
             ]);
+
+            $this->prosesStockOutFilling($filling, $item);
 
             return redirect()->route('ppic.filling.index')
                 ->with('success', 'Data laporan disimpan dan proses filling diselesaikan.');
@@ -775,8 +835,75 @@ class FillingController extends Controller
             'ended_at' => $now,
         ]);
 
+        $this->prosesStockOutFilling($filling, $item);
+
         return redirect()->route('ppic.filling.detail', $item->id)
             ->with('success', 'Proses filling selesai.');
+    }
+
+    private function prosesStockOutFilling(Filling $filling, ProductionItem $item): void
+    {
+        // Cegah double process
+        $ref = 'FILLING-' . $item->id;
+        $sudahDiproses = \App\Models\StockMovement::where('reference_no', $ref)
+            ->where('movement_type', 'Keluar')->exists();
+        if ($sudahDiproses) return;
+
+        DB::transaction(function () use ($filling, $item, $ref) {
+            $nettoTarget = (float) ($filling->netto_target ?? 0);
+            $fillingOutputQty = (float) ($filling->filling_output_qty ?? 0);
+            $digunakanRuahan = $fillingOutputQty * $nettoTarget;
+
+            // 1. Ruahan stock out: qty keluar = Digunakan + Reject + Losses = Diterima - Sisa
+            if ($filling->batch_ruahan) {
+                $stockRuahan = Stock::where('batch_number', $filling->batch_ruahan)
+                    ->where('warehouses_category', 'Gudang Ruahan')
+                    ->first();
+                if ($stockRuahan) {
+                    $diterima = (float) ($filling->berat_ruahan ?? 0);
+                    $sisa = (float) ($filling->sisa_ruahan ?? 0);
+                    $reject = (float) ($filling->reject_ruahan ?? 0);
+                    $losses = max(0, $diterima - $digunakanRuahan - $sisa - $reject);
+                    $qtyKeluar = $diterima - $sisa; // Digunakan + Reject + Losses
+                    $qtyKeluar = max(0, $qtyKeluar);
+                    if ($qtyKeluar > 0) {
+                        try {
+                            $this->stockService->directRelease(
+                                $stockRuahan,
+                                $qtyKeluar,
+                                $ref,
+                                Auth::id(),
+                                'Pemakaian ruahan filling batch ' . $item->batch_no
+                            );
+                        } catch (\Exception $e) {
+                            \Log::warning('Gagal stock out ruahan filling: ' . $e->getMessage());
+                        }
+                    }
+                }
+            }
+
+            // 2. Kemasan stock out per batch: qty keluar = Digunakan + Reject = Diterima - Sisa
+            foreach ($filling->kemasanItems as $km) {
+                if (!$km->stock_id || !$km->qty) continue;
+                $diterima = (int) $km->qty;
+                $sisa = (int) ($km->sisa_qty ?? 0);
+                $qtyKeluar = $diterima - $sisa; // Digunakan + Reject
+                if ($qtyKeluar <= 0) continue;
+                $stockKemasan = Stock::find($km->stock_id);
+                if (!$stockKemasan) continue;
+                try {
+                    $this->stockService->directRelease(
+                        $stockKemasan,
+                        $qtyKeluar,
+                        $ref,
+                        Auth::id(),
+                        'Pemakaian kemasan filling ' . ($km->kemasan_name ?? '') . ' batch ' . ($km->batch_no ?? '')
+                    );
+                } catch (\Exception $e) {
+                    \Log::warning('Gagal stock out kemasan filling: ' . $e->getMessage());
+                }
+            }
+        });
     }
 
     private function hitungDurasiFilling($activities)
@@ -899,26 +1026,23 @@ class FillingController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $query = ProductionItem::query()->setEagerLoads([])
-            ->select('pi.id', 'pi.batch_no', 'm.status as mixing_status', 'q.status as qc_status')
-            ->from('t_production_items as pi')
-            ->join('t_mixing as m', 'm.production_item_id', '=', 'pi.id')
-            ->join('t_mixing_qc as q', 'q.mixing_id', '=', 'm.id')
-            ->whereNotNull('pi.batch_no');
+        $query = Stock::with('item.production.product.brand')
+            ->where('warehouses_category', 'Gudang Ruahan')
+            ->whereNotNull('batch_number')
+            ->orderBy('batch_number');
 
         if ($search = $request->q) {
-            $query->where('pi.batch_no', 'like', '%' . $search . '%');
+            $query->where('batch_number', 'like', '%' . $search . '%');
         }
 
-        $batches = $query->orderBy('pi.batch_no')
-            ->limit(50)
+        $batches = $query->limit(50)
             ->get()
-            ->map(function ($pi) {
-                $status = $pi->qc_status ?? $pi->mixing_status ?? 'unknown';
+            ->map(function ($stock) {
                 return [
-                    'id' => $pi->id,
-                    'batch_no' => $pi->batch_no,
-                    'status' => $status,
+                    'id' => $stock->id,
+                    'batch_no' => $stock->batch_number,
+                    'qty_available' => (float) $stock->qty_available,
+                    'product_name' => $stock->produk_label,
                 ];
             });
 
@@ -933,7 +1057,7 @@ class FillingController extends Controller
             ->where('warehouses_category', 'Gudang Bahan Pengemas')
             ->where('status_qc', 'Release')
             ->where('qty_available', '>', 0)
-            ->with('packagingType');
+            ->with('packagingType.product.brand', 'packagingType.uom');
 
         if ($search = $request->q) {
             $query->where(function ($q) use ($search) {
@@ -948,10 +1072,26 @@ class FillingController extends Controller
             ->limit(50)
             ->get()
             ->map(function ($s) {
+                $pt = $s->packagingType;
+                $labelParts = [];
+                if ($pt) {
+                    $labelParts[] = ucwords(mb_strtolower($pt->package_name));
+                    if ($pt->item) $labelParts[] = ucwords(mb_strtolower($pt->item));
+                    if ($pt->product && $pt->product->brand)
+                        $labelParts[] = ucwords(mb_strtolower($pt->product->brand->brand_name));
+                    if ($pt->product)
+                        $labelParts[] = ucwords(mb_strtolower($pt->product->name));
+                    if ($pt->netto && $pt->uom) {
+                        $netto = $pt->netto;
+                        if (floor($netto) == $netto) $netto = (int)$netto;
+                        $labelParts[] = $netto . ' ' . $pt->uom->symbol;
+                    }
+                }
                 return [
                     'id' => $s->id,
                     'batch_no' => $s->batch_number,
-                    'kemasan_name' => $s->packagingType?->package_name ?? 'Unknown',
+                    'kemasan_name' => $pt?->package_name ?? 'Unknown',
+                    'kemasan_label' => implode(' ', $labelParts),
                     'qty_available' => (int) $s->qty_available,
                 ];
             });

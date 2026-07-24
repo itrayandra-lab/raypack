@@ -15,9 +15,9 @@ class ProductSeeder extends Seeder
     public function run()
     {
         // Get sample data
-        $brands = Brand::take(3)->get();
+        $brands = Brand::take(5)->get();
         $categories = ProductCategory::take(3)->get();
-        $formulas = Formula::whereIn('status', ['completed', 'approved'])->take(3)->get();
+        $formulas = Formula::whereIn('status', ['release', 'completed', 'approved'])->take(3)->get();
         $uoms = Uom::all();
 
         if ($brands->count() > 0 && $categories->count() > 0 && $formulas->count() > 0 && $uoms->count() > 0) {
@@ -63,6 +63,23 @@ class ProductSeeder extends Seeder
                     ]
                 ]
             ];
+
+            // B Erl - Very Berry Acne Spot Treatment
+            $bErlBrand = $brands->where('brand_code', 'BERL')->first();
+            if ($bErlBrand) {
+                $products[] = [
+                    'brand_id' => $bErlBrand->id,
+                    'category_id' => $categories->first()->id,
+                    'formulation_id' => $formulas->first()->id,
+                    'sku_code' => 'PRD-004',
+                    'name' => 'Very Berry Acne Spot Treatment',
+                    'description' => 'Acne spot treatment dengan formula Very Berry',
+                    'status' => 'active',
+                    'variants' => [
+                        ['netto' => 15, 'uom_name' => 'ml'],
+                    ]
+                ];
+            }
 
             foreach ($products as $productData) {
                 $variants = $productData['variants'];

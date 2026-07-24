@@ -62,6 +62,11 @@ class ProductionItem extends Model
         return $this->hasOne(Filling::class, 'production_item_id');
     }
 
+    public function sekunderJob()
+    {
+        return $this->hasOne(SekunderJob::class, 'production_item_id');
+    }
+
     public function penimbanganActivities()
     {
         return $this->morphMany(OperationActivity::class, 'context');

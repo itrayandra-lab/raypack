@@ -138,16 +138,54 @@
                     <h4 class="modal-title">Kirim Ruahan ke Gudang</h4>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label>Batch Number</label>
-                        <p class="form-control-static"><strong id="batchNoDisplay">-</strong></p>
+                    <div class="row">
+                        <div class="col-xs-6">
+                            <div class="form-group">
+                                <label>Batch Number</label>
+                                <p class="form-control-static"><strong id="batchNoDisplay">-</strong></p>
+                            </div>
+                        </div>
+                        <div class="col-xs-6">
+                            <div class="form-group">
+                                <label>Produk</label>
+                                <p class="form-control-static" id="produkDisplay">-</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6">
+                            <div class="form-group">
+                                <label>Tanggal Kadaluarsa</label>
+                                <p class="form-control-static" id="expiredDisplay">-</p>
+                            </div>
+                        </div>
+                    </div>
+                    <hr style="margin-top:5px;margin-bottom:12px;">
+                    <div class="row">
+                        <div class="col-xs-8">
+                            <div class="form-group">
+                                <label>Berat Aktual <span style="color:red;">*</span></label>
+                                <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat" required style="text-align:right;">
+                            </div>
+                        </div>
+                        <div class="col-xs-4">
+                            <div class="form-group">
+                                <label>Satuan <span style="color:red;">*</span></label>
+                                <select name="uom_id" class="form-control" required>
+                                    @foreach(\App\Models\Uom::whereIn('symbol', ['gr','kg'])->orderBy('id')->get() as $u)
+                                        <option value="{{ $u->id }}" {{ $u->symbol === 'gr' ? 'selected' : '' }}>{{ $u->symbol }} ({{ $u->name }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
-                        <label>Berat Ruahan Aktual (gr) <span style="color:red;">*</span></label>
-                        <div class="input-group">
-                            <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat ruahan" required style="text-align:right;">
-                            <span class="input-group-addon">gr</span>
-                        </div>
+                        <label>Tanggal Masuk</label>
+                        <input type="date" name="date_in" class="form-control" value="{{ date('Y-m-d') }}">
+                    </div>
+                    <div class="form-group">
+                        <label>Keterangan</label>
+                        <textarea name="note" class="form-control" rows="2" placeholder="Catatan (opsional)"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -267,10 +305,47 @@ $(document).ready(function () {
         e.preventDefault();
         var itemId = $(this).data('item-id');
         var batch = $(this).data('batch');
+        var produk = $(this).data('produk');
+        var expired = $(this).data('expired');
         var url = '{{ route("ppic.mixing.kirim-gudang-ruahan", "__ID__") }}'.replace('__ID__', itemId);
         $('#batchNoDisplay').text(batch);
+        $('#produkDisplay').text(produk);
+        $('#expiredDisplay').text(expired);
         $('#formKirimRuahan').attr('action', url);
         $('#modalKirimRuahan').modal('show');
+    });
+
+    $('#formKirimRuahan').on('submit', function (e) {
+        e.preventDefault();
+        var form = $(this);
+        var btn = form.find('[type="submit"]');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+        $.ajax({
+            url: form.attr('action'),
+            method: 'POST',
+            data: form.serialize(),
+            dataType: 'json',
+            timeout: 60000,
+            success: function (res) {
+                $('#modalKirimRuahan').modal('hide');
+                form[0].reset();
+                table.ajax.reload();
+                Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message || 'Berhasil dikirim ke Gudang Ruahan', showConfirmButton: false, timer: 2000 });
+            },
+            error: function (xhr) {
+                var msg = 'Gagal menyimpan data';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    var errs = Object.values(xhr.responseJSON.errors).flat();
+                    msg = errs.join('<br>');
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal!', html: msg, confirmButtonText: 'OK' });
+            },
+            complete: function () {
+                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Kirim ke Gudang');
+            }
+        });
     });
 });
 </script>

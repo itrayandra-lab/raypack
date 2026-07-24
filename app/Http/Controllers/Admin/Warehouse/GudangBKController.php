@@ -247,7 +247,7 @@ class GudangBKController extends Controller
     {
         abort_unless(auth()->user()->can('wh-bk.stock.view'), 403);
         if ($request->ajax()) {
-            $query = Stock::with(['packagingType', 'supplier', 'uom', 'warehouse'])
+            $query = Stock::with(['packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
                 ->byWarehouseCategory('Gudang Bahan Pengemas')
                 ->leftJoin('m_packaging_type', 't_stock.item_id', '=', 'm_packaging_type.id')
                 ->select('t_stock.*', 'm_packaging_type.package_name');
@@ -321,6 +321,12 @@ class GudangBKController extends Controller
                       ->orWhereHas('packagingType', function ($iq) use ($search) {
                           $iq->where('package_name', 'like', "%{$search}%");
                       })
+                      ->orWhereHas('packagingType.product', function ($pq) use ($search) {
+                          $pq->where('name', 'like', "%{$search}%")
+                             ->orWhereHas('brand', function ($bq) use ($search) {
+                                 $bq->where('brand_name', 'like', "%{$search}%");
+                             });
+                      })
                       ->orWhereHas('supplier', function ($sq) use ($search) {
                           $sq->where('supplier_name', 'like', "%{$search}%");
                       });
@@ -337,7 +343,26 @@ class GudangBKController extends Controller
                     }
                     return $html;
                 })
-                ->addColumn('item_name', fn($stock) => optional($stock->packagingType)->package_name ?? '-')
+                ->addColumn('item_name', function($stock) {
+                    $pt = $stock->packagingType;
+                    if (!$pt) return '-';
+                    $parts[] = strtolower($pt->package_name);
+                    if ($pt->item) {
+                        $parts[] = strtolower($pt->item);
+                    }
+                    if ($pt->product && $pt->product->brand) {
+                        $parts[] = strtolower($pt->product->brand->brand_name);
+                    }
+                    if ($pt->product) {
+                        $parts[] = strtolower($pt->product->name);
+                    }
+                    if ($pt->netto && $pt->uom) {
+                        $netto = $pt->netto;
+                        if (floor($netto) == $netto) $netto = (int)$netto;
+                        $parts[] = $netto . ' ' . $pt->uom->symbol;
+                    }
+                    return implode(' ', $parts);
+                })
                 ->addColumn('supplier_name', fn($stock) => optional($stock->supplier)->supplier_name ?? '-')
                 ->addColumn('source_display', function($stock) {
                     if ($stock->po_reference) {
@@ -345,23 +370,24 @@ class GudangBKController extends Controller
                     }
                     return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
                 })
-                ->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
-                ->addColumn('expiry_date_display', function($stock) {
-                    if (!$stock->expiry_date) return '-';
-                    
+                ->addColumn('date_expiry_display', function($stock) {
+                    $dateIn = $stock->date_in ? $stock->date_in->format('d/m/Y') : '-';
+                    if (!$stock->expiry_date) {
+                        return $dateIn . '<br><small class="text-muted">Exp: -</small>';
+                    }
                     $isExpired = $stock->expiry_date->isPast();
                     $isExpiringSoon = !$isExpired && $stock->expiry_date->diffInDays(now()) <= 30;
-                    
-                    $html = '<span class="' . ($isExpiringSoon ? 'text-warning font-weight-bold' : '') . '">';
-                    $html .= $stock->expiry_date->format('d/m/Y');
+                    $expClass = $isExpired ? 'text-danger' : ($isExpiringSoon ? 'text-warning' : 'text-muted');
+                    $expLabel = '';
                     if ($isExpiringSoon) {
-                        $html .= ' <span class="label label-warning">Segera Exp</span>';
+                        $expLabel = ' <span class="label label-warning" style="font-size:10px;">Segera Exp</span>';
+                    } elseif ($isExpired) {
+                        $expLabel = ' <span class="label label-danger" style="font-size:10px;">Expired</span>';
                     }
-                    $html .= '</span>';
-                    return $html;
+                    return $dateIn . '<br><small class="' . $expClass . '">Exp: ' . $stock->expiry_date->format('d/m/Y') . $expLabel . '</small>';
                 })
                 ->addColumn('qty_total_display', function($stock) {
-                    return fmt_qty($stock->qty_total) . ' ' . uom_lowest_label($stock->uom);
+                    return fmt_qty($stock->qty_total);
                 })
                 ->addColumn('qty_available_display', function($stock) {
                     $html = fmt_qty($stock->qty_available);
@@ -414,7 +440,7 @@ class GudangBKController extends Controller
 
                     return $btn;
                 })
-                ->rawColumns(['batch_number_display', 'source_display', 'expiry_date_display', 'qty_available_display', 'status_qc_display', 'action'])
+                ->rawColumns(['batch_number_display', 'source_display', 'date_expiry_display', 'qty_available_display', 'status_qc_display', 'action'])
                 ->make(true);
         }
 
@@ -791,7 +817,7 @@ class GudangBKController extends Controller
                 ->addColumn('batch_number_display',     fn($m) => $m->batch_number ?? '-')
                 ->addColumn('item_name',                fn($m) => optional($m->stock->packagingType)->package_name ?? '-')
                 ->addColumn('supplier_name',            fn($m) => optional($m->stock->supplier)->supplier_name ?? '-')
-                ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)) . ' ' . uom_lowest_label($m->stock->uom))
+                ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)))
                 ->addColumn('reference_no_display',     fn($m) => $m->reference_no ?? '-')
                 ->addColumn('transaction_date_display', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
                 ->addColumn('created_at_display',       fn($m) => $m->created_at ? $m->created_at->format('d/m/Y H:i') : '-')

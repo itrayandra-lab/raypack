@@ -187,11 +187,10 @@
                             <tr>
                                 <th width="5%">#</th>
                                 <th>Batch Number</th>
-                                <th>Item</th>
+                                <th>Kemasan</th>
                                 <th>Supplier</th>
                                 <th>Sumber</th>
-                                <th>Tanggal Masuk</th>
-                                <th>Exp. Date</th>
+                                <th>Tanggal</th>
                                 <th>Qty Total</th>
                                 <th>Qty Tersedia</th>
                                 <th>Qty Reserved</th>
@@ -417,8 +416,7 @@ $(document).ready(function () {
             { data: 'item_name', name: 'packagingType.package_name' },
             { data: 'supplier_name', name: 'supplier.supplier_name' },
             { data: 'source_display', orderable: false, searchable: false },
-            { data: 'date_in_display', name: 'date_in' },
-            { data: 'expiry_date_display', name: 'expiry_date' },
+            { data: 'date_expiry_display', name: 'date_in' },
             { data: 'qty_total_display', orderable: false, searchable: false },
             { data: 'qty_available_display', orderable: false, searchable: false },
             { data: 'qty_reserved_display', orderable: false, searchable: false },

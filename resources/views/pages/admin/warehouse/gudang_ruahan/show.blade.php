@@ -20,9 +20,9 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th style="width:160px;">Batch Number</th><td>{{ $stock->batch_number }}</td></tr>
-                            <tr><th>Produk</th><td>{{ optional($stock->item)->name ?? '-' }}</td></tr>
+                            <tr><th>Produk</th><td>{{ $stock->produk_label }}</td></tr>
                             <tr><th>Tanggal Masuk</th><td>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</td></tr>
-                            <tr><th>Exp. Date</th><td>{{ $stock->expiry_date ? $stock->expiry_date->format('d/m/Y') : '-' }}</td></tr>
+                            <tr><th>Exp. Date</th><td>{{ $stock->expiry_date ? $stock->expiry_date->format('m/y') : '-' }}</td></tr>
                             <tr><th>Gudang</th><td>{{ optional($stock->warehouse)->wh_name ?? '-' }}</td></tr>
                             <tr><th>Status QC</th><td><span class="label label-{{ $stock->status_qc === 'Release' ? 'success' : 'warning' }}">{{ $stock->status_qc }}</span></td></tr>
                         </table>

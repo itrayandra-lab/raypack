@@ -13,10 +13,15 @@ class FillingPackaging extends Model
         'stock_id',
         'kemasan_name',
         'batch_no',
+        'tanggal_terima',
         'qty',
         'sisa_qty',
         'reject_qty',
         'keterangan',
+    ];
+
+    protected $casts = [
+        'tanggal_terima' => 'date',
     ];
 
     public function filling()

@@ -2,15 +2,10 @@
 @section('title', 'Edit Stok Produk Jadi')
 @section('content')
 <div class="row">
-    <div class="col-md-10 col-md-offset-1">
+    <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Edit Stok: <strong>{{ $stock->batch_number }}</strong></h3>
-                <div class="panel-options">
-                    <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-sm btn-default">
-                        <i class="fa fa-arrow-left"></i> Kembali
-                    </a>
-                </div>
             </div>
             <div class="panel-body">
 
@@ -30,16 +25,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>Nama Produk <span class="text-danger">*</span></label>
-                                <select name="item_id" class="form-control select2" required>
-                                    <option value="">-- Pilih Produk --</option>
-                                    @foreach($items as $item)
-                                        <option value="{{ $item->id }}"
-                                            {{ old('item_id', $stock->item_id) == $item->id ? 'selected' : '' }}>
-                                            {{ $item->ingredient_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <label>Nama Produk</label>
+                                <p class="form-control-static">{{ $stock->produk_label }}</p>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -110,13 +97,23 @@
                     </div>
 
                     <hr>
-                    <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-default">Batal</a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa fa-save"></i> Simpan Perubahan
-                    </button>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-default">
+                                <i class="fa fa-times"></i> Batal
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa fa-save"></i> Simpan Perubahan
+                            </button>
+                        </div>
+                    </div>
                 </form>
 
                 <hr>
+                <div class="alert alert-danger">
+                    <h4><i class="fa fa-warning"></i> Zona Berbahaya</h4>
+                    <p>Menghapus stok akan menghapus semua riwayat movement terkait. Tindakan ini tidak dapat dibatalkan.</p>
+                </div>
                 <form action="{{ route('warehouse.gudang-pj.destroy', $stock) }}" method="POST"
                       onsubmit="return confirm('Yakin hapus batch {{ $stock->batch_number }}? Semua riwayat movement akan ikut terhapus.')">
                     @csrf
