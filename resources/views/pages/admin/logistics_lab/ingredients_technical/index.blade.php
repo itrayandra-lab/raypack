@@ -65,8 +65,8 @@
                             <th>Supplier</th>
                             <th>Status Halal</th>
                             <th>Tipe Stok</th>
-                            <th>Status Bahan</th>
                             <th>Unlimited</th>
+                            <th>Status Bahan</th>
                             @canany(['edit ingredients technical', 'delete ingredients technical'])
                             <th>Action</th>
                             @endcanany
@@ -107,8 +107,8 @@ $(document).ready(function() {
             { data: 'supplier_name', name: 'supplier_name', orderable: false },
             { data: 'halal_status', name: 'halal_status', orderable: false, searchable: false },
             { data: 'type_stock', name: 'type_stock', orderable: false, searchable: false },
-            { data: 'status', name: 'status', orderable: false, searchable: false },
-            { data: 'is_unlimited', name: 'is_unlimited', orderable: false, searchable: false }
+            { data: 'is_unlimited', name: 'is_unlimited', orderable: false, searchable: false },
+            { data: 'status', name: 'status', orderable: false, searchable: false }
             @canany(['edit ingredients technical', 'delete ingredients technical'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany

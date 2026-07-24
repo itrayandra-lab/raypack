@@ -60,6 +60,11 @@ class IngredientsTechnicalController extends Controller
                     if ($row->type_stock == 'sample') return '<span class="badge badge-info">Sample</span>';
                     return '<span class="badge badge-default">-</span>';
                 })
+                ->addColumn('is_unlimited', function($row) {
+                    return $row->is_unlimited
+                        ? '<span class="badge badge-info"><i class="fa fa-infinity"></i> Unlimited</span>'
+                        : '<span class="badge badge-default">-</span>';
+                })
                 ->addColumn('status', function($row) {
                     if (!$row->status) return '<span class="badge badge-default">-</span>';
                     $label = $row->status;
@@ -68,11 +73,6 @@ class IngredientsTechnicalController extends Controller
                     elseif ($row->status == 'Depleted') { $label = 'Habis'; $badge = 'badge-warning'; }
                     elseif ($row->status == 'Discontinued') { $label = 'Tidak Dipakai'; $badge = 'badge-danger'; }
                     return '<span class="badge ' . $badge . '">' . $label . '</span>';
-                })
-                ->addColumn('is_unlimited', function($row) {
-                    return $row->is_unlimited
-                        ? '<span class="badge" style="background:#5bc0de;"><i class="fa fa-infinity"></i> Unlimited</span>'
-                        : '<span class="badge badge-default">-</span>';
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div class="btn-group">
@@ -99,7 +99,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['halal_status', 'type_stock', 'status', 'is_unlimited', 'action'])
+                ->rawColumns(['halal_status', 'type_stock', 'is_unlimited', 'status', 'action'])
                 ->make(true);
         }
 

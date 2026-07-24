@@ -1,7 +1,6 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-@php $defaultWh = 'all'; @endphp
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -9,17 +8,6 @@
                 <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
-
-                {{-- Warehouse Status Filter --}}
-                <div style="margin-bottom:8px">
-                    <ul class="wh-nav">
-                        <li><a href="javascript:void(0)" class="wh-filter{{ $defaultWh === 'all' ? ' active' : '' }}" data-wh="all"><span>Semua</span> <span class="wh-count" id="wh-count-all">{{ $whCounts['all'] ?? 0 }}</span></a></li>
-                        <li><a href="javascript:void(0)" class="wh-filter{{ $defaultWh === 'Pending' ? ' active' : '' }}" data-wh="Pending"><span>Antrian Gudang</span> <span class="wh-count" id="wh-count-Pending">{{ $whCounts['Pending'] ?? 0 }}</span></a></li>
-                        <li><a href="javascript:void(0)" class="wh-filter{{ $defaultWh === 'Unavailable' ? ' active' : '' }}" data-wh="Unavailable"><span>Review Purchasing</span> <span class="wh-count" id="wh-count-Unavailable">{{ $whCounts['Unavailable'] ?? 0 }}</span></a></li>
-                        <li><a href="javascript:void(0)" class="wh-filter{{ $defaultWh === 'Skipped' ? ' active' : '' }}" data-wh="Skipped"><span>Langsung Purchasing</span> <span class="wh-count" id="wh-count-Skipped">{{ $whCounts['Skipped'] ?? 0 }}</span></a></li>
-                        <li><a href="javascript:void(0)" class="wh-filter{{ $defaultWh === 'Available' ? ' active' : '' }}" data-wh="Available"><span>Selesai</span> <span class="wh-count" id="wh-count-Available">{{ $whCounts['Available'] ?? 0 }}</span></a></li>
-                    </ul>
-                </div>
 
                 {{-- Status Filter per Item --}}
                 <div class="status-nav-wrapper" style="margin-bottom:16px">
@@ -80,17 +68,6 @@
                 </div>
                 @endcan
 
-                {{-- Info untuk Gudang --}}
-                @can('warehouse check purchase requests')
-                <div class="alert alert-primary" style="margin-bottom: 15px; border-left: 4px solid #337ab7;">
-                    <i class="fa fa-cubes"></i> <strong>Informasi untuk Gudang:</strong>
-                    <p style="margin: 5px 0 0 0;">
-                        Klik tombol <span class="badge badge-primary"><i class="fa fa-cubes"></i> Cek Gudang</span> 
-                        di kolom <strong>Aksi</strong> untuk mengecek ketersediaan barang.
-                    </p>
-                </div>
-                @endcan
-
                 {{-- Info untuk Approver --}}
                 @can('approve purchase requests')
                 <div class="alert alert-info" style="margin-bottom: 15px; border-left: 4px solid #3498db;">
@@ -109,7 +86,6 @@
                             <th width="18%">Info Permintaan</th>
                             <th width="27%">Nama Barang</th>
                             <th width="12%">Qty</th>
-                            <th width="13%">Cek Gudang</th>
                             <th width="13%">Status Item</th>
                             <th width="13%">Aksi</th>
                         </tr>
@@ -275,41 +251,7 @@
 </div>
 @endcan
 
-{{-- Modal Cek Gudang --}}
-@can('warehouse check purchase requests')
-<div class="modal fade" id="warehouseCheckModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-cubes"></i> Cek Gudang: <span id="wh-item-name"></span></h4>
-            </div>
-            <form id="warehouse-check-form">
-                @csrf
-                <input type="hidden" id="wh-item-id">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label>Status Ketersediaan <span class="text-danger">*</span></label>
-                        <select name="warehouse_status" id="wh-status" class="form-control" required>
-                            <option value="">-- Pilih Status --</option>
-                            <option value="Available">✅ Tersedia (stok ada, tidak perlu beli)</option>
-                            <option value="Unavailable">❌ Tidak Tersedia (teruskan ke Purchasing)</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Catatan Gudang</label>
-                        <textarea name="warehouse_note" id="wh-note" class="form-control" rows="3" placeholder="Contoh: Stok tersedia di rak A-12 / Stok habis, perlu PO"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary" id="wh-submit-btn"><i class="fa fa-save"></i> Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-@endcan
+
 
 @endsection
 
@@ -337,14 +279,6 @@
 .status-count { font-size: 18px; font-weight: 700; color: #333; line-height: 1; }
 .status-link.active .status-label { color: #337ab7; }
 
-.wh-nav { display: flex; list-style: none; padding: 0; margin: 0; gap: 4px; min-width: max-content; }
-.wh-nav li { margin: 0; }
-.wh-nav li a { display: flex; align-items: center; gap: 6px; padding: 6px 14px; background: #f5f5f5; border: 1px solid transparent; border-radius: 20px; text-decoration: none !important; font-size: 12px; color: #666; transition: all 0.2s; white-space: nowrap; }
-.wh-nav li a:hover { background: #e8e8e8; }
-.wh-nav li a.active { background: #337ab7; color: #fff; border-color: #337ab7; }
-.wh-nav li a.active .wh-count { color: #fff; }
-.wh-count { font-weight: 700; font-size: 13px; color: #888; }
-
 #review-item-list table thead th { position: sticky; top: 0; background: #f5f5f5; z-index: 1; }
 </style>
 @endpush
@@ -359,7 +293,6 @@ $(document).ready(function () {
         const cell = $(this).closest('small');
         cell.find('.note-short, .note-full').toggle();
     });
-    let currentWh = 'all';
     let currentStatus = 'all';
 
     const table = $('#pr-table').DataTable({
@@ -369,8 +302,6 @@ $(document).ready(function () {
             url: "{{ route('purchase-requests.index') }}",
             data: function (d) {
                 d.status = currentStatus;
-                d.warehouse_status = currentWh;
-                d.status = currentStatus;
             }
         },
         columns: [
@@ -378,19 +309,10 @@ $(document).ready(function () {
             { data: 'pr_info', orderable: false },
             { data: 'item_info', orderable: false },
             { data: 'qty_info', orderable: false, searchable: false },
-            { data: 'warehouse_status_badge', orderable: false, searchable: false },
             { data: 'status_badge', orderable: false },
             { data: 'action', orderable: false, searchable: false },
         ],
         pageLength: 10,
-    });
-
-    // Warehouse status filter
-    $('.wh-filter').on('click', function () {
-        $('.wh-filter').removeClass('active');
-        $(this).addClass('active');
-        currentWh = $(this).data('wh');
-        table.ajax.reload();
     });
 
     $('.status-filter').on('click', function () {
@@ -777,41 +699,6 @@ $(document).ready(function () {
                 btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Review');
                 const msg = xhr.responseJSON?.message || 'Terjadi kesalahan';
                 Swal.fire('Error', msg, 'error');
-            }
-        });
-    });
-
-    // ============================================================
-    // WAREHOUSE CHECK
-    // ============================================================
-    $(document).on('click', '.btn-warehouse-check', function () {
-        const btn = $(this);
-        $('#wh-item-id').val(btn.data('id'));
-        $('#wh-item-name').text(btn.data('name'));
-        $('#wh-status').val('');
-        $('#wh-note').val('');
-        $('#warehouseCheckModal').modal('show');
-    });
-
-    $('#warehouse-check-form').on('submit', function (e) {
-        e.preventDefault();
-        const id = $('#wh-item-id').val();
-        const btn = $('#wh-submit-btn');
-        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
-
-        $.ajax({
-            url: "{{ url('portal/purchase-requests/warehouse-check') }}/" + id,
-            type: 'POST',
-            data: $(this).serialize(),
-            success: function (res) {
-                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
-                $('#warehouseCheckModal').modal('hide');
-                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false })
-                    .then(() => table.ajax.reload());
-            },
-            error: function (xhr) {
-                btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
-                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
             }
         });
     });

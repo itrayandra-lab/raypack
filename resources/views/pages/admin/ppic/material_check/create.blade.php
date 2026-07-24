@@ -1,529 +1,730 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
-<div class="row">
-    <div class="col-md-10 col-md-offset-1">
+    <div class="row">
+        <div class="col-md-12 ">
 
-        @if(session('error'))
-            <div class="alert alert-danger alert-dismissible">
-                <button type="button" class="close" data-dismiss="alert">&times;</button>
-                {{ session('error') }}
-            </div>
-        @endif
-        @if($errors->any())
-            <div class="alert alert-danger">
-                <ul class="mb-0" style="margin:0;padding-left:18px;">
-                    @foreach($errors->all() as $e)
-                        <li>{{ $e }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
-        {{-- PO Info Panel --}}
-        <div class="panel panel-default">            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-info-circle"></i> Informasi Purchase Order</h3>
-            </div>
-            <div class="panel-body">
-                <table class="table table-bordered" style="margin-bottom:0;">
-                    <tr>
-                        <th width="25%">Nomor PO</th>
-                        <td>{{ $po->po_number }}</td>
-                        <th width="25%">Nama Customer</th>
-                        <td>{{ $po->customer ? $po->customer->full_name : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <th>Nama Produk</th>
-                        <td>
-                            @php
-                                $brandN = $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : null;
-                                $prodN  = $poItem->product ? $poItem->product->name : '-';
-                                echo $brandN ? $brandN . ' ' . $prodN : $prodN;
-                            @endphp
-                        </td>
-                        <th>Qty PO</th>
-                        <td id="qty-po-display">
-                            @php
-                                $qtyVal = (float) $poItem->qty;
-                                $qtyFmt = $qtyVal == floor($qtyVal)
-                                    ? number_format($qtyVal, 0, ',', '.')
-                                    : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
-                            @endphp
-                            <strong>{{ $qtyFmt }}</strong> pcs
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Netto Produk</th>
-                        <td>
-                            @php
-                                $nettoVal = (float) $poItem->netto;
-                                $nettoFmt = $nettoVal == floor($nettoVal)
-                                    ? number_format($nettoVal, 0, ',', '.')
-                                    : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
-                            @endphp
-                            <strong id="netto-display">{{ $nettoFmt }}</strong>
-                            {{ $poItem->uom ? $poItem->uom->symbol : '' }}
-                        </td>
-                        <th>Nomor Formulasi</th>
-                        <td>
-                            @if($formula)
-                                {{ $formula->formula_no }}
-                                <button type="button" class="btn btn-info btn-xs" id="btn-spec-modal" style="margin-left:6px;">
-                                    <i class="fa fa-eye"></i> Lihat Spesifikasi
-                                </button>
-                            @else
-                                <span class="text-muted">-</span>
-                            @endif
-                        </td>
-                    </tr>
-                </table>
-            </div>
-        </div>
-
-        {{-- Existing Checks --}}
-        @if($existingChecks->isNotEmpty())
-        @php
-            $fmtQty = function($val) {
-                $val = (float) $val;
-                return $val == floor($val)
-                    ? number_format($val, 0, ',', '.')
-                    : rtrim(number_format($val, 3, ',', '.'), '0');
-            };
-            $hasPartialBooking = false;
-            $totalCheckedQty = $existingChecks->sum('qty_produksi');
-            $poQty = (float) $poItem->qty;
-            $remainingQty = max(0, $poQty - $totalCheckedQty);
-            $allSelesai = $existingChecks->every(fn($c) => $c->booking_status === 'Selesai');
-        @endphp
-        <div class="panel panel-warning" style="margin-bottom:16px;">
-            <div class="panel-heading" style="padding:8px 15px;">
-                <h4 class="panel-title" style="font-size:13px;">
-                    <i class="fa fa-exclamation-triangle"></i>
-                    PO ini sudah memiliki <strong>{{ $existingChecks->count() }} sesi pengecekan</strong>
-                </h4>
-            </div>
-            <div class="panel-body" style="padding:8px 15px;">
-                <table class="table table-condensed table-bordered" style="margin-bottom:10px;font-size:12px;">
-                    <tr>
-                        <th style="text-align:center;width:25%;">Qty PO</th>
-                        <th style="text-align:center;width:25%;">Total Dicek</th>
-                        <th style="text-align:center;width:25%;">Sisa</th>
-                        <th style="text-align:center;width:25%;">Status</th>
-                    </tr>
-                    <tr>
-                        <td style="text-align:center;"><strong>{{ $fmtQty($poQty) }}</strong> pcs</td>
-                        <td style="text-align:center;"><strong>{{ $fmtQty($totalCheckedQty) }}</strong> gr</td>
-                        <td style="text-align:center;"><strong>{{ $fmtQty($remainingQty) }}</strong> gr</td>
-                        <td style="text-align:center;">
-                            @if($allSelesai)
-                                <span class="badge badge-success">Semua Selesai</span>
-                            @else
-                                <span class="badge badge-warning">Belum Selesai</span>
-                            @endif
-                        </td>
-                    </tr>
-                </table>
-                @foreach($existingChecks as $i => $ec)
-                @php
-                    $total        = $ec->details->count();
-                    $bookingStatus = $ec->booking_status;
-                    $terbooking   = $ec->details->whereNotNull('stock_reserve_id')->count();
-                    $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
-
-                    if ($bookingStatus === 'Ada Booking Aktif') {
-                        $hasPartialBooking = true;
-                    }
-
-                    $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
-
-                    $statusBadge = '';
-                    if ($bookingStatus === 'Selesai') {
-                        $statusBadge = '<span class="badge badge-success">Selesai</span>';
-                    } elseif ($bookingStatus === 'Ada Booking Aktif') {
-                        $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
-                    } else {
-                        $statusBadge = '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Hanya Cek</span>';
-                    }
-                @endphp
-                <div style="display:flex;align-items:center;justify-content:space-between;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;margin-top:8px;padding-top:8px;' : '' }}">
-                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                        <strong style="font-size:11px;min-width:42px;">Check {{ $i + 1 }}</strong>
-                        <span style="font-size:12px;color:#999;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                        <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} gr</strong>
-                        {!! $statusBadge !!}
-                        <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }} dibooking @if($jumlahKurang > 0) &middot; <span style="color:#d9534f;">{{ $jumlahKurang }} kurang</span> @endif</small>
-                    </div>
-                    <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Lihat Detail Pengecekan</a>
+            @if (session('error'))
+                <div class="alert alert-danger alert-dismissible">
+                    <button type="button" class="close" data-dismiss="alert">&times;</button>
+                    {{ session('error') }}
                 </div>
-                @endforeach
+            @endif
+            @if ($errors->any())
+                <div class="alert alert-danger">
+                    <ul class="mb-0" style="margin:0;padding-left:18px;">
+                        @foreach ($errors->all() as $e)
+                            <li>{{ $e }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            {{-- PO Info Panel --}}
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h3 class="panel-title"><i class="fa fa-info-circle"></i> Informasi Purchase Order</h3>
+                </div>
+                <div class="panel-body">
+                    <table class="table table-bordered" style="margin-bottom:0;">
+                        <tr>
+                            <th width="25%">Nomor PO</th>
+                            <td>{{ $po->po_number }}</td>
+                            <th width="25%">Nama Customer</th>
+                            <td>{{ $po->customer ? $po->customer->full_name : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Nama Produk</th>
+                            <td>
+                                @php
+                                    $brandN =
+                                        $poItem->product && $poItem->product->brand
+                                            ? $poItem->product->brand->brand_name
+                                            : null;
+                                    $prodN = $poItem->product ? $poItem->product->name : '-';
+                                    echo $brandN ? $brandN . ' ' . $prodN : $prodN;
+                                @endphp
+                            </td>
+                            <th>Qty PO</th>
+                            <td id="qty-po-display">
+                                @php
+                                    $qtyVal = (float) $poItem->qty;
+                                    $qtyFmt =
+                                        $qtyVal == floor($qtyVal)
+                                            ? number_format($qtyVal, 0, ',', '.')
+                                            : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
+                                @endphp
+                                <strong>{{ $qtyFmt }}</strong> pcs
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Netto Produk</th>
+                            <td>
+                                @php
+                                    $nettoVal = (float) $poItem->netto;
+                                    $nettoFmt =
+                                        $nettoVal == floor($nettoVal)
+                                            ? number_format($nettoVal, 0, ',', '.')
+                                            : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
+                                @endphp
+                                <strong id="netto-display">{{ $nettoFmt }}</strong>
+                                {{ $poItem->uom ? $poItem->uom->symbol : '' }}
+                            </td>
+                            <th>Nomor Formulasi</th>
+                            <td>
+                                @if ($formula)
+                                    {{ $formula->formula_no }}
+                                    <button type="button" class="btn btn-info btn-xs" id="btn-spec-modal"
+                                        style="margin-left:6px;">
+                                        <i class="fa fa-eye"></i> Lihat Spesifikasi
+                                    </button>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                        </tr>
+                    </table>
+                </div>
             </div>
-            @if($hasPartialBooking)
-            <div class="alert alert-warning" style="margin:0;border-radius:0 0 4px 4px;padding:8px 15px;font-size:12px;">
-                <i class="fa fa-exclamation-triangle"></i>
-                <strong>Perhatian:</strong> Ada sesi pengecekan dengan booking aktif yang belum selesai. Pastikan untuk menyelesaikan booking sebelum membuat pengecekan baru.
-            </div>
+
+            {{-- Existing Checks --}}
+            @if ($existingChecks->isNotEmpty())
+                @php
+                    $fmtQty = function ($val) {
+                        $val = (float) $val;
+                        return $val == floor($val)
+                            ? number_format($val, 0, ',', '.')
+                            : rtrim(number_format($val, 3, ',', '.'), '0');
+                    };
+                    $hasPartialBooking = false;
+                    $totalCheckedQty = $existingChecks->sum('qty_produksi');
+                    $poQty = (float) $poItem->qty;
+                    $remainingQty = max(0, $poQty - $totalCheckedQty);
+                    $allSelesai = $existingChecks->every(fn($c) => $c->booking_status === 'Selesai');
+                @endphp
+                <div class="panel panel-warning" style="margin-bottom:16px;">
+                    <div class="panel-heading" style="padding:8px 15px;">
+                        <h4 class="panel-title" style="font-size:13px;">
+                            <i class="fa fa-exclamation-triangle"></i>
+                            PO ini sudah memiliki <strong>{{ $existingChecks->count() }} sesi pengecekan</strong>
+                        </h4>
+                    </div>
+                    <div class="panel-body" style="padding:8px 15px;">
+                        <table class="table table-condensed table-bordered" style="margin-bottom:10px;font-size:12px;">
+                            <tr>
+                                <th style="text-align:center;width:25%;">Qty PO</th>
+                                <th style="text-align:center;width:25%;">Total Dicek</th>
+                                <th style="text-align:center;width:25%;">Sisa</th>
+                                <th style="text-align:center;width:25%;">Status</th>
+                            </tr>
+                            <tr>
+                                <td style="text-align:center;"><strong>{{ $fmtQty($poQty) }}</strong> pcs</td>
+                                <td style="text-align:center;"><strong>{{ $fmtQty($totalCheckedQty) }}</strong> gr</td>
+                                <td style="text-align:center;"><strong>{{ $fmtQty($remainingQty) }}</strong> gr</td>
+                                <td style="text-align:center;">
+                                    @if ($allSelesai)
+                                        <span class="badge badge-success">Semua Selesai</span>
+                                    @else
+                                        <span class="badge badge-warning">Belum Selesai</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
+                        @foreach ($existingChecks as $i => $ec)
+                            @php
+                                $total = $ec->details->count();
+                                $bookingStatus = $ec->booking_status;
+                                $terbooking = $ec->details->whereNotNull('stock_reserve_id')->count();
+                                $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
+
+                                if ($bookingStatus === 'Ada Booking Aktif') {
+                                    $hasPartialBooking = true;
+                                }
+
+                                $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
+
+                                $statusBadge = '';
+                                if ($bookingStatus === 'Selesai') {
+                                    $statusBadge = '<span class="badge badge-success">Selesai</span>';
+                                } elseif ($bookingStatus === 'Ada Booking Aktif') {
+                                    $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
+                                } else {
+                                    $statusBadge =
+                                        '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Hanya Cek</span>';
+                                }
+                            @endphp
+                            <div
+                                style="display:flex;align-items:center;justify-content:space-between;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;margin-top:8px;padding-top:8px;' : '' }}">
+                                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                    <strong style="font-size:11px;min-width:42px;">Check {{ $i + 1 }}</strong>
+                                    <span
+                                        style="font-size:12px;color:#999;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
+                                    <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} gr</strong>
+                                    {!! $statusBadge !!}
+                                    <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }}
+                                        dibooking @if ($jumlahKurang > 0)
+                                            &middot; <span style="color:#d9534f;">{{ $jumlahKurang }} kurang</span>
+                                        @endif
+                                    </small>
+                                </div>
+                                <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i
+                                        class="fa fa-eye"></i> Lihat Detail Pengecekan</a>
+                            </div>
+                        @endforeach
+                    </div>
+                    @if ($hasPartialBooking)
+                        <div class="alert alert-warning"
+                            style="margin:0;border-radius:0 0 4px 4px;padding:8px 15px;font-size:12px;">
+                            <i class="fa fa-exclamation-triangle"></i>
+                            <strong>Perhatian:</strong> Ada sesi pengecekan dengan booking aktif yang belum selesai.
+                            Pastikan untuk menyelesaikan booking sebelum membuat pengecekan baru.
+                        </div>
+                    @endif
+                </div>
             @endif
         </div>
-        @endif
-
         {{-- Warnings --}}
-        @if(!$poItem->formula_id || !$formula)
+        @if (!$poItem->formula_id || !$formula)
             <div class="alert alert-danger">
                 <i class="fa fa-exclamation-triangle"></i>
-                <strong>Perhatian:</strong> Produk ini belum memiliki formulasi. Hubungi tim R&D untuk melengkapi data formulasi.
+                <strong>Perhatian:</strong> Produk ini belum memiliki formulasi. Hubungi tim R&D untuk melengkapi data
+                formulasi.
             </div>
         @elseif($formula->status !== 'release')
             <div class="alert alert-danger">
                 <i class="fa fa-exclamation-triangle"></i>
-                <strong>Perhatian:</strong> Formulasi produk ini belum berstatus Release. Pengecekan kebutuhan bahan baku tidak dapat dilakukan.
+                <strong>Perhatian:</strong> Formulasi produk ini belum berstatus Release. Pengecekan kebutuhan bahan baku
+                tidak dapat dilakukan.
             </div>
         @else
-            @if(isset($formula->total_percentage) && $formula->total_percentage != 100)
-                <div class="alert alert-warning">
-                    <i class="fa fa-exclamation-triangle"></i>
-                    <strong>Perhatian:</strong> Total persentase formulasi adalah {{ number_format($formula->total_percentage, 2) }}%, bukan 100%.
-                    Hasil perhitungan mungkin tidak akurat. Hubungi tim R&D.
-                </div>
-            @endif
+            <div class="col-md-4">
+                @if (isset($formula->total_percentage) && $formula->total_percentage != 100)
+                    <div class="alert alert-warning">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>Perhatian:</strong> Total persentase formulasi adalah
+                        {{ number_format($formula->total_percentage, 2) }}%, bukan 100%.
+                        Hasil perhitungan mungkin tidak akurat. Hubungi tim R&D.
+                    </div>
+                @endif
 
-            {{-- Input Form --}}
-            <div class="panel panel-primary">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ $page }}</h3>
-                </div>
-                <div class="panel-body">
+                {{-- Input Form --}}
+                <div class="panel panel-primary">
+                    <div class="panel-heading">
+                        <h3 class="panel-title">{{ $page }}</h3>
+                    </div>
+                    <div class="panel-body">
 
-                    <form action="{{ route('ppic.material-check.store') }}" method="POST" id="form-cek">
-                        @csrf
-                        <input type="hidden" name="po_item_id" value="{{ $poItem->id }}">
+                        <form action="{{ route('ppic.material-check.store') }}" method="POST" id="form-cek">
+                            @csrf
+                            <input type="hidden" name="po_item_id" value="{{ $poItem->id }}">
 
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group @error('qty_produksi') has-error @enderror">
-                                    <label>Qty Produksi <span class="text-danger">*</span></label>
-                                    <input type="number" name="qty_produksi" id="qty_produksi"
-                                        class="form-control" required step="0.001" min="0.001"
-                                        value="{{ old('qty_produksi') }}"
-                                        placeholder="Masukkan qty produksi">
-                                    @error('qty_produksi')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
-                                    <small class="text-muted">Qty PO: {{ $qtyFmt }} pcs</small>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group @error('overhead_type') has-error @enderror">
-                                    <label>Jenis Overhead</label>
-                                    <select name="overhead_type" id="overhead_type" class="form-control">
-                                        <option value="None" {{ old('overhead_type', 'None') === 'None' ? 'selected' : '' }}>None</option>
-                                        <option value="Persentase" {{ old('overhead_type') === 'Persentase' ? 'selected' : '' }}>Persentase (%)</option>
-                                        <option value="Nominal" {{ old('overhead_type') === 'Nominal' ? 'selected' : '' }}>Nominal</option>
-                                    </select>
-                                    @error('overhead_type')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group @error('overhead_value') has-error @enderror">
-                                    <label>Nilai Overhead</label>
-                                    <div class="input-group">
-                                        <input type="number" name="overhead_value" id="overhead_value"
-                                            class="form-control" step="0.001" min="0"
-                                            value="{{ old('overhead_value', 0) }}"
-                                            placeholder="0">
-                                        <span class="input-group-addon" id="overhead-unit-label">-</span>
+                            <div class="row">
+                                <div class="col-md-5">
+                                    <div class="form-group @error('qty_produksi') has-error @enderror">
+                                        <label>Qty Produksi <span class="text-danger">*</span></label>
+                                        <input type="number" name="qty_produksi" id="qty_produksi" class="form-control"
+                                            required step="0.001" min="0.001" value="{{ old('qty_produksi') }}"
+                                            placeholder="Masukkan qty produksi">
+                                        @error('qty_produksi')
+                                            <span class="help-block">{{ $message }}</span>
+                                        @enderror
+                                        <small class="text-muted">Qty PO: {{ $qtyFmt }} pcs</small>
                                     </div>
-                                    @error('overhead_value')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group @error('overhead_type') has-error @enderror">
+                                        <label>Jenis Overhead</label>
+                                        <select name="overhead_type" id="overhead_type" class="form-control">
+                                            <option value="None"
+                                                {{ old('overhead_type', 'None') === 'None' ? 'selected' : '' }}>None
+                                            </option>
+                                            <option value="Persentase"
+                                                {{ old('overhead_type') === 'Persentase' ? 'selected' : '' }}>
+                                                Persentase (%)</option>
+                                            <option value="Nominal"
+                                                {{ old('overhead_type') === 'Nominal' ? 'selected' : '' }}>Nominal
+                                            </option>
+                                        </select>
+                                        @error('overhead_type')
+                                            <span class="help-block">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group @error('overhead_value') has-error @enderror">
+                                        <label>Nilai Overhead</label>
+                                        <div class="input-group">
+                                            <input type="number" name="overhead_value" id="overhead_value"
+                                                class="form-control" step="0.001" min="0"
+                                                value="{{ old('overhead_value', 0) }}" placeholder="0">
+                                            <span class="input-group-addon" id="overhead-unit-label">-</span>
+                                        </div>
+                                        @error('overhead_value')
+                                            <span class="help-block">{{ $message }}</span>
+                                        @enderror
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div class="form-group @error('notes') has-error @enderror">
-                                    <label>Catatan</label>
-                                    <textarea name="notes" class="form-control" rows="2"
-                                        placeholder="Catatan tambahan (opsional)">{{ old('notes') }}</textarea>
-                                    @error('notes')
-                                        <span class="help-block">{{ $message }}</span>
-                                    @enderror
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group @error('notes') has-error @enderror">
+                                        <label>Catatan</label>
+                                        <textarea name="notes" class="form-control" rows="2" placeholder="Catatan tambahan (opsional)">{{ old('notes') }}</textarea>
+                                        @error('notes')
+                                            <span class="help-block">{{ $message }}</span>
+                                        @enderror
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
-                        {{-- Real-time Preview --}}
-                        <div class="panel panel-info" id="preview-panel" style="display:none;">
-                            <div class="panel-heading">
-                                <h4 class="panel-title"><i class="fa fa-calculator"></i> Preview Kalkulasi Total Produksi</h4>
+                            {{-- Real-time Preview --}}
+                            <div class="panel panel-info" id="preview-panel" style="display:none;">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title"><i class="fa fa-calculator"></i> Preview Kalkulasi Total
+                                        Produksi</h4>
+                                </div>
+                                <div class="panel-body">
+                                    <table class="table table-condensed" style="margin-bottom:0;">
+                                        <tr>
+                                            <td width="40%">Qty Produksi</td>
+                                            <td><span id="prev-qty">0</span> pcs</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Netto Produk</td>
+                                            <td><span id="prev-netto">{{ $nettoFmt }}</span>
+                                                {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Overhead</td>
+                                            <td><span id="prev-overhead">0</span></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Total Produksi</th>
+                                            <th><span id="prev-total" class="text-primary"
+                                                    style="font-size:16px;">0</span> gr</th>
+                                        </tr>
+                                    </table>
+                                </div>
                             </div>
-                            <div class="panel-body">
-                                <table class="table table-condensed" style="margin-bottom:0;">
-                                    <tr>
-                                        <td width="40%">Qty Produksi</td>
-                                        <td><span id="prev-qty">0</span> pcs</td>
-                                    </tr>
-                                    <tr>
-                                        <td>Netto Produk</td>
-                                        <td><span id="prev-netto">{{ $nettoFmt }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>Overhead</td>
-                                        <td><span id="prev-overhead">0</span></td>
-                                    </tr>
-                                    <tr>
-                                        <th>Total Produksi</th>
-                                        <th><span id="prev-total" class="text-primary" style="font-size:16px;">0</span> gr</th>
-                                    </tr>
-                                </table>
-                            </div>
-                        </div>
 
-                        <div class="row" style="margin-top:16px;">
-                            <div class="col-md-12">
-                                <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default">
-                                    <i class="fa fa-arrow-left"></i> Kembali
-                                </a>
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fa fa-search"></i> Cek Kebutuhan Bahan Baku
-                                </button>
+                            <div class="row" style="margin-top:16px;">
+                                <div class="col-md-12">
+                                    <a href="{{ route('ppic.material-check.index') }}" class="btn btn-default">
+                                        <i class="fa fa-arrow-left"></i> Kembali
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fa fa-save"></i> Simpan Pengecekan
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                    </form>
+                        </form>
 
+                    </div>
                 </div>
+            </div>
+            <div class="col-md-8">
+                @if ($formula && $formula->details->isNotEmpty())
+                    <div class="panel panel-default">
+                        <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                            <h3 class="panel-title"><i class="fa fa-calculator"></i> Kalkulator Kebutuhan Bahan Baku Realtime Untuk
+                                {{ $formula->formula_no }}</h3>
+                        </div>
+                        <div class="panel-body">
+                            <div class="table-responsive">
+                            <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:5%;">#</th>
+                                        <th>Nama Bahan Baku</th>
+                                        <th style="width:10%;">Persentase (%)</th>
+                                        <th style="width:15%;">Kebutuhan</th>
+                                        <th style="width:15%;">Sisa Stok</th>
+                                        <th style="width:10%;">Status</th>
+                                        <th style="width:15%;">Kekurangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="preview-tbody">
+                                    @foreach ($formula->details as $detail)
+                                        <tr data-detail-id="{{ $detail->id }}"
+                                            data-ingredient-id="{{ $detail->ingredient_master_id }}"
+                                            data-percentage="{{ (float) $detail->percentage }}">
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td>
+                                                <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
+                                                @if ($detail->supplier)
+                                                    <br><small class="text-muted"><i class="fa fa-building"></i>
+                                                        {{ $detail->supplier->full_name }}</small>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                {{ rtrim(rtrim(number_format((float) $detail->percentage, 3, ',', '.'), '0'), ',') }}%
+                                            </td>
+                                            <td class="col-kebutuhan">-</td>
+                                            <td class="col-stok">-</td>
+                                            <td class="col-status">-</td>
+                                            <td class="col-kekurangan">-</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
         @endif
 
-    </div>
-</div>
-
-{{-- Modal Spesifikasi Formulasi --}}
-<div class="modal fade" id="modal-spec" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title">Spesifikasi Formulasi</h4>
-            </div>
-            <div class="modal-body">
-                <div id="spec-loading" class="text-center" style="padding:40px;">
-                    <i class="fa fa-spinner fa-spin fa-2x"></i>
-                    <p>Memuat data...</p>
+        {{-- Modal Spesifikasi Formulasi --}}
+        <div class="modal fade" id="modal-spec" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        <h4 class="modal-title">Spesifikasi Formulasi</h4>
+                    </div>
+                    <div class="modal-body">
+                        <div id="spec-loading" class="text-center" style="padding:40px;">
+                            <i class="fa fa-spinner fa-spin fa-2x"></i>
+                            <p>Memuat data...</p>
+                        </div>
+                        <div id="spec-content" style="display:none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-striped table-condensed" style="margin-bottom:0;">
+                                        <tr>
+                                            <th style="width:35%;">No. Formula</th>
+                                            <td id="spec-formula-no"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Nama Produk</th>
+                                            <td id="spec-product-name"></td>
+                                        </tr>
+                                        </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-striped table-condensed" style="margin-bottom:0;">
+                                        <tr>
+                                            <th>Status</th>
+                                            <td id="spec-status"></td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                            <hr>
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">Spesifikasi Fisik</h4>
+                                </div>
+                                <div class="panel-body" style="padding:0;">
+                                    <table class="table table-bordered" style="margin-bottom:0;">
+                                        <tr>
+                                            <th style="width:20%;background:#f8f9fa;">Warna</th>
+                                            <td id="spec-color"></td>
+                                        </tr>
+                                        <tr>
+                                            <th style="background:#f8f9fa;">Bentuk</th>
+                                            <td id="spec-form-types"></td>
+                                        </tr>
+                                        <tr>
+                                            <th style="background:#f8f9fa;">Bau</th>
+                                            <td id="spec-odor"></td>
+                                        </tr>
+                                        <tr>
+                                            <th style="background:#f8f9fa;">Kemasan</th>
+                                            <td id="spec-packaging"></td>
+                                        </tr>
+                                        <tr>
+                                            <th style="background:#f8f9fa;">Homogenitas</th>
+                                            <td id="spec-homogeneity"></td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">Parameter Uji</h4>
+                                </div>
+                                <div class="panel-body" style="padding:0;">
+                                    <table class="table table-bordered" style="margin-bottom:0;">
+                                        <thead style="background:#343a40;color:#fff;">
+                                            <tr>
+                                                <th colspan="2">Parameter Uji</th>
+                                                <th style="width:30%;">Standar</th>
+                                                <th style="width:30%;">Hasil Pemeriksaan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td colspan="2" style="background:#f8f9fa;"><strong>pH</strong></td>
+                                                <td id="spec-ph-std"></td>
+                                                <td id="spec-ph-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td rowspan="5" style="vertical-align:middle;background:#f8f9fa;">
+                                                    <strong>Viskositas</strong>
+                                                </td>
+                                                <td style="background:#f8f9fa;"><strong>Rotor</strong></td>
+                                                <td id="spec-vis-rotor-std"></td>
+                                                <td id="spec-vis-rotor-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td style="background:#f8f9fa;"><strong>Revs</strong></td>
+                                                <td id="spec-revs-std"></td>
+                                                <td id="spec-revs-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td style="background:#f8f9fa;"><strong>Time</strong></td>
+                                                <td id="spec-vis-time-std"></td>
+                                                <td id="spec-vis-time-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td style="background:#f8f9fa;"><strong>Angel</strong></td>
+                                                <td id="spec-angle-std"></td>
+                                                <td id="spec-angle-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td style="background:#f8f9fa;"><strong>Range</strong></td>
+                                                <td id="spec-range-std"></td>
+                                                <td id="spec-range-result"></td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="2" style="background:#f8f9fa;"><strong>Berat
+                                                        Jenis</strong>
+                                                </td>
+                                                <td id="spec-density-std"></td>
+                                                <td id="spec-density-result"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div id="spec-note-wrap" style="display:none;">
+                                <div class="well"><strong>Catatan:</strong><br><span id="spec-note"></span></div>
+                            </div>
+                        </div>
+                        <div id="spec-not-found" style="display:none;" class="alert alert-warning">
+                            <i class="fa fa-exclamation-triangle"></i> Belum ada spesifikasi untuk formulasi ini.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                    </div>
                 </div>
-                <div id="spec-content" style="display:none;">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <table class="table table-striped table-condensed" style="margin-bottom:0;">
-                                <tr><th style="width:35%;">No. Formula</th><td id="spec-formula-no"></td></tr>
-                                <tr><th>Nama Produk</th><td id="spec-product-name"></td></tr>
-                                <tr><th>Customer</th><td id="spec-customer"></td></tr>
-                            </table>
-                        </div>
-                        <div class="col-md-6">
-                            <table class="table table-striped table-condensed" style="margin-bottom:0;">
-                                <tr><th style="width:35%;">Operator</th><td id="spec-operator"></td></tr>
-                                <tr><th>Tgl Dev R&D</th><td id="spec-dev-date"></td></tr>
-                                <tr><th>Status</th><td id="spec-status"></td></tr>
-                            </table>
-                        </div>
-                    </div>
-                    <hr>
-                    <div class="panel panel-default">
-                        <div class="panel-heading"><h4 class="panel-title">Spesifikasi Fisik</h4></div>
-                        <div class="panel-body" style="padding:0;">
-                            <table class="table table-bordered" style="margin-bottom:0;">
-                                <tr><th style="width:20%;background:#f8f9fa;">Warna</th><td id="spec-color"></td></tr>
-                                <tr><th style="background:#f8f9fa;">Bentuk</th><td id="spec-form-types"></td></tr>
-                                <tr><th style="background:#f8f9fa;">Bau</th><td id="spec-odor"></td></tr>
-                                <tr><th style="background:#f8f9fa;">Kemasan</th><td id="spec-packaging"></td></tr>
-                                <tr><th style="background:#f8f9fa;">Homogenitas</th><td id="spec-homogeneity"></td></tr>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="panel panel-default">
-                        <div class="panel-heading"><h4 class="panel-title">Parameter Uji</h4></div>
-                        <div class="panel-body" style="padding:0;">
-                            <table class="table table-bordered" style="margin-bottom:0;">
-                                <thead style="background:#343a40;color:#fff;">
-                                    <tr><th colspan="2">Parameter Uji</th><th style="width:30%;">Standar</th><th style="width:30%;">Hasil Pemeriksaan</th></tr>
-                                </thead>
-                                <tbody>
-                                    <tr><td colspan="2" style="background:#f8f9fa;"><strong>pH</strong></td><td id="spec-ph-std"></td><td id="spec-ph-result"></td></tr>
-                                    <tr><td rowspan="5" style="vertical-align:middle;background:#f8f9fa;"><strong>Viskositas</strong></td><td style="background:#f8f9fa;"><strong>Rotor</strong></td><td id="spec-vis-rotor-std"></td><td id="spec-vis-rotor-result"></td></tr>
-                                    <tr><td style="background:#f8f9fa;"><strong>Revs</strong></td><td id="spec-revs-std"></td><td id="spec-revs-result"></td></tr>
-                                    <tr><td style="background:#f8f9fa;"><strong>Time</strong></td><td id="spec-vis-time-std"></td><td id="spec-vis-time-result"></td></tr>
-                                    <tr><td style="background:#f8f9fa;"><strong>Angel</strong></td><td id="spec-angle-std"></td><td id="spec-angle-result"></td></tr>
-                                    <tr><td style="background:#f8f9fa;"><strong>Range</strong></td><td id="spec-range-std"></td><td id="spec-range-result"></td></tr>
-                                    <tr><td colspan="2" style="background:#f8f9fa;"><strong>Berat Jenis</strong></td><td id="spec-density-std"></td><td id="spec-density-result"></td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div id="spec-note-wrap" style="display:none;">
-                        <div class="well"><strong>Catatan:</strong><br><span id="spec-note"></span></div>
-                    </div>
-                </div>
-                <div id="spec-not-found" style="display:none;" class="alert alert-warning">
-                    <i class="fa fa-exclamation-triangle"></i> Belum ada spesifikasi untuk formulasi ini.
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
-</div>
 @endsection
 
 @push('scripts')
-<script>
-var QTY_PO = {{ $poItem->qty }};
-var NETTO  = {{ $poItem->netto }};
+    <script>
+        var QTY_PO = {{ $poItem->qty }};
+        var NETTO = {{ $poItem->netto }};
 
-// Format angka: hilangkan trailing zeros, gunakan titik ribuan dan koma desimal
-function formatNum(val) {
-    val = parseFloat(val) || 0;
-    // Cek apakah bilangan bulat
-    if (val % 1 === 0) {
-        return val.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 0});
-    }
-    // Ada desimal — tampilkan sampai 3 digit, hilangkan trailing zeros
-    var str = val.toFixed(3).replace('.', ',');
-    str = str.replace(/,?0+$/, '');
-    // Tambahkan titik ribuan pada bagian integer
-    var parts = str.split(',');
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return parts.join(',');
-}
+        function formatNum(val) {
+            val = parseFloat(val) || 0;
+            if (val % 1 === 0) {
+                return val.toLocaleString('id-ID', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0
+                });
+            }
+            var str = val.toFixed(3).replace('.', ',');
+            str = str.replace(/,?0+$/, '');
+            var parts = str.split(',');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return parts.join(',');
+        }
 
-function updatePreview() {
-    var qty          = parseFloat($('#qty_produksi').val()) || 0;
-    var overheadType = $('#overhead_type').val();
-    var overheadVal  = parseFloat($('#overhead_value').val()) || 0;
-    var base         = qty * NETTO;
-    var total        = base;
-    var overheadDesc = 'None';
+        function updatePreview() {
+            var qty = parseFloat($('#qty_produksi').val()) || 0;
+            var overheadType = $('#overhead_type').val();
+            var overheadVal = parseFloat($('#overhead_value').val()) || 0;
+            var base = qty * NETTO;
+            var total = base;
+            var overheadDesc = 'None';
 
-    if (overheadType === 'Persentase') {
-        total        = base * (1 + overheadVal / 100);
-        overheadDesc = overheadVal + '%';
-    } else if (overheadType === 'Nominal') {
-        total        = base + overheadVal;
-        overheadDesc = formatNum(overheadVal);
-    }
+            if (overheadType === 'Persentase') {
+                total = base * (1 + overheadVal / 100);
+                overheadDesc = overheadVal + '%';
+            } else if (overheadType === 'Nominal') {
+                total = base + overheadVal;
+                overheadDesc = formatNum(overheadVal);
+            }
 
-    $('#prev-qty').text(formatNum(qty));
-    $('#prev-overhead').text(overheadDesc);
-    $('#prev-total').text(formatNum(total));
+            $('#prev-qty').text(formatNum(qty));
+            $('#prev-overhead').text(overheadDesc);
+            $('#prev-total').text(formatNum(total));
 
-    if (qty > 0) {
-        $('#preview-panel').show();
-    } else {
-        $('#preview-panel').hide();
-    }
-}
-
-function updateOverheadUnit() {
-    var type = $('#overhead_type').val();
-    if (type === 'Persentase') {
-        $('#overhead-unit-label').text('%');
-        $('#overhead_value').attr('max', 100);
-    } else if (type === 'Nominal') {
-        $('#overhead-unit-label').text('gr');
-        $('#overhead_value').removeAttr('max');
-    } else {
-        $('#overhead-unit-label').text('-');
-        $('#overhead_value').removeAttr('max');
-    }
-    updatePreview();
-}
-
-$(document).ready(function () {
-    updateOverheadUnit();
-
-    $('#qty_produksi, #overhead_value').on('input', updatePreview);
-    $('#overhead_type').on('change', updateOverheadUnit);
-
-    $('#form-cek').on('submit', function (e) {
-        var qty = parseFloat($('#qty_produksi').val()) || 0;
-        if (qty > QTY_PO) {
-            if (!confirm('Qty produksi (' + formatNum(qty) + ') melebihi qty PO (' + formatNum(QTY_PO) + ' pcs). Apakah Anda yakin ingin melanjutkan?')) {
-                e.preventDefault();
+            if (qty > 0) {
+                $('#preview-panel').show();
+            } else {
+                $('#preview-panel').hide();
             }
         }
-    });
 
-    $('#btn-spec-modal').on('click', function () {
-        var formulaId = {{ $formula ? $formula->id : 'null' }};
-        if (!formulaId) return;
+        function updateOverheadUnit() {
+            var type = $('#overhead_type').val();
+            if (type === 'Persentase') {
+                $('#overhead-unit-label').text('%');
+                $('#overhead_value').attr('max', 100);
+            } else if (type === 'Nominal') {
+                $('#overhead-unit-label').text('gr');
+                $('#overhead_value').removeAttr('max');
+            } else {
+                $('#overhead-unit-label').text('-');
+                $('#overhead_value').removeAttr('max');
+            }
+            updatePreview();
+        }
 
-        $('#spec-loading').show();
-        $('#spec-content').hide();
-        $('#spec-not-found').hide();
-        $('#modal-spec').modal('show');
+        var previewTimer = null;
 
-        $.get('{{ route("ppic.material-check.get-formula-spec", ":id") }}'.replace(':id', formulaId), function (res) {
-            $('#spec-loading').hide();
+        function calculatePreview() {
+            var qty = parseFloat($('#qty_produksi').val()) || 0;
+            if (qty <= 0) {
+                $('#preview-tbody tr').each(function() {
+                    $(this).find('.col-kebutuhan, .col-stok, .col-status, .col-kekurangan').text('-');
+                });
+                return;
+            }
 
-            if (res.success) {
-                var f = res.formula;
-                var s = res.specification;
+            $('#preview-tbody tr').each(function() {
+                $(this).find('.col-kebutuhan, .col-stok, .col-status, .col-kekurangan').html('<i class="fa fa-spinner fa-pulse text-muted"></i>');
+            });
 
-                $('#spec-formula-no').text(f.formula_no || '-');
-                $('#spec-product-name').text(f.product_name || '-');
-                $('#spec-customer').text(f.customer ? f.customer.full_name : '-');
-                $('#spec-operator').text(f.operator ? f.operator.name : '-');
-                $('#spec-dev-date').text(s && s.dev_rnd_date ? s.dev_rnd_date : '-');
-                if (s && s.status_label) {
-                    $('#spec-status').html('<span class="badge ' + (s.status_color || '') + '">' + s.status_label + '</span>');
-                } else {
-                    $('#spec-status').text('-');
-                }
+            $.get('{{ route('ppic.material-check.calculate-preview') }}', {
+                po_item_id: '{{ $poItem->id }}',
+                qty_produksi: qty,
+                overhead_type: $('#overhead_type').val(),
+                overhead_value: parseFloat($('#overhead_value').val()) || 0,
+            }, function(res) {
+                if (!res.success) return;
 
-                if (s) {
-                    $('#spec-color').text(s.color || '-');
-                    $('#spec-form-types').text(s.form_types || '-');
-                    $('#spec-odor').text(s.odor || '-');
-                    $('#spec-packaging').text(s.packaging_type ? s.packaging_type.package_name : '-');
-                    $('#spec-homogeneity').text(s.homogeneity || '-');
+                $('#preview-tbody tr').each(function() {
+                    var id = $(this).data('detail-id');
+                    var detail = res.details.find(function(d) { return d.id == id; });
+                    if (!detail) return;
 
-                    $('#spec-ph-std').text(s.ph_standard || '-');
-                    $('#spec-ph-result').text(s.ph_result || '-');
-                    $('#spec-vis-rotor-std').text(s.viscosity_standard_rotor || '-');
-                    $('#spec-vis-rotor-result').text(s.viscosity_result_rotor || '-');
-                    $('#spec-revs-std').text(s.revs_standard || '-');
-                    $('#spec-revs-result').text(s.revs_result || '-');
-                    $('#spec-vis-time-std').text(s.viscosity_time_standard || '-');
-                    $('#spec-vis-time-result').text(s.viscosity_time_result || '-');
-                    $('#spec-angle-std').text(s.angle_standard || '-');
-                    $('#spec-angle-result').text(s.angle_result || '-');
-                    $('#spec-range-std').text(s.range_standard || '-');
-                    $('#spec-range-result').text(s.range_result || '-');
-                    $('#spec-density-std').text(s.density_standard || '-');
-                    $('#spec-density-result').text(s.density_result || '-');
+                    var fmt = function(v) { return formatNum(v); };
 
-                    if (s.note) {
-                        $('#spec-note').text(s.note);
-                        $('#spec-note-wrap').show();
+                    $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
+
+                    if (detail.is_unlimited) {
+                        $(this).find('.col-stok').html('<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>');
+                    } else if (detail.stok_gudang > 0) {
+                        $(this).find('.col-stok').html('<span class="text-success">' + fmt(detail.stok_gudang) + ' gr</span>');
                     } else {
-                        $('#spec-note-wrap').hide();
+                        $(this).find('.col-stok').html('<span class="text-muted">' + fmt(detail.stok_gudang) + ' gr</span>');
                     }
 
-                    $('#spec-content').show();
-                } else {
-                    $('#spec-not-found').show();
+                    if (detail.status_ketersediaan === 'CUKUP') {
+                        $(this).find('.col-status').html('<span class="label label-success">CUKUP</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-success">0 gr</span>');
+                    } else {
+                        $(this).find('.col-status').html('<span class="label label-danger">KURANG</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + fmt(detail.selisih_kekurangan) + ' gr</span>');
+                    }
+                });
+            });
+        }
+
+        function debouncedPreview() {
+            updatePreview();
+            clearTimeout(previewTimer);
+            $('#preview-tbody tr').each(function() {
+                $(this).find('.col-kebutuhan, .col-stok, .col-status, .col-kekurangan').html('<i class="fa fa-spinner fa-pulse text-muted"></i>');
+            });
+            previewTimer = setTimeout(calculatePreview, 600);
+        }
+
+        $(document).ready(function() {
+            updateOverheadUnit();
+
+            $('#qty_produksi, #overhead_value').on('input', debouncedPreview);
+            $('#overhead_type').on('change', function() {
+                updateOverheadUnit();
+                debouncedPreview();
+            });
+
+            $('#form-cek').on('submit', function(e) {
+                var qty = parseFloat($('#qty_produksi').val()) || 0;
+                if (qty > QTY_PO) {
+                    if (!confirm('Qty produksi (' + formatNum(qty) + ') melebihi qty PO (' + formatNum(
+                            QTY_PO) + ' pcs). Apakah Anda yakin ingin melanjutkan?')) {
+                        e.preventDefault();
+                    }
                 }
-            } else {
-                $('#spec-not-found').show();
-            }
-        }).fail(function () {
-            $('#spec-loading').hide();
-            $('#spec-not-found').show();
+            });
+
+            $('#btn-spec-modal').on('click', function() {
+                var formulaId = {{ $formula ? $formula->id : 'null' }};
+                if (!formulaId) return;
+
+                $('#spec-loading').show();
+                $('#spec-content').hide();
+                $('#spec-not-found').hide();
+                $('#modal-spec').modal('show');
+
+                $.get('{{ route('ppic.material-check.get-formula-spec', ':id') }}'.replace(':id',
+                    formulaId), function(res) {
+                    $('#spec-loading').hide();
+
+                    if (res.success) {
+                        var f = res.formula;
+                        var s = res.specification;
+
+                        $('#spec-formula-no').text(f.formula_no || '-');
+                        $('#spec-product-name').text(f.product_name || '-');
+                        if (s && s.status_label) {
+                            $('#spec-status').html('<span class="badge ' + (s.status_color || '') +
+                                '">' + s.status_label + '</span>');
+                        } else {
+                            $('#spec-status').text('-');
+                        }
+
+                        if (s) {
+                            $('#spec-color').text(s.color || '-');
+                            $('#spec-form-types').text(s.form_types || '-');
+                            $('#spec-odor').text(s.odor || '-');
+                            $('#spec-packaging').text(s.packaging_type ? s.packaging_type
+                                .package_name : '-');
+                            $('#spec-homogeneity').text(s.homogeneity || '-');
+
+                            $('#spec-ph-std').text(s.ph_standard || '-');
+                            $('#spec-ph-result').text(s.ph_result || '-');
+                            $('#spec-vis-rotor-std').text(s.viscosity_standard_rotor || '-');
+                            $('#spec-vis-rotor-result').text(s.viscosity_result_rotor || '-');
+                            $('#spec-revs-std').text(s.revs_standard || '-');
+                            $('#spec-revs-result').text(s.revs_result || '-');
+                            $('#spec-vis-time-std').text(s.viscosity_time_standard || '-');
+                            $('#spec-vis-time-result').text(s.viscosity_time_result || '-');
+                            $('#spec-angle-std').text(s.angle_standard || '-');
+                            $('#spec-angle-result').text(s.angle_result || '-');
+                            $('#spec-range-std').text(s.range_standard || '-');
+                            $('#spec-range-result').text(s.range_result || '-');
+                            $('#spec-density-std').text(s.density_standard || '-');
+                            $('#spec-density-result').text(s.density_result || '-');
+
+                            if (s.note) {
+                                $('#spec-note').text(s.note);
+                                $('#spec-note-wrap').show();
+                            } else {
+                                $('#spec-note-wrap').hide();
+                            }
+
+                            $('#spec-content').show();
+                        } else {
+                            $('#spec-not-found').show();
+                        }
+                    } else {
+                        $('#spec-not-found').show();
+                    }
+                }).fail(function() {
+                    $('#spec-loading').hide();
+                    $('#spec-not-found').show();
+                });
+            });
         });
-    });
-});
-</script>
+    </script>
 @endpush

@@ -34,7 +34,7 @@ class IngredientsTechnical extends Model
 
     protected $casts = [
         'shelf_life_months' => 'integer',
-        'is_unlimited'      => 'boolean',
+        'is_unlimited' => 'boolean'
     ];
 
     public function ingredientMaster()

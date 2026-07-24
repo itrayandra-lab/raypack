@@ -21,6 +21,7 @@ class StockReserve extends Model
         'keterangan',
         'referensi_product',
         'product_id',
+        'ppic_material_check_id',
     ];
 
     protected $casts = [

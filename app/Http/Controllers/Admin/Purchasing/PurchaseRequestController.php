@@ -37,6 +37,7 @@ class PurchaseRequestController extends Controller
                 ])
                 ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
                 ->select('t_purchase_request_item.*')
+                ->where('t_purchase_request.stage', '!=', 'warehouse')
                 ->orderBy('t_purchase_request_item.updated_at', 'desc');
 
             // Filter visibility: view all vs milik sendiri + pernah di gudang
@@ -272,23 +273,6 @@ class PurchaseRequestController extends Controller
                     }
                     return $html;
                 })
-                ->addColumn('warehouse_status_badge', function ($row) {
-                    $map = [
-                        'Pending'     => ['label' => 'Masih Di Cek Oleh Gudang', 'color' => 'default'],
-                        'Available'   => ['label' => 'Tersedia',       'color' => 'success'],
-                        'Unavailable' => ['label' => 'Tidak Tersedia', 'color' => 'danger'],
-                        'Skipped'     => ['label' => 'Melewati Gudang', 'color' => 'info'],
-                    ];
-                    $s = $map[$row->warehouse_status ?? 'Pending'] ?? ['label' => 'Pending', 'color' => 'default'];
-                    $html = '<span class="badge badge-' . $s['color'] . '">' . $s['label'] . '</span>';
-                    if ($row->warehouse_note) {
-                        $html .= '<br><small class="text-muted" style="font-style:italic"><i class="fa fa-comment-o"></i> ' . e($row->warehouse_note) . '</small>';
-                    }
-                    if ($row->warehouseChecker) {
-                        $html .= '<br><small class="text-muted"><i class="fa fa-user"></i> ' . e($row->warehouseChecker->name) . '</small>';
-                    }
-                    return $html;
-                })
                 ->addColumn('action', function ($row) {
                     $user = auth()->user();
                     $btn  = '';
@@ -321,17 +305,6 @@ class PurchaseRequestController extends Controller
                         </button>';
                     }
 
-                    // Tombol Cek Gudang
-                    if ($user->can('warehouse check purchase requests') && $row->warehouse_status === 'Pending' && $row->purchaseRequest?->stage === 'warehouse') {
-                        $btn .= '<button type="button" class="btn btn-primary btn-xs btn-warehouse-check"
-                            data-id="' . $row->id . '"
-                            data-name="' . e($row->item_name) . '"
-                            data-stage="' . $row->purchaseRequest->stage . '"
-                            title="Cek ketersediaan di gudang">
-                            <i class="fa fa-cubes"></i> Cek Gudang
-                        </button>';
-                    }
-
                     // Tombol Review (untuk purchasing) — item yg Unavailable atau langsung (Skipped)
                     if ($user->can('approve purchase requests') && in_array($row->warehouse_status, ['Unavailable', 'Skipped']) && $row->purchaseRequest?->stage === 'purchasing') {
                         $btn .= '<button type="button" class="btn btn-warning btn-xs btn-review"
@@ -348,24 +321,14 @@ class PurchaseRequestController extends Controller
 
                     return $btn ?: '<span class="text-muted">-</span>';
                 })
-                ->rawColumns(['checkbox', 'pr_info', 'item_info', 'qty_info', 'status_badge', 'warehouse_status_badge', 'action'])
+                ->rawColumns(['checkbox', 'pr_info', 'item_info', 'qty_info', 'status_badge', 'action'])
                 ->make(true);
         }
-
-        $base = $this->baseItemQuery();
-        $whCounts = [
-            'all'         => (clone $base)->count(),
-            'Pending'     => (clone $base)->where('t_purchase_request_item.warehouse_status', 'Pending')->count(),
-            'Unavailable' => (clone $base)->where('t_purchase_request_item.warehouse_status', 'Unavailable')->count(),
-            'Available'   => (clone $base)->where('t_purchase_request_item.warehouse_status', 'Available')->count(),
-            'Skipped'     => (clone $base)->where('t_purchase_request_item.warehouse_status', 'Skipped')->count(),
-        ];
 
         return view('pages.admin.purchasing.purchase_request.index', [
             'page'         => 'Permintaan Pembelian',
             'statusCounts' => $this->getItemStatusCounts(),
             'totalCount'   => $this->baseItemQuery()->count(),
-            'whCounts'     => $whCounts,
             'uoms'         => \App\Models\Uom::orderBy('name')->get(),
             'suppliers'    => \App\Models\Supplier::orderBy('supplier_name')->get(),
         ]);
@@ -387,7 +350,8 @@ class PurchaseRequestController extends Controller
     {
         $q = \App\Models\PurchaseRequestItem::query()
             ->join('t_purchase_request', 't_purchase_request.id', '=', 't_purchase_request_item.purchase_request_id')
-            ->select('t_purchase_request_item.*');
+            ->select('t_purchase_request_item.*')
+            ->where('t_purchase_request.stage', '!=', 'warehouse');
         $user = auth()->user();
         if (!$user->can('view all purchase requests')) {
             if ($user->can('warehouse check purchase requests')) {

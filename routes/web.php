@@ -1014,40 +1014,62 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::prefix('ppic')->name('ppic.')->group(function () {
         Route::prefix('material-check')->name('material-check.')->group(function () {
             Route::get('/', [PpicMaterialCheckController::class, 'index'])->name('index')->middleware('permission:ppic.material-check.view');
+            Route::get('/create', [PpicMaterialCheckController::class, 'create'])->name('create')->middleware('permission:ppic.material-check.create');
+            Route::get('/get-formula-spec/{formulaId}', [PpicMaterialCheckController::class, 'getFormulaSpec'])->name('get-formula-spec');
+            Route::get('/calculate-preview', [PpicMaterialCheckController::class, 'calculatePreview'])->name('calculate-preview');
+            Route::post('/store', [PpicMaterialCheckController::class, 'store'])->name('store');
+            Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
+            Route::get('/get-batches', [PpicMaterialCheckController::class, 'getBatches'])->name('get-batches');
+            Route::get('/get-batches-cascade', [PpicMaterialCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
+            Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
+            Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/update', [PpicMaterialCheckController::class, 'update'])->name('update')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/cancel-purchase-request', [PpicMaterialCheckController::class, 'cancelPurchaseRequest'])->name('cancel-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/bulk-purchase-request', [PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/bulk-booking', [PpicMaterialCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/bulk-cancel-purchase-request', [PpicMaterialCheckController::class, 'bulkCancelPurchaseRequest'])->name('bulk-cancel-purchase-request')->middleware('permission:ppic.material-check.manage');
+            Route::post('/{check}/bulk-cancel-booking', [PpicMaterialCheckController::class, 'bulkCancelBooking'])->name('bulk-cancel-booking')->middleware('permission:ppic.material-check.manage');
+            Route::get('/{check}/get-suppliers', [PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
+            Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');
+            
             Route::get('/history', [PpicMaterialCheckController::class, 'history'])->name('history')->middleware('permission:ppic.material-check.view');
             Route::get('/history-status-counts', [PpicMaterialCheckController::class, 'getHistoryStatusCounts'])->name('history-status-counts')->middleware('permission:ppic.material-check.view');
-            Route::get('/create', [PpicMaterialCheckController::class, 'create'])->name('create')->middleware('permission:ppic.material-check.create');
-            Route::get('/get-batches', [PpicMaterialCheckController::class, 'getBatches'])->name('get-batches');
-            Route::get('/get-stock-uom', [PpicMaterialCheckController::class, 'getStockUom'])->name('get-stock-uom');
-            Route::get('/get-batches-cascade', [PpicMaterialCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
-            Route::get('/get-ingredient-masters', [PpicMaterialCheckController::class, 'getIngredientMasters'])->name('get-ingredient-masters');
-            Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
-            Route::get('/get-formula-spec/{formulaId}', [PpicMaterialCheckController::class, 'getFormulaSpec'])->name('get-formula-spec');
-            Route::post('/', [PpicMaterialCheckController::class, 'store'])->name('store')->middleware('permission:ppic.material-check.create');
-            Route::get('/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('search-ingredient-usage');
 
-            Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
-            Route::get('/{check}/history', [PpicMaterialCheckController::class, 'getDetailHistory'])->name('detail-history')->middleware('permission:ppic.material-check.view');
-            Route::get('/{check}/edit', [PpicMaterialCheckController::class, 'edit'])->name('edit')->middleware('permission:ppic.material-check.manage');
-            Route::put('/{check}', [PpicMaterialCheckController::class, 'update'])->name('update')->middleware('permission:ppic.material-check.manage');
-            Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/refresh-stock', [PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/bulk-purchase-request', [PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/update-ingredient', [PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/rnd-approval', [PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
-            Route::get('/{check}/get-suppliers', [PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
-            Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/bulk-booking', [PpicMaterialCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
-            Route::post('/{check}/bulk-cancel-booking', [PpicMaterialCheckController::class, 'bulkCancelBooking'])->name('bulk-cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
-            Route::post('/{check}/cancel-purchase-request', [PpicMaterialCheckController::class, 'cancelPurchaseRequest'])->name('cancel-purchase-request')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/sync-formula', [PpicMaterialCheckController::class, 'syncFormula'])->name('sync-formula')->middleware('permission:ppic.material-check.manage');
-            Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
+            // biarkan dulu
+            
+            // Route::get('/get-batches', [PpicMaterialCheckController::class, 'getBatches'])->name('get-batches');
+            // Route::get('/get-stock-uom', [PpicMaterialCheckController::class, 'getStockUom'])->name('get-stock-uom');
+            // Route::get('/get-batches-cascade', [PpicMaterialCheckController::class, 'getBatchesForCascade'])->name('get-batches-cascade');
+            // Route::get('/get-ingredient-masters', [PpicMaterialCheckController::class, 'getIngredientMasters'])->name('get-ingredient-masters');
+            // Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');
+            // Route::post('/', [PpicMaterialCheckController::class, 'store'])->name('store')->middleware('permission:ppic.material-check.create');
+            // Route::get('/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('search-ingredient-usage');
 
-            Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
-            Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
+            // Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
+            // Route::get('/{check}/history', [PpicMaterialCheckController::class, 'getDetailHistory'])->name('detail-history')->middleware('permission:ppic.material-check.view');
+            // Route::get('/{check}/edit', [PpicMaterialCheckController::class, 'edit'])->name('edit')->middleware('permission:ppic.material-check.manage');
+            // Route::put('/{check}', [PpicMaterialCheckController::class, 'update'])->name('update')->middleware('permission:ppic.material-check.manage');
+            // Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/refresh-stock', [PpicMaterialCheckController::class, 'refreshStock'])->name('refresh-stock')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/bulk-purchase-request', [PpicMaterialCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/update-ingredient', [PpicMaterialCheckController::class, 'updateIngredient'])->name('update-ingredient')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/rnd-approval', [PpicMaterialCheckController::class, 'rndApproval'])->name('rnd-approval');
+            // Route::get('/{check}/get-suppliers', [PpicMaterialCheckController::class, 'getSuppliers'])->name('get-suppliers');
+            // Route::post('/{check}/booking', [PpicMaterialCheckController::class, 'booking'])->name('booking')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/booking-multi', [PpicMaterialCheckController::class, 'bookingMulti'])->name('booking-multi')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/bulk-booking', [PpicMaterialCheckController::class, 'bulkBooking'])->name('bulk-booking')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/cancel-booking', [PpicMaterialCheckController::class, 'cancelBooking'])->name('cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+            // Route::post('/{check}/bulk-cancel-booking', [PpicMaterialCheckController::class, 'bulkCancelBooking'])->name('bulk-cancel-booking')->middleware('permission:ppic.material-check.cancel-booking');
+            // Route::post('/{check}/cancel-purchase-request', [PpicMaterialCheckController::class, 'cancelPurchaseRequest'])->name('cancel-purchase-request')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/sync-formula', [PpicMaterialCheckController::class, 'syncFormula'])->name('sync-formula')->middleware('permission:ppic.material-check.manage');
+            // Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
+
+            // Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
+            // Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
         });
 
         # PPIC Packaging Check
