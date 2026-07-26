@@ -192,15 +192,19 @@ class PpicMaterialCheckController extends Controller
                     if ($checks && $checks->isNotEmpty()) {
                         $html = '<div style="line-height:1.7;">';
                         $formulaDetails = $item->formula?->details;
-                        $totalItems = $formulaDetails ? $formulaDetails->pluck('ingredient_master_id')->unique()->count() : 0;
+                        $ingredientIds = $formulaDetails ? $formulaDetails->pluck('ingredient_master_id')->unique()->filter() : collect();
+                        $unlimitedIds = IngredientsTechnical::whereIn('ingredient_master_id', $ingredientIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique();
+                        $totalItems = $ingredientIds->count();
                         foreach ($checks as $i => $c) {
                             $reserves = $c->reserves->where('status', '!=', 'Cancelled');
-                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count();
+                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
                             $consumedCount = $reserves->where('status', 'Consumed')->count();
 
-                            $badge = match ($c->booking_status) {
-                                'Selesai' => '<span class="label label-success" style="font-size:10px;">Selesai</span>',
-                                'Ada Booking Aktif' => '<span class="label label-warning" style="font-size:10px;">Booking Aktif</span>',
+                            $allBooked = $bookedItems >= $totalItems;
+                            $badge = match (true) {
+                                $allBooked && $consumedCount > 0 => '<span class="label label-success" style="font-size:10px;">Selesai</span>',
+                                $allBooked => '<span class="label label-info" style="font-size:10px;">Lengkap</span>',
+                                $c->booking_status === 'Ada Booking Aktif' => '<span class="label label-warning" style="font-size:10px;">Booking Aktif</span>',
                                 default => '<span class="label label-default" style="font-size:10px;background:#6c757d;color:#fff;">Belum Booking</span>',
                             };
 
@@ -2199,11 +2203,15 @@ class PpicMaterialCheckController extends Controller
                 ->addColumn('status_summary', function($check) {
                     $formulaDetails = $check->poItem?->formula?->details ?? collect();
                     $total = $formulaDetails->count();
+                    $allIds = $formulaDetails->pluck('ingredient_master_id')->unique()->filter();
+                    $unlimitedIds = $allIds->isNotEmpty()
+                        ? IngredientsTechnical::whereIn('ingredient_master_id', $allIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique()
+                        : collect();
                     $bookedIngredientIds = $check->reserves
                         ->where('status', '!=', 'Cancelled')
                         ->pluck('stock.ingredientTechnical.ingredient_master_id')
                         ->unique();
-                    $terbooking = $bookedIngredientIds->count();
+                    $terbooking = $bookedIngredientIds->count() + $unlimitedIds->count();
                     $kurang = $total - $terbooking;
                     $cukup = $terbooking;
 
@@ -2218,9 +2226,13 @@ class PpicMaterialCheckController extends Controller
                 ->addColumn('progress_booking', function($check) {
                     $formulaDetails = $check->poItem?->formula?->details ?? collect();
                     $total = $formulaDetails->count();
+                    $allIds = $formulaDetails->pluck('ingredient_master_id')->unique()->filter();
+                    $unlimitedIds = $allIds->isNotEmpty()
+                        ? IngredientsTechnical::whereIn('ingredient_master_id', $allIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique()
+                        : collect();
                     $activeReserves = $check->reserves->where('status', '!=', 'Cancelled');
                     $bookedIds = $activeReserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique();
-                    $terbooking = $bookedIds->count();
+                    $terbooking = $bookedIds->count() + $unlimitedIds->count();
                     $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
                     $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
 
@@ -2243,10 +2255,22 @@ class PpicMaterialCheckController extends Controller
                         . '</div>';
                 })
                 ->addColumn('status_pengecekan', function($check) {
-                    return match ($check->booking_status) {
-                        'Selesai'          => '<span class="label label-success" style="font-size:11px;">Selesai</span>',
-                        'Ada Booking Aktif' => '<span class="label label-warning" style="font-size:11px;">Booking Aktif</span>',
-                        default             => '<span class="label label-default" style="font-size:11px;background:#6c757d;color:#fff;">Belum Booking</span>',
+                    $formulaDetails = $check->poItem?->formula?->details ?? collect();
+                    $allIds = $formulaDetails->pluck('ingredient_master_id')->unique()->filter();
+                    $unlimitedIds = $allIds->isNotEmpty()
+                        ? IngredientsTechnical::whereIn('ingredient_master_id', $allIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique()
+                        : collect();
+                    $reserves = $check->reserves->where('status', '!=', 'Cancelled');
+                    $bookedCount = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
+                    $totalCount = $allIds->count();
+                    $consumedCount = $reserves->where('status', 'Consumed')->count();
+                    $allBooked = $bookedCount >= $totalCount;
+
+                    return match (true) {
+                        $allBooked && $consumedCount > 0 => '<span class="label label-success" style="font-size:11px;">Selesai</span>',
+                        $allBooked => '<span class="label label-info" style="font-size:11px;">Lengkap</span>',
+                        $bookedCount > 0 => '<span class="label label-warning" style="font-size:11px;">Booking Aktif</span>',
+                        default => '<span class="label label-default" style="font-size:11px;background:#6c757d;color:#fff;">Belum Booking</span>',
                     };
                 })
                 ->addColumn('revision_info', function($check) {

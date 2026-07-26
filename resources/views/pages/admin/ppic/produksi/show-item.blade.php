@@ -106,7 +106,7 @@
                                         <table class="table table-bordered">
                                             <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
                                             <tr><th>Qty (kg)</th><td>{{ $fmt($item->qty) }} kg</td></tr>
-                                            <tr><th>Qty ({{ $uom }})</th><td>{{ $fmt($item->qty / ($prod->netto * $kgFactor)) }} {{ $uom }}</td></tr>
+                                            <tr><th>Qty ({{ $uom }})</th><td>{{ $fmt(in_array($uom, ['kg', 'L']) ? $item->qty : $item->qty * 1000) }} {{ $uom }}</td></tr>
                                             <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
                                             <tr><th>Expired Date</th><td>{{ $item->expired_date ? date('d/m/Y', strtotime($item->expired_date)) : '-' }}</td></tr>
                                         </table>
