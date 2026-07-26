@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 
-class BkPpicMaterialCheckController extends Controller
+class BackupPpicMaterialCheckController extends Controller
 {
     protected MaterialRequirementService $service;
     protected StockService $stockService;

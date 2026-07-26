@@ -1098,144 +1098,170 @@ $(document).ready(function() {
 
     $(document).on('click', '.delete-ingredient', function() {
         const id = $(this).data('id');
-        
-        Swal.fire({
-            title: 'Hapus Bahan?',
-            text: 'Bahan akan dihapus dari komposisi formula.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', id),
-                    method: 'DELETE',
-                    data: { _token: '{{ csrf_token() }}' },
-                    success: function(response) {
-                        $(`#ingredient-row-${id}`).remove();
-                        
-                        if ($('#ingredients-tbody tr').length === 0) {
-                            $('#ingredients-tbody').append(`
-                                <tr id="no-ingredients-row">
-                                    <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
-                                </tr>
-                            `);
-                            $('#ingredients-footer').remove();
-                        } else {
-                            const totalQty = calculateTotalQuantity();
-                            $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
-                            $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
-                            
-                            // Update total percentage in header
-                            $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+        const checkUrl = "{{ route('formula-details.check-booking', ':id') }}".replace(':id', id);
 
-                            $('#ingredients-tbody tr').each(function(index) {
-                                $(this).find('td:nth-child(2)').text(index + 1);
+        $.get(checkUrl, function(data) {
+            if (data.blocked) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Tidak Dapat Dihapus',
+                    text: data.message,
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: 'Hapus Bahan?',
+                text: 'Bahan akan dihapus dari komposisi formula.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', id),
+                        method: 'DELETE',
+                        data: { _token: '{{ csrf_token() }}' },
+                        success: function(response) {
+                            $(`#ingredient-row-${id}`).remove();
+                            
+                            if ($('#ingredients-tbody tr').length === 0) {
+                                $('#ingredients-tbody').append(`
+                                    <tr id="no-ingredients-row">
+                                        <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
+                                    </tr>
+                                `);
+                                $('#ingredients-footer').remove();
+                            } else {
+                                const totalQty = calculateTotalQuantity();
+                                $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                                $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
+                                
+                                // Update total percentage in header
+                                $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+
+                                $('#ingredients-tbody tr').each(function(index) {
+                                    $(this).find('td:nth-child(2)').text(index + 1);
+                                });
+                            }
+                        },
+                        error: function(xhr) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Warning!',
+                                text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal menghapus bahan',
+                                confirmButtonText: 'OK'
                             });
                         }
-                    },
-                    error: function(xhr) {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Warning!',
-                            text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal menghapus bahan',
-                            confirmButtonText: 'OK'
-                        });
-                    }
-                });
-            }
+                    });
+                }
+            });
         });
     });
 
     $(document).on('click', '.edit-ingredient', function() {
         const btn = $(this);
         const data = btn.data();
-        
-        // Highlight the form panel with green color
-        const formPanel = $('#add-ingredient-form').closest('.panel');
-        formPanel.addClass('panel-edit-mode');
-        formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-edit"></i> Edit Bahan Baku</h4>');
-        
-        // Scroll to form
-        $('html, body').animate({
-            scrollTop: formPanel.offset().top - 100
-        }, 500);
-        
-        // Populate the form fields
-        $('select[name="phase"]').val(data.phase).trigger('change');
+        const checkUrl = "{{ route('formula-details.check-booking', ':id') }}".replace(':id', data.id);
 
-        // Set ingredient select with AJAX option
-        const ingredientSelect = $('select[name="ingredient_master_id"]');
-        if (data.ingredient && data.ingredientName) {
-            const option = new Option(data.ingredientName, data.ingredient, true, true);
-            option.setAttribute('data-is-sample', data.ingredientSample);
-            option.setAttribute('data-status', data.ingredientStatus || '');
-            ingredientSelect.append(option).trigger('change');
-        } else {
-            ingredientSelect.val(data.ingredient).trigger('change');
-        }
-
-        $('select[name="function_id"]').val(data.function).trigger('change');
-        $('input[name="percentage"]').val(data.percentage);
-        $('input[name="note_change"]').val(data.note);
-
-        // Handle dependent supplier dropdown
-        if (data.ingredient) {
-            // Wait for the supplier AJAX to finish or set a flag
-            $(document).ajaxComplete(function(event, xhr, settings) {
-                if (settings.url.includes('formula-details/suppliers/')) {
-                    $('select[name="supplier_id"]').val(data.supplier).trigger('change');
-                    $(document).off('ajaxComplete'); // Unbind after one use
-                }
-            });
-        }
-
-        // Silent delete the item to refresh percentage
-        $.ajax({
-            url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', data.id),
-            method: 'DELETE',
-            data: { _token: '{{ csrf_token() }}' },
-            success: function(response) {
-                $(`#ingredient-row-${data.id}`).remove();
-                
-                if ($('#ingredients-tbody tr').length === 0) {
-                    $('#ingredients-tbody').append(`
-                        <tr id="no-ingredients-row">
-                            <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
-                        </tr>
-                    `);
-                    $('#ingredients-footer').remove();
-                } else {
-                    const totalQty = calculateTotalQuantity();
-                    $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
-                    $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
-                    $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
-
-                    $('#ingredients-tbody tr').each(function(index) {
-                        $(this).find('td:nth-child(2)').text(index + 1);
-                    });
-                }
-
-                Swal.fire({
-                    position: 'top-end',
-                    icon: 'success',
-                    title: 'Bahan dipindahkan ke form edit',
-                    showConfirmButton: false,
-                    toast: true,
-                    timer: 2000
-                });
-            },
-            error: function(xhr) {
+        $.get(checkUrl, function(checkData) {
+            if (checkData.blocked) {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Warning!',
-                    text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal memproses bahan',
+                    title: 'Tidak Dapat Diedit',
+                    text: checkData.message,
                     confirmButtonText: 'OK'
                 });
+                return;
             }
+
+            // Highlight the form panel with green color
+            const formPanel = $('#add-ingredient-form').closest('.panel');
+            formPanel.addClass('panel-edit-mode');
+            formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-edit"></i> Edit Bahan Baku</h4>');
+            
+            // Scroll to form
+            $('html, body').animate({
+                scrollTop: formPanel.offset().top - 100
+            }, 500);
+            
+            // Populate the form fields
+            $('select[name="phase"]').val(data.phase).trigger('change');
+
+            // Set ingredient select with AJAX option
+            const ingredientSelect = $('select[name="ingredient_master_id"]');
+            if (data.ingredient && data.ingredientName) {
+                const option = new Option(data.ingredientName, data.ingredient, true, true);
+                option.setAttribute('data-is-sample', data.ingredientSample);
+                option.setAttribute('data-status', data.ingredientStatus || '');
+                ingredientSelect.append(option).trigger('change');
+            } else {
+                ingredientSelect.val(data.ingredient).trigger('change');
+            }
+
+            $('select[name="function_id"]').val(data.function).trigger('change');
+            $('input[name="percentage"]').val(data.percentage);
+            $('input[name="note_change"]').val(data.note);
+
+            // Handle dependent supplier dropdown
+            if (data.ingredient) {
+                // Wait for the supplier AJAX to finish or set a flag
+                $(document).ajaxComplete(function(event, xhr, settings) {
+                    if (settings.url.includes('formula-details/suppliers/')) {
+                        $('select[name="supplier_id"]').val(data.supplier).trigger('change');
+                        $(document).off('ajaxComplete'); // Unbind after one use
+                    }
+                });
+            }
+
+            // Silent delete the item to refresh percentage
+            $.ajax({
+                url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', data.id),
+                method: 'DELETE',
+                data: { _token: '{{ csrf_token() }}' },
+                success: function(response) {
+                    $(`#ingredient-row-${data.id}`).remove();
+                    
+                    if ($('#ingredients-tbody tr').length === 0) {
+                        $('#ingredients-tbody').append(`
+                            <tr id="no-ingredients-row">
+                                <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
+                            </tr>
+                        `);
+                        $('#ingredients-footer').remove();
+                    } else {
+                        const totalQty = calculateTotalQuantity();
+                        $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
+                        $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
+                        $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
+
+                        $('#ingredients-tbody tr').each(function(index) {
+                            $(this).find('td:nth-child(2)').text(index + 1);
+                        });
+                    }
+
+                    Swal.fire({
+                        position: 'top-end',
+                        icon: 'success',
+                        title: 'Bahan dipindahkan ke form edit',
+                        showConfirmButton: false,
+                        toast: true,
+                        timer: 2000
+                    });
+                },
+                error: function(xhr) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Warning!',
+                        text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal memproses bahan',
+                        confirmButtonText: 'OK'
+                    });
+                }
+            });
         });
     });
     

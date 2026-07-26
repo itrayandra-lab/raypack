@@ -2,7 +2,7 @@
 @section('title', $page)
 @section('content')
 <div class="row">
-    <div class="col-md-10 col-md-offset-1">
+    <div class="col-md-12">
 
         @if(session('error'))
             <div class="alert alert-danger alert-dismissible">
@@ -33,16 +33,8 @@
             $nettoFmt = $nettoVal == floor($nettoVal)
                 ? number_format($nettoVal, 0, ',', '.')
                 : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
-
-            $fmtQty = function($val) {
-                $val = (float) $val;
-                return $val == floor($val)
-                    ? number_format($val, 0, ',', '.')
-                    : rtrim(number_format($val, 3, ',', '.'), '0');
-            };
         @endphp
 
-        {{-- PO Info Panel --}}
         <div class="panel panel-default">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-info-circle"></i> Informasi Purchase Order</h3>
@@ -71,7 +63,6 @@
             </div>
         </div>
 
-        {{-- Accordion: Sesi Cek Lain --}}
         @if($existingChecks->isNotEmpty())
         <div class="panel panel-warning" style="margin-bottom:16px;">
             <div class="panel-heading" style="cursor:pointer;padding:8px 15px;"
@@ -84,6 +75,14 @@
             </div>
             <div id="accordion-existing-checks" class="collapse">
                 <div class="panel-body" style="padding:0;">
+                    @php
+                        $fmtQty = function($val) {
+                            $val = (float) $val;
+                            return $val == floor($val)
+                                ? number_format($val, 0, ',', '.')
+                                : rtrim(number_format($val, 3, ',', '.'), '0');
+                        };
+                    @endphp
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 15px;font-size:13px;background:#f9f9f9;">
                         <div>
                             <span class="text-muted" style="margin-right:8px;">{{ $check->created_at->format('d/m/Y H:i') }}</span>
@@ -92,11 +91,7 @@
                             {{ $check->creator ? $check->creator->name : '-' }}
                             <span class="label label-warning" style="margin-left:6px;">Sedang Diedit</span>
                         </div>
-                        <div>
-                            <a href="{{ route('ppic.packaging-check.show', $check->id) }}" class="btn btn-info btn-xs">
-                                <i class="fa fa-eye"></i> Lihat
-                            </a>
-                        </div>
+                        <a href="{{ route('ppic.packaging-check.show', $check->id) }}" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Lihat</a>
                     </div>
                     @foreach($existingChecks as $i => $ec)
                     @php
@@ -121,9 +116,7 @@
                                     <span class="label label-warning">{{ $jumlahCukup }}✓ {{ $jumlahKurang }}✗</span>
                                 @endif
                             @endif
-                            <a href="{{ route('ppic.packaging-check.show', $ec->id) }}" class="btn btn-info btn-xs">
-                                <i class="fa fa-eye"></i> Lihat
-                            </a>
+                            <a href="{{ route('ppic.packaging-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Lihat</a>
                         </div>
                     </div>
                     @endforeach
@@ -132,205 +125,148 @@
         </div>
         @endif
 
-        {{-- Edit Form --}}
-        <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">{{ $page }}</h3>
+        @if($readonly)
+        <div class="col-md-12">
+            <div class="alert alert-warning">
+                <i class="fa fa-lock"></i> <strong>Read Only:</strong> Sesi ini sudah diturunkan (consumed), tidak dapat diubah.
             </div>
-            <div class="panel-body">
-
-                @if($readonly)
-                    <div class="alert alert-warning">
-                        <i class="fa fa-lock"></i>
-                        <strong>Read Only:</strong> Sesi ini sudah diturunkan (consumed), tidak dapat diubah.
-                    </div>
-                @else
-                    <div class="alert alert-info">
-                        <i class="fa fa-info-circle"></i>
-                        <strong>Perhatian:</strong> Data detail kemasan akan dihitung ulang berdasarkan data produk BPOM terbaru.
-                        Semua data yang sudah ada akan dihapus dan diganti.
-                    </div>
-                @endif
-
-                <form action="{{ route('ppic.packaging-check.update', $check->id) }}" method="POST" id="form-edit">
-                    @csrf
-                    @method('PUT')
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group @error('qty_produksi') has-error @enderror">
-                                <label>Qty Produksi <span class="text-danger">*</span></label>
-                                <input type="number" name="qty_produksi" id="qty_produksi"
-                                    class="form-control" required step="0.001" min="0.001"
-                                    value="{{ old('qty_produksi', rtrim(rtrim(number_format((float) $check->qty_produksi, 3, '.', ''), '0'), '.')) }}"
-                                    {{ $readonly ? 'readonly' : '' }}>
-                                @error('qty_produksi')
-                                    <span class="help-block">{{ $message }}</span>
-                                @enderror
-                                <small class="text-muted">Qty PO: {{ $qtyFmt }} unit</small>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group @error('overhead_type') has-error @enderror">
-                                <label>Jenis Overhead</label>
-                                <select name="overhead_type" id="overhead_type" class="form-control" {{ $readonly ? 'disabled' : '' }}>
-                                    <option value="None" {{ old('overhead_type', $check->overhead_type) === 'None' ? 'selected' : '' }}>Tidak ada</option>
-                                    <option value="Persentase" {{ old('overhead_type', $check->overhead_type) === 'Persentase' ? 'selected' : '' }}>Persentase (%)</option>
-                                    <option value="Nominal" {{ old('overhead_type', $check->overhead_type) === 'Nominal' ? 'selected' : '' }}>Nominal</option>
-                                </select>
-                                @error('overhead_type')
-                                    <span class="help-block">{{ $message }}</span>
-                                @enderror
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group @error('overhead_value') has-error @enderror">
-                                <label>Nilai Overhead</label>
-                                <input type="number" name="overhead_value" id="overhead_value"
-                                    class="form-control" step="0.001" min="0"
-                                    value="{{ old('overhead_value', rtrim(rtrim(number_format((float) $check->overhead_value, 3, '.', ''), '0'), '.')) }}"
-                                    {{ $readonly ? 'readonly' : '' }}>
-                                @error('overhead_value')
-                                    <span class="help-block">{{ $message }}</span>
-                                @enderror
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="form-group @error('notes') has-error @enderror">
-                                <label>Catatan</label>
-                                <textarea name="notes" class="form-control" rows="2"
-                                    placeholder="Catatan tambahan (opsional)" {{ $readonly ? 'readonly' : '' }}>{{ old('notes', $check->notes) }}</textarea>
-                                @error('notes')
-                                    <span class="help-block">{{ $message }}</span>
-                                @enderror
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Preview --}}
-                    <div class="row" style="margin-top:12px;">
-                        <div class="col-md-6">
-                            <table class="table table-bordered table-condensed">
+            <div class="panel panel-default">
+                <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-list"></i> Daftar Kemasan ({{ $check->details->count() }})</h4></div>
+                <div class="panel-body" style="padding:0;">
+                    <table class="table table-bordered" style="margin-bottom:0;">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Nama Kemasan</th>
+                                <th class="text-right">Qty Kebutuhan</th>
+                                <th class="text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($check->details as $detail)
                                 <tr>
-                                    <th style="width:40%;">Qty Produksi</th>
-                                    <td><span id="preview-qty">0</span> unit</td>
+                                    <td>{{ $loop->iteration }}</td>
+                                    <td><strong>{{ $detail->packagingType ? $detail->packagingType->full_name : '-' }}</strong></td>
+                                    <td class="text-right">{{ rtrim(rtrim(number_format((float) $detail->qty_kebutuhan, 3, '.', ''), '0'), '.') }} Unit</td>
+                                    <td class="text-center">
+                                        @if($detail->status_ketersediaan === 'CUKUP')
+                                            <span class="label label-success">CUKUP</span>
+                                        @else
+                                            <span class="label label-danger">KURANG</span>
+                                        @endif
+                                    </td>
                                 </tr>
-                                <tr>
-                                    <th>Netto Produk</th>
-                                    <td><span id="preview-netto">{{ $nettoFmt }}</span> {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Overhead</th>
-                                    <td><span id="preview-overhead">0</span></td>
-                                </tr>
-                                <tr class="success">
-                                    <th><strong>Total Produksi</strong></th>
-                                    <td><strong id="preview-total">0</strong></td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
+                            @empty
+                                <tr><td colspan="4" class="text-center text-muted">Belum ada data kemasan</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <a href="{{ route('ppic.packaging-check.show', $check->id) }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
+        </div>
+        @else
+        <div class="col-md-4">
+            <div class="panel panel-primary">
+                <div class="panel-heading"><h3 class="panel-title">{{ $page }}</h3></div>
+                <div class="panel-body">
+                    <form action="{{ route('ppic.packaging-check.update', $check->id) }}" method="POST" id="form-edit">
+                        @csrf
+                        @method('PUT')
 
-                    @if($readonly)
-                    {{-- Readonly: tampilkan tabel statis --}}
-                    <div class="panel panel-default" style="margin-top:16px;">
-                        <div class="panel-heading">
-                            <h4 class="panel-title"><i class="fa fa-list"></i> Daftar Kemasan ({{ $check->details->count() }})</h4>
-                        </div>
-                        <div class="panel-body" style="padding:0;">
-                            <table class="table table-bordered" style="margin-bottom:0;">
-                                <thead>
-                                    <tr>
-                                        <th>Nama Kemasan</th>
-                                        <th class="text-right">Qty Kebutuhan</th>
-                                        <th class="text-center">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($check->details as $detail)
-                                        <tr>
-                                            <td><strong>{{ $detail->packagingType ? $detail->packagingType->full_name : '-' }}</strong></td>
-                                            <td class="text-right">{{ rtrim(rtrim(number_format((float) $detail->qty_kebutuhan, 3, '.', ''), '0'), '.') }} Unit</td>
-                                            <td class="text-center">
-                                                @if($detail->status_ketersediaan === 'CUKUP')
-                                                    <span class="label label-success">CUKUP</span>
-                                                @else
-                                                    <span class="label label-danger">KURANG</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="3" class="text-center text-muted">Belum ada data kemasan</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    @else
-                    {{-- Interactive: Pilih Kemasan (seperti create) --}}
-                    <div class="panel panel-default" style="margin-top:16px;">
-                        <div class="panel-heading">
-                            <h4 class="panel-title"><i class="fa fa-cube"></i> Pilih Kemasan</h4>
-                        </div>
-                        <div class="panel-body">
-                            <div class="row">
-                                <div class="col-md-10">
-                                    <div class="form-group">
-                                        <label>Cari & Pilih Kemasan</label>
-                                        <select id="select-packaging-type" class="form-control" style="width:100%;"></select>
-                                    </div>
-                                </div>
-                                <div class="col-md-2" style="padding-top:25px;">
-                                    <button type="button" id="btn-add-packaging" class="btn btn-success" style="width:100%;">
-                                        <i class="fa fa-plus"></i> Tambah
-                                    </button>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Qty Produksi <span class="text-danger">*</span></label>
+                                    <input type="number" name="qty_produksi" id="qty_produksi"
+                                        class="form-control" required step="0.001" min="0.001"
+                                        value="{{ old('qty_produksi', rtrim(rtrim(number_format((float) $check->qty_produksi, 3, '.', ''), '0'), '.')) }}">
+                                    <small class="text-muted">Qty PO: {{ $qtyFmt }} unit</small>
                                 </div>
                             </div>
+                        </div>
 
-                            <table class="table table-bordered" id="table-selected-packaging" style="margin-top:12px;margin-bottom:0;">
-                                <thead>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Catatan</label>
+                                    <textarea name="notes" class="form-control" rows="2" placeholder="Catatan tambahan (opsional)">{{ old('notes', $check->notes) }}</textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel panel-info" id="preview-panel" style="display:none;">
+                            <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-calculator"></i> Preview Kalkulasi Total Produksi</h4></div>
+                            <div class="panel-body">
+                                <table class="table table-condensed" style="margin-bottom:0;">
                                     <tr>
-                                        <th style="width:5%;">#</th>
-                                        <th>Nama Kemasan</th>
-                                        <th>Supplier</th>
-                                        <th style="width:15%;">Qty Kebutuhan</th>
-                                        <th style="width:8%;">Aksi</th>
+                                        <td width="40%">Qty Produksi</td>
+                                        <td><span id="preview-qty">0</span> unit</td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    <tr id="no-packaging-row">
-                                        <td colspan="5" class="text-center text-muted">Belum ada kemasan dipilih</td>
+                                    <tr>
+                                        <td>Netto Produk</td>
+                                        <td><span id="preview-netto">0</span></td>
                                     </tr>
-                                </tbody>
-                            </table>
-
-                            <div id="packaging-hidden-inputs"></div>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                    @endif
 
-                    <div class="row" style="margin-top:16px;">
-                        <div class="col-md-12">
-                            <a href="{{ route('ppic.packaging-check.show', $check->id) }}" class="btn btn-default">
-                                <i class="fa fa-arrow-left"></i> Batal
-                            </a>
-                            @if(!$readonly)
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa fa-save"></i> Simpan Perubahan
-                            </button>
-                            @endif
+                        <div id="packaging-hidden-inputs"></div>
+
+                        <div class="row" style="margin-top:16px;">
+                            <div class="col-md-12">
+                                <a href="{{ route('ppic.packaging-check.show', $check->id) }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Batal</a>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Perubahan</button>
+                            </div>
                         </div>
-                    </div>
-                </form>
-
+                    </form>
+                </div>
             </div>
         </div>
-
+        <div class="col-md-8">
+            <div class="panel panel-default">
+                <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                    <h3 class="panel-title"><i class="fa fa-calculator"></i> Kalkulator Kebutuhan Kemasan Realtime</h3>
+                </div>
+                <div class="panel-body">
+                    <div class="row" style="margin-bottom:12px;">
+                        <div class="col-md-8">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-weight:600;font-size:12px;">Cari & Pilih Kemasan</label>
+                                <div class="input-group">
+                                    <select id="select-packaging-type" class="form-control" style="width:100%;"></select>
+                                    <span class="input-group-btn">
+                                        <button type="button" id="btn-add-packaging" class="btn btn-success"><i class="fa fa-plus"></i> Tambah</button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped" id="table-selected-packaging" style="margin-bottom:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width:5%;">#</th>
+                                    <th>Nama Kemasan</th>
+                                    <th>Supplier</th>
+                                    <th style="width:12%;">Qty Kebutuhan</th>
+                                    <th style="width:12%;">Stok Tersedia</th>
+                                    <th style="width:8%;">Status</th>
+                                    <th style="width:10%;">Kekurangan</th>
+                                    <th style="width:6%;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="preview-tbody">
+                                <tr id="no-packaging-row">
+                                    <td colspan="8" class="text-center text-muted">Belum ada kemasan dipilih. Gunakan pencarian di atas untuk menambah kemasan.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 </div>
 @endsection
@@ -347,57 +283,34 @@
 $(document).ready(function() {
     var netto = {{ (float) ($poItem->netto ?? 0) }};
     var uomSymbol = '{{ $poItem->uom ? $poItem->uom->symbol : '' }}';
+    var poItemId = {{ $poItem->id }};
+    var checkId = {{ $check->id }};
+    var selectedPackaging = {};
+    var previewTimer = null;
+    var isPreviewLoading = false;
+
+    function formatNum(val) {
+        val = parseFloat(val) || 0;
+        if (val % 1 === 0) {
+            return val.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        }
+        var str = val.toFixed(3).replace('.', ',');
+        str = str.replace(/,?0+$/, '');
+        var parts = str.split(',');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts.join(',');
+    }
 
     function updatePreview() {
         var qty = parseFloat($('#qty_produksi').val()) || 0;
-        var overheadType = $('#overhead_type').val();
-        var overheadVal = parseFloat($('#overhead_value').val()) || 0;
-        var base = qty * netto;
-        var total = base;
-
-        if (overheadType === 'Persentase' && overheadVal > 0) {
-            total = base * (1 + overheadVal / 100);
-        } else if (overheadType === 'Nominal' && overheadVal > 0) {
-            total = base + overheadVal;
-        }
-
-        var fmt = function(v) {
-            return v == Math.floor(v)
-                ? v.toLocaleString('id-ID')
-                : parseFloat(v.toFixed(3)).toString().replace('.', ',');
-        };
-
-        $('#preview-qty').text(fmt(qty));
-        $('#preview-netto').text(fmt(netto));
-        $('#preview-total').text(fmt(total) + ' ' + uomSymbol);
-
-        if (overheadType === 'None' || overheadVal === 0) {
-            $('#preview-overhead').text('Tidak ada');
-        } else if (overheadType === 'Persentase') {
-            $('#preview-overhead').text(overheadVal + '%');
+        $('#preview-qty').text(formatNum(qty));
+        $('#preview-netto').text(formatNum(netto));
+        if (qty > 0) {
+            $('#preview-panel').show();
         } else {
-            $('#preview-overhead').text(overheadVal + ' ' + uomSymbol);
+            $('#preview-panel').hide();
         }
     }
-
-    $('#qty_produksi, #overhead_type, #overhead_value').on('input change', updatePreview);
-    updatePreview();
-
-    @if(!$readonly)
-    // === Pilih Kemasan (seperti create) ===
-    var selectedPackaging = {};
-    var rowIndex = 0;
-
-    // Pre-populate from existing details
-    @foreach($check->details as $detail)
-    selectedPackaging['{{ $detail->packaging_type_id }}'] = {
-        id: '{{ $detail->packaging_type_id }}',
-        text: '{{ $detail->packagingType ? str_replace("'", "\'", $detail->packagingType->full_name) : "-" }}',
-        supplier_name: '{{ $detail->packagingType && $detail->packagingType->supplier ? str_replace("'", "\'", $detail->packagingType->supplier->supplier_name) : "" }}',
-        qty: {{ (float) $detail->qty_kebutuhan }},
-        detail_id: '{{ $detail->id }}',
-    };
-    @endforeach
 
     function syncHiddenInputs() {
         var container = $('#packaging-hidden-inputs');
@@ -411,32 +324,99 @@ $(document).ready(function() {
         });
     }
 
-    function renderTable() {
-        var tbody = $('#table-selected-packaging tbody');
-        tbody.empty();
-        var keys = Object.keys(selectedPackaging);
-        if (keys.length === 0) {
-            tbody.html('<tr id="no-packaging-row"><td colspan="5" class="text-center text-muted">Belum ada kemasan dipilih</td></tr>');
-            syncHiddenInputs();
+    function calculatePreview() {
+        var qty = parseFloat($('#qty_produksi').val()) || 0;
+        var packagingIds = Object.keys(selectedPackaging).map(Number);
+
+        if (qty <= 0 || packagingIds.length === 0) {
+            var tbody = $('#preview-tbody');
+            tbody.empty();
+            tbody.html('<tr id="no-packaging-row"><td colspan="8" class="text-center text-muted">Belum ada kemasan dipilih. Gunakan pencarian di atas untuk menambah kemasan.</td></tr>');
             return;
         }
-        keys.forEach(function(key, idx) {
-            var item = selectedPackaging[key];
-            var tr = '<tr>' +
-                '<td class="text-center">' + (idx + 1) + '</td>' +
-                '<td>' + $('<span>').text(item.text).html() + '</td>' +
-                '<td>' + (item.supplier_name ? $('<span>').text(item.supplier_name).html() : '<span class="text-muted">-</span>') + '</td>' +
-                '<td>' +
-                    '<input type="number" name="_qty_' + key + '" class="form-control input-sm qty-kebutuhan" data-key="' + key + '" value="' + item.qty + '" step="0.001" min="0.001" style="width:100%;">' +
-                '</td>' +
-                '<td class="text-center">' +
-                    '<button type="button" class="btn btn-danger btn-xs btn-remove-packaging" data-key="' + key + '"><i class="fa fa-trash"></i></button>' +
-                '</td>' +
-                '</tr>';
-            tbody.append(tr);
+
+        if (isPreviewLoading) return;
+        isPreviewLoading = true;
+
+        var qtyKebutuhan = {};
+        Object.keys(selectedPackaging).forEach(function(key) {
+            qtyKebutuhan[key] = selectedPackaging[key].qty;
         });
-        syncHiddenInputs();
+
+        $.get('{{ route("ppic.packaging-check.calculate-preview") }}', {
+            po_item_id: poItemId,
+            qty_produksi: qty,
+            packaging_ids: packagingIds,
+            qty_kebutuhan: qtyKebutuhan,
+        }, function(res) {
+            if (!res.success) return;
+
+            var tbody = $('#preview-tbody');
+            tbody.empty();
+            var keys = Object.keys(selectedPackaging);
+            if (keys.length === 0) {
+                tbody.html('<tr id="no-packaging-row"><td colspan="8" class="text-center text-muted">Belum ada kemasan dipilih. Gunakan pencarian di atas untuk menambah kemasan.</td></tr>');
+                return;
+            }
+            keys.forEach(function(key, idx) {
+                var item = selectedPackaging[key];
+                var detail = res.details.find(function(d) { return d.packaging_type_id == key; });
+                var stokTersedia = detail ? detail.stok_tersedia : 0;
+                var status = detail ? detail.status : 'KURANG';
+                var kekurangan = detail ? detail.kekurangan : 0;
+                var supplierName = item.supplier_name || '-';
+
+                var statusHtml = status === 'CUKUP'
+                    ? '<span class="label label-success">CUKUP</span>'
+                    : '<span class="label label-danger">KURANG</span>';
+
+                var stokHtml = stokTersedia > 0
+                    ? '<span class="text-success">' + formatNum(stokTersedia) + '</span>'
+                    : '<span class="text-muted">' + formatNum(stokTersedia) + '</span>';
+
+                var kekuranganHtml = kekurangan > 0
+                    ? '<span class="text-danger">' + formatNum(kekurangan) + '</span>'
+                    : '<span class="text-success">0</span>';
+
+                var tr = '<tr>' +
+                    '<td>' + (idx + 1) + '</td>' +
+                    '<td><strong>' + $('<span>').text(item.text).html() + '</strong></td>' +
+                    '<td>' + (supplierName !== '-' ? $('<span>').text(supplierName).html() : '<span class="text-muted">-</span>') + '</td>' +
+                    '<td class="col-kebutuhan">' +
+                        '<input type="number" class="form-control input-sm qty-kebutuhan" data-key="' + key + '" value="' + item.qty + '" step="0.001" min="0.001" style="width:100%;">' +
+                    '</td>' +
+                    '<td class="col-stok">' + stokHtml + '</td>' +
+                    '<td class="col-status">' + statusHtml + '</td>' +
+                    '<td class="col-kekurangan">' + kekuranganHtml + '</td>' +
+                    '<td class="text-center">' +
+                        '<button type="button" class="btn btn-danger btn-xs btn-remove-packaging" data-key="' + key + '"><i class="fa fa-trash"></i></button>' +
+                    '</td>' +
+                    '</tr>';
+                tbody.append(tr);
+            });
+            syncHiddenInputs();
+            isPreviewLoading = false;
+        }).always(function() {
+            isPreviewLoading = false;
+        });
     }
+
+    function debouncedPreview() {
+        updatePreview();
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(calculatePreview, 600);
+    }
+
+    // Pre-populate from existing details
+    @foreach($check->details as $detail)
+    selectedPackaging['{{ $detail->packaging_type_id }}'] = {
+        id: '{{ $detail->packaging_type_id }}',
+        text: '{{ $detail->packagingType ? str_replace("'", "\'", $detail->packagingType->full_name) : "-" }}',
+        supplier_name: '{{ $detail->packagingType && $detail->packagingType->supplier ? str_replace("'", "\'", $detail->packagingType->supplier->supplier_name) : "" }}',
+        qty: {{ (float) $detail->qty_kebutuhan }},
+        detail_id: '{{ $detail->id }}',
+    };
+    @endforeach
 
     $('#select-packaging-type').select2({
         ajax: {
@@ -444,10 +424,7 @@ $(document).ready(function() {
             dataType: 'json',
             delay: 250,
             data: function(params) {
-                return {
-                    search: params.term,
-                    page: params.page || 1,
-                };
+                return { search: params.term, page: params.page || 1 };
             },
             processResults: function(data) {
                 return {
@@ -461,6 +438,15 @@ $(document).ready(function() {
         minimumInputLength: 0,
         allowClear: true,
         width: '100%',
+        templateResult: function(data) {
+            if (!data.id) return data.text;
+            var html = '<div>' + $('<span>').text(data.text).html();
+            if (data.total_stok !== undefined) {
+                html += ' <small class="text-muted">(Stok: ' + data.total_stok + ')</small>';
+            }
+            html += '</div>';
+            return $(html);
+        },
     });
 
     $('#btn-add-packaging').on('click', function() {
@@ -487,23 +473,25 @@ $(document).ready(function() {
             qty: qtyProduksi,
             detail_id: null,
         };
-        renderTable();
         select.val(null).trigger('change');
+        calculatePreview();
     });
 
     $(document).on('click', '.btn-remove-packaging', function() {
         var key = $(this).data('key');
         delete selectedPackaging[key];
-        renderTable();
+        calculatePreview();
     });
 
-    $(document).on('input change', '.qty-kebutuhan', function() {
+    $(document).on('input', '.qty-kebutuhan', function() {
         var key = $(this).data('key');
         var val = parseFloat($(this).val()) || 0;
         if (selectedPackaging[key]) {
             selectedPackaging[key].qty = val;
             syncHiddenInputs();
         }
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(calculatePreview, 600);
     });
 
     $('#form-edit').on('submit', function(e) {
@@ -514,8 +502,18 @@ $(document).ready(function() {
         }
     });
 
-    renderTable();
-    @endif
+    $('#qty_produksi').on('input', function() {
+        var qtyProduksi = parseFloat($(this).val()) || 0;
+        if (qtyProduksi > 0 && Object.keys(selectedPackaging).length > 0) {
+            Object.keys(selectedPackaging).forEach(function(key) {
+                selectedPackaging[key].qty = qtyProduksi;
+            });
+        }
+        debouncedPreview();
+    });
+
+    updatePreview();
+    calculatePreview();
 });
 </script>
 @endpush

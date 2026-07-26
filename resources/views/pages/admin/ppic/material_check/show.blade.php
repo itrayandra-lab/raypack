@@ -43,6 +43,13 @@
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                     <div style="display:flex;gap:6px;align-items:center;">
+                        <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
+                            onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
+                            onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
+                            <i class="fa fa-history"></i> Riwayat Perubahan Bahan
+                        </button>
+                        <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         <button type="button" class="btn btn-warning btn-sm" id="btn-edit-show" style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
                             <i class="fa fa-edit"></i> Edit
                         </button>
@@ -52,7 +59,6 @@
                         <button type="button" class="btn btn-default btn-sm" id="btn-cancel-show" style="display:none;box-shadow:0 1px 3px rgba(0,0,0,.12);">
                             <i class="fa fa-times"></i> Batal
                         </button>
-                        <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         <button type="button" class="btn btn-danger btn-sm" id="btn-delete-show" style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
                             <i class="fa fa-trash"></i> Hapus
                         </button>
@@ -182,6 +188,7 @@
                                     <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"><i class="fa fa-bookmark"></i> Ajukan Booking <span class="badge" id="bulk-booking-count" style="background:#fff;color:#00a65a;">0</span></button>
                                     <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-pr"><i class="fa fa-times"></i> Batalkan Pengajuan <span class="badge" id="bulk-cancel-pr-count" style="background:#fff;color:#dd4b39;">0</span></button>
                                     <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-booking"><i class="fa fa-unlock"></i> Batalkan Booking <span class="badge" id="bulk-cancel-booking-count" style="background:#fff;color:#dd4b39;">0</span></button>
+                                    <button type="button" class="btn btn-info btn-sm" id="btn-bulk-konfirmasi"><i class="fa fa-comments"></i> Konfirmasi Gudang <span class="badge" id="bulk-konfirmasi-count" style="background:#fff;color:#31708f;">0</span></button>
                                 </div>
                             </div>
                             <div class="panel-body">
@@ -207,7 +214,7 @@
                                                     data-supplier-id="{{ $detail->supplier_id ?? '' }}"
                                                     data-uom="gr">
                                                     <td>{{ $loop->iteration }}</td>
-<td>
+                                                    <td class="col-nama">
                                                     <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
                                                     @if ($detail->supplier)
                                                             <br><small class="text-muted"><i class="fa fa-building"></i>
@@ -243,266 +250,37 @@
     </div>
 
     {{-- Modal Ajukan --}}
-    <div class="modal fade" id="modal-ajukan" tabindex="-1" role="dialog">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pengadaan: <strong id="ajukan-nama-title"></strong></h4>
-                </div>
-                <form id="form-ajukan" method="POST">
-                    @csrf
-                    <input type="hidden" name="detail_id" id="ajukan-detail-id">
-                    <div class="modal-body">
-                        <div class="alert alert-info" style="font-size:12px;">
-                            <i class="fa fa-info-circle"></i> Kekurangan: <strong id="ajukan-kekurangan-info"></strong>
-                        </div>
-                        <div class="form-group">
-                            <label>Qty Pengajuan <span class="text-danger">*</span></label>
-                            <input type="number" name="qty" id="ajukan-qty" class="form-control" step="0.001" min="0.001" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Supplier</label>
-                            <select name="supplier_id" id="ajukan-supplier" class="form-control">
-                                <option value="">-- Pilih Supplier (Opsional) --</option>
-                            </select>
-                            <small class="text-muted">Pilih supplier jika sudah tahu supplier yang diinginkan</small>
-                        </div>
-                        <div class="form-group">
-                            <label>Tanggal Dibutuhkan <span class="text-danger">*</span></label>
-                            <input type="date" name="required_date" class="form-control" value="{{ date('Y-m-d', strtotime('+7 days')) }}" required>
-                        </div>
-                        <input type="hidden" name="submission_type" value="purchasing">
-                        <div class="form-group">
-                            <label>Catatan</label>
-                            <textarea name="notes" class="form-control" rows="2">Pengajuan dari PPIC untuk Brand {{ $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : '-' }} Produk {{ $poItem->product ? $poItem->product->name : '-' }}</textarea>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-warning"><i class="fa fa-paper-plane"></i> Ajukan Pembelian</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    @include('components.ppic-mc-ajukan', ['poItem' => $poItem])
 
     {{-- ===== MODAL BOOKING ===== --}}
-    <div class="modal fade" id="modal-booking" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-md" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-bookmark"></i> Booking: <strong id="booking-nama-title"></strong></h4>
-                </div>
-                <form id="form-booking" method="POST" class="form-alokasi" data-qty-kebutuhan="" data-uom=""
-@php
-    $brandNd = $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : null;
-    $prodNd = $poItem->product ? $poItem->product->name : '-';
-    $prodDisplayBooking = $brandNd ? $brandNd . ' ' . $prodNd : $prodNd;
-@endphp
-                data-produk="{{ $prodDisplayBooking }}">
-                    @csrf
-                    <input type="hidden" name="formula_detail_id" id="booking-detail-id">
-                    <div class="modal-body">
-                        <div class="alert alert-info" style="font-size:12px;">
-                            Kebutuhan: <strong id="booking-kebutuhan-info"></strong>
-                            &nbsp;·&nbsp; Sisa Stok: <strong id="booking-sisa-stok-info"></strong>
-                            &nbsp;·&nbsp; Total Dialokasi: <strong id="booking-total-alokasi">0</strong>
-                            &nbsp;·&nbsp; <span id="booking-status" style="display:none;"></span>
-                        </div>
-                        <div id="booking-batch-rows">
-                            <div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">
-                                <div class="row">
-                                    <div class="col-md-7">
-                                        <div class="form-group" style="margin-bottom:6px;">
-                                            <label style="font-size:12px;">Batch <span class="text-danger">*</span></label>
-                                            <select class="form-control batch-select-ajax" name="batches[0][stock_id]" data-row-idx="0" required>
-                                                <option value="">-- Pilih Batch --</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group" style="margin-bottom:6px;">
-                                            <label style="font-size:12px;">Qty <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input type="number" class="form-control batch-qty" name="batches[0][qty]" step="0.001" min="0.001" required placeholder="0">
-                                                <span class="input-group-addon uom-label"></span>
-                                            </div>
-                                            <small class="batch-qty-hint" style="font-size:11px;"></small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-1" style="padding-top:22px;">
-                                        <button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" disabled><i class="fa fa-times"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-info btn-xs btn-add-batch-row"><i class="fa fa-plus"></i> Tambah Batch</button>
-                        <div class="form-group" style="margin-top:10px;">
-                            <label>Keterangan</label>
-                            <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)"></textarea>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-success"><i class="fa fa-bookmark"></i> Konfirmasi Booking</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    @include('components.ppic-mc-booking', ['poItem' => $poItem])
 
     {{-- ===== MODAL PR PROGRESS ===== --}}
-    <div class="modal fade" id="modal-pr-progress" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-md" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title">
-                        <i class="fa fa-history"></i> Progress Pengadaan
-                        <small class="text-muted" id="pr-progress-item-name"></small>
-                    </h4>
-                </div>
-                <div class="modal-body" id="pr-progress-body">
-                    <div class="text-center" style="padding:30px;">
-                        <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
-                    <p class="text-muted" style="margin-top:10px;">Memuat data...</p>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
-            </div>
-        </div>
-    </div>
-</div>
+    @include('components.ppic-mc-pr-progress')
 
-{{-- ===== MODAL BULK AJUKAN PEMBELIAN ===== --}}
-<div class="modal fade" id="modal-bulk-pr" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian Massal</h4>
-            </div>
-            <form id="form-bulk-pr">
-                @csrf
-                <div class="modal-body">
-                    <div class="alert alert-info" style="font-size:12px;">
-                        <i class="fa fa-info-circle"></i>
-                        Semua item di bawah akan diajukan sebagai <strong>Purchase Request</strong> terpisah dengan tanggal dibutuhkan yang sama.
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Tanggal Dibutuhkan <span class="text-danger">*</span></label>
-                                <input type="date" name="required_date" class="form-control" value="{{ date('Y-m-d', strtotime('+7 days')) }}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label>Catatan</label>
-                                <textarea name="notes" class="form-control" rows="2">Pengajuan massal dari PPIC untuk Brand {{ $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : '-' }} Produk {{ $poItem->product ? $poItem->product->name : '-' }}</textarea>
-                            </div>
-                        </div>
-                    </div>
-                    <hr>
-                    <h5><i class="fa fa-list"></i> Item yang Akan Diajukan:</h5>
-                    <table class="table table-bordered table-condensed" id="bulk-pr-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Bahan Baku</th>
-                                <th>Qty Kekurangan</th>
-                                <th>Qty Diajukan</th>
-                                <th>Supplier</th>
-                            </tr>
-                        </thead>
-                        <tbody id="bulk-pr-tbody"></tbody>
-                    </table>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning"><i class="fa fa-paper-plane"></i> Ajukan Semua</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+    {{-- ===== MODAL BULK AJUKAN PEMBELIAN ===== --}}
+@include('components.ppic-mc-bulk-pr', ['poItem' => $poItem])
 
 {{-- ===== MODAL BULK BOOKING ===== --}}
-<div class="modal fade" id="modal-bulk-booking" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-bookmark"></i> Booking Massal Bahan Baku</h4>
-            </div>
-            <form id="form-bulk-booking">
-                @csrf
-                <div class="modal-body">
-                    <div class="alert alert-info" style="font-size:12px;">
-                        <i class="fa fa-info-circle"></i>
-                        Sistem akan otomatis memilih batch terbaik (FEFO) untuk setiap bahan baku. Periksa dan konfirmasi untuk booking massal.
-                    </div>
-                    <div class="form-group">
-                        <label>Keterangan</label>
-                        <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan untuk semua booking...">Booking massal dari PPIC untuk Brand {{ $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : '-' }} Produk {{ $poItem->product ? $poItem->product->name : '-' }}</textarea>
-                    </div>
-                    <hr>
-                    <div id="bulk-booking-loading" class="text-center" style="padding:30px;display:none;">
-                        <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
-                        <p class="text-muted" style="margin-top:10px;">Mencari batch terbaik...</p>
-                    </div>
-                    <div id="bulk-booking-items">
-                        <h5><i class="fa fa-list"></i> Bahan Baku yang Akan Dibooking:</h5>
-                        <table class="table table-bordered table-condensed" id="bulk-booking-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Bahan Baku</th>
-                                    <th>Kebutuhan</th>
-                                    <th>Batch Terpilih</th>
-                                    <th>Qty Diambil</th>
-                                    <th>Sisa Stok</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="bulk-booking-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-success" id="btn-submit-bulk-booking" disabled><i class="fa fa-bookmark"></i> Konfirmasi Booking Semua</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('components.ppic-mc-bulk-booking', ['poItem' => $poItem])
 
 {{-- ===== MODAL BULK CANCEL ===== --}}
-<div class="modal fade" id="modal-bulk-cancel" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title" id="bulk-cancel-title"><i class="fa fa-times"></i> Konfirmasi Pembatalan Massal</h4>
-            </div>
-            <form id="form-bulk-cancel">
-                @csrf
-                <div class="modal-body">
-                    <div class="alert alert-warning" style="font-size:12px;" id="bulk-cancel-info"></div>
-                    <div id="bulk-cancel-items"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-danger" id="btn-submit-bulk-cancel"><i class="fa fa-times"></i> Ya, Batalkan Semua</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('components.ppic-mc-bulk-cancel')
+
+            {{-- ===== MODAL BULK KONFIRMASI GUDANG ===== --}}
+@include('components.ppic-mc-bulk-konfirmasi', ['poItem' => $poItem, 'po' => $po ?? null])
+
+{{-- Modal Riwayat Perubahan Bahan --}}
+@include('components.ppic-mc-riwayat')
+
+{{-- ===== MODAL KONFIRMASI GUDANG ===== --}}
+@include('components.ppic-mc-konfirmasi-gudang', ['poItem' => $poItem, 'po' => $po ?? null])
+@php
+    $_brandN = $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : '-';
+    $_prodN = $poItem->product ? $poItem->product->name : '-';
+    $_poN = $po ? $po->po_number : '-';
+    $_prodDisplayModal = $_brandN . ' ' . $_prodN;
+@endphp
 @endsection
 
 @push('scripts')
@@ -554,6 +332,12 @@
                     var fmt = function(v) {
                         return formatNum(v);
                     };
+
+                    var namaCell = $(this).find('.col-nama');
+                    namaCell.find('.badge-sample').remove();
+                    if (detail.is_sample) {
+                        namaCell.find('strong').after(' <span class="badge badge-sample" style="background:#8e44ad;color:#fff;font-size:9px;vertical-align:middle;margin-left:4px;">SAMPLE</span>');
+                    }
 
                     $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
 
@@ -633,7 +417,10 @@
                         var qtyKek = detail.selisih_kekurangan;
                         var nama = $(this).find('strong').first().text().trim();
                         $(this).find('.col-aksi').html(
-                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>'
+                            '<div style="display:flex;gap:3px;align-items:center;">' +
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
+                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
+                            '</div>'
                         );
                     }
                 });
@@ -644,10 +431,12 @@
                 var eligibleBooking = res.details.filter(function(d) { return d.status_ketersediaan === 'CUKUP' && !d.is_unlimited && !d.is_booked; }).length;
                 var eligibleCancelPr = res.details.filter(function(d) { return d.pr_submitted && !d.po_sent; }).length;
                 var eligibleCancelBooking = res.details.filter(function(d) { return d.booked_pending_qty > 0; }).length;
+                var eligibleKonfirmasi = res.details.filter(function(d) { return d.status_ketersediaan === 'KURANG'; }).length;
                 $('#bulk-pr-count').text(eligiblePr);
                 $('#bulk-booking-count').text(eligibleBooking);
                 $('#bulk-cancel-pr-count').text(eligibleCancelPr);
                 $('#bulk-cancel-booking-count').text(eligibleCancelBooking);
+                $('#bulk-konfirmasi-count').text(eligibleKonfirmasi);
                 $('#jumlah-cukup').text(cukup);
                 $('#jumlah-kurang').text(kurang);
                 if (kurang === 0) {
@@ -1044,6 +833,38 @@
         }
 
         $('#btn-delete-show').on('click', function() {
+            if (!lastPreviewData || !lastPreviewData.details) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Belum Siap',
+                    text: 'Tunggu data selesai dimuat, lalu coba lagi.',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+
+            var hasPr = lastPreviewData.details.some(function(d) { return d.pr_submitted; });
+            var hasBooking = lastPreviewData.details.some(function(d) { return d.is_booked || d.booked_pending_qty > 0; });
+            var hasConsumed = lastPreviewData.details.some(function(d) { return d.booked_consumed_qty > 0; });
+
+            if (hasPr || hasBooking || hasConsumed) {
+                var reasons = [];
+                if (hasPr) reasons.push('pengajuan pembelian aktif');
+                if (hasBooking) reasons.push('booking stok aktif');
+                if (hasConsumed) reasons.push('bahan sudah diturunkan');
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Tidak Dapat Dihapus',
+                    html: 'Cek ini tidak bisa dihapus karena masih memiliki:<br><br>' +
+                        '<div style="text-align:left;display:inline-block;">' +
+                        reasons.map(function(r) { return '<i class="fa fa-times text-danger"></i> ' + r; }).join('<br>') +
+                        '</div><br><br>' +
+                        'Batalkan semua pengajuan/booking terlebih dahulu.',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+
             Swal.fire({
                 title: 'Hapus Pengecekan?',
                 text: 'Data pengecekan ini akan dihapus permanent.',
@@ -1060,7 +881,23 @@
             });
         });
 
+        function hasActiveConstraints() {
+            if (!lastPreviewData || !lastPreviewData.details) return false;
+            return lastPreviewData.details.some(function(d) {
+                return d.pr_submitted || d.is_booked || d.booked_pending_qty > 0 || d.booked_consumed_qty > 0;
+            });
+        }
+
         $('#btn-edit-show').on('click', function() {
+            if (hasActiveConstraints()) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Tidak Dapat Diedit',
+                    text: 'Tidak bisa mengubah qty produksi karena masih ada booking aktif atau pengajuan pembelian. Batalkan terlebih dahulu.',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
             $('#view-qty, #view-overhead').hide();
             $('#edit-qty, #edit-overhead').show();
             $('#btn-edit-show').hide();
@@ -1084,26 +921,40 @@
             var val = parseFloat($('#input-overhead-value').val()) || 0;
             var total = calcTotal();
 
-            $.post('{{ route('ppic.material-check.update', $data->id) }}', {
-                _token: '{{ csrf_token() }}',
-                qty_produksi: qty,
-                overhead_type: type,
-                overhead_value: val,
-                total_produksi: total,
-                netto_produk: {{ $data->netto_produk }}
-            }, function(res) {
-                if (res.success) {
-                    $('#view-qty').text(formatNum(qty) + ' pcs');
-                    var ohText = 'Tidak ada overhead';
-                    if (type === 'Persentase') ohText = formatNum(val) + '%';
-                    else if (type === 'Nominal') ohText = formatNum(val) + ' {{ $poItem->uom ? $poItem->uom->symbol : '' }}';
-                    $('#view-overhead').html(type === 'None' ? '<span class="text-muted">' + ohText + '</span>' : ohText);
-                    $('#edit-qty, #edit-overhead').hide();
-                    $('#view-qty, #view-overhead').show();
-                    $('#btn-save-show, #btn-cancel-show').hide();
-                    $('#btn-edit-show').show();
-                    calculatePreview();
-                    Swal.fire('Berhasil', 'Data berhasil diperbarui.', 'success');
+            $.ajax({
+                url: '{{ route('ppic.material-check.update', $data->id) }}',
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    qty_produksi: qty,
+                    overhead_type: type,
+                    overhead_value: val,
+                    total_produksi: total,
+                    netto_produk: {{ $data->netto_produk }}
+                },
+                success: function(res) {
+                    if (res.success) {
+                        $('#view-qty').text(formatNum(qty) + ' pcs');
+                        var ohText = 'Tidak ada overhead';
+                        if (type === 'Persentase') ohText = formatNum(val) + '%';
+                        else if (type === 'Nominal') ohText = formatNum(val) + ' {{ $poItem->uom ? $poItem->uom->symbol : '' }}';
+                        $('#view-overhead').html(type === 'None' ? '<span class="text-muted">' + ohText + '</span>' : ohText);
+                        $('#edit-qty, #edit-overhead').hide();
+                        $('#view-qty, #view-overhead').show();
+                        $('#btn-save-show, #btn-cancel-show').hide();
+                        $('#btn-edit-show').show();
+                        calculatePreview();
+                        Swal.fire('Berhasil', 'Data berhasil diperbarui.', 'success');
+                    }
+                },
+                error: function(xhr) {
+                    var msg = xhr.responseJSON?.message || 'Gagal memperbarui data.';
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Tidak Dapat Disimpan',
+                        text: msg,
+                        confirmButtonText: 'OK'
+                    });
                 }
             });
         });
@@ -1153,6 +1004,114 @@
 
             $('#form-ajukan').attr('action', '{{ route('ppic.material-check.create-purchase-request', $data->id) }}');
             $('#modal-ajukan').modal('show');
+        });
+
+        $(document).on('click', '.btn-konfirmasi-gudang', function() {
+            var id = $(this).data('detail-id');
+            var nama = $(this).data('nama');
+            var qty = $(this).data('qty');
+            $('#konfirmasi-detail-id').val(id);
+            $('#konfirmasi-nama-bahan').text(nama);
+            $('#konfirmasi-qty').text(formatNum(qty) + ' gr');
+            $('#konfirmasi-qty-hidden').val(qty);
+            $('#konfirmasi-notes').val('Apakah bahan *' + nama + '* tersedia di gudang? Kebutuhan: ' + formatNum(qty) + ' gr untuk Produk *{{ $_prodDisplayModal }}* (PO: {{ $_poN }}).');
+
+            var $sel = $('#konfirmasi-receiver');
+            $sel.empty().append('<option value="">-- Pilih Penerima --</option>');
+            if ($sel.hasClass('select2-hidden-accessible')) {
+                $sel.select2('destroy');
+            }
+            $sel.select2({
+                dropdownParent: $('#modal-konfirmasi-gudang'),
+                placeholder: '-- Pilih Penerima --',
+                minimumInputLength: 0,
+                ajax: {
+                    url: '{{ route('discussion.users-by-division') }}',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return { division_code: 'WHS', search: params.term, page: params.page || 1 };
+                    },
+                    processResults: function(res) {
+                        return { results: res.results, pagination: res.pagination };
+                    },
+                    cache: true,
+                },
+            });
+
+            // Cek status pengajuan yang sudah ada
+            var $statusEl = $('#konfirmasi-status');
+            $statusEl.hide().empty();
+            $.get('{{ route("discussion.action-request.status") }}', {
+                context_type: '{{ addslashes(get_class($data)) }}',
+                context_id: '{{ $data->id }}',
+                detail_id: id,
+            }, function(res) {
+                if (res.actions && res.actions.length) {
+                    var html = '<div style="border:1px solid #ddd;border-radius:4px;padding:8px;margin-bottom:8px;font-size:12px;background:#f9f9f9;">' +
+                        '<div style="font-weight:700;margin-bottom:4px;"><i class="fa fa-history"></i> Riwayat Pengajuan</div>';
+                    $.each(res.actions, function(i, a) {
+                        var label, color;
+                        if (a.status === 'pending') { label = '⏳ Menunggu konfirmasi'; color = '#f39c12'; }
+                        else if (a.status === 'approved') { label = '✅ Ada'; color = '#27ae60'; }
+                        else if (a.status === 'rejected') { label = '❌ Tidak Ada'; color = '#e74c3c'; }
+                        else { label = '🚫 Dibatalkan'; color = '#999'; }
+                        html += '<div style="border-left:3px solid ' + color + ';padding:4px 8px;margin-bottom:4px;background:#fff;border-radius:2px;">' +
+                            '<div style="font-weight:600;color:' + color + ';">' + label + '</div>' +
+                            '<div style="color:#666;">oleh ' + $('<span>').text(a.requester_name || '').html() + ' • ' + a.created_at + '</div>' +
+                            (a.resolved_by_name ? '<div style="color:#666;font-size:11px;">Direspon oleh ' + $('<span>').text(a.resolved_by_name).html() + (a.resolved_at ? ' • ' + a.resolved_at : '') + '</div>' : '') +
+                            '</div>';
+                    });
+                    html += '</div>';
+                    $statusEl.html(html).show();
+                }
+            });
+            $('#modal-konfirmasi-gudang').modal('show');
+        });
+
+        $('#form-konfirmasi-gudang').on('submit', function(e) {
+            e.preventDefault();
+            var form = $(this);
+            var btn = form.find('button[type="submit"]');
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Mengirim...');
+
+            var receiverId = $('#konfirmasi-receiver').val();
+            if (!receiverId) {
+                Swal.fire('Peringatan', 'Pilih penerima terlebih dahulu', 'warning');
+                btn.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> Kirim');
+                return;
+            }
+
+            $.ajax({
+                url: '{{ route('discussion.action-request.send') }}',
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    receiver_id: receiverId,
+                    context_type: '{{ addslashes(get_class($data)) }}',
+                    context_id: '{{ $data->id }}',
+                    action_type: 'warehouse_material_check',
+                    notes: form.find('textarea[name="notes"]').val(),
+                    detail_id: $('#konfirmasi-detail-id').val(),
+                    qty_kebutuhan: $('#konfirmasi-qty-hidden').val(),
+                    prod_display: $('#konfirmasi-prod-display').val(),
+                    po_number: $('#konfirmasi-po').val(),
+                },
+                success: function(res) {
+                    if (res.success) {
+                        $('#modal-konfirmasi-gudang').modal('hide');
+                        Swal.fire('Berhasil', 'Pesan berhasil dikirim ke gudang', 'success');
+                    }
+                },
+                error: function(xhr) {
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire('Error', msg, 'error');
+                },
+                complete: function() {
+                    btn.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> Kirim');
+                },
+            });
         });
 
         $('#form-ajukan').on('submit', function(e) {
@@ -1717,6 +1676,161 @@
                 clearTimeout(notesTimer);
                 notesTimer = setTimeout(autoSaveNotes, 800);
             });
+
+            $('#btn-lihat-riwayat').on('click', function() {
+                $('#riwayat-body').html('<div class="text-center" style="padding:30px;"><i class="fa fa-spinner fa-spin fa-2x text-muted"></i><p class="text-muted" style="margin-top:10px;">Memuat data...</p></div>');
+                $('#modal-riwayat').modal('show');
+                $.get('{{ route("ppic.material-check.detail-history", $data->id) }}', function(data) {
+                    if (!data || data.length === 0) {
+                        $('#riwayat-body').html('<div class="alert alert-info" style="margin:0;">Belum ada riwayat perubahan.</div>');
+                        return;
+                    }
+                    var html = '<table class="table table-condensed table-hover" style="margin:0;"><thead><tr><th>#</th><th>Perubahan</th><th>User</th><th>Waktu</th></tr></thead><tbody>';
+                    $.each(data, function(i, r) {
+                        html += '<tr>' +
+                            '<td>' + (i + 1) + '</td>' +
+                            '<td>' + r.deskripsi + '</td>' +
+                            '<td>' + r.user + '</td>' +
+                            '<td style="white-space:nowrap;">' + r.waktu + '</td>' +
+                            '</tr>';
+                    });
+                    html += '</tbody></table>';
+                    $('#riwayat-body').html(html);
+                }).fail(function() {
+                    $('#riwayat-body').html('<div class="alert alert-danger" style="margin:0;">Gagal memuat riwayat.</div>');
+            });
         });
+
+        // ── BULK KONFIRMASI GUDANG ──────────────────────────────────────
+        $('#btn-bulk-konfirmasi').on('click', function() {
+            if (!lastPreviewData || !lastPreviewData.details) {
+                Swal.fire('Info', 'Silakan hitung ulang preview terlebih dahulu.', 'info');
+                return;
+            }
+            var eligible = lastPreviewData.details.filter(function(d) {
+                return d.status_ketersediaan === 'KURANG';
+            });
+            if (eligible.length === 0) {
+                Swal.fire('Info', 'Tidak ada item yang perlu dikonfirmasi ke gudang.', 'info');
+                return;
+            }
+
+            var tbody = $('#bulk-konfirmasi-tbody').empty();
+            $.each(eligible, function(i, d) {
+                var statusTxt = '<span class="text-muted"><i class="fa fa-clock-o"></i> Belum dikonfirmasi</span>';
+                if (d.action_requests && d.action_requests.total > 0) {
+                    statusTxt = '<span class="text-warning"><i class="fa fa-comment"></i> ' + d.action_requests.total + ' pengajuan</span>';
+                }
+                tbody.append('<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><input type="hidden" name="items[' + i + '][nama]" value="' + $('<span>').text(d.nama_bahan || '').html() + '"><input type="hidden" name="items[' + i + '][qty]" value="' + d.selisih_kekurangan + '"><strong>' + $('<span>').text(d.nama_bahan || '').html() + '</strong></td>' +
+                    '<td>' + formatNum(d.selisih_kekurangan) + ' gr</td>' +
+                    '<td>' + statusTxt + '</td>' +
+                    '</tr>');
+            });
+
+            var $sel = $('#bulk-konfirmasi-receiver');
+            $sel.empty().append('<option value="">-- Pilih Penerima --</option>');
+            if ($sel.hasClass('select2-hidden-accessible')) {
+                $sel.select2('destroy');
+            }
+            $sel.select2({
+                dropdownParent: $('#modal-bulk-konfirmasi'),
+                placeholder: '-- Pilih Penerima --',
+                minimumInputLength: 0,
+                ajax: {
+                    url: '{{ route('discussion.users-by-division') }}',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return { division_code: 'WHS', search: params.term, page: params.page || 1 };
+                    },
+                    processResults: function(res) {
+                        return { results: res.results, pagination: res.pagination };
+                    },
+                    cache: true,
+                },
+            });
+
+            $('#modal-bulk-konfirmasi').modal('show');
+        });
+
+        $('#form-bulk-konfirmasi').on('submit', function(e) {
+            e.preventDefault();
+            var $form = $(this);
+            var $btn = $('#btn-submit-bulk-konfirmasi');
+            var receiverId = $('#bulk-konfirmasi-receiver').val();
+            if (!receiverId) {
+                Swal.fire('Peringatan', 'Pilih penerima terlebih dahulu', 'warning');
+                return;
+            }
+
+            var items = [];
+            $form.find('input[name^="items"]').each(function() {
+                var name = $(this).attr('name');
+                var match = name.match(/items\[(\d+)\]\[(\w+)\]/);
+                if (match) {
+                    var idx = match[1];
+                    var key = match[2];
+                    if (!items[idx]) items[idx] = {};
+                    items[idx][key] = $(this).val();
+                }
+            });
+            items = items.filter(Boolean);
+
+            if (items.length === 0) {
+                Swal.fire('Peringatan', 'Tidak ada item yang dipilih.', 'warning');
+                return;
+            }
+
+            var notesTemplate = $('#bulk-konfirmasi-notes-template').val();
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Mengirim...');
+
+            var sent = 0;
+            var errors = 0;
+            var sendNext = function(i) {
+                if (i >= items.length) {
+                    var msg = sent + ' pesan berhasil dikirim';
+                    if (errors > 0) msg += ', ' + errors + ' gagal';
+                    Swal.fire(sent > 0 ? 'Berhasil' : 'Gagal', msg, sent > 0 ? 'success' : 'error');
+                    $btn.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> Kirim Semua');
+                    if (sent > 0) {
+                        $('#modal-bulk-konfirmasi').modal('hide');
+                    }
+                    return;
+                }
+                var item = items[i];
+                var notes = notesTemplate
+                    .replace(/\{nama_bahan\}/g, item.nama)
+                    .replace(/\{qty\}/g, formatNum(parseFloat(item.qty)));
+
+                $.ajax({
+                    url: '{{ route('discussion.action-request.send') }}',
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        receiver_id: receiverId,
+                        context_type: '{{ addslashes(get_class($data)) }}',
+                        context_id: '{{ $data->id }}',
+                        action_type: 'warehouse_material_check',
+                        notes: notes,
+                        detail_id: item.detail_id,
+                        qty_kebutuhan: item.qty,
+                        prod_display: $('#konfirmasi-prod-display').val(),
+                        po_number: $('#konfirmasi-po').val(),
+                        silent: i < items.length - 1 ? 1 : 0,
+                    },
+                    success: function(res) {
+                        if (res.success) sent++;
+                        else errors++;
+                    },
+                    error: function() { errors++; },
+                    complete: function() { sendNext(i + 1); },
+                });
+            };
+            sendNext(0);
+        });
+    });
     </script>
 @endpush

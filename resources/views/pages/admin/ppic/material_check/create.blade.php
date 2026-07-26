@@ -132,16 +132,14 @@
                         </table>
                         @foreach ($existingChecks as $i => $ec)
                             @php
-                                $total = $ec->details->count();
+                                $total = $formula && $formula->details ? $formula->details->count() : 0;
                                 $bookingStatus = $ec->booking_status;
-                                $terbooking = $ec->details->whereNotNull('stock_reserve_id')->count();
-                                $jumlahKurang = $ec->details->where('status_ketersediaan', 'KURANG')->count();
+                                $activeReserves = $ec->reserves->where('status', '!=', 'Cancelled');
+                                $terbooking = $activeReserves->pluck('stock.item_id')->unique()->count();
 
                                 if ($bookingStatus === 'Ada Booking Aktif') {
                                     $hasPartialBooking = true;
                                 }
-
-                                $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
 
                                 $statusBadge = '';
                                 if ($bookingStatus === 'Selesai') {
@@ -150,7 +148,7 @@
                                     $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
                                 } else {
                                     $statusBadge =
-                                        '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Hanya Cek</span>';
+                                        '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Belum Booking</span>';
                                 }
                             @endphp
                             <div
@@ -162,10 +160,7 @@
                                     <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} gr</strong>
                                     {!! $statusBadge !!}
                                     <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }}
-                                        dibooking @if ($jumlahKurang > 0)
-                                            &middot; <span style="color:#d9534f;">{{ $jumlahKurang }} kurang</span>
-                                        @endif
-                                    </small>
+                                        dibooking</small>
                                 </div>
                                 <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i
                                         class="fa fa-eye"></i> Lihat Detail Pengecekan</a>
@@ -350,7 +345,7 @@
                                             data-ingredient-id="{{ $detail->ingredient_master_id }}"
                                             data-percentage="{{ (float) $detail->percentage }}">
                                             <td>{{ $loop->iteration }}</td>
-                                            <td>
+                                            <td class="col-nama">
                                                 <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
                                                 @if ($detail->supplier)
                                                     <br><small class="text-muted"><i class="fa fa-building"></i>
@@ -607,6 +602,12 @@
                     if (!detail) return;
 
                     var fmt = function(v) { return formatNum(v); };
+
+                    var namaCell = $(this).find('.col-nama');
+                    namaCell.find('.badge-sample').remove();
+                    if (detail.is_sample) {
+                        namaCell.find('strong').after(' <span class="badge badge-sample" style="background:#8e44ad;color:#fff;font-size:9px;vertical-align:middle;margin-left:4px;">SAMPLE</span>');
+                    }
 
                     $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
 

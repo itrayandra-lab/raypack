@@ -328,8 +328,7 @@ StockMovement::create([
             $locked->last_updated   = now();
             $locked->save();
 
-            $reserve->status = 'Cancelled';
-            $reserve->save();
+            $reserve->delete();
         });
     }
 
@@ -399,7 +398,9 @@ StockMovement::create([
             $sisa = max(0, $reserve->qty_number - $qty);
 
             // Stok fisik keluar
-            $locked->qty_total    -= $qty;
+            if (!$tech) {
+                $locked->qty_total -= $qty;
+            }
             $locked->qty_reserved -= $reserve->qty_number;
 
             // Jika partial (keluar < booking), kembalikan sisa ke qty_available
@@ -554,7 +555,9 @@ StockMovement::create([
             }
 
             $locked->qty_available -= $qty;
-            $locked->qty_total     -= $qty;
+            if (!$tech) {
+                $locked->qty_total -= $qty;
+            }
             $locked->last_updated   = now();
             $locked->save();
 

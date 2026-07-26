@@ -659,23 +659,41 @@ $(document).on('change', '.check-detail', function() {
 });
 
 function updateBulkBar() {
-    var checked = $('.check-detail:checked').length;
-    if (checked > 0) {
-        $('#bulk-action-bar').show();
-        $('#selected-count').text(checked);
+    var submitCount = $('.check-detail:checked[data-action="submit"]').length;
+    var cancelCount = $('.check-detail:checked[data-action="cancel"]').length;
+    var cancelBookingCount = $('.check-detail:checked[data-action="cancel-booking"]').length;
+
+    if (submitCount > 0) {
+        $('#btn-bulk-ajukan').show();
+        $('#submit-count').text(submitCount);
     } else {
-        $('#bulk-action-bar').hide();
+        $('#btn-bulk-ajukan').hide();
+    }
+
+    if (cancelCount > 0) {
+        $('#btn-bulk-cancel-pr').show();
+        $('#cancel-count').text(cancelCount);
+    } else {
+        $('#btn-bulk-cancel-pr').hide();
+    }
+
+    if (cancelBookingCount > 0) {
+        $('#btn-bulk-cancel-booking').show();
+        $('#cancel-booking-count').text(cancelBookingCount);
+    } else {
+        $('#btn-bulk-cancel-booking').hide();
     }
 }
 
 $(document).on('click', '#btn-bulk-ajukan', function() {
     var items = [];
-    $('.check-detail:checked').each(function() {
+    $('.check-detail:checked[data-action="submit"]').each(function() {
         items.push({
             id: $(this).val(),
             nama: $(this).data('nama'),
             qty: $(this).data('qty'),
             supplier: $(this).data('supplier'),
+            supplier_name: $(this).data('supplier-name'),
             required_date: $(this).data('required-date')
         });
     });
@@ -690,7 +708,7 @@ $(document).on('click', '#btn-bulk-ajukan', function() {
             '<td>' + (i + 1) + '</td>' +
             '<td>' + item.nama + '</td>' +
             '<td>' + item.qty + '</td>' +
-            '<td>' + (item.supplier || '-') + '</td>' +
+            '<td>' + (item.supplier_name || item.supplier || '-') + '</td>' +
             '</tr>'
         );
     });
@@ -700,7 +718,7 @@ $(document).on('click', '#btn-bulk-ajukan', function() {
 $(document).on('click', '#btn-submit-bulk-pr', function() {
     var $btn = $(this);
     var detailIds = [];
-    $('.check-detail:checked').each(function() {
+    $('.check-detail:checked[data-action="submit"]').each(function() {
         detailIds.push($(this).val());
     });
 
@@ -741,6 +759,118 @@ $(document).on('click', '#btn-submit-bulk-pr', function() {
             }
             Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
         }
+    });
+});
+
+// ─── BULK CANCEL PR ────────────────────────────────────────────────────
+$(document).on('click', '#btn-bulk-cancel-pr', function() {
+    var detailIds = [];
+    $('.check-detail:checked[data-action="cancel"]').each(function() {
+        detailIds.push($(this).val());
+    });
+
+    if (detailIds.length === 0) {
+        Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang sudah diajukan untuk dibatalkan.' });
+        return;
+    }
+
+    Swal.fire({
+        icon: 'question',
+        title: 'Batalkan ' + detailIds.length + ' Pengajuan?',
+        html: 'Semua PR item yang dipilih akan dihapus.<br><small class="text-muted">Item yang sudah memiliki PO tidak dapat dibatalkan.</small>',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonText: 'Tidak',
+        confirmButtonText: 'Ya, Batalkan Semua'
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+
+        var $btn = $('#btn-bulk-cancel-pr');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Membatalkan...');
+
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.bulk-cancel-purchase-request", $check->id) }}',
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                detail_ids: detailIds
+            },
+            success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    html: response.message,
+                    timer: 3000,
+                    showConfirmButton: true
+                }).then(function() {
+                    location.reload();
+                });
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batalkan Semua Terpilih');
+                var msg = 'Gagal membatalkan.';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+            }
+        });
+    });
+});
+
+// ─── BULK CANCEL BOOKING ────────────────────────────────────────────
+$(document).on('click', '#btn-bulk-cancel-booking', function() {
+    var detailIds = [];
+    $('.check-detail:checked[data-action="cancel-booking"]').each(function() {
+        detailIds.push($(this).val());
+    });
+
+    if (detailIds.length === 0) {
+        Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang sudah dibooking untuk dibatalkan.' });
+        return;
+    }
+
+    Swal.fire({
+        icon: 'question',
+        title: 'Batalkan ' + detailIds.length + ' Booking?',
+        html: 'Booking yang dipilih akan dibatalkan dan stok dikembalikan.',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonText: 'Tidak',
+        confirmButtonText: 'Ya, Batalkan Semua'
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+
+        var $btn = $('#btn-bulk-cancel-booking');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Membatalkan...');
+
+        $.ajax({
+            url: '{{ route("ppic.packaging-check.bulk-cancel-booking", $check->id) }}',
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                detail_ids: detailIds
+            },
+            success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    html: response.message,
+                    timer: 3000,
+                    showConfirmButton: true
+                }).then(function() {
+                    location.reload();
+                });
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Booking');
+                var msg = 'Gagal membatalkan booking.';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+            }
+        });
     });
 });
 

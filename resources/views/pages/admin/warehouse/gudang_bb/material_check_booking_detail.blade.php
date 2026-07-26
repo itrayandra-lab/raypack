@@ -37,11 +37,12 @@
                             <tr>
                                 <th style="width:4%;"><i class="fa fa-hashtag"></i> No</th>
                                 <th style="width:18%;"><i class="fa fa-flask"></i> Nama Bahan</th>
+                                <th style="width:10%;"><i class="fa fa-warehouse"></i> Stok Total Saat Ini</th>
+                                <th style="width:10%;"><i class="fa fa-warehouse"></i> Stok Tersedia Saat Ini</th>
                                 <th style="width:10%;"><i class="fa fa-calculator"></i> Kebutuhan</th>
-                                <th style="width:10%;"><i class="fa fa-warehouse"></i> Sisa Stok</th>
                                 <th style="width:8%;"><i class="fa fa-exclamation-triangle"></i> Kekurangan</th>
-                                <th style="width:15%;"><i class="fa fa-cubes"></i> No. Batch</th>
                                 <th style="width:10%;"><i class="fa fa-bookmark"></i> Qty Booking</th>
+                                <th style="width:15%;"><i class="fa fa-cubes"></i> No. Batch</th>
                                 <th style="width:10%;"><i class="fa fa-info-circle"></i> Status</th>
                             </tr>
                         </thead>
@@ -61,8 +62,9 @@
                                 <tr>
                                     <td>{{ $rowNum }}</td>
                                     <td><strong>{{ $im->name ?? '-' }}</strong><br><small class="text-muted"><i class="fa fa-building"></i> {{ $supName }}</small></td>
+                                    <td>@if($d->is_unlimited)<span class="text-primary">Unlimited</span>@else{{ rtrim(rtrim(number_format($d->stok_total, 2), '0'), '.') }} gr @endif</td>
+                                    <td>@if($d->is_unlimited)<span class="text-primary">Unlimited</span>@else<span class="{{ $cukup ? 'text-success' : 'text-danger' }}">{{ rtrim(rtrim(number_format($d->stok_tersedia, 2), '0'), '.') }} gr</span>@endif</td>
                                     <td>{{ rtrim(rtrim(number_format($d->qty_kebutuhan, 2), '0'), '.') }} gr</td>
-                                    <td>@if($d->is_unlimited)<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>@else<span class="{{ $cukup ? 'text-success' : 'text-danger' }}">{{ rtrim(rtrim(number_format($d->stok_tersedia, 2), '0'), '.') }} gr</span>@endif</td>
                                     <td>@if($d->is_unlimited)-@elseif($d->kekurangan > 0)<span class="text-danger">{{ rtrim(rtrim(number_format($d->kekurangan, 2), '0'), '.') }} gr</span>@else<span class="text-success">0 gr</span>@endif</td>
                                     <td>-</td>
                                     <td>-</td>
@@ -70,17 +72,18 @@
                                 </tr>
                             @else
                                 @foreach($reserves as $r)
-                                @php $rowNum++; @endphp
                                 <tr>
                                     @if($loop->first)
+                                    @php $rowNum++; @endphp
                                     <td rowspan="{{ $rCount }}">{{ $rowNum }}</td>
                                     <td rowspan="{{ $rCount }}"><strong>{{ $im->name ?? '-' }}</strong><br><small class="text-muted"><i class="fa fa-building"></i> {{ $supName }}</small></td>
+                                    <td rowspan="{{ $rCount }}">@if($d->is_unlimited)<span class="text-primary">Unlimited</span>@else{{ rtrim(rtrim(number_format($d->stok_total, 2), '0'), '.') }} gr @endif</td>
+                                    <td rowspan="{{ $rCount }}">@if($d->is_unlimited)<span class="text-primary">Unlimited</span>@else<span class="{{ $cukup ? 'text-success' : 'text-danger' }}">{{ rtrim(rtrim(number_format($d->stok_tersedia, 2), '0'), '.') }} gr</span>@endif</td>
                                     <td rowspan="{{ $rCount }}">{{ rtrim(rtrim(number_format($d->qty_kebutuhan, 2), '0'), '.') }} gr</td>
-                                    <td rowspan="{{ $rCount }}">@if($d->is_unlimited)<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>@else<span class="{{ $cukup ? 'text-success' : 'text-danger' }}">{{ rtrim(rtrim(number_format($d->stok_tersedia, 2), '0'), '.') }} gr</span>@endif</td>
                                     <td rowspan="{{ $rCount }}">@if($d->is_unlimited)-@elseif($d->kekurangan > 0)<span class="text-danger">{{ rtrim(rtrim(number_format($d->kekurangan, 2), '0'), '.') }} gr</span>@else<span class="text-success">0 gr</span>@endif</td>
                                     @endif
-                                    <td>{{ $r->stock->batch_number ?? '-' }}</td>
                                     <td>{{ rtrim(rtrim(number_format($r->qty_number, 2), '0'), '.') }} gr</td>
+                                    <td>{{ $r->stock->batch_number ?? '-' }}</td>
                                     <td>
                                         @if($r->status === 'Consumed')
                                             <span class="label label-success"><i class="fa fa-check-circle"></i> Sudah Diturunkan</span>
@@ -95,7 +98,7 @@
                             @endif
                             @empty
                             <tr>
-                                <td colspan="8" class="text-center">Tidak ada data booking</td>
+                                <td colspan="9" class="text-center">Tidak ada data booking</td>
                             </tr>
                             @endforelse
                         </tbody>

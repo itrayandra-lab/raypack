@@ -4,19 +4,23 @@ namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
+use App\Models\IngredientsTechnical;
+use App\Models\KopBatchRecord;
+use App\Models\PpicMaterialCheck;
+use App\Models\PpicPackagingCheck;
+use App\Models\PpicPackagingCheckDetail;
 use App\Models\Production;
 use App\Models\ProductionItem;
 use App\Models\ProductionPoItem;
-use App\Models\PpicMaterialCheck;
 use App\Models\ResourceMachine;
 use App\Models\StockReserve;
 use App\Models\Warehouse;
+use Codedge\Fpdf\Facades\Fpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Yajra\DataTables\Facades\DataTables;
-use Codedge\Fpdf\Facades\Fpdf;
 use Illuminate\Support\Facades\Log;
+use Yajra\DataTables\Facades\DataTables;
 
 class ProduksiController extends Controller
 {
@@ -410,6 +414,7 @@ class ProduksiController extends Controller
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.notes' => 'nullable|string',
+            'items.*.production_date' => 'nullable|date',
         ]);
 
         // Concurrency check: pastikan sisa qty setiap check masih cukup
@@ -458,6 +463,7 @@ class ProduksiController extends Controller
                 'qty_produced' => 0,
                 'qty_rejected' => 0,
                 'uom_id' => $validated['uom_id'],
+                'production_date' => $item['production_date'] ?? null,
                 'expired_date' => null,
                 'notes' => $item['notes'] ?? null,
                 'machine_id' => $item['machine_id'],
@@ -465,7 +471,7 @@ class ProduksiController extends Controller
             ]);
         }
 
-        return redirect()->route('ppic.produksi.index')
+        return redirect()->route('ppic.produksi.show', $production->id)
             ->with('success', 'Produksi ' . $validated['production_no'] . ' berhasil dibuat.');
     }
 
@@ -507,11 +513,28 @@ class ProduksiController extends Controller
         $production->load([
             'poItems.check.purchaseOrder.customer',
             'poItems.check.poItem.product.brand',
-            'poItems.check.formula',
+            'poItems.check.formula.details',
             'poItems.check.uom',
+            'poItems.check.reserves.stock.ingredientTechnical',
             'items.machine',
             'machine',
         ]);
+
+        // Pre-load unlimited ingredient IDs for all checks in this production
+        $checkIds = $production->poItems->pluck('check_id')->unique();
+        $allFormulaDetailIds = PpicMaterialCheck::whereIn('id', $checkIds)
+            ->with('formula.details')
+            ->get()
+            ->flatMap(fn($c) => $c->formula?->details?->pluck('ingredient_master_id') ?? collect())
+            ->unique();
+        $unlimitedMasterIds = [];
+        if ($allFormulaDetailIds->isNotEmpty()) {
+            $unlimitedMasterIds = IngredientsTechnical::whereIn('ingredient_master_id', $allFormulaDetailIds)
+                ->where('is_unlimited', true)
+                ->pluck('ingredient_master_id')
+                ->unique()
+                ->toArray();
+        }
 
         $actualUom = 'gr';
         if ($production->poItems->isNotEmpty() && $production->poItems->first()->check->uom) {
@@ -527,10 +550,25 @@ class ProduksiController extends Controller
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
-        $poItemsData = $production->poItems->groupBy('check_id')->map(function($group) {
+        $poItemsData = $production->poItems->groupBy('check_id')->map(function($group) use ($unlimitedMasterIds) {
             $pi = $group->first();
             $c = $pi->check;
             $totalQty = $group->sum('qty');
+
+            $formulaDetails = $c->formula->details ?? collect();
+            $totalIngredients = $formulaDetails->count();
+            $formulaIngredientIds = $formulaDetails->pluck('ingredient_master_id')->unique()->toArray();
+
+            $bookedIngredientIds = $c->reserves
+                ->where('status', '!=', 'Cancelled')
+                ->pluck('stock.ingredientTechnical.ingredient_master_id')
+                ->unique();
+
+            $checkUnlimited = array_intersect($unlimitedMasterIds, $formulaIngredientIds);
+            $booking = $bookedIngredientIds->count();
+            $cukup = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
+            $kurang = max(0, $totalIngredients - $cukup);
+
             return [
                 'id' => $c->id,
                 'po' => $c->purchaseOrder->po_number ?? '-',
@@ -546,9 +584,9 @@ class ProduksiController extends Controller
                 'qty_remaining' => (float)$totalQty,
                 'overhead_type' => $c->overhead_type ?? 'None',
                 'overhead_value' => (float)($c->overhead_value ?? 0),
-                'bb_cukup' => 0,
-                'bb_kurang' => 0,
-                'bb_booking' => 0,
+                'bb_cukup' => $cukup,
+                'bb_kurang' => $kurang,
+                'bb_booking' => $booking,
             ];
         })->values();
 
@@ -580,7 +618,13 @@ class ProduksiController extends Controller
         $existingIds = $production->poItems()->pluck('check_id')->toArray();
         $allIds = array_unique(array_merge($existingIds, $selectedIds));
 
-        $checks = \App\Models\PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand', 'formula', 'uom'])
+        $checks = PpicMaterialCheck::with([
+                'purchaseOrder',
+                'poItem.product.brand',
+                'formula.details',
+                'uom',
+                'reserves.stock.ingredientTechnical',
+            ])
             ->whereIn('id', $allIds)
             ->get();
 
@@ -602,15 +646,41 @@ class ProduksiController extends Controller
         }
         $uomSymbol = 'unit';
 
-        $poItemsData = $checks->map(function($c) use ($production) {
+        // Pre-load unlimited ingredient IDs for all checks
+        $allFormulaDetailIds = $checks->flatMap(fn($c) => $c->formula?->details?->pluck('ingredient_master_id') ?? collect())->unique();
+        $unlimitedMasterIds = [];
+        if ($allFormulaDetailIds->isNotEmpty()) {
+            $unlimitedMasterIds = IngredientsTechnical::whereIn('ingredient_master_id', $allFormulaDetailIds)
+                ->where('is_unlimited', true)
+                ->pluck('ingredient_master_id')
+                ->unique()
+                ->toArray();
+        }
+
+        $poItemsData = $checks->map(function($c) use ($production, $unlimitedMasterIds) {
             $consumedByOthers = $c->productions()
                 ->where('id', '!=', $production->id)
                 ->sum('qty_production')
-                + \App\Models\ProductionPoItem::where('check_id', $c->id)
+                + ProductionPoItem::where('check_id', $c->id)
                     ->where('production_id', '!=', $production->id)
                     ->sum('qty');
             $available = $c->qty_produksi - $consumedByOthers;
             if ($available < 0) $available = 0;
+
+            $formulaDetails = $c->formula->details ?? collect();
+            $totalIngredients = $formulaDetails->count();
+            $formulaIngredientIds = $formulaDetails->pluck('ingredient_master_id')->unique()->toArray();
+
+            $bookedIngredientIds = $c->reserves
+                ->where('status', '!=', 'Cancelled')
+                ->pluck('stock.ingredientTechnical.ingredient_master_id')
+                ->unique();
+
+            $checkUnlimited = array_intersect($unlimitedMasterIds, $formulaIngredientIds);
+            $booking = $bookedIngredientIds->count();
+            $cukup = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
+            $kurang = max(0, $totalIngredients - $cukup);
+
             return [
                 'id' => $c->id,
                 'check_ids' => [$c->id],
@@ -628,6 +698,9 @@ class ProduksiController extends Controller
                 'qty_remaining' => (float)$available,
                 'overhead_type' => $c->overhead_type ?? 'None',
                 'overhead_value' => (float)($c->overhead_value ?? 0),
+                'bb_cukup' => $cukup,
+                'bb_kurang' => $kurang,
+                'bb_booking' => $booking,
             ];
         })->values();
 
@@ -733,7 +806,7 @@ class ProduksiController extends Controller
         // Delete batch items not in the updated list
         $production->items()->whereNotIn('id', $updatedIds)->delete();
 
-        return redirect()->route('ppic.produksi.show', $production->id)
+        return redirect()->route('ppic.produksi.index')
             ->with('success', 'Produksi ' . $production->production_no . ' berhasil diperbarui.');
     }
 
@@ -767,13 +840,13 @@ class ProduksiController extends Controller
         $search = $request->input('search');
 
         $query = PpicMaterialCheck::with([
-            'purchaseOrder', 'poItem.product.brand', 'formula', 'uom', 'details',
-        ])
-        ->withCount('details as total_details')
-        ->withCount(['details as cukup_details' => function ($q) {
-            $q->where('status_ketersediaan', 'CUKUP');
-        }])
-        ->havingRaw('cukup_details * 1.0 / NULLIF(total_details, 0) >= 0.8');
+            'purchaseOrder',
+            'poItem.product.brand',
+            'poItem.uom',
+            'formula.details',
+            'uom',
+            'reserves.stock.ingredientTechnical.ingredientMaster',
+        ]);
 
         if ($search) {
             $query->where(function($q) use ($search) {
@@ -795,21 +868,57 @@ class ProduksiController extends Controller
         $checks = $query->orderByDesc('created_at')
             ->paginate(20);
 
-        $mapped = $checks->getCollection()->filter(function ($c) {
+        // Pre-load unlimited ingredient master IDs (setelah paginasi)
+        $allFormulaDetailIds = $checks->getCollection()->flatMap(fn($c) => $c->formula?->details?->pluck('ingredient_master_id') ?? collect())->unique();
+        $unlimitedMasterIds = [];
+        if ($allFormulaDetailIds->isNotEmpty()) {
+            $unlimitedMasterIds = IngredientsTechnical::whereIn('ingredient_master_id', $allFormulaDetailIds)
+                ->where('is_unlimited', true)
+                ->pluck('ingredient_master_id')
+                ->unique()
+                ->toArray();
+        }
+
+        $mapped = $checks->getCollection()->filter(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
             $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
-            return $remaining > 0;
-        })->map(function ($c) {
+            if ($remaining <= 0) return false;
+
+            $formulaDetails = $c->formula->details ?? collect();
+            $totalIngredients = $formulaDetails->count();
+            if ($totalIngredients === 0) return false;
+
+            $bookedIngredientIds = $c->reserves
+                ->where('status', '!=', 'Cancelled')
+                ->pluck('stock.ingredientTechnical.ingredient_master_id')
+                ->unique();
+
+            $checkUnlimited = array_intersect($unlimitedMasterIds, $formulaDetails->pluck('ingredient_master_id')->unique()->toArray());
+            $cukupCount = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
+            $pct = $cukupCount / $totalIngredients;
+
+            return $pct >= 0.8;
+        })->map(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
             $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
             $po = $c->purchaseOrder->po_number ?? 'PO#' . $c->po_id;
             $qty = rtrim(rtrim(number_format($remaining, 3, '.', ''), '0'), '.');
 
-            $cukup = $c->details->where('status_ketersediaan', 'CUKUP')->count();
-            $kurang = $c->details->where('status_ketersediaan', 'KURANG')->count();
-            $booking = $c->details->whereNotNull('stock_reserve_id')->count();
+            $formulaDetails = $c->formula->details ?? collect();
+            $totalIngredients = $formulaDetails->count();
+            $formulaIngredientIds = $formulaDetails->pluck('ingredient_master_id')->unique()->toArray();
+
+            $bookedIngredientIds = $c->reserves
+                ->where('status', '!=', 'Cancelled')
+                ->pluck('stock.ingredientTechnical.ingredient_master_id')
+                ->unique();
+
+            $checkUnlimited = array_intersect($unlimitedMasterIds, $formulaIngredientIds);
+            $booking = $bookedIngredientIds->count();
+            $cukup = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
+            $kurang = max(0, $totalIngredients - $cukup);
 
             $productName = $c->poItem && $c->poItem->product
                 ? ($c->poItem->product->brand->brand_name ?? '') . ' ' . $c->poItem->product->name
@@ -834,6 +943,8 @@ class ProduksiController extends Controller
                 'formula_id' => $c->formula_id,
                 'overhead_type' => $c->overhead_type,
                 'overhead_value' => (float) $c->overhead_value,
+                'total_produksi' => (float) ($c->total_produksi ?? 0),
+                'uom_satuan' => $c->poItem?->uom?->symbol ?? 'ml',
                 'bb_cukup' => $cukup,
                 'bb_kurang' => $kurang,
                 'bb_booking' => $booking,
@@ -1011,25 +1122,16 @@ class ProduksiController extends Controller
         $items = $query->get();
         $user = Auth::user();
 
-        $kop = \App\Models\KopBatchRecord::with([
+        $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee'
         ])->where('is_active', true)->latest()->first();
 
         $items->load([
             'production.formula.specification.packagingType',
-            'production.check.poItem.uom',
-            'production.check.details.ingredientMaster',
-            'production.check.details.supplier',
-            'production.check.details.formulaDetail.formula',
-            'production.check.details.formulaDetail.supplier',
-            'production.check.details.stockReserve.stock',
+            'production.check.formula.details',
+            'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+            'production.check.reserves.stock.uom',
             'production.poItems.check.purchaseOrder',
-            'production.poItems.check.poItem.uom',
-            'production.poItems.check.details.ingredientMaster',
-            'production.poItems.check.details.supplier',
-            'production.poItems.check.details.formulaDetail.formula',
-            'production.poItems.check.details.formulaDetail.supplier',
-            'production.poItems.check.details.stockReserve.stock',
         ]);
 
         $pageW = 210;
@@ -1058,7 +1160,11 @@ class ProduksiController extends Controller
             $formula = $prod->formula ?? null;
             $spec = $formula?->specification;
             $check = $prod?->check ?? $prod?->poItems->first()?->check;
-            $details = $check?->details ?? collect();
+            $formulaDetails = $check?->formula?->details ?? collect();
+            $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+                ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
+                ->get();
+            $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
             $poItem = $check?->poItem;
 
             $multiPoNumber = $prod?->poItems->pluck('check.purchaseOrder.po_number')->filter()->unique()->implode(', ');
@@ -1183,8 +1289,8 @@ class ProduksiController extends Controller
             }
 
             // === MATERIAL CHECK TABLE ===
-            $hdr = ['No', 'Nama Bahan', 'Supplier', 'No. Batch BB', 'Qty', 'Status'];
-            $cw = [7, 50, 35, 32, 43, 27];
+            $hdr = ['No', 'Nama Bahan', 'Supplier', 'No. Batch BB', 'Kebutuhan', 'Qty Timbang', 'Status'];
+            $cw = [7, 42, 28, 28, 30, 30, 29];
             $tw = array_sum($cw);
 
             Fpdf::SetLineWidth(0.3);
@@ -1195,7 +1301,7 @@ class ProduksiController extends Controller
             Fpdf::SetTextColor(0, 0, 0);
             Fpdf::SetX($margin);
             foreach ($hdr as $j => $h) {
-                $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
+                $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                 Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
             }
             Fpdf::Ln();
@@ -1203,61 +1309,39 @@ class ProduksiController extends Controller
             Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
             Fpdf::SetTextColor(0, 0, 0);
 
-            // Collect all direct stock_reserve_ids and reference_nos for this check
-            $directReserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
-            $directRefNos = StockReserve::whereIn('id', $directReserveIds)
-                ->pluck('reference_no')->filter()->unique()->values()->toArray();
-
-            // Pre-load ALL StockReserve records for this check's reference numbers, grouped by ingredient
-            $allCheckReserves = collect([]);
-            if (count($directRefNos) > 0) {
-                $allCheckReserves = StockReserve::whereIn('reference_no', $directRefNos)
-                    ->whereNotIn('id', $directReserveIds)
-                    ->with('stock.item.ingredientMaster')
-                    ->get()
-                    ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
-            }
-
-            // Build per-detail batch rows: [direct reserve] + [sibling reserves with same ingredient]
+            // Build batch rows from StockReserve grouped by ingredient
             $detailBatchRows = [];
-            foreach ($details as $dt) {
-                $rows = [];
-                if ($dt->stockReserve && $dt->stockReserve->stock) {
-                    $rows[] = [
-                        'batch_no' => $dt->stockReserve->stock->batch_number,
-                        'qty' => (float)($dt->stockReserve->qty_number ?? 0),
+            foreach ($formulaDetails as $fd) {
+                $ingId = $fd->ingredient_master_id;
+                $reserves = $reservesByIng->get($ingId, collect());
+                $rows = $reserves->map(function ($r) {
+                    return [
+                        'batch_no' => $r->stock?->batch_number ?? '-',
+                        'qty'      => (float)($r->qty_number ?? 0),
                     ];
-                    $ingId = $dt->ingredient_master_id;
-                    if ($ingId && $allCheckReserves->has($ingId)) {
-                        foreach ($allCheckReserves->get($ingId) as $o) {
-                            if ($o->stock) {
-                                $rows[] = [
-                                    'batch_no' => $o->stock->batch_number,
-                                    'qty' => (float)($o->qty_number ?? 0),
-                                ];
-                            }
-                        }
-                    }
-                    // Deduplicate by batch_no
-                    $seen = [];
-                    $rows = array_values(array_filter($rows, function($r) use (&$seen) {
-                        if (in_array($r['batch_no'], $seen, true)) return false;
-                        $seen[] = $r['batch_no'];
-                        return true;
-                    }));
-                }
-                $detailBatchRows[$dt->id] = $rows;
+                })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
+                  ->unique('batch_no')
+                  ->values()
+                  ->toArray();
+                $detailBatchRows[$fd->id] = $rows;
             }
 
-            if ($details->count() > 0) {
-                foreach ($details as $d => $dt) {
-                    $batchRows = $detailBatchRows[$dt->id] ?? [];
+            $unlimitedIngIds = \App\Models\IngredientsTechnical::whereIn('ingredient_master_id', $formulaDetails->pluck('ingredient_master_id'))
+                ->where('is_unlimited', true)
+                ->pluck('ingredient_master_id')
+                ->unique()
+                ->toArray();
+
+            if ($formulaDetails->count() > 0) {
+                foreach ($formulaDetails as $d => $fd) {
+                    $batchRows = $detailBatchRows[$fd->id] ?? [];
                     $totalSubRows = max(1, count($batchRows));
 
-                    $namaBahan = $dt->ingredientMaster?->name ?? '-';
-                    $satuan = ($dt->formulaDetail?->formula->unit ?? $poItem?->uom?->symbol ?? $uom);
-                    $status = $dt->status_ketersediaan ?? '-';
-                    $sup = $dt->supplier ?? $dt->formulaDetail?->supplier;
+                    $namaBahan = $fd->ingredientMaster?->name ?? '-';
+                    $satuan = $fd->formula->unit ?? $uom;
+                    $isUnlimited = in_array($fd->ingredient_master_id, $unlimitedIngIds);
+                    $status = ($isUnlimited || $batchRows) ? 'CUKUP' : 'KURANG';
+                    $sup = $fd->supplier;
                     $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
                     for ($r = 0; $r < $totalSubRows; $r++) {
@@ -1272,7 +1356,7 @@ class ProduksiController extends Controller
                             Fpdf::SetTextColor(0, 0, 0);
                             Fpdf::SetX($margin);
                             foreach ($hdr as $j => $h) {
-                                $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
+                                $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                                 Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
                             }
                             Fpdf::Ln();
@@ -1281,27 +1365,30 @@ class ProduksiController extends Controller
                             Fpdf::SetTextColor(0, 0, 0);
                         }
 
-                        $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
+$fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
                         Fpdf::SetFillColor($fill[0], $fill[1], $fill[2]);
 
+                        // Total produksi dalam gram (sama seperti logika tampilan Ukuran Batch)
+                        $totalProduksiGram = $batchSize / $kgFactor;
+                        $qtyKebutuhan = $fmt(((float) $fd->percentage / 100) * $totalProduksiGram) . ' ' . $satuan;
                         if (count($batchRows) > 0) {
                             $batchNo = $batchRows[$r]['batch_no'];
-                            $qtyVal = $fmt($batchRows[$r]['qty']) . ' ' . $satuan;
+                            $qtyTimbang = $fmt($batchRows[$r]['qty']) . ' ' . $satuan;
                         } else {
                             $batchNo = '-';
-                            $qtyVal = $fmt($dt->qty_kebutuhan) . ' ' . $satuan;
+                            $qtyTimbang = '-';
                         }
 
                         if ($r === 0) {
-                            $rowData = [$d + 1, $namaBahan, $supplierName, $batchNo, $qtyVal, $status];
+                            $rowData = [$d + 1, $namaBahan, $supplierName, $batchNo, $qtyKebutuhan, $qtyTimbang, $status];
                         } else {
-                            $rowData = ['', '', '', $batchNo, $qtyVal, $status];
+                            $rowData = ['', '', '', $batchNo, '', $qtyTimbang, ''];
                         }
 
                         Fpdf::SetFont('Arial', '', 6.5);
                         Fpdf::SetX($margin);
                         foreach ($rowData as $j => $v) {
-                            $a = in_array($j, [0, 4, 5]) ? 'C' : 'L';
+                            $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                             $pad = ($a === 'L' && $j !== 0) ? '  ' : '';
                             Fpdf::Cell($cw[$j], 5, $pad . $v, 0, 0, $a, $fill[0] !== 255);
                         }
@@ -1333,7 +1420,7 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = \App\Models\KopBatchRecord::with([
+        $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
         ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
 
@@ -1344,19 +1431,15 @@ class ProduksiController extends Controller
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
-            $item = \App\Models\ProductionItem::with([
+            $item = ProductionItem::with([
                 'production.product.brand',
                 'production.formula.specification.packagingType',
                 'production.formula.details.ingredientMaster',
                 'production.formula.procedures',
-                'production.check.details.ingredientMaster',
-                'production.check.details.supplier',
-                'production.check.details.formulaDetail.formula',
-                'production.check.details.stockReserve.stock',
-                'production.poItems.check.details.ingredientMaster',
-                'production.poItems.check.details.supplier',
-                'production.poItems.check.details.formulaDetail.formula',
-                'production.poItems.check.details.stockReserve.stock',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
                 'uom',
             ])->where('batch_no', $batchNo)->first();
         }
@@ -1377,7 +1460,7 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = \App\Models\KopBatchRecord::with([
+        $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
         ])->where('is_active', true)->where('type', 'packaging')->latest()->first();
 
@@ -1388,7 +1471,7 @@ class ProduksiController extends Controller
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
-            $item = \App\Models\ProductionItem::with([
+            $item = ProductionItem::with([
                 'production.product.brand',
                 'production.uom',
                 'production.formula.specification.packagingType',
@@ -1410,7 +1493,7 @@ class ProduksiController extends Controller
                 $packagingDetails = collect();
 
                 if ($item->production?->po_item_id) {
-                    $packagingDetails = \App\Models\PpicPackagingCheckDetail::whereHas('check', function ($q) use ($item) {
+                    $packagingDetails = PpicPackagingCheckDetail::whereHas('check', function ($q) use ($item) {
                         $q->where('po_item_id', $item->production->po_item_id);
                     })
                     ->with([
@@ -1426,7 +1509,7 @@ class ProduksiController extends Controller
                 if ($packagingDetails->isEmpty()) {
                     $poItemIds = $item->production->poItems->pluck('po_item_id')->filter();
                     if ($poItemIds->isNotEmpty()) {
-                        $packagingCheck = \App\Models\PpicPackagingCheck::whereIn('po_item_id', $poItemIds)
+                        $packagingCheck = PpicPackagingCheck::whereIn('po_item_id', $poItemIds)
                             ->with(['details.packagingType.product.brand', 'details.packagingType.uom', 'details.packagingType.supplier', 'details.stockReserve.stock'])
                             ->first();
                         if ($packagingCheck) {

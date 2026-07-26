@@ -8,10 +8,12 @@ use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\FormulaSpecification;
 use App\Models\GoodsReceipt;
+use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
+use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\ProcurementOrder;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
+use App\Models\ChatActionRequest;
 
 class PpicMaterialCheckController extends Controller
 {
@@ -45,7 +48,7 @@ class PpicMaterialCheckController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
         if ($request->ajax()) {
-            $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'product.brand', 'formula', 'uom', 'materialChecks.details.stockReserve', 'materialChecks.creator', 'materialChecks.uom'])
+            $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'product.brand', 'formula', 'uom', 'materialChecks.reserves.stock.ingredientTechnical', 'materialChecks.creator', 'materialChecks.uom'])
                 ->whereHas('purchaseOrder.category', function ($q) {
                     $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
                 })
@@ -82,15 +85,13 @@ class PpicMaterialCheckController extends Controller
                 $sf = $request->input('status_filter');
                 if ($sf === 'belum_selesai') {
                     $query->where(function ($q) {
-                        $q->whereRaw('(SELECT COALESCE(SUM(mc.qty_produksi), 0) FROM t_ppic_material_check mc WHERE mc.po_item_id = t_purchase_orders_items.id) < qty')->orWhereHas('materialChecks.details.stockReserve', function ($q2) {
+                        $q->whereRaw('(SELECT COALESCE(SUM(mc.qty_produksi), 0) FROM t_ppic_material_check mc WHERE mc.po_item_id = t_purchase_orders_items.id) < qty')->orWhereHas('materialChecks.reserves', function ($q2) {
                             $q2->where('status', 'Pending');
                         });
                     });
                 } elseif ($sf === 'baru_dicek') {
                     $query->whereHas('materialChecks', function ($q) {
-                        $q->whereDoesntHave('details', function ($q2) {
-                            $q2->whereNotNull('stock_reserve_id');
-                        });
+                        $q->whereDoesntHave('reserves');
                     });
                 } elseif ($sf === 'selesai') {
                     $query->whereRaw('(SELECT COALESCE(SUM(mc.qty_produksi), 0) FROM t_ppic_material_check mc WHERE mc.po_item_id = t_purchase_orders_items.id) >= qty');
@@ -190,22 +191,17 @@ class PpicMaterialCheckController extends Controller
                     $checks = $item->materialChecks;
                     if ($checks && $checks->isNotEmpty()) {
                         $html = '<div style="line-height:1.7;">';
+                        $formulaDetails = $item->formula?->details;
+                        $totalItems = $formulaDetails ? $formulaDetails->pluck('ingredient_master_id')->unique()->count() : 0;
                         foreach ($checks as $i => $c) {
-                            $details = $c->details;
-                            $totalD = $details->count();
-                            $booked = $details
-                                ->filter(function ($d) {
-                                    return $d->stock_reserve_id && optional($d->stockReserve)->status !== 'Cancelled';
-                                })
-                                ->count();
-                            $pct = $totalD > 0 ? round(($booked / $totalD) * 100) : 0;
-                            $kurang = $details->where('status_ketersediaan', 'KURANG')->count();
-                            $status = $c->booking_status;
+                            $reserves = $c->reserves->where('status', '!=', 'Cancelled');
+                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count();
+                            $consumedCount = $reserves->where('status', 'Consumed')->count();
 
-                            $badge = match ($status) {
+                            $badge = match ($c->booking_status) {
                                 'Selesai' => '<span class="label label-success" style="font-size:10px;">Selesai</span>',
                                 'Ada Booking Aktif' => '<span class="label label-warning" style="font-size:10px;">Booking Aktif</span>',
-                                default => '<span class="label label-default" style="font-size:10px;background:#6c757d;color:#fff;">Hanya Cek</span>',
+                                default => '<span class="label label-default" style="font-size:10px;background:#6c757d;color:#fff;">Belum Booking</span>',
                             };
 
                             $qtyFormatted = $c->qty_produksi ? number_format((float) $c->qty_produksi, 0, ',', '.') : '0';
@@ -218,7 +214,7 @@ class PpicMaterialCheckController extends Controller
                             $html .= '<span style="font-size:11px;color:#999;">' . $tglSesi . '</span>';
                             $html .= '<span style="font-size:11px;color:#666;min-width:70px;">' . $qtyFormatted . ' ' . e($satuan) . '</span>';
                             $html .= $badge;
-                            $html .= '<small style="font-size:11px;color:#888;">' . $booked . '/' . $totalD . ' dibooking' . ($kurang > 0 ? ' &middot; <span style="color:#d9534f;">' . $kurang . ' kurang</span>' : '') . '</small>';
+                            $html .= '<small style="font-size:11px;color:#888;">' . $bookedItems . '/' . $totalItems . ' dibooking (' . $consumedCount . ' turun)</small>';
                             $html .= '</a>';
                             if ($c->notes) {
                                 $allWords = preg_split('/\s+/', trim($c->notes));
@@ -324,7 +320,7 @@ class PpicMaterialCheckController extends Controller
         $po = $poItem->purchaseOrder;
         $formula = $poItem->formula;
 
-        $existingChecks = PpicMaterialCheck::with(['creator', 'details', 'uom'])
+        $existingChecks = PpicMaterialCheck::with(['creator', 'reserves.stock', 'uom'])
             ->where('po_item_id', $poItemId)
             ->orderByDesc('created_at')
             ->get();
@@ -406,6 +402,44 @@ class PpicMaterialCheckController extends Controller
         return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page'));
     }
 
+    public function getDetailHistory($check)
+    {
+        $check = PpicMaterialCheck::findOrFail($check);
+        $history = PpicMaterialCheckDetailHistory::with('creator', 'ingredientMaster')
+            ->where('check_id', $check->id)
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(function ($h) {
+                $userName = $h->creator ? $h->creator->name : 'Sistem';
+                $ingName  = $h->ingredientMaster ? $h->ingredientMaster->name : '-';
+                $old = $h->old_value ? json_decode($h->old_value, true) : null;
+                $new = $h->new_value ? json_decode($h->new_value, true) : null;
+
+                $oldIngName = $old && isset($old['ingredient_master_id']) ? IngredientMaster::find($old['ingredient_master_id'])?->name ?? '-' : '-';
+                $desc = match ($h->action) {
+                    'tambah_bahan'  => "<strong>{$ingName}</strong> ditambahkan ke formula",
+                    'hapus_bahan'   => "<strong>{$ingName}</strong> dihapus dari formula",
+                    'ubah_persen'   => "<strong>{$ingName}</strong> persentase: {$old['percentage']}% -> {$new['percentage']}%",
+                    'ganti_bahan'   => "<strong>{$oldIngName}</strong> diganti menjadi <strong>{$ingName}</strong>",
+                    'ganti_supplier'=> "<strong>{$ingName}</strong> - supplier diubah",
+                    'booking'       => "<strong>{$ingName}</strong> booking batch {$new['batch']} qty {$new['qty']}",
+                    'cancel_booking'=> "<strong>{$ingName}</strong> booking dibatalkan",
+                    'create_pr'     => "<strong>{$ingName}</strong> PR diajukan: {$new['pr_number']}",
+                    'cancel_pr'     => "<strong>{$ingName}</strong> PR dibatalkan",
+                    default         => $h->action,
+                };
+
+                return [
+                    'id'         => $h->id,
+                    'deskripsi'  => $desc,
+                    'user'       => $userName,
+                    'waktu'      => $h->created_at->format('d/m/Y H:i'),
+                ];
+            });
+
+        return response()->json($history);
+    }
+
     public function getFormulaSpec($formulaId)
     {
         abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
@@ -445,6 +479,24 @@ class PpicMaterialCheckController extends Controller
         }
 
         $data = PpicMaterialCheck::findOrFail($check);
+
+        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
+        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
+        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
+            ->whereNotNull('pr_item_id')
+            ->exists();
+
+        if ($hasPending || $hasConsumed || $hasPr) {
+            $reasons = [];
+            if ($hasPending) $reasons[] = 'booking stok aktif';
+            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
+            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak dapat mengubah qty produksi karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.'
+            ], 422);
+        }
+
         $data->update([
             'qty_produksi' => $request->qty_produksi,
             'netto_produk' => $request->netto_produk,
@@ -598,6 +650,21 @@ class PpicMaterialCheckController extends Controller
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
 
         $data = PpicMaterialCheck::findOrFail($check);
+
+        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
+        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
+        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
+            ->whereNotNull('pr_item_id')
+            ->exists();
+
+        if ($hasPending || $hasConsumed || $hasPr) {
+            $reasons = [];
+            if ($hasPending) $reasons[] = 'booking stok aktif';
+            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
+            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
+            return redirect()->back()->with('error', 'Tidak dapat menghapus karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.');
+        }
+
         $data->delete();
 
         return redirect()->route('ppic.material-check.index')->with('success', 'Pengecekan berhasil dihapus.');
@@ -880,7 +947,6 @@ class PpicMaterialCheckController extends Controller
 
             $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
                 ->where('status', 'Pending')
-                ->where('requester_id', $checkData->created_by)
                 ->where('ppic_material_check_id', $checkData->id)
                 ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                     $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
@@ -1013,9 +1079,23 @@ class PpicMaterialCheckController extends Controller
             ->unique()
             ->toArray();
 
+        $sampleIds = IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
+            ->where('type_stock', 'sample')
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->toArray();
+
+        $actionRequests = collect();
+        if ($request->check_id) {
+            $actionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
+                ->where('context_id', $request->check_id)
+                ->get()
+                ->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
+        }
+
         $today = Carbon::today()->toDateString();
 
-        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $today) {
+        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today) {
             $formulaDetail = $poItem->formula->details->firstWhere('id', $need['formula_detail_id']);
             $existing = $existingDetails->get($need['formula_detail_id']);
             $poSent = false;
@@ -1025,6 +1105,7 @@ class PpicMaterialCheckController extends Controller
             }
 
             $isUnlimited = in_array($need['ingredient_master_id'], $unlimitedIds);
+            $isSample = in_array($need['ingredient_master_id'], $sampleIds);
             $status = $isUnlimited ? 'CUKUP' : $need['status_ketersediaan'];
             $kekurangan = $isUnlimited ? 0 : round($need['selisih_kekurangan'], 3);
             $stok = $isUnlimited ? null : round($need['stok_gudang'], 3);
@@ -1052,6 +1133,7 @@ class PpicMaterialCheckController extends Controller
                 'status_ketersediaan' => $status,
                 'selisih_kekurangan' => $kekurangan,
                 'is_unlimited' => $isUnlimited,
+                'is_sample' => $isSample,
                 'pr_submitted' => !is_null($existing),
                 'pr_item_id' => $existing?->pr_item_id,
                 'po_sent' => $poSent,
@@ -1060,6 +1142,10 @@ class PpicMaterialCheckController extends Controller
                 'booked_consumed_qty' => $consumedQty,
                 'booked_pending_details' => $pendingDetails?->toArray() ?? [],
                 'booked_consumed_details' => $consumedDetails?->toArray() ?? [],
+                'action_requests' => (function () use ($actionRequests, $need) {
+                    $items = $actionRequests->get($need['formula_detail_id'], collect());
+                    return ['total' => $items->count()];
+                })(),
             ];
         });
 
@@ -1119,6 +1205,229 @@ class PpicMaterialCheckController extends Controller
         } catch (Exception $e) {
             return response()->json(['success' => false, 'message' => 'Terjadi kesalahan: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function searchIngredientUsage(Request $request)
+    {
+        $ingredientId = $request->input('ingredient_id');
+        $statusBooking = $request->input('status_booking');
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+
+        // 1) Via PpicMaterialCheckDetail (old records)
+        $detailQuery = PpicMaterialCheckDetail::with([
+            'check.purchaseOrder',
+            'check.poItem.product.brand',
+            'check.creator',
+            'ingredientMaster',
+            'stockReserve.stock',
+            'stockReserve.requester',
+        ])->where('ingredient_master_id', $ingredientId);
+
+        if ($dateFrom) {
+            $detailQuery->whereHas('check', function ($q) use ($dateFrom) {
+                $q->whereDate('created_at', '>=', $dateFrom);
+            });
+        }
+        if ($dateTo) {
+            $detailQuery->whereHas('check', function ($q) use ($dateTo) {
+                $q->whereDate('created_at', '<=', $dateTo);
+            });
+        }
+
+        // Skip old detail records if the same check already tracks this ingredient via StockReserve
+        $detailQuery->whereDoesntHave('check.reserves', function ($q) use ($ingredientId) {
+            $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
+                $sq->where('ingredient_master_id', $ingredientId);
+            });
+        });
+
+        $oldData = $detailQuery->get()->map(function ($d) {
+            $check = $d->check;
+            $po = $check?->purchaseOrder;
+            $item = $check?->poItem;
+            $productName = '-';
+            if ($item && $item->product) {
+                $brand = $item->product->brand ? $item->product->brand->brand_name : null;
+                $productName = $brand ? $brand . ' ' . $item->product->name : $item->product->name;
+            }
+
+            $reserve = $d->stockReserve;
+            $status = $this->getReserveStatusLabel($reserve);
+            $batchNumbers = $reserve && $reserve->stock ? [$reserve->stock->batch_number] : [];
+
+            return [
+                'source'         => 'detail',
+                'check_id'       => $check?->id,
+                'tanggal'        => $check ? $check->created_at->format('d/m/Y') : '-',
+                'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
+                              . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
+                'ingredient'     => $d->ingredientMaster?->name ?? '-',
+                'qty_kebutuhan'  => (float) $d->qty_kebutuhan,
+                'batch_numbers'  => implode(', ', $batchNumbers) ?: '-',
+                'status_booking' => $status,
+                'dibooking_oleh' => $reserve && $reserve->requester ? $reserve->requester->name : '-',
+                'check_url'      => $check ? route('ppic.material-check.show', $check->id) : '#',
+            ];
+        });
+
+        // 2) Via StockReserve → PpicMaterialCheck (new records, no check_detail)
+        $reserveQuery = PpicMaterialCheck::with([
+            'purchaseOrder',
+            'poItem.product.brand',
+            'creator',
+            'reserves' => function ($q) use ($ingredientId) {
+                $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
+                    $sq->where('ingredient_master_id', $ingredientId);
+                })->with('stock.ingredientTechnical.ingredientMaster', 'requester');
+            },
+        ])->whereHas('reserves', function ($q) use ($ingredientId) {
+            $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
+                $sq->where('ingredient_master_id', $ingredientId);
+            });
+        });
+
+        if ($dateFrom) {
+            $reserveQuery->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo) {
+            $reserveQuery->whereDate('created_at', '<=', $dateTo);
+        }
+
+        if ($statusBooking === 'booked') {
+            $reserveQuery->whereHas('reserves', function ($q) use ($ingredientId) {
+                $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
+                    $sq->where('ingredient_master_id', $ingredientId);
+                })->where('status', '!=', 'Cancelled');
+            });
+        } elseif ($statusBooking === 'unbooked') {
+            $reserveQuery->whereDoesntHave('reserves', function ($q) use ($ingredientId) {
+                $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
+                    $sq->where('ingredient_master_id', $ingredientId);
+                })->where('status', '!=', 'Cancelled');
+            });
+        }
+
+        $newData = $reserveQuery->orderByDesc('created_at')->get()->flatMap(function ($check) use ($ingredientId) {
+            $po = $check->purchaseOrder;
+            $item = $check->poItem;
+            $productName = '-';
+            if ($item && $item->product) {
+                $brand = $item->product->brand ? $item->product->brand->brand_name : null;
+                $productName = $brand ? $brand . ' ' . $item->product->name : $item->product->name;
+            }
+
+            $relevantReserves = $check->reserves->filter(function ($r) use ($ingredientId) {
+                return $r->stock && $r->stock->ingredientTechnical
+                    && $r->stock->ingredientTechnical->ingredient_master_id == $ingredientId;
+            });
+
+            if ($relevantReserves->isEmpty()) {
+                $status = 'Belum Dibooking';
+                $batchNums = [];
+                $bookedBy = '-';
+                return [collect([[
+                    'source'         => 'reserve',
+                    'check_id'       => $check->id,
+                    'tanggal'        => $check->created_at->format('d/m/Y'),
+                    'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
+                              . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
+                    'ingredient'     => '-',
+                    'qty_kebutuhan'  => 0,
+                    'batch_numbers'  => '-',
+                    'status_booking' => $status,
+                    'dibooking_oleh' => $bookedBy,
+                    'check_url'      => route('ppic.material-check.show', $check->id),
+                ]])];
+            }
+
+            return $relevantReserves->map(function ($r) use ($check, $productName, $po) {
+                $ingredientName = $r->stock->ingredientTechnical->ingredientMaster?->name ?? '-';
+                $status = $this->getReserveStatusLabel($r);
+                $batchNums = $r->stock ? [$r->stock->batch_number] : [];
+                $bookedBy = $r->requester ? $r->requester->name : '-';
+
+                return [
+                    'source'         => 'reserve',
+                    'check_id'       => $check->id,
+                    'tanggal'        => $check->created_at->format('d/m/Y'),
+                    'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
+                              . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
+                    'ingredient'     => $ingredientName,
+                    'qty_kebutuhan'  => (float) $r->original_qty,
+                    'batch_numbers'  => implode(', ', $batchNums) ?: '-',
+                    'status_booking' => $status,
+                    'dibooking_oleh' => $bookedBy,
+                    'check_url'      => route('ppic.material-check.show', $check->id),
+                ];
+            });
+        });
+
+        // Merge & sort by tanggal desc
+        $all = array_merge($oldData->toArray(), $newData->toArray());
+        usort($all, function ($a, $b) {
+            return strcmp($b['tanggal'], $a['tanggal']);
+        });
+
+        // Apply status filter for old-style detail records
+        if ($statusBooking === 'booked') {
+            $all = array_filter($all, fn ($i) => $i['status_booking'] !== 'Belum Dibooking');
+        } elseif ($statusBooking === 'unbooked') {
+            $all = array_filter($all, fn ($i) => $i['status_booking'] === 'Belum Dibooking');
+        }
+        $all = array_values($all);
+
+        return response()->json([
+            'success' => true,
+            'data'    => $all,
+            'total'   => count($all),
+        ]);
+    }
+
+    private function getReserveStatusLabel($reserve)
+    {
+        if (!$reserve) return 'Belum Dibooking';
+        return match ($reserve->status) {
+            'Pending'   => 'Sudah Dibooking',
+            'Consumed'  => 'Sudah Dialokasikan',
+            'Cancelled' => 'Dibatalkan',
+            default     => 'Belum Dibooking',
+        };
+    }
+
+    public function getIngredientMasters(Request $request)
+    {
+        $search = $request->search ?? '';
+        $page = $request->page ?? 1;
+        $perPage = 10;
+        $excludeId = $request->exclude_id;
+
+        $query = IngredientMaster::query();
+
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        if ($excludeId) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        $query->orderBy('name');
+
+        $total = $query->count();
+        $items = $query->skip(($page - 1) * $perPage)->take($perPage)->get();
+
+        $results = $items->map(fn($im) => [
+            'id'   => $im->id,
+            'text' => $im->name,
+        ]);
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => [
+                'more' => ($page * $perPage) < $total,
+            ],
+        ]);
     }
 
     public function getPrProgress(Request $request)
@@ -1686,7 +1995,6 @@ class PpicMaterialCheckController extends Controller
 
                     $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
                         ->where('status', 'Pending')
-                        ->where('requester_id', $checkData->created_by)
                         ->where('ppic_material_check_id', $checkData->id)
                         ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                             $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
@@ -1735,5 +2043,290 @@ class PpicMaterialCheckController extends Controller
         } catch (Exception $e) {
             return response()->json(['success' => false, 'message' => 'Terjadi kesalahan: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function remindRnd(Request $request)
+    {
+        $request->validate(['po_item_id' => 'required|exists:t_purchase_orders_items,id']);
+
+        $poItem = PurchaseOrderItem::with('purchaseOrder')->findOrFail($request->po_item_id);
+        $rndDiv = Division::where('code_div', 'RND')->first();
+
+        if (!$rndDiv) {
+            return response()->json(['success' => false, 'message' => 'Divisi RND tidak ditemukan.'], 404);
+        }
+
+        Notification::create([
+            'title'          => "Pengingat Verifikasi Formulasi",
+            'message'        => "PPIC mengingatkan untuk segera menyelesaikan verifikasi formulasi PO #{$poItem->purchaseOrder->po_number}",
+            'type'           => 'warning',
+            'redirect_url'   => route('formulation-verification.show', $poItem->id),
+            'from_user_id'   => Auth::id(),
+            'to_division_id' => $rndDiv->id,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Notifikasi berhasil dikirim ke RND.']);
+    }
+
+    public function updateStatusPo(Request $request)
+    {
+        $request->validate([
+            'po_item_id' => 'required|exists:t_purchase_orders_items,id',
+            'status_po_ingredient' => 'nullable|in:pending,process,finish,cancel',
+            'status_po_packaging' => 'nullable|in:pending,process,finish,cancel',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $item = PurchaseOrderItem::findOrFail($request->po_item_id);
+        if ($request->has('status_po_ingredient')) {
+            $item->status_po_ingredient = $request->status_po_ingredient;
+        }
+        if ($request->has('status_po_packaging')) {
+            $item->status_po_packaging = $request->status_po_packaging;
+        }
+        if ($request->filled('notes')) {
+            $item->notes = $request->notes;
+        }
+        $item->save();
+
+        return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui.']);
+    }
+
+    public function history(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+        if ($request->ajax()) {
+            $query = PpicMaterialCheck::with([
+                'purchaseOrder.customer',
+                'poItem.product.brand',
+                'poItem.formula.details',
+                'formula',
+                'creator',
+                'reserves.stock.ingredientTechnical',
+            ]);
+
+            $user = Auth::user();
+            if (!$user->can('ppic.packaging-check.view-all')) {
+                $query->where('created_by', $user->id);
+            }
+
+            if ($request->filled('date_from')) {
+                $query->whereDate('created_at', '>=', $request->input('date_from'));
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('created_at', '<=', $request->input('date_to'));
+            }
+            if ($request->filled('po_number')) {
+                $query->whereHas('purchaseOrder', function ($q) use ($request) {
+                    $q->where('po_number', 'like', '%' . $request->input('po_number') . '%');
+                });
+            }
+            if ($request->filled('product_name')) {
+                $searchProd = $request->input('product_name');
+                $query->where(function($q) use ($searchProd) {
+                    $q->whereHas('poItem.product', function($prod) use ($searchProd) {
+                        $prod->where('name', 'like', "%{$searchProd}%");
+                    })->orWhereHas('poItem.product.brand', function($brand) use ($searchProd) {
+                        $brand->where('brand_name', 'like', "%{$searchProd}%");
+                    });
+                });
+            }
+            if ($request->filled('search') && $request->search['value'] != '') {
+                $searchValue = $request->search['value'];
+                $query->where(function($q) use ($searchValue) {
+                    $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
+                        $po->where('po_number', 'like', "%{$searchValue}%");
+                    })->orWhereHas('poItem.product', function($prod) use ($searchValue) {
+                        $prod->where('name', 'like', "%{$searchValue}%");
+                    })->orWhereHas('poItem.product.brand', function($brand) use ($searchValue) {
+                        $brand->where('brand_name', 'like', "%{$searchValue}%");
+                    })->orWhereHas('creator', function($user) use ($searchValue) {
+                        $user->where('name', 'like', "%{$searchValue}%");
+                    });
+                });
+            }
+            if ($request->filled('status_filter') && $request->input('status_filter') !== 'all') {
+                $sf = $request->input('status_filter');
+                if ($sf === 'selesai') {
+                    $query->whereHas('reserves', function ($q) {
+                        $q->where('status', 'Consumed');
+                    })->whereDoesntHave('reserves', function ($q) {
+                        $q->where('status', 'Pending');
+                    });
+                } elseif ($sf === 'ada_booking') {
+                    $query->whereHas('reserves', function ($q) {
+                        $q->where('status', 'Pending');
+                    });
+                } elseif ($sf === 'hanya_cek') {
+                    $query->whereDoesntHave('reserves', function ($q) {
+                        $q->where('status', '!=', 'Cancelled');
+                    });
+                }
+            }
+
+            $query->orderByDesc('created_at');
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('po_produk', function($check) {
+                    $po = $check->purchaseOrder;
+                    $noPo = $po ? $po->po_number : '-';
+                    $tglPo = $po && $po->po_date ? Carbon::parse($po->po_date)->format('d/m/Y') : '-';
+                    $item = $check->poItem;
+                    if ($item && $item->product) {
+                        $brandName = $item->product->brand ? $item->product->brand->brand_name : null;
+                        $productName = $item->product->name;
+                        $display = $brandName ? $brandName . ' ' . $productName : $productName;
+                    } else {
+                        $display = '-';
+                    }
+                    $formulaNo = $check->formula ? $check->formula->formula_no : '-';
+                    return '<div><i class="fa fa-cube" style="color:#999;"></i> <strong style="font-size:13px;">' . e($display) . '</strong></div>'
+                        . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($noPo) . ' · ' . $tglPo . '</div>'
+                        . '<small class="text-muted" style="font-size:10px;">No Formulasi: ' . e($formulaNo) . '</small>';
+                })
+                ->addColumn('qty_produksi', function($check) {
+                    $qty = rtrim(rtrim(number_format($check->qty_produksi, 3), '0'), '.');
+                    $text = $qty . ' gr';
+                    if ($check->overhead_type !== 'None') {
+                        $over = $check->overhead_type === 'Persentase'
+                            ? number_format($check->overhead_value, 2) . '%'
+                            : 'Rp ' . number_format($check->overhead_value, 0, ',', '.');
+                        $text .= ' (Over ' . $over . ')';
+                    }
+                    return $text;
+                })
+                ->addColumn('status_summary', function($check) {
+                    $formulaDetails = $check->poItem?->formula?->details ?? collect();
+                    $total = $formulaDetails->count();
+                    $bookedIngredientIds = $check->reserves
+                        ->where('status', '!=', 'Cancelled')
+                        ->pluck('stock.ingredientTechnical.ingredient_master_id')
+                        ->unique();
+                    $terbooking = $bookedIngredientIds->count();
+                    $kurang = $total - $terbooking;
+                    $cukup = $terbooking;
+
+                    $html = '<div style="line-height:1.7;">';
+                    $html .= '<strong style="color:#4caf50;font-size:13px;">' . $cukup . '</strong> Cukup';
+                    if ($kurang > 0) {
+                        $html .= '<br><strong style="color:#f44336;font-size:13px;">' . $kurang . '</strong> Kurang';
+                    }
+                    $html .= '</div>';
+                    return $html;
+                })
+                ->addColumn('progress_booking', function($check) {
+                    $formulaDetails = $check->poItem?->formula?->details ?? collect();
+                    $total = $formulaDetails->count();
+                    $activeReserves = $check->reserves->where('status', '!=', 'Cancelled');
+                    $bookedIds = $activeReserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique();
+                    $terbooking = $bookedIds->count();
+                    $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
+                    $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
+
+                    $pending = $activeReserves->where('status', 'Pending')->count();
+                    $consumed = $activeReserves->where('status', 'Consumed')->count();
+
+                    $txt = $terbooking . '/' . $total . ' dibooking';
+                    if ($pending > 0 && $consumed > 0) {
+                        $txt .= ' (' . $pending . ' booking, ' . $consumed . ' turun)';
+                    } elseif ($pending > 0) {
+                        $txt .= ' (' . $pending . ' booking)';
+                    } elseif ($consumed > 0) {
+                        $txt .= ' (' . $consumed . ' turun)';
+                    }
+                    return '<div style="font-size:12px;white-space:nowrap;">'
+                        . '<div class="progress" style="height:6px;margin-bottom:4px;background:#eee;border-radius:3px;">'
+                        . '<div class="progress-bar" style="width:' . $pct . '%;background:' . $warna . ';border-radius:3px;"></div>'
+                        . '</div>'
+                        . '<span style="color:' . $warna . ';font-size:11px;">' . $txt . '</span>'
+                        . '</div>';
+                })
+                ->addColumn('status_pengecekan', function($check) {
+                    return match ($check->booking_status) {
+                        'Selesai'          => '<span class="label label-success" style="font-size:11px;">Selesai</span>',
+                        'Ada Booking Aktif' => '<span class="label label-warning" style="font-size:11px;">Booking Aktif</span>',
+                        default             => '<span class="label label-default" style="font-size:11px;background:#6c757d;color:#fff;">Belum Booking</span>',
+                    };
+                })
+                ->addColumn('revision_info', function($check) {
+                    $count = $check->formulaRevisions->count();
+                    if ($count === 0) return '<span class="text-muted">—</span>';
+                    $latestRev = $check->formulaRevisions->sortByDesc('id')->first();
+                    $url = route('ppic.formula-revision.show', $latestRev->id);
+                    return '<a href="' . $url . '" class="label label-warning" style="cursor:pointer;text-decoration:none;" target="_blank"><i class="fa fa-exchange"></i> ' . $count . ' Revisi</a>';
+                })
+                ->addColumn('created_info', function($check) {
+                    $date = $check->created_at->format('d/m/Y H:i');
+                    $user = $check->creator ? $check->creator->name : '-';
+                    return '<strong>' . $date . '</strong><br><small class="text-muted">' . $user . '</small>';
+                })
+                ->addColumn('action', function($check) {
+                    return '<a href="' . route('ppic.material-check.show', $check->id) . '" class="btn btn-info btn-xs">
+                                <i class="fa fa-eye"></i> Detail
+                            </a>';
+                })
+                ->rawColumns(['po_produk', 'status_summary', 'progress_booking', 'status_pengecekan', 'revision_info', 'created_info', 'action'])
+                ->make(true);
+        }
+
+        $page = 'PPIC - Riwayat Pengecekan Bahan Baku';
+        return view('pages.admin.ppic.material_check.history', compact('page'));
+    }
+
+    public function getHistoryStatusCounts(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+
+        $user = Auth::user();
+
+        $baseQuery = PpicMaterialCheck::query();
+        if (!$user->can('ppic.packaging-check.view-all')) {
+            $baseQuery->where('created_by', $user->id);
+        }
+
+        if ($request->filled('date_from')) {
+            $baseQuery->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $baseQuery->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+        if ($request->filled('po_number')) {
+            $baseQuery->whereHas('purchaseOrder', function ($q) use ($request) {
+                $q->where('po_number', 'like', '%' . $request->input('po_number') . '%');
+            });
+        }
+        if ($request->filled('product_name')) {
+            $baseQuery->where(function($q) use ($request) {
+                $q->whereHas('poItem.product', function($prod) use ($request) {
+                    $prod->where('name', 'like', '%' . $request->input('product_name') . '%');
+                })->orWhereHas('poItem.product.brand', function($brand) use ($request) {
+                    $brand->where('brand_name', 'like', '%' . $request->input('product_name') . '%');
+                });
+            });
+        }
+
+        $total = (clone $baseQuery)->count();
+
+        $hanyaCek = (clone $baseQuery)->whereDoesntHave('reserves', function ($q) {
+            $q->where('status', '!=', 'Cancelled');
+        })->count();
+
+        $adaBooking = (clone $baseQuery)->whereHas('reserves', function ($q) {
+            $q->where('status', 'Pending');
+        })->count();
+
+        $selesai = (clone $baseQuery)->whereHas('reserves', function ($q) {
+            $q->where('status', 'Consumed');
+        })->whereDoesntHave('reserves', function ($q) {
+            $q->where('status', 'Pending');
+        })->count();
+
+        return response()->json([
+            'total'       => $total,
+            'hanya_cek'   => $hanyaCek,
+            'ada_booking' => $adaBooking,
+            'selesai'     => $selesai,
+        ]);
     }
 }

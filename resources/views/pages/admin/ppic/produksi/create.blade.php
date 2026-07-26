@@ -99,6 +99,7 @@
                                             <th>Qty (kg)</th>
                                             <th>Qty (<span class="batch-uom"></span>)</th>
                                             <th>Mesin</th>
+                                            <th>Tgl Produksi</th>
                                             <th>Keterangan</th>
                                         </tr>
                                     </thead>
@@ -159,13 +160,14 @@
                             <th style="width:40px;">
                                 <input type="checkbox" id="check-all">
                             </th>
-                            <th>No. PO</th>
-                            <th>Produk</th>
-                            <th>Formula</th>
-                            <th>Sisa Qty</th>
-                            <th>Overhead</th>
-                            <th>Bahan</th>
-                            <th>Booking</th>
+                            <th><i class="fa fa-file-text-o"></i> No. PO</th>
+                            <th><i class="fa fa-cube"></i> Produk</th>
+                            <th><i class="fa fa-flask"></i> Formula</th>
+                            <th><i class="fa fa-balance-scale"></i> Sisa Qty</th>
+                            <th><i class="fa fa-calculator"></i> Total Produksi</th>
+                            <th><i class="fa fa-plus-circle"></i> Overhead</th>
+                            <th><i class="fa fa-cubes"></i> Bahan</th>
+                            <th><i class="fa fa-bookmark"></i> Booking</th>
                         </tr>
                     </thead>
                     <tbody id="modal-body"></tbody>
@@ -194,7 +196,7 @@
 .po-card .po-number { font-weight: 600; font-size: 13px; }
 .po-card .po-info { font-size: 11px; color: #666; }
 .po-card .po-qty-input { width: 120px; display: inline-block; }
-.modal-lg { width: 90%; max-width: 1100px; }
+.modal-lg { width: 95%; max-width: 1300px; }
 </style>
 @endpush
 
@@ -249,7 +251,7 @@ $(document).ready(function () {
                 lastPage = Math.ceil(res.pagination.more ? (page + 1) : page);
 
                 if (!res.results || res.results.length === 0) {
-                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
+                    tbody.html('<tr><td colspan="9" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
                     $('#modal-pagination').empty();
                     $('#btn-gabungkan, #btn-mulai').hide();
                     return;
@@ -259,12 +261,16 @@ $(document).ready(function () {
                     var checked = selectedChecks[d.id] ? 'checked' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
+                    var totalProd = d.total_produksi
+                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + (d.uom_satuan || 'ml') + '</small>'
+                        : '-';
                     var row = '<tr>' +
                         '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + '></td>' +
                         '<td><strong>' + (d.po || '-') + '</strong></td>' +
                         '<td>' + (d.product || '-') + '</td>' +
                         '<td>' + (d.formula || '-') + '</td>' +
                         '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td><i class="fa fa-flask text-primary" style="margin-right:3px;"></i>' + totalProd + '</td>' +
                         '<td>' + oh + '</td>' +
                         '<td>' + bahan + '</td>' +
                         '<td>' + (d.bb_booking || '0') + '</td>' +
@@ -288,7 +294,9 @@ $(document).ready(function () {
                         .data('overhead_value', d.overhead_value || 0)
                         .data('bb_cukup', d.bb_cukup || 0)
                         .data('bb_kurang', d.bb_kurang || 0)
-                        .data('bb_booking', d.bb_booking || 0);
+                        .data('bb_booking', d.bb_booking || 0)
+                        .data('total_produksi', d.total_produksi || 0)
+                        .data('uom_satuan', d.uom_satuan || 'ml');
                 });
 
                 updateModalButtons();
@@ -297,7 +305,7 @@ $(document).ready(function () {
             error: function () {
                 hideLazyLoading();
                 $('#modal-loading').hide();
-                $('#modal-body').html('<tr><td colspan="8" class="text-center">Gagal memuat data.</td></tr>');
+                $('#modal-body').html('<tr><td colspan="9" class="text-center">Gagal memuat data.</td></tr>');
             }
         });
     }
@@ -683,6 +691,7 @@ $(document).ready(function () {
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
+                '<td><input type="date" name="items[' + item.index + '][production_date]" class="form-control input-sm" value=""></td>' +
                 '<td><textarea name="items[' + item.index + '][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%" data-height="100"></textarea></td>' +
                 '</tr>';
             tbody.append(row);

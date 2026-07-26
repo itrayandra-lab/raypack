@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use App\Models\Company;
+use App\Models\PackagingType;
 use Carbon\Carbon;
 use Codedge\Fpdf\Fpdf\Fpdf;
 
@@ -175,7 +176,7 @@ class ProcurementOrderPrintFpdf extends Fpdf
             if ($item->item_type === 'INGREDIENT' && $item->ingredientTechnical) {
                 $itemName = $item->ingredientTechnical->ingredient_name;
             } elseif ($item->item_type === 'PACKAGING' && $item->packagingType) {
-                $itemName = $item->packagingType->package_name;
+                $itemName = PackagingType::formatDisplayName($item->packagingType);
             }
 
             $qty = rtrim(rtrim(number_format($item->quantity, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '');

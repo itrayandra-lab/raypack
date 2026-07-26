@@ -186,7 +186,7 @@
                                 <select name="status_filter" class="form-control input-sm">
                                     <option value="all">Semua Status</option>
                                     <option value="belum_selesai">Belum Selesai</option>
-                                    <option value="baru_dicek">Baru Dicek</option>
+                                    <option value="baru_dicek">Belum Booking</option>
                                     <option value="selesai">Selesai</option>
                                 </select>
                             </div>

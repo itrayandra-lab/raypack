@@ -186,7 +186,7 @@
                     <div class="row">
                         <div class="col-md-12">
                             <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
-                            <a href="{{ route('ppic.produksi.show', $production->id) }}" class="btn btn-default">Batal</a>
+                            <a href="{{ route('ppic.produksi.index') }}" class="btn btn-default">Batal</a>
                         </div>
                     </div>
                 </form>
@@ -608,15 +608,9 @@ $(document).ready(function () {
 
     function captureExistingBatches() {
         var data = {};
-        $('#batch-body tr').each(function() {
-            var $inputs = $(this).find('input, select');
-            var idx = null;
-            $inputs.each(function() {
-                var name = $(this).attr('name') || '';
-                var m = name.match(/items\[(\d+)\]/);
-                if (m) idx = m[1];
-            });
-            if (idx === null) return;
+        $('#batch-body tr').each(function(i) {
+            var idx = i + 1;  // match API 1-based index
+            var $inputs = $(this).find('input, select, textarea');
             data[idx] = {};
             $inputs.each(function() {
                 var name = $(this).attr('name') || '';
