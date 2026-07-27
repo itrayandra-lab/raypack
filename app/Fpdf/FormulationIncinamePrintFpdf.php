@@ -15,7 +15,7 @@ class FormulationIncinamePrintFpdf extends Fpdf
     protected $rm = 15;
     protected $printW;
     protected $colWidth;
-    protected $cW = [8, 48, 45, 14, 35, 30];
+    protected $cW = [8, 48, 42, 22, 35, 25];
     protected $rH = 6;
     protected $lH = 4;
     protected $lblW = 40;
@@ -276,7 +276,10 @@ class FormulationIncinamePrintFpdf extends Fpdf
 
         $no = 1;
         foreach ($this->flatRows as $row) {
-            $convFormatted = rtrim(rtrim(number_format($row['conversion'], 6, '.', ''), '0'), '.') . '%';
+            $convFormatted = rtrim(rtrim(number_format($row['conversion'], 12, '.', ''), '0'), '.') . '%';
+            if (strlen($convFormatted) > 12) {
+                $convFormatted = rtrim(rtrim(number_format($row['conversion'], 6, '.', ''), '0'), '.') . '%';
+            }
 
             $lines = max(
                 $this->countLines($row['ingredient_name'], $cW[1]),
@@ -325,7 +328,7 @@ class FormulationIncinamePrintFpdf extends Fpdf
 
         // Total row
         $totalConversion = array_sum(array_column($this->flatRows, 'conversion'));
-        $totalFormatted = rtrim(rtrim(number_format($totalConversion, 4, '.', ''), '0'), '.') . '%';
+        $totalFormatted = rtrim(rtrim(number_format($totalConversion, 6, '.', ''), '0'), '.') . '%';
 
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
