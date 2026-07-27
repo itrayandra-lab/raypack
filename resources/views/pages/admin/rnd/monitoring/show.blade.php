@@ -735,7 +735,7 @@
                                                            @foreach($inciMaps as $inciItem)
                                                            @php
                                                                $conv = ($detail->percentage / 100) * $inciItem->percentage_breakdown;
-                                                               $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
+                                                                $convFormatted = rtrim(rtrim(number_format($conv, 12, '.', ''), '0'), '.');
                                                                $percentBahan = rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.');
                                                                 $percentInci = rtrim(rtrim(number_format($inciItem->percentage_breakdown, 12, '.', ''), '0'), '.');
                                                            @endphp
@@ -764,7 +764,7 @@
                                                                             <td class="text-right conversion-cell" style="vertical-align: middle; background-color: #e8f5e9;">
                                                                                 <small><strong class="text-success conversion-value">
                                                                                     @php
-                                                                                        echo rtrim(rtrim(number_format($conversion, 8, '.', ''), '0'), '.');
+                                                                                         echo rtrim(rtrim(number_format($conversion, 12, '.', ''), '0'), '.');
                                                                                     @endphp%
                                                                                 </strong></small>
                                                                             </td>
@@ -792,7 +792,7 @@
                                                                                     }
                                                                                 }
                                                                             }
-                                                                            echo rtrim(rtrim(number_format($totalConversion, 8, '.', ''), '0'), '.');
+                                                                             echo rtrim(rtrim(number_format($totalConversion, 12, '.', ''), '0'), '.');
                                                                         @endphp%
                                                                     </strong>
                                                                 </td>
