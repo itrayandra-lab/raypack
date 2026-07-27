@@ -170,7 +170,7 @@
                                                                        <span style="color: #6c757d;">Breakdown:</span>
                                                                    </td>
                                                                    <td style="padding: 2px 0; vertical-align: top;">
-                                                                       <strong>{{ $inci['percentage_breakdown'] }}%</strong>
+                                                                        <strong>{{ rtrim(rtrim(number_format($inci['percentage_breakdown'], 12, '.', ''), '0'), '.') }}%</strong>
                                                                    </td>
                                                                </tr>
                                                                <tr>
