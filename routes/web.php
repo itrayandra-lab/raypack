@@ -564,6 +564,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('search/pos',         [PurchaseOrderController::class , 'searchPo'])->name('search-pos');
         Route::get('search/customers',   [PurchaseOrderController::class , 'searchCustomers'])->name('search-customers');
         Route::post('{id}/cancel',      [PurchaseOrderController::class , 'cancelPO'])->name('cancel');
+        Route::post('{id}/update-note', [PurchaseOrderController::class , 'updateNote'])->name('update-note');
 
         // Signoffs
         Route::post('{poId}/signoffs/{signoffId}/sign',     [PoSignoffController::class, 'sign'])->name('signoffs.sign');

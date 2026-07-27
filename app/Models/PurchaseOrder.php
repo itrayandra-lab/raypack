@@ -31,6 +31,7 @@ class PurchaseOrder extends Model
         'grand_total',
         'currency_id',
         'created_by',
+        'note',
     ];
 
     protected $casts = [

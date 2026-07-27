@@ -820,6 +820,21 @@ $(document).ready(function() {
                     $('#loading-indicator').hide();
                     delete pendingChanges[field];
                     console.log('Auto-save success:', field, value);
+
+                    if (field === 'netto') {
+                        var newNetto = parseFloat(value);
+                        if (!isNaN(newNetto) && newNetto > 0) {
+                            var totalQty = 0;
+                            $('#ingredients-tbody tr').each(function() {
+                                var pctText = $(this).find('td:nth-child(7)').text();
+                                var pct = parseFloat(pctText.replace('%', '').replace(',', '.')) || 0;
+                                var qty = (pct / 100) * newNetto;
+                                totalQty += qty;
+                                $(this).find('td:nth-child(8)').text(formatNumber(qty) + ' {{ $formula->unit }}');
+                            });
+                            $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(newNetto) + ' {{ $formula->unit }}');
+                        }
+                    }
                 },
                 error: function(xhr, status, error) {
                     $('#loading-indicator').hide();

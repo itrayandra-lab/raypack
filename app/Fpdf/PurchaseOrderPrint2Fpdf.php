@@ -288,6 +288,13 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
         $this->SetFillColor(220, 230, 220);
         $this->Cell($noteW, $noteH, '', 1, 0, 'L', true);
 
+        if ($po->note) {
+            $this->SetXY($this->lm + 1, $noteY + 6);
+            $this->SetTextColor(0, 0, 0);
+            $this->SetFont('Arial', '', 7);
+            $this->MultiCell($noteW - 2, 4, $po->note, 0, 'L');
+        }
+
         $sy = $noteY;
         if ($this->showPrices) {
             $taxAmt = $po->tax_status ? $po->tax : 0;

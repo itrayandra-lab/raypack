@@ -490,6 +490,7 @@ class PurchaseOrderController extends Controller
                 'grand_total' => $grandTotal,
                 'currency_id' => $request->currency_id,
                 'created_by' => Auth::id(),
+                'note' => $request->note,
             ]);
 
             foreach ($request->items as $item) {
@@ -691,6 +692,7 @@ class PurchaseOrderController extends Controller
                 'tax_status'  => $request->tax_status == 'yes' ? 1 : 0,
                 'tax'         => round((float)$taxAmount, 2),
                 'grand_total' => round((float)$grandTotal, 2),
+                'note'        => $request->note,
             ];
 
             $headerDiff = [];
@@ -882,6 +884,24 @@ class PurchaseOrderController extends Controller
             return response()->json(['success' => true, 'message' => 'Sales Order berhasil dihapus.']);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+        }
+    }
+
+    public function updateNote(Request $request, $id)
+    {
+        try {
+            $purchaseOrder = PurchaseOrder::findOrFail($id);
+            $purchaseOrder->update(['note' => $request->note]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Keterangan berhasil diperbarui.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui keterangan: ' . $e->getMessage()
+            ], 500);
         }
     }
 
