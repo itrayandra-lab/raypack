@@ -41,7 +41,7 @@
                     @foreach($ingredient->inciMaps as $inciMap)
                         <tr>
                             <td><strong>{{ $inciMap->inci_name }}</strong></td>
-                            <td>{{ number_format($inciMap->percentage_breakdown, 2) }}%</td>
+                            <td>{{ number_format($inciMap->percentage_breakdown, 12) }}%</td>
                             <td>
                                 <span class="badge badge-info">
                                     {{ $inciMap->ingredientFunction->function_name ?? '-' }}
