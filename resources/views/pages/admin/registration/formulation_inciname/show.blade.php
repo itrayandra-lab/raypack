@@ -280,7 +280,7 @@
                                                                    $conv = ($ingredient['percentage'] / 100) * $inciItem['percentage_breakdown'];
                                                                    $convFormatted = rtrim(rtrim(number_format($conv, 8, '.', ''), '0'), '.');
                                                                    $percentBahan = rtrim(rtrim(number_format($ingredient['percentage'], 3, '.', ''), '0'), '.');
-                                                                   $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 6, '.', ''), '0'), '.');
+                                                                    $percentInci = rtrim(rtrim(number_format($inciItem['percentage_breakdown'], 12, '.', ''), '0'), '.');
                                                                @endphp
                                                                <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">
                                                                    <div style="font-weight: bold; color: #667eea; margin-bottom: 5px;">{{ $inciItem['inci_name'] }}</div>
