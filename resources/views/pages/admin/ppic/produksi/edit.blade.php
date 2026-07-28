@@ -43,12 +43,20 @@
                     <div id="po-cards">
                         @php $ci = 0; @endphp
                         @foreach($poItemsData as $pidx => $pd)
-                        <div class="po-card" id="po-card-{{ $pd['id'] }}">
+                        @php
+                            $pdNetto = $pd['netto'] ?? 0;
+                            $pdTotal = $pd['qty_remaining'] * $pdNetto;
+                            $pdOhType = $pd['overhead_type'] ?? 'None';
+                            $pdOhVal = (float)($pd['overhead_value'] ?? 0);
+                            if ($pdOhType === 'Persentase') $pdTotal = $pdTotal * (1 + $pdOhVal / 100);
+                            elseif ($pdOhType === 'Nominal') $pdTotal = $pdTotal + $pdOhVal;
+                        @endphp
+                        <div class="po-card" id="po-card-{{ $pd['id'] }}" data-netto="{{ $pdNetto }}" data-overhead-type="{{ $pdOhType }}" data-overhead-value="{{ $pdOhVal }}">
                             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                                 <div>
                                     <div class="po-number">{{ $pd['po'] }}</div>
                                     <div class="po-info">{{ $pd['product'] }} — {{ $pd['formula'] }}</div>
-                                    <div class="po-info">Sisa: {{ $fmtNum($pd['qty_remaining']) }} {{ $uomSymbol }} | Bahan: {{ $pd['bb_cukup'] ?? 0 }} Cukup{{ ($pd['bb_kurang'] ?? 0) > 0 ? ', '.$pd['bb_kurang'].' Kurang' : '' }} | Booking: {{ $pd['bb_booking'] ?? 0 }}</div>
+                                    <div class="po-info">Qty: {{ $fmtNum($pd['qty_remaining']) }} {{ $uomSymbol }} | Netto: {{ $fmtNum($pdNetto) }} gr | Total: {{ $fmtNum($pdTotal) }} gr | Overhead: {{ $pdOhType !== 'None' ? $pdOhType.' '.$pdOhVal : '-' }} | Bahan: {{ $pd['bb_cukup'] ?? 0 }} Cukup{{ ($pd['bb_kurang'] ?? 0) > 0 ? ', '.$pd['bb_kurang'].' Kurang' : '' }} | Booking: {{ $pd['bb_booking'] ?? 0 }}</div>
                                 </div>
                                 <div style="display:flex;align-items:center;gap:6px;">
                                     <label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>
@@ -78,10 +86,10 @@
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label style="font-weight:700;color:#27ae60;">Total Produksi (<span id="total_uom_label2">{{ $uomSymbol }}</span>)</label>
+                                    <label style="font-weight:700;color:#27ae60;">Total Produksi (gr)</label>
                                     <div class="input-group">
-                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;" value="{{ $fmtNum($production->qty_production) }}">
-                                        <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;">{{ $uomSymbol }}</span>
+                                        <input type="text" id="total_production_display" class="form-control" readonly style="font-weight:700;color:#27ae60;" value="0">
+                                        <span class="input-group-addon" id="total_uom" style="font-weight:700;color:#27ae60;">gr</span>
                                     </div>
                                 </div>
                             </div>
@@ -214,11 +222,12 @@
                     <table class="table table-bordered table-striped" id="modal-table">
                         <thead>
                             <tr>
-                                <th style="width:40px;"><input type="checkbox" id="check-all"></th>
+                                <th style="width:40px;text-align:center;"><input type="checkbox" id="check-all"></th>
                                 <th>No. PO</th>
                                 <th>Produk</th>
                                 <th>Formula</th>
                                 <th>Sisa Qty</th>
+                                <th>Total Produksi</th>
                                 <th>Overhead</th>
                                 <th>Bahan</th>
                                 <th>Booking</th>
@@ -247,7 +256,13 @@
 .po-card .po-number { font-weight: 600; font-size: 13px; }
 .po-card .po-info { font-size: 11px; color: #666; }
 .po-card .po-qty-input { width: 120px; display: inline-block; }
-.modal-lg { width: 90%; max-width: 1100px; }
+.modal-lg { width: 95%; max-width: 1300px; }
+.check-item:checked, #check-all:checked { background-color: #03a9f4 !important; border-color: #03a9f4 !important; position: relative; }
+.check-item:checked::after, #check-all:checked::after { content: "\f00c"; font-family: 'FontAwesome'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 11px; color: #fff; }
+#modal-body tr { cursor: pointer; transition: background-color 0.15s ease; }
+#modal-body tr:hover { background-color: #e8f4fd !important; }
+#modal-body tr.row-checked { background-color: #d9edf7 !important; }
+#modal-body tr.row-checked:hover { background-color: #c4e4f5 !important; }
 </style>
 @endpush
 
@@ -256,8 +271,10 @@
 $(document).ready(function () {
 
     var selectedChecks = {};
+    var checkDataMap = {};
     var kgFactor = {{ $kgFactor }};
     var uomSymbol = '{{ $uomSymbol }}';
+    var uomSatuan = 'gr';
     var currentPage = 1;
     var searchTerm = '';
 
@@ -265,6 +282,16 @@ $(document).ready(function () {
         var id = $(this).data('check-id').toString();
         var val = parseFloat($(this).val()) || 0;
         selectedChecks[id] = val;
+    });
+
+    $('.po-card').each(function () {
+        var $card = $(this);
+        var id = $card.find('.po-qty-input').data('check-id').toString();
+        checkDataMap[id] = {
+            netto: parseFloat($card.data('netto')) || 0,
+            overhead_type: $card.data('overhead-type') || 'None',
+            overhead_value: parseFloat($card.data('overhead-value')) || 0,
+        };
     });
 
     $('#machine_id').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
@@ -295,21 +322,27 @@ $(document).ready(function () {
                 tbody.empty();
 
                 if (!res.results || res.results.length === 0) {
-                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
+                    tbody.html('<tr><td colspan="9" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
                     $('#modal-pagination').empty();
                     return;
                 }
 
                 $.each(res.results, function (i, d) {
-                    var checked = selectedChecks[d.id] !== undefined ? 'checked' : '';
+                    var isChecked = selectedChecks[d.id] !== undefined;
+                    var checked = isChecked ? 'checked' : '';
+                    var rowClass = isChecked ? ' class="row-checked"' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
-                    var row = '<tr>' +
-                        '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + '></td>' +
+                    var totalProd = d.total_produksi
+                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + (d.uom_satuan || 'gr') + '</small>'
+                        : '-';
+                    var row = '<tr' + rowClass + '>' +
+                        '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + ' style="-webkit-appearance:none;appearance:none;width:17px;height:17px;border:1px solid #ccc;border-radius:3px;background:#fff;cursor:pointer;vertical-align:middle;margin:0;outline:none;"></td>' +
                         '<td><strong>' + (d.po || '-') + '</strong></td>' +
                         '<td>' + (d.product || '-') + '</td>' +
                         '<td>' + (d.formula || '-') + '</td>' +
                         '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td><i class="fa fa-flask text-primary" style="margin-right:3px;"></i>' + totalProd + '</td>' +
                         '<td>' + oh + '</td>' +
                         '<td>' + bahan + '</td>' +
                         '<td>' + (d.bb_booking || '0') + '</td>' +
@@ -329,7 +362,12 @@ $(document).ready(function () {
                         .data('po_item_id', d.po_item_id || '')
                         .data('qty_remaining', d.qty_remaining || 0)
                         .data('overhead_type', d.overhead_type || 'None')
-                        .data('overhead_value', d.overhead_value || 0);
+                        .data('overhead_value', d.overhead_value || 0)
+                        .data('bb_cukup', d.bb_cukup || 0)
+                        .data('bb_kurang', d.bb_kurang || 0)
+                        .data('bb_booking', d.bb_booking || 0)
+                        .data('total_produksi', d.total_produksi || 0)
+                        .data('uom_satuan', d.uom_satuan || 'gr');
                 });
 
                 updateModalButtons();
@@ -338,7 +376,7 @@ $(document).ready(function () {
             error: function () {
                 $('#modal-search-spinner').hide();
                 $('#modal-loading').hide();
-                $('#modal-body').html('<tr><td colspan="8" class="text-center">Gagal memuat data.</td></tr>');
+                $('#modal-body').html('<tr><td colspan="9" class="text-center">Gagal memuat data.</td></tr>');
             }
         });
     }
@@ -367,11 +405,22 @@ $(document).ready(function () {
     });
 
     $('#check-all').on('change', function () {
-        $('#modal-body .check-item').prop('checked', $(this).is(':checked'));
+        var checked = $(this).is(':checked');
+        $('#modal-body .check-item').prop('checked', checked);
+        $('#modal-body tr').toggleClass('row-checked', checked);
         updateModalButtons();
     });
 
-    $(document).on('change', '.check-item', function () { updateModalButtons(); });
+    $(document).on('change', '.check-item', function () {
+        $(this).closest('tr').toggleClass('row-checked', $(this).is(':checked'));
+        updateModalButtons();
+    });
+
+    $(document).on('click', '#modal-body tr', function (e) {
+        if ($(e.target).closest('input, a, button, select').length) return;
+        var cb = $(this).find('.check-item');
+        cb.prop('checked', !cb.is(':checked')).trigger('change');
+    });
 
     function updateModalButtons() {
         var count = $('#modal-body .check-item:checked').length;
@@ -423,8 +472,8 @@ $(document).ready(function () {
                 uomSymbol = res.uomSymbol;
                 kgFactor = res.kgFactor;
                 $('#total_uom_label').text(uomSymbol);
-                $('#total_uom_label2').text(uomSymbol);
-                $('#total_uom').text(uomSymbol);
+                $('#total_uom_label2').text('gr');
+                $('#total_uom').text('gr');
                 $('.batch-uom').text(uomSymbol);
                 $('#product_id').val(res.product_id);
                 $('#formula_id').val(res.formula_id);
@@ -434,6 +483,7 @@ $(document).ready(function () {
                 $('#overhead_value_display').val(fmt(res.overhead_value || 0));
 
                 selectedChecks = {};
+                checkDataMap = {};
                 var $cards = $('#po-cards');
                 $cards.empty();
 
@@ -448,12 +498,23 @@ $(document).ready(function () {
                 $.each(res.poItemsData, function (i, d) {
                     names.push(d.po);
                     selectedChecks[d.id.toString()] = d.qty_remaining;
-                    var card = '<div class="po-card" id="po-card-' + d.id + '">' +
+                    var netto = d.netto || 0;
+                    var ohType = d.overhead_type || 'None';
+                    var ohVal = d.overhead_value || 0;
+                    var cardBase = d.qty_remaining * netto;
+                    var cardTotal = cardBase;
+                    if (ohType === 'Persentase') cardTotal = cardBase * (1 + ohVal / 100);
+                    else if (ohType === 'Nominal') cardTotal = cardBase + ohVal;
+                    var ohDisplay = (ohType !== 'None') ? ohType + ' ' + ohVal : '-';
+
+                    checkDataMap[d.id.toString()] = { netto: netto, overhead_type: ohType, overhead_value: ohVal };
+
+                    var card = '<div class="po-card" id="po-card-' + d.id + '" data-netto="' + netto + '" data-overhead-type="' + ohType + '" data-overhead-value="' + ohVal + '">' +
                         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                             '<div>' +
                                 '<div class="po-number">' + d.po + '</div>' +
                                 '<div class="po-info">' + d.product + ' — ' + d.formula + '</div>' +
-                                '<div class="po-info">Sisa: ' + fmt(d.qty_remaining) + ' ' + uomSymbol + '</div>' +
+                                '<div class="po-info">Qty: ' + fmt(d.qty_remaining) + ' ' + uomSymbol + ' | Netto: ' + fmt(netto) + ' gr | Total: ' + fmt(cardTotal) + ' gr | Overhead: ' + ohDisplay + '</div>' +
                             '</div>' +
                             '<div style="display:flex;align-items:center;gap:6px;">' +
                                 '<label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>' +
@@ -473,6 +534,8 @@ $(document).ready(function () {
 
                 $('#po_display').val(names.join(', '));
                 $('#detail-form').show();
+                $('#total_uom_label2').text(uomSymbol);
+                $('#total_uom').text(uomSymbol);
                 $('#batch-body').empty();
                 $('#batch-section').hide();
                 updateTotals();
@@ -501,16 +564,28 @@ $(document).ready(function () {
         $('#qty_production').val(totalQty);
         $('#header-total-qty').text(fmt(totalQty));
 
-        var netto = parseFloat($('#netto').val()) || 0;
-        var totalBase = totalQty * netto;
-        var ohType = $('#overhead_type_hidden').val();
-        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalKg = totalBase * kgFactor;
-        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
-        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
+        var totalWithOH = 0;
+        var totalBase = 0;
+        var perCardNettos = [];
 
-        $('#total_production_display').val(fmt(totalQty));
-        $('#total_production_hidden').val(totalQty);
+        $('.po-qty-input').each(function () {
+            var checkId = $(this).data('check-id').toString();
+            var cardQty = parseFloat($(this).val()) || 0;
+            var cd = checkDataMap[checkId];
+            if (!cd) return;
+            var cardBase = cardQty * cd.netto;
+            var cardTotal = cardBase;
+            if (cd.overhead_type === 'Nominal') cardTotal = cardBase + cd.overhead_value;
+            else if (cd.overhead_type === 'Persentase') cardTotal = cardBase * (1 + cd.overhead_value / 100);
+            totalWithOH += cardTotal;
+            totalBase += cardBase;
+            perCardNettos.push({ qty: cardQty, netto: cd.netto });
+        });
+
+        var totalKg = totalWithOH * kgFactor;
+
+        $('#total_production_display').val(fmt(totalWithOH));
+        $('#total_production_hidden').val(totalWithOH);
         $('#total_kg_display').val(fmt(totalKg));
 
         autoSelectMachine(totalKg);
@@ -555,16 +630,31 @@ $(document).ready(function () {
 
     function calculateTotal(manualLot) {
         var qtyProd = getTotalQty();
-        var netto = parseFloat($('#netto').val()) || 0;
-        var totalBase = qtyProd * netto;
-        var ohType = $('#overhead_type_hidden').val();
-        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalKg = totalBase * kgFactor;
-        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
-        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
 
-        $('#total_production_display').val(fmt(qtyProd));
-        $('#total_production_hidden').val(qtyProd);
+        var totalWithOH = 0;
+        var perCardNettos = [];
+
+        $('.po-qty-input').each(function () {
+            var checkId = $(this).data('check-id').toString();
+            var cardQty = parseFloat($(this).val()) || 0;
+            var cd = checkDataMap[checkId];
+            if (!cd) return;
+            var cardBase = cardQty * cd.netto;
+            var cardTotal = cardBase;
+            if (cd.overhead_type === 'Nominal') cardTotal = cardBase + cd.overhead_value;
+            else if (cd.overhead_type === 'Persentase') cardTotal = cardBase * (1 + cd.overhead_value / 100);
+            totalWithOH += cardTotal;
+            perCardNettos.push({ qty: cardQty, netto: cd.netto });
+        });
+
+        var avgNetto = perCardNettos.length > 0
+            ? perCardNettos.reduce(function (s, c) { return s + c.netto * c.qty; }, 0) / perCardNettos.reduce(function (s, c) { return s + c.qty; }, 0)
+            : 0;
+
+        var totalKg = totalWithOH * kgFactor;
+
+        $('#total_production_display').val(fmt(totalWithOH));
+        $('#total_production_hidden').val(totalWithOH);
         $('#total_kg_display').val(fmt(totalKg));
 
         var machineId = $('#machine_id').val();
@@ -573,9 +663,10 @@ $(document).ready(function () {
         if (totalKg > 0 && machineId && productId) {
             $('#calc-loading').show();
             var postData = {
-                product_id: productId, total_qty: qtyProd, netto: netto,
+                product_id: productId, total_qty: qtyProd, netto: avgNetto,
                 machine_id: machineId, uom: uomSymbol,
-                overhead_type: ohType, overhead_value: ohValue,
+                overhead_type: $('#overhead_type_hidden').val(),
+                overhead_value: parseFloat($('#overhead_value_display').val()) || 0,
                 _token: '{{ csrf_token() }}'
             };
             if (manualLot && manualLot > 0) {

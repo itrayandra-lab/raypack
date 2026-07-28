@@ -944,7 +944,7 @@ class ProduksiController extends Controller
                 'overhead_type' => $c->overhead_type,
                 'overhead_value' => (float) $c->overhead_value,
                 'total_produksi' => (float) ($c->total_produksi ?? 0),
-                'uom_satuan' => $c->poItem?->uom?->symbol ?? 'ml',
+                'uom_satuan' => 'gr',
                 'bb_cukup' => $cukup,
                 'bb_kurang' => $kurang,
                 'bb_booking' => $booking,

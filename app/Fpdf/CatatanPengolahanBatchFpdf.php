@@ -626,7 +626,6 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
             ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s'],
-            ['Waktu Viscosity', $spec?->viscosity_time_standard ?? ''],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
             ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
@@ -644,6 +643,79 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             $this->Cell($mutuCols[4], 5, '', 1);
             $this->Ln();
         }
+
+        // Baris Kesimpulan — masih dalam tabel mutu
+        // No(kosong) | Pengecekan("Kesimpulan") | Standar(kosong) | Hasil(☐ Diluluskan) | Ket(☐ Ditolak)
+        $this->checkPageBreak(16);
+        $rowKesH = 8;
+        $boxSize = 4;
+
+        $yKes = $this->GetY();
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yKes, $mutuCols[0], $rowKesH);
+
+        // Kolom Pengecekan — "Kesimpulan"
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yKes, $mutuCols[1], $rowKesH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xPck + 1, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[1] - 2, 5, 'Kesimpulan', 0, 0, 'L');
+
+        // Kolom Standar — kosong
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yKes, $mutuCols[2], $rowKesH);
+
+        // Kolom Hasil — ☐ Diluluskan
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yKes, $mutuCols[3], $rowKesH);
+        $this->Rect($xHasil + 2, $yKes + ($rowKesH - $boxSize) / 2, $boxSize, $boxSize);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xHasil + 2 + $boxSize + 2, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[3] - $boxSize - 6, 5, 'Diluluskan', 0, 0, 'L');
+
+        // Kolom Ket — ☐ Ditolak
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yKes, $mutuCols[4], $rowKesH);
+        $this->Rect($xKet + 2, $yKes + ($rowKesH - $boxSize) / 2, $boxSize, $boxSize);
+        $this->SetXY($xKet + 2 + $boxSize + 2, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[4] - $boxSize - 6, 5, 'Ditolak', 0, 0, 'L');
+
+        $this->SetY($yKes + $rowKesH);
+
+        // Baris keterangan: No(kosong) | Pengecekan(teks italic 2 baris) | Standar(kosong) | Hasil(kosong) | Ket(kosong)
+        $this->checkPageBreak(14);
+        $yKet2    = $this->GetY();
+        $ketLineH = 4;
+        $ketLines = ['- Ditolak, mengisi lampiran penyimpangan.', '- Diluluskan, diserahkan ke gudang produk jadi.'];
+        $rowKetH  = count($ketLines) * $ketLineH + 4;
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yKet2, $mutuCols[0], $rowKetH);
+
+        // Kolom Pengecekan — teks italic
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yKet2, $mutuCols[1], $rowKetH);
+        $this->SetFont('Arial', 'I', 7);
+        $this->SetXY($xPck + 1, $yKet2 + 2);
+        foreach ($ketLines as $kl) {
+            $this->Cell($mutuCols[1] - 2, $ketLineH, $kl, 0, 1, 'L');
+            $this->SetX($xPck + 1);
+        }
+
+        // Kolom Standar — kosong
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yKet2, $mutuCols[2], $rowKetH);
+
+        // Kolom Hasil — kosong
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yKet2, $mutuCols[3], $rowKetH);
+
+        // Kolom Ket — kosong
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yKet2, $mutuCols[4], $rowKetH);
+
+        $this->SetY($yKet2 + $rowKetH);
 
         // 7. Rekonsiliasi
         $this->checkPageBreak(44);
