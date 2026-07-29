@@ -31,8 +31,17 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Template Pesan</label>
-                                <textarea id="bulk-konfirmasi-notes-template" class="form-control" rows="2">Apakah bahan *{nama_bahan}* tersedia di gudang? Kebutuhan: {qty} gr untuk Produk *{{ $_prodDisplayModal }}* (PO: {{ $_poN }}).</textarea>
-                                <small class="text-muted">Gunakan <code>{nama_bahan}</code> dan <code>{qty}</code> untuk placeholder yang akan diganti otomatis per item.</small>
+                                <textarea id="bulk-konfirmasi-notes-template" class="form-control" rows="6">Mohon cek ketersediaan bahan berikut:
+
+*Bahan:* {nama_bahan}
+*Kebutuhan:* {qty_kebutuhan} gr
+*Kekurangan:* {qty} gr
+*Stok tersedia saat ini:* {stok_tersedia} gr
+*Produk:* {{ $_prodDisplayModal }}
+*PO:* {{ $_poN }}
+
+Tolong cek segera.</textarea>
+                                <small class="text-muted">Gunakan <code>{nama_bahan}</code>, <code>{qty_kebutuhan}</code>, <code>{qty}</code>, dan <code>{stok_tersedia}</code> untuk placeholder.</small>
                             </div>
                         </div>
                     </div>

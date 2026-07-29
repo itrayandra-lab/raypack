@@ -84,7 +84,6 @@
                                     <th style="width:1%;white-space:nowrap;">No</th>
                                     <th style="width:40%;">Nama Bahan</th>
                                     <th style="width:14%;">No. Batch BB</th>
-                                    <th style="width:10%;">Stok Total Saat Ini</th>
                                     <th style="width:10%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:10%;">Qty Booking</th>
                                     <th style="width:8%;">Status</th>
@@ -121,12 +120,6 @@
                                     <td>{{ $batchNo }}</td>
                                     <td class="text-right">
                                         @if($is_unlimited) Unlimited
-                                        @else{{ fmt_qty($qtyTotal) }} gr
-                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
-                                        @endif
-                                    </td>
-                                    <td class="text-right">
-                                        @if($is_unlimited) Unlimited
                                         @else{{ fmt_qty($qtyAvail) }} gr
                                         @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
                                         @endif
@@ -159,7 +152,6 @@
                                     <th style="width:1%;white-space:nowrap;">No</th>
                                     <th style="width:22%;">Nama Bahan</th>
                                     <th style="width:12%;">No. Batch BB</th>
-                                    <th style="width:8%;">Stok Total Saat Ini</th>
                                     <th style="width:8%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:8%;">Qty Booking</th>
                                     <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
@@ -203,12 +195,6 @@
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
                                     @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
                                     <td>{{ $batchNo }}</td>
-                                    <td class="text-right">
-                                        @if($is_unlimited) Unlimited
-                                        @else{{ fmt_qty($qtyTotal) }} gr
-                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
-                                        @endif
-                                    </td>
                                     <td class="text-right">
                                         @if($is_unlimited) Unlimited
                                         @else{{ fmt_qty($qtyAvail) }} gr
