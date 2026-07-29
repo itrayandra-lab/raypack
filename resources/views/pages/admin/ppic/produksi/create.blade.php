@@ -277,7 +277,7 @@ $(document).ready(function () {
                         .data('product', d.product || '-')
                         .data('formula', d.formula || '-')
                         .data('netto', d.netto || 0)
-                        .data('uom', d.uom || 'gr')
+                        .data('uom', d.uom || 'pcs')
                         .data('uom_id', d.uom_id || '')
                         .data('product_id', d.product_id || '')
                         .data('formula_id', d.formula_id || '')
@@ -397,7 +397,7 @@ $(document).ready(function () {
         $('#po_display').val(names.join(', '));
 
         // Update all fields
-        uomSymbol = d.uom || 'gr';
+        uomSymbol = d.uom || 'pcs';
         kgFactor = (uomSymbol === 'kg' || uomSymbol === 'L') ? 1 : 0.001;
         $('#total_uom_label').text(uomSymbol);
         $('#total_uom_label2').text(uomSymbol);

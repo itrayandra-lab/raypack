@@ -164,8 +164,9 @@ class ProduksiController extends Controller
                     $nettoVal = (float)($pi->production_netto ?? 0);
                     $kgFactor = 0.001;
                     $qtyUnit = ($nettoVal > 0) ? $pi->qty / ($nettoVal * $kgFactor) : 0;
+                    $uomSymbol = $pi->uom_symbol ?? 'pcs';
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $fmtQty($qtyUnit) . ' unit</span>'
+                        .                 '<span>Qty: ' . $fmtQty($qtyUnit) . ' ' . $uomSymbol . '</span>'
                         . '</div>';
                 })
                 ->addColumn('status_produksi', function($pi) {
@@ -583,7 +584,7 @@ class ProduksiController extends Controller
         } elseif ($production->check && $production->check->uom) {
             $actualUom = $production->check->uom->symbol;
         }
-        $uomSymbol = 'unit';
+        $uomSymbol = $actualUom;
         $kgFactor = in_array($actualUom, ['kg', 'L']) ? 1 : 0.001;
 
         $machines = ResourceMachine::where('status', 'Active')
@@ -664,7 +665,7 @@ class ProduksiController extends Controller
             $actualUom = $first->uom->symbol;
             $kgFactor = in_array($actualUom, ['kg', 'L']) ? 1 : 0.001;
         }
-        $uomSymbol = 'unit';
+        $uomSymbol = $actualUom;
 
         $poItemsData = $checks->map(function($c) use ($production) {
             $consumedByOthers = $c->productions()
@@ -929,7 +930,7 @@ class ProduksiController extends Controller
                 'product' => $productName,
                 'formula' => $formulaNo,
                 'netto' => $c->netto_produk,
-                'uom' => 'unit',
+                'uom' => $c->uom?->symbol ?? 'pcs',
                 'uom_id' => $c->uom_id,
                 'qty_po' => $c->poItem->qty ?? 0,
                 'qty_remaining' => $qty,
