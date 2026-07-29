@@ -406,6 +406,188 @@ class PpicMaterialCheckController extends Controller
         return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page'));
     }
 
+    public function printMaterialCheck($check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+
+        $data = PpicMaterialCheck::with([
+            'poItem.purchaseOrder.customer',
+            'poItem.product.brand',
+            'poItem.uom',
+            'poItem.formula.details.ingredientMaster',
+            'poItem.formula.details.supplier',
+            'purchaseOrder',
+            'uom',
+            'creator',
+        ])->findOrFail($check);
+
+        $formula = $data->poItem?->formula;
+        if (!$formula || $formula->details->isEmpty()) {
+            abort(404, 'Formula tidak ditemukan');
+        }
+
+        $totalProduksi = (float)($data->total_produksi ?? $this->service->calculateTotalProduksi(
+            (float)$data->qty_produksi,
+            (float)$data->netto_produk,
+            $data->overhead_type ?? 'None',
+            (float)($data->overhead_value ?? 0)
+        ));
+
+        $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
+
+        $unlimitedIds = \App\Models\IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
+            ->where('is_unlimited', true)
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->toArray();
+
+        // Load reserves (booked stocks) for this check
+        $bookedIngredientIds = collect();
+        $consumedIngredientIds = collect();
+        if ($data->purchaseOrder) {
+            $poNumber = $data->purchaseOrder->po_number;
+            $reserves = \App\Models\StockReserve::where('reference_no', $poNumber)
+                ->whereIn('status', ['Pending', 'Consumed'])
+                ->where('ppic_material_check_id', $data->id)
+                ->whereHas('stock.ingredientTechnical')
+                ->with('stock.ingredientTechnical')
+                ->get();
+
+            $pendingReserves = $reserves->where('status', 'Pending');
+            $consumedReserves = $reserves->where('status', 'Consumed');
+
+            $bookedIngredientIds = $pendingReserves
+                ->groupBy(fn($r) => $r->stock->ingredientTechnical->ingredient_master_id)
+                ->map->sum('qty_number');
+
+            $consumedIngredientIds = $consumedReserves
+                ->groupBy(fn($r) => $r->stock->ingredientTechnical->ingredient_master_id)
+                ->map->sum('qty_number');
+        }
+
+        $allReserves = $data->reserves()->where('status', '!=', 'Cancelled')
+            ->with('stock.ingredientTechnical.ingredientMaster')
+            ->get();
+        $reservesByIng = $allReserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
+
+        $details = $materialNeeds->map(function ($need) use ($formula, $unlimitedIds, $bookedIngredientIds, $consumedIngredientIds) {
+            $fd = $formula->details->firstWhere('id', $need['formula_detail_id']);
+            $isUnlimited = in_array($need['ingredient_master_id'], $unlimitedIds);
+
+            $status = $isUnlimited ? 'CUKUP' : $need['status_ketersediaan'];
+            $stok = $isUnlimited ? null : round($need['stok_gudang'], 3);
+            $kekurangan = $isUnlimited ? 0 : round($need['selisih_kekurangan'], 3);
+
+            $pendingQty = (float)($bookedIngredientIds->get($need['ingredient_master_id']) ?? 0);
+            $consumedQty = (float)($consumedIngredientIds->get($need['ingredient_master_id']) ?? 0);
+            $totalBooked = $pendingQty + $consumedQty;
+            $isBooked = $totalBooked >= round($need['qty_kebutuhan'], 3);
+            if ($isBooked) {
+                $status = 'CUKUP';
+                $kekurangan = 0;
+            }
+
+            return [
+                'ingredient_master_id' => $need['ingredient_master_id'],
+                'nama_bahan'           => $fd?->ingredientMaster?->name ?? '-',
+                'supplier_name'        => $fd?->supplier ? trim(($fd->supplier->prefix ?? '') . ' ' . ($fd->supplier->supplier_name ?? $fd->supplier->full_name ?? '')) : '-',
+                'percentage'           => $need['percentage'],
+                'qty_kebutuhan'        => $need['qty_kebutuhan'],
+                'stok_gudang'          => $stok,
+                'status_ketersediaan'  => $status,
+                'selisih_kekurangan'   => $kekurangan,
+                'is_unlimited'         => $isUnlimited,
+            ];
+        });
+
+        $pdf = new \App\Fpdf\MaterialCheckPrintFpdf($data, $details, $reservesByIng);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function calculatorPrint(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+
+        $request->validate([
+            'po_item_id'      => 'required|exists:t_purchase_orders_items,id',
+            'qty_produksi'    => 'required|numeric|min:0.001',
+            'overhead_type'   => 'in:Persentase,Nominal,None',
+            'overhead_value'  => 'numeric|min:0',
+        ]);
+
+        $poItem = PurchaseOrderItem::with([
+            'purchaseOrder.customer',
+            'product.brand',
+            'formula.details.ingredientMaster',
+            'formula.details.supplier',
+            'uom',
+        ])->findOrFail($request->po_item_id);
+
+        if (!$poItem->formula || $poItem->formula->status !== 'release') {
+            abort(422, 'Formula belum release.');
+        }
+
+        $nettoProduk = (float) $poItem->netto;
+        $qtyProduksi = (float) $request->qty_produksi;
+        $overheadType = $request->overhead_type ?? 'None';
+        $overheadValue = (float) ($request->overhead_value ?? 0);
+
+        $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+        $materialNeeds = $this->service->checkStockAvailability(
+            $this->service->calculateMaterialNeeds($poItem->formula->details, $totalProduksi)
+        );
+
+        $unlimitedIds = \App\Models\IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
+            ->where('is_unlimited', true)
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->toArray();
+
+        $uomSymbol = $poItem->uom ? $poItem->uom->symbol : 'gr';
+
+        $details = $materialNeeds->map(function ($need) use ($poItem, $unlimitedIds) {
+            $formulaDetail = $poItem->formula->details->firstWhere('id', $need['formula_detail_id']);
+            $isUnlimited = in_array($need['ingredient_master_id'], $unlimitedIds);
+            $status = $isUnlimited ? 'CUKUP' : $need['status_ketersediaan'];
+            $kekurangan = $isUnlimited ? 0 : round($need['selisih_kekurangan'], 3);
+            $stok = $isUnlimited ? null : round($need['stok_gudang'], 3);
+
+            return [
+                'nama_bahan'          => optional($formulaDetail->ingredientMaster)->name ?? '-',
+                'supplier'            => optional($formulaDetail->supplier)->full_name ?? '-',
+                'percentage'          => (float) $need['percentage'],
+                'qty_kebutuhan'       => round($need['qty_kebutuhan'], 3),
+                'stok_gudang'         => $stok,
+                'status_ketersediaan' => $status,
+                'selisih_kekurangan'  => $kekurangan,
+                'is_unlimited'        => $isUnlimited,
+            ];
+        })->toArray();
+
+        $fpdf = new \App\Fpdf\MaterialCheckCalculatorPrintFpdf(
+            $poItem,
+            $totalProduksi,
+            $nettoProduk,
+            $qtyProduksi,
+            $overheadType,
+            $overheadValue,
+            $details,
+            $uomSymbol
+        );
+
+        $content = $fpdf->build();
+
+        return response($content, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $fpdf->getFilename() . '"',
+        ]);
+    }
+
     public function getDetailHistory($check)
     {
         $check = PpicMaterialCheck::findOrFail($check);

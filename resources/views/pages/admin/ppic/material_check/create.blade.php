@@ -324,6 +324,9 @@
                         <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                             <h3 class="panel-title"><i class="fa fa-calculator"></i> Kalkulator Kebutuhan Bahan Baku Realtime Untuk
                                 {{ $formula->formula_no }}</h3>
+                            <button type="button" class="btn btn-danger btn-sm" id="btn-calc-print">
+                                <i class="fa fa-print"></i> Print PDF
+                            </button>
                         </div>
                         <div class="panel-body">
                             <div class="table-responsive">
@@ -725,6 +728,22 @@
                     $('#spec-loading').hide();
                     $('#spec-not-found').show();
                 });
+            });
+
+            $('#btn-calc-print').on('click', function() {
+                var qty = $('#qty_produksi').val();
+                if (!qty || parseFloat(qty) <= 0) {
+                    alert('Isi Qty Produksi terlebih dahulu.');
+                    return;
+                }
+                var overheadType = $('#overhead_type').val();
+                var overheadValue = $('#overhead_value').val() || 0;
+                var url = '{{ route('ppic.material-check.calculator-print') }}'
+                    + '?po_item_id={{ $poItem->id }}'
+                    + '&qty_produksi=' + encodeURIComponent(qty)
+                    + '&overhead_type=' + encodeURIComponent(overheadType)
+                    + '&overhead_value=' + encodeURIComponent(overheadValue);
+                window.open(url, '_blank');
             });
         });
     </script>

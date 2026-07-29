@@ -43,6 +43,9 @@
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                     <div style="display:flex;gap:6px;align-items:center;">
+                        <a href="{{ route('ppic.material-check.print', $data->id) }}" target="_blank" class="btn btn-info btn-sm" style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
+                            <i class="fa fa-print"></i> Print PDF
+                        </a>
                         <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
