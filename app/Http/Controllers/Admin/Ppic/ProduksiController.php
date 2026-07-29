@@ -1345,27 +1345,7 @@ class ProduksiController extends Controller
                     $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
                     for ($r = 0; $r < $totalSubRows; $r++) {
-                        if (Fpdf::GetY() > $pageH - 30) {
-                            $botY = Fpdf::GetY();
-                            Fpdf::Line($margin, $botY, $margin + $tw, $botY);
-                            Fpdf::AddPage('P', 'A4');
-                            $newY = Fpdf::GetY();
-                            Fpdf::Line($margin, $newY, $margin + $tw, $newY);
-                            Fpdf::SetFont('Arial', 'B', 7.5);
-                            Fpdf::SetFillColor(230, 230, 230);
-                            Fpdf::SetTextColor(0, 0, 0);
-                            Fpdf::SetX($margin);
-                            foreach ($hdr as $j => $h) {
-                                $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                                Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
-                            }
-                            Fpdf::Ln();
-                            $hdrBot = Fpdf::GetY();
-                            Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
-                            Fpdf::SetTextColor(0, 0, 0);
-                        }
-
-$fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
+                        $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
                         Fpdf::SetFillColor($fill[0], $fill[1], $fill[2]);
 
                         // Total produksi dalam gram (sama seperti logika tampilan Ukuran Batch)
@@ -1385,14 +1365,122 @@ $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
                             $rowData = ['', '', '', $batchNo, '', $qtyTimbang, ''];
                         }
 
+                        // Calculate row height with manual word wrap
+                        $baseH = 5;
+                        $colW = $cw[1] - 2;
+                        $suppW = $cw[2] - 2;
                         Fpdf::SetFont('Arial', '', 6.5);
-                        Fpdf::SetX($margin);
-                        foreach ($rowData as $j => $v) {
-                            $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
-                            $pad = ($a === 'L' && $j !== 0) ? '  ' : '';
-                            Fpdf::Cell($cw[$j], 5, $pad . $v, 0, 0, $a, $fill[0] !== 255);
+                        $namaWrap = [];
+                        $suppWrap = [];
+                        if ($rowData[1] !== '') {
+                            $words = explode(' ', $rowData[1]);
+                            $line = '';
+                            foreach ($words as $w) {
+                                $test = $line === '' ? $w : $line . ' ' . $w;
+                                if (Fpdf::GetStringWidth($test) > $colW) {
+                                    if ($line !== '') { $namaWrap[] = $line; $line = $w; }
+                                    else { $namaWrap[] = $w; $line = ''; }
+                                } else { $line = $test; }
+                            }
+                            if ($line !== '') $namaWrap[] = $line;
                         }
-                        Fpdf::Ln();
+                        if ($rowData[2] !== '') {
+                            $words = explode(' ', $rowData[2]);
+                            $line = '';
+                            foreach ($words as $w) {
+                                $test = $line === '' ? $w : $line . ' ' . $w;
+                                if (Fpdf::GetStringWidth($test) > $suppW) {
+                                    if ($line !== '') { $suppWrap[] = $line; $line = $w; }
+                                    else { $suppWrap[] = $w; $line = ''; }
+                                } else { $line = $test; }
+                            }
+                            if ($line !== '') $suppWrap[] = $line;
+                        }
+                        $namaLines = count($namaWrap);
+                        $suppLines = count($suppWrap);
+                        $maxLines = max($namaLines, $suppLines);
+                        $rowH = max($baseH, $maxLines * 3 + 1);
+
+                        if (Fpdf::GetY() + $rowH > $pageH - 30) {
+                            $botY = Fpdf::GetY();
+                            Fpdf::Line($margin, $botY, $margin + $tw, $botY);
+                            Fpdf::AddPage('P', 'A4');
+                            $newY = Fpdf::GetY();
+                            Fpdf::Line($margin, $newY, $margin + $tw, $newY);
+                            Fpdf::SetFont('Arial', 'B', 7.5);
+                            Fpdf::SetFillColor(230, 230, 230);
+                            Fpdf::SetTextColor(0, 0, 0);
+                            Fpdf::SetX($margin);
+                            foreach ($hdr as $j => $h) {
+                                $a = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
+                                Fpdf::Cell($cw[$j], 7, ($a === 'C' ? '' : '  ') . $h, 0, 0, $a, true);
+                            }
+                            Fpdf::Ln();
+                            $hdrBot = Fpdf::GetY();
+                            Fpdf::Line($margin, $hdrBot, $margin + $tw, $hdrBot);
+                            Fpdf::SetTextColor(0, 0, 0);
+                        }
+
+                        $yr = Fpdf::GetY();
+                        $xh = $margin;
+
+                        // Draw fill background
+                        if ($fill[0] !== 255) {
+                            Fpdf::Rect($xh, $yr, $tw, $rowH, 'F');
+                        }
+
+                        Fpdf::SetFont('Arial', '', 6.5);
+
+                        // Col 0: No
+                        $noVal = $rowData[0] !== '' ? (string)$rowData[0] : '';
+                        if ($noVal !== '') {
+                            Fpdf::SetXY($xh, $yr + ($rowH - 4) / 2);
+                            Fpdf::Cell($cw[0], 4, $noVal, 0, 0, 'C');
+                        }
+                        $xh += $cw[0];
+
+                        // Col 1: Nama Bahan (wrapped with Cell)
+                        if ($rowData[1] !== '') {
+                            $lineY = $yr + 1;
+                            foreach ($namaWrap as $l) {
+                                Fpdf::SetXY($xh + 1, $lineY);
+                                Fpdf::Cell($colW, 3, $l, 0, 0, 'L');
+                                $lineY += 3;
+                            }
+                        }
+                        $xh += $cw[1];
+
+                        // Col 2: Supplier (wrapped with Cell)
+                        if ($rowData[2] !== '') {
+                            $lineY = $yr + 1;
+                            foreach ($suppWrap as $l) {
+                                Fpdf::SetXY($xh + 1, $lineY);
+                                Fpdf::Cell($suppW, 3, $l, 0, 0, 'L');
+                                $lineY += 3;
+                            }
+                        }
+                        $xh += $cw[2];
+
+                        // Col 3: No. Batch BB
+                        Fpdf::SetXY($xh + 2, $yr + ($rowH - 4) / 2);
+                        Fpdf::Cell($cw[3] - 2, 4, $rowData[3], 0, 0, 'L');
+                        $xh += $cw[3];
+
+                        // Col 4: Kebutuhan
+                        Fpdf::SetXY($xh, $yr + ($rowH - 4) / 2);
+                        Fpdf::Cell($cw[4], 4, $rowData[4], 0, 0, 'C');
+                        $xh += $cw[4];
+
+                        // Col 5: Qty Timbang
+                        Fpdf::SetXY($xh, $yr + ($rowH - 4) / 2);
+                        Fpdf::Cell($cw[5], 4, $rowData[5], 0, 0, 'C');
+                        $xh += $cw[5];
+
+                        // Col 6: Status
+                        Fpdf::SetXY($xh, $yr + ($rowH - 4) / 2);
+                        Fpdf::Cell($cw[6], 4, $rowData[6], 0, 0, 'C');
+
+                        Fpdf::SetY($yr + $rowH);
                     }
                 }
             } else {
@@ -1407,9 +1495,64 @@ $fill = ($d % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
             Fpdf::Ln(4);
         }
 
-        // Signature
-        if (Fpdf::GetY() < $pageH - 60) {
-            Fpdf::Ln(4);
+        // Signature Section
+        if (Fpdf::GetY() > $pageH - 65) {
+            Fpdf::AddPage('P', 'A4');
+        } else {
+            Fpdf::Ln(8);
+        }
+
+        // Signature boxes - Grip Kiri dan Kanan
+        $sigBoxW = 65;
+        $sigBoxH = 30;
+        $leftX = $margin + 5;  // Posisi kiri
+        $rightX = $pageW - $margin - $sigBoxW - 5;  // Posisi kanan
+        
+        $sigStartY = Fpdf::GetY();
+        
+        // === KOLOM KIRI: Diperiksa Oleh ===
+        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetXY($leftX, $sigStartY);
+        Fpdf::Cell($sigBoxW, 5, 'Diperiksa Oleh:', 0, 1, 'C');
+        
+        $boxStartY = Fpdf::GetY() + 2;
+        
+        // Tampilkan signature jika ada
+        if ($kop && $kop->reviewedBy && $kop->reviewedBy->employee && $kop->reviewedBy->employee->signature) {
+            $sigPath = public_path('storage/' . $kop->reviewedBy->employee->signature);
+            if (file_exists($sigPath)) {
+                Fpdf::Image($sigPath, $leftX + 5, $boxStartY + 2, $sigBoxW - 10, 15);
+            }
+        }
+        
+        // Garis bawah dashed untuk kolom kiri (manual loop)
+        Fpdf::SetLineWidth(0.2);
+        $dashLength = 2;
+        $gapLength = 1;
+        $lineY = $boxStartY + $sigBoxH;
+        for ($x = $leftX; $x < $leftX + $sigBoxW; $x += ($dashLength + $gapLength)) {
+            $endX = min($x + $dashLength, $leftX + $sigBoxW);
+            Fpdf::Line($x, $lineY, $endX, $lineY);
+        }
+        
+        // === KOLOM KANAN: Disetujui Oleh Gudang ===
+        Fpdf::SetFont('Arial', 'B', 8);
+        Fpdf::SetXY($rightX, $sigStartY);
+        Fpdf::Cell($sigBoxW, 5, 'Disetujui Oleh Gudang:', 0, 1, 'C');
+        
+        // Tampilkan signature jika ada
+        if ($kop && $kop->approvedBy && $kop->approvedBy->employee && $kop->approvedBy->employee->signature) {
+            $sigPath = public_path('storage/' . $kop->approvedBy->employee->signature);
+            if (file_exists($sigPath)) {
+                Fpdf::Image($sigPath, $rightX + 5, $boxStartY + 2, $sigBoxW - 10, 15);
+            }
+        }
+        
+        // Garis bawah dashed untuk kolom kanan (manual loop)
+        Fpdf::SetLineWidth(0.2);
+        for ($x = $rightX; $x < $rightX + $sigBoxW; $x += ($dashLength + $gapLength)) {
+            $endX = min($x + $dashLength, $rightX + $sigBoxW);
+            Fpdf::Line($x, $lineY, $endX, $lineY);
         }
 
         Fpdf::Output('I', 'Cetak_Batch_' . date('Ymd') . '.pdf');

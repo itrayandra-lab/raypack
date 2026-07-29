@@ -182,9 +182,26 @@
                                     $origTotal = $br['orig_total'] ?? 0;
                                     $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
                                     $reserveId = $br['reserve_id'] ?? null;
-                                    $is_unlimited = $br['is_unlimited'] ?? false;
+                                     $is_unlimited = $br['is_unlimited'] ?? false;
+                                     $no_booking = $br['no_booking'] ?? false;
+                                     $kebutuhan = $br['kebutuhan'] ?? 0;
                                 @endphp
-                                <tr>
+                                @if($no_booking)
+                                <tr class="text-muted" style="background:#f9f9f9;">
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;"></td>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $no }}</td>
+                                    <td><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>
+                                    <td>-</td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyAvail) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ fmt_qty($kebutuhan) }} gr</td>
+                                    <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
+                                </tr>
+                                @else
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
                                         <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]" checked
                                             value="1"
@@ -222,6 +239,7 @@
                                     </td>
                                 </tr>
                                 @php $rowIdx++; @endphp
+                                @endif
                                 @endfor
                                 @endforeach
                             </tbody>

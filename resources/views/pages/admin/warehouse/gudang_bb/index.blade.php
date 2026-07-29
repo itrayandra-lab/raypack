@@ -78,6 +78,7 @@
                                 <option value="reserved">Ada Booking</option>
                                 <option value="habis">Stok Habis</option>
                                 <option value="menipis">Stok Menipis</option>
+                        <option value="expired">Kadaluarsa</option>
                             </select>
                         </div>
                     </div>
@@ -192,6 +193,7 @@
                     @endcan
                     <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-info">
                         <i class="fa fa-download"></i> Booking Releases
+                        <span id="pending-booking-count" class="badge" style="background:#fff;color:#d73925;border:1px solid #d73925;">0</span>
                     </a>
                 </div>
 
@@ -718,6 +720,15 @@ $(document).ready(function () {
         $('#check-all-reserves').prop('checked', false).prop('indeterminate', false);
         $('#keluar-alert').hide();
         $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
+    });
+
+    // Fetch count of "Belum" bookings
+    $.get('{{ route("warehouse.gudang-bb.booking-releases.count-pending") }}', function(res) {
+        if (res.count > 0) {
+            $('#pending-booking-count').text(res.count).show();
+        } else {
+            $('#pending-booking-count').hide();
+        }
     });
 });
 </script>
