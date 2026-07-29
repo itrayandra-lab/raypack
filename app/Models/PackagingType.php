@@ -92,13 +92,15 @@ class PackagingType extends Model
         if (!empty($options['exclude_types'])) {
             $query->whereNotIn('type', (array) $options['exclude_types']);
         }
-
+ 
         if ($keyword) {
             $query->where(function ($q) use ($keyword) {
                 $q->where('package_name', 'like', "%{$keyword}%")
                   ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
                   ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"))
-                  ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                  ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"))
+                  ->orWhereHas('uom', fn($uq) => $uq->where('symbol', 'like', "%{$keyword}%")->orWhere('name', 'like', "%{$keyword}%"))
+                  ->orWhere('netto', 'like', "%{$keyword}%");
             });
         }
 

@@ -120,8 +120,7 @@
                         </tr>
                         <tr>
                             <th>Total Produksi</th>
-                            <td><strong class="text-primary">{{ fmtNum($check->total_produksi) }}</strong>
-                                unit</td>
+                            <td>-</td>
                             <th>Tanggal Cek</th>
                             <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
                         </tr>
@@ -180,14 +179,15 @@
                     <h3 class="panel-title"><i class="fa fa-list"></i> Detail Kebutuhan Kemasan</h3>
                     <div style="display: flex; align-items: center; gap: 8px;">
 
-                        <div id="bulk-action-bar" style="display:none;">
-                            <span class="text-muted" style="margin-right:8px;">
-                                <span id="selected-count">0</span> item dipilih
-                            </span>
-                            <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
-                                <i class="fa fa-shopping-cart"></i> Ajukan Semua Terpilih
-                            </button>
-                        </div>
+                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan" style="display:none;">
+                            <i class="fa fa-shopping-cart"></i> Ajukan <span class="badge" id="submit-count">0</span>
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-pr" style="display:none;">
+                            <i class="fa fa-times"></i> Batalkan Pengajuan <span class="badge" id="cancel-count">0</span>
+                        </button>
+                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-cancel-booking" style="display:none;">
+                            <i class="fa fa-undo"></i> Batalkan Booking <span class="badge" id="cancel-booking-count">0</span>
+                        </button>
 
                         @php
                             $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
@@ -212,7 +212,7 @@
                             <thead>
                                 <tr>
                                     <th style="width:35px;">
-                                        <input type="checkbox" id="check-all" title="Pilih semua yang bisa diajukan">
+                                        <input type="checkbox" id="check-all" title="Pilih semua">
                                     </th>
                                     <th style="width:35px;">#</th>
                                     <th>Nama Kemasan</th>
@@ -237,12 +237,14 @@
                                     <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}"
                                         data-detail-id="{{ $detail->id }}">
                                         <td>
-                                            @if ($bisaAjukan)
+                                            @if ($bisaAjukan || $detail->pr_item_id || $detail->stock_reserve_id)
                                                 <input type="checkbox" class="check-detail" value="{{ $detail->id }}"
                                                     data-nama="{{ $namaPT }}"
                                                     data-qty="{{ rtrim(rtrim(number_format($detail->selisih_kekurangan, 3, '.', ''), '0'), '.') }}"
                                                     data-supplier="{{ $detail->supplier_id ?? ($pt->supplier_id ?? '') }}"
-                                                    data-required-date="{{ now()->addDays(7)->format('Y-m-d') }}">
+                                                    data-supplier-name="{{ $supName }}"
+                                                    data-required-date="{{ now()->addDays(7)->format('Y-m-d') }}"
+                                                    data-action="{{ $detail->pr_item_id ? 'cancel' : ($detail->stock_reserve_id ? 'cancel-booking' : 'submit') }}">
                                             @else
                                                 <span class="text-muted">—</span>
                                             @endif
@@ -288,13 +290,6 @@
                                                 $reserveStatus = $detail->stockReserve?->status;
                                                 $reserveConsumed = $reserveStatus && !in_array($reserveStatus, ['Pending', 'Cancelled']);
                                             @endphp
-                                            @if (!$reserveConsumed)
-                                                <button type="button" class="btn btn-default btn-xs" data-toggle="modal"
-                                                    data-target="#modal-ubah-{{ $detail->id }}" title="Ubah Supplier">
-                                                    <i class="fa fa-truck"></i> Supplier
-                                                </button>
-                                            @endif
-
                                             @if ($bisaAlokasi)
                                                 @if ($detail->stock_reserve_id && $reserveStatus !== 'Cancelled')
                                                     @if ($reserveConsumed)
@@ -341,6 +336,13 @@
                                                         data-nama="{{ $namaPT }}">
                                                         <i class="fa fa-history"></i>
                                                     </button>
+                                                    <button type="button" class="btn btn-danger btn-xs btn-batal-ajukan"
+                                                        style="margin-left:2px;" title="Batalkan Pengajuan"
+                                                        data-detail-id="{{ $detail->id }}"
+                                                        data-check-id="{{ $check->id }}"
+                                                        data-nama="{{ $namaPT }}">
+                                                        <i class="fa fa-times"></i>
+                                                    </button>
                                                 @else
                                                     <button type="button" class="btn btn-warning btn-xs"
                                                         data-toggle="modal"
@@ -372,36 +374,6 @@
             $pt2 = $detail->packagingType;
             $namaPT2 = $pt2 ? $pt2->full_name : '-';
         @endphp
-
-        {{-- Modal Ubah Supplier --}}
-        <div class="modal fade" id="modal-ubah-{{ $detail->id }}" tabindex="-1" role="dialog">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <button type="button" class="close" data-dismiss="modal">&times;</button>
-                        <h4 class="modal-title"><i class="fa fa-truck"></i> Ubah Supplier: {{ $namaPT2 }}</h4>
-                    </div>
-                    <form action="{{ route('ppic.packaging-check.update-supplier', $check->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="detail_id" value="{{ $detail->id }}">
-                        <input type="hidden" name="packaging_type_id" value="{{ $detail->packaging_type_id }}">
-                        <div class="modal-body">
-                            <div class="form-group">
-                                <label>Supplier</label>
-                                <select name="supplier_id" id="sup-select-{{ $detail->id }}" class="form-control"
-                                    data-current-supplier="{{ $detail->supplier_id ?? ($pt2->supplier_id ?? '') }}">
-                                    <option value="">-- Memuat... --</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
 
         {{-- Modal Alokasi (CUKUP) --}}
         @if ($detail->status_ketersediaan === 'CUKUP' && !$detail->stock_reserve_id)
@@ -509,7 +481,7 @@
                     <div class="modal-content">
                         <div class="modal-header">
                             <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pengadaan: {{ $namaPT2 }}</h4>
+                            <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian: {{ $namaPT2 }}</h4>
                         </div>
                         <form action="{{ route('ppic.packaging-check.create-purchase-request', $check->id) }}"
                             method="POST" class="form-ajukan-pr" data-detail-id="{{ $detail->id }}">
@@ -555,13 +527,13 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Catatan</label>
-                                    <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk PO {{ $check->purchaseOrder->po_number }}</textarea>
+                                    <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk {{ $check->poItem && $check->poItem->product ? ($check->poItem->product->brand->brand_name ?? '') . ' ' . $check->poItem->product->name : $check->purchaseOrder->po_number }}</textarea>
                                 </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                                 <button type="submit" class="btn btn-warning btn-submit-pr">
-                                    <i class="fa fa-shopping-cart"></i> Ajukan ke Purchasing
+                                    <i class="fa fa-shopping-cart"></i> Ajukan Pembelian
                                 </button>
                             </div>
                         </form>
@@ -579,7 +551,7 @@
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">
-                        <i class="fa fa-shopping-cart"></i> Ajukan Pengadaan Massal
+                        <i class="fa fa-shopping-cart"></i> Ajukan Pembelian Massal
                         <small class="text-muted" id="bulk-modal-subtitle"></small>
                     </h4>
                 </div>
@@ -595,7 +567,7 @@
                     </div>
                     <div class="form-group">
                         <label>Catatan</label>
-                        <textarea id="bulk-note" class="form-control" rows="2">Pengajuan massal dari PPIC untuk PO {{ $check->purchaseOrder->po_number }}</textarea>
+                        <textarea id="bulk-note" class="form-control" rows="2">Pengajuan massal dari PPIC untuk Brand {{ $check->poItem && $check->poItem->product ? ($check->poItem->product->brand->brand_name ?? '') : '' }} Produk {{ $check->poItem && $check->poItem->product ? $check->poItem->product->name : $check->purchaseOrder->po_number }}</textarea>
                     </div>
                     <hr>
                     <h5><i class="fa fa-list"></i> Item yang Akan Diajukan:</h5>
@@ -615,7 +587,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                     <button type="button" class="btn btn-warning" id="btn-submit-bulk-pr">
-                        <i class="fa fa-shopping-cart"></i> Ajukan Semua ke Purchasing
+                        <i class="fa fa-shopping-cart"></i> Ajukan Pembelian Semua
                     </button>
                 </div>
             </div>
@@ -766,6 +738,56 @@ $(document).ready(function() {
                 }
             });
         }
+    });
+
+    $(document).on('click', '.btn-batal-ajukan', function() {
+        var $btn = $(this);
+        var detailId = $btn.data('detail-id');
+        var nama = $btn.data('nama');
+        var url = '{{ route("ppic.packaging-check.cancel-purchase-request", $check->id) }}';
+
+        Swal.fire({
+            icon: 'question',
+            title: 'Batalkan Pengajuan?',
+            html: 'Batalkan pengajuan pembelian untuk <strong>' + nama + '</strong>?<br><small class="text-muted">Data PR item akan dihapus.</small>',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Tidak',
+            confirmButtonText: 'Ya, Batalkan'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                var $origHtml = $btn.html();
+                $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        detail_id: detailId
+                    },
+                    success: function() {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: 'Pengajuan pembelian berhasil dibatalkan.',
+                            timer: 1500,
+                            showConfirmButton: false
+                        }).then(function() {
+                            location.reload();
+                        });
+                    },
+                    error: function(xhr) {
+                        $btn.prop('disabled', false).html($origHtml);
+                        var msg = 'Gagal membatalkan pengajuan.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
     });
 
     var notesTimer;

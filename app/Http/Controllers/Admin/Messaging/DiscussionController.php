@@ -22,6 +22,253 @@ class DiscussionController extends Controller
         return view('pages.admin.messaging.discussion.index', compact('page'));
     }
 
+    public function usersByDivision(Request $request)
+    {
+        $request->validate(['division_code' => 'required|string|max:50']);
+
+        $users = User::with('employee.division')
+            ->where('is_active', true)
+            ->whereHas('employee.division', fn($q) => $q->where('code_div', $request->division_code))
+            ->when($request->search, fn($q) => $q->where('name', 'like', "%{$request->search}%"))
+            ->orderBy('name')
+            ->paginate(10);
+
+        $results = $users->getCollection()->map(fn($user) => [
+            'id'   => $user->id,
+            'text' => $user->name . ' (' . ($user->employee->division->division_name ?? '-') . ')',
+            'name' => $user->name,
+        ]);
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => ['more' => $users->hasMorePages()],
+        ]);
+    }
+
+    public function sendActionRequest(Request $request)
+    {
+        $request->validate([
+            'receiver_id'  => 'required|exists:users,id',
+            'context_type' => 'required|string',
+            'context_id'   => 'required|integer',
+            'action_type'  => 'required|string',
+            'notes'        => 'required|string|max:2000',
+            'detail_id'    => 'nullable|integer',
+            'qty_kebutuhan' => 'nullable|numeric',
+            'prod_display' => 'nullable|string|max:500',
+            'po_number'    => 'nullable|string|max:100',
+            'silent'       => 'nullable|in:0,1,true,false',
+        ]);
+
+        $myId = Auth::id();
+        $receiverId = (int)$request->receiver_id;
+
+        $myConvIds = ConversationParticipant::where('participant_type', 'user')
+            ->where('participant_id', $myId)
+            ->pluck('conversation_id');
+
+        $receiverConvIds = ConversationParticipant::where('participant_type', 'user')
+            ->where('participant_id', $receiverId)
+            ->pluck('conversation_id');
+
+        $commonIds = array_intersect($myConvIds->toArray(), $receiverConvIds->toArray());
+
+        $conv = Conversation::whereIn('id', $commonIds)
+            ->whereNull('context_type')
+            ->first();
+
+        if (!$conv) {
+            $conv = Conversation::create([
+                'type'       => 'direct',
+                'created_by' => $myId,
+            ]);
+
+            ConversationParticipant::insert([
+                ['conversation_id' => $conv->id, 'participant_type' => 'user', 'participant_id' => $myId, 'role' => 'member', 'joined_at' => now()],
+                ['conversation_id' => $conv->id, 'participant_type' => 'user', 'participant_id' => $receiverId, 'role' => 'member', 'joined_at' => now()],
+            ]);
+        }
+
+        $payload = ['notes' => $request->notes, 'check_id' => (int)$request->context_id];
+        if ($request->filled('detail_id')) {
+            $payload['detail_id'] = (int)$request->detail_id;
+        }
+        if ($request->filled('qty_kebutuhan')) {
+            $payload['qty_kebutuhan'] = (float)$request->qty_kebutuhan;
+        }
+        if ($request->filled('prod_display')) {
+            $payload['prod_display'] = $request->prod_display;
+        }
+        if ($request->filled('po_number')) {
+            $payload['po_number'] = $request->po_number;
+        }
+        $payload['function_action'] = 't_purchase_request';
+        $payload['note_purchasing'] = 'Pengajuan dari Gudang instruksi PPIC untuk Produk ' . ($request->prod_display ?? '-');
+
+        \App\Models\ChatActionRequest::where('context_type', $request->context_type)
+            ->where('context_id', $request->context_id)
+            ->where('action_type', $request->action_type)
+            ->where('status', 'pending')
+            ->when($request->filled('detail_id'), fn($q) =>
+                $q->where('payload->detail_id', (int)$request->detail_id)
+            )
+            ->update(['status' => 'cancelled', 'resolved_at' => now()]);
+
+        $action = \App\Models\ChatActionRequest::create([
+            'conversation_id' => $conv->id,
+            'context_type'    => $request->context_type,
+            'context_id'      => $request->context_id,
+            'action_type'     => $request->action_type,
+            'status'          => 'pending',
+            'payload'         => $payload,
+            'requested_by'    => $myId,
+        ]);
+
+        $body = "🧾 *Konfirmasi Ketersediaan Bahan*\n"
+              . $request->notes . "\n\n"
+              . "Status: Menunggu konfirmasi";
+
+        $message = Message::create([
+            'conversation_id' => $conv->id,
+            'sender_id'       => $myId,
+            'body'            => $body,
+            'type'            => 'text',
+        ]);
+
+        $action->update(['message_id' => $message->id]);
+
+        MessageRead::firstOrCreate(
+            ['message_id' => $message->id, 'user_id' => $myId],
+            ['read_at' => now()]
+        );
+
+        $conv->touch();
+
+        $actionData = [
+            'action_request' => [
+                'id'          => $action->id,
+                'action_type' => $action->action_type,
+                'status'      => $action->status,
+                'payload'     => $action->payload,
+                'requested_by' => $action->requested_by,
+                'requester_name' => Auth::user()->name,
+                'can_resolve' => $action->requested_by !== Auth::id(),
+                'buttons'     => $this->getActionButtons($action->action_type),
+            ],
+        ];
+
+        try {
+            broadcast(new \App\Events\MessageSentBroadcast($message, $actionData));
+        } catch (\Throwable $e) {
+            \Log::warning('Broadcast message skipped: ' . $e->getMessage());
+        }
+
+        if (!$request->boolean('silent')) {
+            $this->notifyOtherParticipants($conv->id, $request->notes);
+        }
+
+        return response()->json([
+            'success'         => true,
+            'conversation_id' => $conv->id,
+            'message'         => 'Pesan berhasil dikirim',
+        ]);
+    }
+
+    public function resolveAction(Request $request)
+    {
+        $request->validate([
+            'action_id' => 'required|integer|exists:t_chat_action_requests,id',
+            'response'  => 'required|string|in:available,unavailable',
+        ]);
+
+        $action = \App\Models\ChatActionRequest::findOrFail($request->action_id);
+
+        if ($action->status !== 'pending') {
+            return response()->json(['success' => false, 'message' => 'Aksi sudah diproses sebelumnya'], 422);
+        }
+
+        if ($action->requested_by === Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak bisa merespon aksi sendiri'], 403);
+        }
+
+        $action->update([
+            'status'      => $request->response === 'available' ? 'approved' : 'rejected',
+            'resolved_by' => Auth::id(),
+            'resolved_at' => now(),
+        ]);
+
+        $cancelQuery = \App\Models\ChatActionRequest::where('context_type', $action->context_type)
+            ->where('context_id', $action->context_id)
+            ->where('action_type', $action->action_type)
+            ->where('status', 'pending');
+
+        $detailId = $action->payload['detail_id'] ?? null;
+        if ($detailId) {
+            $cancelQuery->where('payload->detail_id', $detailId);
+        }
+
+        $cancelQuery->update(['status' => 'cancelled', 'resolved_at' => now()]);
+
+        $label = $request->response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
+        $body = "Status: {$label}\n"
+              . "Dikonfirmasi oleh: " . Auth::user()->name;
+
+        $message = Message::create([
+            'conversation_id' => $action->conversation_id,
+            'sender_id'       => Auth::id(),
+            'body'            => $body,
+            'type'            => 'text',
+            'reply_to_id'     => $action->message_id,
+        ]);
+
+        MessageRead::firstOrCreate(
+            ['message_id' => $message->id, 'user_id' => Auth::id()],
+            ['read_at' => now()]
+        );
+
+        $action->conversation->touch();
+
+        try {
+            broadcast(new \App\Events\MessageSentBroadcast($message));
+        } catch (\Throwable $e) {
+            \Log::warning('Broadcast resolve message skipped: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Konfirmasi diterima: ' . ($request->response === 'available' ? 'Bahan tersedia' : 'Bahan tidak tersedia'),
+        ]);
+    }
+
+    public function actionRequestStatus(Request $request)
+    {
+        $request->validate([
+            'context_type' => 'required|string',
+            'context_id'   => 'required|integer',
+            'detail_id'    => 'nullable|integer',
+        ]);
+
+        $query = \App\Models\ChatActionRequest::with(['requester:id,name', 'resolver:id,name'])
+            ->where('context_type', $request->context_type)
+            ->where('context_id', $request->context_id);
+
+        if ($request->filled('detail_id')) {
+            $query->where('payload->detail_id', (int)$request->detail_id);
+        }
+
+        $actions = $query->orderBy('created_at', 'desc')->get()->map(fn($a) => [
+            'id'          => $a->id,
+            'status'      => $a->status,
+            'requester_name' => $a->requester->name ?? '-',
+            'resolved_by_name' => $a->resolver?->name ?? null,
+            'resolved_at' => $a->resolved_at ? $a->resolved_at->format('d/m/Y H:i') : null,
+            'created_at'  => $a->created_at->format('d/m/Y H:i'),
+            'notes'       => $a->payload['notes'] ?? '',
+        ]);
+
+        return response()->json(['actions' => $actions]);
+    }
+
     public function contacts(Request $request)
     {
         $search = $request->input('search');
@@ -122,7 +369,7 @@ class DiscussionController extends Controller
 
                 if (!$displayName) {
                     if ($isUser) {
-                        $displayName = $otherPart->name;
+                        $displayName = $conv->context_type ? $this->shortenName($otherPart->name) : $otherPart->name;
                     } else {
                         $displayName = 'Percakapan';
                     }
@@ -141,10 +388,11 @@ class DiscussionController extends Controller
                     'avatar' => $isSelfChat ? $this->getAvatarUrl($user) : ($isUser ? $this->getAvatarUrl($otherPart) : null),
                     'initials' => $isSelfChat ? $this->getInitials($user->name) : ($isUser ? $this->getInitials($otherPart->name) : '?'),
                     'last_message' => $lastMsg ? Str::limit($lastMsg->body, 60) : null,
-                    'last_sender' => $lastMsg?->sender?->name ?? null,
+                    'last_sender' => $lastMsg && $lastMsg->sender ? ($conv->context_type ? $this->shortenName($lastMsg->sender->name) : $lastMsg->sender->name) : null,
                     'last_time' => $lastMsg ? $this->formatTimeAgo($lastMsg->created_at) : null,
                     'unread' => $unread,
                     'is_self' => $isSelfChat,
+
                 ];
             });
 
@@ -172,27 +420,59 @@ class DiscussionController extends Controller
 
         $sliceIds = $allIds->slice($offset, $limit);
 
+        $allActions = \App\Models\ChatActionRequest::with(['requester:id,name', 'resolver:id,name'])
+            ->where('conversation_id', $conv->id)
+            ->get()
+            ->map(fn($a) => [
+                'id'          => $a->id,
+                'message_id'  => $a->message_id,
+                'action_type' => $a->action_type,
+                'status'      => $a->status,
+                'payload'     => $a->payload,
+                'requested_by' => $a->requested_by,
+                'requester_name' => $a->requester->name ?? '-',
+                'resolved_by_name' => $a->resolver?->name ?? null,
+                'resolved_at' => $a->resolved_at ? $a->resolved_at->format('d/m/Y H:i') : null,
+                'can_resolve' => $a->requested_by !== Auth::id() && $a->status === 'pending',
+                'buttons'     => $a->status === 'pending' ? $this->getActionButtons($a->action_type) : [],
+            ]);
+
         $messages = Message::whereIn('id', $sliceIds)
             ->with(['sender:id,name', 'replyTo:id,body,sender_id', 'replyTo.sender:id,name', 'reads.user:id,name'])
             ->orderBy('created_at', 'asc')
             ->get()
-            ->map(fn($m) => [
-                'id' => $m->id,
-                'body' => $m->body,
-                'created_at' => $m->created_at->format('d/m/Y H:i'),
-                'is_mine' => $m->sender_id === Auth::id(),
-                'sender' => ['id' => $m->sender_id, 'name' => $m->sender->name],
-                'reply_to' => $m->replyTo ? [
-                    'id' => $m->replyTo->id,
-                    'body' => $m->replyTo->body,
-                    'sender' => $m->replyTo->sender?->name ?? '-',
-                ] : null,
-                'reads' => $m->reads->map(fn($r) => [
-                    'user_id' => $r->user_id,
-                    'name' => $r->user->name ?? '-',
-                    'read_at' => $r->read_at->format('d/m H:i'),
-                ])->values(),
-            ]);
+            ->map(function ($m) use ($allActions) {
+                $actionRequest = null;
+                foreach ($allActions as $a) {
+                    if ($a['message_id'] && $a['message_id'] === $m->id) {
+                        $actionRequest = $a;
+                        break;
+                    }
+                    $notes = $a['payload']['notes'] ?? '';
+                    if (!$a['message_id'] && $notes && str_contains($m->body, $notes)) {
+                        $actionRequest = $a;
+                        break;
+                    }
+                }
+                return [
+                    'id' => $m->id,
+                    'body' => $m->body,
+                    'created_at' => $m->created_at->format('d/m/Y H:i'),
+                    'is_mine' => $m->sender_id === Auth::id(),
+                    'sender' => ['id' => $m->sender_id, 'name' => $m->sender->name],
+                    'reply_to' => $m->replyTo ? [
+                        'id' => $m->replyTo->id,
+                        'body' => $m->replyTo->body,
+                        'sender' => $m->replyTo->sender?->name ?? '-',
+                    ] : null,
+                    'reads' => $m->reads->map(fn($r) => [
+                        'user_id' => $r->user_id,
+                        'name' => $r->user->name ?? '-',
+                        'read_at' => $r->read_at->format('d/m H:i'),
+                    ])->values(),
+                    'action_request' => $actionRequest,
+                ];
+            });
 
         $hasMore = $offset > 0;
         $nextPage = $hasMore ? $page + 1 : null;
@@ -211,7 +491,7 @@ class DiscussionController extends Controller
             if ($isSelfChat) {
                 $displayName = Auth::user()->name . ' (catatan)';
             } elseif ($isUser) {
-                $displayName = $other->name;
+                $displayName = $conv->context_type ? $this->shortenName($other->name) : $other->name;
             } else {
                 $displayName = 'Percakapan';
             }
@@ -433,6 +713,29 @@ class DiscussionController extends Controller
         $message = Message::where('sender_id', Auth::id())->findOrFail($id);
         $message->delete();
         return response()->json(['message' => 'Pesan dihapus']);
+    }
+
+    private function getActionButtons(string $actionType): array
+    {
+        return match ($actionType) {
+            'warehouse_material_check' => [
+                ['key' => 'available', 'label' => 'Ada', 'style' => 'success'],
+                ['key' => 'unavailable', 'label' => 'Tidak Ada', 'style' => 'danger'],
+            ],
+            default => [],
+        };
+    }
+
+    private function shortenName(string $name): string
+    {
+        $parts = explode(' ', trim($name));
+        if (count($parts) <= 1) return $name;
+        $first = array_shift($parts);
+        $initials = '';
+        foreach ($parts as $p) {
+            $initials .= strtoupper(substr($p, 0, 1));
+        }
+        return $first . ' ' . $initials;
     }
 
     private function formatTimeAgo($date): string

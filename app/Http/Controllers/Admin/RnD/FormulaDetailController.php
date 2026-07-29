@@ -9,6 +9,7 @@ use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\Stock;
+use App\Models\StockReserve;
 use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
@@ -269,6 +270,48 @@ class FormulaDetailController extends Controller
         ]);
     }
 
+    public function checkBooking($id)
+    {
+        $detail = FormulaDetail::findOrFail($id);
+        $formula = $detail->formula;
+
+        $checkIds = PpicMaterialCheck::where('formula_id', $formula->id)->pluck('id');
+        $blocked = false;
+        $reasons = [];
+
+        if ($checkIds->isNotEmpty()) {
+            if (StockReserve::where('status', '!=', 'Cancelled')
+                ->whereIn('ppic_material_check_id', $checkIds)
+                ->whereHas('stock.ingredientTechnical', function ($q) use ($detail) {
+                    $q->where('ingredient_master_id', $detail->ingredient_master_id);
+                })
+                ->exists()
+            ) {
+                $blocked = true;
+                $reasons[] = 'booking stok aktif';
+            }
+
+            if (PpicMaterialCheckDetail::whereIn('check_id', $checkIds)
+                ->where('formula_detail_id', $id)
+                ->whereNotNull('pr_item_id')
+                ->exists()
+            ) {
+                $blocked = true;
+                $reasons[] = 'pengajuan pembelian aktif';
+            }
+        }
+
+        $message = '';
+        if ($blocked) {
+            $message = 'Tidak dapat memproses bahan karena memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.';
+        }
+
+        return response()->json([
+            'blocked' => $blocked,
+            'message' => $message
+        ]);
+    }
+
     public function destroy($id)
     {
         $detail = FormulaDetail::findOrFail($id);
@@ -280,6 +323,35 @@ class FormulaDetailController extends Controller
 
         $ingredientName = $detail->ingredientMaster?->name ?? '-';
         $ingredientId = $detail->ingredient_master_id;
+
+        $checkIds = PpicMaterialCheck::where('formula_id', $formula->id)->pluck('id');
+        if ($checkIds->isNotEmpty()) {
+            $reasons = [];
+
+            if (StockReserve::where('status', '!=', 'Cancelled')
+                ->whereIn('ppic_material_check_id', $checkIds)
+                ->whereHas('stock.ingredientTechnical', function ($q) use ($detail) {
+                    $q->where('ingredient_master_id', $detail->ingredient_master_id);
+                })
+                ->exists()
+            ) {
+                $reasons[] = 'booking stok aktif';
+            }
+
+            if (PpicMaterialCheckDetail::whereIn('check_id', $checkIds)
+                ->where('formula_detail_id', $id)
+                ->whereNotNull('pr_item_id')
+                ->exists()
+            ) {
+                $reasons[] = 'pengajuan pembelian aktif';
+            }
+
+            if ($reasons) {
+                return response()->json([
+                    'error' => 'Tidak dapat menghapus bahan karena memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.'
+                ], 422);
+            }
+        }
 
         $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
             ->with(['creator', 'details' => function ($q) use ($id) {
@@ -335,7 +407,38 @@ class FormulaDetailController extends Controller
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status ' . $formula->status_label . '.'], 403);
         }
 
-        $deletedIds = $details->pluck('id')->toArray();
+        $ingredientIds = $details->pluck('ingredient_master_id')->toArray();
+        $formulaDetailIds = $details->pluck('id')->toArray();
+        $checkIds = PpicMaterialCheck::where('formula_id', $formula->id)->pluck('id');
+        if ($checkIds->isNotEmpty()) {
+            $reasons = [];
+
+            if (StockReserve::where('status', '!=', 'Cancelled')
+                ->whereIn('ppic_material_check_id', $checkIds)
+                ->whereHas('stock.ingredientTechnical', function ($q) use ($ingredientIds) {
+                    $q->whereIn('ingredient_master_id', $ingredientIds);
+                })
+                ->exists()
+            ) {
+                $reasons[] = 'booking stok aktif';
+            }
+
+            if (PpicMaterialCheckDetail::whereIn('check_id', $checkIds)
+                ->whereIn('formula_detail_id', $formulaDetailIds)
+                ->whereNotNull('pr_item_id')
+                ->exists()
+            ) {
+                $reasons[] = 'pengajuan pembelian aktif';
+            }
+
+            if ($reasons) {
+                return response()->json([
+                    'error' => 'Tidak dapat menghapus bahan karena beberapa bahan memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.'
+                ], 422);
+            }
+        }
+
+        $deletedIds = $formulaDetailIds;
         $deletedIngredientNames = $details->pluck('ingredientMaster.name')->map(function ($name, $i) use ($details) {
             return $name ?? 'ID ' . $details[$i]->id;
         })->toArray();

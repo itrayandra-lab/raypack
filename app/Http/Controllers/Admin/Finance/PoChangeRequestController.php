@@ -357,6 +357,7 @@ class PoChangeRequestController extends Controller
             'price_per_qty' => 'Harga',
             'netto'         => 'Netto',
             'description'   => 'Deskripsi',
+            'note'          => 'Keterangan',
         ];
 
         return [

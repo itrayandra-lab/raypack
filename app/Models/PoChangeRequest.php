@@ -57,6 +57,7 @@ class PoChangeRequest extends Model
         $allowedHeaderFields = [
             'po_number', 'po_date', 'customer_id', 'brand_id', 'supplier_id',
             'po_category', 'currency_id', 'subtotal', 'tax_status', 'tax', 'grand_total',
+            'note',
         ];
 
         foreach ($this->details as $detail) {

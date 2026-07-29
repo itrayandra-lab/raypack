@@ -177,6 +177,7 @@
 <audio id="notif-sound" preload="none">
     <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACAf39/f4B/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AgH9/f3+AhICAgIGBgYGCgoKDg4ODhISEhYWFhYaGhoeHh4iIiImJiYqKioqLi4uMjIyNjY2Ojo6Pj4+QkJCRkZGSkpKTk5OUlJSVlZWWlpaXl5eYmJiZmZmampqbG5ubnJydnZ2enp6fn5+goKChoaGioqKjo6OkpKSlpaWmpqanp6eoqKipqamqqqqrq6usrKytra2urq6vr6+wsLCxsbGysrKzs7O0tLS1tbW2tra3t7e4uLi5ubm6urq7u7u8vLy9vb2+vr6/v7/AwMDBwcHCwsLDw8PExMTFxcXGxsbHx8fIyMjJycnKysrLy8vMzMzNzc3Ozs7Pz8/Q0NDR0dHS0tLT09PU1NTV1dXW1tbX19fY2NjZ2dna2trb29vc3Nzd3d3e3t7f39/g4ODh4eHi4uLj4+Pk5OTl5eXm5ubn5+fo6Ojp6enq6urr6+vs7Ozt7e3u7u7v7+/w8PDx8fHy8vLz8/P09PT19fX29vb39/f4+Pj5+fn6+vr7+/v8/Pz9/f3+/v7///8AAAAAv7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+">
 </audio>
+
 @endsection
 
 @push('scripts')
@@ -324,6 +325,7 @@ function renderConvItem(conv) {
         : esc(conv.initials);
     var unreadBadge = conv.unread > 0 ? '<div class="badge-unread">' + conv.unread + '</div>' : '';
     var activeClass = activeConvId == conv.id ? 'active' : '';
+    
     var preview = conv.last_message
         ? '<span style="color:#666;">' + esc(conv.last_sender) + ':</span> ' + esc(conv.last_message)
         : '<span style="color:#ccc;">Belum ada pesan</span>';
@@ -580,7 +582,11 @@ function renderMessages(messages) {
         if (m.reads && m.reads.length) {
             $el.find('.msg-reads-info').data('reads-data', m.reads);
         }
-        $container.append($el);
+    if (m.action_request) {
+        $el.find('.bubble-wrap > div:last-child').append(buildActionReply(m));
+        $el.attr('data-action-data', JSON.stringify(m.action_request));
+    }
+    $container.append($el);
     });
     scrollToBottom();
 }
@@ -597,8 +603,118 @@ function appendMessage(msg) {
     if (msg.reads && msg.reads.length) {
         $el.find('.msg-reads-info').data('reads-data', msg.reads);
     }
+    if (msg.action_request) {
+        $el.find('.bubble-wrap > div:last-child').append(buildActionReply(msg));
+        $el.attr('data-action-data', JSON.stringify(msg.action_request));
+    }
     $container.append($el);
 }
+
+function buildActionReply(m) {
+    if (!m.action_request) return '';
+    var ar = m.action_request;
+    var notes = (ar.payload && ar.payload.notes) || '';
+    var preview = notes.length > 70 ? notes.substring(0, 70) + '...' : notes;
+    if (ar.status === 'pending') {
+        if (ar.can_resolve && ar.buttons && ar.buttons.length) {
+            var btnHtml = '';
+            $.each(ar.buttons, function (j, b) {
+                btnHtml += '<button type="button" class="btn btn-' + b.style + ' btn-xs btn-resolve-action" data-action-id="' + ar.id + '" data-response="' + b.key + '" style="margin:2px;min-width:70px;font-size:12px;">' + esc(b.label) + '</button>';
+            });
+            return '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;" data-requester="' + esc(ar.requester_name || 'User') + '">' +
+                '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Aksi dari ' + esc(ar.requester_name || 'User') + '</div>' +
+                '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
+                '<div style="display:flex;gap:6px;margin-top:6px;">' + btnHtml + '</div>' +
+                '</div>';
+        }
+        return '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;" data-requester="' + esc(ar.requester_name || 'User') + '">' +
+            '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Menunggu konfirmasi</div>' +
+            '<div style="font-size:11px;font-style:italic;opacity:0.8;">' + esc(preview) + '</div>' +
+            '</div>';
+    }
+    if (ar.status === 'approved') {
+        return '<div style="border-left:3px solid #27ae60;background:#eafaf1;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
+            '<div style="font-weight:700;color:#27ae60;margin-bottom:2px;">✅ Ada</div>' +
+            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
+            (ar.resolved_by_name ? '<div style="font-size:10px;color:#666;margin-top:2px;">oleh ' + esc(ar.resolved_by_name) + '</div>' : '') +
+            '</div>';
+    }
+    if (ar.status === 'rejected') {
+        var fnAction = ar.payload && ar.payload.function_action;
+        var isPrSubmitted = ar.payload && ar.payload.pr_submitted;
+        var arBtn = '';
+        if (isPrSubmitted) {
+            arBtn = '<div style="margin-top:4px;font-size:10px;color:#27ae60;"><i class="fa fa-check-circle"></i> Sudah diajukan (PR: ' + esc(ar.payload.pr_number || '') + ')</div>';
+        } else if (fnAction && ChatAction.exists(fnAction)) {
+            arBtn = '<div style="margin-top:5px;"><button type="button" class="btn btn-warning btn-xs btn-chat-action" data-action-id="' + ar.id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button></div>';
+        }
+        return '<div style="border-left:3px solid #e74c3c;background:#fdedec;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
+            '<div style="font-weight:700;color:#e74c3c;margin-bottom:2px;">❌ Tidak Ada</div>' +
+            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
+            (ar.resolved_by_name ? '<div style="font-size:10px;color:#666;margin-top:2px;">oleh ' + esc(ar.resolved_by_name) + '</div>' : '') +
+            arBtn +
+            '</div>';
+    }
+    return '<div style="border-left:3px solid #ccc;background:#f5f5f5;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
+        '<div style="font-weight:700;color:#999;margin-bottom:2px;">🚫 Dibatalkan</div>' +
+        '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
+        '</div>';
+}
+
+$(document).on('click', '.btn-resolve-action', function () {
+    var btn = $(this);
+    var actionId = btn.data('action-id');
+    var response = btn.data('response');
+    var $origMsg = btn.closest('.msg');
+    var origMsgId = $origMsg.data('id');
+    var $actionBlock = $origMsg.find('.bubble-wrap > div:last-child > div[style*="border-left"]');
+    var requesterName = $actionBlock.data('requester') || 'User';
+
+    btn.closest('.msg').find('.btn-resolve-action').remove();
+
+    var label = response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
+    var nowStr = '{{ now()->format("d/m/Y H:i") }}';
+    var msgObj = {
+        id: 'optimistic-' + Date.now(),
+        body: 'Status: ' + label + '\nDikonfirmasi oleh: {{ auth()->user()->name }}',
+        created_at: nowStr,
+        is_mine: true,
+        sender: { id: {{ auth()->id() }}, name: '{{ auth()->user()->name }}' },
+        reply_to: origMsgId ? { id: origMsgId, body: '', sender: requesterName } : null,
+        reads: [],
+    };
+    appendMessage(msgObj);
+    scrollToBottom();
+
+    if ($actionBlock.length) {
+        var preview = $actionBlock.find('div:nth-child(2)').text();
+        var fnAction = null;
+        try {
+            var ad = JSON.parse($origMsg.attr('data-action-data') || 'null');
+            if (ad && ad.payload) fnAction = ad.payload.function_action;
+        } catch (e) {}
+        var arBtn = (response === 'unavailable' && fnAction && ChatAction.exists(fnAction))
+            ? '<div style="margin-top:5px;"><button type="button" class="btn btn-warning btn-xs btn-chat-action" data-action-id="' + actionId + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button></div>'
+            : '';
+        var newBlock = '<div style="border-left:3px solid ' + (response === 'available' ? '#27ae60' : '#e74c3c') + ';background:' + (response === 'available' ? '#eafaf1' : '#fdedec') + ';padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
+            '<div style="font-weight:700;color:' + (response === 'available' ? '#27ae60' : '#e74c3c') + ';margin-bottom:2px;">' + label + '</div>' +
+            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + preview + '</div>' +
+            '<div style="font-size:10px;color:#666;margin-top:2px;">oleh {{ auth()->user()->name }}</div>' +
+            arBtn +
+            '</div>';
+        $actionBlock.replaceWith(newBlock);
+    }
+
+    $.post('{{ route("discussion.action-request.resolve") }}', {
+        _token: '{{ csrf_token() }}',
+        action_id: actionId,
+        response: response,
+    }).fail(function (xhr) {
+        var msg = 'Gagal memproses';
+        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+        alert(msg);
+    });
+});
 
 function appendDateSeparator($container, createdAt, prevDate) {
     var sep = buildDateSeparator(prevDate, createdAt);
@@ -645,7 +761,7 @@ function buildMsgHtml(m) {
             actionBar +
             '<div style="background:' + bubbleBg + ';border-radius:' + (isMine?'8px 0 8px 8px':'0 8px 8px 8px') + ';padding:6px 9px 4px;box-shadow:0 1px 2px rgba(0,0,0,0.12);word-break:break-word;">' +
                 nameHtml + replyHtml +
-                '<div style="font-size:13.5px;line-height:1.45;white-space:pre-wrap;">' + esc(m.body) + '</div>' +
+                '<div style="font-size:13.5px;line-height:1.45;">' + formatMsg(m.body) + '</div>' +
                 footer +
             '</div>' +
         '</div>' +
@@ -672,7 +788,8 @@ function subscribeToConversation(convId) {
                 is_mine: false,
                 sender: { id: e.sender_id, name: e.sender_name || 'User' },
                 reply_to: e.reply_to ? { id: e.reply_to.id, body: e.reply_to.body, sender: e.reply_to.sender?.name || '-' } : null,
-                reads: []
+                reads: [],
+                action_request: e.action_request || null,
             };
 
             if (activeConvId == (e.conversation_id)) {
@@ -947,6 +1064,13 @@ function showSidebar() {
 
 function esc(text) {
     return $('<span>').text(text || '').html();
+}
+
+function formatMsg(text) {
+    var html = esc(text);
+    html = html.replace(/\*(.+?)\*/g, '<b>$1</b>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
 }
 
 function getTodayDate() {

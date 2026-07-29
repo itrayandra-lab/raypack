@@ -103,6 +103,18 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <div class="checkbox checkbox-primary">
+                                        <input type="checkbox" id="is_unlimited" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
+                                        <label for="is_unlimited">Unlimited (Stok otomatis)</label>
+                                    </div>
+                                    <small class="text-muted"><i class="fa fa-infinity"></i> Stok akan dibuat otomatis saat booking jika kurang</small>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     
                     <div class="form-section">

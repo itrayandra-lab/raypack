@@ -483,7 +483,7 @@ class FormulationIncinameController extends Controller
                     'ingredient_name' => $ingredient['ingredient_name'],
                     'inci_name'       => $inci['inci_name'],
                     'function_name'   => $inci['function_name'],
-                    'conversion'      => round($conversion, 8),
+                    'conversion'      => round($conversion, 12),
                 ];
             }
         }

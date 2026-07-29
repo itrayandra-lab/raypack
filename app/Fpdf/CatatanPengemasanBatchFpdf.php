@@ -454,14 +454,14 @@ class CatatanPengemasanBatchFpdf extends Fpdf
             }
         } else {
             foreach ($packagingDetails as $pd) {
-                $pkgCode = $pd->stockReserve?->stock?->batch_number ?? $pd->packagingType?->id ?? '';
+                $pkgCode = $pd->stockReserve?->stock?->batch_number ?? '';
                 $pkgName = $pd->packagingType ? \App\Models\PackagingType::formatDisplayName($pd->packagingType) : '-';
                 $qtyButuhkan = $fmt($pd->qty_kebutuhan);
 
                 // Hitung tinggi baris sesuai panjang nama
                 $nameW = $pkgCols[1] - 2;
                 $nameLines = max(1, ceil($this->GetStringWidth($pkgName) / $nameW));
-                $rowH = max(9, $nameLines * 3 + 2);
+                $rowH = max(9, ($nameLines + 1) * 3 + 2);
 
                 $this->checkPageBreak($rowH + 3);
                 $yr = $this->GetY();

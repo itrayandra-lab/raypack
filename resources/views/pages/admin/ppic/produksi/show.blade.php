@@ -127,7 +127,7 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $pi->batch_no }}</td>
                                     <td>{{ $fmt($pi->qty) }}</td>
-                                    <td>{{ $fmt($pi->qty / ($production->netto * $kgFactor)) }}</td>
+                                    <td>{{ $fmt(in_array($uomSymbol, ['kg', 'L']) ? $pi->qty : $pi->qty * 1000) }}</td>
                                     <td>{{ $pi->machine->machine_name ?? '-' }}</td>
                                     <td>{{ $pi->production_date ? date('d/m/Y', strtotime($pi->production_date)) : '-' }}</td>
                                     <td>{{ $pi->expired_date ? date('d/m/Y', strtotime($pi->expired_date)) : '-' }}</td>

@@ -325,28 +325,21 @@ class GudangBKController extends Controller
                 }
             }
 
-            // Search dari DataTables
-            if ($request->filled('search') && $request->search['value'] != '') {
-                $search = $request->search['value'];
-                $query->where(function ($q) use ($search) {
-                    $q->where('batch_number', 'like', "%{$search}%")
-                      ->orWhereHas('packagingType', function ($iq) use ($search) {
-                          $iq->where('package_name', 'like', "%{$search}%");
-                      })
-                      ->orWhereHas('packagingType.product', function ($pq) use ($search) {
-                          $pq->where('name', 'like', "%{$search}%")
-                             ->orWhereHas('brand', function ($bq) use ($search) {
-                                 $bq->where('brand_name', 'like', "%{$search}%");
-                             });
-                      })
-                      ->orWhereHas('supplier', function ($sq) use ($search) {
-                          $sq->where('supplier_name', 'like', "%{$search}%");
-                      });
-                });
-            }
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filterColumn('packagingType.package_name', function ($query, $keyword) {
+                    $query->whereHas('packagingType', function ($iq) use ($keyword) {
+                        $iq->where(function ($q) use ($keyword) {
+                            $q->where('package_name', 'like', "%{$keyword}%")
+                              ->orWhere('netto', 'like', "%{$keyword}%")
+                              ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
+                              ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"))
+                              ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"))
+                              ->orWhereHas('uom', fn($uq) => $uq->where('symbol', 'like', "%{$keyword}%")->orWhere('name', 'like', "%{$keyword}%"));
+                        });
+                    });
+                })
                 ->addColumn('batch_number_display', function($stock) {
                     $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
                     $html = $stock->batch_number;

@@ -82,10 +82,11 @@
                             <thead>
                                 <tr style="background:#e8e8e8;">
                                     <th style="width:1%;white-space:nowrap;">No</th>
-                                    <th style="width:30%;">Nama Bahan</th>
-                                    <th style="width:18%;">Supplier</th>
-                                    <th style="width:18%;">No. Batch BB</th>
-                                    <th style="width:12%;">Qty</th>
+                                    <th style="width:40%;">Nama Bahan</th>
+                                    <th style="width:14%;">No. Batch BB</th>
+                                    <th style="width:10%;">Stok Total Saat Ini</th>
+                                    <th style="width:10%;">Stok Tersedia Saat Ini</th>
+                                    <th style="width:10%;">Qty Booking</th>
                                     <th style="width:8%;">Status</th>
                                 </tr>
                             </thead>
@@ -96,7 +97,7 @@
                                     $no++;
                                     $batchRows = $detailBatchRows[$d->id] ?? [];
                                     $totalSubRows = max(1, count($batchRows));
-                                    $sup = $d->supplier ?? $d->formulaDetail?->supplier;
+                                    $sup = $d->supplier;
                                     $supplierName = '-';
                                     if ($sup) {
                                         $name = trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? ''));
@@ -107,13 +108,30 @@
                                 @php
                                     $batchNo = $batchRows[$r]['batch_no'] ?? '-';
                                     $qty = $batchRows[$r]['qty'] ?? 0;
+                                    $qtyAvail = $batchRows[$r]['qty_available'] ?? 0;
+                                    $qtyTotal = $batchRows[$r]['qty_total'] ?? 0;
+                                    $origAvail = $batchRows[$r]['orig_available'] ?? 0;
+                                    $origTotal = $batchRows[$r]['orig_total'] ?? 0;
+                                    $origUomSymbol = $batchRows[$r]['orig_uom_symbol'] ?? 'gr';
+                                    $is_unlimited = $batchRows[$r]['is_unlimited'] ?? false;
                                 @endphp
                                 <tr>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
-                                    <td>{{ $r === 0 ? ($d->ingredientMaster ? $d->ingredientMaster->name : '-') : '' }}</td>
-                                    <td>{{ $r === 0 ? $supplierName : '' }}</td>
+                                    @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
                                     <td>{{ $batchNo }}</td>
-                                    <td class="text-right">{{ fmt_qty($qty) }}</td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyTotal) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyAvail) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ fmt_qty($qty) }} gr</td>
                                     <td class="text-center">
                                         @if($r === 0)
                                             @if($d->status_ketersediaan === 'CUKUP')
@@ -140,8 +158,9 @@
                                     </th>
                                     <th style="width:1%;white-space:nowrap;">No</th>
                                     <th style="width:22%;">Nama Bahan</th>
-                                    <th style="width:15%;">Supplier</th>
-                                    <th style="width:15%;">No. Batch BB</th>
+                                    <th style="width:12%;">No. Batch BB</th>
+                                    <th style="width:8%;">Stok Total Saat Ini</th>
+                                    <th style="width:8%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:8%;">Qty Booking</th>
                                     <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
                                 </tr>
@@ -153,7 +172,7 @@
                                     $no++;
                                     $batchRows = $detailBatchRows[$d->id] ?? [];
                                     $totalSubRows = count($batchRows);
-                                    $sup = $d->supplier ?? $d->formulaDetail?->supplier;
+                                    $sup = $d->supplier;
                                     $supplierName = '-';
                                     if ($sup) {
                                         $name = trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? ''));
@@ -165,7 +184,13 @@
                                     $br = $batchRows[$r];
                                     $batchNo = $br['batch_no'] ?? '-';
                                     $qty = $br['qty'] ?? 0;
+                                    $qtyAvail = $br['qty_available'] ?? 0;
+                                    $qtyTotal = $br['qty_total'] ?? 0;
+                                    $origAvail = $br['orig_available'] ?? 0;
+                                    $origTotal = $br['orig_total'] ?? 0;
+                                    $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
                                     $reserveId = $br['reserve_id'] ?? null;
+                                    $is_unlimited = $br['is_unlimited'] ?? false;
                                 @endphp
                                 <tr>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
@@ -176,10 +201,21 @@
                                         <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
                                     </td>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
-                                    <td>{{ $r === 0 ? ($d->ingredientMaster ? $d->ingredientMaster->name : '-') : '' }}</td>
-                                    <td>{{ $r === 0 ? $supplierName : '' }}</td>
+                                    @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
                                     <td>{{ $batchNo }}</td>
-                                    <td class="text-right">{{ fmt_qty($qty) }}</td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyTotal) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyAvail) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ fmt_qty($qty) }} gr</td>
                                     @php
                                         $defaultQty = $qty;
                                         $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
@@ -193,7 +229,7 @@
                                             value="{{ is_float($defaultQty) ? $defaultQty : (float) $defaultQty }}"
                                             step="0.001" min="0.001"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
-                                            style="width:120px;">
+                                            style="width:100px;display:inline-block;"> gr
                                         @if($consumedQty !== null)
                                         <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr</span>
                                         @endif
@@ -444,7 +480,8 @@ $(document).ready(function() {
                         }
                     });
 
-                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 2000, showConfirmButton: false });
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1500, showConfirmButton: false })
+                        .then(function() { window.location.reload(); });
                 } else {
                     $btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
                     Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message || 'Terjadi kesalahan.', confirmButtonColor: '#d33' });

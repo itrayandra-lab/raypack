@@ -99,6 +99,7 @@
                                             <th>Qty (kg)</th>
                                             <th>Qty (<span class="batch-uom"></span>)</th>
                                             <th>Mesin</th>
+                                            <th>Tgl Produksi</th>
                                             <th>Keterangan</th>
                                         </tr>
                                     </thead>
@@ -156,16 +157,17 @@
                     <table class="table table-bordered table-striped" id="modal-table">
                         <thead>
                             <tr>
-                            <th style="width:40px;">
+                            <th style="width:40px;text-align:center;">
                                 <input type="checkbox" id="check-all">
                             </th>
-                            <th>No. PO</th>
-                            <th>Produk</th>
-                            <th>Formula</th>
-                            <th>Sisa Qty</th>
-                            <th>Overhead</th>
-                            <th>Bahan</th>
-                            <th>Booking</th>
+                            <th><i class="fa fa-file-text-o"></i> No. PO</th>
+                            <th><i class="fa fa-cube"></i> Produk</th>
+                            <th><i class="fa fa-flask"></i> Formula</th>
+                            <th><i class="fa fa-balance-scale"></i> Sisa Qty</th>
+                            <th><i class="fa fa-calculator"></i> Total Produksi</th>
+                            <th><i class="fa fa-plus-circle"></i> Overhead</th>
+                            <th><i class="fa fa-cubes"></i> Bahan</th>
+                            <th><i class="fa fa-bookmark"></i> Booking</th>
                         </tr>
                     </thead>
                     <tbody id="modal-body"></tbody>
@@ -194,7 +196,25 @@
 .po-card .po-number { font-weight: 600; font-size: 13px; }
 .po-card .po-info { font-size: 11px; color: #666; }
 .po-card .po-qty-input { width: 120px; display: inline-block; }
-.modal-lg { width: 90%; max-width: 1100px; }
+.modal-lg { width: 95%; max-width: 1300px; }
+.check-item, #check-all {
+  -webkit-appearance: none; appearance: none;
+  width: 17px; height: 17px; border: 1px solid #ccc; border-radius: 3px;
+  background: #fff; cursor: pointer; vertical-align: middle; margin: 0;
+  position: relative; outline: none !important;
+}
+.check-item:checked, #check-all:checked {
+  background-color: #03a9f4; border-color: #03a9f4;
+}
+.check-item:checked::after, #check-all:checked::after {
+  content: "\f00c"; font-family: 'FontAwesome';
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%,-50%); font-size: 11px; color: #fff;
+}
+#modal-body tr { cursor: pointer; transition: background-color 0.15s ease; }
+#modal-body tr:hover { background-color: #e8f4fd !important; }
+#modal-body tr.row-checked { background-color: #d9edf7 !important; }
+#modal-body tr.row-checked:hover { background-color: #c4e4f5 !important; }
 </style>
 @endpush
 
@@ -203,8 +223,10 @@
 $(document).ready(function () {
 
     var selectedChecks = {};
+    var checkDataMap = {};
     var kgFactor = 0.001;
     var uomSymbol = '';
+    var uomSatuan = 'gr';
     var currentPage = 1;
     var lastPage = 1;
     var searchTerm = '';
@@ -249,22 +271,30 @@ $(document).ready(function () {
                 lastPage = Math.ceil(res.pagination.more ? (page + 1) : page);
 
                 if (!res.results || res.results.length === 0) {
-                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
+                    tbody.html('<tr><td colspan="9" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
                     $('#modal-pagination').empty();
                     $('#btn-gabungkan, #btn-mulai').hide();
                     return;
                 }
 
                 $.each(res.results, function (i, d) {
-                    var checked = selectedChecks[d.id] ? 'checked' : '';
+                    var isChecked = !!selectedChecks[d.id];
+                    var checked = isChecked ? 'checked' : '';
+                    var rowClass = isChecked ? ' class="row-checked"' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
-                    var row = '<tr>' +
-                        '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + '></td>' +
+                    var totalProd = d.total_produksi
+                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + (d.uom_satuan || 'gr') + '</small>'
+                        : '-';
+                    var row = '<tr' + rowClass + '>' +
+                        '<td class="text-center">' +
+                            '<input type="checkbox" class="check-item" value="' + d.id + '" id="check-' + d.id + '" ' + checked + '>' +
+                        '</td>' +
                         '<td><strong>' + (d.po || '-') + '</strong></td>' +
                         '<td>' + (d.product || '-') + '</td>' +
                         '<td>' + (d.formula || '-') + '</td>' +
                         '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td><i class="fa fa-flask text-primary" style="margin-right:3px;"></i>' + totalProd + '</td>' +
                         '<td>' + oh + '</td>' +
                         '<td>' + bahan + '</td>' +
                         '<td>' + (d.bb_booking || '0') + '</td>' +
@@ -288,7 +318,9 @@ $(document).ready(function () {
                         .data('overhead_value', d.overhead_value || 0)
                         .data('bb_cukup', d.bb_cukup || 0)
                         .data('bb_kurang', d.bb_kurang || 0)
-                        .data('bb_booking', d.bb_booking || 0);
+                        .data('bb_booking', d.bb_booking || 0)
+                        .data('total_produksi', d.total_produksi || 0)
+                        .data('uom_satuan', d.uom_satuan || 'gr');
                 });
 
                 updateModalButtons();
@@ -297,7 +329,7 @@ $(document).ready(function () {
             error: function () {
                 hideLazyLoading();
                 $('#modal-loading').hide();
-                $('#modal-body').html('<tr><td colspan="8" class="text-center">Gagal memuat data.</td></tr>');
+                $('#modal-body').html('<tr><td colspan="9" class="text-center">Gagal memuat data.</td></tr>');
             }
         });
     }
@@ -340,12 +372,21 @@ $(document).ready(function () {
     }
 
     $('#check-all').on('change', function () {
-        $('#modal-body .check-item').prop('checked', $(this).is(':checked'));
+        var checked = $(this).is(':checked');
+        $('#modal-body .check-item').prop('checked', checked);
+        $('#modal-body tr').toggleClass('row-checked', checked);
         updateModalButtons();
     });
 
     $(document).on('change', '.check-item', function () {
+        $(this).closest('tr').toggleClass('row-checked', $(this).is(':checked'));
         updateModalButtons();
+    });
+
+    $(document).on('click', '#modal-body tr', function (e) {
+        if ($(e.target).closest('input, a, button, select').length) return;
+        var cb = $(this).find('.check-item');
+        cb.prop('checked', !cb.is(':checked')).trigger('change');
     });
 
     function updateModalButtons() {
@@ -381,12 +422,19 @@ $(document).ready(function () {
             return false;
         }
 
-        // Build selectedChecks
+        // Build selectedChecks & checkDataMap
         selectedChecks = {};
+        checkDataMap = {};
         checked.each(function () {
             var id = $(this).val();
             var remaining = parseFloat($(this).data('qty_remaining')) || 0;
             selectedChecks[id] = remaining;
+            checkDataMap[id] = {
+                netto: parseFloat($(this).data('netto')) || 0,
+                overhead_type: $(this).data('overhead_type') || 'None',
+                overhead_value: parseFloat($(this).data('overhead_value')) || 0,
+                uom_satuan: $(this).data('uom_satuan') || 'gr',
+            };
         });
 
         var d = $(checked[0]).data();
@@ -397,11 +445,12 @@ $(document).ready(function () {
         $('#po_display').val(names.join(', '));
 
         // Update all fields
-        uomSymbol = d.uom || 'pcs';
+        uomSymbol = d.uom || 'gr';
+        uomSatuan = d.uom_satuan || 'gr';
         kgFactor = (uomSymbol === 'kg' || uomSymbol === 'L') ? 1 : 0.001;
         $('#total_uom_label').text(uomSymbol);
-        $('#total_uom_label2').text(uomSymbol);
-        $('#total_uom').text(uomSymbol);
+        $('#total_uom_label2').text(uomSatuan);
+        $('#total_uom').text(uomSatuan);
         $('.batch-uom').text(uomSymbol);
         $('#product_id').val(d.product_id);
         $('#formula_id').val(d.formula_id);
@@ -451,7 +500,7 @@ $(document).ready(function () {
                     '<div>' +
                         '<div class="po-number">' + (d.po || '-') + '</div>' +
                         '<div class="po-info">' + (d.product || '-') + ' — ' + (d.formula || '-') + '</div>' +
-                        '<div class="po-info">Sisa: ' + (d.qty_remaining || '0') + ' ' + uomSymbol + ' | Bahan: ' + (d.bb_cukup || '0') + ' Cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' Kurang' : '') + ' | Booking: ' + (d.bb_booking || '0') + '</div>' +
+                        '<div class="po-info">Qty: ' + (d.qty_remaining || '0') + ' ' + uomSymbol + ' | Netto: ' + fmt(d.netto) + ' ' + (d.uom_satuan || 'gr') + ' | Total: ' + (d.total_produksi || '0').toLocaleString('id-ID') + ' ' + (d.uom_satuan || 'gr') + ' | Overhead: ' + ((d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-') + ' | Bahan: ' + (d.bb_cukup || '0') + ' Cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' Kurang' : '') + ' | Booking: ' + (d.bb_booking || '0') + '</div>' +
                     '</div>' +
                     '<div style="display:flex;align-items:center;gap:6px;">' +
                         '<label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>' +
@@ -603,17 +652,33 @@ $(document).ready(function () {
 
     function calculateTotal(manualLot) {
         var qtyProd = getTotalQty();
-        var netto = parseFloat($('#netto').val()) || 0;
 
-        var totalBase = qtyProd * netto;
-        var ohType = $('#overhead_type_hidden').val();
-        var ohValue = parseFloat($('#overhead_value_display').val()) || 0;
-        var totalKg = totalBase * kgFactor;
-        if (ohType === 'Nominal') totalKg = (totalBase + ohValue) * kgFactor;
-        else if (ohType === 'Persentase') totalKg = totalBase * (1 + ohValue / 100) * kgFactor;
+        var totalWithOH = 0;
+        var totalBase = 0;
+        var perCardNettos = [];
 
-        $('#total_production_display').val(fmt(qtyProd));
-        $('#total_production_hidden').val(qtyProd);
+        $('.po-qty-input').each(function () {
+            var checkId = $(this).data('check-id');
+            var cardQty = parseFloat($(this).val()) || 0;
+            var cd = checkDataMap[checkId];
+            if (!cd) return;
+            var cardBase = cardQty * cd.netto;
+            var cardTotal = cardBase;
+            if (cd.overhead_type === 'Nominal') cardTotal = cardBase + cd.overhead_value;
+            else if (cd.overhead_type === 'Persentase') cardTotal = cardBase * (1 + cd.overhead_value / 100);
+            totalWithOH += cardTotal;
+            totalBase += cardBase;
+            perCardNettos.push({ qty: cardQty, netto: cd.netto });
+        });
+
+        var avgNetto = perCardNettos.length > 0
+            ? perCardNettos.reduce(function (s, c) { return s + c.netto * c.qty; }, 0) / perCardNettos.reduce(function (s, c) { return s + c.qty; }, 0)
+            : 0;
+
+        var totalKg = totalWithOH * kgFactor;
+
+        $('#total_production_display').val(fmt(totalWithOH));
+        $('#total_production_hidden').val(totalWithOH);
         $('#total_kg_display').val(fmt(totalKg));
 
         var machineId = $('#machine_id').val();
@@ -624,11 +689,11 @@ $(document).ready(function () {
             var postData = {
                 product_id: productId,
                 total_qty: qtyProd,
-                netto: netto,
+                netto: avgNetto,
                 machine_id: machineId,
                 uom: uomSymbol,
-                overhead_type: ohType,
-                overhead_value: ohValue,
+                overhead_type: $('#overhead_type_hidden').val(),
+                overhead_value: parseFloat($('#overhead_value_display').val()) || 0,
                 _token: '{{ csrf_token() }}'
             };
             if (manualLot && manualLot > 0) {
@@ -683,6 +748,7 @@ $(document).ready(function () {
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
+                '<td><input type="date" name="items[' + item.index + '][production_date]" class="form-control input-sm" value=""></td>' +
                 '<td><textarea name="items[' + item.index + '][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%" data-height="100"></textarea></td>' +
                 '</tr>';
             tbody.append(row);

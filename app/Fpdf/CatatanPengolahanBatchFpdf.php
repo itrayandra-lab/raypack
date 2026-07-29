@@ -284,53 +284,31 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $formula = $item?->production?->formula;
         $spec = $formula?->specification;
         $check = $item?->production?->check ?? $item?->production?->poItems->first()?->check;
-        $checkDetails = $check?->details ?? collect();
 
-        // Pre-load sibling stock reserves for multi-batch per ingredient (like printBatch)
-        $directReserveIds = $checkDetails->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
-        $directRefNos = \App\Models\StockReserve::whereIn('id', $directReserveIds)
-            ->pluck('reference_no')->filter()->unique()->values()->toArray();
-        $allCheckReserves = collect([]);
-        if (count($directRefNos) > 0) {
-            $allCheckReserves = \App\Models\StockReserve::whereIn('reference_no', $directRefNos)
-                ->whereNotIn('id', $directReserveIds)
-                ->with('stock.item.ingredientMaster')
-                ->get()
-                ->groupBy(fn($r) => $r->stock?->item?->ingredientMaster?->id ?? 0);
-        }
-        $detailBatchRows = [];
-        foreach ($checkDetails as $dt) {
-            $rows = [];
-            if ($dt->stockReserve && $dt->stockReserve->stock) {
-                $rows[] = [
-                    'batch_no' => $dt->stockReserve->stock->batch_number,
-                    'qty' => (float)($dt->stockReserve->qty_number ?? 0),
-                ];
-                $ingId = $dt->ingredient_master_id;
-                if ($ingId && $allCheckReserves->has($ingId)) {
-                    foreach ($allCheckReserves->get($ingId) as $o) {
-                        if ($o->stock) {
-                            $rows[] = [
-                                'batch_no' => $o->stock->batch_number,
-                                'qty' => (float)($o->qty_number ?? 0),
-                            ];
-                        }
-                    }
-                }
-                $seen = [];
-                $rows = array_values(array_filter($rows, function($r) use (&$seen) {
-                    if (in_array($r['batch_no'], $seen, true)) return false;
-                    $seen[] = $r['batch_no'];
-                    return true;
-                }));
-            }
-            $detailBatchRows[$dt->id] = $rows;
-        }
+        // Build from StockReserve grouped by ingredient_master_id (like printBatch)
+        $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+            ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
+            ->get() ?? collect();
+        $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         $formulaDetails = $formula?->details ?? collect();
+
+        $detailBatchRows = [];
+        foreach ($formulaDetails as $fd) {
+            $ingId = $fd->ingredient_master_id;
+            $ingReserves = $reservesByIng->get($ingId, collect());
+            $rows = $ingReserves->map(function ($r) {
+                return [
+                    'batch_no' => $r->stock?->batch_number ?? '-',
+                    'qty'      => (float)($r->qty_number ?? 0),
+                ];
+            })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
+              ->unique('batch_no')
+              ->values()
+              ->toArray();
+            $detailBatchRows[$fd->id] = $rows;
+        }
         $procedures = $formula?->procedures ?? collect();
-        $uomSymbol = $item?->uom?->symbol ?? 'gr';
-        $batchSize = $item ? $item->qty . ' gr' : '150000 gr';
 
         $pageW = $this->pageW;
         $margin = $this->margin;
@@ -341,6 +319,12 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             if ($v == (int)$v) return number_format($v, 0, ',', '.');
             return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
         };
+
+        $uomSymbol = $item?->uom?->symbol ?? 'gr';
+        $batchQty = (float) ($item->qty ?? 0);
+        $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
+        $totalProduksiGram = $batchQty / $kgFactor;
+        $batchSize = $item ? $fmt($totalProduksiGram) . ' ' . $uomSymbol : '150000 gr';
 
         $this->checkPageBreak(60);
 
@@ -367,7 +351,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             $this->Cell($compCols[0], 5, $i, 1, 0, 'C');
             $this->Cell($compCols[1], 5, $fd->phase ?? '-', 1, 0, 'C');
             $this->Cell($compCols[2], 5, ' ' . ($fd->ingredientMaster?->name ?? $fd->ingredient_master_id), 1, 0, 'L');
-            $this->Cell($compCols[3], 5, $fd->percentage ?? '-', 1, 1, 'C');
+            $this->Cell($compCols[3], 5, $fmt($fd->percentage) . '%', 1, 1, 'C');
         }
 
         $this->Ln(4);
@@ -492,12 +476,12 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $this->SetFont('Arial', '', 7);
         $i = 0;
-        foreach ($checkDetails as $cd) {
+        foreach ($formulaDetails as $fd) {
             $i++;
-            $batchRows = $detailBatchRows[$cd->id] ?? [];
+            $batchRows = $detailBatchRows[$fd->id] ?? [];
             $totalSubRows = max(1, count($batchRows));
 
-            $ingName = ' ' . ($cd->ingredientMaster?->name ?? '-');
+            $ingName = ' ' . ($fd->ingredientMaster?->name ?? '-');
             $nameW = $timbangCols[2] - 2;
             $nbLines = max(1, ceil($this->GetStringWidth($ingName) / $nameW));
             $rowH = max($rh, $nbLines * 2.5 + 1);
@@ -518,7 +502,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             // Fase
             $this->Rect($xCurr, $yStart, $timbangCols[1], $totalH);
             $this->SetXY($xCurr, $yStart + ($totalH - 5) / 2);
-            $this->Cell($timbangCols[1], 5, $cd->formulaDetail?->phase ?? '-', 0, 0, 'C');
+            $this->Cell($timbangCols[1], 5, $fd->phase ?? '-', 0, 0, 'C');
             $xCurr += $timbangCols[1];
             // Nama Bahan Baku (wrap, vertically centered)
             $this->Rect($xCurr, $yStart, $timbangCols[2], $totalH);
@@ -531,14 +515,18 @@ class CatatanPengolahanBatchFpdf extends Fpdf
                 $xCurr = $margin + $mergeW;
 
                 // No. Batch
-                $batchNo = count($batchRows) > 0 ? ($batchRows[$r]['batch_no'] ?? '') : ($cd->stockReserve?->stock?->batch_number ?? '');
+                $batchNo = count($batchRows) > 0 ? ($batchRows[$r]['batch_no'] ?? '') : '';
                 $this->Rect($xCurr, $y0, $timbangCols[3], $rowH);
                 $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
                 $this->Cell($timbangCols[3], 5, $batchNo, 0, 0, 'C');
                 $xCurr += $timbangCols[3];
 
-                // Dibutuhkan (gr) — per-batch qty
-                $qtyVal = count($batchRows) > 0 ? $fmt($batchRows[$r]['qty']) : $fmt($cd->qty_kebutuhan);
+                // Dibutuhkan (gr) — per-batch qty, fallback ke hitungan dari formula
+                if (count($batchRows) > 0) {
+                    $qtyVal = $fmt($batchRows[$r]['qty']);
+                } else {
+                    $qtyVal = $fmt(((float)$fd->percentage / 100) * $totalProduksiGram);
+                }
                 $this->Rect($xCurr, $y0, $timbangCols[4], $rowH);
                 $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
                 $this->Cell($timbangCols[4], 5, $qtyVal, 0, 0, 'C');
@@ -638,7 +626,6 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
             ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s'],
-            ['Waktu Viscosity', $spec?->viscosity_time_standard ?? ''],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
             ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
@@ -656,6 +643,79 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             $this->Cell($mutuCols[4], 5, '', 1);
             $this->Ln();
         }
+
+        // Baris Kesimpulan — masih dalam tabel mutu
+        // No(kosong) | Pengecekan("Kesimpulan") | Standar(kosong) | Hasil(☐ Diluluskan) | Ket(☐ Ditolak)
+        $this->checkPageBreak(16);
+        $rowKesH = 8;
+        $boxSize = 4;
+
+        $yKes = $this->GetY();
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yKes, $mutuCols[0], $rowKesH);
+
+        // Kolom Pengecekan — "Kesimpulan"
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yKes, $mutuCols[1], $rowKesH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xPck + 1, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[1] - 2, 5, 'Kesimpulan', 0, 0, 'L');
+
+        // Kolom Standar — kosong
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yKes, $mutuCols[2], $rowKesH);
+
+        // Kolom Hasil — ☐ Diluluskan
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yKes, $mutuCols[3], $rowKesH);
+        $this->Rect($xHasil + 2, $yKes + ($rowKesH - $boxSize) / 2, $boxSize, $boxSize);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xHasil + 2 + $boxSize + 2, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[3] - $boxSize - 6, 5, 'Diluluskan', 0, 0, 'L');
+
+        // Kolom Ket — ☐ Ditolak
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yKes, $mutuCols[4], $rowKesH);
+        $this->Rect($xKet + 2, $yKes + ($rowKesH - $boxSize) / 2, $boxSize, $boxSize);
+        $this->SetXY($xKet + 2 + $boxSize + 2, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[4] - $boxSize - 6, 5, 'Ditolak', 0, 0, 'L');
+
+        $this->SetY($yKes + $rowKesH);
+
+        // Baris keterangan: No(kosong) | Pengecekan(teks italic 2 baris) | Standar(kosong) | Hasil(kosong) | Ket(kosong)
+        $this->checkPageBreak(14);
+        $yKet2    = $this->GetY();
+        $ketLineH = 4;
+        $ketLines = ['- Ditolak, mengisi lampiran penyimpangan.', '- Diluluskan, diserahkan ke gudang produk jadi.'];
+        $rowKetH  = count($ketLines) * $ketLineH + 4;
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yKet2, $mutuCols[0], $rowKetH);
+
+        // Kolom Pengecekan — teks italic
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yKet2, $mutuCols[1], $rowKetH);
+        $this->SetFont('Arial', 'I', 7);
+        $this->SetXY($xPck + 1, $yKet2 + 2);
+        foreach ($ketLines as $kl) {
+            $this->Cell($mutuCols[1] - 2, $ketLineH, $kl, 0, 1, 'L');
+            $this->SetX($xPck + 1);
+        }
+
+        // Kolom Standar — kosong
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yKet2, $mutuCols[2], $rowKetH);
+
+        // Kolom Hasil — kosong
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yKet2, $mutuCols[3], $rowKetH);
+
+        // Kolom Ket — kosong
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yKet2, $mutuCols[4], $rowKetH);
+
+        $this->SetY($yKet2 + $rowKetH);
 
         // 7. Rekonsiliasi
         $this->checkPageBreak(44);

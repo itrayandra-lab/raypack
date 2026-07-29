@@ -515,14 +515,21 @@ $(document).ready(function () {
         var uom          = btn.data('uom');
         var qtyAvail     = parseFloat(btn.data('qty')) || 0;
         var qtyReserved  = parseFloat(btn.data('qty-reserved')) || 0;
+        var isUnlimited  = btn.data('is-unlimited') === '1';
 
         // Reset modal
         $('#modal_stock_id').val(stockId);
         $('#modal_batch').text(btn.data('batch'));
         $('#modal_item').text(btn.data('item'));
-        $('#modal_qty_available').text(btn.data('qty') + ' ' + uom);
-        $('#modal_qty_hint_direct').text('Maks: ' + btn.data('qty') + ' ' + uom);
-        $('#modal_qty_direct').val('').attr('max', qtyAvail);
+        if (isUnlimited) {
+            $('#modal_qty_available').html('<span class="text-primary">Unlimited</span>');
+            $('#modal_qty_hint_direct').text('Bahan unlimited, qty bebas');
+            $('#modal_qty_direct').val('').removeAttr('max');
+        } else {
+            $('#modal_qty_available').text(btn.data('qty') + ' ' + uom);
+            $('#modal_qty_hint_direct').text('Maks: ' + btn.data('qty') + ' ' + uom);
+            $('#modal_qty_direct').val('').attr('max', qtyAvail);
+        }
         $('#modal_ref_direct').val('');
         $('#modal_ref_reserve').val('');
         $('#modal_notes').val('');        $('#reserve-tbody').empty();
@@ -537,7 +544,8 @@ $(document).ready(function () {
         $('#btn-submit-keluar').prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Keluar');
 
         // Jika qty_available = 0 tapi ada reserved → paksa mode reserve, disable tombol langsung
-        if (qtyAvail <= 0 && qtyReserved > 0) {
+        // Kecuali bahan unlimited → tetap bisa langsung
+        if (qtyAvail <= 0 && qtyReserved > 0 && !isUnlimited) {
             $('#btn-modal-direct').prop('disabled', true).addClass('disabled');
             setModalMode('reserve');
         } else {

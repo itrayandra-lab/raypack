@@ -156,6 +156,15 @@
                     </table>
 
                     <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label>Keterangan</label>
+                                <textarea name="note" class="form-control" rows="3" placeholder="Catatan tambahan untuk purchase order ini"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-md-6 col-md-offset-6">
                             <table class="table">
                                 <tr>

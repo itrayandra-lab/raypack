@@ -230,7 +230,7 @@ function renderBreakdownRnd(ingredients) {
                 + (j === 0 ? '<td rowspan="' + ing.inciname_list.length + '" style="vertical-align:middle;"><small>' + escHtml(ing.ingredient_name) + '</small></td>' : '')
                 + '<td><small><strong>' + escHtml(inci.inci_name) + '</strong></small></td>'
                 + '<td><small>' + escHtml(inci.function_name) + '</small></td>'
-                + '<td class="text-right" style="background-color:#e8f5e9;"><small><strong class="text-success">' + formatNumber(conversion, 8) + '%</strong></small></td>'
+                + '<td class="text-right" style="background-color:#e8f5e9;"><small><strong class="text-success">' + formatNumber(conversion, 12) + '%</strong></small></td>'
                 + '</tr>';
         });
     });
@@ -248,7 +248,7 @@ function renderBreakdownRegist(flatRows) {
             + '<td><small>' + escHtml(row.ingredient_name) + '</small></td>'
             + '<td><small><strong>' + escHtml(row.inci_name) + '</strong></small></td>'
             + '<td><small>' + escHtml(row.function_name) + '</small></td>'
-            + '<td class="text-right" style="background-color:#e8f5e9;"><small><strong class="text-success">' + formatNumber(row.conversion, 8) + '%</strong></small></td>'
+            + '<td class="text-right" style="background-color:#e8f5e9;"><small><strong class="text-success">' + formatNumber(row.conversion, 12) + '%</strong></small></td>'
             + '</tr>';
     });
     $('#tbody-breakdown-regist').html(html || '<tr><td colspan="5" class="text-center text-muted">Belum ada data inciname</td></tr>');

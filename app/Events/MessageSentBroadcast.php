@@ -14,10 +14,12 @@ class MessageSentBroadcast implements ShouldBroadcastNow
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public Message $message;
+    public array $extra;
 
-    public function __construct(Message $message)
+    public function __construct(Message $message, array $extra = [])
     {
         $this->message = $message;
+        $this->extra = $extra;
     }
 
     public function broadcastOn(): array
@@ -73,6 +75,6 @@ class MessageSentBroadcast implements ShouldBroadcastNow
             ];
         }
 
-        return $data;
+        return array_merge($data, $this->extra);
     }
 }

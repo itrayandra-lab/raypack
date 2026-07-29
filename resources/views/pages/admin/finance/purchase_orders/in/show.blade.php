@@ -124,6 +124,21 @@
                     </div>
                 </div>
 
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="well well-sm" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:flex-start;">
+                            <div style="flex:1;">
+                                <strong><i class="fa fa-sticky-note-o"></i> Keterangan:</strong><br>
+                                <span id="note-display" data-field="note">{{ $purchaseOrder->note ?: '-' }}</span>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-primary" id="btn-edit-note" style="margin-left:10px;">
+                                <i class="fa fa-pencil"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <br>
+
                 <hr>
                 <h4>Items</h4>
                 @php
@@ -566,6 +581,46 @@
     </div>
 </div>
 
+{{-- Modal Edit Keterangan --}}
+<div class="modal fade" id="noteModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-sticky-note-o"></i> Edit Keterangan</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Keterangan</label>
+                    <textarea id="note-input" class="form-control" rows="4" placeholder="Catatan tambahan untuk purchase order ini">{{ $purchaseOrder->note }}</textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnSaveNote"><i class="fa fa-save"></i> Simpan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Detail Perubahan --}}
+<div class="modal fade" id="crDetailModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-code-fork"></i> Detail Perubahan</h4>
+            </div>
+            <div class="modal-body" id="crDetailBody">
+                <p class="text-muted text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('styles')
@@ -578,6 +633,8 @@
 
 @push('scripts')
 <script>
+    function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
     $(document).ready(function() {
         // ── Load change requests untuk PO ini ─────────────────────────────────
         var PO_ID = {{ $purchaseOrder->id }};
@@ -698,6 +755,9 @@
                         var formatted = parseFloat(newVal).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                         var color = d.field_name === 'grand_total' ? '#e74c3c' : '#27ae60';
                         displayVal = '<span style="color:' + color + ';font-weight:700;">IDR ' + formatted + '</span>';
+                    } else if (d.field_name === 'note') {
+                        displayVal = '<span style="color:#27ae60;font-weight:700;">' + escHtml(newVal) + '</span>'
+                            + '<br><small class="text-muted" style="text-decoration:line-through;color:#e74c3c !important;">Sebelumnya: ' + escHtml(oldVal) + '</small>';
                     } else {
                         displayVal = '<span style="color:#27ae60;font-weight:700;">' + newVal + '</span>';
                     }
@@ -790,6 +850,35 @@
             var $picker = $('#cr-picker');
             $picker.val(id).trigger('change');
             $('html, body').animate({ scrollTop: 0 }, 400);
+
+            // Show detail modal
+            $.get('{{ url("portal/po-change-requests") }}/' + id)
+                .done(function(cr) {
+                    var html = '<table class="table table-bordered table-condensed" style="font-size:13px;">'
+                        + '<thead><tr><th>Field</th><th class="text-danger">Nilai Lama</th><th class="text-success">Nilai Baru</th></tr></thead><tbody>';
+
+                    if (!cr.details || !cr.details.length) {
+                        html += '<tr><td colspan="3" class="text-center text-muted">Tidak ada detail perubahan</td></tr>';
+                    } else {
+                        cr.details.forEach(function(d) {
+                            var oldVal = (d.old_value !== null && d.old_value !== '') ? escHtml(d.old_value) : '<em class="text-muted">(kosong)</em>';
+                            var newVal = (d.new_value !== null && d.new_value !== '') ? escHtml(d.new_value) : '<em class="text-muted">(kosong)</em>';
+                            html += '<tr>'
+                                + '<td><strong>' + (d.field_label || d.field_name) + '</strong></td>'
+                                + '<td class="text-danger" style="text-decoration:line-through;">' + oldVal + '</td>'
+                                + '<td class="text-success" style="font-weight:600;">' + newVal + '</td>'
+                                + '</tr>';
+                        });
+                    }
+
+                    html += '</tbody></table>';
+                    $('#crDetailBody').html(html);
+                    $('#crDetailModal').modal('show');
+                })
+                .fail(function() {
+                    $('#crDetailBody').html('<p class="text-danger text-center">Gagal memuat detail perubahan.</p>');
+                    $('#crDetailModal').modal('show');
+                });
         });
 
         // ── Approve All ───────────────────────────────────────────────────────
@@ -1028,6 +1117,43 @@ $('#btnCopyLink').on('click', function() {
     document.execCommand('copy');
     $(this).html('<i class="fa fa-check"></i>');
     setTimeout(() => $(this).html('<i class="fa fa-copy"></i>'), 2000);
+});
+
+// ── Edit Keterangan ──────────────────────────────────────────────
+$('#btn-edit-note').on('click', function() {
+    $('#noteModal').modal('show');
+});
+
+$('#btnSaveNote').on('click', function() {
+    const note = $('#note-input').val();
+    const btn = $(this);
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+    $.ajax({
+        url: '{{ route("purchase-orders-in.update-note", $purchaseOrder->id) }}',
+        type: 'POST',
+        data: {
+            _token: '{{ csrf_token() }}',
+            note: note
+        },
+        success: function(res) {
+            if (res.success) {
+                $('#note-display').text(note || '-');
+                $('#noteModal').modal('hide');
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, showConfirmButton: false, timer: 1500 });
+            }
+        },
+        error: function(xhr) {
+            Swal.fire({ icon: 'error', title: 'Gagal', text: xhr.responseJSON?.message || 'Terjadi kesalahan' });
+        },
+        complete: function() {
+            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+        }
+    });
+});
+
+$('#noteModal').on('hidden.bs.modal', function() {
+    $('#note-input').val('{{ $purchaseOrder->note }}');
 });
 </script>
 @endpush

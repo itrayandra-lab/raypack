@@ -122,6 +122,8 @@
 
     <script src="{{ asset('dist/js/ai-sidebar.js') }}?v={{ filemtime(public_path('dist/js/ai-sidebar.js')) }}"></script>
 
+    <script src="{{ asset('js/chat-actions.js') }}"></script>
+
     <!-- Select2 -->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
@@ -204,6 +206,13 @@
         return $('<span>').text(str).html();
     }
 
+    function formatMsg(text) {
+        var html = escHtml(text);
+        html = html.replace(/\*(.+?)\*/g, '<b>$1</b>');
+        html = html.replace(/\n/g, '<br>');
+        return html;
+    }
+
     function getQueryParam(url, name) {
         var match = url.match(new RegExp('[?&]' + name + '=(\\d+)'));
         return match ? match[1] : null;
@@ -236,11 +245,14 @@
         // Remove any existing popup
         $('.chat-popup').remove();
         var avatarHtml = avatar ? '<img src="' + avatar + '">' : escHtml(initials);
+        var discussionUrl = '{{ url("portal/discussion") }}?conv=' + convId;
         $('body').append(
             '<div class="chat-popup" data-conv="' + convId + '">' +
             '<div class="popup-header">' +
+            '<a href="' + discussionUrl + '" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;flex:1;overflow:hidden;">' +
             '<div class="popup-avatar" style="background:' + color + ';">' + avatarHtml + '</div>' +
             '<div class="popup-name">' + escHtml(senderName) + '</div>' +
+            '</a>' +
             '<div class="popup-close">&times;</div>' +
             '</div>' +
             '<div class="popup-body"><div style="text-align:center;color:#999;padding:20px 0;">Memuat pesan...</div></div>' +
@@ -252,18 +264,93 @@
         );
         var $popup = $('.chat-popup');
         $popup.find('.popup-close').on('click', function () { $popup.remove(); });
-        // Load messages
+        // Load messages (action_request embedded per message)
         $.get('{{ url("portal/discussion/conversations") }}/' + convId, function (res) {
             var html = '';
             $.each((res.messages||[]), function (i, m) {
                 var isMine = m.is_mine || (m.sender && m.sender.id == $('meta[name="user-id"]').attr('content'));
+                var msgHtml = formatMsg(m.body);
+                // Action reply block (like quote/reply style)
+                if (m.action_request) {
+                    var notes = (m.action_request.payload && m.action_request.payload.notes) || '';
+                    var preview = notes.length > 70 ? notes.substring(0, 70) + '...' : notes;
+                    if (m.action_request.status === 'pending' && m.action_request.can_resolve) {
+                        var btnsHtml = '<div style="display:flex;gap:6px;margin-top:6px;">';
+                        $.each(m.action_request.buttons, function (j, btn) {
+                            btnsHtml += '<button class="btn btn-xs btn-' + btn.style + ' btn-resolve-popup" data-action-id="' + m.action_request.id + '" data-response="' + btn.key + '">' + btn.label + '</button>';
+                        });
+                        btnsHtml += '</div>';
+                        msgHtml += '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;" data-requester="' + escHtml(m.action_request.requester_name || 'User') + '">' +
+                            '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Aksi dari ' + escHtml(m.action_request.requester_name || 'User') + '</div>' +
+                            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                            btnsHtml + '</div>';
+                    } else if (m.action_request.status === 'pending') {
+                        msgHtml += '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;" data-requester="' + escHtml(m.action_request.requester_name || 'User') + '">' +
+                            '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Menunggu konfirmasi</div>' +
+                            '<div style="font-style:italic;opacity:0.7;">' + escHtml(preview) + '</div></div>';
+                    } else if (m.action_request.status === 'approved') {
+                        msgHtml += '<div style="border-left:3px solid #27ae60;background:#eafaf1;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;">' +
+                            '<div style="font-weight:700;color:#27ae60;margin-bottom:2px;">✅ Ada</div>' +
+                            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                            (m.action_request.resolved_by_name ? '<div style="font-size:9px;color:#666;margin-top:2px;">oleh ' + escHtml(m.action_request.resolved_by_name) + '</div>' : '') + '</div>';
+                    } else if (m.action_request.status === 'rejected') {
+                        var fnAction = m.action_request.payload && m.action_request.payload.function_action;
+                        var isPrSubmitted = m.action_request.payload && m.action_request.payload.pr_submitted;
+                        var arBtn = '';
+                        if (isPrSubmitted) {
+                            arBtn = '<div style="margin-top:4px;font-size:10px;color:#27ae60;"><i class="fa fa-check-circle"></i> Sudah diajukan</div>';
+                        } else if (fnAction && window.ChatAction && ChatAction.exists(fnAction)) {
+                            arBtn = '<div style="margin-top:4px;"><button type="button" class="btn btn-warning btn-xs btn-chat-action" data-action-id="' + m.action_request.id + '" style="font-size:10px;"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button></div>';
+                        }
+                        msgHtml += '<div style="border-left:3px solid #e74c3c;background:#fdedec;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;">' +
+                            '<div style="font-weight:700;color:#e74c3c;margin-bottom:2px;">❌ Tidak Ada</div>' +
+                            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                            (m.action_request.resolved_by_name ? '<div style="font-size:9px;color:#666;margin-top:2px;">oleh ' + escHtml(m.action_request.resolved_by_name) + '</div>' : '') +
+                            arBtn + '</div>';
+                    } else {
+                        msgHtml += '<div style="border-left:3px solid #ccc;background:#f5f5f5;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;">' +
+                            '<div style="font-weight:700;color:#999;margin-bottom:2px;">🚫 Dibatalkan</div>' +
+                            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div></div>';
+                    }
+                }
                 html += '<div class="pm ' + (isMine ? 'mine' : 'theirs') + '">' +
-                    escHtml(m.body) +
+                    msgHtml +
                     '<div class="pm-time">' + (m.created_at || '') + '</div>' +
                     '</div>';
             });
             if (!html) html = '<div style="text-align:center;color:#999;padding:20px 0;">Belum ada pesan</div>';
             $popup.find('.popup-body').html(html).scrollTop(9999);
+        });
+        // Resolve action from popup (optimistic)
+        $(document).on('click', '.btn-resolve-popup', function () {
+            var $btn = $(this);
+            var actionId = $btn.data('action-id');
+            var response = $btn.data('response');
+            var $popupBody = $btn.closest('.chat-popup').find('.popup-body');
+            var label = response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
+            var $actionBlock = $btn.closest('div[style*="border-left"]');
+            var preview = $actionBlock.find('div:nth-child(2)').text();
+            // Update action block to resolved status
+            var color = response === 'available' ? '#27ae60' : '#e74c3c';
+            var bg = response === 'available' ? '#eafaf1' : '#fdedec';
+            $actionBlock.replaceWith('<div style="border-left:3px solid ' + color + ';background:' + bg + ';padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;">' +
+                '<div style="font-weight:700;color:' + color + ';margin-bottom:2px;">' + label + '</div>' +
+                '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                '<div style="font-size:9px;color:#666;margin-top:2px;">oleh {{ auth()->user()->name }}</div></div>');
+            $.post('{{ route("discussion.action-request.resolve") }}', {
+                _token: '{{ csrf_token() }}',
+                action_id: actionId,
+                response: response
+            }).done(function () {
+                setTimeout(function () {
+                    $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]').remove();
+                    $('.chat-popup[data-conv="' + convId + '"]').remove();
+                }, 1500);
+            }).fail(function (xhr) {
+                var msg = 'Gagal';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                alert(msg);
+            });
         });
         // Send reply
         $popup.find('button').on('click', function () { sendPopupReply($popup, convId); });
@@ -283,7 +370,7 @@
             body: body
         }, function (msg) {
             $input.prop('disabled', false).focus();
-            var html = '<div class="pm mine">' + escHtml(msg.body) +
+            var html = '<div class="pm mine">' + formatMsg(msg.body) +
                 '<div class="pm-time">' + (msg.created_at || 'Baru saja') + '</div></div>';
             $popup.find('.popup-body').append(html).scrollTop(9999);
             // Tutup bubble dan popup
@@ -426,6 +513,8 @@
     @stack('scripts')
 
     <div id="chat-bubbles"></div>
+
+    @include('components.chat-action-modal-pr')
 
 </body>
 </html>

@@ -61,6 +61,11 @@ class PpicMaterialCheck extends Model
         return $this->hasMany(PpicMaterialCheckDetail::class, 'check_id');
     }
 
+    public function reserves()
+    {
+        return $this->hasMany(StockReserve::class, 'ppic_material_check_id');
+    }
+
     public function productions()
     {
         return $this->hasMany(Production::class, 'check_id');
@@ -74,25 +79,22 @@ class PpicMaterialCheck extends Model
     // ─── Accessors ────────────────────────────────────────────────────────────
 
     /**
-     * Status booking sesi: 'Hanya Cek', 'Ada Booking Aktif', 'Selesai'
+     * Status booking sesi: 'Belum Booking', 'Ada Booking Aktif', 'Selesai'
      *
-     * - 'Hanya Cek'       : tidak ada detail yang memiliki stock_reserve_id
-     * - 'Ada Booking Aktif': ada detail dengan StockReserve berstatus 'Pending'
-     * - 'Selesai'          : semua reserve sudah selesai (tidak ada yang Pending)
+     * - 'Belum Booking'     : tidak ada StockReserve untuk check ini
+     * - 'Ada Booking Aktif' : ada StockReserve berstatus 'Pending'
+     * - 'Selesai'           : semua StockReserve berstatus 'Consumed' (none Pending)
      */
     public function getBookingStatusAttribute(): string
     {
-        $details = $this->details;
-        $withReserve = $details->filter(function ($detail) {
-            return $detail->stock_reserve_id && optional($detail->stockReserve)->status !== 'Cancelled';
-        });
+        $reserves = $this->reserves()->where('status', '!=', 'Cancelled')->get();
 
-        if ($withReserve->isEmpty()) {
-            return 'Hanya Cek';
+        if ($reserves->isEmpty()) {
+            return 'Belum Booking';
         }
 
-        $pendingExists = $withReserve->contains(function ($detail) {
-            return optional($detail->stockReserve)->status === 'Pending';
+        $pendingExists = $reserves->contains(function ($r) {
+            return $r->status === 'Pending';
         });
 
         return $pendingExists ? 'Ada Booking Aktif' : 'Selesai';

@@ -673,6 +673,13 @@ class FormulaController extends Controller
             }
             else {
                 $formula->update([$field => $value, 'updated_by' => Auth::id()]);
+
+                if ($field === 'netto') {
+                    foreach ($formula->details as $detail) {
+                        $detail->calculateQuantityWeighted();
+                        $detail->save();
+                    }
+                }
             }
 
             $responseData = [
@@ -723,6 +730,11 @@ class FormulaController extends Controller
                 'notes' => $request->notes,
                 'updated_by' => Auth::id()
             ]);
+
+            foreach ($formula->details as $detail) {
+                $detail->calculateQuantityWeighted();
+                $detail->save();
+            }
         }
         else {
             $formula->update([
@@ -738,6 +750,11 @@ class FormulaController extends Controller
                 'notes' => $request->notes,
                 'updated_by' => Auth::id()
             ]);
+
+            foreach ($formula->details as $detail) {
+                $detail->calculateQuantityWeighted();
+                $detail->save();
+            }
         }
 
         $statusMessage = '';
