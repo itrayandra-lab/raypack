@@ -28,7 +28,8 @@ class PurchaseOrderController extends Controller
                 'creator:id,name,email',
                 'items' => function($query) {
                     $query->with([
-                        'product:id,name,no_bpom',
+                        'product:id,name,no_bpom,brand_id',
+                        'product.brand:id,brand_name',
                         'formula:id,formula_no,product_name,customer_id',
                         'formula.customer:id,nama_customer,greeting',
                         'uom:id,symbol,name'
