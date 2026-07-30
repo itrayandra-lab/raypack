@@ -13,11 +13,10 @@
                         <thead>
                             <tr>
                                 <th style="width:5%;">No</th>
-                                <th style="width:25%;">Nama Produk</th>
-                                <th style="width:15%;">Dibooking Oleh</th>
-                                <th style="width:13%;">Tanggal Booking</th>
-                                <th style="width:13%;">No. Batch</th>
-                                <th style="width:13%;">Status Turun</th>
+                                <th style="width:30%;">Nama Produk</th>
+                                <th style="width:17%;">Dibooking Oleh</th>
+                                <th style="width:15%;">Tanggal Booking</th>
+                                <th style="width:15%;">Status Turun</th>
                                 <th style="width:18%;">Aksi</th>
                             </tr>
                         </thead>
@@ -47,7 +46,6 @@ $(document).ready(function() {
             { data: 'product_name', name: 'product_name', searchable: true },
             { data: 'creator_name', name: 'u.name', searchable: true },
             { data: 'booking_date_fmt', name: 't_ppic_packaging_check.created_at', orderable: true, searchable: false },
-            { data: 'production_batch_no', name: 'production_batch_no', searchable: true, className: 'text-center' },
             { data: 'release_status', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false, className: 'text-center' },
         ],

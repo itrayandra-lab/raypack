@@ -141,12 +141,26 @@
                                     $batchNo = $br['batch_no'] ?? '-';
                                     $qty = $br['qty'] ?? 0;
                                     $reserveId = $br['reserve_id'] ?? null;
+                                    $noBooking = $br['no_booking'] ?? false;
+                                    $qtyAvailable = $br['qty_available'] ?? 0;
+                                    $kebutuhan = $br['kebutuhan'] ?? 0;
                                     $defaultQty = $qty;
                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
                                     if ($consumedQty !== null) {
                                         $defaultQty = $consumedQty;
                                     }
                                 @endphp
+                                @if($noBooking)
+                                <tr class="text-muted" style="background:#f9f9f9;">
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;"></td>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $no }}</td>
+                                    <td>{{ $d->packagingType ? $d->packagingType->full_name : '-' }}</td>
+                                    <td>{{ $supplierName }}</td>
+                                    <td>Stok: {{ fmt_qty($qtyAvailable) }}</td>
+                                    <td class="text-right">{{ fmt_qty($kebutuhan) }}</td>
+                                    <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
+                                </tr>
+                                @else
                                 <tr>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
                                         <input type="checkbox" class="check-batch-item" checked
@@ -172,6 +186,7 @@
                                     </td>
                                 </tr>
                                 @php $rowIdx++; @endphp
+                                @endif
                                 @endfor
                                 @endforeach
                             </tbody>

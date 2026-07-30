@@ -120,7 +120,7 @@
                                 <th style="width: 180px;">Informasi PO</th>
                                 <th>Informasi Produk</th>
                                 <th>Setup Produksi</th>
-                                <th style="width: 80px;">Jumlah Produksi</th>
+                                <th style="width: 80px;">Qty PO</th>
                                 <th style="width: 50px;">Jadwal Produksi</th>
                                 <th style="width: 80px;">Status Produksi</th>
                                 <th style="width: 80px;">Aksi</th>

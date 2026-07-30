@@ -165,11 +165,8 @@ class ProduksiController extends Controller
                     return $html;
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $nettoVal = (float)($pi->production_netto ?? 0);
-                    $kgFactor = 0.001;
-                    $qtyUnit = ($nettoVal > 0) ? $pi->qty / ($nettoVal * $kgFactor) : 0;
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $fmtQty($qtyUnit) . ' unit</span>'
+                        . '<span>Qty PO: ' . $fmtQty($pi->production_qty_po ?? 0) . '</span>'
                         . '</div>';
                 })
                 ->addColumn('status_produksi', function($pi) {
@@ -336,11 +333,8 @@ class ProduksiController extends Controller
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
-                    $nettoVal = (float)($pi->production_netto ?? 0);
-                    $kgFactor = 0.001;
-                    $qtyUnit = ($nettoVal > 0) ? $pi->qty / ($nettoVal * $kgFactor) : 0;
                     return '<div style="line-height:1.6">'
-                        . '<span>Qty: ' . $fmtQty($qtyUnit) . ' unit</span>'
+                        . '<span>Qty PO: ' . $fmtQty($pi->production_qty_po ?? 0) . '</span>'
                         . '</div>';
                 })
                 ->addColumn('keterangan', function($pi) {

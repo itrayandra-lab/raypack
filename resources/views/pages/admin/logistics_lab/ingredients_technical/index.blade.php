@@ -59,13 +59,11 @@
                         <tr>
                             <th>No</th>
                             <th>Kode Bahan</th>
-                            <th>Master Bahan</th>
-                            <th>CAS Number</th>
+                            <th>Master Bahan / Supplier</th>
                             <th>Fungsi</th>
-                            <th>Supplier</th>
+                            <th>Negara / Produsen</th>
                             <th>Status Halal</th>
                             <th>Tipe Stok</th>
-                            <th>Unlimited</th>
                             <th>Status Bahan</th>
                             @canany(['edit ingredients technical', 'delete ingredients technical'])
                             <th>Action</th>
@@ -101,13 +99,11 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'ingredient_code', name: 'ingredient_code' },
-            { data: 'master_name', name: 'master_name', orderable: false },
-            { data: 'cas_number', name: 'cas_number', orderable: false, searchable: false },
+            { data: 'master_supplier', name: 'master_supplier', orderable: false },
             { data: 'function_names', name: 'function_names', orderable: false },
-            { data: 'supplier_name', name: 'supplier_name', orderable: false },
+            { data: 'country_manufacturer', name: 'country_manufacturer', orderable: false },
             { data: 'halal_status', name: 'halal_status', orderable: false, searchable: false },
             { data: 'type_stock', name: 'type_stock', orderable: false, searchable: false },
-            { data: 'is_unlimited', name: 'is_unlimited', orderable: false, searchable: false },
             { data: 'status', name: 'status', orderable: false, searchable: false }
             @canany(['edit ingredients technical', 'delete ingredients technical'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }

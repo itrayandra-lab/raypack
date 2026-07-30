@@ -23,7 +23,7 @@
                                 <th style="width: 30px;">No</th>
                                 <th>Informasi Produk</th>
                                 <th>Setup Produksi</th>
-                                <th>Jumlah Produksi</th>
+                                <th>Qty PO</th>
                                 <th>Keterangan</th>
                                 <th style="width: 80px;">Aksi</th>
                             </tr>

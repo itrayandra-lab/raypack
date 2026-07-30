@@ -61,7 +61,21 @@
                             </tr>
                             <tr>
                                 <td><strong>Producer Country / Negara Produsen:</strong></td>
-                                <td>{{ $ingredientsTechnical->producer_country ?: '-' }}</td>
+                                <td>
+                                    @php
+                                        $countryCode = $ingredientsTechnical->producer_country;
+                                        $countryName = '-';
+                                        if ($countryCode) {
+                                            $countries = \App\Models\IngredientsTechnical::getAsianCountries();
+                                            $countryName = $countries[$countryCode] ?? $countryCode;
+                                        }
+                                    @endphp
+                                    {{ $countryName }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Manufacturer / Produsen:</strong></td>
+                                <td>{{ $ingredientsTechnical->manufacturer ?: '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Dosage Form / Bentuk Sediaan:</strong></td>
@@ -100,6 +114,10 @@
                             <tr>
                                 <td><strong>Halal Certification Body / Lembaga Sertifikasi:</strong></td>
                                 <td>{{ $ingredientsTechnical->halal_certification_body ?: '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Halal Certificate Number / Nomor Sertifikat:</strong></td>
+                                <td>{{ $ingredientsTechnical->halal_certificate_number ?: '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Specification File / File Spesifikasi:</strong></td>

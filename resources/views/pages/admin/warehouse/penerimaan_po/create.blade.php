@@ -218,8 +218,7 @@
                         <a href="{{ route('warehouse.gudang-bb.pembelian') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
-                        {{-- <button type="submit" class="btn btn-primary" id="btnSubmit"> --}}
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" id="btnSubmit">
                             <i class="fa fa-save"></i> Simpan Penerimaan
                         </button>
                     </div>

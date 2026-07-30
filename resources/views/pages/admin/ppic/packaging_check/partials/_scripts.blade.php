@@ -1,48 +1,375 @@
 <script>
 $(document).ready(function() {
-    $('#btn-refresh-stock').on('click', function() {
-        Swal.fire({
-            title: 'Refresh Stok?',
-            text: 'Data stok terkini akan diperbarui.',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, Refresh!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'Memperbarui...',
-                    text: 'Mohon tunggu',
-                    allowOutsideClick: false,
-                    didOpen: () => { Swal.showLoading(); }
-                });
 
-                $.ajax({
-                    url: '{{ route("ppic.packaging-check.refresh-stock", $check->id) }}',
-                    method: 'POST',
-                    data: { _token: '{{ csrf_token() }}' },
-                    success: function(response) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil',
-                            text: response.message || 'Stok berhasil diperbarui',
-                            timer: 1500,
-                            showConfirmButton: true
-                        }).then(() => { location.reload(); });
-                    },
-                    error: function(xhr) {
-                        var msg = 'Terjadi kesalahan';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        Swal.fire({ icon: 'error', title: 'Error', text: msg });
-                    }
-                });
+// ─── calculatePreview: Load stok & status realtime via AJAX ─────────────
+var lastPreviewData = null;
+
+function fmtNum(val) {
+    val = parseFloat(val) || 0;
+    if (val % 1 === 0) return val.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    var s = val.toFixed(3).replace('.', ',').replace(/,?0+$/, '');
+    var parts = s.split(',');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return parts.join(',');
+}
+
+function loadPreview() {
+    $.get('{{ route("ppic.packaging-check.calculate-show-preview") }}', { check_id: '{{ $check->id }}' }, function(res) {
+        if (!res.success) return;
+        lastPreviewData = res;
+
+        var cukup = 0, kurang = 0;
+        var eligibleBooking = 0, eligiblePr = 0, eligibleCancelPr = 0, eligibleCancelBooking = 0;
+
+        $.each(res.details, function(i, d) {
+            var $tr = $('#preview-tbody tr[data-detail-id="' + d.id + '"]');
+            if (!$tr.length) return;
+
+            // ── Sisa Stok ───────────────────────────────────────────────
+            var stokHtml = '';
+            if (d.is_booked) {
+                if (d.booked_pending_qty > 0) {
+                    stokHtml += '<span class="text-success"><i class="fa fa-lock"></i> <strong>' + fmtNum(d.booked_pending_qty) + ' unit dibooking</strong></span>';
+                    $.each(d.booked_pending_details, function(j, bd) {
+                        stokHtml += '<br><small class="text-muted" style="font-size:10px;">' + bd.batch_number + ' — ' + fmtNum(bd.qty) + ' unit</small>';
+                    });
+                }
+                if (d.booked_consumed_qty > 0) {
+                    if (stokHtml) stokHtml += '<br>';
+                    stokHtml += '<span class="text-info"><i class="fa fa-check-circle"></i> <strong>' + fmtNum(d.booked_consumed_qty) + ' unit diturunkan</strong></span>';
+                }
+            } else if (d.stok_gudang > 0) {
+                stokHtml = '<span class="' + (d.status_ketersediaan === 'CUKUP' ? 'text-success' : 'text-danger') + '" style="font-weight:600;">' + fmtNum(d.stok_gudang) + ' unit</span>';
+            } else {
+                stokHtml = '<span class="text-muted" style="font-weight:600;">0 unit</span>';
             }
+            $tr.find('.col-stok').html(stokHtml);
+
+            // ── Status ─────────────────────────────────────────────────
+            var statusHtml = '';
+            if (d.is_booked) {
+                if (d.reserve_consumed) {
+                    statusHtml = '<span class="label label-success"><i class="fa fa-check-circle"></i> Diturunkan</span>';
+                } else {
+                    statusHtml = '<span class="label label-info"><i class="fa fa-bookmark"></i> Dibooking</span>';
+                }
+            } else if (d.status_ketersediaan === 'CUKUP') {
+                statusHtml = '<span class="label label-success">CUKUP</span>';
+            } else if (d.pr_submitted) {
+                statusHtml = '<span class="label label-warning">DIAJUKAN</span>';
+            } else {
+                statusHtml = '<span class="label label-danger">KURANG</span>';
+            }
+            $tr.find('.col-status').html(statusHtml);
+
+            // ── Kekurangan ─────────────────────────────────────────────
+            var kekHtml = '';
+            if (d.is_booked || d.status_ketersediaan === 'CUKUP') {
+                kekHtml = '<span class="text-muted">-</span>';
+            } else {
+                kekHtml = '<span class="text-danger">' + fmtNum(d.selisih_kekurangan) + ' <small>unit</small></span>';
+            }
+            $tr.find('.col-kekurangan').html(kekHtml);
+
+            // ── Aksi ───────────────────────────────────────────────────
+            var aksiHtml = '';
+            if (d.is_booked) {
+                if (d.reserve_consumed) {
+                    aksiHtml = '<span class="text-muted"><i class="fa fa-check-circle text-info"></i> Telah diturunkan</span>';
+                } else {
+                    aksiHtml = '<button type="button" class="btn btn-danger btn-xs btn-batal-alokasi" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-url="{{ route('ppic.packaging-check.cancel-booking', $check->id) }}"><i class="fa fa-times"></i> Batal Booking</button>';
+                }
+            } else if (d.status_ketersediaan === 'CUKUP') {
+                aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + d.id + '" data-packaging-type-id="' + d.packaging_type_id + '" data-qty="' + d.qty_kebutuhan + '" data-stok="' + d.stok_gudang + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-bookmark"></i> Booking</button>';
+            } else if (d.pr_submitted) {
+                var batalBtn = '<button type="button" class="btn btn-danger btn-xs btn-batal-ajukan" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-times"></i></button>';
+                var progressBtn = '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + d.pr_item_id + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-history"></i> Progress</button>';
+                aksiHtml = '<div style="display:flex;gap:3px;">' + progressBtn + batalBtn + '</div>';
+            } else {
+                aksiHtml = '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + d.id + '" data-qty="' + d.selisih_kekurangan + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" data-supplier-id="' + (d.supplier_id || '') + '" data-packaging-type-id="' + d.packaging_type_id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+            }
+            $tr.find('.col-aksi').html(aksiHtml);
+
+            // ── Counter ────────────────────────────────────────────────
+            if (d.is_booked) { cukup++; }
+            else if (d.status_ketersediaan === 'CUKUP') { cukup++; eligibleBooking++; }
+            else if (d.pr_submitted) { /* sudah diajukan */ }
+            else { kurang++; eligiblePr++; }
+            if (d.pr_submitted && d.status_ketersediaan !== 'CUKUP') eligibleCancelPr++;
+            if (d.is_booked && !d.reserve_consumed) eligibleCancelBooking++;
         });
+
+        // ── Ringkasan ──────────────────────────────────────────────────
+        $('#jumlah-cukup').text(cukup);
+        $('#jumlah-kurang').text(kurang);
+        if (kurang === 0) {
+            $('#panel-produksi').removeClass('panel-danger').addClass('panel-success');
+            $('#icon-produksi').attr('class', 'fa fa-check-circle').css('color', '#3c763d');
+            $('#text-produksi').html('<strong>Produksi Dapat Dimulai</strong>');
+        } else {
+            $('#panel-produksi').removeClass('panel-success').addClass('panel-danger');
+            $('#icon-produksi').attr('class', 'fa fa-times-circle').css('color', '#a94442');
+            $('#text-produksi').html('<strong>Produksi Belum Dapat Dimulai</strong>');
+        }
+        $('#ringkasan-row').show();
+
+        // ── Tombol bulk ────────────────────────────────────────────────
+        $('#bulk-booking-count').text(eligibleBooking);
+        $('#submit-count').text(eligiblePr);
+        $('#cancel-count').text(eligibleCancelPr);
+        $('#cancel-booking-count').text(eligibleCancelBooking);
     });
+}
+
+// Panggil saat halaman load
+loadPreview();
+
+// ─── Booking button (dari col-aksi) ─────────────────────────────────────
+var bookingPackagingTypeId = null;
+var bookingKebutuhan = 0;
+
+$(document).on('click', '.btn-booking', function() {
+    var id        = $(this).data('detail-id');
+    var ptId      = $(this).data('packaging-type-id');
+    var qty       = parseFloat($(this).data('qty')) || 0;
+    var stok      = parseFloat($(this).data('stok')) || 0;
+    var nama      = $(this).data('nama');
+
+    bookingPackagingTypeId = ptId;
+    bookingKebutuhan = qty;
+
+    $('#booking-nama-title').text(nama);
+    $('#booking-detail-id').val(id);
+    $('#booking-kebutuhan-info').text(fmtNum(qty));
+    $('#booking-sisa-stok-info').text(fmtNum(stok));
+    $('#booking-total-alokasi').text('0');
+    $('#booking-status').html('').hide();
+    $('#form-booking').data('qty-kebutuhan', qty);
+
+    $('#booking-batch-rows').html(
+        '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+        '<div class="row"><div class="col-md-7"><div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+        '<select class="form-control batch-select-ajax" name="batches[0][stock_id]" data-row-idx="0" required>' +
+        '<option value="">-- Pilih Batch --</option></select></div></div>' +
+        '<div class="col-md-4"><div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+        '<div class="input-group">' +
+        '<input type="number" class="form-control batch-qty" name="batches[0][qty]" step="0.001" min="0.001" required placeholder="0">' +
+        '<span class="input-group-addon">unit</span></div>' +
+        '<small class="batch-qty-hint" style="font-size:11px;"></small></div></div>' +
+        '<div class="col-md-1" style="padding-top:22px;">' +
+        '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" disabled><i class="fa fa-times"></i></button></div></div></div>'
+    );
+
+    $('#modal-booking').modal('show');
+});
+
+$('#modal-booking').on('shown.bs.modal', function() {
+    var $select = $('#booking-batch-rows .batch-row:first .batch-select-ajax');
+    var $firstRow = $('#booking-batch-rows .batch-row:first');
+    var $qtyInput = $firstRow.find('.batch-qty');
+
+    $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
+        packaging_type_id: bookingPackagingTypeId
+    }, function(res) {
+        if (!res.batches || res.batches.length === 0) return;
+
+        var allBatches = res.batches;
+        var firstBatch = allBatches[0];
+
+        if ($select.data('select2')) $select.select2('destroy');
+
+        var optionsHtml = '';
+        for (var j = 0; j < allBatches.length; j++) {
+            var b = allBatches[j];
+            var sel = parseInt(b.id) === parseInt(firstBatch.id) ? ' selected' : '';
+            optionsHtml += '<option value="' + b.id + '"' + sel + '>' + b.text + '</option>';
+        }
+        $select.html(optionsHtml);
+
+        $select.select2({ placeholder: '-- Pilih Batch --', allowClear: true, dropdownParent: $('#modal-booking') });
+
+        var firstAvail = parseFloat(firstBatch.qty_available) || 0;
+        var autoQty = Math.min(firstAvail, bookingKebutuhan);
+        autoQty = parseFloat(autoQty.toFixed(3));
+        $firstRow.attr('data-qty-available', firstAvail);
+        $qtyInput.val(autoQty > 0 ? autoQty : '');
+        updateBookingBatchHint($firstRow, firstAvail, autoQty, 'unit');
+        updateBookingTotal();
+
+        // Cascade: add more rows if needed (single-pass, no recursive AJAX)
+        if (firstAvail > 0 && bookingKebutuhan > firstAvail) {
+            var sisa = parseFloat((bookingKebutuhan - firstAvail).toFixed(3));
+            for (var k = 1; k < allBatches.length && sisa > 0; k++) {
+                var nextBatch = allBatches[k];
+                var nextAvail = parseFloat(nextBatch.qty_available) || 0;
+                if (nextAvail <= 0) continue;
+
+                var rowCount = $('#booking-batch-rows .batch-row').length;
+                var qtyToUse = Math.min(nextAvail, sisa);
+                qtyToUse = parseFloat(qtyToUse.toFixed(3));
+
+                var opts = '';
+                for (var j = 0; j < allBatches.length; j++) {
+                    var b = allBatches[j];
+                    var sel = parseInt(b.id) === parseInt(nextBatch.id) ? ' selected' : '';
+                    opts += '<option value="' + b.id + '"' + sel + '>' + b.text + '</option>';
+                }
+
+                var html =
+                    '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+                    '<div class="row">' +
+                    '<div class="col-md-7"><div class="form-group" style="margin-bottom:6px;">' +
+                    '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+                    '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-cascade" required>' +
+                    opts +
+                    '</select></div></div>' +
+                    '<div class="col-md-4"><div class="form-group" style="margin-bottom:6px;">' +
+                    '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+                    '<div class="input-group">' +
+                    '<input type="number" name="batches[' + rowCount + '][qty]" class="form-control batch-qty" step="0.001" min="0.001" required placeholder="0" value="' + qtyToUse + '">' +
+                    '<span class="input-group-addon">unit</span></div></div>' +
+                    '<small class="batch-qty-hint" style="font-size:11px;"></small></div>' +
+                    '<div class="col-md-1" style="padding-top:22px;">' +
+                    '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" title="Hapus baris"><i class="fa fa-times"></i></button></div></div></div>';
+
+                $('#booking-batch-rows').append(html);
+                $('#booking-batch-rows .btn-remove-batch-row').prop('disabled', false);
+                reindexBookingRows();
+
+                var $newSelect = $('#booking-batch-rows .batch-row:last .batch-select-cascade');
+                if ($newSelect.data('select2')) $newSelect.select2('destroy');
+                $newSelect.select2({ placeholder: '-- Pilih Batch --', allowClear: true, dropdownParent: $('#modal-booking') });
+
+                var $newRow = $('#booking-batch-rows .batch-row:last');
+                $newRow.attr('data-qty-available', nextAvail);
+                updateBookingBatchHint($newRow, nextAvail, qtyToUse, 'unit');
+
+                sisa = parseFloat((sisa - qtyToUse).toFixed(3));
+            }
+            updateBookingTotal();
+        }
+    });
+});
+
+$('#modal-booking').on('hidden.bs.modal', function() {
+    $('#booking-batch-rows .batch-row select').each(function() {
+        if ($(this).data('select2')) $(this).select2('destroy');
+    });
+    $('#form-booking')[0].reset();
+    $('#booking-batch-rows').html(
+        '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+        '<div class="row"><div class="col-md-7"><div class="form-group" style="margin-bottom:6px;">' +
+        '<select class="form-control batch-select-ajax" name="batches[0][stock_id]" data-row-idx="0">' +
+        '<option value="">-- Pilih Batch --</option></select></div></div>' +
+        '<div class="col-md-4"><div class="form-group" style="margin-bottom:6px;">' +
+        '<div class="input-group">' +
+        '<input type="number" class="form-control batch-qty" name="batches[0][qty]" step="0.001" min="0.001" placeholder="0">' +
+        '<span class="input-group-addon">unit</span></div>' +
+        '<small class="batch-qty-hint" style="font-size:11px;"></small></div></div>' +
+        '<div class="col-md-1" style="padding-top:22px;">' +
+        '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" disabled><i class="fa fa-times"></i></button></div></div></div>'
+    );
+    $('#booking-total-alokasi').text('0');
+    $('#booking-status').html('').hide();
+});
+
+// ─── Ajukan button (dari col-aksi) ──────────────────────────────────────
+$(document).on('click', '.btn-ajukan', function() {
+    var id       = $(this).data('detail-id');
+    var qty      = parseFloat($(this).data('qty')) || 0;
+    var nama     = $(this).data('nama');
+    var suppId   = $(this).data('supplier-id');
+    var ptId     = $(this).data('packaging-type-id');
+
+    $('#ajukan-detail-id').val(id);
+    $('#ajukan-nama-title').text(nama);
+    $('#ajukan-kekurangan-info').text(fmtNum(qty));
+    $('#ajukan-qty').val(qty);
+
+    var $supSelect = $('#ajukan-supplier');
+    if ($supSelect.data('select2')) $supSelect.select2('destroy');
+    $supSelect.html('<option value="">-- Pilih Supplier (Opsional) --</option>');
+
+    if (ptId) {
+        $supSelect.select2({
+            dropdownParent: $('#modal-ajukan'),
+            placeholder: '-- Cari Supplier --',
+            allowClear: true,
+            width: '100%',
+            ajax: {
+                url: '{{ route("ppic.packaging-check.get-suppliers") }}',
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    return { q: params.term || '', packaging_type_id: ptId };
+                },
+                processResults: function(data) {
+                    return { results: data };
+                },
+                cache: true
+            },
+            minimumInputLength: 0,
+        });
+
+        if (suppId) {
+            $.get('{{ route("ppic.packaging-check.get-suppliers") }}', { selected_id: suppId, packaging_type_id: ptId }, function(data) {
+                if (data && data.length) {
+                    var $option = new Option(data[0].text, data[0].id, true, true);
+                    $supSelect.append($option).trigger('change');
+                }
+            });
+        }
+    } else {
+        $supSelect.html('<option value="">Tidak ada supplier</option>');
+    }
+
+    $('#modal-ajukan').modal('show');
+});
+
+// ─── Submit Ajukan PR ────────────────────────────────────────────────────
+$('#form-ajukan').on('submit', function(e) {
+    e.preventDefault();
+    var form = $(this);
+    var btn  = form.find('[type="submit"]');
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Mengajukan...');
+    $.ajax({
+        url: form.attr('action'), method: 'POST', data: form.serialize(),
+        success: function(res) {
+            if (res.success) {
+                $('#modal-ajukan').modal('hide');
+                Swal.fire('Berhasil', res.message, 'success').then(loadPreview);
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        },
+        error: function(xhr) { Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan.', 'error'); },
+        complete: function() { btn.prop('disabled', false).html('<i class="fa fa-shopping-cart"></i> Ajukan Pembelian'); }
+    });
+});
+
+// ─── Submit Booking ──────────────────────────────────────────────────────
+$('#form-booking').on('submit', function(e) {
+    e.preventDefault();
+    var form = $(this);
+    var btn  = form.find('[type="submit"]');
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Booking...');
+    $.ajax({
+        url: form.attr('action'), method: 'POST', data: form.serialize(),
+        success: function(res) {
+            if (res.success) {
+                $('#modal-booking').modal('hide');
+                Swal.fire('Berhasil', res.message, 'success').then(loadPreview);
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        },
+        error: function(xhr) { Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan.', 'error'); },
+        complete: function() { btn.prop('disabled', false).html('<i class="fa fa-bookmark"></i> Konfirmasi Booking'); }
+    });
+});
+
 // ─── Utility ────────────────────────────────────────────────────────────
 function updateTotalAlokasi(detailId) {
     var total = 0;
@@ -121,11 +448,234 @@ function batchOptionText(b) {
     return b.batch_number + ' — Tersedia: ' + avail + ' | Exp: ' + exp;
 }
 
+// ─── Booking helpers ────────────────────────────────────────────────────
+function updateBookingTotal() {
+    var total = 0;
+    $('#booking-batch-rows .batch-qty').each(function() {
+        total += parseFloat($(this).val()) || 0;
+    });
+    $('#booking-total-alokasi').text(parseFloat(total.toFixed(3)).toString());
+}
+
+function reindexBookingRows() {
+    $('#booking-batch-rows .batch-row').each(function(idx) {
+        $(this).find('[name^="batches["]').each(function() {
+            var name = $(this).attr('name');
+            name = name.replace(/batches\[\d+\]/, 'batches[' + idx + ']');
+            $(this).attr('name', name);
+        });
+        $(this).find('.batch-select-ajax, .batch-select-cascade').attr('data-row-idx', idx);
+    });
+}
+
+function updateBookingBatchHint($row, qtyAvail, qtyInput, uom) {
+    var hint = $row.find('.batch-qty-hint');
+    if (hint.length === 0) {
+        hint = $('<small class="batch-qty-hint text-muted" style="display:block;font-size:10px;"></small>');
+        $row.find('.batch-qty').closest('.form-group').append(hint);
+    }
+    if (qtyInput > qtyAvail) {
+        hint.html('<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Melebihi stok batch!</span>');
+    } else {
+        var sisa = qtyAvail - qtyInput;
+        hint.html('Sisa batch: ' + parseFloat(sisa.toFixed(3)).toString() + ' ' + uom);
+    }
+}
+
+function cascadeNextBooking(afterStockId) {
+    $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
+        packaging_type_id: bookingPackagingTypeId
+    }, function(res) {
+        if (!res.batches || res.batches.length === 0) return;
+        var allBatches = res.batches;
+        var startIdx = -1;
+        for (var i = 0; i < allBatches.length; i++) {
+            if (parseInt(allBatches[i].id) === parseInt(afterStockId)) { startIdx = i + 1; break; }
+        }
+        if (startIdx < 0 || startIdx >= allBatches.length) return;
+
+        var sisa = getSisaBooking();
+        if (sisa <= 0) { updateBookingTotal(); return; }
+
+        for (var k = startIdx; k < allBatches.length && sisa > 0; k++) {
+            var nextBatch = allBatches[k];
+            var nextAvail = parseFloat(nextBatch.qty_available) || 0;
+            if (nextAvail <= 0) continue;
+
+            var rowCount = $('#booking-batch-rows .batch-row').length;
+            var qtyToUse = Math.min(nextAvail, sisa);
+            qtyToUse = parseFloat(qtyToUse.toFixed(3));
+
+            var opts = '';
+            for (var j = 0; j < allBatches.length; j++) {
+                var b = allBatches[j];
+                var sel = parseInt(b.id) === parseInt(nextBatch.id) ? ' selected' : '';
+                opts += '<option value="' + b.id + '"' + sel + '>' + b.text + '</option>';
+            }
+
+            var html =
+                '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+                '<div class="row">' +
+                '<div class="col-md-7"><div class="form-group" style="margin-bottom:6px;">' +
+                '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+                '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-cascade" required>' +
+                opts +
+                '</select></div></div>' +
+                '<div class="col-md-4"><div class="form-group" style="margin-bottom:6px;">' +
+                '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+                '<div class="input-group">' +
+                '<input type="number" name="batches[' + rowCount + '][qty]" class="form-control batch-qty" step="0.001" min="0.001" required placeholder="0" value="' + qtyToUse + '">' +
+                '<span class="input-group-addon">unit</span></div></div>' +
+                '<small class="batch-qty-hint" style="font-size:11px;"></small></div>' +
+                '<div class="col-md-1" style="padding-top:22px;">' +
+                '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" title="Hapus baris"><i class="fa fa-times"></i></button></div></div></div>';
+
+            $('#booking-batch-rows').append(html);
+            $('#booking-batch-rows .btn-remove-batch-row').prop('disabled', false);
+            reindexBookingRows();
+
+            var $newSelect = $('#booking-batch-rows .batch-row:last .batch-select-cascade');
+            if ($newSelect.data('select2')) $newSelect.select2('destroy');
+            $newSelect.select2({ placeholder: '-- Pilih Batch --', allowClear: true, dropdownParent: $('#modal-booking') });
+
+            var $newRow = $('#booking-batch-rows .batch-row:last');
+            $newRow.attr('data-qty-available', nextAvail);
+            updateBookingBatchHint($newRow, nextAvail, qtyToUse, 'unit');
+
+            sisa = parseFloat((sisa - qtyToUse).toFixed(3));
+        }
+        updateBookingTotal();
+    });
+}
+
+$(document).on('click', '.btn-add-batch-row', function() {
+    var rowCount = $('#booking-batch-rows .batch-row').length;
+    var totalLain = 0;
+    $('#booking-batch-rows .batch-qty').each(function() {
+        totalLain += parseFloat($(this).val()) || 0;
+    });
+    var sisaQty = Math.max(0, parseFloat((bookingKebutuhan - totalLain).toFixed(3)));
+
+    var html =
+        '<div class="batch-row" style="border:1px solid #ddd;border-radius:4px;padding:10px;margin-bottom:8px;">' +
+        '<div class="row">' +
+        '<div class="col-md-7"><div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Batch <span class="text-danger">*</span></label>' +
+        '<select name="batches[' + rowCount + '][stock_id]" class="form-control batch-select-ajax" data-row-idx="' + rowCount + '" required>' +
+        '<option value="">-- Pilih Batch --</option></select></div></div>' +
+        '<div class="col-md-4"><div class="form-group" style="margin-bottom:6px;">' +
+        '<label style="font-size:12px;">Qty <span class="text-danger">*</span></label>' +
+        '<div class="input-group">' +
+        '<input type="number" name="batches[' + rowCount + '][qty]" class="form-control batch-qty" step="0.001" min="0.001" required placeholder="0" value="' + (sisaQty > 0 ? sisaQty : '') + '">' +
+        '<span class="input-group-addon">unit</span></div>' +
+        '<small class="text-info batch-qty-hint" style="font-size:11px;">' + (sisaQty > 0 ? '<i class="fa fa-info-circle"></i> Sisa kebutuhan: ' + parseFloat(sisaQty.toFixed(3)).toString() + ' unit' : '') + '</small></div></div>' +
+        '<div class="col-md-1" style="padding-top:22px;">' +
+        '<button type="button" class="btn btn-danger btn-xs btn-remove-batch-row" title="Hapus baris"><i class="fa fa-times"></i></button></div></div></div>';
+
+    $('#booking-batch-rows').append(html);
+    $('#booking-batch-rows .btn-remove-batch-row').prop('disabled', false);
+    reindexBookingRows();
+
+    var $newSelect = $('#booking-batch-rows .batch-row:last .batch-select-ajax');
+    initBookingBatchSelect2($newSelect, null);
+});
+
+function initBookingBatchSelect2($select, selectedStockId) {
+    if ($select.data('select2')) $select.select2('destroy');
+    $select.select2({
+        ajax: {
+            url: '{{ route("ppic.packaging-check.get-batches") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return {
+                    packaging_type_id: bookingPackagingTypeId,
+                    search: params.term,
+                    page: params.page || 1,
+                    selected_stock_id: params.term ? '' : (selectedStockId || '')
+                };
+            },
+            processResults: function(data, params) {
+                params.page = params.page || 1;
+                return { results: data.results, pagination: { pagination: { more: data.pagination.more } } };
+            },
+            cache: true
+        },
+        placeholder: '-- Pilih Batch --',
+        allowClear: true,
+        minimumInputLength: 0,
+        templateResult: function(data) {
+            if (data.loading) return data.text;
+            if (data.is_empty) return $('<span style="color:#a94442;"><i class="fa fa-ban"></i> ' + data.text + '</span>');
+            return $('<span>' + data.text + '</span>');
+        },
+        language: { searching: function() { return 'Mencari...'; }, noResults: function() { return 'Tidak ada hasil'; }, loadingMore: function() { return 'Memuat lebih banyak...'; } }
+    }).on('select2:selecting', function(e) {
+        if (e.params.args.data.is_empty) { e.preventDefault(); Swal.fire({ icon: 'warning', title: 'Stok Habis', text: 'Batch ' + e.params.args.data.batch_number + ' sudah tidak memiliki stok tersedia.', confirmButtonColor: '#f39c12' }); }
+    }).on('select2:select', function(e) {
+        var data = e.params.data;
+        var qtyAvail = parseFloat(data.qty_available) || 0;
+        var $row = $(this).closest('.batch-row');
+        var $qtyInput = $row.find('.batch-qty');
+
+        $row.attr('data-qty-available', qtyAvail);
+
+        var totalLain = 0;
+        $('#booking-batch-rows').find('.batch-qty').not($qtyInput).each(function() {
+            totalLain += parseFloat($(this).val()) || 0;
+        });
+        var sisa = Math.max(0, parseFloat((bookingKebutuhan - totalLain).toFixed(3)));
+
+        var autoQty = Math.min(qtyAvail, sisa);
+        autoQty = parseFloat(autoQty.toFixed(3));
+        $qtyInput.val(autoQty > 0 ? autoQty : '');
+
+        updateBookingBatchHint($row, qtyAvail, autoQty, 'unit');
+        updateBookingTotal();
+
+        if (qtyAvail > 0 && sisa > qtyAvail) {
+            cascadeNextBooking(data.id);
+        }
+    }).on('select2:clear', function() {
+        var $row = $(this).closest('.batch-row');
+        $row.removeAttr('data-qty-available');
+        $row.find('.batch-qty').val('');
+        updateBookingBatchHint($row, 0, 0, 'unit');
+        updateBookingTotal();
+    });
+}
+
+$(document).on('change', '#booking-batch-rows .batch-qty', function() {
+    var $row = $(this).closest('.batch-row');
+    var qtyAvail = parseFloat($row.attr('data-qty-available')) || 0;
+    var val = parseFloat($(this).val()) || 0;
+    updateBookingBatchHint($row, qtyAvail, val, 'unit');
+    updateBookingTotal();
+});
+
+$(document).on('click', '#booking-batch-rows .btn-remove-batch-row', function(e) {
+    e.stopPropagation();
+    var $row = $(this).closest('.batch-row');
+    if ($row.find('select').data('select2')) $row.find('select').select2('destroy');
+    $row.remove();
+    reindexBookingRows();
+    updateBookingTotal();
+});
+
+function getSisaBooking() {
+    var total = 0;
+    $('#booking-batch-rows .batch-qty').each(function() {
+        total += parseFloat($(this).val()) || 0;
+    });
+    return Math.max(0, parseFloat((bookingKebutuhan - total).toFixed(3)));
+}
+
 // ─── Cascade ────────────────────────────────────────────────────────────
 function cascadeNextBatch(detailId, packagingTypeId, afterStockId, kebutuhan, uom, form) {
     $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
         packaging_type_id: packagingTypeId
-    }, function(allBatches) {
+    }, function(res) {
+        var allBatches = res.batches || res;
         var sorted = allBatches.sort(function(a, b) {
             var qa = parseFloat(a.qty_available) || 0;
             var qb = parseFloat(b.qty_available) || 0;
@@ -309,24 +859,6 @@ function initBatchSelect2($select, packagingTypeId, detailId, selectedStockId) {
     }
 }
 
-// ─── Supplier select ────────────────────────────────────────────────────
-function loadSuppliers(packagingTypeId, $supSelect, selectedId) {
-    if (!packagingTypeId) {
-        $supSelect.html('<option value="">Tidak ada supplier</option>');
-        return;
-    }
-    $.getJSON('{{ route("ppic.packaging-check.get-suppliers") }}', {
-        packaging_type_id: packagingTypeId
-    }, function(data) {
-        $supSelect.empty();
-        $supSelect.append('<option value="">-- Pilih Supplier --</option>');
-        $.each(data, function(i, s) {
-            var selected = (selectedId && s.id == selectedId) ? 'selected' : '';
-            $supSelect.append('<option value="' + s.id + '" ' + selected + '>' + s.text + '</option>');
-        });
-    });
-}
-
 // ─── Initialize Select2 on page load (like material check) ────────────
 $('.batch-select-ajax').each(function() {
     var $select = $(this);
@@ -362,9 +894,10 @@ $(document).on('input change', '.batch-qty', function() {
     updateTotalAlokasi(detailId);
 });
 
-// Add batch row
+// Add batch row (per-detail modals)
 $(document).on('click', '.btn-add-batch-row', function() {
     var detailId = $(this).data('detail-id');
+    if (!detailId) return;
     var packagingTypeId = $(this).data('packaging-type-id');
     var rowCount = $('#batch-rows-' + detailId + ' .batch-row').length;
     var uom = $('.form-alokasi[data-detail-id="' + detailId + '"]').data('uom') || '';
@@ -419,6 +952,7 @@ $(document).on('click', '.btn-remove-batch-row', function() {
     var $row = $(this).closest('.batch-row');
     var $select = $row.find('.batch-select-ajax, .batch-select-cascade');
     var detailId = $select.data('detail-id') || $row.find('.batch-qty').data('detail-id');
+    if (!detailId) return; // skip if not in a per-detail modal
     if ($select.data('select2')) $select.select2('destroy');
     $row.remove();
     var rows = $('#batch-rows-' + detailId + ' .batch-row');
@@ -494,7 +1028,8 @@ $(document).on('shown.bs.modal', '[id^="modal-alokasi-"]', function() {
     // Fetch all batches via cascade endpoint
     $.getJSON('{{ route("ppic.packaging-check.get-batches-cascade") }}', {
         packaging_type_id: packagingTypeId
-    }, function(allBatches) {
+    }, function(res) {
+        var allBatches = res.batches || res;
         if (!allBatches || allBatches.length === 0) {
             // No cascade data — re-init AJAX Select2 for manual search
             if ($firstSelect.data('select2')) $firstSelect.select2('destroy');
@@ -570,34 +1105,45 @@ $(document).on('click', '.btn-batal-alokasi', function() {
         confirmButtonText: 'Ya, Batalkan!',
         cancelButtonText: 'Batal'
     }).then(function(result) {
-        if (result.isConfirmed) {
-            $.ajax({
-                url: url,
-                method: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}',
-                    detail_id: detailId
-                },
-                success: function(response) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: response.message,
-                        timer: 1500,
-                        showConfirmButton: true
-                    }).then(function() {
-                        location.reload();
-                    });
-                },
-                error: function(xhr) {
-                    var msg = 'Gagal membatalkan booking';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        msg = xhr.responseJSON.message;
-                    }
-                    Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+        if (!result.isConfirmed) return;
+
+        Swal.fire({
+            title: 'Memproses...',
+            text: 'Mohon tunggu sebentar.',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: function() {
+                Swal.showLoading();
+            }
+        });
+
+        $.ajax({
+            url: url,
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                detail_id: detailId
+            },
+            success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    timer: 1500,
+                    showConfirmButton: true
+                }).then(function() {
+                    location.reload();
+                });
+            },
+            error: function(xhr) {
+                var msg = 'Gagal membatalkan booking';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
                 }
-            });
-        }
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+            }
+        });
     });
 });
 
@@ -637,92 +1183,67 @@ $(document).on('submit', '.form-ajukan-pr', function(e) {
 });
 
 // ─── BULK PR ───────────────────────────────────────────────────────────
-$(document).on('change', '#check-all', function() {
-    var checked = $(this).prop('checked');
-    $('.check-detail').each(function() {
-        $(this).prop('checked', checked);
-    });
-    updateBulkBar();
-});
-
-$(document).on('change', '.check-detail', function() {
-    updateBulkBar();
-    var total = $('.check-detail').length;
-    var checked = $('.check-detail:checked').length;
-    if (checked === total) {
-        $('#check-all').prop('checked', true).prop('indeterminate', false);
-    } else if (checked === 0) {
-        $('#check-all').prop('checked', false).prop('indeterminate', false);
-    } else {
-        $('#check-all').prop('indeterminate', true);
-    }
-});
-
-function updateBulkBar() {
-    var submitCount = $('.check-detail:checked[data-action="submit"]').length;
-    var cancelCount = $('.check-detail:checked[data-action="cancel"]').length;
-    var cancelBookingCount = $('.check-detail:checked[data-action="cancel-booking"]').length;
-
-    if (submitCount > 0) {
-        $('#btn-bulk-ajukan').show();
-        $('#submit-count').text(submitCount);
-    } else {
-        $('#btn-bulk-ajukan').hide();
-    }
-
-    if (cancelCount > 0) {
-        $('#btn-bulk-cancel-pr').show();
-        $('#cancel-count').text(cancelCount);
-    } else {
-        $('#btn-bulk-cancel-pr').hide();
-    }
-
-    if (cancelBookingCount > 0) {
-        $('#btn-bulk-cancel-booking').show();
-        $('#cancel-booking-count').text(cancelBookingCount);
-    } else {
-        $('#btn-bulk-cancel-booking').hide();
-    }
-}
-
+// ─── BULK AJUKAN ────────────────────────────────────────────────────────
 $(document).on('click', '#btn-bulk-ajukan', function() {
-    var items = [];
-    $('.check-detail:checked[data-action="submit"]').each(function() {
-        items.push({
-            id: $(this).val(),
-            nama: $(this).data('nama'),
-            qty: $(this).data('qty'),
-            supplier: $(this).data('supplier'),
-            supplier_name: $(this).data('supplier-name'),
-            required_date: $(this).data('required-date')
-        });
+    if (!lastPreviewData || !lastPreviewData.details) {
+        Swal.fire('Info', 'Silakan hitung ulang preview terlebih dahulu.', 'info');
+        return;
+    }
+    var eligible = lastPreviewData.details.filter(function(d) {
+        return d.status_ketersediaan === 'KURANG' && !d.pr_submitted && !d.is_booked;
     });
+    if (eligible.length === 0) {
+        Swal.fire('Info', 'Tidak ada item yang perlu diajukan pembelian.', 'info');
+        return;
+    }
 
-    if (items.length === 0) return;
-
-    $('#bulk-modal-subtitle').text('(' + items.length + ' item)');
+    $('#bulk-modal-subtitle').text('(' + eligible.length + ' item)');
     var tbody = $('#bulk-items-tbody').empty();
-    $.each(items, function(i, item) {
-        tbody.append(
-            '<tr>' +
-            '<td>' + (i + 1) + '</td>' +
-            '<td>' + item.nama + '</td>' +
-            '<td>' + item.qty + '</td>' +
-            '<td>' + (item.supplier_name || item.supplier || '-') + '</td>' +
-            '</tr>'
-        );
+    $.each(eligible, function(i, d) {
+        var tr = $('<tr>');
+        tr.append('<td>' + (i + 1) + '</td>');
+        tr.append('<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><strong>' + d.nama_kemasan + '</strong></td>');
+        tr.append('<td>' + fmtNum(d.selisih_kekurangan) + ' unit</td>');
+        tr.append('<td><input type="number" name="items[' + i + '][qty]" class="form-control input-sm" value="' + d.selisih_kekurangan + '" step="0.001" min="0.001" style="width:120px;" required></td>');
+        tr.append('<td><select name="items[' + i + '][supplier_id]" class="form-control input-sm bulk-pr-supplier" style="width:100%;" data-packaging-type-id="' + d.packaging_type_id + '" data-selected-supplier="' + (d.supplier_id || '') + '"><option value="">-- Pilih --</option></select></td>');
+        tbody.append(tr);
     });
+
     $('#modal-bulk-ajukan').modal('show');
+
+    // Load suppliers per row
+    $('.bulk-pr-supplier').each(function() {
+        var sel = $(this);
+        var ptId = sel.data('packaging-type-id');
+        if (ptId) {
+            $.get('{{ route("ppic.packaging-check.get-suppliers") }}', { packaging_type_id: ptId }, function(data) {
+                $.each(data, function(j, s) {
+                    sel.append('<option value="' + s.id + '">' + s.text + '</option>');
+                });
+                var selected = sel.data('selected-supplier');
+                if (selected && data.some(function(s) { return s.id == selected; })) {
+                    sel.val(selected);
+                } else if (data.length === 1) {
+                    sel.val(data[0].id);
+                }
+            });
+        }
+    });
 });
 
 $(document).on('click', '#btn-submit-bulk-pr', function() {
     var $btn = $(this);
-    var detailIds = [];
-    $('.check-detail:checked[data-action="submit"]').each(function() {
-        detailIds.push($(this).val());
+    var items = [];
+    $('#bulk-items-tbody tr').each(function() {
+        var detailId = $(this).find('input[name^="items["][name$="[detail_id]"]').val();
+        var qty = $(this).find('input[name^="items["][name$="[qty]"]').val();
+        var supplierId = $(this).find('select[name^="items["][name$="[supplier_id]"]').val();
+        if (detailId) {
+            items.push({ detail_id: detailId, qty: qty, supplier_id: supplierId || '' });
+        }
     });
 
-    if (detailIds.length === 0) {
+    if (items.length === 0) {
         Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang akan diajukan.' });
         return;
     }
@@ -734,7 +1255,7 @@ $(document).on('click', '#btn-submit-bulk-pr', function() {
         method: 'POST',
         data: {
             _token: '{{ csrf_token() }}',
-            detail_ids: detailIds,
+            items: items,
             required_date: $('#bulk-required-date').val(),
             note: $('#bulk-note').val()
         },
@@ -764,20 +1285,22 @@ $(document).on('click', '#btn-submit-bulk-pr', function() {
 
 // ─── BULK CANCEL PR ────────────────────────────────────────────────────
 $(document).on('click', '#btn-bulk-cancel-pr', function() {
-    var detailIds = [];
-    $('.check-detail:checked[data-action="cancel"]').each(function() {
-        detailIds.push($(this).val());
-    });
-
-    if (detailIds.length === 0) {
-        Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang sudah diajukan untuk dibatalkan.' });
+    if (!lastPreviewData || !lastPreviewData.details) {
+        Swal.fire('Info', 'Silakan hitung ulang preview terlebih dahulu.', 'info');
         return;
     }
+    var eligible = lastPreviewData.details.filter(function(d) { return d.pr_submitted; });
+    if (eligible.length === 0) {
+        Swal.fire({ icon: 'info', title: 'Tidak ada item', text: 'Tidak ada pengajuan yang bisa dibatalkan.' });
+        return;
+    }
+
+    var detailIds = eligible.map(function(d) { return d.id; });
 
     Swal.fire({
         icon: 'question',
         title: 'Batalkan ' + detailIds.length + ' Pengajuan?',
-        html: 'Semua PR item yang dipilih akan dihapus.<br><small class="text-muted">Item yang sudah memiliki PO tidak dapat dibatalkan.</small>',
+        html: 'Semua PR item akan dihapus.<br><small class="text-muted">Item yang sudah memiliki PO tidak dapat dibatalkan.</small>',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonText: 'Tidak',
@@ -807,7 +1330,7 @@ $(document).on('click', '#btn-bulk-cancel-pr', function() {
                 });
             },
             error: function(xhr) {
-                $btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batalkan Semua Terpilih');
+                $btn.prop('disabled', false).html('<i class="fa fa-times"></i> Batalkan Pengajuan');
                 var msg = 'Gagal membatalkan.';
                 if (xhr.responseJSON && xhr.responseJSON.message) {
                     msg = xhr.responseJSON.message;
@@ -820,15 +1343,17 @@ $(document).on('click', '#btn-bulk-cancel-pr', function() {
 
 // ─── BULK CANCEL BOOKING ────────────────────────────────────────────
 $(document).on('click', '#btn-bulk-cancel-booking', function() {
-    var detailIds = [];
-    $('.check-detail:checked[data-action="cancel-booking"]').each(function() {
-        detailIds.push($(this).val());
-    });
-
-    if (detailIds.length === 0) {
-        Swal.fire({ icon: 'warning', title: 'Tidak ada item', text: 'Pilih item yang sudah dibooking untuk dibatalkan.' });
+    if (!lastPreviewData || !lastPreviewData.details) {
+        Swal.fire('Info', 'Silakan hitung ulang preview terlebih dahulu.', 'info');
         return;
     }
+    var eligible = lastPreviewData.details.filter(function(d) { return d.is_booked && !d.reserve_consumed; });
+    if (eligible.length === 0) {
+        Swal.fire({ icon: 'info', title: 'Tidak ada item', text: 'Tidak ada booking yang bisa dibatalkan.' });
+        return;
+    }
+
+    var detailIds = eligible.map(function(d) { return d.id; });
 
     Swal.fire({
         icon: 'question',
@@ -1024,39 +1549,24 @@ $('#btn-bulk-booking').on('click', function() {
     $('#btn-submit-bulk-booking').prop('disabled', true);
     bulkBookingData = [];
 
+    if (!lastPreviewData || !lastPreviewData.details) {
+        Swal.fire({ icon: 'warning', title: 'Info', text: 'Silakan hitung ulang preview terlebih dahulu.' });
+        return;
+    }
+
     var eligibleRows = [];
-    $('table.table-bordered tbody tr').each(function() {
-        var detailId = $(this).data('detail-id');
-        if (!detailId) return;
+    $.each(lastPreviewData.details, function(i, d) {
+        if (d.is_booked) return;
+        if (d.status_ketersediaan !== 'CUKUP') return;
 
-        var statusCell = $(this).find('td:eq(6)');
-        var statusText = statusCell.find('.label').text().trim();
-        var actionCell = $(this).find('td:eq(8)');
-
-        if (statusText === 'CUKUP' && actionCell.find('.btn-success').length > 0) {
-            var nama = $(this).find('td:eq(2)').text().trim();
-            var kebutuhanRaw = $(this).find('td:eq(4)').text().trim().split(' ')[0];
-            var kebutuhan = parseFloat(kebutuhanRaw.replace(/\./g, '').replace(',', '.')) || 0;
-            var sisaStokRaw = $(this).find('td:eq(5)').text().trim().split(' ')[0];
-            var sisaStok = parseFloat(sisaStokRaw.replace(/\./g, '').replace(',', '.')) || 0;
-            var packagingTypeId = null;
-
-            var modalId = 'modal-alokasi-' + detailId;
-            var $modalForm = $('#' + modalId).find('.form-alokasi');
-            var $select = $modalForm.find('.batch-select-ajax');
-            if ($select.length) {
-                packagingTypeId = $select.data('packaging-type-id');
-            }
-
-            eligibleRows.push({
-                detailId: detailId,
-                nama: nama,
-                kebutuhan: kebutuhan,
-                sisaStok: sisaStok,
-                packagingTypeId: packagingTypeId,
-                uom: uomSymbol
-            });
-        }
+        eligibleRows.push({
+            detailId: d.id,
+            nama: d.nama_kemasan,
+            kebutuhan: parseFloat(d.qty_kebutuhan) || 0,
+            sisaStok: parseFloat(d.stok_gudang) || 0,
+            packagingTypeId: d.packaging_type_id,
+            uom: uomSymbol
+        });
     });
 
     if (eligibleRows.length === 0) {
@@ -1103,7 +1613,7 @@ $('#btn-bulk-booking').on('click', function() {
             data: { packaging_type_id: row.packagingTypeId },
             dataType: 'json',
             success: function(res) {
-                var batches = res || [];
+                var batches = res.batches || res || [];
                 var selectedBatches = [];
                 var sisa = row.kebutuhan;
 
