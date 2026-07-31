@@ -919,7 +919,7 @@ class ProduksiController extends Controller
         $batchQtyGram = (float)$item->qty * 1000;
 
         $bahanBaku = collect();
-        $check = $prod?->check;
+        $check = $check ?? $prod?->check;
         if ($check && $totalProduksiGram > 0) {
             $check->load(['details.ingredientMaster', 'details.supplier', 'details.formulaDetail']);
             $reserveIds = $check->details->pluck('stock_reserve_id')->filter()->unique()->toArray();

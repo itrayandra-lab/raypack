@@ -23,6 +23,9 @@ class PenimbanganController extends Controller
             'production.check.poItem.product.brand',
             'production.check.formula',
             'production.check.uom',
+            'production.poItems.check.poItem.product.brand',
+            'production.poItems.check.formula',
+            'production.poItems.check.uom',
             'production.product.brand',
             'production.formula',
             'machine',
@@ -59,7 +62,7 @@ class PenimbanganController extends Controller
         }
 
         $prod = $item->production;
-        $check = $prod?->check;
+        $check = $prod?->check ?? $prod?->poItems->first()?->check;
         $uomSymbol = $check?->uom?->symbol ?? 'gr';
         $totalProduksiGram = (float)($prod?->total_production ?? 0);
         $batchQtyGram = (float)$item->qty * 1000;
