@@ -307,7 +307,7 @@ $(document).ready(function () {
                         .data('product', d.product || '-')
                         .data('formula', d.formula || '-')
                         .data('netto', d.netto || 0)
-                        .data('uom', d.uom || 'gr')
+                        .data('uom', d.uom || 'pcs')
                         .data('uom_id', d.uom_id || '')
                         .data('product_id', d.product_id || '')
                         .data('formula_id', d.formula_id || '')

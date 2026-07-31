@@ -248,7 +248,7 @@
                     <hr>
                     <div class="row">
                         <div class="col-md-12">
-                            <a href="{{ route('warehouse.qc.antrian') }}" class="btn btn-default">
+                            <a href="{{ url()->previous() }}" class="btn btn-default">
                                 <i class="fa fa-arrow-left"></i> Kembali
                             </a>
                             <button type="submit" class="btn btn-primary" id="btn-submit">
@@ -367,7 +367,7 @@ $(document).ready(function () {
                     showConfirmButton: false,
                     timer: 1500
                 }).then(() => {
-                    window.location.href = "{{ route('warehouse.qc.antrian') }}";
+                    window.location.href = "{{ url()->previous() }}";
                 });
             },
             error: function (xhr) {

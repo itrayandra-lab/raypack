@@ -73,9 +73,59 @@ class Stock extends Model
         if ($this->item_type === 'PackagingType') {
             return $this->belongsTo(PackagingType::class, 'item_id');
         }
-        
+
+        if ($this->item_type === 'Product') {
+            return $this->belongsTo(Product::class, 'item_id');
+        }
+
+        if ($this->item_type === 'ProductionItem') {
+            return $this->belongsTo(ProductionItem::class, 'item_id');
+        }
+
         // Default: IngredientsTechnical
         return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    public function getProdukLabelAttribute()
+    {
+        $product = null;
+        $production = null;
+
+        if ($this->item_type === 'Product') {
+            $product = $this->item;
+        } elseif ($this->item_type === 'ProductionItem') {
+            $prodItem = $this->item;
+            $production = optional($prodItem)->production;
+            $product = optional($production)->product;
+        } else {
+            $product = $this->item;
+        }
+
+        if (!$product) {
+            $prodItem = ProductionItem::where('batch_no', $this->batch_number)
+                ->with(['production.product.brand', 'production.uom'])
+                ->first();
+
+            $production = optional($prodItem)->production;
+            $product = optional($production)->product;
+        }
+
+        if (!$product) {
+            return '-';
+        }
+
+        $brandName = optional($product->brand)->brand_name;
+        $productName = $product->name ?? $product->ingredient_name ?? '-';
+        $label = $brandName ? "{$brandName} {$productName}" : $productName;
+
+        if ($production && $production->netto) {
+            $v = (float) $production->netto;
+            $netto = ($v == (int) $v) ? number_format($v, 0, ',', '.') : rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            $uomSymbol = optional($production->uom)->symbol ?? '';
+            $label .= ' ' . $netto . $uomSymbol;
+        }
+
+        return $label;
     }
     
     // Relasi spesifik untuk ingredient

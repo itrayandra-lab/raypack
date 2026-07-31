@@ -72,7 +72,6 @@
                             <th>Produk</th>
                             <th>Item</th>
                             <th>Netto</th>
-                            <th>Satuan</th>
                             <th>Supplier</th>
                             <th>Status</th>
                             @canany(['edit packaging types', 'delete packaging types'])
@@ -106,7 +105,6 @@ $(document).ready(function() {
             { data: 'product_name', name: 'product_name' },
             { data: 'item', name: 'item' },
             { data: 'capacity_display', name: 'capacity_display' },
-            { data: 'uom_name', name: 'uom_name' },
             { data: 'supplier_name', name: 'supplier_name' },
             { data: 'status', name: 'is_active', searchable: false, orderable: false },
             @canany(['edit packaging types', 'delete packaging types'])

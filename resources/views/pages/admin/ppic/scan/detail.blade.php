@@ -1,0 +1,195 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+@php
+    $statusQcMap = [
+        'check_qc'  => ['label' => 'Check QC',     'class' => 'label-warning'],
+        'qc_pass'   => ['label' => 'QC Release',    'class' => 'label-success'],
+        'qc_fail'   => ['label' => 'Ditolak',       'class' => 'label-danger'],
+        'karantina' => ['label' => 'Karantina',     'class' => 'label-info'],
+    ];
+    $statusGudangMap = [
+        'draft'       => ['label' => 'Draft',        'class' => 'label-default'],
+        'dikirim'     => ['label' => 'Dikirim',      'class' => 'label-primary'],
+        'diterima'    => ['label' => 'Diterima',     'class' => 'label-success'],
+        'dikeluarkan' => ['label' => 'Dikeluarkan',  'class' => 'label-danger'],
+    ];
+    $sql = $statusQcMap[$box->status_qc] ?? ['label' => '-', 'class' => 'label-default'];
+    $sgl = $statusGudangMap[$box->status_gudang] ?? ['label' => '-', 'class' => 'label-default'];
+@endphp
+<div class="row">
+    <div class="col-md-8 col-md-offset-2">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-qrcode"></i> Detail Box - {{ $box->id_dus }}</h3>
+                <div style="float:right;margin-top:-22px;">
+                    <a href="{{ route('ppic.scan.page') }}" class="btn btn-default btn-xs"><i class="fa fa-arrow-left"></i> Kembali</a>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-striped">
+                            <tr><th style="width:150px;">ID Dus</th><td>{{ $box->id_dus }}</td></tr>
+                            <tr><th>No Dus</th><td>{{ $box->no_dus }}</td></tr>
+                            <tr><th>Produk</th><td>{{ $box->nama_produk }}</td></tr>
+                            <tr><th>No Batch</th><td>{{ $box->no_batch }}</td></tr>
+                            <tr><th>Qty</th><td>{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-striped">
+                            <tr><th style="width:150px;">Status QC</th><td><span class="label {{ $sql['class'] }}">{{ $sql['label'] }}</span></td></tr>
+                            <tr><th>Status Gudang</th><td><span class="label {{ $sgl['class'] }}" id="current-status-gudang">{{ $sgl['label'] }}</span></td></tr>
+                            <tr><th>Keterangan</th><td style="white-space:pre-wrap;">{{ $box->keterangan ?? '-' }}</td></tr>
+                        </table>
+                    </div>
+                </div>
+
+                @if($canQc && $box->status_gudang !== 'dikeluarkan')
+                <hr>
+                <h4><i class="fa fa-flask"></i> Aksi QC</h4>
+                <div class="form-group">
+                    <label>Catatan (opsional)</label>
+                    <textarea id="qc-note" class="form-control" rows="2" placeholder="Catatan untuk aksi QC..."></textarea>
+                </div>
+                <p>
+                    <button type="button" class="btn btn-success btn-qc" data-status="qc_pass"><i class="fa fa-check"></i> QC Release</button>
+                    <button type="button" class="btn btn-info btn-qc" data-status="karantina"><i class="fa fa-exclamation-triangle"></i> Dikarantina</button>
+                    <button type="button" class="btn btn-danger btn-qc" data-status="qc_fail"><i class="fa fa-times"></i> Ditolak</button>
+                </p>
+                @endif
+
+                @if($canGudang)
+                <hr>
+                <h4><i class="fa fa-archive"></i> Aksi Gudang Produk Jadi</h4>
+                @if($box->status_gudang === 'dikirim')
+                <p>
+                    <button type="button" class="btn btn-success" id="btn-terima"><i class="fa fa-check-circle"></i> Diterima</button>
+                </p>
+                @elseif($box->status_gudang === 'diterima')
+                <div class="form-group">
+                    <label>Catatan (opsional)</label>
+                    <textarea id="keluar-note" class="form-control" rows="2" placeholder="Catatan untuk pengeluaran..."></textarea>
+                </div>
+                <p>
+                    <button type="button" class="btn btn-danger" id="btn-keluarkan"><i class="fa fa-sign-out"></i> Dikeluarkan</button>
+                </p>
+                @endif
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+    var uuid = '{{ $box->uuid }}';
+
+    // QC Actions
+    $('.btn-qc').on('click', function () {
+        var btn = $(this);
+        var status = btn.data('status');
+        var note = $('#qc-note').val();
+
+        Swal.fire({
+            title: 'Konfirmasi Aksi QC',
+            text: 'Yakin ingin ' + btn.text().trim() + '?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Lanjutkan',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ url("scan") }}/' + uuid + '/qc',
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        status_qc: status,
+                        note: note
+                    },
+                    dataType: 'json',
+                    success: function (res) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, showConfirmButton: false, timer: 1500 });
+                        setTimeout(function () { location.reload(); }, 1500);
+                    },
+                    error: function (xhr) {
+                        var msg = 'Gagal';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonText: 'OK' });
+                    }
+                });
+            }
+        });
+    });
+
+    // Gudang Terima
+    $('#btn-terima').on('click', function () {
+        Swal.fire({
+            title: 'Terima Barang?',
+            text: 'Konfirmasi penerimaan barang ini di gudang.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Terima',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ url("scan") }}/' + uuid + '/gudang/terima',
+                    method: 'POST',
+                    data: { _token: '{{ csrf_token() }}' },
+                    dataType: 'json',
+                    success: function (res) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, showConfirmButton: false, timer: 1500 });
+                        setTimeout(function () { location.reload(); }, 1500);
+                    },
+                    error: function (xhr) {
+                        var msg = 'Gagal';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonText: 'OK' });
+                    }
+                });
+            }
+        });
+    });
+
+    // Gudang Keluarkan
+    $('#btn-keluarkan').on('click', function () {
+        var note = $('#keluar-note').val();
+
+        Swal.fire({
+            title: 'Keluarkan Barang?',
+            text: 'Konfirmasi pengeluaran barang ini dari gudang.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Keluarkan',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ url("scan") }}/' + uuid + '/gudang/keluarkan',
+                    method: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        note: note
+                    },
+                    dataType: 'json',
+                    success: function (res) {
+                        Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, showConfirmButton: false, timer: 1500 });
+                        setTimeout(function () { location.reload(); }, 1500);
+                    },
+                    error: function (xhr) {
+                        var msg = 'Gagal';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonText: 'OK' });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+@endpush

@@ -325,6 +325,7 @@ class GudangBKController extends Controller
                 }
             }
 
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->filterColumn('packagingType.package_name', function ($query, $keyword) {
@@ -347,7 +348,7 @@ class GudangBKController extends Controller
                     }
                     return $html;
                 })
-                ->addColumn('item_name', fn($stock) => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
+->addColumn('item_name', fn($stock) => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
                 ->addColumn('supplier_name', fn($stock) => optional($stock->supplier)->supplier_name ?? '-')
                 ->addColumn('source_display', function($stock) {
                     if ($stock->po_reference) {
@@ -355,7 +356,7 @@ class GudangBKController extends Controller
                     }
                     return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
                 })
-                ->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
+->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
                 ->addColumn('expiry_date_display', function($stock) {
                     if (!$stock->expiry_date) return '-';
                     
@@ -382,7 +383,7 @@ class GudangBKController extends Controller
                     return $html;
                 })
                 ->addColumn('qty_total_display', function($stock) {
-                    return fmt_qty($stock->qty_total) . ' ' . uom_lowest_label($stock->uom);
+                    return fmt_qty($stock->qty_total);
                 })
                 ->addColumn('qty_available_display', function($stock) {
                     $html = fmt_qty($stock->qty_available);
@@ -435,7 +436,7 @@ class GudangBKController extends Controller
 
                     return $btn;
                 })
-                ->rawColumns(['batch_number_display', 'source_display', 'expiry_date_display', 'qty_available_display', 'status_qc_display', 'action'])
+                ->rawColumns(['batch_number_display', 'source_display', 'date_expiry_display', 'qty_available_display', 'status_qc_display', 'action'])
                 ->make(true);
         }
 
@@ -805,7 +806,7 @@ class GudangBKController extends Controller
                 ->addColumn('batch_number_display',     fn($m) => $m->batch_number ?? '-')
                 ->addColumn('item_name',                fn($m) => $m->stock->packagingType ? \App\Models\PackagingType::formatDisplayName($m->stock->packagingType) : '-')
                 ->addColumn('supplier_name',            fn($m) => optional($m->stock->supplier)->supplier_name ?? '-')
-                ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)) . ' ' . uom_lowest_label($m->stock->uom))
+                ->addColumn('qty_out_display',          fn($m) => fmt_qty(abs($m->converted_qty)))
                 ->addColumn('reference_no_display',     fn($m) => $m->reference_no ?? '-')
                 ->addColumn('transaction_date_display', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
                 ->addColumn('created_at_display',       fn($m) => $m->created_at ? $m->created_at->format('d/m/Y H:i') : '-')

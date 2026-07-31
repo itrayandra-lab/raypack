@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
 use App\Models\IngredientsTechnical;
+use App\Models\ProductionItem;
+use App\Models\SekunderBox;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
@@ -25,7 +27,7 @@ class GudangPJController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Stock::with(['item', 'uom', 'warehouse'])
+        $query = Stock::with(['item', 'item.production.product.brand', 'item.production.uom', 'uom', 'warehouse'])
             ->byWarehouseCategory('Gudang Produk Jadi')
             ->orderBy('date_in', 'desc');
 
@@ -47,6 +49,15 @@ class GudangPJController extends Controller
                 $q->where('batch_number', 'like', "%{$search}%")
                   ->orWhereHas('item', function ($iq) use ($search) {
                       $iq->where('ingredient_name', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('item', function ($iq) use ($search) {
+                      $iq->where('name', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('item.production.product', function ($pq) use ($search) {
+                      $pq->where('name', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('item.production.product.brand', function ($bq) use ($search) {
+                      $bq->where('brand_name', 'like', "%{$search}%");
                   });
             });
         }
@@ -167,11 +178,11 @@ class GudangPJController extends Controller
     public function edit(Stock $stock)
     {
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
-        $items      = IngredientsTechnical::orderBy('ingredient_name')->get();
+        $stock->load('item');
         $uoms       = Uom::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $page = 'Gudang Produk Jadi - Edit Stok';
-        return view('pages.admin.warehouse.gudang_pj.edit', compact('stock', 'items', 'uoms', 'warehouses', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.edit', compact('stock', 'uoms', 'warehouses', 'page'));
     }
 
     /**
@@ -182,7 +193,6 @@ class GudangPJController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
 
         $request->validate([
-            'item_id'      => 'required|exists:m_ingredients_technical,id',
             'warehouse_id' => 'required|exists:m_warehouse,id',
             'uom_id'       => 'required|exists:m_uom,id',
             'date_in'      => 'required|date',
@@ -192,7 +202,6 @@ class GudangPJController extends Controller
         ]);
 
         $stock->update([
-            'item_id'      => $request->item_id,
             'warehouse_id' => $request->warehouse_id,
             'uom_id'       => $request->uom_id,
             'date_in'      => $request->date_in,
@@ -221,6 +230,151 @@ class GudangPJController extends Controller
 
         return redirect()->route('warehouse.gudang-pj.index')
             ->with('success', "Stok batch {$batchNumber} berhasil dihapus.");
+    }
+
+    public function receiving()
+    {
+        $items = ProductionItem::with([
+            'production.product.brand',
+            'production.uom',
+            'sekunderJob.boxes' => fn($q) => $q->where('status_gudang', 'dikirim'),
+            'sekunderJob.boxes.creator',
+        ])
+            ->whereHas('sekunderJob.boxes', fn($q) => $q->where('status_gudang', 'dikirim'))
+            ->orderBy('batch_no')
+            ->get();
+
+        $page = 'Gudang Produk Jadi - Penerimaan';
+        return view('pages.admin.warehouse.gudang_pj.receiving', compact('items', 'page'));
+    }
+
+    public function receivingDetail(ProductionItem $item)
+    {
+        $boxes = SekunderBox::with('creator')
+            ->where('production_item_id', $item->id)
+            ->where('status_gudang', 'dikirim')
+            ->orderBy('no_dus')
+            ->get();
+
+        abort_if($boxes->isEmpty(), 404);
+
+        $page = 'Gudang Produk Jadi - Detail Penerimaan';
+        return view('pages.admin.warehouse.gudang_pj.receiving_detail', compact('item', 'boxes', 'page'));
+    }
+
+    public function terimaBox(Request $request, SekunderBox $box)
+    {
+        abort_if($box->status_gudang !== 'dikirim', 404);
+
+        DB::transaction(function () use ($box) {
+            $this->createStockFromBox($box);
+            $box->update(['status_gudang' => 'diterima', 'updated_by' => Auth::id()]);
+        });
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'message' => 'Dus berhasil diterima.']);
+        }
+
+        return back()->with('success', 'Dus berhasil diterima.');
+    }
+
+    public function terimaBatch(Request $request)
+    {
+        $request->validate([
+            'box_ids'   => 'required|array|min:1',
+            'box_ids.*' => 'exists:t_sekunder_boxes,id',
+        ]);
+
+        $boxes = SekunderBox::whereIn('id', $request->box_ids)
+            ->where('status_gudang', 'dikirim')
+            ->get();
+
+        if ($boxes->isEmpty()) {
+            return back()->with('error', 'Tidak ada dus yang dapat diterima.');
+        }
+
+        DB::transaction(function () use ($boxes) {
+            foreach ($boxes as $box) {
+                $this->createStockFromBox($box);
+                $box->update(['status_gudang' => 'diterima', 'updated_by' => Auth::id()]);
+            }
+        });
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'message' => count($boxes) . ' dus berhasil diterima.']);
+        }
+
+        return redirect()->route('warehouse.gudang-pj.receiving')
+            ->with('success', count($boxes) . ' dus berhasil diterima.');
+    }
+
+    private function createStockFromBox(SekunderBox $box)
+    {
+        $warehouse = Warehouse::where('type', 'Finished Goods')->first();
+        if (!$warehouse) {
+            throw new \Exception('Warehouse Gudang Produk Jadi belum dikonfigurasi.');
+        }
+
+        $uomPcs = Uom::where('symbol', 'pcs')->orWhere('name', 'PCS')->first();
+        if (!$uomPcs) {
+            throw new \Exception('Satuan pcs belum dikonfigurasi.');
+        }
+
+        $item = $box->productionItem;
+
+        $existing = Stock::where('item_type', 'ProductionItem')
+            ->where('item_id', $item->id)
+            ->where('warehouses_category', 'Gudang Produk Jadi')
+            ->where('warehouse_id', $warehouse->id)
+            ->where('uom_id', $uomPcs->id)
+            ->first();
+
+        $qty = (float) $box->qty_dus;
+
+        if ($existing) {
+            $existing->increment('qty_total', $qty);
+            $existing->increment('qty_available', $qty);
+            $existing->increment('original_qty', $qty);
+            $existing->increment('converted_qty', $qty);
+            $existing->update(['updated_by' => Auth::id()]);
+            $stock = $existing;
+        } else {
+            $stock = Stock::create([
+                'batch_number'        => $item->batch_no,
+                'item_type'           => 'ProductionItem',
+                'item_id'             => $item->id,
+                'warehouse_id'        => $warehouse->id,
+                'warehouses_category' => 'Gudang Produk Jadi',
+                'uom_id'              => $uomPcs->id,
+                'original_uom_id'     => $uomPcs->id,
+                'original_qty'        => $qty,
+                'converted_uom_id'    => $uomPcs->id,
+                'converted_qty'       => $qty,
+                'date_in'             => now()->toDateString(),
+                'expiry_date'         => $item->expired_date,
+                'qty_total'           => $qty,
+                'qty_available'       => $qty,
+                'qty_reserved'        => 0,
+                'status_qc'           => 'Check QC',
+                'note'                => $item->batch_no,
+                'created_by'          => Auth::id(),
+            ]);
+        }
+
+        StockMovement::create([
+            'stock_id'         => $stock->id,
+            'transaction_date' => now()->toDateString(),
+            'batch_number'     => $item->batch_no,
+            'movement_type'    => 'Masuk',
+            'qty_change'       => $qty,
+            'original_uom_id'  => $uomPcs->id,
+            'converted_uom_id' => $uomPcs->id,
+            'original_qty'     => $qty,
+            'converted_qty'    => $qty,
+            'reference_no'     => 'SEKUNDER-' . $item->id,
+            'notes'            => 'Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no,
+            'created_by'       => Auth::id(),
+        ]);
     }
 
     /**
@@ -306,9 +460,17 @@ class GudangPJController extends Controller
                 );
             }
 
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Pengeluaran stok berhasil diproses.']);
+            }
+
             return redirect()->route('warehouse.gudang-pj.pengeluaran')
                 ->with('success', 'Pengeluaran stok berhasil diproses.');
         } catch (\Exception $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
     }

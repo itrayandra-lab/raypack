@@ -133,6 +133,16 @@
                             <td>{{ $data->created_at->format('d/m/Y H:i') }}</td>
                         </tr>
                         <tr>
+                            <th>Overhead</th>
+                            <td>
+                                @if ($check->overhead_type === 'None' || $check->overhead_value == 0)
+                                    <span class="text-muted">Tidak ada overhead</span>
+                                @elseif($check->overhead_type === 'Persentase')
+                                    {{ fmtNum($check->overhead_value) }}%
+                                @else
+                                    {{ fmtNum($check->overhead_value) }} {{ $check->uom ? $check->uom->symbol : '' }}
+                                @endif
+                            </td>
                             <th>Formulasi</th>
                             <td>
                                 <strong>{{ $formula ? $formula->formula_no : '-' }}</strong>

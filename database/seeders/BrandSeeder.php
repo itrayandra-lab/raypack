@@ -33,7 +33,7 @@ class BrandSeeder extends Seeder
                 'brand_name' => 'BeautyIndo',
                 'brand_code' => 'BIND-001',
                 'haki_number' => null
-            ]
+            ],
         ];
 
         foreach ($brands as $brand) {

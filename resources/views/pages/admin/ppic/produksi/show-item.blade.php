@@ -22,8 +22,8 @@
     $qtyGr = in_array($uom, ['kg', 'L']) ? $item->qty : $item->qty * 1000;
     $machineName = $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-';
     $statusLabel = $statusLabels[$item->status] ?? 'label-default';
-    $statusText = $statusTexts[$item->status] ?? $item->status;
     $statusIcon = $statusIcons[$item->status] ?? 'fa-question-circle';
+    $statusText = $statusTexts[$item->status] ?? $item->status;
 @endphp
 @section('content')
 <div class="row">
@@ -189,6 +189,42 @@
                                             </td>
                                         </tr>
                                         <tr>
+                                            <td style="padding-left:16px;"><i class="fa fa-clock-o text-warning" style="width:22px;"></i> Tgl Mulai Penimbangan</td>
+                                            <td>{{ $item->penimbangan_started_at ? date('d/m/Y H:i', strtotime($item->penimbangan_started_at)) : '-' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding-left:16px;"><i class="fa fa-hourglass-half text-warning" style="width:22px;"></i> Waktu Pengerjaan</td>
+                                            <td>
+                                                @php $dm = (int)$item->penimbangan_durasi_menit; @endphp
+                                                @if($dm > 0)
+                                                    @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp
+                                                    {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding-left:16px;"><i class="fa fa-check-square-o text-warning" style="width:22px;"></i> Status Penimbangan</td>
+                                            <td>
+                                                @php
+                                                    $st = $item->penimbangan_status ?? 'draft';
+                                                    $pLabels = [
+                                                        'draft'       => ['label' => 'Draft',       'class' => 'label-default'],
+                                                        'diproses'    => ['label' => 'Diproses',    'class' => 'label-warning'],
+                                                        'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
+                                                        'revisi'      => ['label' => 'Revisi',      'class' => 'label-danger'],
+                                                        'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
+                                                        'pending'     => ['label' => 'Ditunda',     'class' => 'label-default'],
+                                                        'release'     => ['label' => 'Release',     'class' => 'label-success'],
+                                                        'reject'      => ['label' => 'Reject',      'class' => 'label-danger'],
+                                                    ];
+                                                    $s = $pLabels[$st] ?? ['label' => 'Draft', 'class' => 'label-default'];
+                                                @endphp
+                                                <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
                                             <td style="padding-left:16px;"><i class="fa fa-user text-warning" style="width:22px;"></i> Dibuat Oleh</td>
                                             <td>{{ $prod?->creator?->name ?? '-' }}</td>
                                         </tr>
@@ -213,11 +249,55 @@
                     </div>
                 </div>
 
+                {{-- Bahan Baku --}}
+                @if(isset($bahanBaku) && $bahanBaku->isNotEmpty())
+                <div class="panel panel-success" style="margin-top:12px;">
+                    <div class="panel-heading">
+                        <h4 class="panel-title"><i class="fa fa-list"></i> Bahan Baku</h4>
+                    </div>
+                    <div class="panel-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th style="width:30px;">No</th>
+                                        <th>Nama Bahan</th>
+                                        <th>Supplier</th>
+                                        <th>No. Batch BB</th>
+                                        <th>Qty Dibutuhkan</th>
+                                        <th>Qty Ditimbang</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($bahanBaku as $i => $bb)
+                                    <tr>
+                                        <td class="text-center">{{ $i + 1 }}</td>
+                                        <td>{{ $bb['nama_bahan'] }}</td>
+                                        <td>{{ $bb['supplier'] }}</td>
+                                        <td>{{ $bb['batch_no'] }}</td>
+                                        <td>{{ $fmt($bb['qty']) }} {{ $bb['uom'] }}</td>
+                                        <td>
+                                            @if($bb['qty_actual'] !== null)
+                                                {{ $fmt($bb['qty_actual']) }} {{ $bb['uom'] }}
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <div style="margin-top:12px;">
                     <a href="{{ route('ppic.produksi.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                 </div>
+
             </div>
         </div>
     </div>

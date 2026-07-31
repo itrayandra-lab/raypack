@@ -49,7 +49,7 @@
                                     ? number_format($qtyVal, 0, ',', '.')
                                     : rtrim(number_format($qtyVal, 3, ',', '.'), '0');
                             @endphp
-                            <strong>{{ $qtyFmt }}</strong> unit
+                            <strong>{{ $qtyFmt }}</strong> {{ $poItem->uom ? $poItem->uom->symbol : 'pcs' }}
                         </td>
                     </tr>
                     <tr>

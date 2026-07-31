@@ -9,9 +9,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('t_procurement_order', function (Blueprint $table) {
-            $table->boolean('is_ppn')->default(false)->after('note');
-            $table->decimal('tax_rate', 5, 2)->default(0)->after('is_ppn');   // misal 11
-            $table->decimal('tax_amount', 15, 2)->default(0)->after('tax_rate');
+            if (!Schema::hasColumn('t_procurement_order', 'is_ppn')) {
+                $table->boolean('is_ppn')->default(false)->after('note');
+            }
+            if (!Schema::hasColumn('t_procurement_order', 'tax_rate')) {
+                $table->decimal('tax_rate', 5, 2)->default(0)->after('is_ppn');
+            }
+            if (!Schema::hasColumn('t_procurement_order', 'tax_amount')) {
+                $table->decimal('tax_amount', 15, 2)->default(0)->after('tax_rate');
+            }
         });
     }
 
