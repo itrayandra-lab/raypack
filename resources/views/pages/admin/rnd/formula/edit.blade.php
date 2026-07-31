@@ -138,7 +138,7 @@
                 <div class="row">
                     <div class="col-md-12 text-center">
                         <div class="formula-info-header">
-                            <h4><strong>{{ $formula->formula_no }}</strong></h4>
+                            <h4 id="formula-no-header"><strong>{{ $formula->formula_no }}</strong></h4>
                             <div class="status-container-center">
                                 <div class="status-progress">
                                     <div class="status-step {{ $formula->status == 'draft' ? 'active' : ($formula->status == 'checking' || $formula->status == 'release' ? 'completed' : '') }}">
@@ -820,6 +820,16 @@ $(document).ready(function() {
                     $('#loading-indicator').hide();
                     delete pendingChanges[field];
                     console.log('Auto-save success:', field, value);
+
+                    if (field === 'trial_no' && response.formula_no) {
+                        $('#formula-no-header strong').text(response.formula_no);
+                        $('.panel-title').each(function() {
+                            var t = $(this).text();
+                            if (t.indexOf('{{ $formula->formula_no }}') !== -1) {
+                                $(this).text(t.replace('{{ $formula->formula_no }}', response.formula_no));
+                            }
+                        });
+                    }
 
                     if (field === 'netto') {
                         var newNetto = parseFloat(value);

@@ -325,21 +325,9 @@ class FormulaController extends Controller
                 ->with('error', 'Hanya sample request yang sudah disetujui yang bisa dibuat formulasi');
         }
 
-        $currentYear = date('Y');
         $currentDate = date('dmy'); 
 
-        $lastFormula = Formula::whereYear('created_at', $currentYear)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $sequentialNo = 1;
-        if ($lastFormula && $lastFormula->formula_no) {
-            // Extract sequential number from formula_no (format: LCA/####/###/ddmmyy)
-            $parts = explode('/', $lastFormula->formula_no);
-            if (count($parts) >= 2 && is_numeric($parts[1])) {
-                $sequentialNo = intval($parts[1]) + 1;
-            }
-        }
+        $sequentialNo = Formula::nextMonthlySequence();
 
         $sequentialNoPadded = str_pad($sequentialNo, 4, '0', STR_PAD_LEFT);
         $trialNo = 1;
@@ -578,6 +566,27 @@ class FormulaController extends Controller
         ]);
     }
 
+    private function resolveFormulaNoForTrial(Formula $formula, $trialNo): array
+    {
+        $parts = explode('/', $formula->formula_no);
+        $trialPadded = str_pad((int)$trialNo, 3, '0', STR_PAD_LEFT);
+        $parts[2] = $trialPadded;
+        $candidate = implode('/', $parts);
+
+        $taken = Formula::where('formula_no', $candidate)
+            ->where('id', '!=', $formula->id)
+            ->exists();
+
+        if (!$taken) {
+            return ['formula_no' => $candidate, 'sequence_no' => $formula->sequence_no];
+        }
+
+        $nextSeq = Formula::nextMonthlySequence();
+        $parts[1] = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
+
+        return ['formula_no' => implode('/', $parts), 'sequence_no' => $nextSeq];
+    }
+
     public function update(Request $request, $id)
     {
         abort_unless(Auth::user()->can('edit formulas'), 403);
@@ -654,17 +663,16 @@ class FormulaController extends Controller
             }
 
             if ($field === 'trial_no') {
-                $currentFormulaNo = $formula->formula_no;
-                $formulaNoparts = explode('/', $currentFormulaNo);
-                $trialFormatted = str_pad($value, 3, '0', STR_PAD_LEFT);
-                $formulaNoparts[2] = $trialFormatted;
-                $newFormulaNo = implode('/', $formulaNoparts);
+                $resolved = $this->resolveFormulaNoForTrial($formula, $value);
 
                 $formula->update([
                     'trial_no' => $value,
-                    'formula_no' => $newFormulaNo,
+                    'formula_no' => $resolved['formula_no'],
+                    'sequence_no' => $resolved['sequence_no'],
                     'updated_by' => Auth::id()
                 ]);
+
+                $resolvedFormulaNo = $resolved['formula_no'];
             }
             elseif ($field === 'status' && $value !== $formula->status) {
                 $oldStatus = $formula->status;
@@ -686,7 +694,8 @@ class FormulaController extends Controller
                 'success' => true,
                 'message' => 'Field berhasil diperbarui',
                 'field' => $field,
-                'value' => $value
+                'value' => $value,
+                'formula_no' => $resolvedFormulaNo ?? $formula->formula_no
             ];
 
             if ($field === 'status' && $value === 'release') {
@@ -710,17 +719,16 @@ class FormulaController extends Controller
         ]);
 
         if ($request->trial_no !== $formula->trial_no) {
-            $currentFormulaNo = $formula->formula_no;
-            $formulaNoparts = explode('/', $currentFormulaNo);
-            $trialFormatted = str_pad($request->trial_no, 3, '0', STR_PAD_LEFT);
-            $formulaNoparts[2] = $trialFormatted;
-            $newFormulaNo = implode('/', $formulaNoparts);
+            $resolved = $this->resolveFormulaNoForTrial($formula, $request->trial_no);
+            $newFormulaNo = $resolved['formula_no'];
+            $newSequenceNo = $resolved['sequence_no'];
 
             $formula->update([
                 'customer_id' => $request->customer_id,
                 'product_name' => $request->product_name,
                 'trial_no' => $request->trial_no,
                 'formula_no' => $newFormulaNo,
+                'sequence_no' => $newSequenceNo,
                 'trial_date' => $request->trial_date,
                 'sales_id' => $request->sales_id,
                 'formulator_id' => $request->formulator_id,
