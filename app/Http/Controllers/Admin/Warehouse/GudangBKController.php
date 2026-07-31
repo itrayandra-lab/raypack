@@ -887,9 +887,12 @@ class GudangBKController extends Controller
         $notes  = $request->notes;
 
         try {
+            $checkId = null;
+            $batchNo = '';
+            $transactionDate = $request->transaction_date ?? now()->toDateString();
+
             if ($request->mode === 'reserve') {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
-                    $transactionDate = $request->transaction_date ?? now()->toDateString();
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes, $transactionDate) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
@@ -915,6 +918,12 @@ class GudangBKController extends Controller
                         }
                     }
                 });
+
+                $firstReserve = StockReserve::with('stock')->find($request->reserves[0]['reserve_id']);
+                if ($firstReserve) {
+                    $checkId = $firstReserve->ppic_packaging_check_id;
+                    $batchNo = $firstReserve->stock?->batch_number ?? '';
+                }
             } else {
                 $stock = Stock::findOrFail($request->stock_id);
                 $this->stockService->directRelease(
@@ -924,6 +933,20 @@ class GudangBKController extends Controller
                     $userId,
                     $notes
                 );
+            }
+
+            if ($request->mode === 'reserve') {
+                $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+                if ($prdDiv) {
+                    \App\Models\Notification::create([
+                        'title'          => 'Penurunan Stok Bahan Pengemas',
+                        'message'        => Auth::user()->name . ' melakukan penurunan stok bahan pengemas' . ($batchNo ? ' dari Batch: ' . $batchNo : '') . ' pada ' . $transactionDate . '.',
+                        'type'           => 'info',
+                        'redirect_url'   => $checkId ? route('ppic.packaging-check.show', $checkId) : route('warehouse.gudang-bk.booking-releases'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $prdDiv->id,
+                    ]);
+                }
             }
 
             if ($request->expectsJson() || $request->ajax()) {
@@ -937,6 +960,96 @@ class GudangBKController extends Controller
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
             }
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
+        }
+    }
+
+    public function cancelRelease($id)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
+
+        try {
+            $check = \App\Models\PpicPackagingCheck::with('reserves')->findOrFail($id);
+
+            $checkReserveIds = $check->reserves->pluck('id')->filter()->unique()->values()->toArray();
+            if (empty($checkReserveIds)) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada booking bahan pengemas.'], 404);
+            }
+
+            $refNos = StockReserve::whereIn('id', $checkReserveIds)
+                ->pluck('reference_no')->filter()->unique()->values()->toArray();
+
+            $allReserveIds = StockReserve::whereIn('reference_no', $refNos)
+                ->pluck('id')->toArray();
+
+            $movements = StockMovement::with('stock')->whereIn('stock_reserve_id', $allReserveIds)
+                ->where('movement_type', 'Keluar')
+                ->get();
+
+            if ($movements->isEmpty()) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada penurunan stok yang dapat dibatalkan.'], 404);
+            }
+
+            $userId = Auth::id();
+
+            DB::transaction(function () use ($movements, $userId) {
+                foreach ($movements as $mov) {
+                    $stock = Stock::lockForUpdate()->find($mov->stock_id);
+
+                    $qty = (float) $mov->converted_qty;
+                    $reserve = StockReserve::find($mov->stock_reserve_id);
+                    $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
+
+                    if ($stock) {
+                        $stock->qty_total += $qty;
+                        $stock->qty_available += $qty;
+                        $stock->qty_reserved += $reserveQty;
+                        $stock->last_updated = now();
+                        $stock->save();
+                    }
+
+                    if ($reserve) {
+                        $reserve->status = 'Pending';
+                        $reserve->save();
+                    }
+
+                    StockMovement::create([
+                        'stock_id'         => $mov->stock_id,
+                        'movement_type'    => 'Masuk',
+                        'qty_change'       => $qty,
+                        'converted_qty'    => $qty,
+                        'original_qty'     => $mov->original_qty,
+                        'original_uom_id'  => $mov->original_uom_id,
+                        'converted_uom_id' => $mov->converted_uom_id,
+                        'reference_no'     => $mov->reference_no,
+                        'stock_reserve_id' => $mov->stock_reserve_id,
+                        'notes'            => 'Pembatalan pengeluaran (otomatis oleh sistem)',
+                        'created_by'       => $userId,
+                        'transaction_date' => now()->toDateString(),
+                    ]);
+
+                    $mov->delete();
+                }
+            });
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $batchNo = $movements->first()?->stock?->batch_number ?? '';
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Penurunan Stok Bahan Pengemas',
+                    'message'        => Auth::user()->name . ' membatalkan penurunan stok bahan pengemas untuk PO: ' . ($check->purchaseOrder?->po_number ?? $check->po_id ?? '-') . ($batchNo ? ' (Batch: ' . $batchNo . ')' : '') . '.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('ppic.packaging-check.show', $id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua penurunan stok bahan pengemas berhasil dibatalkan. Stok dikembalikan ke gudang.',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 

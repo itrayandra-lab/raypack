@@ -950,6 +950,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
         Route::get('/booking-releases',                      'bookingReleases')->name('booking-releases')->middleware('permission:wh-bk.stock.view');
         Route::get('/booking-releases/detail/{id}',          'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-bk.stock.view');
+        Route::post('/booking-releases/detail/{id}/cancel-release', 'cancelRelease')->name('booking-releases.cancel-release')->middleware('permission:wh-bk.stock.release');
         Route::get('/booking-releases/print/{id?}',          'printBookingReleases')->name('print-booking-releases')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}',                              'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');

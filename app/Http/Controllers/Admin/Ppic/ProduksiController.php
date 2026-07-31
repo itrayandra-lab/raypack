@@ -812,12 +812,19 @@ class ProduksiController extends Controller
             'production.check.poItem.product.brand',
             'production.check.formula',
             'production.check.uom',
+            'production.poItems.check.purchaseOrder.customer',
+            'production.poItems.check.poItem.product.brand',
+            'production.poItems.check.formula',
+            'production.poItems.check.uom',
             'production.machine',
             'production.creator',
             'machine',
         ]);
 
-        $uomSymbol = $item->production?->check?->uom?->symbol ?? 'gr';
+        $production = $item->production;
+        $check = $production?->check ?? $production?->poItems->first()?->check;
+
+        $uomSymbol = $check?->uom?->symbol ?? 'gr';
         $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
 
         $machines = ResourceMachine::where('status', 'Active')
@@ -825,7 +832,7 @@ class ProduksiController extends Controller
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
 
         $page = 'PPIC - Detail Batch';
-        return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines'));
+        return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines', 'check'));
     }
 
     public function apiChecks(Request $request)
