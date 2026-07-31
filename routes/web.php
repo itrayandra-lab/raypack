@@ -104,12 +104,12 @@ Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalControl
 Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
 
 # Public Customer Sign for Purchase Order
-Route::get('/po/{po}/customer-sign/{token}', [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
-Route::post('/po/{po}/customer-sign/{token}', [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+    Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
+    Route::post('/po/{po}/customer-sign/{token}',           [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
 
 # Public Invoice Upload Bukti Pembayaran
-Route::get('/invoice/{invoiceId}/upload-payment/{token}', [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
-Route::post('/invoice/{invoiceId}/upload-payment/{token}', [InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
+Route::get('/invoice/{invoiceId}/upload-payment/{token}',   [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
+Route::post('/invoice/{invoiceId}/upload-payment/{token}',  [InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
 
 # Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
@@ -1112,6 +1112,9 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/calculate-production', [ProduksiController::class, 'calculateProduction'])->name('calculate-production')->middleware('permission:ppic.produksi.view');
+            Route::get('/calculate-production-preview', [ProduksiController::class, 'calculateProductionPreview'])->name('calculate-production-preview')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengolahan-batch-calculator', [ProduksiController::class, 'printCatatanPengolahanBatchCalculator'])->name('print-catatan-pengolahan-batch-calculator')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

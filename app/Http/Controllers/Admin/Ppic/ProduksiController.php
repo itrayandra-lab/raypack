@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Admin\Ppic;
 
+use App\Fpdf\CatatanPengolahanBatchCalculatorFpdf;
 use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
+use App\Services\MaterialRequirementService;
 use App\Models\IngredientsTechnical;
+use App\Models\Formula;
 use App\Models\KopBatchRecord;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicPackagingCheck;
@@ -13,6 +16,7 @@ use App\Models\Production;
 use App\Models\ProductionItem;
 use App\Models\ProductionPoItem;
 use App\Models\ResourceMachine;
+use App\Models\Stock;
 use App\Models\StockReserve;
 use App\Models\Warehouse;
 use Codedge\Fpdf\Facades\Fpdf;
@@ -24,6 +28,13 @@ use Yajra\DataTables\Facades\DataTables;
 
 class ProduksiController extends Controller
 {
+    protected MaterialRequirementService $service;
+
+    public function __construct(MaterialRequirementService $service)
+    {
+        $this->service = $service;
+    }
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -1877,6 +1888,83 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function printCatatanPengolahanBatchCalculator(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'qty_produksi' => 'required|numeric|min:0.001',
+            'netto' => 'required|numeric|min:0.001',
+            'overhead_type' => 'in:Persentase,Nominal,None',
+            'overhead_value' => 'numeric|min:0',
+            'no_batch' => 'nullable|string|max:50',
+        ]);
+
+        $formula = Formula::with([
+            'specification.packagingType',
+            'details.ingredientMaster',
+            'procedures',
+        ])->findOrFail($request->formula_id);
+
+        $nettoProduk = (float) $request->netto;
+        $qtyProduksi = (float) $request->qty_produksi;
+        $overheadType = $request->overhead_type ?? 'None';
+        $overheadValue = (float) ($request->overhead_value ?? 0);
+
+        $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+        $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
+
+        $today = \Carbon\Carbon::today()->toDateString();
+
+        $stockBatches = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($materialNeeds) {
+                $q->whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'));
+            })
+            ->get()
+            ->filter(fn($s) => (float) $s->qty_available > 0)
+            ->groupBy(fn($s) => $s->ingredientTechnical->ingredient_master_id)
+            ->map(function ($group) {
+                return $group->map(fn($s) => [
+                    'batch_number' => $s->batch_number ?? '-',
+                    'qty_available' => (float) $s->qty_available,
+                ])->values()->toArray();
+            });
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $data = [
+            'formula' => $formula,
+            'qty' => $qtyProduksi,
+            'netto' => $nettoProduk,
+            'total_produksi' => $totalProduksi,
+            'batch_no' => $request->input('no_batch'),
+            'batches_by_ingredient' => $stockBatches,
+        ];
+
+        $pdf = new CatatanPengolahanBatchCalculatorFpdf(
+            $kop, $data, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
     public function printCatatanPengemasanBatch(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -2075,6 +2163,109 @@ class ProduksiController extends Controller
             'total_kg' => $totalKg,
             'total_lot' => $totalLot,
             'items' => $items,
+        ]);
+    }
+
+    public function calculateProduction()
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $page = 'PPIC - Calculate Production';
+
+        $formulas = Formula::with('customer', 'formulator')
+            ->where('status', 'release')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('pages.admin.ppic.produksi.calculate-production', compact('page', 'formulas'));
+    }
+
+    public function calculateProductionPreview(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'qty_produksi' => 'required|numeric|min:0.001',
+            'netto' => 'required|numeric|min:0.001',
+            'overhead_type' => 'in:Persentase,Nominal,None',
+            'overhead_value' => 'numeric|min:0',
+        ]);
+
+        $formula = Formula::with('details.ingredientMaster', 'details.supplier')->findOrFail($request->formula_id);
+
+        if ($formula->status !== 'release') {
+            return response()->json(['success' => false, 'message' => 'Formula belum release.'], 422);
+        }
+
+        $nettoProduk = (float) $request->netto;
+        $qtyProduksi = (float) $request->qty_produksi;
+        $overheadType = $request->overhead_type ?? 'None';
+        $overheadValue = (float) ($request->overhead_value ?? 0);
+
+        $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+        $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
+
+        $unlimitedIds = IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
+            ->where('is_unlimited', true)
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->toArray();
+
+        $sampleIds = IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
+            ->where('type_stock', 'sample')
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->toArray();
+
+        $today = \Carbon\Carbon::today()->toDateString();
+
+        $stockBatches = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($materialNeeds) {
+                $q->whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'));
+            })
+            ->get()
+            ->filter(fn($s) => (float) $s->qty_available > 0)
+            ->groupBy(fn($s) => $s->ingredientTechnical->ingredient_master_id)
+            ->map(function ($group) {
+                return $group->map(fn($s) => [
+                    'batch_number' => $s->batch_number ?? '-',
+                    'qty_available' => (float) $s->qty_available,
+                ])->values();
+            });
+
+        $details = $materialNeeds->map(function ($need) use ($formula, $unlimitedIds, $sampleIds, $stockBatches) {
+            $formulaDetail = $formula->details->firstWhere('id', $need['formula_detail_id']);
+            $isUnlimited = in_array($need['ingredient_master_id'], $unlimitedIds);
+            $isSample = in_array($need['ingredient_master_id'], $sampleIds);
+
+            return [
+                'id' => $need['formula_detail_id'],
+                'ingredient_master_id' => $need['ingredient_master_id'],
+                'nama_bahan' => optional($formulaDetail->ingredientMaster)->name ?? '-',
+                'supplier' => optional($formulaDetail->supplier)->full_name ?? '-',
+                'percentage' => (float) $need['percentage'],
+                'qty_kebutuhan' => round($need['qty_kebutuhan'], 3),
+                'stok_gudang' => $isUnlimited ? null : round($need['stok_gudang'], 3),
+                'status_ketersediaan' => $isUnlimited ? 'CUKUP' : $need['status_ketersediaan'],
+                'selisih_kekurangan' => $isUnlimited ? 0 : round($need['selisih_kekurangan'], 3),
+                'is_unlimited' => $isUnlimited,
+                'is_sample' => $isSample,
+                'batches' => $isUnlimited ? [] : ($stockBatches->get($need['ingredient_master_id'], collect())->toArray() ?? []),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'total_produksi' => round($totalProduksi, 3),
+            'netto' => $nettoProduk,
+            'details' => $details,
+            'uom' => 'gr',
         ]);
     }
 
