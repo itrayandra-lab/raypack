@@ -422,7 +422,7 @@ class PurchaseOrderController extends Controller
     {
         $request->validate([
             'type' => 'required|in:in,out',
-            'po_number' => 'required|string', 
+            'po_number' => 'required|string|unique:t_purchase_orders,po_number', 
             'po_date' => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'brand_id' => 'nullable|exists:m_brand,id',
@@ -659,6 +659,7 @@ class PurchaseOrderController extends Controller
         $purchaseOrder = PurchaseOrder::with('items')->findOrFail($id);
 
         $request->validate([
+            'po_number'   => 'required|string|unique:t_purchase_orders,po_number,' . $id,
             'po_date'     => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'items'       => 'required|array|min:1',
