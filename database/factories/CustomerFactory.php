@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Customer;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class CustomerFactory extends Factory
@@ -13,7 +14,9 @@ class CustomerFactory extends Factory
     {
         return [
             'nama_customer' => $this->faker->company(),
-            'status'        => 'active',
+            'code_cust'     => 'CUST-' . $this->faker->unique()->numerify('######'),
+            'address'       => $this->faker->address(),
+            'sales_pic_id'  => User::factory(),
         ];
     }
 }

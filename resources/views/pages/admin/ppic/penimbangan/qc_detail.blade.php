@@ -74,12 +74,10 @@
                                 <td>{{ $fmt($p->qty_actual - $p->qty_required) }}</td>
                                 <td>{{ $p->operator?->name ?? '-' }}</td>
                                 <td>
-                                    @if($p->status === 'approved')
-                                        <span class="label label-success">Release</span>
-                                    @elseif($p->status === 'rejected')
-                                        <span class="label label-danger">Ditolak</span>
+                                    @if($p->status === 'SudahDitimbang')
+                                        <span class="label label-success">Sudah Ditimbang</span>
                                     @else
-                                        <span class="label label-warning">Ditunda</span>
+                                        <span class="label label-default">Belum Ditimbang</span>
                                     @endif
                                 </td>
                             </tr>

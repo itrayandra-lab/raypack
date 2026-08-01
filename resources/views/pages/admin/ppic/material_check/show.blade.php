@@ -109,7 +109,7 @@
                                     @elseif($data->overhead_type === 'Persentase')
                                         {{ fmtNum($data->overhead_value) }}%
                                     @else
-                                        {{ fmtNum($data->overhead_value) }} {{ $poItem->uom ? $poItem->uom->symbol : '' }}
+                                        {{ fmtNum($data->overhead_value) }} {{ $data->uom ? $data->uom->symbol : 'gr' }}
                                     @endif
                                 </span>
                                 <div id="edit-overhead" style="display:none;background:#fffbe6;padding:6px 10px;border-radius:4px;border:1px solid #f39c12;">
@@ -125,21 +125,11 @@
                         <tr>
                             <th>Total Produksi</th>
                             <td><strong class="text-primary" id="view-total">{{ fmtNum($data->total_produksi) }}</strong>
-                                {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
+                                {{ $data->uom ? $data->uom->symbol : 'gr' }}</td>
                             <th>Tanggal Cek</th>
                             <td>{{ $data->created_at->format('d/m/Y H:i') }}</td>
                         </tr>
                         <tr>
-                            <th>Overhead</th>
-                            <td>
-                                @if ($check->overhead_type === 'None' || $check->overhead_value == 0)
-                                    <span class="text-muted">Tidak ada overhead</span>
-                                @elseif($check->overhead_type === 'Persentase')
-                                    {{ fmtNum($check->overhead_value) }}%
-                                @else
-                                    {{ fmtNum($check->overhead_value) }} {{ $check->uom ? $check->uom->symbol : '' }}
-                                @endif
-                            </td>
                             <th>Formulasi</th>
                             <td>
                                 <strong>{{ $formula ? $formula->formula_no : '-' }}</strong>
@@ -210,7 +200,7 @@
                                                 <th><i class="fa fa-flask"></i> Nama Bahan Baku</th>
                                                 <th style="width:9%;"><i class="fa fa-percent"></i> (%)</th>
                                                 <th style="width:13%;"><i class="fa fa-calculator"></i> Kebutuhan</th>
-                                                <th style="width:17%;"><i class="fa fa-cubes"></i> Sisa Stok {{ $poItem->uom ? $poItem->uom->symbol : '' }}</th>
+                                                <th style="width:17%;"><i class="fa fa-cubes"></i> Sisa Stok {{ $data->uom ? $data->uom->symbol : 'gr' }}</th>
                                                 <th style="width:9%;"><i class="fa fa-info-circle"></i> Status</th>
                                                 <th style="width:11%;"><i class="fa fa-exclamation-triangle"></i> Kekurangan</th>
                                                 <th style="width:13%;"><i class="fa fa-gears"></i> Aksi</th>
@@ -947,7 +937,7 @@
                         $('#view-qty').text(formatNum(qty) + ' pcs');
                         var ohText = 'Tidak ada overhead';
                         if (type === 'Persentase') ohText = formatNum(val) + '%';
-                        else if (type === 'Nominal') ohText = formatNum(val) + ' {{ $poItem->uom ? $poItem->uom->symbol : '' }}';
+                        else if (type === 'Nominal') ohText = formatNum(val) + ' {{ $data->uom ? $data->uom->symbol : 'gr' }}';
                         $('#view-overhead').html(type === 'None' ? '<span class="text-muted">' + ohText + '</span>' : ohText);
                         $('#edit-qty, #edit-overhead').hide();
                         $('#view-qty, #view-overhead').show();

@@ -21,16 +21,9 @@ class ProductionItem extends Model
         'machine_id',
         'status',
         'notes',
-        'penimbangan_status',
-        'penimbangan_started_at',
-        'penimbangan_completed_at',
-        'penimbangan_durasi_menit',
     ];
 
-    protected $casts = [
-        'penimbangan_started_at'   => 'datetime',
-        'penimbangan_completed_at' => 'datetime',
-    ];
+    protected $casts = [];
 
     public function production()
     {
@@ -49,7 +42,12 @@ class ProductionItem extends Model
 
     public function penimbangan()
     {
-        return $this->hasMany(Penimbangan::class, 'production_item_id');
+        return $this->hasOne(Penimbangan::class, 'production_item_id');
+    }
+
+    public function penimbanganItems()
+    {
+        return $this->hasMany(PenimbanganItem::class, 'production_item_id');
     }
 
     public function mixing()
@@ -65,10 +63,5 @@ class ProductionItem extends Model
     public function sekunderJob()
     {
         return $this->hasOne(SekunderJob::class, 'production_item_id');
-    }
-
-    public function penimbanganActivities()
-    {
-        return $this->morphMany(OperationActivity::class, 'context');
     }
 }

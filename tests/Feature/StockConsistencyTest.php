@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class StockConsistencyTest extends TestCase

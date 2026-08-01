@@ -333,8 +333,9 @@ $(document).ready(function () {
                     var rowClass = isChecked ? ' class="row-checked"' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
+                    var prodUomRow = (d.uom === 'kg' || d.uom === 'L') ? d.uom : 'gr';
                     var totalProd = d.total_produksi
-                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + (d.uom_satuan || 'gr') + '</small>'
+                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + prodUomRow + '</small>'
                         : '-';
                     var row = '<tr' + rowClass + '>' +
                         '<td class="text-center"><input type="checkbox" class="check-item" value="' + d.id + '" ' + checked + ' style="-webkit-appearance:none;appearance:none;width:17px;height:17px;border:1px solid #ccc;border-radius:3px;background:#fff;cursor:pointer;vertical-align:middle;margin:0;outline:none;"></td>' +
@@ -471,9 +472,10 @@ $(document).ready(function () {
 
                 uomSymbol = res.uomSymbol;
                 kgFactor = res.kgFactor;
+                var prodUom = (uomSymbol === 'kg' || uomSymbol === 'L') ? uomSymbol : 'gr';
                 $('#total_uom_label').text(uomSymbol);
-                $('#total_uom_label2').text('gr');
-                $('#total_uom').text('gr');
+                $('#total_uom_label2').text(prodUom);
+                $('#total_uom').text(prodUom);
                 $('.batch-uom').text(uomSymbol);
                 $('#product_id').val(res.product_id);
                 $('#formula_id').val(res.formula_id);
@@ -534,8 +536,8 @@ $(document).ready(function () {
 
                 $('#po_display').val(names.join(', '));
                 $('#detail-form').show();
-                $('#total_uom_label2').text(uomSymbol);
-                $('#total_uom').text(uomSymbol);
+                $('#total_uom_label2').text(prodUom);
+                $('#total_uom').text(prodUom);
                 $('#batch-body').empty();
                 $('#batch-section').hide();
                 updateTotals();

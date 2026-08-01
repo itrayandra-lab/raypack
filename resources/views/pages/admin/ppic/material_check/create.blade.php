@@ -68,7 +68,7 @@
                                             : rtrim(number_format($nettoVal, 3, ',', '.'), '0');
                                 @endphp
                                 <strong id="netto-display">{{ $nettoFmt }}</strong>
-                                {{ $poItem->uom ? $poItem->uom->symbol : '' }}
+                                gr
                             </td>
                             <th>Nomor Formulasi</th>
                             <td>
@@ -119,8 +119,8 @@
                             </tr>
                             <tr>
                                 <td style="text-align:center;"><strong>{{ $fmtQty($poQty) }}</strong> pcs</td>
-                                <td style="text-align:center;"><strong>{{ $fmtQty($totalCheckedQty) }}</strong> gr</td>
-                                <td style="text-align:center;"><strong>{{ $fmtQty($remainingQty) }}</strong> gr</td>
+                                <td style="text-align:center;"><strong>{{ $fmtQty($totalCheckedQty) }}</strong> pcs</td>
+                                <td style="text-align:center;"><strong>{{ $fmtQty($remainingQty) }}</strong> pcs</td>
                                 <td style="text-align:center;">
                                     @if ($allSelesai)
                                         <span class="badge badge-success">Semua Selesai</span>
@@ -157,7 +157,7 @@
                                     <strong style="font-size:11px;min-width:42px;">Check {{ $i + 1 }}</strong>
                                     <span
                                         style="font-size:12px;color:#999;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                                    <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} gr</strong>
+                                    <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} pcs</strong>
                                     {!! $statusBadge !!}
                                     <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }}
                                         dibooking</small>
@@ -288,7 +288,7 @@
                                         <tr>
                                             <td>Netto Produk</td>
                                             <td><span id="prev-netto">{{ $nettoFmt }}</span>
-                                                {{ $poItem->uom ? $poItem->uom->symbol : '' }}</td>
+                                                gr</td>
                                         </tr>
                                         <tr>
                                             <td>Overhead</td>

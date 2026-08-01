@@ -858,7 +858,7 @@
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.produksi.penimbangan') }}">
+                            <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.penimbangan.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
                         </li>

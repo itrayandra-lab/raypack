@@ -382,7 +382,6 @@ class GudangBKController extends Controller
                     
                     return $html;
                 })
-                })
                 ->addColumn('qty_total_display', function($stock) {
                     return fmt_qty($stock->qty_total);
                 })

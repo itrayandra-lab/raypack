@@ -5,7 +5,8 @@
     $prod = $item->production;
     $check = $prod?->check;
     $poItem = $check?->poItem;
-    $uom = $check?->uom?->symbol ?? 'gr';
+    $uom = $prod?->uom?->symbol ?? $check?->uom?->symbol ?? 'gr';
+    $prodUom = in_array($uom, ['kg', 'L']) ? $uom : 'gr';
     $fmt = function($v) {
         $v = (float) $v;
         if ($v == (int)$v) {
@@ -47,13 +48,13 @@
                             </div>
                             <div class="col-md-6">
                                 <table class="table table-bordered">
-                                    <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uom }}</td></tr>
+                                    <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $prodUom }}</td></tr>
                                     <tr><th>Qty Produksi</th><td>{{ $fmt($prod?->qty_production ?? 0) }} pcs</td></tr>
                                     <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
-                                    <tr><th>Tgl Mulai Penimbangan</th><td>{{ $item->penimbangan_started_at ? date('d/m/Y H:i', strtotime($item->penimbangan_started_at)) : '-' }}</td></tr>
+                                    <tr><th>Tgl Mulai Penimbangan</th><td>{{ $item->penimbangan?->started_at ? date('d/m/Y H:i', strtotime($item->penimbangan->started_at)) : '-' }}</td></tr>
                                     <tr><th>Waktu Pengerjaan</th><td>
-                                        @php $dm = (int)$item->penimbangan_durasi_menit; @endphp
+                                        @php $dm = (int)($item->penimbangan?->durasi_menit ?? 0); @endphp
                                         @if($dm > 0)
                                             @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp
                                             {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit
@@ -63,20 +64,25 @@
                                     </td></tr>
                                     <tr><th>Status Penimbangan</th><td>
                                         @php
-                                            $st = $item->penimbangan_status ?? 'draft';
+                                            $st = $item->penimbangan?->status ?? 'draft';
                                             $pLabels = [
-                                                'draft'       => ['label' => 'Draft',       'class' => 'label-default'],
-                                                'diproses'    => ['label' => 'Diproses',    'class' => 'label-warning'],
-                                                'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
-                                                'revisi'      => ['label' => 'Revisi',      'class' => 'label-danger'],
-                                                'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
-                                                'pending'     => ['label' => 'Ditunda',     'class' => 'label-default'],
-                                                'release'     => ['label' => 'Release',     'class' => 'label-success'],
-                                                'reject'      => ['label' => 'Reject',      'class' => 'label-danger'],
+                                                'draft'    => ['label' => 'Draft',    'class' => 'label-default'],
+                                                'diproses' => ['label' => 'Diproses', 'class' => 'label-warning'],
+                                                'pending'  => ['label' => 'Ditunda',  'class' => 'label-default'],
+                                                'selesai'  => ['label' => 'Selesai',  'class' => 'label-primary'],
                                             ];
                                             $s = $pLabels[$st] ?? ['label' => 'Draft', 'class' => 'label-default'];
+                                            $qcLabels = [
+                                                'revisi'    => ['label' => 'Revisi',    'class' => 'label-danger'],
+                                                'karantina' => ['label' => 'Karantina', 'class' => 'label-warning'],
+                                                'release'   => ['label' => 'Release',   'class' => 'label-success'],
+                                                'reject'    => ['label' => 'Reject',    'class' => 'label-danger'],
+                                            ];
+                                            $qc = $item->penimbangan?->status_qc;
+                                            $sqc = $qc ? ($qcLabels[$qc] ?? null) : null;
                                         @endphp
                                         <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
+                                        @if($sqc)<span class="label {{ $sqc['class'] }}">{{ $sqc['label'] }}</span>@endif
                                     </td></tr>
                                 </table>
                             </div>
@@ -154,7 +160,7 @@
                                         <table class="table table-bordered">
                                             <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
                                             <tr><th>Qty (kg)</th><td>{{ $fmt($item->qty) }} kg</td></tr>
-                                            <tr><th>Qty ({{ $uom }})</th><td>{{ $fmt(in_array($uom, ['kg', 'L']) ? $item->qty : $item->qty * 1000) }} {{ $uom }}</td></tr>
+                                            <tr><th>Qty ({{ $prodUom }})</th><td>{{ $fmt(in_array($uom, ['kg', 'L']) ? $item->qty : $item->qty * 1000) }} {{ $prodUom }}</td></tr>
                                             <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
                                             <tr><th>Expired Date</th><td>{{ $item->expired_date ? date('d/m/Y', strtotime($item->expired_date)) : '-' }}</td></tr>
                                         </table>
