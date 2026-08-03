@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\Finance\PoSignoffController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
+use App\Http\Controllers\Admin\Finance\RawHargaController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
@@ -646,6 +647,17 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::patch('{cashFlow}/cancel', [CashFlowController::class, 'cancel'])->name('cancel')->middleware('permission:cancel cash flows');
         Route::patch('{cashFlow}/verify', [CashFlowController::class, 'verify'])->name('verify')->middleware('permission:verify cash flows');
         Route::get('{cashFlow}', [CashFlowController::class, 'show'])->name('show')->middleware('permission:view cash flows');
+    });
+
+    # Prices (Raw Harga)
+    Route::group(['prefix' => 'prices', 'as' => 'prices.'], function () {
+        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw hargas');
+        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw hargas');
+        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw hargas');
+        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw hargas');
+        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw hargas');
+        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw hargas');
+        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw hargas');
     });
 
     # Marketing Routes
