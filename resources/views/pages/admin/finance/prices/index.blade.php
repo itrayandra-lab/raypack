@@ -29,8 +29,8 @@
                                 <tr>
                                     <th style="width:50px">#</th>
                                     <th>Nama Produk</th>
-                                    <th>MOQ</th>
-                                    <th style="width:100px">Aksi</th>
+                                    <th style="width:35%">MOQ</th>
+                                    <th style="width:100px" class="text-center">Aksi</th>
                                 </tr>
                             </thead>
                         </table>
@@ -42,8 +42,8 @@
                                 <tr>
                                     <th style="width:50px">#</th>
                                     <th>Nama Produk</th>
-                                    <th>MOQ</th>
-                                    <th style="width:100px">Aksi</th>
+                                    <th style="width:35%">MOQ</th>
+                                    <th style="width:100px" class="text-center">Aksi</th>
                                 </tr>
                             </thead>
                         </table>
@@ -55,8 +55,8 @@
                                 <tr>
                                     <th style="width:50px">#</th>
                                     <th>Nama Produk</th>
-                                    <th>MOQ</th>
-                                    <th style="width:100px">Aksi</th>
+                                    <th style="width:35%">MOQ</th>
+                                    <th style="width:100px" class="text-center">Aksi</th>
                                 </tr>
                             </thead>
                         </table>
