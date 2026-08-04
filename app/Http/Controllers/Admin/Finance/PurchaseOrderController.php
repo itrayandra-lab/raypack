@@ -9,8 +9,10 @@ use App\Models\Division;
 use App\Models\Formula;
 use App\Models\MasterData\Attribute;
 use App\Models\Notification;
+use App\Models\Price;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductVariant;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -1050,6 +1052,7 @@ class PurchaseOrderController extends Controller
         $search = $request->get('q', '');
         $category = $request->get('category', '');
         $customerId = $request->get('customer_id');
+        $brandId = $request->get('brand_id');
         $page = $request->get('page', 1);
         $perPage = 20;
 
@@ -1109,7 +1112,20 @@ class PurchaseOrderController extends Controller
             // === PRODUCT (FG, ADMIN, HKI, etc) ===
             $query = Product::with(['brand', 'variants.uom', 'formulation']);
 
-            if ($customerId) {
+            if ($customerId && $brandId) {
+                // Brand + Customer: produk dari brand ini DAN customer ini
+                $query->where(function ($q) use ($brandId, $customerId) {
+                    $q->where('brand_id', $brandId)
+                      ->where(function ($sq) use ($customerId) {
+                          $sq->whereHas('brand', fn($bq) => $bq->where('customer_id', $customerId))
+                            ->orWhereHas('brand.customers', fn($cq) => $cq->where('customer_id', $customerId));
+                      });
+                });
+            } elseif ($brandId) {
+                // Hanya brand: semua produk dari brand ini
+                $query->where('brand_id', $brandId);
+            } elseif ($customerId) {
+                // Hanya customer: semua produk dari brand yang dimiliki customer ini
                 $brandIds = Brand::where('customer_id', $customerId)
                     ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
                     ->pluck('id');
@@ -1662,5 +1678,40 @@ class PurchaseOrderController extends Controller
 
         $writer->save('php://output');
         exit;
+    }
+
+    public function getPrice(Request $request)
+    {
+        $productId = $request->get('product_id');
+        $netto = $request->get('netto');
+        $qty = $request->get('qty', 1);
+
+        if (!$productId || !$netto) {
+            return response()->json(['price' => 0, 'debug' => 'missing params']);
+        }
+
+        $nettoFloat = (float) str_replace(',', '.', $netto);
+
+        $variant = ProductVariant::where('product_id', $productId)
+            ->whereRaw('ABS(netto - ?) < 0.001', [$nettoFloat])
+            ->first();
+
+        if (!$variant) {
+            return response()->json(['price' => 0, 'debug' => 'variant not found', 'product_id' => $productId, 'netto' => $netto]);
+        }
+
+        $price = Price::where('context_type', ProductVariant::class)
+            ->where('context_id', $variant->id)
+            ->whereNull('parent_id')
+            ->where('status', 'active')
+            ->where('start_qty', '<=', $qty)
+            ->where('end_qty', '>=', $qty)
+            ->orderBy('start_qty')
+            ->first();
+
+        return response()->json([
+            'price' => $price ? $price->price : 0,
+            'debug' => $price ? 'found' : 'no price range for qty ' . $qty,
+        ]);
     }
 }

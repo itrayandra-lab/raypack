@@ -319,6 +319,7 @@ $(document).ready(function() {
                         q: params.term,
                         category: $('select[name="po_category"]').val(),
                         customer_id: $('select[name="customer_id"]').val(),
+                        brand_id: $('select[name="brand_id"]').val(),
                         page: params.page || 1
                     };
                 },
@@ -453,6 +454,34 @@ $(document).ready(function() {
 
     // Remove filterProductsForRow function as it's no longer needed
 
+    function fetchPrice(row) {
+        let catCode = $('select[name="po_category"]').val();
+        if (catCode !== 'FG') return;
+
+        let productId = row.find('.product-select').val();
+        let netto = row.find('.netto-select').val();
+        let qty = parseFloat(row.find('.qty-input').val()) || 1;
+
+        if (!productId || !netto) return;
+
+        console.log('[fetchPrice] product_id:', productId, 'netto:', netto, 'qty:', qty);
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-price") }}',
+            type: 'GET',
+            data: { product_id: productId, netto: netto, qty: qty },
+            success: function(res) {
+                console.log('[fetchPrice] response:', res);
+                let priceVal = parseFloat(res.price) || 0;
+                row.find('.price-input').val(formatCurrency(priceVal)).trigger('blur');
+                calculateTotals();
+            },
+            error: function(xhr) {
+                console.error('[fetchPrice] AJAX error:', xhr.status, xhr.responseText);
+            }
+        });
+    }
+
     $(document).on('click', '.remove-row', function() {
         if ($('#items-table tbody tr').length > 1) {
             $(this).closest('tr').remove();
@@ -479,6 +508,9 @@ $(document).ready(function() {
             let price = parseCurrency(priceVal);
             let subtotal = qty * price;
             row.find('.subtotal-input').val(formatCurrency(subtotal));
+        }
+        if ($(this).hasClass('qty-input')) {
+            fetchPrice(row);
         }
         calculateTotals();
     });
@@ -630,6 +662,7 @@ $(document).ready(function() {
                 });
                 if (variants.length === 1) {
                     nettoSelect.val(variants[0].netto).trigger('change');
+                    fetchPrice(row);
                 }
             }
             if (data.formula_id) {
@@ -654,6 +687,7 @@ $(document).ready(function() {
         let row = $(this).closest('tr');
         let uomId = option.data('uom-id');
         row.find('.satuan-select').val(uomId || '').trigger('change');
+        fetchPrice(row);
     });
 
     function toggleExtraColumns() {
@@ -828,6 +862,11 @@ $(document).ready(function() {
     $('select[name="brand_id"]').on('change', function() {
         if ($(this).closest('#modalTambahProduk').length) return;
         composePoNumber(); filterCustomersByBrand();
+        $('.product-select').each(function() {
+            if ($(this).val()) {
+                $(this).val(null).trigger('change');
+            }
+        });
     });
     $('select[name="po_category"]').on('change', function() {
         composePoNumber();

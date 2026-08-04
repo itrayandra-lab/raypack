@@ -209,7 +209,7 @@ class PpicMaterialCheckController extends Controller
                             };
 
                             $qtyFormatted = $c->qty_produksi ? number_format((float) $c->qty_produksi, 0, ',', '.') : '0';
-                            $satuan = $c->uom ? $c->uom->symbol : 'gr';
+                            $satuan = in_array($c->uom?->symbol, ['kg', 'L']) ? $c->uom->symbol : 'pcs';
 
                             $tglSesi = $c->created_at ? \Carbon\Carbon::parse($c->created_at)->format('d/m/Y H:i') : '';
                             $detailUrl = route('ppic.material-check.show', $c->id);
@@ -358,6 +358,9 @@ class PpicMaterialCheckController extends Controller
             }
 
             $netto = (float) $poItem->netto;
+            $uomId = $poItem->uom_id
+                ?? $poItem->product?->variants()?->where('netto', $netto)?->value('uom_id')
+                ?? $poItem->product?->variants()?->value('uom_id');
             $qty = (float) $validated['qty_produksi'];
             $overheadType = $validated['overhead_type'] ?? 'None';
             $overheadValue = $overheadType === 'None' ? 0 : (float) ($validated['overhead_value'] ?? 0);
@@ -380,7 +383,7 @@ class PpicMaterialCheckController extends Controller
                 'overhead_type' => $overheadType,
                 'overhead_value' => $overheadValue,
                 'total_produksi' => $totalProduksi,
-                'uom_id' => 3,
+                'uom_id' => $uomId,
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => Auth::id(),
             ]);

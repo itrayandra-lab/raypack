@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\Finance\PoSignoffController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderPdfController;
 use App\Http\Controllers\Admin\Finance\PurchaseOrderRequestController;
+use App\Http\Controllers\Admin\Finance\RawHargaController;
 use App\Http\Controllers\Admin\Finance\SalesOrderController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\LogisticsLab\IngredientFunctionController;
@@ -565,6 +566,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
         Route::get('search-products',          [PurchaseOrderController::class , 'searchProducts'])->name('search-products');
         Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
+        Route::get('get-price',                [PurchaseOrderController::class , 'getPrice'])->name('get-price');
         Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');
         Route::get('{id}/pdf',                  [PurchaseOrderPdfController::class, 'preview'])->name('pdf');
         Route::get('{id}/pdf2',                 [PurchaseOrderPdfController::class, 'preview_2'])->name('pdf2');
@@ -646,6 +648,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::patch('{cashFlow}/cancel', [CashFlowController::class, 'cancel'])->name('cancel')->middleware('permission:cancel cash flows');
         Route::patch('{cashFlow}/verify', [CashFlowController::class, 'verify'])->name('verify')->middleware('permission:verify cash flows');
         Route::get('{cashFlow}', [CashFlowController::class, 'show'])->name('show')->middleware('permission:view cash flows');
+    });
+
+    # Prices (Raw Harga)
+    Route::group(['prefix' => 'prices', 'as' => 'prices.'], function () {
+        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw hargas');
+        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw hargas');
+        Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw hargas');
+        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw hargas');
+        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw hargas');
+        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw hargas');
+        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw hargas');
+        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw hargas');
     });
 
     # Marketing Routes
@@ -1153,7 +1167,6 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
         # Produksi
         Route::prefix('produksi')->name('produksi.')->group(function () {
             Route::get('/', [ProduksiController::class, 'index'])->name('index')->middleware('permission:ppic.produksi.view');
-            Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('permission:ppic.produksi.create');
             Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check')->middleware('permission:ppic.produksi.create');
             Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
@@ -1169,11 +1182,12 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::get('/calculate-production-preview', [ProduksiController::class, 'calculateProductionPreview'])->name('calculate-production-preview')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch-calculator', [ProduksiController::class, 'printCatatanPengolahanBatchCalculator'])->name('print-catatan-pengolahan-batch-calculator')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
-            Route::get('/penimbangan', [ProduksiController::class, 'penimbangan'])->name('penimbangan')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
             Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
+            Route::post('/penimbangan/{item}/selesai', [PenimbanganController::class, 'finish'])->name('penimbangan.finish')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/pending', [PenimbanganController::class, 'pending'])->name('penimbangan.pending')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/lanjut-proses', [PenimbanganController::class, 'lanjutProses'])->name('penimbangan.lanjut-proses')->middleware('permission:ppic.produksi.update');
+            Route::post('/penimbangan/{item}/tandai-ditimbang', [PenimbanganController::class, 'tandaiDitimbang'])->name('penimbangan.tandai')->middleware('permission:ppic.produksi.update');
 
             # From development
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');
@@ -1183,6 +1197,12 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::get('/{production}/show', [ProduksiController::class, 'show'])->name('show')->middleware('permission:ppic.produksi.view');
             Route::get('/{production}/edit', [ProduksiController::class, 'edit'])->name('edit')->middleware('permission:ppic.produksi.update');
             Route::put('/{production}/update', [ProduksiController::class, 'update'])->name('update')->middleware('permission:ppic.produksi.update');
+        });
+
+        # Penimbangan
+        Route::prefix('penimbangan')->name('penimbangan.')->group(function () {
+            Route::get('/', [ProduksiController::class, 'penimbangan'])->name('index')->middleware('permission:ppic.produksi.view');
+            Route::get('/{item}', [PenimbanganController::class, 'detail'])->name('detail')->middleware('permission:ppic.produksi.view');
         });
 
         # Penimbangan QC

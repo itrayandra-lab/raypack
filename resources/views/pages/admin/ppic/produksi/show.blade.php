@@ -12,6 +12,7 @@
                 @php
                     $check = $production->check;
                     $item = $check ? $check->poItem : null;
+                    $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
                     $fmt = function($v) {
                         $v = (float) $v;
                         if ($v == (int)$v) {
@@ -56,7 +57,7 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th>Qty Produksi</th><td>{{ $fmt($production->qty_production) }}</td></tr>
-                            <tr><th>Total Produksi</th><td>{{ $fmt($production->total_production) }} {{ $uomSymbol }}</td></tr>
+                            <tr><th>Total Produksi</th><td>{{ $fmt($production->total_production) }} {{ $prodUom }}</td></tr>
                             @php $firstPoItem = $production->poItems->first(); $firstCheck = $firstPoItem?->check ?? $check; @endphp
                             @if($firstCheck && $firstCheck->overhead_type !== 'None')
                                 <tr><th>Overhead</th><td>{{ $firstCheck->overhead_type }} — {{ $fmt($firstCheck->overhead_value) }}</td></tr>
@@ -113,7 +114,7 @@
                                 <th>#</th>
                                 <th>No Batch</th>
                                 <th>Qty (kg)</th>
-                                <th>Qty ({{ $uomSymbol }})</th>
+                                <th>Qty ({{ $prodUom }})</th>
                                 <th>Mesin</th>
                                 <th>Tanggal Produksi</th>
                                 <th>Expired Date</th>

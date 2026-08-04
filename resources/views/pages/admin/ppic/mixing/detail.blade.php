@@ -907,7 +907,7 @@
                                 </thead>
                                 <tbody>
                                     @forelse($mixing->bahanBaku as $i => $bb)
-                                        @php $p = $item->penimbangan->firstWhere('check_detail_id', $bb->check_detail_id); @endphp
+                                        @php $p = $item->penimbanganItems?->firstWhere('ingredient_master_id', $bb->ingredient_master_id); @endphp
                                         <tr>
                                             <td>{{ $i + 1 }}</td>
                                             <td>{{ $bb->ingredientMaster?->name ?? '-' }}</td>

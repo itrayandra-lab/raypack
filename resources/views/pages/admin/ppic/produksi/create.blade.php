@@ -227,6 +227,7 @@ $(document).ready(function () {
     var kgFactor = 0.001;
     var uomSymbol = '';
     var uomSatuan = 'gr';
+    var prodUom = 'gr';
     var currentPage = 1;
     var lastPage = 1;
     var searchTerm = '';
@@ -283,8 +284,9 @@ $(document).ready(function () {
                     var rowClass = isChecked ? ' class="row-checked"' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
+                    var prodUomRow = (d.uom === 'kg' || d.uom === 'L') ? d.uom : 'gr';
                     var totalProd = d.total_produksi
-                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + (d.uom_satuan || 'gr') + '</small>'
+                        ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + prodUomRow + '</small>'
                         : '-';
                     var row = '<tr' + rowClass + '>' +
                         '<td class="text-center">' +
@@ -445,12 +447,13 @@ $(document).ready(function () {
         $('#po_display').val(names.join(', '));
 
         // Update all fields
-        uomSymbol = d.uom || 'gr';
+        uomSymbol = d.uom || 'pcs';
         uomSatuan = d.uom_satuan || 'gr';
         kgFactor = (uomSymbol === 'kg' || uomSymbol === 'L') ? 1 : 0.001;
+        prodUom = (uomSymbol === 'kg' || uomSymbol === 'L') ? uomSymbol : 'gr';
         $('#total_uom_label').text(uomSymbol);
-        $('#total_uom_label2').text(uomSatuan);
-        $('#total_uom').text(uomSatuan);
+        $('#total_uom_label2').text(prodUom);
+        $('#total_uom').text(prodUom);
         $('.batch-uom').text(uomSymbol);
         $('#product_id').val(d.product_id);
         $('#formula_id').val(d.formula_id);
@@ -500,7 +503,7 @@ $(document).ready(function () {
                     '<div>' +
                         '<div class="po-number">' + (d.po || '-') + '</div>' +
                         '<div class="po-info">' + (d.product || '-') + ' — ' + (d.formula || '-') + '</div>' +
-                        '<div class="po-info">Qty: ' + (d.qty_remaining || '0') + ' ' + uomSymbol + ' | Netto: ' + fmt(d.netto) + ' ' + (d.uom_satuan || 'gr') + ' | Total: ' + (d.total_produksi || '0').toLocaleString('id-ID') + ' ' + (d.uom_satuan || 'gr') + ' | Overhead: ' + ((d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-') + ' | Bahan: ' + (d.bb_cukup || '0') + ' Cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' Kurang' : '') + ' | Booking: ' + (d.bb_booking || '0') + '</div>' +
+                        '<div class="po-info">Qty: ' + (d.qty_remaining || '0') + ' ' + uomSymbol + ' | Netto: ' + fmt(d.netto) + ' ' + (d.uom_satuan || 'gr') + ' | Total: ' + (d.total_produksi || '0').toLocaleString('id-ID') + ' ' + prodUom + ' | Overhead: ' + ((d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-') + ' | Bahan: ' + (d.bb_cukup || '0') + ' Cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' Kurang' : '') + ' | Booking: ' + (d.bb_booking || '0') + '</div>' +
                     '</div>' +
                     '<div style="display:flex;align-items:center;gap:6px;">' +
                         '<label style="margin:0;font-size:12px;white-space:nowrap;">Qty:</label>' +

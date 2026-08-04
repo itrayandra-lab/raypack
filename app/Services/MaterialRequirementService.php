@@ -240,6 +240,9 @@ class MaterialRequirementService
         return DB::transaction(function () use ($poItem, $qtyProduksi, $overheadType, $overheadValue, $userId, $notes) {
             // Step 1: Calculate total produksi
             $nettoProduk   = (float) $poItem->netto;
+            $uomId = $poItem->uom_id
+                ?? $poItem->product?->variants()?->where('netto', $nettoProduk)?->value('uom_id')
+                ?? $poItem->product?->variants()?->value('uom_id');
             $totalProduksi = $this->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
 
             // Step 2: Fetch formula (throws RuntimeException if not found or not release)
@@ -261,7 +264,7 @@ class MaterialRequirementService
                 'overhead_type'  => $overheadType,
                 'overhead_value' => $overheadValue,
                 'total_produksi' => $totalProduksi,
-                'uom_id'         => 3,
+                'uom_id'         => $uomId,
                 'created_by'     => $userId,
                 'notes'          => $notes,
             ]);

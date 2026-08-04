@@ -111,14 +111,13 @@
                                 <td>
                                     @php
                                         $statusLabels = [
-                                            'menunggu_qc' => ['label' => 'Menunggu QC', 'class' => 'label-info'],
-                                            'revisi'      => ['label' => 'Revisi',      'class' => 'label-warning'],
-                                            'karantina'   => ['label' => 'Karantina',   'class' => 'label-warning'],
-                                            'release'     => ['label' => 'Release',     'class' => 'label-success'],
-                                            'reject'      => ['label' => 'Reject',       'class' => 'label-danger'],
+                                            'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
+                                            'karantina' => ['label' => 'Karantina', 'class' => 'label-warning'],
+                                            'release'   => ['label' => 'Release',   'class' => 'label-success'],
+                                            'reject'    => ['label' => 'Reject',    'class' => 'label-danger'],
                                         ];
-                                        $st = $item->penimbangan_status ?? 'menunggu_qc';
-                                        $s = $statusLabels[$st] ?? ['label' => 'Menunggu QC', 'class' => 'label-info'];
+                                        $qc = $item->penimbangan?->status_qc;
+                                        $s = $qc ? ($statusLabels[$qc] ?? ['label' => 'Revisi', 'class' => 'label-warning']) : ['label' => 'Draft', 'class' => 'label-default'];
                                     @endphp
                                     <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
                                 </td>

@@ -10,19 +10,17 @@ class Penimbangan extends Model
 
     protected $fillable = [
         'production_item_id',
-        'check_detail_id',
-        'ingredient_master_id',
-        'stock_id',
-        'nama_bahan',
-        'supplier_name',
-        'batch_no',
-        'qty_required',
-        'qty_actual',
         'operator_id',
         'status',
-        'qc_id',
-        'qc_notes',
-        'qc_at',
+        'status_qc',
+        'started_at',
+        'completed_at',
+        'durasi_menit',
+    ];
+
+    protected $casts = [
+        'started_at'   => 'datetime',
+        'completed_at' => 'datetime',
     ];
 
     public function productionItem()
@@ -30,28 +28,18 @@ class Penimbangan extends Model
         return $this->belongsTo(ProductionItem::class, 'production_item_id');
     }
 
-    public function checkDetail()
-    {
-        return $this->belongsTo(PpicMaterialCheckDetail::class, 'check_detail_id');
-    }
-
-    public function ingredientMaster()
-    {
-        return $this->belongsTo(IngredientMaster::class, 'ingredient_master_id');
-    }
-
-    public function stock()
-    {
-        return $this->belongsTo(Stock::class, 'stock_id');
-    }
-
     public function operator()
     {
         return $this->belongsTo(User::class, 'operator_id');
     }
 
-    public function qc()
+    public function items()
     {
-        return $this->belongsTo(User::class, 'qc_id');
+        return $this->hasMany(PenimbanganItem::class, 'penimbangan_id');
+    }
+
+    public function activities()
+    {
+        return $this->morphMany(OperationActivity::class, 'context');
     }
 }

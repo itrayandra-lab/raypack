@@ -120,8 +120,7 @@
                                 <th style="width: 180px;">Informasi PO</th>
                                 <th>Informasi Produk</th>
                                 <th>Setup Produksi</th>
-                                <th style="width: 80px;">Qty PO</th>
-                                <th style="width: 50px;">Jadwal Produksi</th>
+                                <th style="width: 130px;">Informasi Produksi</th>
                                 <th style="width: 80px;">Status Produksi</th>
                                 <th style="width: 80px;">Aksi</th>
                             </tr>
@@ -279,8 +278,7 @@ $(document).ready(function () {
             { data: 'info_po', name: 'info_po', orderable: false, searchable: true },
             { data: 'product_info', name: 'product_info', searchable: true },
             { data: 'setup_produksi', name: 'setup_produksi', orderable: false, searchable: true },
-            { data: 'jumlah_produksi', orderable: false, searchable: false },
-            { data: 'jadwal_produksi', name: 'jadwal_produksi', orderable: true, searchable: false,
+            { data: 'informasi_produksi', orderable: false, searchable: false,
               createdCell: function (td, cellData) {
                   var $input = $(td).find('input');
                   if ($input.length && !$input.val()) {

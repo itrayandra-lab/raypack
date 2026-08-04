@@ -433,10 +433,10 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows'))
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw hargas'))
                     <li class="has_sub">
                         <a href="javascript:void(0);"
-                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs','Cash Flow']) }}">
+                            class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs','Cash Flow','Raw Harga']) }}">
                             <i class="fa fa-money"></i> <span>Finance</span>
                             <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                         </a>
@@ -478,6 +478,14 @@
                             <li>
                                 <a class="{{ isActive($page, 'Cash Flow') }}" href="{{ route('cash-flows.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Cash Flow
+                                </a>
+                            </li>
+                            @endcan
+
+                            @can('view raw hargas')
+                            <li>
+                                <a class="{{ isActive($page, 'Raw Harga') }}" href="{{ route('prices.index') }}">
+                                    <i class="mdi mdi-circle-small"></i> Raw Harga
                                 </a>
                             </li>
                             @endcan
@@ -865,7 +873,7 @@
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.produksi.penimbangan') }}">
+                            <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.penimbangan.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
                         </li>
