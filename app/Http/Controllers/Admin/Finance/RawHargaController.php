@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Price;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\PackagingType;
 use App\Models\IngredientsTechnical;
+use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Yajra\DataTables\Facades\DataTables;
 
 class RawHargaController extends Controller
@@ -291,5 +295,130 @@ class RawHargaController extends Controller
         $netto = $item->formatted_netto;
         $uomSymbol = $item->uom->symbol ?? '';
         return trim("{$brandName} {$productName} {$netto} {$uomSymbol}") ?: '-';
+    }
+
+    public function importExcel(Request $request)
+    {
+        abort_unless(auth()->user()->can('create raw hargas'), 403);
+
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+        ]);
+
+        $file = $request->file('file');
+        $spreadsheet = IOFactory::load($file->getRealPath());
+        $sheet = $spreadsheet->getActiveSheet();
+        $rows = $sheet->toArray();
+
+        if (count($rows) < 2) {
+            return back()->with('error', 'File kosong atau tidak ada data.');
+        }
+
+        $userId = Auth::id();
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $idx => $row) {
+            if ($idx === 0) continue; // skip header
+
+            // Kolom G (index 6) = Category — hanya FG
+            $category = trim($row[6] ?? '');
+            if ($category !== 'Finish Good' && $category !== 'FG') {
+                $skipped++;
+                continue;
+            }
+
+            // Kolom C (index 2) = Produk/Deskripsi
+            $productName = trim($row[2] ?? '');
+            // Kolom F (index 5) = Brand
+            $brandName = trim($row[5] ?? '');
+            // Kolom I (index 8) = Netto
+            $netto = (float) ($row[8] ?? 0);
+            // Kolom J (index 9) = UOM
+            $uomName = trim($row[9] ?? '');
+            // Kolom L (index 11) = Price
+            $price = (float) ($row[11] ?? 0);
+
+            if (!$productName || $netto <= 0 || $price <= 0) {
+                $skipped++;
+                continue;
+            }
+
+            // Cari Brand
+            $brand = Brand::where('brand_name', 'like', "%{$brandName}%")->first();
+            if (!$brand) {
+                $errors[] = "Baris " . ($idx + 1) . ": Brand '{$brandName}' tidak ditemukan.";
+                $skipped++;
+                continue;
+            }
+
+            // Cari Product
+            $product = Product::where('brand_id', $brand->id)
+                ->where('name', 'like', "%{$productName}%")
+                ->first();
+            if (!$product) {
+                $errors[] = "Baris " . ($idx + 1) . ": Produk '{$productName}' tidak ditemukan untuk brand '{$brandName}'.";
+                $skipped++;
+                continue;
+            }
+
+            // Cari UOM
+            $uom = Uom::where('name', 'like', "%{$uomName}%")
+                ->orWhere('symbol', 'like', "%{$uomName}%")
+                ->first();
+            if (!$uom) {
+                $errors[] = "Baris " . ($idx + 1) . ": UOM '{$uomName}' tidak ditemukan.";
+                $skipped++;
+                continue;
+            }
+
+            // Cari ProductVariant
+            $variant = ProductVariant::where('product_id', $product->id)
+                ->whereRaw('ABS(netto - ?) < 0.001', [$netto])
+                ->where('uom_id', $uom->id)
+                ->first();
+            if (!$variant) {
+                $errors[] = "Baris " . ($idx + 1) . ": Variant netto {$netto} {$uomName} tidak ditemukan untuk produk '{$productName}'.";
+                $skipped++;
+                continue;
+            }
+
+            // Cek duplikasi — jika sudah ada price aktif dengan rentang null untuk variant ini, skip
+            $exists = Price::where('context_type', ProductVariant::class)
+                ->where('context_id', $variant->id)
+                ->whereNull('parent_id')
+                ->whereNull('start_qty')
+                ->whereNull('end_qty')
+                ->where('status', 'active')
+                ->exists();
+
+            if ($exists) {
+                $skipped++;
+                continue;
+            }
+
+            Price::create([
+                'context_type' => ProductVariant::class,
+                'context_id'   => $variant->id,
+                'start_qty'    => null,
+                'end_qty'      => null,
+                'price'        => $price,
+                'status'       => 'active',
+                'created_by'   => $userId,
+            ]);
+
+            $imported++;
+        }
+
+        $summary = "Berhasil import: {$imported} data. Dilangkapi: {$skipped} data.";
+        if (!empty($errors)) {
+            $summary .= " Error: " . implode('; ', array_slice($errors, 0, 5));
+            if (count($errors) > 5) {
+                $summary .= " ... dan " . (count($errors) - 5) . " error lainnya.";
+            }
+        }
+
+        return back()->with('success', $summary);
     }
 }
