@@ -90,6 +90,15 @@
                         </div>
                     </div>
                     <div class="row" style="margin-top:10px">
+                        <div class="col-md-3">
+                            <label>Status Invoice:</label>
+                            <select id="filter-invoice-status" class="form-control">
+                                <option value="all">Semua</option>
+                                <option value="LUNAS">Lunas</option>
+                                <option value="SEBAGIAN">Sebagian</option>
+                                <option value="BELUM_BAYAR">Belum Bayar</option>
+                            </select>
+                        </div>
                         <div class="col-md-2">
                             <button type="button" id="apply-adv-filters" class="btn btn-primary btn-block">
                                 <i class="fa fa-search"></i> Terapkan
@@ -160,7 +169,7 @@
                                 </div>
                             </a>
                         </li>
-                        {{-- <li class="status-item">
+                        <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="proses">
                                 <span class="status-icon bg-info"><i class="fa fa-refresh"></i></span>
                                 <div class="status-info">
@@ -178,7 +187,7 @@
                                 </div>
                             </a>
                         </li>
-                        <li class="status-item">
+                        {{-- <li class="status-item">
                             <a href="javascript:void(0)" class="status-link status-filter" data-status="kirim">
                                 <span class="status-icon bg-primary"><i class="fa fa-truck"></i></span>
                                 <div class="status-info">
@@ -531,6 +540,7 @@ $(document).ready(function() {
         po_date_to: '',
         created_at_from: '',
         created_at_to: '',
+        invoice_status: 'all',
     };
 
     const table = $('#po-table').DataTable({
@@ -570,6 +580,7 @@ $(document).ready(function() {
             po_date_to: $('#filter-po-date-to').val(),
             created_at_from: $('#filter-created-from').val(),
             created_at_to: $('#filter-created-to').val(),
+            invoice_status: $('#filter-invoice-status').val() || 'all',
         };
         table.ajax.reload();
     });
@@ -579,6 +590,7 @@ $(document).ready(function() {
         $('#filter-po-number').val('');
         $('.adv-select2').val('all').trigger('change');
         $('#filter-po-date-from, #filter-po-date-to, #filter-created-from, #filter-created-to').val('');
+        $('#filter-invoice-status').val('all');
         advFilters = {
             po_number_filter: '',
             customer_filter: 'all',
@@ -589,6 +601,7 @@ $(document).ready(function() {
             po_date_to: '',
             created_at_from: '',
             created_at_to: '',
+            invoice_status: 'all',
         };
         table.ajax.reload();
     });

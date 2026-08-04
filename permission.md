@@ -101,3 +101,6 @@
 67. `view all purchase requests` — (existing) Lihat semua PR tanpa batas
 68. *(tanpa permission ini, user hanya lihat PR sendiri)*
 69. — Khusus divisi warehouse: tanpa `view all purchase requests`, dengan `warehouse check purchase requests` → lihat PR sendiri + forwardan dari requester lain (yg masih Pending) 
+
+## PURCHASE ORDER PRICE INVOICE
+70. `view purchase order price invoic` - UNTUK MELIHAT HARGA DI DETAIL INVOICE

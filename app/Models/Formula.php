@@ -107,6 +107,17 @@ class Formula extends Model
         return $this->hasMany(PurchaseOrderItem::class, 'formula_id');
     }
 
+    public static function nextMonthlySequence()
+    {
+        $currentDate = now();
+
+        return (int) self::whereYear('created_at', $currentDate->year)
+            ->whereMonth('created_at', $currentDate->month)
+            ->whereRaw("SUBSTRING(formula_no, -6) = DATE_FORMAT(created_at, '%d%m%y')")
+            ->selectRaw('COALESCE(MAX(CAST(sequence_no AS UNSIGNED)), 0) as max_seq')
+            ->value('max_seq') + 1;
+    }
+
     public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)
     {
         $currentDate = now();
@@ -114,9 +125,7 @@ class Formula extends Model
         $month = $currentDate->format('m');
         $day = $currentDate->format('d');
 
-        $monthlyCount = self::whereYear('created_at', $currentDate->year)
-            ->whereMonth('created_at', $currentDate->month)
-            ->count() + 1;
+        $monthlyCount = self::nextMonthlySequence();
 
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
         $trialCounter = $trialNo ? (int)$trialNo : 1;

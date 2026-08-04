@@ -114,6 +114,13 @@ class PurchaseOrder extends Model
         return $this->hasMany(Invoice::class, 'po_id');
     }
 
+    public function latestInvoice()
+    {
+        return $this->hasOne(Invoice::class, 'po_id')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
+    }
+
     public function poChangeRequests()
     {
         return $this->hasMany(PoChangeRequest::class, 'purchase_order_id');

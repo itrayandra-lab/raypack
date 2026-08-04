@@ -269,6 +269,89 @@
                     @endcan
                 </table>
 
+                {{-- ── Riwayat Invoice ─────────────────────────────────────── --}}
+                <hr>
+                <h4><i class="fa fa-file-text-o text-primary"></i> Riwayat Invoice</h4>
+                @if($purchaseOrder->invoices->isEmpty())
+                    <p class="text-muted text-center" style="padding:16px;">Belum ada invoice untuk PO ini.</p>
+                @else
+                <div class="table-responsive">
+                    <table class="table table-bordered" style="font-size:13px;">
+                        <thead>
+                            <tr style="background:#f5f5f5;">
+                                <th>No Invoice</th>
+                                <th>Tipe</th>
+                                <th>Tanggal</th>
+                                <th>Jatuh Tempo</th>
+                                @can('view purchase order price invoice')
+                                <th>Grand Total</th>
+                                <th>Dibayar</th>
+                                <th>Sisa</th>
+                                @endcan
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($purchaseOrder->invoices as $inv)
+                                <tr>
+                                    <td>
+                                        <a href="{{ route('invoices.show', $inv->id) }}">
+                                            <strong>{{ $inv->invoice_no }}</strong>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        @if($inv->type === 'PROFORMA')
+                                            <span class="label label-info">PROFORMA</span>
+                                        @else
+                                            <span class="label label-success">FINAL</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $inv->created_at ? $inv->created_at->format('d/m/Y') : '-' }}</td>
+                                    <td>{{ $inv->due_date ? \Carbon\Carbon::parse($inv->due_date)->format('d/m/Y') : '-' }}</td>
+                                    @can('view purchase order price invoice')
+                                    <td class="text-right">Rp {{ number_format($inv->grand_total, 0, ',', '.') }}</td>
+                                    <td>
+                                        <div class="text-right">Rp {{ number_format($inv->total_paid, 0, ',', '.') }}</div>
+                                        @if($inv->paymentLogs->isNotEmpty())
+                                            <small class="text-muted" style="font-size:11px;">
+                                                @foreach($inv->paymentLogs as $log)
+                                                    <div class="text-right">
+                                                        {{ $log->created_at ? $log->created_at->format('d/m/Y') : '-' }}
+                                                        : Rp {{ number_format($log->amount_paid, 0, ',', '.') }}
+                                                        @if($log->verified_at)
+                                                            <span class="text-success"><i class="fa fa-check"></i></span>
+                                                        @else
+                                                            <span class="text-warning"><i class="fa fa-clock-o"></i></span>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            </small>
+                                        @endif
+                                    </td>
+                                    <td class="text-right">
+                                        @if($inv->unpaid_balance > 0)
+                                            <span class="text-danger">Rp {{ number_format($inv->unpaid_balance, 0, ',', '.') }}</span>
+                                        @else
+                                            <span class="text-success">Rp 0</span>
+                                        @endif
+                                    </td>
+                                    @endcan
+                                    <td>
+                                        @if($inv->unpaid_balance <= 0 && $inv->grand_total > 0)
+                                            <span class="label label-success">LUNAS</span>
+                                        @elseif($inv->total_paid > 0)
+                                            <span class="label label-warning">SEBAGIAN</span>
+                                        @else
+                                            <span class="label label-danger">BELUM BAYAR</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+
                 {{-- ── Change Request Panel ──────────────────────────────────── --}}
                 <hr>
                 <div class="row">
@@ -351,10 +434,18 @@
                         
                         {{-- PPIC/Regis can Process (Confirmed → Process) --}}
                         @if($canProcessPO && !$hasPendingRequest)
-                            {{-- <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                            <form action="{{ route($routePrefix . '.process', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-info" onclick="return confirm('Proses Purchase Order ini?')">Proses</button>
-                            </form> --}}
+                            </form>
+                        @endif
+
+                        {{-- PPIC/Regis can Complete (Confirmed → Done) --}}
+                        @if($canProcessPO && !$hasPendingRequest)
+                            <form action="{{ route($routePrefix . '.complete', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
+                                @csrf
+                                <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan Purchase Order ini?')">Selesai</button>
+                            </form>
                         @endif
                         
                     @elseif($status === 'PENDING_PO')
@@ -384,12 +475,12 @@
                         
                     @elseif($status === 'DONE_PO')
                         {{-- PPIC can Send (Done → Sent) --}}
-                        @can('send purchase orders')
+                        {{-- @can('send purchase orders')
                             <form action="{{ route($routePrefix . '.send', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
                                 @csrf
                                 <button type="submit" class="btn btn-primary" onclick="return confirm('Kirim Purchase Order ini?')"><i class="fa fa-truck"></i> Kirim</button>
                             </form>
-                        @endcan
+                        @endcan --}}
 
                     @elseif(in_array($status, ['CANCELED_PO', 'CANCEL_PO']))
                         {{-- PO yang dibatalkan bisa dikonfirmasi ulang --}}
