@@ -454,6 +454,27 @@ $(document).ready(function() {
 
     // Remove filterProductsForRow function as it's no longer needed
 
+    function fetchPrice(row) {
+        let catCode = $('select[name="po_category"]').val();
+        if (catCode !== 'FG') return;
+
+        let productId = row.find('.product-select').val();
+        let netto = row.find('.netto-select').val();
+        let qty = row.find('.qty-input').val() || 1;
+
+        if (!productId || !netto) return;
+
+        $.ajax({
+            url: '{{ route("purchase-orders-in.get-price") }}',
+            type: 'GET',
+            data: { product_id: productId, netto: netto, qty: qty },
+            success: function(res) {
+                let priceVal = parseFloat(res.price) || 0;
+                row.find('.price-input').val(formatCurrency(priceVal)).trigger('blur');
+            }
+        });
+    }
+
     $(document).on('click', '.remove-row', function() {
         if ($('#items-table tbody tr').length > 1) {
             $(this).closest('tr').remove();
@@ -480,6 +501,9 @@ $(document).ready(function() {
             let price = parseCurrency(priceVal);
             let subtotal = qty * price;
             row.find('.subtotal-input').val(formatCurrency(subtotal));
+        }
+        if ($(this).hasClass('qty-input')) {
+            fetchPrice(row);
         }
         calculateTotals();
     });
@@ -631,6 +655,7 @@ $(document).ready(function() {
                 });
                 if (variants.length === 1) {
                     nettoSelect.val(variants[0].netto).trigger('change');
+                    fetchPrice(row);
                 }
             }
             if (data.formula_id) {
@@ -655,6 +680,7 @@ $(document).ready(function() {
         let row = $(this).closest('tr');
         let uomId = option.data('uom-id');
         row.find('.satuan-select').val(uomId || '').trigger('change');
+        fetchPrice(row);
     });
 
     function toggleExtraColumns() {

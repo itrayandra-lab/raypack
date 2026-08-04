@@ -9,8 +9,10 @@ use App\Models\Division;
 use App\Models\Formula;
 use App\Models\MasterData\Attribute;
 use App\Models\Notification;
+use App\Models\Price;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductVariant;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -1631,5 +1633,37 @@ class PurchaseOrderController extends Controller
 
         $writer->save('php://output');
         exit;
+    }
+
+    public function getPrice(Request $request)
+    {
+        $productId = $request->get('product_id');
+        $netto = $request->get('netto');
+        $qty = $request->get('qty', 1);
+
+        if (!$productId || !$netto) {
+            return response()->json(['price' => 0]);
+        }
+
+        $variant = ProductVariant::where('product_id', $productId)
+            ->where('netto', $netto)
+            ->first();
+
+        if (!$variant) {
+            return response()->json(['price' => 0]);
+        }
+
+        $price = Price::where('context_type', ProductVariant::class)
+            ->where('context_id', $variant->id)
+            ->whereNull('parent_id')
+            ->where('status', 'active')
+            ->where('start_qty', '<=', $qty)
+            ->where('end_qty', '>=', $qty)
+            ->orderBy('start_qty')
+            ->first();
+
+        return response()->json([
+            'price' => $price ? $price->price : 0,
+        ]);
     }
 }
