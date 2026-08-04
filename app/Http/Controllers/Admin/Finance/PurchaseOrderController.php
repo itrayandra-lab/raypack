@@ -1642,15 +1642,17 @@ class PurchaseOrderController extends Controller
         $qty = $request->get('qty', 1);
 
         if (!$productId || !$netto) {
-            return response()->json(['price' => 0]);
+            return response()->json(['price' => 0, 'debug' => 'missing params']);
         }
 
+        $nettoFloat = (float) str_replace(',', '.', $netto);
+
         $variant = ProductVariant::where('product_id', $productId)
-            ->where('netto', $netto)
+            ->whereRaw('ABS(netto - ?) < 0.001', [$nettoFloat])
             ->first();
 
         if (!$variant) {
-            return response()->json(['price' => 0]);
+            return response()->json(['price' => 0, 'debug' => 'variant not found', 'product_id' => $productId, 'netto' => $netto]);
         }
 
         $price = Price::where('context_type', ProductVariant::class)
@@ -1664,6 +1666,7 @@ class PurchaseOrderController extends Controller
 
         return response()->json([
             'price' => $price ? $price->price : 0,
+            'debug' => $price ? 'found' : 'no price range for qty ' . $qty,
         ]);
     }
 }

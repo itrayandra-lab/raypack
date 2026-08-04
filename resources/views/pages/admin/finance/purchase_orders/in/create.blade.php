@@ -460,17 +460,24 @@ $(document).ready(function() {
 
         let productId = row.find('.product-select').val();
         let netto = row.find('.netto-select').val();
-        let qty = row.find('.qty-input').val() || 1;
+        let qty = parseFloat(row.find('.qty-input').val()) || 1;
 
         if (!productId || !netto) return;
+
+        console.log('[fetchPrice] product_id:', productId, 'netto:', netto, 'qty:', qty);
 
         $.ajax({
             url: '{{ route("purchase-orders-in.get-price") }}',
             type: 'GET',
             data: { product_id: productId, netto: netto, qty: qty },
             success: function(res) {
+                console.log('[fetchPrice] response:', res);
                 let priceVal = parseFloat(res.price) || 0;
                 row.find('.price-input').val(formatCurrency(priceVal)).trigger('blur');
+                calculateTotals();
+            },
+            error: function(xhr) {
+                console.error('[fetchPrice] AJAX error:', xhr.status, xhr.responseText);
             }
         });
     }
