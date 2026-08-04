@@ -319,6 +319,7 @@ $(document).ready(function() {
                         q: params.term,
                         category: $('select[name="po_category"]').val(),
                         customer_id: $('select[name="customer_id"]').val(),
+                        brand_id: $('select[name="brand_id"]').val(),
                         page: params.page || 1
                     };
                 },
@@ -828,6 +829,11 @@ $(document).ready(function() {
     $('select[name="brand_id"]').on('change', function() {
         if ($(this).closest('#modalTambahProduk').length) return;
         composePoNumber(); filterCustomersByBrand();
+        $('.product-select').each(function() {
+            if ($(this).val()) {
+                $(this).val(null).trigger('change');
+            }
+        });
     });
     $('select[name="po_category"]').on('change', function() {
         composePoNumber();

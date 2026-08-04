@@ -1005,6 +1005,7 @@ class PurchaseOrderController extends Controller
         $search = $request->get('q', '');
         $category = $request->get('category', '');
         $customerId = $request->get('customer_id');
+        $brandId = $request->get('brand_id');
         $page = $request->get('page', 1);
         $perPage = 20;
 
@@ -1064,7 +1065,20 @@ class PurchaseOrderController extends Controller
             // === PRODUCT (FG, ADMIN, HKI, etc) ===
             $query = Product::with(['brand', 'variants.uom', 'formulation']);
 
-            if ($customerId) {
+            if ($customerId && $brandId) {
+                // Brand + Customer: produk dari brand ini DAN customer ini
+                $query->where(function ($q) use ($brandId, $customerId) {
+                    $q->where('brand_id', $brandId)
+                      ->where(function ($sq) use ($customerId) {
+                          $sq->whereHas('brand', fn($bq) => $bq->where('customer_id', $customerId))
+                            ->orWhereHas('brand.customers', fn($cq) => $cq->where('customer_id', $customerId));
+                      });
+                });
+            } elseif ($brandId) {
+                // Hanya brand: semua produk dari brand ini
+                $query->where('brand_id', $brandId);
+            } elseif ($customerId) {
+                // Hanya customer: semua produk dari brand yang dimiliki customer ini
                 $brandIds = Brand::where('customer_id', $customerId)
                     ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
                     ->pluck('id');
