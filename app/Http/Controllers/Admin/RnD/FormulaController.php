@@ -504,8 +504,19 @@ class FormulaController extends Controller
             $q->where('code_div', 'RND');
         })->get();
         $companies = Company::orderBy('nama', 'asc')->get();
+        $nonSampleIngredientIds = IngredientsTechnical::whereNotNull('ingredient_master_id')
+            ->where(function ($q) {
+                $q->where('type_stock', '!=', 'sample')
+                    ->orWhereNull('type_stock');
+            })
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
         $sampleIngredientIds = IngredientsTechnical::where('type_stock', 'sample')
             ->whereNotNull('ingredient_master_id')
+            ->whereNotIn('ingredient_master_id', $nonSampleIngredientIds)
             ->pluck('ingredient_master_id')
             ->unique()
             ->values()
@@ -522,11 +533,19 @@ class FormulaController extends Controller
             })
             ->toArray();
 
+        $typeStockMap = IngredientsTechnical::whereIn('ingredient_master_id', $formula->details->pluck('ingredient_master_id'))
+            ->whereNotNull('supplier_id')
+            ->get()
+            ->mapWithKeys(function ($it) {
+                return [$it->ingredient_master_id . ':' . $it->supplier_id => $it->type_stock];
+            })
+            ->toArray();
+
         $functions = IngredientFunction::all();
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.edit', compact(
-            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'functions', 'uoms'
+            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'typeStockMap', 'functions', 'uoms'
         ));
     }
 
@@ -539,8 +558,13 @@ class FormulaController extends Controller
 
         $query = IngredientMaster::query()
             ->select('m_ingredient_master.*')
-            ->selectRaw('EXISTS (SELECT 1 FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND m_ingredients_technical.type_stock = "sample") as is_sample')
+            ->selectRaw('IFNULL((SELECT GROUP_CONCAT(DISTINCT m_ingredients_technical.type_stock ORDER BY FIELD(m_ingredients_technical.type_stock, "gudang", "sample")) FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id), "") as type_stocks')
             ->selectRaw('(SELECT MAX(CASE status WHEN "Discontinued" THEN 3 WHEN "Depleted" THEN 2 WHEN "Available" THEN 1 ELSE 0 END) FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND status IS NOT NULL) as status_priority')
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('m_ingredients_technical')
+                    ->whereColumn('m_ingredients_technical.ingredient_master_id', 'm_ingredient_master.id');
+            })
             ->orderBy('name');
 
         if ($search) {
@@ -553,13 +577,24 @@ class FormulaController extends Controller
         return response()->json([
             'results'    => $results->map(function ($im) {
                 $statusMap = [3 => 'Discontinued', 2 => 'Depleted', 1 => 'Available'];
-                return [
-                    'id'        => $im->id,
-                    'text'      => $im->name,
-                    'is_sample' => (bool) $im->is_sample,
-                    'status'    => $statusMap[(int) $im->status_priority] ?? null,
-                ];
-            }),
+                $status = $statusMap[(int) $im->status_priority] ?? null;
+
+                $stocks = $im->type_stocks ? array_filter(array_map('trim', explode(',', $im->type_stocks))) : [];
+                if (!$stocks) {
+                    $stocks = ['gudang'];
+                }
+                $stocks = array_values(array_unique($stocks));
+
+                return array_map(function ($stock) use ($im, $status) {
+                    return [
+                        'id'         => $im->id . '|' . $stock,
+                        'text'       => $im->name,
+                        'type_stock' => $stock,
+                        'is_sample'  => $stock === 'sample',
+                        'status'     => $status,
+                    ];
+                }, $stocks);
+            })->flatten(1),
             'pagination' => [
                 'more' => ($offset + $limit) < $total,
             ],
