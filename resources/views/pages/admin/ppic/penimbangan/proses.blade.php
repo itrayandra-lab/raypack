@@ -102,48 +102,82 @@
                                     <th style="width:30px;">No</th>
                                     <th>Nama Bahan</th>
                                     <th>No. Batch BB</th>
+                                    <th>Stok Tersedia</th>
                                     <th>Qty Dibutuhkan</th>
                                     <th>Qty Ditimbang</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse($daftarTimbang as $i => $row)
-                                <tr>
-                                    <td class="text-center">{{ $i + 1 }}</td>
-                                    <td>
-                                        <strong>{{ $row->nama_bahan }}</strong><br>
-                                        <small class="text-muted"><i class="fa fa-building"></i> {{ $row->supplier_name }}</small>
-                                    </td>
-                                    <td>{{ $row->batch_no }}</td>
-                                    <td>{{ $fmt($row->qty_required) }} {{ $row->uom }}</td>
-                                    <td>
-                                        <input type="hidden" name="stock_id[]" value="{{ $row->stock_id }}">
-                                        @php
-                                            $qtyVal = '';
-                                            if ($row->existing_id) {
-                                                $raw = rtrim(rtrim(number_format($row->qty_actual, 10, '.', ''), '0'), '.');
+                                @php $no = 0; @endphp
+                                @forelse($daftarTimbang as $i => $group)
+                                    @php $batchCount = count($group->batches); @endphp
+                                    @foreach($group->batches as $bi => $batch)
+                                    @php $no++; @endphp
+                                    <tr>
+                                        @if($bi === 0)
+                                        <td class="text-center" rowspan="{{ $batchCount }}">{{ $i + 1 }}</td>
+                                        <td rowspan="{{ $batchCount }}">
+                                            <strong>{{ $group->nama_bahan }}</strong><br>
+                                            <small class="text-muted"><i class="fa fa-building"></i> {{ $group->supplier_name }}</small>
+                                        </td>
+                                        @endif
+                                        <td>{{ $batch->batch_no }}</td>
+                                        <td class="text-left" style="vertical-align:middle;">
+                                            @if($group->is_unlimited)
+                                                <span class="label label-info" style="font-size:12px;padding:5px 12px;background:linear-gradient(135deg,#d6eaf8,#aed6f1);color:#1a5276;">Unlimited</span>
+                                            @else
+                                                @php
+                                                    $avail = (float)$group->qty_available;
+                                                    $needed = (float)$group->qty_required_total;
+                                                    $deficit = $needed - $avail;
+                                                @endphp
+                                                @if($deficit > 0)
+                                                    <span class="stok-badge stok-danger">
+                                                        <i class="fa fa-exclamation-triangle"></i> {{ fmt_qty($avail) }} {{ $group->uom }}<br>
+                                                        <small style="font-weight:400;opacity:.85;">Kurang {{ fmt_qty($deficit) }}</small>
+                                                    </span>
+                                                @elseif($avail > 0)
+                                                    <span class="stok-badge stok-ok">
+                                                        <i class="fa fa-check-circle"></i> {{ fmt_qty($avail) }} {{ $group->uom }}
+                                                    </span>
+                                                @else
+                                                    <span class="stok-badge stok-danger">
+                                                        <i class="fa fa-times-circle"></i> 0 {{ $group->uom }}
+                                                    </span>
+                                                @endif
+                                            @endif
+                                        </td>
+                                        <td>{{ fmt_qty($batch->qty_required) }} {{ $batch->uom }}</td>
+                                        <td>
+                                            <input type="hidden" name="stock_id[]" value="{{ $batch->stock_id }}">
+                                            @php
+                                                $defaultQty = $batch->qty_required;
+                                                if ($batch->existing_id && $batch->qty_actual > 0) {
+                                                    $defaultQty = $batch->qty_actual;
+                                                }
+                                                $raw = rtrim(rtrim(number_format($defaultQty, 10, '.', ''), '0'), '.');
                                                 $parts = explode('.', $raw);
                                                 $intPart = number_format((int)$parts[0], 0, '', '.');
                                                 $qtyVal = isset($parts[1]) ? $intPart . ',' . $parts[1] : $intPart;
-                                            }
-                                        @endphp
-                                        <input type="text" name="qty_actual[]" value="{{ $qtyVal }}" class="form-control input-sm input-qty" style="width:150px;text-align:right;" placeholder="0" inputmode="decimal">
-                                    </td>
-                                    <td class="penimbangan-status" data-stock="{{ $row->stock_id }}">
-                                        @php $weighed = $row->status === 'SudahDitimbang'; @endphp
-                                        <button type="button" class="btn btn-sm btn-weigh {{ $weighed ? 'btn-success' : 'btn-default' }}" data-stock="{{ $row->stock_id }}" data-weighed="{{ $weighed ? '1' : '0' }}">
-                                            <i class="fa {{ $weighed ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
-                                            {{ $weighed ? 'Sudah Ditimbang' : 'Belum Ditimbang' }}
-                                        </button>
-                                        @if($weighed && $row->operator_name)
-                                            <br><small class="text-muted"><i class="fa fa-user"></i> {{ $row->operator_name }}</small>
-                                        @endif
-                                    </td>
-                                </tr>
+                                            @endphp
+                                            <input type="text" name="qty_actual[]" value="{{ $qtyVal }}" class="form-control input-sm input-qty" style="width:150px;text-align:right;" placeholder="0" inputmode="decimal">
+                                        </td>
+                                        <td class="penimbangan-status" data-stock="{{ $batch->stock_id }}">
+                                            @php $weighed = $batch->status === 'SudahDitimbang'; @endphp
+                                            <button type="button" class="btn btn-sm btn-weigh {{ $weighed ? 'btn-success' : 'btn-default' }}" data-stock="{{ $batch->stock_id }}" data-weighed="{{ $weighed ? '1' : '0' }}">
+                                                <i class="fa {{ $weighed ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
+                                                {{ $weighed ? 'Sudah Ditimbang' : 'Belum Ditimbang' }}
+                                            </button>
+                                            @if($weighed && $batch->operator_name)
+                                                <br><small class="text-muted"><i class="fa fa-user"></i> {{ $batch->operator_name }}</small>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    @endforeach
                                 @empty
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted">Tidak ada data bahan baku untuk batch ini.</td>
+                                    <td colspan="7" class="text-center text-muted">Tidak ada data bahan baku untuk batch ini.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -199,6 +233,19 @@
     </div>
 </div>
 @endsection
+
+@push('styles')
+<style>
+    .stok-badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;line-height:1.3}
+    .stok-ok{background:linear-gradient(135deg,#d4efdf,#a9dfbf);color:#1e8449}
+    .stok-warn{background:linear-gradient(135deg,#fdebd0,#f5cba7);color:#b9770e}
+    .stok-danger{background:linear-gradient(135deg,#fadbd8,#f1948a);color:#c0392b;animation:pulse 1.5s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+    .btn-weigh.loading{pointer-events:none;opacity:.75}
+    .btn-weigh.loading i.fa{animation:spin .8s linear infinite}
+    @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+</style>
+@endpush
 
 @push('scripts')
 <script>
@@ -281,7 +328,8 @@ $(document).ready(function() {
             }
         }
 
-        $btn.prop('disabled', true);
+        var oldHtml = $btn.html();
+        $btn.addClass('loading').html('<i class="fa fa-spinner"></i> Memproses...').prop('disabled', true);
         $.ajax({
             url: tandaiUrl,
             method: 'POST',
@@ -317,7 +365,7 @@ $(document).ready(function() {
                 alert(msg);
             },
             complete: function() {
-                $btn.prop('disabled', false);
+                $btn.removeClass('loading').prop('disabled', false);
             }
         });
     });

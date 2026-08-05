@@ -8,13 +8,17 @@ use App\Models\Penimbangan;
 use App\Models\PenimbanganItem;
 use App\Models\ProductionItem;
 use App\Models\Stock;
+use App\Models\StockMovement;
 use App\Models\StockReserve;
+use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PenimbanganController extends Controller
 {
+    public function __construct(private StockService $stockService) {}
+
     public function proses(ProductionItem $item)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -101,13 +105,41 @@ class PenimbanganController extends Controller
                     return $r->stock && $r->stock->ingredientTechnical;
                 });
 
-            $daftarTimbang = $reserves->map(function ($r) use ($penimbanganExist, $uomSymbol) {
+            $unlimitedIngIds = \App\Models\IngredientsTechnical::whereIn('ingredient_master_id', $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->filter()->unique())
+                ->where('is_unlimited', true)
+                ->pluck('ingredient_master_id')
+                ->unique()
+                ->toArray();
+
+            $stockAvailMap = collect();
+            $ingMasterIds = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->filter()->unique()->values()->toArray();
+            if (!empty($ingMasterIds)) {
+                $stockAvailMap = \App\Models\Stock::where('status_qc', 'Release')
+                    ->where('item_type', 'IngredientsTechnical')
+                    ->where('qty_available', '>', 0)
+                    ->whereHas('ingredientTechnical', function ($q) use ($ingMasterIds) {
+                        $q->whereIn('ingredient_master_id', $ingMasterIds);
+                    })
+                    ->selectRaw('SUM(qty_available) as total, item_id')
+                    ->groupBy('item_id')
+                    ->pluck('total', 'item_id');
+            }
+
+            $flatRows = $reserves->map(function ($r) use ($penimbanganExist, $uomSymbol, $unlimitedIngIds, $stockAvailMap) {
                 $stock = $r->stock;
                 $existing = $penimbanganExist->get($stock->id);
+                $ingMasterId = $stock->ingredientTechnical->ingredient_master_id;
+                $isUnlimited = in_array($ingMasterId, $unlimitedIngIds);
+
+                $totalAvail = 0;
+                $techs = $stock->ingredientTechnical->ingredientMaster?->technicalIngredients ?? collect();
+                foreach ($techs as $ti) {
+                    $totalAvail += (float)($stockAvailMap->get($ti->id) ?? 0);
+                }
 
                 return (object)[
                     'stock_id'             => $stock->id,
-                    'ingredient_master_id' => $stock->ingredientTechnical->ingredient_master_id,
+                    'ingredient_master_id' => $ingMasterId,
                     'nama_bahan'           => $stock->ingredientTechnical->ingredientMaster?->name ?? '-',
                     'supplier_name'        => $stock->supplier?->supplier_name ?? '-',
                     'batch_no'             => $stock->batch_number ?? '-',
@@ -117,9 +149,32 @@ class PenimbanganController extends Controller
                     'existing_id'          => $existing?->id,
                     'status'               => $existing?->status ?? 'BelumDitimbang',
                     'operator_name'        => $existing?->operator?->name ?? null,
+                    'is_unlimited'         => $isUnlimited,
+                    'qty_available'        => $totalAvail,
                 ];
             })->filter(function ($row) {
                 return $row->nama_bahan !== '-';
+            })->values();
+
+            $daftarTimbang = $flatRows->groupBy(function ($row) {
+                return $row->ingredient_master_id . '|' . $row->supplier_name;
+            })->map(function ($group) {
+                $first = $group->first();
+                $batches = $group->values()->all();
+                $totalQtyRequired = $group->sum('qty_required');
+                $totalQtyActual = $group->sum('qty_actual');
+                return (object)[
+                    'ingredient_master_id' => $first->ingredient_master_id,
+                    'nama_bahan'           => $first->nama_bahan,
+                    'supplier_name'        => $first->supplier_name,
+                    'uom'                  => $first->uom,
+                    'batches'              => $batches,
+                    'batch_count'          => $group->count(),
+                    'qty_required_total'   => $totalQtyRequired,
+                    'qty_actual_total'     => $totalQtyActual,
+                    'is_unlimited'         => $first->is_unlimited,
+                    'qty_available'        => $first->qty_available,
+                ];
             })->values();
         }
 
@@ -302,6 +357,122 @@ class PenimbanganController extends Controller
             ->where('status', '!=', 'Cancelled')
             ->orderByDesc('id')
             ->first();
+
+        if ($isWeighed && $reserve && $reserve->status === 'Pending') {
+            $ref = $reserve->reference_no ?? ('PEN-' . $item->id);
+            $this->stockService->releaseStock(
+                $reserve,
+                $qtyActual,
+                $ref,
+                Auth::id(),
+                'Penimbangan — ' . ($stock->ingredientTechnical->ingredientMaster?->name ?? '')
+            );
+
+            $ingMasterId = $stock->ingredientTechnical->ingredient_master_id;
+            if ($reserve->ppic_material_check_id && $ingMasterId) {
+                $check = \App\Models\PpicMaterialCheck::with('formula.details')->find($reserve->ppic_material_check_id);
+                $fd = $check?->formula?->details?->firstWhere('ingredient_master_id', $ingMasterId);
+                \App\Models\PpicMaterialCheckDetail::updateOrCreate(
+                    ['stock_reserve_id' => $reserve->id],
+                    [
+                        'check_id'             => $reserve->ppic_material_check_id,
+                        'ingredient_master_id' => $ingMasterId,
+                        'supplier_id'          => $stock->ingredientTechnical->supplier_id,
+                        'formula_detail_id'    => $fd?->id,
+                        'percentage'           => $fd?->percentage ?? 0,
+                        'qty_kebutuhan'        => $qtyActual,
+                        'status_ketersediaan'  => 'CUKUP',
+                        'selisih_kekurangan'   => 0,
+                    ]
+                );
+            }
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $checkId = $reserve->ppic_material_check_id;
+                \App\Models\Notification::create([
+                    'title'          => 'Penurunan Stok Bahan Baku',
+                    'message'        => Auth::user()->name . ' menandai ditimbang bahan '
+                        . ($stock->ingredientTechnical->ingredientMaster?->name ?? '')
+                        . ' Batch: ' . ($stock->batch_number ?? '-'),
+                    'type'           => 'info',
+                    'redirect_url'   => $checkId
+                        ? route('ppic.material-check.show', $checkId)
+                        : route('ppic.penimbangan.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+        } elseif ($isWeighed && $reserve && $reserve->status === 'Consumed') {
+            $ref = $reserve->reference_no ?? ('PEN-' . $item->id);
+            $this->stockService->correctRelease(
+                $reserve,
+                $qtyActual,
+                $ref,
+                Auth::id(),
+                'Penimbangan — Koreksi qty'
+            );
+
+            $ingMasterId = $stock->ingredientTechnical->ingredient_master_id;
+            if ($reserve->ppic_material_check_id && $ingMasterId) {
+                \App\Models\PpicMaterialCheckDetail::where('stock_reserve_id', $reserve->id)
+                    ->update(['qty_kebutuhan' => $qtyActual]);
+            }
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $checkId = $reserve->ppic_material_check_id;
+                \App\Models\Notification::create([
+                    'title'          => 'Koreksi Penimbangan',
+                    'message'        => Auth::user()->name . ' mengoreksi qty penimbangan bahan '
+                        . ($stock->ingredientTechnical->ingredientMaster?->name ?? '')
+                        . ' Batch: ' . ($stock->batch_number ?? '-'),
+                    'type'           => 'info',
+                    'redirect_url'   => $checkId
+                        ? route('ppic.material-check.show', $checkId)
+                        : route('ppic.penimbangan.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+        } elseif (!$isWeighed && $reserve && $reserve->status === 'Consumed') {
+            $this->stockService->reverseRelease(
+                $reserve,
+                Auth::id(),
+                'Pembatalan penimbangan'
+            );
+            \App\Models\PpicMaterialCheckDetail::where('stock_reserve_id', $reserve->id)->delete();
+
+            PenimbanganItem::where('penimbangan_id', $job->id)
+                ->where('stock_id', $stock->id)
+                ->delete();
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $checkId = $reserve->ppic_material_check_id;
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Penimbangan',
+                    'message'        => Auth::user()->name . ' membatalkan penimbangan bahan '
+                        . ($stock->ingredientTechnical->ingredientMaster?->name ?? '')
+                        . ' Batch: ' . ($stock->batch_number ?? '-'),
+                    'type'           => 'warning',
+                    'redirect_url'   => $checkId
+                        ? route('ppic.material-check.show', $checkId)
+                        : route('ppic.penimbangan.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
+            return response()->json([
+                'success'       => true,
+                'is_weighed'    => false,
+                'status'        => 'BelumDitimbang',
+                'operator_name' => Auth::user()->name,
+                'qty_actual'    => 0,
+                'message'       => 'Pembatalan berhasil. Stok dikembalikan.',
+            ]);
+        }
 
         $existing = PenimbanganItem::where('penimbangan_id', $job->id)
             ->where('stock_id', $stock->id)
