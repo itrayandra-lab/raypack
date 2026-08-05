@@ -385,7 +385,7 @@ class FormulaController extends Controller
             'type_request' => 'required|string',
             'product_purpose' => 'required|string',
             'product_name' => 'required|string|max:255',
-            'trial_no' => 'required|string|max:50',
+            'trial_no' => 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_company,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
@@ -569,8 +569,7 @@ class FormulaController extends Controller
     private function resolveFormulaNoForTrial(Formula $formula, $trialNo): array
     {
         $parts = explode('/', $formula->formula_no);
-        $trialPadded = str_pad((int)$trialNo, 3, '0', STR_PAD_LEFT);
-        $parts[2] = $trialPadded;
+        $parts[2] = Formula::formatTrialSegment($trialNo);
         $candidate = implode('/', $parts);
 
         $taken = Formula::where('formula_no', $candidate)
@@ -582,9 +581,15 @@ class FormulaController extends Controller
         }
 
         $nextSeq = Formula::nextMonthlySequence();
-        $parts[1] = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
+        do {
+            $parts[1] = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
+            $candidate = implode('/', $parts);
+            $nextSeq++;
+        } while (Formula::where('formula_no', $candidate)
+            ->where('id', '!=', $formula->id)
+            ->exists());
 
-        return ['formula_no' => implode('/', $parts), 'sequence_no' => $nextSeq];
+        return ['formula_no' => $candidate, 'sequence_no' => $nextSeq - 1];
     }
 
     public function update(Request $request, $id)
@@ -635,7 +640,7 @@ class FormulaController extends Controller
                     $rules[$field] = 'required|date';
                     break;
                 case 'trial_no':
-                    $rules[$field] = 'required|string|max:50';
+                    $rules[$field] = 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/';
                     break;
                 case 'sales_id':
                     $rules[$field] = 'nullable|exists:m_company,id';
@@ -708,7 +713,7 @@ class FormulaController extends Controller
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'product_name' => 'required|string|max:255',
-            'trial_no' => 'required|string|max:50',
+            'trial_no' => 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_company,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
