@@ -104,3 +104,14 @@
 
 ## PURCHASE ORDER PRICE INVOICE
 70. `view purchase order price invoic` - UNTUK MELIHAT HARGA DI DETAIL INVOICE
+
+## PPIC — PRODUKSI MODUL (per menu)
+71. `ppic.penimbangan.view` — akses menu & halaman Penimbangan
+72. `ppic.mixing.view` — akses menu & halaman Mixing
+73. `ppic.filling.view` — akses menu & halaman Filling
+74. `ppic.sekunder.view` — akses menu & halaman Sekunder
+75. `ppic.sekunder.receiving` — akses menu & halaman Penerimaan Sekunder
+76. `ppic.scan.view` — akses menu & halaman Scan QR
+
+## QR CODE GLOBAL
+77. `scan-qr-global.view` — halaman Scan QR (AI ERP)

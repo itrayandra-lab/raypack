@@ -859,7 +859,7 @@
                 @endcanany
 
                 <!-- Produksi -->
-                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'qc.view', 'gudang-pj.view'])
+                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'ppic.scan.view', 'qc.view', 'gudang-pj.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                     class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Penerimaan Sekunder', 'PPIC - Scan QR']) }}">
@@ -872,31 +872,43 @@
                                 <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.penimbangan.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.penimbangan.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.mixing.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Draft Mixing', 'PPIC - Mixing Detail']) }}" href="{{ route('ppic.mixing.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Mixing
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.filling.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Filling']) }}" href="{{ route('ppic.filling.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Filling
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.sekunder.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Sekunder']) }}" href="{{ route('ppic.sekunder.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Sekunder
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.sekunder.receiving')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Penerimaan Sekunder']) }}" href="{{ route('ppic.sekunder.receiving') }}">
                                 <i class="mdi mdi-circle-small"></i> Penerimaan Sekunder
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.scan.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Scan QR']) }}" href="{{ route('ppic.scan.page') }}">
                                 <i class="mdi mdi-circle-small"></i> Scan QR
@@ -988,6 +1000,8 @@
                         <i class="fa fa-magic"></i><span>AI ERP</span>
                     </a>
                 </li>
+                @endcan
+                @can('scan-qr-global.view')
                 <li>
                     <a href="{{ route('scan-qr.index') }}" class="waves-effect {{ isActive($page, 'AI ERP - Scan QR') }}">
                         <i class="fa fa-qrcode"></i><span>Scan QR</span>
