@@ -305,8 +305,8 @@ class PurchaseRequestController extends Controller
                         </button>';
                     }
 
-                    // Tombol Review (untuk purchasing) — item yg Unavailable atau langsung (Skipped)
-                    if ($user->can('approve purchase requests') && in_array($row->warehouse_status, ['Unavailable', 'Skipped']) && $row->purchaseRequest?->stage === 'purchasing') {
+                    // Tombol Review (untuk purchasing) — selalu muncul, baik item sudah direview atau belum
+                    if ($user->can('approve purchase requests')) {
                         $btn .= '<button type="button" class="btn btn-warning btn-xs btn-review"
                             data-id="' . $row->id . '"
                             data-name="' . e($row->item_name) . '"
