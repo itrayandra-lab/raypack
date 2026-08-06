@@ -5,7 +5,14 @@
     $prod = $item->production;
     $check = $prod?->check;
     $poItem = $check?->poItem;
-    $uom = $check?->uom?->symbol ?? 'gr';
+    $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
+    $productName = null;
+    if ($poItem && $poItem->product) {
+        $productName = ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name;
+    } elseif ($prod && $prod->product) {
+        $productName = ($prod->product->brand->brand_name ?? '') . ' ' . $prod->product->name;
+    }
+    $formulaNo = $check?->formula?->formula_no ?? $prod?->formula?->formula_no;
 @endphp
 <div class="row">
     <div class="col-md-12">
@@ -24,14 +31,8 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
-                                    <tr><th>Produk</th><td>
-                                        @if($poItem && $poItem->product)
-                                            {{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}
-                                        @else
-                                            -
-                                        @endif
-                                    </td></tr>
-                                    <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
+                                    <tr><th>Produk</th><td>{{ $productName ?? '-' }}</td></tr>
+                                    <tr><th>No. Formula</th><td>{{ $formulaNo ?? '-' }}</td></tr>
                                     <tr><th>Netto</th><td>{{ $fmt($prod?->netto ?? 0) }} {{ $uom }}</td></tr>
                                 </table>
                             </div>
@@ -39,7 +40,7 @@
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uom }}</td></tr>
                                     <tr><th>Qty Produksi</th><td>{{ $fmt($prod?->qty_production ?? 0) }} pcs</td></tr>
-                                    <tr><th>Tanggal Produksi</th><td>{{ $item->production_date ? date('d/m/Y', strtotime($item->production_date)) : '-' }}</td></tr>
+                                    <tr><th>Tanggal Penimbangan</th><td>{{ $item->penimbangan?->started_at ? date('d/m/Y', strtotime($item->penimbangan->started_at)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
                                 </table>
                             </div>

@@ -5,8 +5,18 @@
     $prod = $item->production;
     $check = $prod?->check;
     $poItem = $check?->poItem;
-    $uom = $check?->uom?->symbol ?? 'gr';
+    $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
+    $productName = null;
+    if ($poItem && $poItem->product) {
+        $productName = ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name;
+    } elseif ($prod && $prod->product) {
+        $productName = ($prod->product->brand->brand_name ?? '') . ' ' . $prod->product->name;
+    }
+    $formulaNo = $check?->formula?->formula_no ?? $prod?->formula?->formula_no;
     $penimbangan = $item->penimbangan;
+    $operatorName = $penimbangan?->operator?->name
+        ?? $penimbangan?->items->pluck('operator.name')->filter()->unique()->implode(', ')
+        ?? null;
     $statusLabels = [
         'draft'    => ['label' => 'Draft',    'class' => 'label-default'],
         'diproses' => ['label' => 'Diproses', 'class' => 'label-warning'],
@@ -41,14 +51,8 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
-                                    <tr><th>Produk</th><td>
-                                        @if($poItem && $poItem->product)
-                                            {{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}
-                                        @else
-                                            -
-                                        @endif
-                                    </td></tr>
-                                    <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
+                                    <tr><th>Produk</th><td>{{ $productName ?? '-' }}</td></tr>
+                                    <tr><th>No. Formula</th><td>{{ $formulaNo ?? '-' }}</td></tr>
                                     <tr><th>Netto</th><td>{{ $fmt($prod?->netto ?? 0) }} {{ $uom }}</td></tr>
                                 </table>
                             </div>
@@ -74,7 +78,7 @@
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Status Proses</th><td><span class="label {{ $st['class'] }}">{{ $st['label'] }}</span></td></tr>
                                     <tr><th>Status QC</th><td><span class="label {{ $stQc['class'] }}">{{ $stQc['label'] }}</span></td></tr>
-                                    <tr><th>Operator</th><td>{{ $penimbangan?->operator?->name ?? '-' }}</td></tr>
+                                    <tr><th>Operator</th><td>{{ $operatorName ?? '-' }}</td></tr>
                                     <tr><th>Waktu Mulai</th><td>{{ $penimbangan?->started_at ? date('d/m/Y H:i', strtotime($penimbangan->started_at)) : '-' }}</td></tr>
                                 </table>
                             </div>
@@ -177,9 +181,6 @@
                 <div class="form-group" style="margin-top:20px;">
                     @if(in_array($penimbangan?->status ?? '', ['draft', 'diproses', 'pending']) || in_array($penimbangan?->status_qc ?? '', ['revisi', 'karantina']))
                         <a href="{{ route('ppic.produksi.penimbangan.proses', $item->id) }}" class="btn btn-primary"><i class="fa fa-forward"></i> Proses Penimbangan</a>
-                    @endif
-                    @if($penimbangan?->status === 'selesai')
-                        <a href="{{ route('ppic.penimbangan.qc.detail', $item->id) }}" class="btn btn-info"><i class="fa fa-check-circle"></i> Keputusan QC</a>
                     @endif
                     <a href="{{ route('ppic.penimbangan.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
                 </div>

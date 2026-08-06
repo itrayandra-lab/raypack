@@ -389,28 +389,33 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('status', function($pi) {
                     $labels = [
-                        'draft'    => ['label' => 'Draft',    'class' => 'label-default'],
-                        'diproses' => ['label' => 'Diproses', 'class' => 'label-warning'],
-                        'pending'  => ['label' => 'Ditunda',  'class' => 'label-default'],
-                        'selesai'  => ['label' => 'Selesai',  'class' => 'label-primary'],
+                        'draft'    => 'Draft',
+                        'diproses' => 'Diproses',
+                        'pending'  => 'Ditunda',
+                        'selesai'  => 'Selesai',
                     ];
                     $status = $pi->penimbangan_status ?? 'draft';
-                    $s = $labels[$status] ?? ['label' => 'Draft', 'class' => 'label-default'];
-                    return '<span class="label ' . $s['class'] . '" style="font-size:11px;">' . $s['label'] . '</span>';
-                })
-                ->addColumn('status_qc', function($pi) {
-                    $labels = [
-                        'revisi'    => ['label' => 'Revisi',    'class' => 'label-danger'],
-                        'karantina' => ['label' => 'Karantina', 'class' => 'label-warning'],
-                        'release'   => ['label' => 'Release',   'class' => 'label-success'],
-                        'reject'    => ['label' => 'Reject',    'class' => 'label-danger'],
-                    ];
+                    $statusLabel = $labels[$status] ?? 'Draft';
+
                     $qc = $pi->penimbangan_status_qc;
-                    if (!$qc) {
-                        return '<span class="text-muted">-</span>';
+                    if ($qc) {
+                        $qcLabels = [
+                            'revisi'    => 'Revisi',
+                            'karantina' => 'Karantina',
+                            'release'   => 'Release',
+                            'reject'    => 'Reject',
+                        ];
+                        $qcLabel = $qcLabels[$qc] ?? $qc;
+                    } elseif ($status === 'selesai') {
+                        $qcLabel = 'Menunggu QC';
+                    } else {
+                        $qcLabel = '-';
                     }
-                    $s = $labels[$qc] ?? ['label' => $qc, 'class' => 'label-default'];
-                    return '<span class="label ' . $s['class'] . '" style="font-size:11px;">' . $s['label'] . '</span>';
+
+                    return '<div style="font-size:11px;line-height:1.7;text-align:left;">'
+                        . '<div>Penimbangan : <strong>' . $statusLabel . '</strong></div>'
+                        . '<div>QC : <strong>' . $qcLabel . '</strong></div>'
+                        . '</div>';
                 })
                 ->addColumn('action', function($pi) {
                     $status = $pi->penimbangan_status ?? 'draft';
@@ -435,7 +440,7 @@ class ProduksiController extends Controller
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['product_info', 'setup_produksi', 'jumlah_produksi', 'keterangan', 'status', 'status_qc', 'action'])
+                ->rawColumns(['product_info', 'setup_produksi', 'jumlah_produksi', 'keterangan', 'status', 'action'])
                 ->make(true);
         }
 

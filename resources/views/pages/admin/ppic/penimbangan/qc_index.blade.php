@@ -82,6 +82,7 @@
                                 <th>Produk</th>
                                 <th>Total Produksi</th>
                                 <th>No. Formula</th>
+                                <th>Tanggal Penimbangan</th>
                                 <th>Status</th>
                                 <th style="width:80px;">Aksi</th>
                             </tr>
@@ -92,22 +93,26 @@
                                 $prod = $item->production;
                                 $check = $prod?->check;
                                 $poItem = $check?->poItem;
-                                $uomSymbol = $check?->uom?->symbol ?? 'gr';
+                                $uomSymbol = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
                                 $netto = $prod?->netto ?? 0;
+                                $productName = null;
+                                if ($poItem && $poItem->product) {
+                                    $productName = ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name;
+                                } elseif ($prod && $prod->product) {
+                                    $productName = ($prod->product->brand->brand_name ?? '') . ' ' . $prod->product->name;
+                                }
+                                $formulaNo = $check?->formula?->formula_no ?? $prod?->formula?->formula_no;
                             @endphp
                             <tr>
                                 <td class="text-center">{{ $i + 1 }}</td>
                                 <td><strong>{{ $item->batch_no }}</strong></td>
                                 <td>
-                                    @if($poItem && $poItem->product)
-                                        {{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}
-                                        @if($netto > 0) {{ $fmt($netto) }} {{ $uomSymbol }} @endif
-                                    @else
-                                        -
-                                    @endif
+                                    {{ $productName ?? '-' }}
+                                    @if($netto > 0) {{ $fmt($netto) }} {{ $uomSymbol }} @endif
                                 </td>
                                 <td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</td>
-                                <td>{{ $check?->formula?->formula_no ?? '-' }}</td>
+                                <td>{{ $formulaNo ?? '-' }}</td>
+                                <td>{{ $item->penimbangan?->started_at ? date('d/m/Y', strtotime($item->penimbangan->started_at)) : '-' }}</td>
                                 <td>
                                     @php
                                         $statusLabels = [

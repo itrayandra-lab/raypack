@@ -379,7 +379,16 @@ class PenimbanganController extends Controller
         $statusFilter = $request->get('status', 'all');
 
         $itemsQuery = ProductionItem::whereHas('penimbanganItems', $hasPenimbangan)
-            ->with(['production.check.poItem.product.brand', 'production.check.formula', 'production.check.uom', 'penimbangan'])
+            ->with([
+                'production.check.poItem.product.brand',
+                'production.check.formula',
+                'production.check.uom',
+                'production.product.brand',
+                'production.formula',
+                'production.uom',
+                'production.machine',
+                'penimbangan',
+            ])
             ->withCount(['penimbanganItems as total_timbang'])
             ->withCount(['penimbanganItems as total_pending' => function ($q) {
                 $q->where('status', 'SudahDitimbang');
@@ -444,6 +453,9 @@ class PenimbanganController extends Controller
             'production.check.poItem.product.brand',
             'production.check.formula',
             'production.check.uom',
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
             'production.machine',
             'machine',
             'penimbangan.items.operator',
@@ -471,6 +483,9 @@ class PenimbanganController extends Controller
             'production.check.poItem.product.brand',
             'production.check.formula',
             'production.check.uom',
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
             'production.machine',
             'machine',
             'penimbangan.operator',

@@ -4,6 +4,88 @@
 @section('content')
 <div class="row">
     <div class="col-md-12">
+        @if(session('import_report'))
+            @php $r = session('import_report'); @endphp
+            <div class="panel panel-{{ $r['imported'] > 0 ? 'success' : 'warning' }}">
+                <div class="panel-heading">
+                    <h3 class="panel-title"><i class="fa fa-file-excel-o"></i> Laporan Import</h3>
+                </div>
+                <div class="panel-body">
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-3">
+                            <div class="well text-center" style="margin-bottom:0;">
+                                <h2 style="margin:0;color:#333;">{{ $r['total'] }}</h2>
+                                <small>Total Baris</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="well text-center" style="margin-bottom:0;background:#dff0d8;border-color:#d6e9c6;">
+                                <h2 style="margin:0;color:#3c763d;">{{ $r['imported'] }}</h2>
+                                <small style="color:#3c763d;">Berhasil Import</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="well text-center" style="margin-bottom:0;background:#fcf8e3;border-color:#faebcc;">
+                                <h2 style="margin:0;color:#8a6d3b;">{{ $r['rejected'] }}</h2>
+                                <small style="color:#8a6d3b;">Ditolak</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="well text-center" style="margin-bottom:0;background:#f2dede;border-color:#ebccd1;">
+                                <h2 style="margin:0;color:#a94442;">{{ count($r['errors']) }}</h2>
+                                <small style="color:#a94442;">Detail Error</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if($r['rejected'] > 0)
+                    <table class="table table-bordered table-condensed" style="margin-bottom:10px;">
+                        <thead>
+                            <tr style="background:#f5f5f5;">
+                                <th>Alasan Ditolak</th>
+                                <th style="width:80px;text-align:right;">Jumlah</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if($r['rejectedNonFG'] > 0)
+                            <tr><td>Bukan kategori Finish Good</td><td style="text-align:right;">{{ $r['rejectedNonFG'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedIncomplete'] > 0)
+                            <tr><td>Data tidak lengkap (produk/netto/price kosong)</td><td style="text-align:right;">{{ $r['rejectedIncomplete'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedBrand'] > 0)
+                            <tr><td>Brand tidak ditemukan</td><td style="text-align:right;">{{ $r['rejectedBrand'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedProduct'] > 0)
+                            <tr><td>Produk tidak ditemukan</td><td style="text-align:right;">{{ $r['rejectedProduct'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedUom'] > 0)
+                            <tr><td>UOM tidak ditemukan</td><td style="text-align:right;">{{ $r['rejectedUom'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedVariant'] > 0)
+                            <tr><td>Variant (netto+UOM) tidak ditemukan</td><td style="text-align:right;">{{ $r['rejectedVariant'] }}</td></tr>
+                            @endif
+                            @if($r['rejectedDuplicate'] > 0)
+                            <tr><td>Sudah ada harga (duplikat)</td><td style="text-align:right;">{{ $r['rejectedDuplicate'] }}</td></tr>
+                            @endif
+                        </tbody>
+                    </table>
+                    @endif
+
+                    @if(!empty($r['errors']))
+                    <details>
+                        <summary style="cursor:pointer;color:#337ab7;font-weight:600;">Lihat Detail Error ({{ count($r['errors']) }})</summary>
+                        <ul style="margin-top:8px;max-height:200px;overflow-y:auto;background:#f9f9f9;padding:10px;border-radius:4px;">
+                            @foreach($r['errors'] as $err)
+                            <li style="font-size:12px;">{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                    </details>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         @if(session('success'))
             <div class="alert alert-success alert-dismissible" role="alert">
                 <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
@@ -19,26 +101,28 @@
 
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title" style="display:inline-block;">{{ $page }}</h3>
-                @can('create raw hargas')
-                <button type="button" class="btn btn-white btn-sm pull-right" style="margin-top:-2px;" data-toggle="modal" data-target="#modalImport">
-                    <i class="fa fa-upload"></i> Import Excel
-                </button>
-                @endcan
+                <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
 
-                <ul class="nav nav-tabs" role="tablist" style="margin-bottom: 15px;">
-                    <li role="presentation" class="{{ $activeTab === 'produk-jadi' ? 'active' : '' }}">
-                        <a href="#tab-produk-jadi" data-toggle="tab" role="tab">Produk Jadi</a>
-                    </li>
-                    <li role="presentation" class="{{ $activeTab === 'bahan-pengemas' ? 'active' : '' }}">
-                        <a href="#tab-bahan-pengemas" data-toggle="tab" role="tab">Bahan Pengemas</a>
-                    </li>
-                    <li role="presentation" class="{{ $activeTab === 'bahan-baku' ? 'active' : '' }}">
-                        <a href="#tab-bahan-baku" data-toggle="tab" role="tab">Bahan Baku</a>
-                    </li>
-                </ul>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+                    <ul class="nav nav-tabs" role="tablist" style="margin-bottom:0;border-bottom:none;">
+                        <li role="presentation" class="{{ $activeTab === 'produk-jadi' ? 'active' : '' }}">
+                            <a href="#tab-produk-jadi" data-toggle="tab" role="tab">Produk Jadi</a>
+                        </li>
+                        <li role="presentation" class="{{ $activeTab === 'bahan-pengemas' ? 'active' : '' }}">
+                            <a href="#tab-bahan-pengemas" data-toggle="tab" role="tab">Bahan Pengemas</a>
+                        </li>
+                        <li role="presentation" class="{{ $activeTab === 'bahan-baku' ? 'active' : '' }}">
+                            <a href="#tab-bahan-baku" data-toggle="tab" role="tab">Bahan Baku</a>
+                        </li>
+                    </ul>
+                    @can('create raw hargas')
+                    <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalImport">
+                        <i class="fa fa-upload"></i> Import Excel
+                    </button>
+                    @endcan
+                </div>
 
                 <div class="tab-content">
                     <div role="tabpanel" class="tab-pane {{ $activeTab === 'produk-jadi' ? 'active' : '' }}" id="tab-produk-jadi">

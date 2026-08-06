@@ -316,93 +316,91 @@ class RawHargaController extends Controller
 
         $userId = Auth::id();
         $imported = 0;
-        $skipped = 0;
+        $totalRows = count($rows) - 1; // minus header
+        $rejectedNonFG = 0;
+        $rejectedIncomplete = 0;
+        $rejectedBrand = 0;
+        $rejectedProduct = 0;
+        $rejectedUom = 0;
+        $rejectedVariant = 0;
+        $rejectedDuplicate = 0;
         $errors = [];
 
         foreach ($rows as $idx => $row) {
-            if ($idx === 0) continue; // skip header
+            if ($idx === 0) continue;
 
-            // Kolom G (index 6) = Category — hanya FG
             $category = trim($row[6] ?? '');
             if ($category !== 'Finish Good' && $category !== 'FG') {
-                $skipped++;
+                $rejectedNonFG++;
                 continue;
             }
 
-            // Kolom C (index 2) = Produk/Deskripsi
             $productName = trim($row[2] ?? '');
-            // Kolom F (index 5) = Brand
             $brandName = trim($row[5] ?? '');
-            // Kolom I (index 8) = Netto
             $netto = (float) ($row[8] ?? 0);
-            // Kolom J (index 9) = UOM
             $uomName = trim($row[9] ?? '');
-            // Kolom L (index 11) = Price
             $price = (float) ($row[11] ?? 0);
 
             if (!$productName || $netto <= 0 || $price <= 0) {
-                $skipped++;
+                $rejectedIncomplete++;
+                $errors[] = "Baris " . ($idx + 1) . ": Data tidak lengkap (produk='{$productName}', netto={$netto}, price={$price}).";
                 continue;
             }
 
-            // Cari Brand
             $brand = Brand::where('brand_name', 'like', "%{$brandName}%")->first();
             if (!$brand) {
+                $rejectedBrand++;
                 $errors[] = "Baris " . ($idx + 1) . ": Brand '{$brandName}' tidak ditemukan.";
-                $skipped++;
                 continue;
             }
 
-            // Cari Product
             $product = Product::where('brand_id', $brand->id)
                 ->where('name', 'like', "%{$productName}%")
                 ->first();
             if (!$product) {
+                $rejectedProduct++;
                 $errors[] = "Baris " . ($idx + 1) . ": Produk '{$productName}' tidak ditemukan untuk brand '{$brandName}'.";
-                $skipped++;
                 continue;
             }
 
-            // Cari UOM
             $uom = Uom::where('name', 'like', "%{$uomName}%")
                 ->orWhere('symbol', 'like', "%{$uomName}%")
                 ->first();
             if (!$uom) {
+                $rejectedUom++;
                 $errors[] = "Baris " . ($idx + 1) . ": UOM '{$uomName}' tidak ditemukan.";
-                $skipped++;
                 continue;
             }
 
-            // Cari ProductVariant
             $variant = ProductVariant::where('product_id', $product->id)
                 ->whereRaw('ABS(netto - ?) < 0.001', [$netto])
                 ->where('uom_id', $uom->id)
                 ->first();
             if (!$variant) {
+                $rejectedVariant++;
                 $errors[] = "Baris " . ($idx + 1) . ": Variant netto {$netto} {$uomName} tidak ditemukan untuk produk '{$productName}'.";
-                $skipped++;
                 continue;
             }
 
-            // Cek duplikasi — jika sudah ada price aktif dengan rentang null untuk variant ini, skip
             $exists = Price::where('context_type', ProductVariant::class)
                 ->where('context_id', $variant->id)
                 ->whereNull('parent_id')
-                ->whereNull('start_qty')
-                ->whereNull('end_qty')
+                ->where('start_qty', 0)
+                ->where('end_qty', 0)
                 ->where('status', 'active')
                 ->exists();
 
             if ($exists) {
-                $skipped++;
+                $rejectedDuplicate++;
+                $errors[] = "Baris " . ($idx + 1) . ": Sudah ada harga untuk '{$brandName} {$productName} {$netto} {$uomName}'.";
                 continue;
             }
 
             Price::create([
                 'context_type' => ProductVariant::class,
                 'context_id'   => $variant->id,
-                'start_qty'    => null,
-                'end_qty'      => null,
+                'start_qty'    => 0,
+                'end_qty'      => 0,
                 'price'        => $price,
                 'status'       => 'active',
                 'created_by'   => $userId,
@@ -411,14 +409,22 @@ class RawHargaController extends Controller
             $imported++;
         }
 
-        $summary = "Berhasil import: {$imported} data. Dilangkapi: {$skipped} data.";
-        if (!empty($errors)) {
-            $summary .= " Error: " . implode('; ', array_slice($errors, 0, 5));
-            if (count($errors) > 5) {
-                $summary .= " ... dan " . (count($errors) - 5) . " error lainnya.";
-            }
-        }
+        $rejected = $totalRows - $imported;
 
-        return back()->with('success', $summary);
+        $report = [
+            'total'          => $totalRows,
+            'imported'       => $imported,
+            'rejected'       => $rejected,
+            'rejectedNonFG'  => $rejectedNonFG,
+            'rejectedIncomplete' => $rejectedIncomplete,
+            'rejectedBrand'  => $rejectedBrand,
+            'rejectedProduct'=> $rejectedProduct,
+            'rejectedUom'    => $rejectedUom,
+            'rejectedVariant'=> $rejectedVariant,
+            'rejectedDuplicate' => $rejectedDuplicate,
+            'errors'         => $errors,
+        ];
+
+        return back()->with('import_report', $report);
     }
 }

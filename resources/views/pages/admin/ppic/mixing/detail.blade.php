@@ -3,9 +3,10 @@
 @section('content')
 @php
     $prod = $item->production;
-    $check = $prod?->check;
+    $check = $prod?->check ?? $prod?->poItems->first()?->check;
     $poItem = $check?->poItem;
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
+    $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
     $canEdit = auth()->user()->can('ppic.produksi.update');
     $mixingProcessStatus = [
         'draft'     => 'Draft',
@@ -650,7 +651,7 @@
                     </div>
                     <div class="info-item">
                         <span class="info-label">No. Formula</span>
-                        <span class="info-value">{{ $check?->formula?->formula_no ?? '-' }}</span>
+                        <span class="info-value">{{ $formula?->formula_no ?? '-' }}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Status Mixing</span>
@@ -667,11 +668,11 @@
                     </div>
                     <div class="info-item">
                         <span class="info-label">Produk</span>
-                        <span class="info-value">{{ $poItem && $poItem->product ? ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name : '-' }}</span>
+                        <span class="info-value">{{ $product ? ($product->brand->brand_name ?? '') . ' ' . $product->name : '-' }}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Total Produksi</span>
-                        <span class="info-value">{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</span>
+                        <span class="info-value">{{ $fmt($prod?->total_production ?? 0) }} {{ $prodUom }}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Qty Produksi</span>
@@ -1009,7 +1010,7 @@
                                         </thead>
                                         <tbody>
                                             @forelse($formulaDetails as $i => $fd)
-                                                @php $isChecked = $mixing?->bahanBaku?->firstWhere('check_detail_id', $fd->check_detail_id)?->is_checked ?? false; @endphp
+                                                @php $isChecked = $mixing?->bahanBaku?->firstWhere('ingredient_master_id', $fd->ingredient_master_id)?->is_checked ?? false; @endphp
                                                 <tr>
                                                     <td>{{ $i + 1 }}</td>
                                                     <td>{{ $fd->phase ?? '-' }}</td>
@@ -1113,7 +1114,7 @@
                                 <!-- Spesifikasi -->
                                 <div role="tabpanel" class="tab-pane" id="s2-spesifikasi">
                                     @php
-                                        $spec = $check?->formula?->specification;
+                                        $spec = $formula?->specification;
                                         $specPoints = [
                                             ['name' => 'Bentuk', 'standar' => $spec->form_types ?? ''],
                                             ['name' => 'Warna', 'standar' => $spec->color ?? ''],
@@ -1209,7 +1210,7 @@
                                             </thead>
                                             <tbody>
                                                 @forelse($formulaDetails as $fd)
-                                                    @php $isChecked = $mixing?->bahanBaku?->firstWhere('check_detail_id', $fd->check_detail_id)?->is_checked ?? false; @endphp
+                                                    @php $isChecked = $mixing?->bahanBaku?->firstWhere('ingredient_master_id', $fd->ingredient_master_id)?->is_checked ?? false; @endphp
                                                     <tr>
                                                         <td>{{ $fd->nama_bahan }}</td>
                                                         <td>{{ $fmtPercent($fd->persentase) }}</td>
@@ -1229,75 +1230,14 @@
                                         </table>
                                     </div>
 
-                                    @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                        <div class="card">
-                                            <div class="card-title">
-                                                Tambah / Edit Bahan Baku Tambahan
-                                            </div>
-                                            <form method="POST" action="{{ route('ppic.mixing.tambah-bahan-baku', $item->id) }}" id="tambahan-bahan-form">
-                                                @csrf
-                                                <input type="hidden" name="tambahan_bahan_baku_id" id="tambahan_bahan_baku_id">
-                                                <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px;">
-                                                    <div class="form-group">
-                                                        <label class="info-label">Batch Bahan Baku</label>
-                                                        <select name="stock_id" id="additional_stock_id" class="form-input searchable-stock-select" required>
-                                                            <option value="">-- Pilih Batch --</option>
-                                                            @foreach($availableAdditionalStocks as $stock)
-                                                                @php
-                                                                    $stockIngredientName = $stock->ingredientTechnical?->ingredientMaster?->name
-                                                                        ?? $stock->ingredientTechnical?->ingredient_name
-                                                                        ?? '-';
-                                                                    $stockLabel = $stock->batch_number
-                                                                        . ' - '
-                                                                        . $stockIngredientName
-                                                                        . ' (Avail: '
-                                                                        . $fmt($stock->qty_available)
-                                                                        . ' '
-                                                                        . ($stock->uom?->symbol ?? '')
-                                                                        . ')';
-                                                                @endphp
-                                                                <option value="{{ $stock->id }}"
-                                                                    data-ingredient-name="{{ $stockIngredientName }}"
-                                                                    data-batch-number="{{ $stock->batch_number }}"
-                                                                >
-                                                                    {{ $stockLabel }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">Nama Bahan Baku</label>
-                                                        <div class="auto-fill-box" id="additional_ingredient_name">Pilih batch terlebih dahulu</div>
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">Persentase (%)</label>
-                                                        <input type="number" step="0.001" name="percentage" id="additional_percentage" class="form-input" required>
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">Qty Ditambahkan ({{ $uomSymbol }})</label>
-                                                        <input type="number" step="0.001" name="qty_added" id="additional_qty_added" class="form-input" required>
-                                                    </div>
-                                                </div>
-                                                <div style="margin-top: 12px; display:flex; justify-content: space-between; align-items:center; gap:12px;">
-                                                    <div id="tambahan-bahan-feedback" style="font-size:12px;color:#6b7280;"></div>
-                                                    <button type="button" class="action-btn secondary" id="btn-cancel-edit-bahan" style="display:none;">
-                                                        <i class="fa fa-times"></i>
-                                                        Batal Edit
-                                                    </button>
-                                                    <div style="margin-left:auto;">
-                                                        <button type="submit" class="action-btn primary" id="btn-submit-bahan">
-                                                            <i class="fa fa-plus"></i>
-                                                            Simpan Bahan Baku
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    @endif
-
                                     <div class="card">
                                         <div class="card-title">
-                                            Riwayat Bahan Baku Tambahan
+                                            <span>Riwayat Bahan Baku Tambahan</span>
+                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                <button type="button" class="action-btn sm btn-tambah-bahan-baku" style="background:#ffffff; color:#00a995; border:1px solid #00a995;">
+                                                    <i class="fa fa-plus"></i> Tambah Bahan Baku
+                                                </button>
+                                            @endif
                                         </div>
                                         <table class="table-custom" style="font-size: 13px;">
                                             <thead>
@@ -1319,7 +1259,7 @@
                                                         <td>{{ $tb->ingredientMaster?->name ?? '-' }}</td>
                                                         <td>{{ $tb->batch_no ?? '-' }}</td>
                                                         <td>{{ $fmtPercent($tb->percentage) }}</td>
-                                                        <td>{{ $fmt($tb->qty_added) }} {{ $uomSymbol }}</td>
+                                                        <td>{{ $fmt($tb->qty_added) }} {{ $prodUom }}</td>
                                                         @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
                                                             <td>
                                                                 <div style="display:flex; gap:8px;">
@@ -1396,158 +1336,76 @@
                                         </table>
                                     </div>
 
-                                    @if($mixing->tambahanProsedur->isNotEmpty())
-                                        <div class="card" style="margin-bottom: 24px;">
-                                            <div class="card-title">
-                                                Prosedur Tambahan / Perbaikan
-                                            </div>
-                                            <table class="table-custom" style="font-size: 13px;">
-                                                <thead>
-                                                    <tr>
-                                                        <th style="width: 40px;">No</th>
-                                                        <th style="width: 100px;">Tipe</th>
-                                                        <th>Prosedur</th>
-                                                        <th style="width: 160px;">T / t / V</th>
-                                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                                            <th style="width: 160px;">Aksi</th>
-                                                        @endif
-                                                    </tr>
-                                                </thead>
-                                                <tbody id="tambahan-prosedur-tbody">
-                                                    @foreach($mixing->tambahanProsedur as $tp)
-                                                        <tr id="tambahan-prosedur-row-{{ $tp->id }}">
-                                                            <td>{{ $tp->step_no }}</td>
-                                                            <td>
-                                                                <span class="status-badge {{ $tp->type === 'tambah' ? 'success' : 'warning' }}">
-                                                                    {{ $tp->type === 'tambah' ? 'Tambah' : 'Perbaiki' }}
-                                                                </span>
-                                                            </td>
-                                                            <td>{{ $tp->description }}</td>
-                                                            <td>
-                                                                T: {{ $tp->temp !== null ? $fmt($tp->temp) : '-' }}<br>
-                                                                t: {{ $tp->waktu !== null ? $fmt($tp->waktu) : '-' }}<br>
-                                                                V: {{ $tp->speed !== null ? $fmt($tp->speed) : '-' }}
-                                                            </td>
-                                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                                                <td>
-                                                                    <div style="display:flex; gap:8px;">
-                                                                        <button type="button"
-                                                                            class="action-btn secondary sm btn-edit-tambahan-prosedur"
-                                                                            data-id="{{ $tp->id }}"
-                                                                            data-type="{{ $tp->type }}"
-                                                                            data-step-no="{{ $tp->step_no }}"
-                                                                            data-original-procedure-id="{{ $tp->original_procedure_id }}"
-                                                                            data-description="{{ $tp->description }}"
-                                                                            data-temp="{{ $tp->temp }}"
-                                                                            data-waktu="{{ $tp->waktu }}"
-                                                                            data-speed="{{ $tp->speed }}"
-                                                                        >
-                                                                            <i class="fa fa-edit"></i> Edit
-                                                                        </button>
-                                                                        <form method="POST" action="{{ route('ppic.mixing.hapus-prosedur', [$item->id, $tp->id]) }}" onsubmit="return confirm('Hapus prosedur tambahan ini?');">
-                                                                            @csrf
-                                                                            <button type="submit" class="action-btn danger sm">
-                                                                                <i class="fa fa-trash"></i> Hapus
-                                                                            </button>
-                                                                        </form>
-                                                                    </div>
-                                                                </td>
-                                                            @endif
-                                                        </tr>
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
+                                    <div class="card" style="margin-bottom: 24px;">
+                                        <div class="card-title">
+                                            <span>Prosedur Tambahan / Perbaikan</span>
+                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                <button type="button" class="action-btn sm btn-tambah-prosedur" style="background:#ffffff; color:#00a995; border:1px solid #00a995;">
+                                                    <i class="fa fa-plus"></i> Tambah Prosedur
+                                                </button>
+                                            @endif
                                         </div>
-                                    @else
-                                        <div class="card" style="margin-bottom: 24px;">
-                                            <div class="card-title">
-                                                Prosedur Tambahan / Perbaikan
-                                            </div>
-                                            <table class="table-custom" style="font-size: 13px;">
-                                                <thead>
-                                                    <tr>
-                                                        <th style="width: 40px;">No</th>
-                                                        <th style="width: 100px;">Tipe</th>
-                                                        <th>Prosedur</th>
-                                                        <th style="width: 160px;">T / t / V</th>
+                                        <table class="table-custom" style="font-size: 13px;">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width: 40px;">No</th>
+                                                    <th style="width: 100px;">Tipe</th>
+                                                    <th>Prosedur</th>
+                                                    <th style="width: 160px;">T / t / V</th>
+                                                    @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                        <th style="width: 160px;">Aksi</th>
+                                                    @endif
+                                                </tr>
+                                            </thead>
+                                            <tbody id="tambahan-prosedur-tbody">
+                                                @forelse($mixing->tambahanProsedur as $tp)
+                                                    <tr id="tambahan-prosedur-row-{{ $tp->id }}">
+                                                        <td>{{ $tp->step_no }}</td>
+                                                        <td>
+                                                            <span class="status-badge {{ $tp->type === 'tambah' ? 'success' : 'warning' }}">
+                                                                {{ $tp->type === 'tambah' ? 'Tambah' : 'Perbaiki' }}
+                                                            </span>
+                                                        </td>
+                                                        <td>{{ $tp->description }}</td>
+                                                        <td>
+                                                            T: {{ $tp->temp !== null ? $fmt($tp->temp) : '-' }}<br>
+                                                            t: {{ $tp->waktu !== null ? $fmt($tp->waktu) : '-' }}<br>
+                                                            V: {{ $tp->speed !== null ? $fmt($tp->speed) : '-' }}
+                                                        </td>
                                                         @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                                            <th style="width: 160px;">Aksi</th>
+                                                            <td>
+                                                                <div style="display:flex; gap:8px;">
+                                                                    <button type="button"
+                                                                        class="action-btn secondary sm btn-edit-tambahan-prosedur"
+                                                                        data-id="{{ $tp->id }}"
+                                                                        data-type="{{ $tp->type }}"
+                                                                        data-step-no="{{ $tp->step_no }}"
+                                                                        data-original-procedure-id="{{ $tp->original_procedure_id }}"
+                                                                        data-description="{{ $tp->description }}"
+                                                                        data-temp="{{ $tp->temp }}"
+                                                                        data-waktu="{{ $tp->waktu }}"
+                                                                        data-speed="{{ $tp->speed }}"
+                                                                    >
+                                                                        <i class="fa fa-edit"></i> Edit
+                                                                    </button>
+                                                                    <form method="POST" action="{{ route('ppic.mixing.hapus-prosedur', [$item->id, $tp->id]) }}" onsubmit="return confirm('Hapus prosedur tambahan ini?');">
+                                                                        @csrf
+                                                                        <button type="submit" class="action-btn danger sm">
+                                                                            <i class="fa fa-trash"></i> Hapus
+                                                                        </button>
+                                                                    </form>
+                                                                </div>
+                                                            </td>
                                                         @endif
                                                     </tr>
-                                                </thead>
-                                                <tbody id="tambahan-prosedur-tbody">
+                                                @empty
                                                     <tr id="tambahan-prosedur-empty-row">
                                                         <td colspan="{{ $canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']) ? '5' : '4' }}" class="text-muted text-center">Belum ada prosedur tambahan / perbaikan.</td>
                                                     </tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    @endif
-
-                                    @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                        <div class="card">
-                                            <div class="card-title">
-                                                Tambah / Perbaiki Prosedur
-                                            </div>
-                                            <form method="POST" action="{{ route('ppic.mixing.tambah-prosedur', $item->id) }}" id="tambahan-prosedur-form">
-                                                @csrf
-                                                <input type="hidden" name="tambahan_prosedur_id" id="tambahan_prosedur_id">
-                                                <div style="display: grid; grid-template-columns: 120px 120px 1fr; gap: 12px;">
-                                                    <div class="form-group">
-                                                        <label class="info-label">Tipe</label>
-                                                        <select name="type" id="tambahan_prosedur_type" class="form-input" required>
-                                                            <option value="tambah">Tambah</option>
-                                                            <option value="perbaiki">Perbaiki</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">Step No</label>
-                                                        <input type="number" name="step_no" id="tambahan_prosedur_step_no" class="form-input" required min="1">
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">Prosedur Asli (jika perbaiki)</label>
-                                                        <select name="original_procedure_id" id="tambahan_prosedur_original_procedure_id" class="form-input">
-                                                            <option value="">-- Pilih --</option>
-                                                            @foreach($procedures as $proc)
-                                                                <option value="{{ $proc->id }}">{{ $proc->step_no }}. {{ Str::limit($proc->description, 50) }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-top:12px;">
-                                                    <div class="form-group">
-                                                        <label class="info-label">T (Temperatur)</label>
-                                                        <input type="number" step="0.001" name="temp" id="tambahan_prosedur_temp" class="form-input" placeholder="Temperatur">
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">t (Waktu)</label>
-                                                        <input type="number" step="0.001" name="waktu" id="tambahan_prosedur_waktu" class="form-input" placeholder="Waktu">
-                                                    </div>
-                                                    <div class="form-group">
-                                                        <label class="info-label">V (Kecepatan)</label>
-                                                        <input type="number" step="0.001" name="speed" id="tambahan_prosedur_speed" class="form-input" placeholder="Kecepatan">
-                                                    </div>
-                                                </div>
-                                                <div class="form-group" style="margin-top: 12px;">
-                                                    <label class="info-label">Deskripsi</label>
-                                                    <textarea name="description" id="tambahan_prosedur_description" class="form-input" rows="2" required></textarea>
-                                                </div>
-                                                <div style="margin-top: 12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
-                                                    <div id="tambahan-prosedur-feedback" style="font-size:12px; color:#6b7280;"></div>
-                                                    <div style="display:flex; gap:8px;">
-                                                        <button type="button" class="action-btn secondary" id="btn-cancel-edit-prosedur" style="display:none;">
-                                                            <i class="fa fa-times"></i>
-                                                            Batal Edit
-                                                        </button>
-                                                        <button type="submit" class="action-btn primary" id="btn-submit-prosedur">
-                                                            <i class="fa fa-save"></i>
-                                                            Simpan
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    @endif
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
 
                                 <div role="tabpanel" class="tab-pane" id="s3-catatan">
@@ -1560,26 +1418,15 @@
                                         </div>
 
                                         @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                            <form method="POST" action="{{ route('ppic.mixing.simpan-catatan', $item->id) }}" id="catatan-form" style="margin-bottom: 20px;">
-                                                @csrf
-                                                <input type="hidden" name="catatan_id" id="catatan_id">
+                                            <div style="margin-bottom: 20px;">
+                                                <input type="hidden" id="catatan_id">
                                                 <div class="form-group">
-                                                    <textarea name="note" id="catatan_note" class="form-input" rows="3" placeholder="Tulis catatan produksi..." required></textarea>
+                                                    <textarea name="note" id="catatan_note" class="form-input" rows="3" placeholder="Tulis catatan produksi..."></textarea>
                                                 </div>
-                                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-                                                    <div id="catatan-feedback" style="font-size: 12px; color: #6b7280;"></div>
-                                                    <div style="display: flex; gap: 8px;">
-                                                        <button type="button" class="action-btn secondary" id="btn-cancel-edit-catatan" style="display: none;">
-                                                            <i class="fa fa-times"></i>
-                                                            Batal Edit
-                                                        </button>
-                                                        <button type="submit" class="action-btn primary" id="btn-submit-catatan">
-                                                            <i class="fa fa-save"></i>
-                                                            Simpan Catatan
-                                                        </button>
-                                                    </div>
+                                                <div style="font-size: 12px; color: #6b7280;">
+                                                    Catatan akan tersimpan otomatis saat klik "Selesaikan Proses".
                                                 </div>
-                                            </form>
+                                            </div>
                                         @endif
 
                                         <div id="catatan-list" style="max-height: 400px; overflow-y: auto;">
@@ -1639,10 +1486,12 @@
                                         </form>
                                     </div>
                                     @if($mixing->status === 'proses' || ($mixing->status === 'revisi' && $revisionStarted))
-                                    <form method="POST" action="{{ route('ppic.mixing.selesai', $item->id) }}" style="display: inline;"
+                                    <form method="POST" action="{{ route('ppic.mixing.selesai', $item->id) }}" style="display: inline;" id="selesai-form"
                                            onsubmit="return confirm('Selesaikan proses mixing? Status akan berubah menjadi Menunggu QC.');"
                                     >
                                         @csrf
+                                        <input type="hidden" name="catatan_id" id="selesai_catatan_id">
+                                        <input type="hidden" name="note" id="selesai_note">
                                         <button type="submit" class="action-btn success">
                                             <i class="fa fa-check"></i>
                                             Selesaikan Proses
@@ -1685,6 +1534,135 @@
     @endif
 </div>
 
+{{-- Modal Bahan Baku Tambahan --}}
+<div class="modal fade" id="modalTambahanBahan" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form method="POST" action="{{ route('ppic.mixing.tambah-bahan-baku', $item->id) }}" id="tambahan-bahan-form">
+            @csrf
+            <input type="hidden" name="tambahan_bahan_baku_id" id="tambahan_bahan_baku_id">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title" id="modal-tambahan-bahan-title">Tambah Bahan Baku Tambahan</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="info-label">Batch Bahan Baku</label>
+                        <select name="stock_id" id="additional_stock_id" class="form-input searchable-stock-select" required>
+                            <option value="">-- Pilih Batch --</option>
+                            @foreach($availableAdditionalStocks as $stock)
+                                @php
+                                    $stockIngredientName = $stock->ingredientTechnical?->ingredientMaster?->name
+                                        ?? $stock->ingredientTechnical?->ingredient_name
+                                        ?? '-';
+                                    $stockLabel = $stock->batch_number
+                                        . ' - '
+                                        . $stockIngredientName
+                                        . ' (Avail: '
+                                        . $fmt($stock->qty_available)
+                                        . ' '
+                                        . ($stock->uom?->symbol ?? '')
+                                        . ')';
+                                @endphp
+                                <option value="{{ $stock->id }}"
+                                    data-ingredient-name="{{ $stockIngredientName }}"
+                                    data-batch-number="{{ $stock->batch_number }}"
+                                >
+                                    {{ $stockLabel }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="info-label">Nama Bahan Baku</label>
+                        <div class="auto-fill-box" id="additional_ingredient_name">Pilih batch terlebih dahulu</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="info-label">Persentase (%)</label>
+                        <input type="number" step="0.001" name="percentage" id="additional_percentage" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="info-label">Qty Ditambahkan ({{ $prodUom }})</label>
+                        <input type="number" step="0.001" name="qty_added" id="additional_qty_added" class="form-input" required>
+                    </div>
+                    <div id="tambahan-bahan-feedback" style="font-size:12px;color:#6b7280;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="action-btn secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="action-btn primary" id="btn-submit-bahan">
+                        <i class="fa fa-plus"></i> Simpan Bahan Baku
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal Prosedur Tambahan --}}
+<div class="modal fade" id="modalTambahanProsedur" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form method="POST" action="{{ route('ppic.mixing.tambah-prosedur', $item->id) }}" id="tambahan-prosedur-form">
+            @csrf
+            <input type="hidden" name="tambahan_prosedur_id" id="tambahan_prosedur_id">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title" id="modal-tambahan-prosedur-title">Tambah Prosedur</h4>
+                </div>
+                <div class="modal-body">
+                    <div style="display: grid; grid-template-columns: 120px 120px 1fr; gap: 12px;">
+                        <div class="form-group">
+                            <label class="info-label">Tipe</label>
+                            <select name="type" id="tambahan_prosedur_type" class="form-input" required>
+                                <option value="tambah">Tambah</option>
+                                <option value="perbaiki">Perbaiki</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="info-label">Step No</label>
+                            <input type="number" name="step_no" id="tambahan_prosedur_step_no" class="form-input" required min="1">
+                        </div>
+                        <div class="form-group">
+                            <label class="info-label">Prosedur Asli (jika perbaiki)</label>
+                            <select name="original_procedure_id" id="tambahan_prosedur_original_procedure_id" class="form-input">
+                                <option value="">-- Pilih --</option>
+                                @foreach($procedures as $proc)
+                                    <option value="{{ $proc->id }}">{{ $proc->step_no }}. {{ Str::limit($proc->description, 50) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px;">
+                        <div class="form-group">
+                            <label class="info-label">T (Temperatur)</label>
+                            <input type="number" step="0.001" name="temp" id="tambahan_prosedur_temp" class="form-input" placeholder="Temperatur">
+                        </div>
+                        <div class="form-group">
+                            <label class="info-label">t (Waktu)</label>
+                            <input type="number" step="0.001" name="waktu" id="tambahan_prosedur_waktu" class="form-input" placeholder="Waktu">
+                        </div>
+                        <div class="form-group">
+                            <label class="info-label">V (Kecepatan)</label>
+                            <input type="number" step="0.001" name="speed" id="tambahan_prosedur_speed" class="form-input" placeholder="Kecepatan">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="info-label">Deskripsi</label>
+                        <textarea name="description" id="tambahan_prosedur_description" class="form-input" rows="2" required></textarea>
+                    </div>
+                    <div id="tambahan-prosedur-feedback" style="font-size:12px; color:#6b7280;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="action-btn secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="action-btn primary" id="btn-submit-prosedur">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 {{-- Modal Tunda --}}
 <div class="modal fade" id="modalTunda" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
@@ -1716,7 +1694,6 @@
 $(document).ready(function () {
     var deleteTambahanBaseUrl = @json(route('ppic.mixing.hapus-bahan-baku', [$item->id, '__ID__']));
     var deleteTambahanProsedurBaseUrl = @json(route('ppic.mixing.hapus-prosedur', [$item->id, '__ID__']));
-    var deleteCatatanBaseUrl = @json(route('ppic.mixing.hapus-catatan', [$item->id, '__ID__']));
     @php $canEditSteps = $canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']); @endphp
     var canEditTambahan = @json($canEditSteps);
 
@@ -1739,7 +1716,8 @@ $(document).ready(function () {
             $('#additional_stock_id').select2({
                 width: '100%',
                 placeholder: '-- Pilih Batch --',
-                allowClear: true
+                allowClear: true,
+                dropdownParent: $('#modalTambahanBahan')
             });
         }
     }
@@ -1836,7 +1814,7 @@ $(document).ready(function () {
                 <td>${escapeHtml(item.ingredient_name)}</td>
                 <td>${escapeHtml(item.batch_no)}</td>
                 <td>${escapeHtml(item.percentage_text)}</td>
-                <td>${escapeHtml(item.qty_added_text)} {{ $uomSymbol }}</td>
+                <td>${escapeHtml(item.qty_added_text)} {{ $prodUom }}</td>
                 ${aksiHtml}
             </tr>
         `;
@@ -1849,8 +1827,8 @@ $(document).ready(function () {
         $('#additional_qty_added').val('');
         $('#additional_ingredient_name').text('Pilih batch terlebih dahulu');
         $('#btn-submit-bahan').html('<i class="fa fa-plus"></i> Simpan Bahan Baku');
-        $('#btn-cancel-edit-bahan').hide();
         $('#tambahan-bahan-feedback').text('');
+        $('#modal-tambahan-bahan-title').text('Tambah Bahan Baku Tambahan');
     }
 
     function resetTambahanProsedurForm() {
@@ -1858,51 +1836,8 @@ $(document).ready(function () {
         form.trigger('reset');
         $('#tambahan_prosedur_id').val('');
         $('#btn-submit-prosedur').html('<i class="fa fa-save"></i> Simpan');
-        $('#btn-cancel-edit-prosedur').hide();
         $('#tambahan-prosedur-feedback').text('');
-    }
-
-    function buildCatatanRow(item) {
-        var deleteUrl = deleteCatatanBaseUrl.replace('__ID__', item.id);
-        var aksiHtml = '';
-        if (canEditTambahan) {
-            aksiHtml = `
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" class="action-btn secondary sm btn-edit-catatan"
-                            data-id="${item.id}"
-                            data-note="${escapeAttr(item.note)}">
-                        <i class="fa fa-edit"></i> Edit
-                    </button>
-                    <form method="POST" action="${deleteUrl}" class="hapus-catatan-form" onsubmit="return confirm('Hapus catatan ini?');">
-                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="action-btn danger sm">
-                            <i class="fa fa-trash"></i> Hapus
-                        </button>
-                    </form>
-                </div>
-            `;
-        }
-
-        return `
-            <div class="well-custom" id="catatan-row-${item.id}">
-                <div class="well-meta" style="display: flex; justify-content: space-between; align-items: center;">
-                    <span>
-                        <i class="fa fa-clock-o" style="margin-right: 4px;"></i>
-                        ${escapeHtml(item.created_at)} oleh ${escapeHtml(item.creator_name)}
-                    </span>
-                    ${aksiHtml}
-                </div>
-                <div class="well-content">${escapeHtml(item.note)}</div>
-            </div>
-        `;
-    }
-
-    function resetCatatanForm() {
-        $('#catatan_id').val('');
-        $('#catatan_note').val('');
-        $('#btn-submit-catatan').html('<i class="fa fa-save"></i> Simpan Catatan');
-        $('#btn-cancel-edit-catatan').hide();
-        $('#catatan-feedback').text('');
+        $('#modal-tambahan-prosedur-title').text('Tambah Prosedur');
     }
 
     $(document).on('click', '.bb-set', function () {
@@ -1949,6 +1884,14 @@ $(document).ready(function () {
 
     $('#additional_stock_id').on('change', updateAdditionalIngredientName);
 
+    $(document).on('click', '.btn-tambah-bahan-baku', function () {
+        resetTambahanBahanForm();
+        $('#modalTambahanBahan').modal('show');
+        setTimeout(function () {
+            $('#additional_stock_id').select2('open');
+        }, 300);
+    });
+
     $(document).on('click', '.btn-edit-tambahan-bahan', function () {
         var btn = $(this);
 
@@ -1958,16 +1901,18 @@ $(document).ready(function () {
         $('#additional_qty_added').val(btn.data('qty-added') || '');
         $('#additional_ingredient_name').text(btn.data('ingredient-name') || 'Pilih batch terlebih dahulu');
         $('#btn-submit-bahan').html('<i class="fa fa-save"></i> Update Bahan Baku');
-        $('#btn-cancel-edit-bahan').show();
+        $('#modal-tambahan-bahan-title').text('Edit Bahan Baku Tambahan');
 
-        $('a[href="#s3-bahan-baku"]').tab('show');
-        $('html, body').animate({
-            scrollTop: $('#tambahan-bahan-form').offset().top - 120
-        }, 200);
+        $('#modalTambahanBahan').modal('show');
     });
 
-    $('#btn-cancel-edit-bahan').on('click', function () {
+    $('#modalTambahanBahan').on('hidden.bs.modal', function () {
         resetTambahanBahanForm();
+    });
+
+    $(document).on('click', '.btn-tambah-prosedur', function () {
+        resetTambahanProsedurForm();
+        $('#modalTambahanProsedur').modal('show');
     });
 
     $(document).on('click', '.btn-edit-tambahan-prosedur', function () {
@@ -1982,15 +1927,12 @@ $(document).ready(function () {
         $('#tambahan_prosedur_waktu').val(btn.data('waktu') || '');
         $('#tambahan_prosedur_speed').val(btn.data('speed') || '');
         $('#btn-submit-prosedur').html('<i class="fa fa-save"></i> Update Prosedur');
-        $('#btn-cancel-edit-prosedur').show();
+        $('#modal-tambahan-prosedur-title').text('Edit Prosedur Tambahan');
 
-        $('a[href="#s3-prosedur"]').tab('show');
-        $('html, body').animate({
-            scrollTop: $('#tambahan-prosedur-form').offset().top - 120
-        }, 200);
+        $('#modalTambahanProsedur').modal('show');
     });
 
-    $('#btn-cancel-edit-prosedur').on('click', function () {
+    $('#modalTambahanProsedur').on('hidden.bs.modal', function () {
         resetTambahanProsedurForm();
     });
 
@@ -2027,6 +1969,7 @@ $(document).ready(function () {
 
                 updateTambahanRowNumbers();
                 resetTambahanBahanForm();
+                $('#modalTambahanBahan').modal('hide');
                 feedback.css('color', '#047857').text(res.message || 'Bahan baku berhasil disimpan.');
             },
             error: function (xhr) {
@@ -2074,6 +2017,7 @@ $(document).ready(function () {
                 }
 
                 resetTambahanProsedurForm();
+                $('#modalTambahanProsedur').modal('hide');
                 feedback.css('color', '#047857').text(res.message || 'Prosedur berhasil disimpan.');
             },
             error: function (xhr) {
@@ -2095,63 +2039,12 @@ $(document).ready(function () {
 
         $('#catatan_id').val(btn.data('id') || '');
         $('#catatan_note').val(btn.data('note') || '');
-        $('#btn-submit-catatan').html('<i class="fa fa-save"></i> Perbarui Catatan');
-        $('#btn-cancel-edit-catatan').show();
-
-        $('a[href="#s3-catatan"]').tab('show');
         $('#catatan_note').focus();
     });
 
-    $('#btn-cancel-edit-catatan').on('click', function () {
-        resetCatatanForm();
-    });
-
-    $('#catatan-form').on('submit', function (e) {
-        e.preventDefault();
-
-        var form = $(this);
-        var submitBtn = $('#btn-submit-catatan');
-        var feedback = $('#catatan-feedback');
-
-        submitBtn.prop('disabled', true);
-        feedback.css('color', '#6b7280').text('Menyimpan catatan...');
-
-        $.ajax({
-            url: form.attr('action'),
-            method: 'POST',
-            data: form.serialize(),
-            success: function (res) {
-                if (!res || !res.item) {
-                    feedback.css('color', '#dc2626').text('Gagal memproses respons server.');
-                    return;
-                }
-
-                var rowHtml = buildCatatanRow(res.item);
-                var existingRow = $('#catatan-row-' + res.item.id);
-
-                if (existingRow.length) {
-                    existingRow.replaceWith(rowHtml);
-                } else {
-                    $('#catatan-list').prepend(rowHtml);
-                }
-
-                // Remove "Belum ada catatan" message if exists
-                $('#catatan-list p.text-muted').remove();
-
-                resetCatatanForm();
-                feedback.css('color', '#047857').text(res.message || 'Catatan berhasil disimpan.');
-            },
-            error: function (xhr) {
-                var message = 'Gagal menyimpan catatan.';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    message = xhr.responseJSON.message;
-                }
-                feedback.css('color', '#dc2626').text(message);
-            },
-            complete: function () {
-                submitBtn.prop('disabled', false);
-            }
-        });
+    $('#selesai-form').on('submit', function () {
+        $('#selesai_catatan_id').val($('#catatan_id').val() || '');
+        $('#selesai_note').val($('#catatan_note').val() || '');
     });
 
     $(document).on('submit', '.hapus-catatan-form', function (e) {

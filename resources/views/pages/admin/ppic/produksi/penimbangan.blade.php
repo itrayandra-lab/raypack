@@ -108,8 +108,7 @@
                                 <th>Setup Produksi</th>
                                 <th>Jumlah Produksi</th>
                                 <th>Keterangan</th>
-                                <th style="width: 90px;">Status</th>
-                                <th style="width: 90px;">Status QC</th>
+                                <th style="width: 110px;">Status</th>
                                 <th style="width: 80px;">Aksi</th>
                             </tr>
                         </thead>
@@ -242,7 +241,6 @@ $(document).ready(function () {
             { data: 'jumlah_produksi', orderable: false, searchable: false },
             { data: 'keterangan', orderable: false, searchable: false },
             { data: 'status', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'status_qc', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false, className: 'text-center' },
         ],
         order: [],

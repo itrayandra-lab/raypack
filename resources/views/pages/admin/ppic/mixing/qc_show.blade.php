@@ -4,7 +4,7 @@
 @php
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $canEdit = auth()->user()->can('ppic.produksi.update');
-    $spec = $check?->formula?->specification;
+    $spec = $formula?->specification;
     $hasDraft = $activeQc && in_array($activeQc->status, ['draft', 'pending']);
 @endphp
 <div class="row">
@@ -26,8 +26,8 @@
                     <div class="panel-body">
                         <table class="table table-bordered" style="width:auto;">
                             <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
-                            <tr><th>Produk</th><td>@if($poItem && $poItem->product){{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}@else-@endif</td></tr>
-                            <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
+                            <tr><th>Produk</th><td>@if($product){{ $product->brand->brand_name ?? '' }} {{ $product->name }}@else-@endif</td></tr>
+                            <tr><th>No. Formula</th><td>{{ $formula?->formula_no ?? '-' }}</td></tr>
                             <tr><th>Operator Mixing</th><td>{{ $mixing->operator?->name ?? '-' }}</td></tr>
                             <tr><th>Tgl Selesai</th><td>{{ $mixing->completed_at ? date('d/m/Y H:i', strtotime($mixing->completed_at)) : '-' }}</td></tr>
                             <tr><th>Riwayat QC</th><td>{{ $qcHistory->count() > 0 ? $qcHistory->count() . 'x pengecekan' : 'Belum ada' }}</td></tr>
