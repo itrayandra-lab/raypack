@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Models\IngredientsTechnical;
 use App\Models\Notification;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\Stock;
 use App\Models\StockReserve;
 use App\Models\PpicMaterialCheckDetailHistory;
-use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -152,6 +152,10 @@ class FormulaDetailController extends Controller
         ]);
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
+
+        $detail->type_stock = IngredientsTechnical::where('ingredient_master_id', $detail->ingredient_master_id)
+            ->where('supplier_id', $detail->supplier_id)
+            ->value('type_stock') ?? 'gudang';
 
         $newIngName = $detail->ingredientMaster?->name ?? '-';
         $this->syncMaterialChecks($formula);
@@ -506,20 +510,36 @@ class FormulaDetailController extends Controller
     {
         $this->checkRnDAccess();
 
-        $suppliers = Supplier::whereHas('rawMaterials', function ($query) use ($ingredientId) {
-            $query->where('ingredient_master_id', $ingredientId);
-        })
-        ->select('id', 'supplier_name', 'prefix')
-        ->get()
-        ->map(function ($supplier) {
-            return [
-                'id' => $supplier->id,
-                'supplier_name' => $supplier->supplier_name,
-                'prefix' => $supplier->prefix,
-                'full_name' => $supplier->full_name,
-            ];
-        });
+        $rows = IngredientsTechnical::where('ingredient_master_id', $ingredientId)
+            ->with('supplier')
+            ->get()
+            ->filter(fn($it) => $it->supplier !== null)
+            ->groupBy('supplier_id')
+            ->map(function ($group) {
+                $preferred = $group->sortByDesc(function ($it) {
+                    $stockPriority = $it->type_stock === 'sample' ? 1 : 2;
+                    $statusPriority = $it->status === 'Available' ? 1 : 0;
+                    return $stockPriority * 10 + $statusPriority;
+                })->first();
 
-        return response()->json($suppliers);
+                $supplier = $preferred->supplier;
+
+                return [
+                    'id' => $supplier->id,
+                    'supplier_name' => $supplier->supplier_name,
+                    'prefix' => $supplier->prefix,
+                    'full_name' => $supplier->full_name,
+                    'type_stock' => $preferred->type_stock,
+                    'status' => $preferred->status,
+                ];
+            })
+            ->sortByDesc(function ($item) {
+                $stockPriority = $item['type_stock'] === 'sample' ? 1 : 2;
+                $statusPriority = $item['status'] === 'Available' ? 1 : 0;
+                return $stockPriority * 10 + $statusPriority;
+            })
+            ->values();
+
+        return response()->json($rows);
     }
 }

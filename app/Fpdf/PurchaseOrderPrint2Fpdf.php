@@ -149,11 +149,11 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
         if ($this->showPrices) {
             $cHarga = 25;
             $cSub = 30;
-            $cDesc = $printW - 10 - 20 - 35 - 20 - 25 - 30;
+            $cDesc = $printW - $cNo - $cNetto - $cForm - $cQty - $cHarga - $cSub;
         } else {
             $cHarga = 0;
             $cSub = 0;
-            $cDesc = $printW - 10 - 20 - 35 - 20;
+            $cDesc = $printW - $cNo - $cNetto - $cForm - $cQty;
         }
 
         $this->SetFillColor(50, 50, 50);
