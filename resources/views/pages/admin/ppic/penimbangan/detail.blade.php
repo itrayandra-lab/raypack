@@ -3,7 +3,7 @@
 @section('content')
  @php
     $prod = $item->production;
-    $check = $prod?->check;
+    $check = $prod?->check ?? $prod?->poItems->first()?->check;
     $poItem = $check?->poItem;
     $uom = $check?->uom?->symbol ?? 'gr';
     $penimbangan = $item->penimbangan;
@@ -42,13 +42,17 @@
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
                                     <tr><th>Produk</th><td>
-                                        @if($poItem && $poItem->product)
-                                            {{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}
-                                        @else
-                                            -
-                                        @endif
+                                        @php
+                                            $productName = null;
+                                            if ($poItem && $poItem->product) {
+                                                $productName = ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name;
+                                            } elseif ($prod && $prod->product) {
+                                                $productName = ($prod->product->brand->brand_name ?? '') . ' ' . $prod->product->name;
+                                            }
+                                        @endphp
+                                        {{ $productName ?? '-' }}
                                     </td></tr>
-                                    <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
+                                    <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? $prod?->formula?->formula_no ?? '-' }}</td></tr>
                                     <tr><th>Netto</th><td>{{ $fmt($prod?->netto ?? 0) }} {{ $uom }}</td></tr>
                                 </table>
                             </div>
@@ -95,6 +99,7 @@
                                         @endif
                                     </td></tr>
                                     <tr><th>Jumlah Bahan</th><td>{{ $daftarTimbang->count() }} bahan</td></tr>
+                                    <tr><th>Catatan</th><td>{{ $penimbangan?->notes ?? '-' }}</td></tr>
                                 </table>
                             </div>
                         </div>
@@ -107,7 +112,6 @@
                             <tr>
                                 <th style="width:30px;">No</th>
                                 <th>Nama Bahan</th>
-                                <th>Supplier</th>
                                 <th>No. Batch BB</th>
                                 <th>Qty Dibutuhkan</th>
                                 <th>Qty Ditimbang</th>
@@ -117,27 +121,36 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($daftarTimbang as $i => $p)
-                            <tr>
-                                <td class="text-center">{{ $i + 1 }}</td>
-                                <td>{{ $p->nama_bahan }}</td>
-                                <td>{{ $p->supplier_name }}</td>
-                                <td>{{ $p->batch_no }}</td>
-                                <td>{{ $fmt($p->qty_required) }} {{ $uom }}</td>
-                                <td>{{ $fmt($p->qty_actual) }} {{ $uom }}</td>
-                                <td>{{ $fmt($p->qty_actual - $p->qty_required) }} {{ $uom }}</td>
-                                <td>{{ $p->operator?->name ?? '-' }}</td>
-                                <td>
-                                    @if($p->status === 'SudahDitimbang')
-                                        <span class="label label-success">Sudah Ditimbang</span>
-                                    @else
-                                        <span class="label label-default">Belum Ditimbang</span>
+                            @php $no = 0; @endphp
+                            @forelse($daftarTimbang as $i => $group)
+                                @php $batchCount = count($group->batches); @endphp
+                                @foreach($group->batches as $bi => $batch)
+                                @php $no++; @endphp
+                                <tr>
+                                    @if($bi === 0)
+                                    <td class="text-center" rowspan="{{ $batchCount }}">{{ $i + 1 }}</td>
+                                    <td rowspan="{{ $batchCount }}">
+                                        <strong>{{ $group->nama_bahan }}</strong><br>
+                                        <small class="text-muted"><i class="fa fa-building"></i> {{ $group->supplier_display }}</small>
+                                    </td>
                                     @endif
-                                </td>
-                            </tr>
+                                    <td>{{ $batch->batch_no === '-' ? '-' : $batch->batch_no }}</td>
+                                    <td class="text-right">{{ $fmt($batch->qty_required) }} {{ $uom }}</td>
+                                    <td class="text-right">{{ $fmt($batch->qty_actual) }} {{ $uom }}</td>
+                                    <td class="text-right">{{ $fmt($batch->qty_actual - $batch->qty_required) }} {{ $uom }}</td>
+                                    <td>{{ $batch->operator_name ?? '-' }}</td>
+                                    <td>
+                                        @if($batch->status === 'SudahDitimbang')
+                                            <span class="label label-success">Sudah Ditimbang</span>
+                                        @else
+                                            <span class="label label-default">Belum Ditimbang</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @endforeach
                             @empty
                             <tr>
-                                <td colspan="9" class="text-center text-muted">Belum ada data penimbangan.</td>
+                                <td colspan="8" class="text-center text-muted">Belum ada data penimbangan.</td>
                             </tr>
                             @endforelse
                         </tbody>

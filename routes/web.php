@@ -1183,11 +1183,11 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::get('/print-catatan-pengolahan-batch-calculator', [ProduksiController::class, 'printCatatanPengolahanBatchCalculator'])->name('print-catatan-pengolahan-batch-calculator')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
-            Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
             Route::post('/penimbangan/{item}/selesai', [PenimbanganController::class, 'finish'])->name('penimbangan.finish')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/pending', [PenimbanganController::class, 'pending'])->name('penimbangan.pending')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/lanjut-proses', [PenimbanganController::class, 'lanjutProses'])->name('penimbangan.lanjut-proses')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/tandai-ditimbang', [PenimbanganController::class, 'tandaiDitimbang'])->name('penimbangan.tandai')->middleware('permission:ppic.produksi.update');
+            Route::post('/penimbangan/{item}/update-notes', [PenimbanganController::class, 'updateNotes'])->name('penimbangan.update-notes')->middleware('permission:ppic.produksi.update');
 
             # From development
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

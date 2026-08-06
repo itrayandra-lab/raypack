@@ -92,7 +92,18 @@
                     </div>
                 </div>
 
-                <form method="POST" action="{{ route('ppic.produksi.penimbangan.store', $item->id) }}" id="main-form">
+                <div class="panel panel-info" id="keterangan-panel">
+                    <div class="panel-heading">
+                        <h4 class="panel-title"><i class="fa fa-sticky-note"></i> Keterangan
+                            <small class="text-muted pull-right" id="keterangan-status" style="font-size:11px;margin-top:4px;"></small>
+                        </h4>
+                    </div>
+                    <div class="panel-body">
+                        <textarea class="form-control" id="keterangan-input" rows="3" placeholder="Tulis catatan/keterangan penimbangan..." style="resize:vertical;">{{ $item->penimbangan?->notes ?? '' }}</textarea>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('ppic.produksi.penimbangan.finish', $item->id) }}" id="main-form">
                     @csrf
                     <input type="hidden" name="pending_note" id="pending-note" value="">
                     <div class="table-responsive">
@@ -102,7 +113,6 @@
                                     <th style="width:30px;">No</th>
                                     <th>Nama Bahan</th>
                                     <th>No. Batch BB</th>
-                                    <th>Stok Tersedia</th>
                                     <th>Qty Dibutuhkan</th>
                                     <th>Qty Ditimbang</th>
                                     <th>Status</th>
@@ -119,38 +129,23 @@
                                         <td class="text-center" rowspan="{{ $batchCount }}">{{ $i + 1 }}</td>
                                         <td rowspan="{{ $batchCount }}">
                                             <strong>{{ $group->nama_bahan }}</strong><br>
-                                            <small class="text-muted"><i class="fa fa-building"></i> {{ $group->supplier_name }}</small>
+                                            <small class="text-muted"><i class="fa fa-building"></i> {{ $group->supplier_display }}</small>
                                         </td>
                                         @endif
-                                        <td>{{ $batch->batch_no }}</td>
-                                        <td class="text-left" style="vertical-align:middle;">
-                                            @if($group->is_unlimited)
-                                                <span class="label label-info" style="font-size:12px;padding:5px 12px;background:linear-gradient(135deg,#d6eaf8,#aed6f1);color:#1a5276;">Unlimited</span>
+                                        <td>
+                                            @if($batch->batch_no === '-')
+                                                <span class="text-muted"><i class="fa fa-minus"></i> -</span>
                                             @else
-                                                @php
-                                                    $avail = (float)$group->qty_available;
-                                                    $needed = (float)$group->qty_required_total;
-                                                    $deficit = $needed - $avail;
-                                                @endphp
-                                                @if($deficit > 0)
-                                                    <span class="stok-badge stok-danger">
-                                                        <i class="fa fa-exclamation-triangle"></i> {{ fmt_qty($avail) }} {{ $group->uom }}<br>
-                                                        <small style="font-weight:400;opacity:.85;">Kurang {{ fmt_qty($deficit) }}</small>
-                                                    </span>
-                                                @elseif($avail > 0)
-                                                    <span class="stok-badge stok-ok">
-                                                        <i class="fa fa-check-circle"></i> {{ fmt_qty($avail) }} {{ $group->uom }}
-                                                    </span>
-                                                @else
-                                                    <span class="stok-badge stok-danger">
-                                                        <i class="fa fa-times-circle"></i> 0 {{ $group->uom }}
-                                                    </span>
-                                                @endif
+                                                {{ $batch->batch_no }}
                                             @endif
                                         </td>
-                                        <td>{{ fmt_qty($batch->qty_required) }} {{ $batch->uom }}</td>
+                                        <td class="text-right">{{ fmt_qty($batch->qty_required) }} gr</td>
                                         <td>
                                             <input type="hidden" name="stock_id[]" value="{{ $batch->stock_id }}">
+                                            <input type="hidden" name="ingredient_master_id[]" value="{{ $batch->ingredient_master_id }}">
+                                            <input type="hidden" name="supplier_name[]" value="{{ $batch->supplier_name }}">
+                                            <input type="hidden" name="nama_bahan[]" value="{{ $group->nama_bahan }}">
+                                            <input type="hidden" name="qty_required[]" value="{{ $batch->qty_required }}">
                                             @php
                                                 $defaultQty = $batch->qty_required;
                                                 if ($batch->existing_id && $batch->qty_actual > 0) {
@@ -165,7 +160,7 @@
                                         </td>
                                         <td class="penimbangan-status" data-stock="{{ $batch->stock_id }}">
                                             @php $weighed = $batch->status === 'SudahDitimbang'; @endphp
-                                            <button type="button" class="btn btn-sm btn-weigh {{ $weighed ? 'btn-success' : 'btn-default' }}" data-stock="{{ $batch->stock_id }}" data-weighed="{{ $weighed ? '1' : '0' }}">
+                                            <button type="button" class="btn btn-sm btn-weigh {{ $weighed ? 'btn-success' : 'btn-default' }}" data-stock="{{ $batch->stock_id }}" data-ingredient="{{ $batch->ingredient_master_id }}" data-supplier="{{ $batch->supplier_name }}" data-bahan="{{ $group->nama_bahan }}" data-qty-required="{{ $batch->qty_required }}" data-weighed="{{ $weighed ? '1' : '0' }}">
                                                 <i class="fa {{ $weighed ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
                                                 {{ $weighed ? 'Sudah Ditimbang' : 'Belum Ditimbang' }}
                                             </button>
@@ -177,7 +172,7 @@
                                     @endforeach
                                 @empty
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted">Tidak ada data bahan baku untuk batch ini.</td>
+                                    <td colspan="6" class="text-center text-muted">Tidak ada data bahan baku untuk batch ini.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -186,8 +181,7 @@
 
                     @if($daftarTimbang->isNotEmpty())
                     <div class="form-group">
-                        <button type="submit" formaction="{{ route('ppic.produksi.penimbangan.finish', $item->id) }}" class="btn btn-primary" id="finish-btn"><i class="fa fa-check-circle"></i> Selesai Penimbangan</button>
-                        <button type="submit" class="btn btn-success" id="save-btn"><i class="fa fa-save"></i> Simpan Penimbangan</button>
+                        <button type="submit" class="btn btn-primary" id="finish-btn"><i class="fa fa-check-circle"></i> Selesai Penimbangan</button>
                         @if($item->penimbangan?->started_at && !$item->penimbangan?->completed_at)
                             @if($item->penimbangan->status === 'diproses')
                                 <button type="button" class="btn btn-warning" id="pending-btn"><i class="fa fa-pause"></i> Tunda</button>
@@ -236,11 +230,6 @@
 
 @push('styles')
 <style>
-    .stok-badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;line-height:1.3}
-    .stok-ok{background:linear-gradient(135deg,#d4efdf,#a9dfbf);color:#1e8449}
-    .stok-warn{background:linear-gradient(135deg,#fdebd0,#f5cba7);color:#b9770e}
-    .stok-danger{background:linear-gradient(135deg,#fadbd8,#f1948a);color:#c0392b;animation:pulse 1.5s infinite}
-    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
     .btn-weigh.loading{pointer-events:none;opacity:.75}
     .btn-weigh.loading i.fa{animation:spin .8s linear infinite}
     @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
@@ -248,6 +237,7 @@
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 function parseIdNumber(str) {
     if (!str) return NaN;
@@ -265,7 +255,7 @@ function formatIdNumber(val) {
 
 $(document).ready(function() {
     var $form = $('#main-form');
-    var $btnSave = $form.find('#finish-btn, #save-btn');
+    var $btnSave = $form.find('#finish-btn');
     var $inputs = $form.find('input.input-qty');
     var $pendingBtn = $('#pending-btn');
 
@@ -284,18 +274,6 @@ $(document).ready(function() {
     var tandaiUrl = '{{ route('ppic.produksi.penimbangan.tandai', $item->id) }}';
     var csrfToken = '{{ csrf_token() }}';
 
-    function checkAllFilled() {
-        var allFilled = true;
-        $inputs.each(function() {
-            var val = parseIdNumber($(this).val());
-            if (isNaN(val) || val <= 0) {
-                allFilled = false;
-                return false;
-            }
-        });
-        $btnSave.prop('disabled', !allFilled);
-    }
-
     $inputs.on('input', checkAllFilled);
 
     $inputs.on('blur', function() {
@@ -305,11 +283,65 @@ $(document).ready(function() {
         }
     });
 
-    $form.on('submit', function() {
-        $inputs.each(function() {
-            var val = parseIdNumber($(this).val());
-            $(this).val(isNaN(val) ? '' : val);
+    var finishUrl = '{{ route('ppic.produksi.penimbangan.finish', $item->id) }}';
+    var pendingUrl = '{{ route('ppic.produksi.penimbangan.pending', $item->id) }}';
+    var indexUrl = '{{ route('ppic.penimbangan.index') }}';
+
+    function ajaxSubmitForm(url, successMsg, convertQty) {
+        if (convertQty) {
+            $inputs.each(function() {
+                var val = parseIdNumber($(this).val());
+                $(this).val(isNaN(val) ? '' : val);
+            });
+        }
+
+        Swal.fire({
+            title: 'Memproses...',
+            text: 'Mohon tunggu, data sedang disimpan.',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: function() {
+                Swal.showLoading();
+            }
         });
+
+        $.ajax({
+            url: url,
+            method: 'POST',
+            data: $form.serialize(),
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function(res) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: res && res.message ? res.message : successMsg,
+                    confirmButtonColor: '#00a65a'
+                }).then(function() {
+                    window.location.href = indexUrl;
+                });
+            },
+            error: function(xhr) {
+                var msg = 'Terjadi kesalahan saat menyimpan.';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    else if (xhr.responseJSON.errors) {
+                        msg = $.map(xhr.responseJSON.errors, function(v) { return v[0]; }).join('<br>');
+                    }
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal!', html: msg, confirmButtonColor: '#d33' });
+            }
+        });
+    }
+
+    $form.on('submit', function(e) {
+        var isFinish = ($form.attr('action') || '').indexOf('/selesai') !== -1;
+        if (!isFinish) {
+            return;
+        }
+
+        e.preventDefault();
+        ajaxSubmitForm(finishUrl, 'Penimbangan selesai, menunggu QC.', true);
     });
 
     $('.btn-weigh').on('click', function() {
@@ -328,17 +360,26 @@ $(document).ready(function() {
             }
         }
 
+        var stockId = $btn.data('stock') || '';
+        var payload = {
+            _token: csrfToken,
+            stock_id: stockId,
+            qty_actual: newVal === 1 ? parseIdNumber($input.val()) : 0,
+            qty_required: $btn.data('qty-required') || 0,
+            is_weighed: newVal
+        };
+        if (!stockId) {
+            payload.ingredient_master_id = $btn.data('ingredient') || '';
+            payload.supplier_name = $btn.data('supplier') || '';
+            payload.nama_bahan = $btn.data('bahan') || '';
+        }
+
         var oldHtml = $btn.html();
         $btn.addClass('loading').html('<i class="fa fa-spinner"></i> Memproses...').prop('disabled', true);
         $.ajax({
             url: tandaiUrl,
             method: 'POST',
-            data: {
-                _token: csrfToken,
-                stock_id: $btn.data('stock'),
-                qty_actual: newVal === 1 ? parseIdNumber($input.val()) : 0,
-                is_weighed: newVal
-            },
+            data: payload,
             success: function(res) {
                 $btn.data('weighed', newVal)
                     .toggleClass('btn-success', newVal === 1)
@@ -353,7 +394,8 @@ $(document).ready(function() {
                     $cell.append('<br><small class="text-muted"><i class="fa fa-user"></i> ' + res.operator_name + '</small>');
                 }
                 if (newVal === 0) {
-                    $input.val('');
+                    var req = parseIdNumber($btn.data('qty-required'));
+                    $input.val(formatIdNumber(isNaN(req) ? 0 : req));
                 }
                 checkAllFilled();
             },
@@ -372,6 +414,42 @@ $(document).ready(function() {
 
     checkAllFilled();
 
+    var notesUrl = '{{ route('ppic.produksi.penimbangan.update-notes', $item->id) }}';
+    var $notesInput = $('#keterangan-input');
+    var $notesStatus = $('#keterangan-status');
+    var notesTimer = null;
+    var notesSaved = true;
+
+    function saveKeterangan() {
+        clearTimeout(notesTimer);
+        $notesStatus.removeClass('text-success text-danger').addClass('text-warning').text('Menyimpan...');
+        $.ajax({
+            url: notesUrl,
+            method: 'POST',
+            data: { _token: csrfToken, notes: $notesInput.val() },
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function() {
+                notesSaved = true;
+                $notesStatus.removeClass('text-warning text-danger').addClass('text-success').text('Tersimpan');
+            },
+            error: function() {
+                notesSaved = false;
+                $notesStatus.removeClass('text-warning text-success').addClass('text-danger').text('Gagal menyimpan');
+            }
+        });
+    }
+
+    $notesInput.on('input', function() {
+        notesSaved = false;
+        $notesStatus.removeClass('text-success text-danger').addClass('text-warning').text('Mengetik...');
+        clearTimeout(notesTimer);
+        notesTimer = setTimeout(saveKeterangan, 800);
+    });
+
+    $notesInput.on('blur', function() {
+        if (!notesSaved) saveKeterangan();
+    });
+
     if ($pendingBtn.length) {
         $pendingBtn.on('click', function() {
             $('#pending-modal').modal('show');
@@ -379,8 +457,9 @@ $(document).ready(function() {
         $('#pending-confirm').on('click', function() {
             var note = $('#pending-note-input').val();
             $('#pending-note').val(note);
-            $form.attr('action', '{{ route('ppic.produksi.penimbangan.pending', $item->id) }}');
-            $form.submit();
+            $form.attr('action', pendingUrl);
+            $('#pending-modal').modal('hide');
+            ajaxSubmitForm(pendingUrl, 'Penimbangan di-pending. Data telah tersimpan.', false);
         });
     }
 });

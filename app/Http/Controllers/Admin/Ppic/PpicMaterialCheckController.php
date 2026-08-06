@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Division;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
@@ -15,6 +16,7 @@ use App\Models\PpicMaterialCheck;
 use App\Models\PpicMaterialCheckDetail;
 use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\ProcurementOrder;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
@@ -2281,6 +2283,43 @@ class PpicMaterialCheckController extends Controller
         return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui.']);
     }
 
+    /**
+     * Pencocokan produk sesuai teks yang ditampilkan di kolom "PO / Produk",
+     * yaitu gabungan brand_name + spasi + name.
+     *
+     * Logika: istilah dipecah per kata (token). SETIAP kata harus cocok pada
+     * nama produk ATAU brand ATAU gabungan brand+nama. Jadi pencarian
+     * "Vitaderm Licorice" tetap cocok walaupun kata tidak bersambung.
+     */
+    private function matchProductDisplay($query, string $term): void
+    {
+        $tokens = preg_split('/\s+/', trim($term));
+        $tokens = array_values(array_filter($tokens, function ($t) {
+            return preg_match('/[a-zA-Z0-9]/', $t) === 1;
+        }));
+
+        if (empty($tokens)) {
+            return;
+        }
+
+        $productTable = (new Product)->getTable();
+        $brandTable = (new Brand)->getTable();
+        $concatExpr = "CONCAT(COALESCE((SELECT `{$brandTable}`.`brand_name` FROM `{$brandTable}` WHERE `{$brandTable}`.`id` = `{$productTable}`.`brand_id`), ''), ' ', `{$productTable}`.`name`)";
+
+        $query->orWhere(function ($q) use ($tokens, $concatExpr) {
+            foreach ($tokens as $token) {
+                $q->where(function ($sub) use ($token, $concatExpr) {
+                    $sub->whereHas('poItem.product', function ($prod) use ($token, $concatExpr) {
+                        $prod->where('name', 'like', "%{$token}%")
+                            ->orWhereRaw("{$concatExpr} LIKE ?", ["%{$token}%"]);
+                    })->orWhereHas('poItem.product.brand', function ($brand) use ($token) {
+                        $brand->where('brand_name', 'like', "%{$token}%");
+                    });
+                });
+            }
+        });
+    }
+
     public function history(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
@@ -2313,23 +2352,17 @@ class PpicMaterialCheckController extends Controller
             if ($request->filled('product_name')) {
                 $searchProd = $request->input('product_name');
                 $query->where(function($q) use ($searchProd) {
-                    $q->whereHas('poItem.product', function($prod) use ($searchProd) {
-                        $prod->where('name', 'like', "%{$searchProd}%");
-                    })->orWhereHas('poItem.product.brand', function($brand) use ($searchProd) {
-                        $brand->where('brand_name', 'like', "%{$searchProd}%");
-                    });
+                    $this->matchProductDisplay($q, $searchProd);
                 });
             }
             if ($request->filled('search') && $request->search['value'] != '') {
                 $searchValue = $request->search['value'];
                 $query->where(function($q) use ($searchValue) {
-                    $q->whereHas('purchaseOrder', function($po) use ($searchValue) {
+                    $q->orWhereHas('purchaseOrder', function($po) use ($searchValue) {
                         $po->where('po_number', 'like', "%{$searchValue}%");
-                    })->orWhereHas('poItem.product', function($prod) use ($searchValue) {
-                        $prod->where('name', 'like', "%{$searchValue}%");
-                    })->orWhereHas('poItem.product.brand', function($brand) use ($searchValue) {
-                        $brand->where('brand_name', 'like', "%{$searchValue}%");
-                    })->orWhereHas('creator', function($user) use ($searchValue) {
+                    });
+                    $this->matchProductDisplay($q, $searchValue);
+                    $q->orWhereHas('creator', function($user) use ($searchValue) {
                         $user->where('name', 'like', "%{$searchValue}%");
                     });
                 });

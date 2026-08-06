@@ -47,46 +47,6 @@ class PenimbanganHeaderItemTest extends TestCase
         $response->assertSee('TAWAS');
     }
 
-    public function test_store_saves_without_finishing(): void
-    {
-        $item = ProductionItem::find(3);
-        $this->assertNotNull($item);
-
-        $stockIds = PenimbanganItem::where('production_item_id', $item->id)
-            ->orderBy('id')
-            ->pluck('stock_id')
-            ->all();
-        $this->assertNotEmpty($stockIds);
-
-        $qtyActuals = array_map(fn ($s) => 123.5, $stockIds);
-
-        $finishBefore = $item->penimbangan?->activities()->where('activity', 'FINISH')->count() ?? 0;
-
-        $item->penimbangan()->update([
-            'status'       => 'diproses',
-            'started_at'   => now()->subMinutes(10),
-            'completed_at' => null,
-        ]);
-
-        $response = $this->actingAs($this->ppicUser)
-            ->post(route('ppic.produksi.penimbangan.store', $item->id), [
-                'stock_id'   => $stockIds,
-                'qty_actual' => $qtyActuals,
-            ]);
-
-        $response->assertRedirect(route('ppic.penimbangan.index'));
-
-        $item->refresh();
-        $job = $item->penimbangan;
-        $this->assertNotNull($job);
-        $this->assertSame('diproses', $job->status);
-        $this->assertNull($job->completed_at);
-        $this->assertSame(
-            $finishBefore,
-            $job->activities()->where('activity', 'FINISH')->count()
-        );
-    }
-
     public function test_finish_completes_penimbangan(): void
     {
         $item = ProductionItem::find(3);

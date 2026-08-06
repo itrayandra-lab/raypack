@@ -1519,6 +1519,11 @@ class GudangBBController extends Controller
                     $reserve = StockReserve::find($mov->stock_reserve_id);
                     $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
 
+                    // Saat releaseStock: avail -= excess (keluar > booking) dan avail += sisa (keluar < booking).
+                    // Cancel harus membalik perubahan avail tersebut saja, bukan menambah qty penuh.
+                    $excess = max(0, $qty - $reserveQty);
+                    $sisa   = max(0, $reserveQty - $qty);
+
                     if ($stock) {
                         $isUnlimited = $stock->item_type === 'IngredientsTechnical'
                             && \App\Models\IngredientsTechnical::where('id', $stock->item_id)
@@ -1526,7 +1531,7 @@ class GudangBBController extends Controller
                         if (!$isUnlimited) {
                             $stock->qty_total += $qty;
                         }
-                        $stock->qty_available += $qty;
+                        $stock->qty_available += $excess - $sisa;
                         $stock->qty_reserved += $reserveQty;
                         $stock->last_updated = now();
                         $stock->save();
@@ -2155,6 +2160,12 @@ class GudangBBController extends Controller
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
+        // Weighed qty (qty_actual) from penimbangan for this production item, keyed by stock_id
+        $weighedByStock = \App\Models\PenimbanganItem::where('production_item_id', $item->id)
+            ->whereNotNull('stock_id')
+            ->where('qty_actual', '>', 0)
+            ->pluck('qty_actual', 'stock_id');
+
         // Build detail collection from formula details with computed status_ketersediaan
         $details = $formulaDetails->map(function ($fd) use ($reservesByIng, $unlimitedIngIds) {
             $ingId = $fd->ingredient_master_id;
@@ -2169,7 +2180,7 @@ class GudangBBController extends Controller
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
             $ingReserves = $reservesByIng->get($ingId, collect());
-            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds) {
+            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
                 $s = $r->stock;
                 $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                 $origTotal  = (float)($s?->original_qty ?? 0);
@@ -2186,6 +2197,7 @@ class GudangBBController extends Controller
                     'orig_total'          => $origTotal,
                     'orig_uom_symbol'     => $origSymbol,
                     'is_unlimited'        => in_array($ingId, $unlimitedIngIds),
+                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id) ?? 0),
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->values()
@@ -2233,6 +2245,7 @@ class GudangBBController extends Controller
                     'is_unlimited'        => in_array($fd->ingredient_master_id ?? null, $unlimitedIngIds),
                     'no_booking'          => true,
                     'kebutuhan'           => $kebutuhan,
+                    'weighed_qty'         => 0,
                 ]];
             }
         }

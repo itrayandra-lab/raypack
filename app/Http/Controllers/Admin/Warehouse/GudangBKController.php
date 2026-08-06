@@ -1000,9 +1000,14 @@ class GudangBKController extends Controller
                     $reserve = StockReserve::find($mov->stock_reserve_id);
                     $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
 
+                    // Saat releaseStock: avail -= excess (keluar > booking) dan avail += sisa (keluar < booking).
+                    // Cancel harus membalik perubahan avail tersebut saja, bukan menambah qty penuh.
+                    $excess = max(0, $qty - $reserveQty);
+                    $sisa   = max(0, $reserveQty - $qty);
+
                     if ($stock) {
                         $stock->qty_total += $qty;
-                        $stock->qty_available += $qty;
+                        $stock->qty_available += $excess - $sisa;
                         $stock->qty_reserved += $reserveQty;
                         $stock->last_updated = now();
                         $stock->save();

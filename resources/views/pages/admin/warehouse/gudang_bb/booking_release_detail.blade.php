@@ -185,6 +185,15 @@
                                      $is_unlimited = $br['is_unlimited'] ?? false;
                                      $no_booking = $br['no_booking'] ?? false;
                                      $kebutuhan = $br['kebutuhan'] ?? 0;
+                                     $weighedQty = (float)($br['weighed_qty'] ?? 0);
+                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
+                                     $isWeighed = $weighedQty > 0;
+                                     $isBookable = $isWeighed || $consumedQty !== null;
+                                     $defaultQty = $isWeighed ? $weighedQty : $qty;
+                                     if ($consumedQty !== null) {
+                                         $defaultQty = $consumedQty;
+                                     }
+                                     $selisih = $defaultQty - $qty;
                                 @endphp
                                 @if($no_booking)
                                 <tr class="text-muted" style="background:#f9f9f9;">
@@ -203,8 +212,9 @@
                                 </tr>
                                 @else
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
-                                        <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]" checked
+                                        <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]"
                                             value="1"
+                                            {{ $isBookable ? 'checked' : 'disabled' }}
                                             data-reserve-id="{{ $reserveId }}"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}">
                                         <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
@@ -219,22 +229,24 @@
                                         @endif
                                     </td>
                                     <td class="text-right">{{ fmt_qty($qty) }} gr</td>
-                                    @php
-                                        $defaultQty = $qty;
-                                        $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
-                                        if ($consumedQty !== null) {
-                                            $defaultQty = $consumedQty;
-                                        }
-                                    @endphp
                                     <td>
+                                        @if($isBookable)
                                         <input type="number" class="form-control input-sm qty-keluar-item"
                                             name="items[{{ $rowIdx }}][qty]"
                                             value="{{ is_float($defaultQty) ? $defaultQty : (float) $defaultQty }}"
                                             step="0.001" min="0.001"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
+                                            data-weighed-qty="{{ is_float($weighedQty) ? $weighedQty : (float) $weighedQty }}"
                                             style="width:100px;display:inline-block;"> gr
+                                        @if($isWeighed)
+                                        <span class="weighed-label"><i class="fa fa-balance-scale"></i> Sudah Ditimbang: {{ fmt_qty($weighedQty) }} gr</span>
+                                        <span class="selisih-{{ $selisih < 0 ? 'neg' : ($selisih > 0 ? 'pos' : 'zero') }}"><i class="fa fa-minus-circle"></i> Selisih: {{ fmt_qty($selisih) }} gr</span>
+                                        @endif
                                         @if($consumedQty !== null)
                                         <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr</span>
+                                        @endif
+                                        @else
+                                        <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -301,6 +313,8 @@
 .qty-keluar-item {
     border: 2px solid #d73925 !important;
     background: #fff8f8 !important;
+    font-weight: bold !important;
+    font-style: italic !important;
 }
 tr.row-checked {
     background-color: #cce5ff !important;
@@ -318,6 +332,43 @@ tr.row-done .qty-keluar-item {
     display: block;
     margin-top: 2px;
     white-space: nowrap;
+}
+.weighed-label {
+    font-size: 10px;
+    color: #337ab7;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-neg {
+    font-size: 10px;
+    color: #d73925;
+    font-weight: 600;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-pos {
+    font-size: 10px;
+    color: #28a745;
+    font-weight: 600;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-zero {
+    font-size: 10px;
+    color: #888;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.check-batch-item:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.table-bordered>tbody>tr>td, .table-bordered>tbody>tr>th, .table-bordered>tfoot>tr>td, .table-bordered>tfoot>tr>th, .table-bordered>thead>tr>td, .table-bordered>thead>tr>th {
+    border: 1px solid #d0cbcb;
 }
 </style>
 @endpush
