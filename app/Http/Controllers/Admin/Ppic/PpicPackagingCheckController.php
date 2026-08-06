@@ -303,6 +303,7 @@ class PpicPackagingCheckController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.create'), 403);
         $poId = $request->query('po_id');
+        $poItemId = $request->query('po_item_id');
 
         if (!$poId) {
             return redirect()->route('ppic.packaging-check.index')->with('error', 'PO tidak ditemukan.');
@@ -310,8 +311,13 @@ class PpicPackagingCheckController extends Controller
 
         $po = PurchaseOrder::with(['items.product.brand', 'items.formula', 'items.uom', 'customer'])->findOrFail($poId);
 
-        $poItem = $po->items->first();
-        $formula = $poItem ? $poItem->formula : null;
+        $poItem = $poItemId
+            ? $po->items->firstWhere('id', $poItemId)
+            : $po->items->first();
+        if (!$poItem) {
+            return redirect()->route('ppic.packaging-check.index')->with('error', 'Item PO tidak ditemukan.');
+        }
+        $formula = $poItem->formula;
 
         $existingChecks = PpicPackagingCheck::with(['creator', 'details', 'uom'])
             ->where('po_id', $poId)
@@ -1727,6 +1733,7 @@ class PpicPackagingCheckController extends Controller
             'details.prItem',
             'purchaseOrder.customer',
             'poItem.product.brand',
+            'poItem.formula',
             'poItem.uom',
             'uom',
         ]);

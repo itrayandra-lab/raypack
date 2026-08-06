@@ -2161,10 +2161,12 @@ class GudangBBController extends Controller
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         // Weighed qty (qty_actual) from penimbangan for this production item, keyed by stock_id
-        $weighedByStock = \App\Models\PenimbanganItem::where('production_item_id', $item->id)
+        $weighedByStock = \App\Models\PenimbanganItem::with('operator')
+            ->where('production_item_id', $item->id)
             ->whereNotNull('stock_id')
             ->where('qty_actual', '>', 0)
-            ->pluck('qty_actual', 'stock_id');
+            ->get()
+            ->keyBy('stock_id');
 
         // Build detail collection from formula details with computed status_ketersediaan
         $details = $formulaDetails->map(function ($fd) use ($reservesByIng, $unlimitedIngIds) {
@@ -2197,7 +2199,8 @@ class GudangBBController extends Controller
                     'orig_total'          => $origTotal,
                     'orig_uom_symbol'     => $origSymbol,
                     'is_unlimited'        => in_array($ingId, $unlimitedIngIds),
-                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id) ?? 0),
+                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id)?->qty_actual ?? 0),
+                    'weighed_by'          => $weighedByStock->get($r->stock_id)?->operator?->name ?? null,
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->values()
@@ -2246,6 +2249,7 @@ class GudangBBController extends Controller
                     'no_booking'          => true,
                     'kebutuhan'           => $kebutuhan,
                     'weighed_qty'         => 0,
+                    'weighed_by'          => null,
                 ]];
             }
         }
@@ -2254,6 +2258,7 @@ class GudangBBController extends Controller
         $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
         $consumedReserveIds = [];
         $consumedQtyMap = [];
+        $consumedByMap = [];
         if (count($allReserveIds)) {
             $consumedReserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
                 ->where('status', 'Consumed')
@@ -2266,11 +2271,14 @@ class GudangBBController extends Controller
             if (count($consumedReserveIds)) {
                 $movements = \App\Models\StockMovement::whereIn('stock_reserve_id', $consumedReserveIds)
                     ->where('movement_type', 'Keluar')
-                    ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty')
+                    ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty, MAX(created_by) as created_by')
                     ->groupBy('stock_reserve_id')
-                    ->pluck('total_qty', 'stock_reserve_id');
-                foreach ($movements as $rid => $qty) {
-                    $consumedQtyMap[(int) $rid] = (float) $qty;
+                    ->get();
+                $creatorNames = \App\Models\User::whereIn('id', $movements->pluck('created_by')->filter()->unique())
+                    ->pluck('name', 'id');
+                foreach ($movements as $m) {
+                    $consumedQtyMap[(int) $m->stock_reserve_id] = (float) $m->total_qty;
+                    $consumedByMap[(int) $m->stock_reserve_id] = $creatorNames->get($m->created_by) ?? null;
                 }
             }
         }
@@ -2281,7 +2289,7 @@ class GudangBBController extends Controller
             ?? $item->production?->poItems?->first()?->purchaseOrder?->po_number
             ?? '';
         return view('pages.admin.warehouse.gudang_bb.booking_release_detail', compact(
-            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap'
+            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap', 'consumedByMap'
         ));
     }
 }

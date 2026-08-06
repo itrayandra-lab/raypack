@@ -155,6 +155,7 @@
                                     <th style="width:8%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:8%;">Qty Booking</th>
                                     <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
+                                    <th style="width:22%;">Informasi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -186,7 +187,9 @@
                                      $no_booking = $br['no_booking'] ?? false;
                                      $kebutuhan = $br['kebutuhan'] ?? 0;
                                      $weighedQty = (float)($br['weighed_qty'] ?? 0);
+                                     $weighedBy = $br['weighed_by'] ?? null;
                                      $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
+                                     $consumedBy = $reserveId && isset($consumedByMap[$reserveId]) ? $consumedByMap[$reserveId] : null;
                                      $isWeighed = $weighedQty > 0;
                                      $isBookable = $isWeighed || $consumedQty !== null;
                                      $defaultQty = $isWeighed ? $weighedQty : $qty;
@@ -208,7 +211,7 @@
                                         @endif
                                     </td>
                                     <td class="text-right">{{ fmt_qty($kebutuhan) }} gr</td>
-                                    <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
+                                    <td colspan="2"><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
                                 </tr>
                                 @else
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
@@ -222,10 +225,10 @@
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
                                     @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
                                     <td>{{ $batchNo }}</td>
-                                    <td class="text-right">
+                                    <td class="text-right" id="avail-cell-{{ $reserveId }}" data-avail-gr="{{ $qtyAvail }}" data-avail-orig="{{ $origAvail }}" data-orig-factor="{{ $qtyTotal > 0 ? $origTotal / $qtyTotal : 0 }}">
                                         @if($is_unlimited) Unlimited
-                                        @else{{ fmt_qty($qtyAvail) }} gr
-                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
+                                        @else<span class="avail-gr">{{ fmt_qty($qtyAvail) }}</span> gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br><span class="avail-orig">{{ fmt_qty($origAvail) }}</span> {{ $origUomSymbol }}@endif
                                         @endif
                                     </td>
                                     <td class="text-right">{{ fmt_qty($qty) }} gr</td>
@@ -238,15 +241,23 @@
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
                                             data-weighed-qty="{{ is_float($weighedQty) ? $weighedQty : (float) $weighedQty }}"
                                             style="width:100px;display:inline-block;"> gr
+                                        @else
+                                        <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($isBookable)
                                         @if($isWeighed)
-                                        <span class="weighed-label"><i class="fa fa-balance-scale"></i> Sudah Ditimbang: {{ fmt_qty($weighedQty) }} gr</span>
+                                        <span class="weighed-label"><i class="fa fa-balance-scale"></i> Sudah Ditimbang: {{ fmt_qty($weighedQty) }} gr @if($weighedBy) oleh [ {{ $weighedBy }} ] @endif</span>
                                         <span class="selisih-{{ $selisih < 0 ? 'neg' : ($selisih > 0 ? 'pos' : 'zero') }}"><i class="fa fa-minus-circle"></i> Selisih: {{ fmt_qty($selisih) }} gr</span>
                                         @endif
                                         @if($consumedQty !== null)
-                                        <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr</span>
+                                        <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr @if($consumedBy) oleh [ {{ $consumedBy }} ] @endif</span>
+                                        @else
+                                        <span class="consumed-pending" id="consumed-label-{{ $reserveId }}"><i class="fa fa-hourglass-half"></i> Diturunkan: Belum diturunkan gudang</span>
                                         @endif
                                         @else
-                                        <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
+                                        <span class="text-muted">-</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -317,10 +328,10 @@
     font-style: italic !important;
 }
 tr.row-checked {
-    background-color: #cce5ff !important;
+    background-color: #ffffff !important;
 }
 tr.row-done {
-    background-color: #d4edda !important;
+    background-color: #ffffff !important;
 }
 tr.row-done .qty-keluar-item {
     border-color: #28a745 !important;
@@ -329,6 +340,14 @@ tr.row-done .qty-keluar-item {
 .consumed-label {
     font-size: 10px;
     color: #28a745;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.consumed-pending {
+    font-size: 10px;
+    color: #d73925;
+    font-weight: 600;
     display: block;
     margin-top: 2px;
     white-space: nowrap;
@@ -377,6 +396,26 @@ tr.row-done .qty-keluar-item {
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function() {
+    function formatQty(num) {
+        if (isNaN(num)) return '-';
+        return num.toLocaleString('id-ID', { maximumFractionDigits: 3 }).replace(/\.$/, '');
+    }
+
+    // Real-time: sisa stok = stok tersedia - qty keluar yang ditimbang
+    $(document).on('input', '.qty-keluar-item', function() {
+        var $cell = $(this).closest('tr').find('[data-avail-gr]');
+        if (!$cell.length || $cell.data('avail-gr') === undefined) return;
+        var availGr = parseFloat($cell.data('avail-gr')) || 0;
+        var qty = parseFloat($(this).val()) || 0;
+        var remainGr = availGr - qty;
+        $cell.find('.avail-gr').text(formatQty(remainGr));
+        var factor = parseFloat($cell.data('orig-factor')) || 0;
+        if (factor > 0) {
+            var remainOrig = (parseFloat($cell.data('avail-orig')) || 0) - qty * factor;
+            $cell.find('.avail-orig').text(formatQty(remainOrig));
+        }
+    });
+
     // Mark already-consumed rows as done on load
     var consumedIds = @json($consumedReserveIds);
     if (consumedIds.length > 0) {
@@ -528,6 +567,7 @@ $(document).ready(function() {
 
                             var $label = $('#consumed-label-' + item.reserve_id);
                             if ($label.length) {
+                                $label.removeClass('consumed-pending').addClass('consumed-label');
                                 $label.text('Diturunkan: ' + newVal + ' gr');
                             } else {
                                 $tr.find('td:last').append('<span class="consumed-label" id="consumed-label-' + item.reserve_id + '">Diturunkan: ' + newVal + ' gr</span>');

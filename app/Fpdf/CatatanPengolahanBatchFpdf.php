@@ -293,14 +293,22 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $formulaDetails = $formula?->details ?? collect();
 
+        // Jumlah ditimbang dari t_penimbangan_item, keyed by stock_id
+        $weighedByStock = \App\Models\PenimbanganItem::where('production_item_id', $item->id)
+            ->whereNotNull('stock_id')
+            ->where('qty_actual', '>', 0)
+            ->pluck('qty_actual', 'stock_id');
+
         $detailBatchRows = [];
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
             $ingReserves = $reservesByIng->get($ingId, collect());
-            $rows = $ingReserves->map(function ($r) {
+            $rows = $ingReserves->map(function ($r) use ($weighedByStock) {
                 return [
-                    'batch_no' => $r->stock?->batch_number ?? '-',
-                    'qty'      => (float)($r->qty_number ?? 0),
+                    'batch_no'    => $r->stock?->batch_number ?? '-',
+                    'qty'         => (float)($r->qty_number ?? 0),
+                    'stock_id'    => $r->stock_id,
+                    'weighed_qty' => (float)($weighedByStock->get($r->stock_id) ?? 0),
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->unique('batch_no')
@@ -533,6 +541,13 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
                 // Jml Ditimbang
                 $this->Rect($xCurr, $y0, $timbangCols[5], $rowH);
+                if (count($batchRows) > 0) {
+                    $weighedVal = isset($batchRows[$r]['weighed_qty']) && (float) $batchRows[$r]['weighed_qty'] > 0
+                        ? $fmt($batchRows[$r]['weighed_qty'])
+                        : '';
+                    $this->SetXY($xCurr, $y0 + ($rowH - 5) / 2);
+                    $this->Cell($timbangCols[5], 5, $weighedVal, 0, 0, 'C');
+                }
                 $xCurr += $timbangCols[5];
 
                 // Keterangan

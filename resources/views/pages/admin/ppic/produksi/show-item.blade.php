@@ -232,7 +232,6 @@
                                                 <th style="width:1%;white-space:nowrap;">No</th>
                                                 <th>Nama Bahan</th>
                                                 <th style="width:12%;">No. Batch BB</th>
-                                                <th style="width:12%;">Stok Tersedia Saat Ini</th>
                                                 <th style="width:10%;">Qty Booking</th>
                                                 <th style="width:18%;">Qty Keluar Yang Ditimbang</th>
                                             </tr>
@@ -277,12 +276,6 @@
                                                 <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $no }}</td>
                                                 <td><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>
                                                 <td>-</td>
-                                                <td class="text-right">
-                                                    @if($is_unlimited) Unlimited
-                                                    @else{{ fmt_qty($qtyAvail) }} gr
-                                                    @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
-                                                    @endif
-                                                </td>
                                                 <td class="text-right">{{ fmt_qty($kebutuhan) }} gr</td>
                                                 <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
                                             </tr>
@@ -291,12 +284,6 @@
                                                 <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
                                                 @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
                                                 <td>{{ $batchNo }}</td>
-                                                <td class="text-right">
-                                                    @if($is_unlimited) Unlimited
-                                                    @else{{ fmt_qty($qtyAvail) }} gr
-                                                    @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
-                                                    @endif
-                                                </td>
                                                 <td class="text-right">{{ fmt_qty($qty) }} gr</td>
                                                 <td>
                                                     @if($isWeighed || $consumedQty !== null)
@@ -307,6 +294,8 @@
                                                         <span class="selisih-{{ $selisih < 0 ? 'neg' : ($selisih > 0 ? 'pos' : 'zero') }}"><i class="fa fa-minus-circle"></i> Selisih: {{ fmt_qty($selisih) }} gr</span>
                                                         @if($consumedQty !== null)
                                                         <span class="consumed-label">Diturunkan: {{ fmt_qty($consumedQty) }} gr</span>
+                                                        @else
+                                                        <span class="consumed-pending"><i class="fa fa-hourglass-half"></i> Diturunkan: Belum diturunkan gudang</span>
                                                         @endif
                                                     @else
                                                         <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
@@ -371,6 +360,13 @@
 .consumed-label {
     font-size: 10px;
     color: #28a745;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.consumed-pending {
+    font-size: 10px;
+    color: #888;
     display: block;
     margin-top: 2px;
     white-space: nowrap;

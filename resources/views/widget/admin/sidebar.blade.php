@@ -832,13 +832,13 @@
                             </a>
                         </li>
                         @endcan
-                        {{-- @can('ppic.produksi.view')
+                        @can('ppic.produksi.view')
                         <li>
                             <a class="{{ isActive($page, 'PPIC - Calculate Production') }}" href="{{ route('ppic.produksi.calculate-production') }}">
                                 <i class="mdi mdi-circle-small"></i> Calculate Production
                             </a>
                         </li>
-                        @endcan --}}
+                        @endcan
                         <li class="sidebar-label">Riwayat</li>
                         @can('ppic.material-check.view')
                         <li>

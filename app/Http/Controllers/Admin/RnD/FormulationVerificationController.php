@@ -266,7 +266,7 @@ class FormulationVerificationController extends Controller
             'status_verif' => 'required|string'
         ]);
 
-        $item = PurchaseOrderItem::findOrFail($request->item_id);
+        $item = PurchaseOrderItem::with(['product', 'formula'])->findOrFail($request->item_id);
         $item->status_verif = $request->status_verif;
         $item->save();
 
@@ -280,11 +280,16 @@ class FormulationVerificationController extends Controller
                 'CANCELED_FORM'   => 'Dibatalkan',
             ][$request->status_verif] ?? $request->status_verif;
 
+            $productName = $item->product?->name
+                ?? $item->formula?->product_name
+                ?? $item->description
+                ?? '-';
+
             Notification::create([
-                'title'          => "Verifikasi Formulasi PO {$poType} {$statusLabel}",
-                'message'        => "Status verifikasi formulasi PO {$poType} #{$po->po_number} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
+                'title'          => "Verifikasi Formulasi {$productName} {$statusLabel}",
+                'message'        => "Status verifikasi formulasi produk {$productName} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
                 'type'           => $request->status_verif === 'VERIFIED_FORM' ? 'success' : 'info',
-                'redirect_url'   => route('ppic.material-check.index'),
+                'redirect_url'   => route('ppic.material-check.create', ['po_item_id' => $item->id]),
                 'from_user_id'   => Auth::id(),
                 'to_division_id' => $prdDiv->id,
             ]);
@@ -405,7 +410,7 @@ class FormulationVerificationController extends Controller
             'formula_id'   => 'nullable|exists:t_formula,id',
         ]);
 
-        $item = PurchaseOrderItem::with('product')->findOrFail($id);
+        $item = PurchaseOrderItem::with(['product', 'formula'])->findOrFail($id);
         $oldFormulaId = $item->formula_id;
         $newFormulaId = $request->formula_id;
 
@@ -427,6 +432,35 @@ class FormulationVerificationController extends Controller
 
                 if ($oldProductFormulationId != $newFormulaId) {
                     Product::where('id', $productId)->update(['formulation_id' => $newFormulaId]);
+                }
+
+                // Catat perubahan formulasi produk ke product history (hanya saat terverifikasi)
+                if ($request->status_verif === 'VERIFIED_FORM') {
+                    $oldFormulaNo = $oldProductFormulationId
+                        ? \App\Models\Formula::where('id', $oldProductFormulationId)->value('formula_no')
+                        : null;
+                    $newFormulaNo = $newProductFormulationId
+                        ? \App\Models\Formula::where('id', $newProductFormulationId)->value('formula_no')
+                        : null;
+
+                    if ($oldProductFormulationId != $newProductFormulationId) {
+                        $historyNotes = "Formulasi produk diubah dari "
+                            . ($oldFormulaNo ?: '-') . " menjadi "
+                            . ($newFormulaNo ?: '-') . " oleh "
+                            . Auth::user()->name . " saat verifikasi formulasi";
+                    } else {
+                        $historyNotes = "Formulasi produk "
+                            . ($newFormulaNo ?: '-') . " dikonfirmasi (tidak berubah) oleh "
+                            . Auth::user()->name . " saat verifikasi formulasi";
+                    }
+
+                    \App\Models\ProductHistory::create([
+                        'product_id'     => $productId,
+                        'formulation_id' => $newProductFormulationId,
+                        'name'           => $item->product->name,
+                        'changed_by'     => Auth::id(),
+                        'notes'          => $historyNotes,
+                    ]);
                 }
             }
 
@@ -488,11 +522,16 @@ class FormulationVerificationController extends Controller
                 'CANCELED_FORM'   => 'Dibatalkan',
             ][$request->status_verif] ?? $request->status_verif;
 
+            $productName = $item->product?->name
+                ?? $item->formula?->product_name
+                ?? $item->description
+                ?? '-';
+
             Notification::create([
-                'title'          => "Verifikasi Formulasi PO {$poType} {$statusLabel}",
-                'message'        => "Status verifikasi formulasi PO {$poType} #{$po->po_number} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
+                'title'          => "Verifikasi Formulasi {$productName} {$statusLabel}",
+                'message'        => "Status verifikasi formulasi produk {$productName} telah diupdate menjadi {$statusLabel} oleh " . Auth::user()->name,
                 'type'           => $request->status_verif === 'VERIFIED_FORM' ? 'success' : 'info',
-                'redirect_url'   => route('ppic.material-check.index'),
+                'redirect_url'   => route('ppic.material-check.create', ['po_item_id' => $item->id]),
                 'from_user_id'   => Auth::id(),
                 'to_division_id' => $prdDiv->id,
             ]);

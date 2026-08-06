@@ -32,6 +32,27 @@
                 }
             @endphp
 
+            @php
+                $mcBrandN = $poItem->product && $poItem->product->brand ? $poItem->product->brand->brand_name : null;
+                $mcProdN = $poItem->product ? $poItem->product->name : '-';
+                $mcProduk = $mcBrandN ? $mcBrandN . ' ' . $mcProdN : $mcProdN;
+                $mcNettoVal = (float) ($data->netto_produk ?? 0);
+                $mcNetto = $mcNettoVal == floor($mcNettoVal)
+                    ? number_format($mcNettoVal, 0, ',', '.')
+                    : rtrim(number_format($mcNettoVal, 3, ',', '.'), '0');
+                $mcQtyVal = (float) $data->qty_produksi;
+                $mcQty = $mcQtyVal == floor($mcQtyVal)
+                    ? number_format($mcQtyVal, 0, ',', '.')
+                    : rtrim(number_format($mcQtyVal, 3, ',', '.'), '0');
+                $mcFormula = $formula ? $formula->formula_no : '-';
+                $mcPo = $po ? $po->po_number : '-';
+                $mcPrintUrl = route('ppic.material-check.calculator-print')
+                    . '?po_item_id=' . $data->po_item_id
+                    . '&qty_produksi=' . $data->qty_produksi
+                    . '&overhead_type=' . urlencode($data->overhead_type ?? 'None')
+                    . '&overhead_value=' . (float) ($data->overhead_value ?? 0);
+            @endphp
+
             {{-- Header Info Panel --}}
             <div class="panel panel-primary">
                 <div class="panel-heading">
@@ -43,9 +64,19 @@
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                     <div style="display:flex;gap:6px;align-items:center;">
-                        <a href="{{ route('ppic.material-check.print', $data->id) }}" target="_blank" class="btn btn-info btn-sm" style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
+                        <button type="button" class="btn btn-success btn-sm" id="btn-capture"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);"
+                            data-produk="{{ $mcProduk }}"
+                            data-netto="{{ $mcNetto }}"
+                            data-formula="{{ $mcFormula }}"
+                            data-qty="{{ $mcQty }}"
+                            data-ponumber="{{ $mcPo }}">
+                            <i class="fa fa-camera"></i> Capture
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" id="btn-calc-print"
+                            style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
                             <i class="fa fa-print"></i> Print PDF
-                        </a>
+                        </button>
                         <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
@@ -196,7 +227,7 @@
                             </div>
                             <div class="panel-body">
                                 <div class="table-responsive">
-                                    <table class="table table-bordered" style="margin-bottom:0;">
+                                    <table class="table table-bordered" id="tbl-detail-mc" style="margin-bottom:0;">
                                         <thead>
                                             <tr style="background:#f5f5f5;">
                                                 <th style="width:5%;">#</th>
@@ -206,7 +237,7 @@
                                                 <th style="width:17%;"><i class="fa fa-cubes"></i> Sisa Stok {{ $data->uom ? $data->uom->symbol : 'gr' }}</th>
                                                 <th style="width:9%;"><i class="fa fa-info-circle"></i> Status</th>
                                                 <th style="width:11%;"><i class="fa fa-exclamation-triangle"></i> Kekurangan</th>
-                                                <th style="width:13%;"><i class="fa fa-gears"></i> Aksi</th>
+                                                <th class="col-aksi" style="width:13%;"><i class="fa fa-gears"></i> Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody id="preview-tbody">
@@ -284,9 +315,41 @@
     $_poN = $po ? $po->po_number : '-';
     $_prodDisplayModal = $_brandN . ' ' . $_prodN;
 @endphp
+
+{{-- ===== MODAL CAPTURE RESULT ===== --}}
+<div class="modal fade" id="modal-capture" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-camera"></i> Hasil Capture Kalkulator</h4>
+            </div>
+            <div class="modal-body text-center" style="max-height:70vh;overflow-y:auto;">
+                <div id="capture-loading" class="text-center" style="padding:40px;">
+                    <i class="fa fa-spinner fa-spin fa-2x"></i>
+                    <p>Memproses...</p>
+                </div>
+                <div id="capture-result" style="display:none;">
+                    <img id="capture-image" src="" alt="Capture Result" style="max-width:100%;border:1px solid #ddd;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.1);">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" id="btn-capture-download">
+                    <i class="fa fa-download"></i> Download
+                </button>
+                <button type="button" class="btn btn-info" id="btn-capture-copy">
+                    <i class="fa fa-copy"></i> Copy Image
+                </button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script>
         var NETTO = {{ $data->netto_produk }};
 
@@ -1837,6 +1900,122 @@
                 });
             };
             sendNext(0);
+        });
+
+        // ===== CAPTURE & PRINT (kalkulator) =====
+        var capturedCanvas = null;
+
+        $('#btn-calc-print').on('click', function() {
+            window.open('{!! $mcPrintUrl !!}', '_blank');
+        });
+
+        $('#btn-capture').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Capturing...');
+            $('#capture-image').attr('src', '');
+            $('#modal-capture').modal('show');
+            $('#capture-loading').show();
+            $('#capture-result').hide();
+
+            setTimeout(function() {
+                var productName = btn.data('produk') || '-';
+                var nettoText = btn.data('netto') || '0';
+                var formulaNo = btn.data('formula') || '-';
+                var qtyText = btn.data('qty') || '0';
+                var poNumber = btn.data('ponumber') || '-';
+
+                var calcTable = $('#tbl-detail-mc').clone(true, true);
+                calcTable.find('.btn, button').remove();
+                calcTable.find('.fa-building').remove();
+                calcTable.find('th.col-aksi').remove();
+                calcTable.find('td.col-aksi').remove();
+                calcTable.find('input').each(function() {
+                    var val = $(this).val() || '0';
+                    $(this).replaceWith('<span style="font-weight:600;">' + val + '</span>');
+                });
+
+                var temp = $('<div>').css({
+                    'width': '800px',
+                    'padding': '20px',
+                    'background': '#fff',
+                    'font-family': 'Arial, sans-serif',
+                    'font-size': '12px',
+                    'color': '#333',
+                    'position': 'absolute',
+                    'left': '-9999px',
+                    'top': '0'
+                }).appendTo('body');
+
+                temp.append('<h2 style="margin:0 0 4px 0;font-size:16px;">Kalkulator Kebutuhan Bahan Baku</h2>');
+                temp.append('<div style="font-size:11px;color:#666;margin-bottom:12px;border-bottom:2px solid #333;padding-bottom:8px;">Formula: ' + formulaNo + '</div>');
+
+                var infoHtml =
+                    '<table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12px;">' +
+                    '<tr><td style="padding:4px 8px;border:1px solid #ddd;background:#f5f5f5;font-weight:bold;width:120px;">Nomor PO</td><td style="padding:4px 8px;border:1px solid #ddd;">' + poNumber + '</td></tr>' +
+                    '<tr><td style="padding:4px 8px;border:1px solid #ddd;background:#f5f5f5;font-weight:bold;">Nama Produk</td><td style="padding:4px 8px;border:1px solid #ddd;">' + productName + '</td></tr>' +
+                    '<tr><td style="padding:4px 8px;border:1px solid #ddd;background:#f5f5f5;font-weight:bold;">Qty Produksi</td><td style="padding:4px 8px;border:1px solid #ddd;">' + qtyText + '</td></tr>' +
+                    '<tr><td style="padding:4px 8px;border:1px solid #ddd;background:#f5f5f5;font-weight:bold;">Netto Produk</td><td style="padding:4px 8px;border:1px solid #ddd;">' + nettoText + '</td></tr>' +
+                    '</table>';
+                temp.append(infoHtml);
+                temp.append(calcTable);
+
+                html2canvas(temp[0], {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false
+                }).then(function(canvas) {
+                    capturedCanvas = canvas;
+                    $('#capture-image').attr('src', canvas.toDataURL('image/png'));
+                    $('#capture-loading').hide();
+                    $('#capture-result').show();
+                }).catch(function(err) {
+                    $('#modal-capture').modal('hide');
+                    alert('Gagal mengambil screenshot: ' + err.message);
+                }).finally(function() {
+                    temp.remove();
+                    btn.prop('disabled', false).html('<i class="fa fa-camera"></i> Capture');
+                });
+            }, 100);
+        });
+
+        $('#btn-capture-download').on('click', function() {
+            if (!capturedCanvas) return;
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Download...');
+
+            setTimeout(function() {
+                var link = document.createElement('a');
+                link.download = 'Kalkulator_Kebutuhan_{{ str_replace("/", "_", $formula?->formula_no ?? "formula") }}_' + new Date().toISOString().slice(0, 10) + '.png';
+                link.href = capturedCanvas.toDataURL('image/png');
+                link.click();
+                btn.prop('disabled', false).html('<i class="fa fa-download"></i> Download');
+            }, 100);
+        });
+
+        $('#btn-capture-copy').on('click', function() {
+            if (!capturedCanvas) return;
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Copy...');
+
+            setTimeout(function() {
+                capturedCanvas.toBlob(function(blob) {
+                    try {
+                        navigator.clipboard.write([
+                            new ClipboardItem({ 'image/png': blob })
+                        ]).then(function() {
+                            btn.prop('disabled', false).html('<i class="fa fa-copy"></i> Copy Image');
+                            alert('Gambar berhasil disalin ke clipboard.');
+                        }).catch(function() {
+                            btn.prop('disabled', false).html('<i class="fa fa-copy"></i> Copy Image');
+                            alert('Gagal menyalin gambar. Coba gunakan tombol Download.');
+                        });
+                    } catch (e) {
+                        btn.prop('disabled', false).html('<i class="fa fa-copy"></i> Copy Image');
+                        alert('Browser tidak mendukung copy image. Gunakan tombol Download.');
+                    }
+                });
+            }, 100);
         });
     });
     </script>

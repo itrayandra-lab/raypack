@@ -10,6 +10,7 @@ class ProductHistory extends Model
 
     protected $fillable = [
         'product_id',
+        'formulation_id',
         'no_bpom',
         'no_halal',
         'no_kemenkes',

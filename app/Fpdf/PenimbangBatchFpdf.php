@@ -18,7 +18,7 @@ class PenimbangBatchFpdf extends Fpdf
 
     // layout constants
     protected $hdr = ['NO', 'NO BATCH BB', 'Fase', 'NAMA BAHAN', 'SUPPLIER', "JUMLAH\nKEBUTUHAN", 'SATUAN', 'PARAF'];
-    protected $cw  = [8, 26, 10, 42, 40, 25, 13, 30];
+    protected $cw  = [8, 26, 10, 52, 40, 25, 13, 20];
 
     public function __construct($kop, $items, $preparedBySignature, $reviewedBySignature, $approvedBySignature)
     {
@@ -170,7 +170,7 @@ class PenimbangBatchFpdf extends Fpdf
         $this->Cell($cW * 2, 6, 'LAMPIRAN', 0, 0, 'C');
         $this->SetFont('Arial', '', 8);
         $this->SetXY($x2, $r1y + 10);
-        $this->Cell($cW * 2, 5, 'Catatan Pengolahan Batch', 0, 0, 'C');
+        $this->Cell($cW * 2, 5, 'Catatan Penimbangan Batch', 0, 0, 'C');
         $this->Rect($x4, $r1y, $cW, $rw[0]);
         $this->SetFont('Arial', 'B', 9);
         $this->SetXY($x4, $r1y + 3);
@@ -455,6 +455,8 @@ class PenimbangBatchFpdf extends Fpdf
             // Page break
             if ($this->GetY() + $totalIngH > $this->pageH - 30) {
                 $this->AddPage('P', 'A4');
+                $this->drawKopTable();
+                $this->drawFormulirHeader($pi);
                 $this->drawTableHeader();
             }
 
@@ -532,7 +534,12 @@ class PenimbangBatchFpdf extends Fpdf
 
         // Baris Total
         $totalRowH = 7;
-        if ($this->GetY() + $totalRowH > $this->pageH - 20) $this->AddPage('P', 'A4');
+        if ($this->GetY() + $totalRowH > $this->pageH - 20) {
+            $this->AddPage('P', 'A4');
+            $this->drawKopTable();
+            $this->drawFormulirHeader($pi);
+            $this->drawTableHeader();
+        }
 
         $yr      = $this->GetY();
         $xh      = $m;

@@ -28,7 +28,9 @@
             </div>
             <div class="col-md-3">
                 <label style="font-size:11px;font-weight:600;margin-bottom:2px;">Batch</label>
-                <input type="text" id="print_batch" class="form-control input-sm" placeholder="Cari batch...">
+                <select id="print_batch" class="form-control input-sm" style="width:100%;">
+                    <option value=""></option>
+                </select>
             </div>
             <div class="col-md-4" style="display:flex;align-items:flex-end;padding-bottom:1px;padding-top:15px;">
                 <button type="button" id="btn-print-filter" class="btn btn-primary btn-sm" style="height:30px;"><i class="fa fa-search"></i> Filter</button>
@@ -252,6 +254,9 @@ td.td-status-rejected { background: #f2dede !important; }
 .bg-success { background-color: #27ae60; }
 .bg-danger { background-color: #e74c3c; }
 .bg-info { background-color: #3498db; }
+
+.select2-results__option .batch-subtext { font-size: 11px; color: #777; }
+.select2-results__option--highlighted .batch-subtext { color: #fff; }
 </style>
 @endpush
 
@@ -259,6 +264,33 @@ td.td-status-rejected { background: #f2dede !important; }
 <script>
 $(document).ready(function () {
     let currentStatus = 'all';
+
+    $('#print_batch').select2({
+        placeholder: 'Cari batch...',
+        allowClear: true,
+        minimumInputLength: 0,
+        ajax: {
+            url: '{{ route("ppic.produksi.api.batch-options") }}',
+            dataType: 'json',
+            delay: 300,
+            data: function (params) {
+                return { q: params.term || '', page: params.page || 1 };
+            },
+            processResults: function (data) {
+                return { results: data.results, pagination: data.pagination };
+            },
+            cache: true
+        },
+        templateResult: function (d) {
+            if (!d.text) return d.text;
+            var parts = d.text.split(' — ');
+            var batch = parts[0] || '';
+            var name = parts.slice(1).join(' — ') || '';
+            return '<div>' + batch + (name ? '<div class="batch-subtext">' + name + '</div>' : '') + '</div>';
+        },
+        escapeMarkup: function (markup) { return markup; },
+        width: '100%'
+    });
 
     const table = $('#produksi-table').DataTable({
         processing: true,
@@ -465,15 +497,16 @@ $(document).ready(function () {
 
     // Print Filter
     function enablePrintBtn() {
-        var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || $('#print_batch').val();
-        var hasBatch  = $('#print_batch').val().trim() !== '';
+        var batchVal = $('#print_batch').val() || '';
+        var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || batchVal;
+        var hasBatch  = batchVal.trim() !== '';
         $('#btn-print-pdf').prop('disabled', !hasFilter);
         $('#print-batch').closest('li').toggleClass('disabled', !hasBatch);
         $('#print-catatan-pengolahan-batch').closest('li').toggleClass('disabled', !hasBatch);
         $('#print-catatan-pengemasan-batch').closest('li').toggleClass('disabled', !hasBatch);
     }
     $('#print_date_start, #print_date_end, #print_status, #print_batch').on('change', enablePrintBtn);
-    $('#print_batch').on('keyup', enablePrintBtn);
+    $('#print_batch').on('select2:select select2:clear', enablePrintBtn);
 
     $('#btn-print-filter').on('click', function () {
         table.ajax.reload();
@@ -483,7 +516,7 @@ $(document).ready(function () {
         $('#print_date_start').val('');
         $('#print_date_end').val('');
         $('#print_status').val('');
-        $('#print_batch').val('');
+        $('#print_batch').val('').trigger('change');
         enablePrintBtn();
         table.ajax.reload();
     });
