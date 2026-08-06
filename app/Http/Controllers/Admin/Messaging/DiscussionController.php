@@ -124,9 +124,8 @@ class DiscussionController extends Controller
             'requested_by'    => $myId,
         ]);
 
-        $body = "🧾 *Konfirmasi Ketersediaan Bahan*\n"
-              . $request->notes . "\n\n"
-              . "Status: Menunggu konfirmasi";
+        $body = "🧾 *Konfirmasi Ketersediaan Bahan*\n\n"
+              . $request->notes;
 
         $message = Message::create([
             'conversation_id' => $conv->id,

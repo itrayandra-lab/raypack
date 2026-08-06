@@ -430,6 +430,9 @@ class GudangBBController extends Controller
                             $threshold = $request->filled('stock_threshold') ? (float) $request->stock_threshold : 10;
                             $query->where('qty_available', '>', 0)->where('qty_available', '<', $threshold);
                             break;
+                        case 'expired':
+                            $query->where('expiry_date', '<', now()->toDateString())->whereNotNull('expiry_date');
+                            break;
                     }
                 }
 
@@ -1516,6 +1519,11 @@ class GudangBBController extends Controller
                     $reserve = StockReserve::find($mov->stock_reserve_id);
                     $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
 
+                    // Saat releaseStock: avail -= excess (keluar > booking) dan avail += sisa (keluar < booking).
+                    // Cancel harus membalik perubahan avail tersebut saja, bukan menambah qty penuh.
+                    $excess = max(0, $qty - $reserveQty);
+                    $sisa   = max(0, $reserveQty - $qty);
+
                     if ($stock) {
                         $isUnlimited = $stock->item_type === 'IngredientsTechnical'
                             && \App\Models\IngredientsTechnical::where('id', $stock->item_id)
@@ -1523,7 +1531,7 @@ class GudangBBController extends Controller
                         if (!$isUnlimited) {
                             $stock->qty_total += $qty;
                         }
-                        $stock->qty_available += $qty;
+                        $stock->qty_available += $excess - $sisa;
                         $stock->qty_reserved += $reserveQty;
                         $stock->last_updated = now();
                         $stock->save();
@@ -1745,6 +1753,29 @@ class GudangBBController extends Controller
 
         $pdf = new RawMaterialLabelFpdf($stocks);
         $pdf->build();
+    }
+
+    public function countPendingBooking()
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+
+        $items = \App\Models\ProductionItem::with([
+            'production.check.reserves',
+            'production.poItems.check.reserves',
+        ])->where('status', '!=', 'pending')->get();
+
+        $count = $items->filter(function ($pi) {
+            $prod = $pi->production;
+            $check = $prod?->check ?? $prod?->poItems->first()?->check;
+            if (!$check) return false;
+            $reserves = $check->reserves->where('status', '!=', 'Cancelled');
+            $total = $reserves->count();
+            if ($total === 0) return false;
+            $consumed = $reserves->where('status', 'Consumed')->count();
+            return $consumed === 0;
+        })->count();
+
+        return response()->json(['count' => $count]);
     }
 
     public function bookingReleases(Request $request)
@@ -2129,6 +2160,12 @@ class GudangBBController extends Controller
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
+        // Weighed qty (qty_actual) from penimbangan for this production item, keyed by stock_id
+        $weighedByStock = \App\Models\PenimbanganItem::where('production_item_id', $item->id)
+            ->whereNotNull('stock_id')
+            ->where('qty_actual', '>', 0)
+            ->pluck('qty_actual', 'stock_id');
+
         // Build detail collection from formula details with computed status_ketersediaan
         $details = $formulaDetails->map(function ($fd) use ($reservesByIng, $unlimitedIngIds) {
             $ingId = $fd->ingredient_master_id;
@@ -2143,7 +2180,7 @@ class GudangBBController extends Controller
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
             $ingReserves = $reservesByIng->get($ingId, collect());
-            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds) {
+            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
                 $s = $r->stock;
                 $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                 $origTotal  = (float)($s?->original_qty ?? 0);
@@ -2160,6 +2197,7 @@ class GudangBBController extends Controller
                     'orig_total'          => $origTotal,
                     'orig_uom_symbol'     => $origSymbol,
                     'is_unlimited'        => in_array($ingId, $unlimitedIngIds),
+                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id) ?? 0),
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->values()
@@ -2167,6 +2205,48 @@ class GudangBBController extends Controller
             $detailBatchRows[$fd->id] = $rows;
             foreach ($rows as $row) {
                 $allBatchItems[] = $row;
+            }
+        }
+
+        // Add formula details without any booking as read-only rows
+        $ingMasterIds = $formulaDetails->pluck('ingredient_master_id')->filter()->unique()->values()->toArray();
+        $stockAvail = collect();
+        if (!empty($ingMasterIds)) {
+            $stockAvail = \App\Models\Stock::where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
+                ->where('qty_available', '>', 0)
+                ->whereHas('ingredientTechnical', function ($q) use ($ingMasterIds) {
+                    $q->whereIn('ingredient_master_id', $ingMasterIds);
+                })
+                ->selectRaw('SUM(qty_available) as total, item_id')
+                ->groupBy('item_id')
+                ->pluck('total', 'item_id');
+        }
+        foreach ($formulaDetails as $fd) {
+            if (!isset($detailBatchRows[$fd->id]) || empty($detailBatchRows[$fd->id])) {
+                $totalAvail = 0;
+                $techIds = $fd->ingredientMaster?->technicalIngredients;
+                if ($techIds) {
+                    foreach ($techIds as $ti) {
+                        $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
+                    }
+                }
+                $kebutuhan = round((float) ($check->total_produksi ?? 0) * (float) $fd->percentage / 100, 3);
+                $detailBatchRows[$fd->id] = [[
+                    'batch_no'            => '-',
+                    'qty'                 => 0,
+                    'stock_id'            => null,
+                    'reserve_id'          => null,
+                    'qty_available'       => $totalAvail,
+                    'qty_total'           => $totalAvail,
+                    'orig_available'      => $totalAvail,
+                    'orig_total'          => $totalAvail,
+                    'orig_uom_symbol'     => 'gr',
+                    'is_unlimited'        => in_array($fd->ingredient_master_id ?? null, $unlimitedIngIds),
+                    'no_booking'          => true,
+                    'kebutuhan'           => $kebutuhan,
+                    'weighed_qty'         => 0,
+                ]];
             }
         }
 

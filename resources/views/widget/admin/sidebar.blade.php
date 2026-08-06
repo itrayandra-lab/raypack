@@ -433,7 +433,7 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw hargas'))
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw prices'))
                     <li class="has_sub">
                         <a href="javascript:void(0);"
                             class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs','Cash Flow','Raw Harga']) }}">
@@ -482,7 +482,7 @@
                             </li>
                             @endcan
 
-                            @can('view raw hargas')
+                            @can('view raw prices')
                             <li>
                                 <a class="{{ isActive($page, 'Raw Harga') }}" href="{{ route('prices.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Raw Harga
@@ -810,10 +810,10 @@
                 @endcanany
 
                 <!-- PPIC -->
-                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage'])
+                @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage', 'ppic.produksi.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan', 'PPIC - Calculate Production']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -832,6 +832,13 @@
                             </a>
                         </li>
                         @endcan
+                        {{-- @can('ppic.produksi.view')
+                        <li>
+                            <a class="{{ isActive($page, 'PPIC - Calculate Production') }}" href="{{ route('ppic.produksi.calculate-production') }}">
+                                <i class="mdi mdi-circle-small"></i> Calculate Production
+                            </a>
+                        </li>
+                        @endcan --}}
                         <li class="sidebar-label">Riwayat</li>
                         @can('ppic.material-check.view')
                         <li>
@@ -852,7 +859,7 @@
                 @endcanany
 
                 <!-- Produksi -->
-                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'qc.view', 'gudang-pj.view'])
+                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'ppic.scan.view', 'qc.view', 'gudang-pj.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                     class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Penerimaan Sekunder', 'PPIC - Scan QR']) }}">
@@ -865,31 +872,43 @@
                                 <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.penimbangan.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Penimbangan']) }}" href="{{ route('ppic.penimbangan.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Penimbangan
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.mixing.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Draft Mixing', 'PPIC - Mixing Detail']) }}" href="{{ route('ppic.mixing.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Mixing
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.filling.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Filling']) }}" href="{{ route('ppic.filling.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Filling
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.sekunder.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Sekunder']) }}" href="{{ route('ppic.sekunder.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Sekunder
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.sekunder.receiving')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Penerimaan Sekunder']) }}" href="{{ route('ppic.sekunder.receiving') }}">
                                 <i class="mdi mdi-circle-small"></i> Penerimaan Sekunder
                             </a>
                         </li>
+                        @endcan
+                        @can('ppic.scan.view')
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Scan QR']) }}" href="{{ route('ppic.scan.page') }}">
                                 <i class="mdi mdi-circle-small"></i> Scan QR
@@ -981,6 +1000,8 @@
                         <i class="fa fa-magic"></i><span>AI ERP</span>
                     </a>
                 </li>
+                @endcan
+                @can('scan-qr-global.view')
                 <li>
                     <a href="{{ route('scan-qr.index') }}" class="waves-effect {{ isActive($page, 'AI ERP - Scan QR') }}">
                         <i class="fa fa-qrcode"></i><span>Scan QR</span>

@@ -2,88 +2,6 @@
 @section('title', $page)
 @section('content')
 
-<div class="row" style="margin-bottom:15px;">
-    <div class="col-md-12">
-        <div class="status-filter-container">
-            <div class="status-nav-wrapper">
-                <ul class="status-nav">
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
-                            <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Semua</span>
-                                <span class="status-count">{{ $totalCount }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
-                            <span class="status-icon bg-gray-dark"><i class="fa fa-file-o"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Draft</span>
-                                <span class="status-count" id="count-draft">{{ $statusCounts['draft'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="diproses">
-                            <span class="status-icon bg-warning"><i class="fa fa-spinner"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Diproses</span>
-                                <span class="status-count" id="count-diproses">{{ $statusCounts['diproses'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
-                            <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Ditunda</span>
-                                <span class="status-count" id="count-pending">{{ $statusCounts['pending'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="menunggu_qc">
-                            <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Menunggu QC</span>
-                                <span class="status-count" id="count-menunggu_qc">{{ $statusCounts['menunggu_qc'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="karantina">
-                            <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Karantina</span>
-                                <span class="status-count" id="count-karantina">{{ $statusCounts['karantina'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="release">
-                            <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Release</span>
-                                <span class="status-count" id="count-release">{{ $statusCounts['release'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="javascript:void(0)" class="status-link status-filter" data-status="reject">
-                            <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Reject</span>
-                                <span class="status-count" id="count-reject">{{ $statusCounts['reject'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -92,23 +10,105 @@
             </div>
             <div class="panel-body">
 
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('success') }}
+                <div class="status-filter-container">
+                    <div class="status-nav-wrapper">
+                        <ul class="status-nav">
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                                    <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Semua</span>
+                                        <span class="status-count">{{ $totalCount }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
+                                    <span class="status-icon bg-gray-dark"><i class="fa fa-file-o"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Draft</span>
+                                        <span class="status-count" id="count-draft">{{ $statusCounts['draft'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="diproses">
+                                    <span class="status-icon bg-warning"><i class="fa fa-spinner"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Diproses</span>
+                                        <span class="status-count" id="count-diproses">{{ $statusCounts['diproses'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                                    <span class="status-icon bg-info"><i class="fa fa-pause"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Ditunda</span>
+                                        <span class="status-count" id="count-pending">{{ $statusCounts['pending'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="menunggu_qc">
+                                    <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Menunggu QC</span>
+                                        <span class="status-count" id="count-menunggu_qc">{{ $statusCounts['menunggu_qc'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="karantina">
+                                    <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Karantina</span>
+                                        <span class="status-count" id="count-karantina">{{ $statusCounts['karantina'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="release">
+                                    <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Release</span>
+                                        <span class="status-count" id="count-release">{{ $statusCounts['release'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link status-filter" data-status="reject">
+                                    <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Reject</span>
+                                        <span class="status-count" id="count-reject">{{ $statusCounts['reject'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                        </ul>
                     </div>
-                @endif
+                </div>
 
-                <div class="table-responsive">
+                <div style="margin-top:15px;">
+                    @if(session('success'))
+                        <div class="alert alert-success alert-dismissible">
+                            <button type="button" class="close" data-dismiss="alert">&times;</button>
+                            {{ session('success') }}
+                        </div>
+                    @endif
+                </div>
+
+                <div class="table-responsive" style="margin-top:15px;">
                     <table id="penimbangan-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
                                 <th style="width: 30px;">No</th>
                                 <th>Informasi Produk</th>
                                 <th>Setup Produksi</th>
-                                <th>Jumlah Produksi</th>
-                                <th>Keterangan</th>
-                                <th style="width: 110px;">Status</th>
+                                <th>Qty PO</th>
+                                <th>Keterangan PPIC</th>
+                                <th style="width: 90px;">Status</th>
+                                <th style="width: 90px;">Status QC</th>
                                 <th style="width: 80px;">Aksi</th>
                             </tr>
                         </thead>
@@ -241,6 +241,7 @@ $(document).ready(function () {
             { data: 'jumlah_produksi', orderable: false, searchable: false },
             { data: 'keterangan', orderable: false, searchable: false },
             { data: 'status', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'status_qc', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', orderable: false, searchable: false, className: 'text-center' },
         ],
         order: [],

@@ -323,53 +323,6 @@ class PpicPackagingCheckController extends Controller
         return view('pages.admin.ppic.packaging_check.create', compact('po', 'poItem', 'formula', 'page', 'existingChecks'));
     }
 
-    public function refreshStock(PpicPackagingCheck $check)
-    {
-        abort_unless(auth()->user()->can('ppic.packaging-check.manage'), 403);
-        $today = \Carbon\Carbon::today()->toDateString();
-
-        try {
-            foreach ($check->details as $detail) {
-                if ($detail->stock_reserve_id) {
-                    continue;
-                }
-
-                $stokGudang = Stock::where('status_qc', 'Release')
-                    ->where('item_type', 'PackagingType')
-                    ->where('warehouses_category', 'Gudang Bahan Pengemas')
-                    ->where(function ($q) use ($today) {
-                        $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
-                    })
-                    ->where('item_id', $detail->packaging_type_id)
-                    ->sum('qty_available');
-
-                $stokGudang = (float) $stokGudang;
-                $qtyKebutuhan = (float) $detail->qty_kebutuhan;
-
-                $status = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
-                $selisih = max(0.0, $qtyKebutuhan - $stokGudang);
-
-                $detail->update([
-                    'status_ketersediaan' => $status,
-                    'selisih_kekurangan'  => $selisih,
-                ]);
-            }
-
-            if (request()->expectsJson() || request()->ajax()) {
-                return response()->json(['success' => true, 'message' => 'Stok kemasan berhasil diperbarui.']);
-            }
-
-            return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('success', 'Stok kemasan berhasil diperbarui.');
-        } catch (Exception $e) {
-            if (request()->expectsJson() || request()->ajax()) {
-                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
-            }
-            return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
-        }
-    }
-
     public function edit(PpicPackagingCheck $check)
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.manage'), 403);
@@ -445,9 +398,7 @@ class PpicPackagingCheckController extends Controller
                 (float) ($validated['overhead_value'] ?? 0)
             );
 
-            $today = \Carbon\Carbon::today()->toDateString();
-
-            DB::transaction(function () use ($check, $validated, $totalProduksi, $nettoProduk, $today) {
+            DB::transaction(function () use ($check, $validated, $totalProduksi, $nettoProduk) {
                 $check->update([
                     'qty_produksi'   => (float) $validated['qty_produksi'],
                     'netto_produk'   => $nettoProduk,
@@ -463,26 +414,13 @@ class PpicPackagingCheckController extends Controller
                 foreach ($validated['details'] as $item) {
                     $qtyKebutuhan = (float) $item['qty_kebutuhan'];
 
-                    $stokGudang = Stock::where('status_qc', 'Release')
-                        ->where('item_type', 'PackagingType')
-                        ->where('warehouses_category', 'Gudang Bahan Pengemas')
-                        ->where(function ($q) use ($today) {
-                            $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
-                        })
-                        ->where('item_id', $item['packaging_type_id'])
-                        ->sum('qty_available');
-
-                    $stokGudang = (float) $stokGudang;
-                    $status     = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
-                    $selisih    = max(0.0, $qtyKebutuhan - $stokGudang);
-
+                    // status_ketersediaan & selisih_kekurangan tidak disimpan ke DB
+                    // — dihitung live saat ditampilkan (realtime dari stok)
                     if (!empty($item['detail_id'])) {
                         $existingDetail = $check->details()->where('id', $item['detail_id'])->first();
                         if ($existingDetail) {
                             $existingDetail->update([
-                                'qty_kebutuhan'       => $qtyKebutuhan,
-                                'status_ketersediaan' => $status,
-                                'selisih_kekurangan'  => $selisih,
+                                'qty_kebutuhan' => $qtyKebutuhan,
                             ]);
                             continue;
                         }
@@ -490,12 +428,10 @@ class PpicPackagingCheckController extends Controller
 
                     $packagingType = \App\Models\PackagingType::find($item['packaging_type_id']);
                     PpicPackagingCheckDetail::create([
-                        'check_id'            => $check->id,
-                        'packaging_type_id'   => $item['packaging_type_id'],
-                        'supplier_id'         => $packagingType ? $packagingType->supplier_id : null,
-                        'qty_kebutuhan'       => $qtyKebutuhan,
-                        'status_ketersediaan' => $status,
-                        'selisih_kekurangan'  => $selisih,
+                        'check_id'          => $check->id,
+                        'packaging_type_id' => $item['packaging_type_id'],
+                        'supplier_id'       => $packagingType ? $packagingType->supplier_id : null,
+                        'qty_kebutuhan'     => $qtyKebutuhan,
                     ]);
                 }
             });
@@ -651,20 +587,41 @@ class PpicPackagingCheckController extends Controller
     public function bulkCreatePurchaseRequest(Request $request, PpicPackagingCheck $check)
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.manage'), 403);
-        $validated = $request->validate([
-            'detail_ids'    => 'required|array|min:1',
-            'detail_ids.*'  => 'exists:t_ppic_packaging_check_detail,id',
-            'required_date' => 'required|date',
-            'note'          => 'nullable|string',
-        ]);
+
+        if ($request->has('detail_ids')) {
+            $request->validate([
+                'detail_ids'    => 'required|array|min:1',
+                'detail_ids.*'  => 'exists:t_ppic_packaging_check_detail,id',
+                'required_date' => 'required|date',
+                'note'          => 'nullable|string',
+            ]);
+        } else {
+            $request->validate([
+                'items'              => 'required|array|min:1',
+                'items.*.detail_id'  => 'required|integer|exists:t_ppic_packaging_check_detail,id',
+                'items.*.qty'        => 'required|numeric|min:0.001',
+                'items.*.supplier_id' => 'nullable|exists:m_supplier,id',
+                'required_date'      => 'required|date',
+                'note'               => 'nullable|string',
+            ]);
+        }
 
         try {
-            $details = PpicPackagingCheckDetail::with('packagingType')
-                ->whereIn('id', $validated['detail_ids'])
-                ->whereNull('pr_item_id')
-                ->get();
+            if ($request->has('detail_ids')) {
+                $details = PpicPackagingCheckDetail::with('packagingType')
+                    ->whereIn('id', $request->detail_ids)
+                    ->whereNull('pr_item_id')
+                    ->get();
+            } else {
+                $detailIds = collect($request->items)->pluck('detail_id');
+                $details = PpicPackagingCheckDetail::with('packagingType')
+                    ->whereIn('id', $detailIds)
+                    ->whereNull('pr_item_id')
+                    ->get()
+                    ->keyBy('id');
+            }
 
-            if ($details->isEmpty()) {
+            if ($details->isEmpty() || ($details instanceof \Illuminate\Support\Collection && $details->filter()->isEmpty())) {
                 throw new Exception('Tidak ada item yang bisa diajukan.');
             }
 
@@ -673,23 +630,44 @@ class PpicPackagingCheckController extends Controller
                 : '-';
 
             $prNumber = null;
+            $created = 0;
+            $errors = [];
 
-            \Illuminate\Support\Facades\DB::transaction(function () use ($check, $details, $validated, &$prNumber, $prodDisplay) {
-                $prefix = 'PR/' . date('Y/m');
-                $last   = \App\Models\PurchaseRequest::where('request_number', 'like', $prefix . '/%')
-                    ->orderBy('id', 'desc')->first();
-                $seq    = $last ? ((int) substr($last->request_number, -4)) + 1 : 1;
-                $prNumber = $prefix . '/' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+            \Illuminate\Support\Facades\DB::transaction(function () use ($request, $check, $details, &$prNumber, $prodDisplay, &$created, &$errors) {
+                foreach ($request->has('detail_ids') ? $details : $request->items as $item) {
+                    if ($request->has('detail_ids')) {
+                        $detail = $item;
+                        $qty = $detail->selisih_kekurangan;
+                        $supplierId = $detail->supplier_id;
+                    } else {
+                        $detail = $details->get($item['detail_id']);
+                        if (!$detail) {
+                            $errors[] = 'Detail #' . $item['detail_id'] . ' tidak valid.';
+                            continue;
+                        }
+                        $qty = $item['qty'];
+                        $supplierId = $item['supplier_id'] ?? $detail->supplier_id;
+                    }
 
-                $pr = \App\Models\PurchaseRequest::create([
-                    'request_number' => $prNumber,
-                    'request_date'   => now()->toDateString(),
-                    'requester_id'   => Auth::id(),
-                    'note'           => $validated['note'] ?? 'Pengajuan massal dari PPIC untuk ' . $prodDisplay,
-                    'stage'          => 'purchasing',
-                ]);
+                    if ($detail->pr_item_id) {
+                        $errors[] = ($detail->packagingType?->package_name ?? '-') . ' sudah diajukan.';
+                        continue;
+                    }
 
-                foreach ($details as $detail) {
+                    $prefix = 'PR/' . date('Y/m');
+                    $last   = \App\Models\PurchaseRequest::where('request_number', 'like', $prefix . '/%')
+                        ->orderBy('id', 'desc')->first();
+                    $seq    = $last ? ((int) substr($last->request_number, -4)) + 1 : 1;
+                    $prNumber = $prefix . '/' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+
+                    $pr = \App\Models\PurchaseRequest::create([
+                        'request_number' => $prNumber,
+                        'request_date'   => now()->toDateString(),
+                        'requester_id'   => Auth::id(),
+                        'note'           => $request->note ?? 'Pengajuan massal dari PPIC untuk ' . $prodDisplay,
+                        'stage'          => 'purchasing',
+                    ]);
+
                     $uomId = $detail->packagingType?->uom_id ?? $check->uom_id;
                     if (!$uomId) {
                         $uomId = \App\Models\Uom::where('symbol', 'pcs')->orWhere('name', 'PCS')->first()?->id;
@@ -700,17 +678,22 @@ class PpicPackagingCheckController extends Controller
                         'item_model'       => 'PackagingType',
                         'item_id'          => $detail->packaging_type_id,
                         'item_name'        => \App\Models\PackagingType::formatDisplayName($detail->packagingType),
-                        'quantity'         => $detail->selisih_kekurangan,
+                        'quantity'         => $qty,
                         'uom_id'           => $uomId,
-                        'required_date'    => $validated['required_date'],
-                        'supplier_id'      => $detail->supplier_id,
+                        'required_date'    => $request->required_date,
+                        'supplier_id'      => $supplierId,
                         'note'             => 'PPIC Packaging Check #' . $check->id . ' | PO: ' . $check->purchaseOrder->po_number,
                         'warehouse_status' => 'Skipped',
                     ]);
 
                     $detail->update(['pr_item_id' => $prItem->id]);
+                    $created++;
                 }
             });
+
+            if ($created === 0) {
+                throw new Exception(implode(', ', $errors) ?: 'Tidak ada item yang berhasil diajukan.');
+            }
 
             // Notify divisi terkait
             $notifTitle = 'PR Baru dari PPIC — Perlu Review Purchasing';
@@ -728,15 +711,17 @@ class PpicPackagingCheckController extends Controller
                 ]);
             }
 
+            $msg = $created . ' item berhasil diajukan.';
+            if (!empty($errors)) {
+                $msg .= ' Gagal: ' . implode(', ', $errors);
+            }
+
             if ($request->expectsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Purchase Request berhasil diajukan.',
-                ]);
+                return response()->json(['success' => true, 'message' => $msg]);
             }
 
             return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('success', 'Purchase Request berhasil diajukan.');
+                ->with('success', $msg);
         } catch (Exception $e) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -770,10 +755,9 @@ class PpicPackagingCheckController extends Controller
             );
 
             $reserve->update([
-                'referensi_product'            => $check->poItem?->product?->name,
-                'product_id'                   => $check->poItem?->product?->id,
-                'ppic_packaging_check_id'       => $check->id,
-                'ppic_packaging_check_detail_id' => $detail->id,
+                'referensi_product'      => $check->poItem?->product?->name,
+                'product_id'             => $check->poItem?->product?->id,
+                'ppic_packaging_check_id' => $check->id,
             ]);
 
             $detail->update([
@@ -835,7 +819,6 @@ class PpicPackagingCheckController extends Controller
                     'referensi_product'            => $check->poItem?->product?->name,
                     'product_id'                   => $check->poItem?->product?->id,
                     'ppic_packaging_check_id'       => $check->id,
-                    'ppic_packaging_check_detail_id' => $detail->id,
                 ]);
 
                 $reserveIds[] = $reserve->id;
@@ -846,6 +829,20 @@ class PpicPackagingCheckController extends Controller
                 'status_ketersediaan' => 'CUKUP',
                 'selisih_kekurangan'  => 0,
             ]);
+
+            $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+            if ($whsDiv) {
+                $batchNumbers = collect($validated['batches'])->map(fn($b) => optional(Stock::find($b['stock_id']))->batch_number)->filter()->values();
+                $totalQty = collect($validated['batches'])->sum('qty');
+                \App\Models\Notification::create([
+                    'title'          => 'Booking Bahan Pengemas oleh PPIC',
+                    'message'        => Auth::user()->name . ' melakukan booking bahan pengemas <strong>' . ($detail->packagingType?->package_name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . ($check->poItem?->product?->name ?? '-') . ', Qty: ' . number_format($totalQty, 2) . ', Batch: ' . $batchNumbers->implode(', ') . '). Silakan lakukan penurunan stok.',
+                    'type'           => 'info',
+                    'redirect_url'   => route('warehouse.gudang-bk.booking-releases'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $whsDiv->id,
+                ]);
+            }
 
             if ($request->expectsJson() || $request->ajax()) {
                 $detail->refresh();
@@ -877,35 +874,62 @@ class PpicPackagingCheckController extends Controller
         ]);
 
         try {
-            $detail = PpicPackagingCheckDetail::with('stockReserve')->findOrFail($validated['detail_id']);
+            $detail = PpicPackagingCheckDetail::findOrFail($validated['detail_id']);
 
-            if (!$detail->stock_reserve_id || !$detail->stockReserve) {
+            $reserves = \App\Models\StockReserve::where('ppic_packaging_check_id', $check->id)
+                ->where('status', 'Pending')
+                ->whereHas('stock', fn($q) => $q->where('item_id', $detail->packaging_type_id)->where('item_type', 'PackagingType'))
+                ->get();
+
+            if ($reserves->isEmpty()) {
                 throw new Exception('Tidak ada booking aktif untuk item ini.');
             }
 
-            if ($detail->stockReserve->status === 'Consumed') {
-                throw new Exception('Booking sudah dikonsumsi (status: Consumed), tidak dapat dibatalkan.');
-            }
+            $batchNumbers = [];
+            $totalQty = 0;
 
-            $this->stockService->cancelBooking($detail->stockReserve, Auth::id());
+            \Illuminate\Support\Facades\DB::transaction(function () use ($reserves, &$batchNumbers, &$totalQty) {
+                foreach ($reserves as $reserve) {
+                    if ($reserve->status === 'Consumed') {
+                        throw new Exception('Booking sudah dikonsumsi (status: Consumed), tidak dapat dibatalkan.');
+                    }
+                    $batchNumbers[] = $reserve->stock->batch_number ?? '-';
+                    $totalQty += (float) $reserve->qty_number;
+
+                    $this->stockService->cancelBooking($reserve, Auth::id());
+                }
+            });
+
             $detail->update([
                 'stock_reserve_id'    => null,
                 'status_ketersediaan' => 'CUKUP',
                 'selisih_kekurangan'  => 0,
             ]);
 
+            $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+            if ($whsDiv) {
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Booking Bahan Pengemas oleh PPIC',
+                    'message'        => Auth::user()->name . ' membatalkan booking bahan pengemas <strong>' . ($detail->packagingType?->package_name ?? '-') . '</strong> untuk PO ' . $check->purchaseOrder->po_number . ' (Batch: ' . implode(', ', $batchNumbers) . ', Qty: ' . number_format($totalQty, 2) . '). Stok dikembalikan ke gudang.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('warehouse.gudang-bk.booking-releases'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $whsDiv->id,
+                ]);
+            }
+
             if ($request->expectsJson() || $request->ajax()) {
                 $detail->refresh();
                 return response()->json([
                     'success'   => true,
-                    'message'   => 'Booking berhasil dibatalkan.',
+                    'message'   => 'Booking dari ' . count($batchNumbers) . ' batch (' . implode(', ', $batchNumbers) . ') berhasil dibatalkan.',
                     'detail_id' => $detail->id,
                     'status'    => $detail->status_ketersediaan,
                 ]);
             }
 
             return redirect()->route('ppic.packaging-check.show', $check->id)
-                ->with('success', 'Booking berhasil dibatalkan.');
+                ->with('success', 'Booking dari ' . count($batchNumbers) . ' batch berhasil dibatalkan.');
         } catch (Exception $e) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -959,7 +983,6 @@ class PpicPackagingCheckController extends Controller
                         'referensi_product'            => $check->poItem?->product?->name,
                         'product_id'                   => $check->poItem?->product?->id,
                         'ppic_packaging_check_id'       => $check->id,
-                        'ppic_packaging_check_detail_id' => $detail->id,
                     ]);
 
                     $reserveIds[] = $reserve->id;
@@ -971,6 +994,20 @@ class PpicPackagingCheckController extends Controller
                     'selisih_kekurangan'  => 0,
                 ]);
                 $successCount++;
+            }
+
+            if ($successCount > 0) {
+                $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+                if ($whsDiv) {
+                    \App\Models\Notification::create([
+                        'title'          => 'Booking Bahan Pengemas oleh PPIC',
+                        'message'        => Auth::user()->name . ' melakukan booking ' . $successCount . ' item bahan pengemas untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . ($check->poItem?->product?->name ?? '-') . '). Silakan lakukan penurunan stok.',
+                        'type'           => 'info',
+                        'redirect_url'   => route('warehouse.gudang-bk.booking-releases'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $whsDiv->id,
+                    ]);
+                }
             }
 
             $msg = $successCount > 0
@@ -1071,7 +1108,11 @@ class PpicPackagingCheckController extends Controller
 
     public function getBatchesForCascade(Request $request)
     {
-        $ptId  = (int) ($request->ingredient_master_id ?? $request->packaging_type_id);
+        $ptId = (int) ($request->ingredient_master_id ?? $request->packaging_type_id);
+        if (!$ptId) {
+            return response()->json(['batches' => []]);
+        }
+
         $today = \Carbon\Carbon::today()->toDateString();
 
         $stocks = Stock::where('status_qc', 'Release')
@@ -1089,24 +1130,35 @@ class PpicPackagingCheckController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        return response()->json(
-            $stocks->map(fn($s) => [
+        $fmt = fn($val) => rtrim(rtrim(number_format((float)$val, 3, ',', '.'), '0'), ',');
+
+        return response()->json([
+            'batches' => $stocks->map(fn($s) => [
                 'id'            => $s->id,
+                'text'          => $s->batch_number . ' — Tersedia: ' . $fmt($s->qty_available) . ($s->expiry_date ? ', Exp: ' . $s->expiry_date->format('d/m/Y') : ''),
                 'batch_number'  => $s->batch_number,
                 'qty_available' => (float) $s->qty_available,
                 'expiry_date'   => $s->expiry_date,
-            ])
-        );
+            ]),
+        ]);
     }
 
     public function getSuppliers(Request $request)
     {
         $search = $request->q;
         $selectedId = $request->selected_id;
+        $packagingTypeId = $request->packaging_type_id;
 
         $query = \App\Models\Supplier::query();
 
-        if ($selectedId) {
+        if ($packagingTypeId) {
+            $pt = \App\Models\PackagingType::with('supplier')->find($packagingTypeId);
+            if ($pt && $pt->supplier) {
+                $query->where('id', $pt->supplier_id);
+            } else {
+                return response()->json([]);
+            }
+        } elseif ($selectedId) {
             $query->where('id', $selectedId);
         } elseif ($search) {
             $query->where(function ($q) use ($search) {
@@ -1454,6 +1506,215 @@ class PpicPackagingCheckController extends Controller
         return response()->json(['success' => true, 'details' => $details]);
     }
 
+    public function calculatorPrint(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.packaging-check.view'), 403);
+
+        $request->validate([
+            'po_item_id'    => 'required|exists:t_purchase_orders_items,id',
+            'qty_produksi'  => 'required|numeric|min:0.001',
+            'packaging_ids' => 'required|array',
+            'packaging_ids.*' => 'exists:m_packaging_type,id',
+            'qty_kebutuhan' => 'nullable|array',
+        ]);
+
+        $poItem = PurchaseOrderItem::with([
+            'purchaseOrder.customer',
+            'product.brand',
+            'formula',
+            'uom',
+        ])->findOrFail($request->po_item_id);
+
+        $qtyProduksi = (float) $request->qty_produksi;
+        $customQtys = $request->input('qty_kebutuhan', []);
+
+        $packagingTypes = PackagingType::with(['product.brand', 'uom', 'supplier'])->whereIn('id', $request->packaging_ids)->get();
+        $details = [];
+
+        foreach ($packagingTypes as $pt) {
+            $qtyKebutuhan = isset($customQtys[$pt->id]) ? (float) $customQtys[$pt->id] : $qtyProduksi;
+            $stokTersedia = Stock::where('item_type', 'PackagingType')
+                ->where('item_id', $pt->id)
+                ->where('status_qc', 'Release')
+                ->sum('qty_available');
+            $cukup = $stokTersedia >= $qtyKebutuhan;
+            $parts = [];
+            if ($pt->product && $pt->product->brand) {
+                $parts[] = $pt->product->brand->brand_name;
+            }
+            $parts[] = $pt->package_name;
+            if ($pt->product) {
+                $parts[] = $pt->product->name;
+            }
+            if ($pt->netto && $pt->uom) {
+                $netto = $pt->netto;
+                if (floor($netto) == $netto) $netto = (int) $netto;
+                $parts[] = $netto . ' ' . $pt->uom->symbol;
+            }
+            $supplierName = $pt->supplier?->supplier_name;
+            $details[] = [
+                'packaging_type_id'    => $pt->id,
+                'nama_kemasan'         => implode(' ', $parts),
+                'supplier_name'        => $supplierName,
+                'qty_kebutuhan'        => $qtyKebutuhan,
+                'stok_gudang'          => $stokTersedia,
+                'status_ketersediaan'  => $cukup ? 'CUKUP' : 'KURANG',
+                'selisih_kekurangan'   => $cukup ? 0 : $qtyKebutuhan - $stokTersedia,
+            ];
+        }
+
+        $fpdf = new \App\Fpdf\PackagingCheckCalculatorPrintFpdf(
+            $poItem,
+            $qtyProduksi,
+            $details,
+        );
+
+        $content = $fpdf->build();
+
+        return response($content, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $fpdf->getFilename() . '"',
+        ]);
+    }
+
+    public function calculateShowPreview(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.packaging-check.view'), 403);
+
+        $request->validate([
+            'check_id' => 'required|exists:t_ppic_packaging_check,id',
+        ]);
+
+        $check = PpicPackagingCheck::with([
+            'details.packagingType.product.brand',
+            'details.packagingType.uom',
+            'details.packagingType.supplier',
+            'details.stockReserve',
+            'details.prItem',
+            'purchaseOrder',
+        ])->findOrFail($request->check_id);
+
+        $today = \Carbon\Carbon::today()->toDateString();
+        $poNumber = $check->purchaseOrder?->po_number;
+
+        // Stok live per packaging type
+        $packagingTypeIds = $check->details->pluck('packaging_type_id')->unique()->filter()->values();
+
+        $stokRows = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'PackagingType')
+            ->where('warehouses_category', 'Gudang Bahan Pengemas')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereIn('item_id', $packagingTypeIds)
+            ->selectRaw('item_id, SUM(qty_available) as total_available')
+            ->groupBy('item_id')
+            ->pluck('total_available', 'item_id');
+
+        // Stock reserve: Pending & Consumed untuk check ini
+        $pendingQtyByPT    = collect();
+        $consumedQtyByPT   = collect();
+        $pendingDetailByPT = collect();
+        $consumedDetailByPT = collect();
+
+        if ($poNumber) {
+            $reserves = StockReserve::where('reference_no', $poNumber)
+                ->whereIn('status', ['Pending', 'Consumed'])
+                ->where('ppic_packaging_check_id', $check->id)
+                ->whereHas('stock', fn($q) => $q->where('item_type', 'PackagingType'))
+                ->with('stock')
+                ->get();
+
+            $pendingReserves  = $reserves->where('status', 'Pending');
+            $consumedReserves = $reserves->where('status', 'Consumed');
+
+            $pendingQtyByPT  = $pendingReserves->groupBy(fn($r) => $r->stock?->item_id)->map->sum('qty_number');
+            $consumedQtyByPT = $consumedReserves->groupBy(fn($r) => $r->stock?->item_id)->map->sum('qty_number');
+
+            $pendingDetailByPT = $pendingReserves
+                ->groupBy(fn($r) => $r->stock?->item_id)
+                ->map(fn($group) => $group->map(fn($r) => [
+                    'batch_number' => $r->stock?->batch_number ?? '-',
+                    'qty'          => (float) $r->qty_number,
+                ]));
+
+            $consumedDetailByPT = $consumedReserves
+                ->groupBy(fn($r) => $r->stock?->item_id)
+                ->map(fn($group) => $group->map(fn($r) => [
+                    'batch_number' => $r->stock?->batch_number ?? '-',
+                    'qty'          => (float) $r->qty_number,
+                ]));
+        }
+
+        $details = $check->details->map(function ($detail) use ($stokRows, $pendingQtyByPT, $consumedQtyByPT, $pendingDetailByPT, $consumedDetailByPT) {
+            $pt = $detail->packagingType;
+            $ptId = $detail->packaging_type_id;
+
+            // Nama kemasan
+            $parts = [];
+            if ($pt) {
+                if ($pt->product?->brand) $parts[] = $pt->product->brand->brand_name;
+                $parts[] = $pt->package_name;
+                if ($pt->product)          $parts[] = $pt->product->name;
+                if ($pt->netto && $pt->uom) {
+                    $n = (float) $pt->netto;
+                    $parts[] = ($n == (int)$n ? (int)$n : $n) . ' ' . $pt->uom->symbol;
+                }
+            }
+            $namaKemasan  = implode(' ', $parts) ?: '-';
+            $supplierId   = $pt?->supplier_id ?? $detail->supplier_id;
+            $supplierName = $pt?->supplier?->supplier_name ?? ($detail->supplier?->supplier_name ?? '-');
+
+            $qtyKebutuhan  = (float) $detail->qty_kebutuhan;
+            $stokGudang    = (float) ($stokRows[$ptId] ?? 0);
+            $pendingQty    = (float) ($pendingQtyByPT->get($ptId) ?? 0);
+            $consumedQty   = (float) ($consumedQtyByPT->get($ptId) ?? 0);
+            $totalBooked   = $pendingQty + $consumedQty;
+
+            $isBooked = $totalBooked >= $qtyKebutuhan;
+            $totalStok = $stokGudang + $totalBooked;
+
+            $status  = ($isBooked || $totalStok >= $qtyKebutuhan) ? 'CUKUP' : 'KURANG';
+            $selisih = $isBooked ? 0.0 : max(0.0, round($qtyKebutuhan - $totalStok, 3));
+
+            if ($isBooked) {
+                $status  = 'CUKUP';
+                $selisih = 0.0;
+            }
+
+            $prSubmitted = !is_null($detail->pr_item_id);
+            $reserveStatus = $detail->stockReserve?->status;
+            $reserveConsumed = $reserveStatus && !in_array($reserveStatus, ['Pending', 'Cancelled']);
+
+            return [
+                'id'                     => $detail->id,
+                'packaging_type_id'      => $ptId,
+                'nama_kemasan'           => $namaKemasan,
+                'supplier_id'            => $supplierId,
+                'supplier_name'          => $supplierName,
+                'qty_kebutuhan'          => round($qtyKebutuhan, 3),
+                'stok_gudang'            => round($stokGudang, 3),
+                'status_ketersediaan'    => $status,
+                'selisih_kekurangan'     => $selisih,
+                'is_booked'              => $isBooked,
+                'booked_pending_qty'     => round($pendingQty, 3),
+                'booked_consumed_qty'    => round($consumedQty, 3),
+                'booked_pending_details' => ($pendingDetailByPT->get($ptId) ?? collect())->values()->toArray(),
+                'booked_consumed_details'=> ($consumedDetailByPT->get($ptId) ?? collect())->values()->toArray(),
+                'reserve_status'         => $reserveStatus,
+                'reserve_consumed'       => $reserveConsumed,
+                'stock_reserve_id'       => $detail->stock_reserve_id,
+                'pr_submitted'           => $prSubmitted,
+                'pr_item_id'             => $detail->pr_item_id,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'details' => $details,
+        ]);
+    }
+
     public function show(PpicPackagingCheck $check)
     {
         abort_unless(auth()->user()->can('ppic.packaging-check.view'), 403);
@@ -1531,9 +1792,14 @@ class PpicPackagingCheckController extends Controller
             }
         }
 
+        $eligibleBulkBooking = $check->details->filter(function ($d) use ($sisaStokByDetail) {
+            return is_null($d->stock_reserve_id)
+                && ($sisaStokByDetail[$d->id] ?? 0) >= (float) $d->qty_kebutuhan;
+        })->count();
+
         $page = 'PPIC - Cek Kebutuhan Kemasan';
 
-        return view('pages.admin.ppic.packaging_check.show', compact('check', 'page', 'suppliersByDetail', 'sisaStokByDetail', 'batchInfoByDetail'));
+        return view('pages.admin.ppic.packaging_check.show', compact('check', 'page', 'suppliersByDetail', 'sisaStokByDetail', 'batchInfoByDetail', 'eligibleBulkBooking'));
     }
 
     public function searchPackagingTypes(Request $request)
@@ -1543,18 +1809,20 @@ class PpicPackagingCheckController extends Controller
         $offset = ($page - 1) * $limit;
         $search = $request->get('search', '');
 
-        $query = Stock::query()
-            ->where('item_type', 'PackagingType')
-            ->where('warehouses_category', 'Gudang Bahan Pengemas')
-            ->where('status_qc', 'Release')
-            ->join('m_packaging_type', 't_stock.item_id', '=', 'm_packaging_type.id')
+        $query = PackagingType::query()
+            ->leftJoin('t_stock', function ($join) {
+                $join->on('m_packaging_type.id', '=', 't_stock.item_id')
+                    ->where('t_stock.item_type', 'PackagingType')
+                    ->where('t_stock.status_qc', 'Release');
+            })
             ->leftJoin('m_supplier', 'm_packaging_type.supplier_id', '=', 'm_supplier.id')
             ->leftJoin('m_products', 'm_packaging_type.product_id', '=', 'm_products.id')
             ->leftJoin('m_brand', 'm_products.brand_id', '=', 'm_brand.id')
             ->leftJoin('m_uom', 'm_packaging_type.uom_id', '=', 'm_uom.id')
+            ->where('m_packaging_type.is_active', 1)
             ->whereNotIn('m_packaging_type.type', ['Primary Master', 'Secondary Master'])
-            ->select('t_stock.item_id as id', 'm_packaging_type.package_name', 'm_packaging_type.type', 'm_packaging_type.supplier_id', 'm_supplier.supplier_name', 'm_brand.brand_name', 'm_products.name as product_name', 'm_packaging_type.netto', 'm_uom.symbol as uom_symbol', \DB::raw('SUM(t_stock.qty_available) as total_stok'))
-            ->groupBy('t_stock.item_id', 'm_packaging_type.package_name', 'm_packaging_type.type', 'm_packaging_type.supplier_id', 'm_supplier.supplier_name', 'm_brand.brand_name', 'm_products.name', 'm_packaging_type.netto', 'm_uom.symbol');
+            ->select('m_packaging_type.id', 'm_packaging_type.package_name', 'm_packaging_type.type', 'm_packaging_type.supplier_id', 'm_supplier.supplier_name', 'm_brand.brand_name', 'm_products.name as product_name', 'm_packaging_type.netto', 'm_uom.symbol as uom_symbol', \DB::raw('COALESCE(SUM(t_stock.qty_available), 0) as total_stok'))
+            ->groupBy('m_packaging_type.id', 'm_packaging_type.package_name', 'm_packaging_type.type', 'm_packaging_type.supplier_id', 'm_supplier.supplier_name', 'm_brand.brand_name', 'm_products.name', 'm_packaging_type.netto', 'm_uom.symbol');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -1642,33 +1910,18 @@ class PpicPackagingCheckController extends Controller
                     'created_by' => Auth::id(),
                 ]);
 
-                $today = \Carbon\Carbon::today()->toDateString();
-
                 foreach ($validated['packaging_types'] as $ptData) {
                     $packagingType = PackagingType::find($ptData['packaging_type_id']);
 
                     $qtyKebutuhan = (float) $ptData['qty_kebutuhan'];
 
-                    $stokGudang = Stock::where('status_qc', 'Release')
-                        ->where('item_type', 'PackagingType')
-                        ->where('warehouses_category', 'Gudang Bahan Pengemas')
-                        ->where(function ($q) use ($today) {
-                            $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
-                        })
-                        ->where('item_id', $packagingType->id)
-                        ->sum('qty_available');
-
-                    $stokGudang = (float) $stokGudang;
-                    $status = $stokGudang >= $qtyKebutuhan ? 'CUKUP' : 'KURANG';
-                    $selisih = max(0.0, $qtyKebutuhan - $stokGudang);
-
+                    // status_ketersediaan & selisih_kekurangan tidak disimpan ke DB
+                    // — dihitung live saat ditampilkan (realtime dari stok)
                     PpicPackagingCheckDetail::create([
-                        'check_id' => $check->id,
+                        'check_id'          => $check->id,
                         'packaging_type_id' => $packagingType->id,
-                        'supplier_id' => $packagingType->supplier_id,
-                        'qty_kebutuhan' => $qtyKebutuhan,
-                        'status_ketersediaan' => $status,
-                        'selisih_kekurangan' => $selisih,
+                        'supplier_id'       => $packagingType->supplier_id,
+                        'qty_kebutuhan'     => $qtyKebutuhan,
                     ]);
                 }
 
@@ -2125,8 +2378,7 @@ class PpicPackagingCheckController extends Controller
         ]);
 
         try {
-            $details = PpicPackagingCheckDetail::with('stockReserve')
-                ->whereIn('id', $validated['detail_ids'])
+            $details = PpicPackagingCheckDetail::whereIn('id', $validated['detail_ids'])
                 ->whereNotNull('stock_reserve_id')
                 ->get();
 
@@ -2138,12 +2390,19 @@ class PpicPackagingCheckController extends Controller
             $errors = [];
 
             foreach ($details as $detail) {
-                if (!$detail->stockReserve || $detail->stockReserve->status !== 'Pending') {
-                    $errors[] = ($detail->packagingType?->package_name ?? '-') . ': booking sudah dikonsumsi atau tidak valid.';
+                $reserves = \App\Models\StockReserve::where('ppic_packaging_check_id', $check->id)
+                    ->where('status', 'Pending')
+                    ->whereHas('stock', fn($q) => $q->where('item_id', $detail->packaging_type_id)->where('item_type', 'PackagingType'))
+                    ->get();
+
+                if ($reserves->isEmpty()) {
+                    $errors[] = ($detail->packagingType?->package_name ?? '-') . ': tidak ada booking aktif.';
                     continue;
                 }
 
-                $this->stockService->cancelBooking($detail->stockReserve, Auth::id());
+                foreach ($reserves as $reserve) {
+                    $this->stockService->cancelBooking($reserve, Auth::id());
+                }
 
                 $detail->update([
                     'stock_reserve_id'    => null,
@@ -2151,6 +2410,20 @@ class PpicPackagingCheckController extends Controller
                     'selisih_kekurangan'  => 0,
                 ]);
                 $successCount++;
+            }
+
+            if ($successCount > 0) {
+                $whsDiv = \App\Models\Division::where('code_div', 'WHS')->first();
+                if ($whsDiv) {
+                    \App\Models\Notification::create([
+                        'title'          => 'Pembatalan Booking Bahan Pengemas oleh PPIC',
+                        'message'        => Auth::user()->name . ' membatalkan ' . $successCount . ' booking bahan pengemas untuk PO ' . $check->purchaseOrder->po_number . ' (Produk: ' . ($check->poItem?->product?->name ?? '-') . '). Stok dikembalikan ke gudang.',
+                        'type'           => 'warning',
+                        'redirect_url'   => route('warehouse.gudang-bk.booking-releases'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $whsDiv->id,
+                    ]);
+                }
             }
 
             $msg = $successCount > 0

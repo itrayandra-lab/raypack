@@ -391,7 +391,7 @@ class MixingController extends Controller
                     'nama_bahan'     => $fd->ingredientMaster?->name ?? '-',
                     'persentase'     => $fd->percentage,
                     'batch_no'       => $penimbangan?->batch_no ?? '-',
-                    'qty_dibutuhkan' => $penimbangan?->qty_required ?? 0,
+                    'qty_dibutuhkan' => round(((float) $fd->percentage / 100) * (float) ($check->total_produksi ?? 0), 3),
                     'qty_ditimbang'  => $penimbangan?->qty_actual ?? 0,
                 ];
             });
@@ -524,7 +524,7 @@ class MixingController extends Controller
                     'nama_bahan'     => $fd->ingredientMaster?->name ?? '-',
                     'persentase'     => $fd->percentage,
                     'batch_no'       => $penimbangan?->batch_no ?? '-',
-                    'qty_dibutuhkan' => $penimbangan?->qty_required ?? 0,
+                    'qty_dibutuhkan' => round(((float) $fd->percentage / 100) * (float) ($check->total_produksi ?? 0), 3),
                     'qty_ditimbang'  => $penimbangan?->qty_actual ?? 0,
                     'is_checked'     => $isChecked,
                 ];
@@ -634,7 +634,6 @@ class MixingController extends Controller
                 $checkDetailId = $cd?->id;
 
                 $penimbangan = $penimbanganItems->firstWhere('ingredient_master_id', $fd->ingredient_master_id);
-
                 // Status dari t_mixing_bahan_baku berdasarkan check_detail_id
                 $bbMixing = $mixing?->bahanBaku->first(fn($bb) => $checkDetailId !== null
                     ? $bb->check_detail_id === $checkDetailId
@@ -649,7 +648,7 @@ class MixingController extends Controller
                     'nama_bahan'     => $fd->ingredientMaster?->name ?? '-',
                     'persentase'     => $fd->percentage,
                     'batch_no'       => $penimbangan?->batch_no ?? '-',
-                    'qty_dibutuhkan' => $penimbangan?->qty_required ?? 0,
+                    'qty_dibutuhkan' => round(((float) $fd->percentage / 100) * (float) ($check->total_produksi ?? 0), 3),
                     'qty_ditimbang'  => $penimbangan?->qty_actual ?? 0,
                     'is_checked'     => $isChecked,
                 ];

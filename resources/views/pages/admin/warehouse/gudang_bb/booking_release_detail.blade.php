@@ -84,7 +84,6 @@
                                     <th style="width:1%;white-space:nowrap;">No</th>
                                     <th style="width:40%;">Nama Bahan</th>
                                     <th style="width:14%;">No. Batch BB</th>
-                                    <th style="width:10%;">Stok Total Saat Ini</th>
                                     <th style="width:10%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:10%;">Qty Booking</th>
                                     <th style="width:8%;">Status</th>
@@ -121,12 +120,6 @@
                                     <td>{{ $batchNo }}</td>
                                     <td class="text-right">
                                         @if($is_unlimited) Unlimited
-                                        @else{{ fmt_qty($qtyTotal) }} gr
-                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
-                                        @endif
-                                    </td>
-                                    <td class="text-right">
-                                        @if($is_unlimited) Unlimited
                                         @else{{ fmt_qty($qtyAvail) }} gr
                                         @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
                                         @endif
@@ -159,7 +152,6 @@
                                     <th style="width:1%;white-space:nowrap;">No</th>
                                     <th style="width:22%;">Nama Bahan</th>
                                     <th style="width:12%;">No. Batch BB</th>
-                                    <th style="width:8%;">Stok Total Saat Ini</th>
                                     <th style="width:8%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:8%;">Qty Booking</th>
                                     <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
@@ -190,12 +182,39 @@
                                     $origTotal = $br['orig_total'] ?? 0;
                                     $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
                                     $reserveId = $br['reserve_id'] ?? null;
-                                    $is_unlimited = $br['is_unlimited'] ?? false;
+                                     $is_unlimited = $br['is_unlimited'] ?? false;
+                                     $no_booking = $br['no_booking'] ?? false;
+                                     $kebutuhan = $br['kebutuhan'] ?? 0;
+                                     $weighedQty = (float)($br['weighed_qty'] ?? 0);
+                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
+                                     $isWeighed = $weighedQty > 0;
+                                     $isBookable = $isWeighed || $consumedQty !== null;
+                                     $defaultQty = $isWeighed ? $weighedQty : $qty;
+                                     if ($consumedQty !== null) {
+                                         $defaultQty = $consumedQty;
+                                     }
+                                     $selisih = $defaultQty - $qty;
                                 @endphp
-                                <tr>
+                                @if($no_booking)
+                                <tr class="text-muted" style="background:#f9f9f9;">
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;"></td>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $no }}</td>
+                                    <td><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>
+                                    <td>-</td>
+                                    <td class="text-right">
+                                        @if($is_unlimited) Unlimited
+                                        @else{{ fmt_qty($qtyAvail) }} gr
+                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ fmt_qty($kebutuhan) }} gr</td>
+                                    <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
+                                </tr>
+                                @else
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
-                                        <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]" checked
+                                        <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]"
                                             value="1"
+                                            {{ $isBookable ? 'checked' : 'disabled' }}
                                             data-reserve-id="{{ $reserveId }}"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}">
                                         <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
@@ -205,37 +224,34 @@
                                     <td>{{ $batchNo }}</td>
                                     <td class="text-right">
                                         @if($is_unlimited) Unlimited
-                                        @else{{ fmt_qty($qtyTotal) }} gr
-                                        @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origTotal) }} {{ $origUomSymbol }}@endif
-                                        @endif
-                                    </td>
-                                    <td class="text-right">
-                                        @if($is_unlimited) Unlimited
                                         @else{{ fmt_qty($qtyAvail) }} gr
                                         @if($origUomSymbol !== 'gr' && $origUomSymbol !== 'ml')<br>{{ fmt_qty($origAvail) }} {{ $origUomSymbol }}@endif
                                         @endif
                                     </td>
                                     <td class="text-right">{{ fmt_qty($qty) }} gr</td>
-                                    @php
-                                        $defaultQty = $qty;
-                                        $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
-                                        if ($consumedQty !== null) {
-                                            $defaultQty = $consumedQty;
-                                        }
-                                    @endphp
                                     <td>
+                                        @if($isBookable)
                                         <input type="number" class="form-control input-sm qty-keluar-item"
                                             name="items[{{ $rowIdx }}][qty]"
                                             value="{{ is_float($defaultQty) ? $defaultQty : (float) $defaultQty }}"
                                             step="0.001" min="0.001"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
+                                            data-weighed-qty="{{ is_float($weighedQty) ? $weighedQty : (float) $weighedQty }}"
                                             style="width:100px;display:inline-block;"> gr
+                                        @if($isWeighed)
+                                        <span class="weighed-label"><i class="fa fa-balance-scale"></i> Sudah Ditimbang: {{ fmt_qty($weighedQty) }} gr</span>
+                                        <span class="selisih-{{ $selisih < 0 ? 'neg' : ($selisih > 0 ? 'pos' : 'zero') }}"><i class="fa fa-minus-circle"></i> Selisih: {{ fmt_qty($selisih) }} gr</span>
+                                        @endif
                                         @if($consumedQty !== null)
                                         <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr</span>
+                                        @endif
+                                        @else
+                                        <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
                                         @endif
                                     </td>
                                 </tr>
                                 @php $rowIdx++; @endphp
+                                @endif
                                 @endfor
                                 @endforeach
                             </tbody>
@@ -297,6 +313,8 @@
 .qty-keluar-item {
     border: 2px solid #d73925 !important;
     background: #fff8f8 !important;
+    font-weight: bold !important;
+    font-style: italic !important;
 }
 tr.row-checked {
     background-color: #cce5ff !important;
@@ -314,6 +332,43 @@ tr.row-done .qty-keluar-item {
     display: block;
     margin-top: 2px;
     white-space: nowrap;
+}
+.weighed-label {
+    font-size: 10px;
+    color: #337ab7;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-neg {
+    font-size: 10px;
+    color: #d73925;
+    font-weight: 600;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-pos {
+    font-size: 10px;
+    color: #28a745;
+    font-weight: 600;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.selisih-zero {
+    font-size: 10px;
+    color: #888;
+    display: block;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.check-batch-item:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.table-bordered>tbody>tr>td, .table-bordered>tbody>tr>th, .table-bordered>tfoot>tr>td, .table-bordered>tfoot>tr>th, .table-bordered>thead>tr>td, .table-bordered>thead>tr>th {
+    border: 1px solid #d0cbcb;
 }
 </style>
 @endpush

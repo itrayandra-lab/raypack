@@ -43,6 +43,9 @@
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                     <div style="display:flex;gap:6px;align-items:center;">
+                        <a href="{{ route('ppic.material-check.print', $data->id) }}" target="_blank" class="btn btn-info btn-sm" style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
+                            <i class="fa fa-print"></i> Print PDF
+                        </a>
                         <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
                             style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                             onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
@@ -418,7 +421,7 @@
                         var nama = $(this).find('strong').first().text().trim();
                         $(this).find('.col-aksi').html(
                             '<div style="display:flex;gap:3px;align-items:center;">' +
-                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + detail.stok_gudang + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
                             '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
                             '</div>'
                         );
@@ -1010,11 +1013,13 @@
             var id = $(this).data('detail-id');
             var nama = $(this).data('nama');
             var qty = $(this).data('qty');
+            var qtyKebutuhan = $(this).data('qty-kebutuhan');
+            var stokTersedia = $(this).data('stok-tersedia');
             $('#konfirmasi-detail-id').val(id);
             $('#konfirmasi-nama-bahan').text(nama);
             $('#konfirmasi-qty').text(formatNum(qty) + ' gr');
             $('#konfirmasi-qty-hidden').val(qty);
-            $('#konfirmasi-notes').val('Apakah bahan *' + nama + '* tersedia di gudang? Kebutuhan: ' + formatNum(qty) + ' gr untuk Produk *{{ $_prodDisplayModal }}* (PO: {{ $_poN }}).');
+            $('#konfirmasi-notes').val('Mohon cek ketersediaan bahan berikut:\n\n*Bahan:* ' + nama + '\n*Kebutuhan:* ' + formatNum(qtyKebutuhan) + ' gr\n*Kekurangan:* ' + formatNum(qty) + ' gr\n*Stok tersedia saat ini:* ' + formatNum(stokTersedia) + ' gr\n*Produk:* {{ $_prodDisplayModal }}\n*PO:* {{ $_poN }}\n\nTolong cek segera.');
 
             var $sel = $('#konfirmasi-receiver');
             $sel.empty().append('<option value="">-- Pilih Penerima --</option>');
@@ -1723,7 +1728,7 @@
                 }
                 tbody.append('<tr>' +
                     '<td>' + (i + 1) + '</td>' +
-                    '<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><input type="hidden" name="items[' + i + '][nama]" value="' + $('<span>').text(d.nama_bahan || '').html() + '"><input type="hidden" name="items[' + i + '][qty]" value="' + d.selisih_kekurangan + '"><strong>' + $('<span>').text(d.nama_bahan || '').html() + '</strong></td>' +
+                    '<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><input type="hidden" name="items[' + i + '][nama]" value="' + $('<span>').text(d.nama_bahan || '').html() + '"><input type="hidden" name="items[' + i + '][qty]" value="' + d.selisih_kekurangan + '"><input type="hidden" name="items[' + i + '][qty_kebutuhan]" value="' + d.qty_kebutuhan + '"><input type="hidden" name="items[' + i + '][stok_tersedia]" value="' + d.stok_gudang + '"><strong>' + $('<span>').text(d.nama_bahan || '').html() + '</strong></td>' +
                     '<td>' + formatNum(d.selisih_kekurangan) + ' gr</td>' +
                     '<td>' + statusTxt + '</td>' +
                     '</tr>');
@@ -1803,7 +1808,9 @@
                 var item = items[i];
                 var notes = notesTemplate
                     .replace(/\{nama_bahan\}/g, item.nama)
-                    .replace(/\{qty\}/g, formatNum(parseFloat(item.qty)));
+                    .replace(/\{qty_kebutuhan\}/g, formatNum(parseFloat(item.qty_kebutuhan)))
+                    .replace(/\{qty\}/g, formatNum(parseFloat(item.qty)))
+                    .replace(/\{stok_tersedia\}/g, formatNum(parseFloat(item.stok_tersedia)));
 
                 $.ajax({
                     url: '{{ route('discussion.action-request.send') }}',

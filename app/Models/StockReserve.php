@@ -23,7 +23,6 @@ class StockReserve extends Model
         'product_id',
         'ppic_material_check_id',
         'ppic_packaging_check_id',
-        'ppic_packaging_check_detail_id',
     ];
 
     protected $casts = [
@@ -60,11 +59,6 @@ class StockReserve extends Model
     public function ppicPackagingCheck()
     {
         return $this->belongsTo(\App\Models\PpicPackagingCheck::class, 'ppic_packaging_check_id');
-    }
-
-    public function ppicPackagingCheckDetail()
-    {
-        return $this->belongsTo(\App\Models\PpicPackagingCheckDetail::class, 'ppic_packaging_check_detail_id');
     }
 
     public function scopePending($query)

@@ -325,21 +325,9 @@ class FormulaController extends Controller
                 ->with('error', 'Hanya sample request yang sudah disetujui yang bisa dibuat formulasi');
         }
 
-        $currentYear = date('Y');
         $currentDate = date('dmy'); 
 
-        $lastFormula = Formula::whereYear('created_at', $currentYear)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $sequentialNo = 1;
-        if ($lastFormula && $lastFormula->formula_no) {
-            // Extract sequential number from formula_no (format: LCA/####/###/ddmmyy)
-            $parts = explode('/', $lastFormula->formula_no);
-            if (count($parts) >= 2 && is_numeric($parts[1])) {
-                $sequentialNo = intval($parts[1]) + 1;
-            }
-        }
+        $sequentialNo = Formula::nextMonthlySequence();
 
         $sequentialNoPadded = str_pad($sequentialNo, 4, '0', STR_PAD_LEFT);
         $trialNo = 1;
@@ -397,7 +385,7 @@ class FormulaController extends Controller
             'type_request' => 'required|string',
             'product_purpose' => 'required|string',
             'product_name' => 'required|string|max:255',
-            'trial_no' => 'required|string|max:50',
+            'trial_no' => 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_company,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
@@ -516,8 +504,19 @@ class FormulaController extends Controller
             $q->where('code_div', 'RND');
         })->get();
         $companies = Company::orderBy('nama', 'asc')->get();
+        $nonSampleIngredientIds = IngredientsTechnical::whereNotNull('ingredient_master_id')
+            ->where(function ($q) {
+                $q->where('type_stock', '!=', 'sample')
+                    ->orWhereNull('type_stock');
+            })
+            ->pluck('ingredient_master_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
         $sampleIngredientIds = IngredientsTechnical::where('type_stock', 'sample')
             ->whereNotNull('ingredient_master_id')
+            ->whereNotIn('ingredient_master_id', $nonSampleIngredientIds)
             ->pluck('ingredient_master_id')
             ->unique()
             ->values()
@@ -534,11 +533,19 @@ class FormulaController extends Controller
             })
             ->toArray();
 
+        $typeStockMap = IngredientsTechnical::whereIn('ingredient_master_id', $formula->details->pluck('ingredient_master_id'))
+            ->whereNotNull('supplier_id')
+            ->get()
+            ->mapWithKeys(function ($it) {
+                return [$it->ingredient_master_id . ':' . $it->supplier_id => $it->type_stock];
+            })
+            ->toArray();
+
         $functions = IngredientFunction::all();
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.edit', compact(
-            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'functions', 'uoms'
+            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'typeStockMap', 'functions', 'uoms'
         ));
     }
 
@@ -551,8 +558,13 @@ class FormulaController extends Controller
 
         $query = IngredientMaster::query()
             ->select('m_ingredient_master.*')
-            ->selectRaw('EXISTS (SELECT 1 FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND m_ingredients_technical.type_stock = "sample") as is_sample')
+            ->selectRaw('IFNULL((SELECT GROUP_CONCAT(DISTINCT m_ingredients_technical.type_stock ORDER BY FIELD(m_ingredients_technical.type_stock, "gudang", "sample")) FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id), "") as type_stocks')
             ->selectRaw('(SELECT MAX(CASE status WHEN "Discontinued" THEN 3 WHEN "Depleted" THEN 2 WHEN "Available" THEN 1 ELSE 0 END) FROM m_ingredients_technical WHERE m_ingredients_technical.ingredient_master_id = m_ingredient_master.id AND status IS NOT NULL) as status_priority')
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('m_ingredients_technical')
+                    ->whereColumn('m_ingredients_technical.ingredient_master_id', 'm_ingredient_master.id');
+            })
             ->orderBy('name');
 
         if ($search) {
@@ -565,17 +577,54 @@ class FormulaController extends Controller
         return response()->json([
             'results'    => $results->map(function ($im) {
                 $statusMap = [3 => 'Discontinued', 2 => 'Depleted', 1 => 'Available'];
-                return [
-                    'id'        => $im->id,
-                    'text'      => $im->name,
-                    'is_sample' => (bool) $im->is_sample,
-                    'status'    => $statusMap[(int) $im->status_priority] ?? null,
-                ];
-            }),
+                $status = $statusMap[(int) $im->status_priority] ?? null;
+
+                $stocks = $im->type_stocks ? array_filter(array_map('trim', explode(',', $im->type_stocks))) : [];
+                if (!$stocks) {
+                    $stocks = ['gudang'];
+                }
+                $stocks = array_values(array_unique($stocks));
+
+                return array_map(function ($stock) use ($im, $status) {
+                    return [
+                        'id'         => $im->id . '|' . $stock,
+                        'text'       => $im->name,
+                        'type_stock' => $stock,
+                        'is_sample'  => $stock === 'sample',
+                        'status'     => $status,
+                    ];
+                }, $stocks);
+            })->flatten(1),
             'pagination' => [
                 'more' => ($offset + $limit) < $total,
             ],
         ]);
+    }
+
+    private function resolveFormulaNoForTrial(Formula $formula, $trialNo): array
+    {
+        $parts = explode('/', $formula->formula_no);
+        $parts[2] = Formula::formatTrialSegment($trialNo);
+        $candidate = implode('/', $parts);
+
+        $taken = Formula::where('formula_no', $candidate)
+            ->where('id', '!=', $formula->id)
+            ->exists();
+
+        if (!$taken) {
+            return ['formula_no' => $candidate, 'sequence_no' => $formula->sequence_no];
+        }
+
+        $nextSeq = Formula::nextMonthlySequence();
+        do {
+            $parts[1] = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
+            $candidate = implode('/', $parts);
+            $nextSeq++;
+        } while (Formula::where('formula_no', $candidate)
+            ->where('id', '!=', $formula->id)
+            ->exists());
+
+        return ['formula_no' => $candidate, 'sequence_no' => $nextSeq - 1];
     }
 
     public function update(Request $request, $id)
@@ -626,7 +675,7 @@ class FormulaController extends Controller
                     $rules[$field] = 'required|date';
                     break;
                 case 'trial_no':
-                    $rules[$field] = 'required|string|max:50';
+                    $rules[$field] = 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/';
                     break;
                 case 'sales_id':
                     $rules[$field] = 'nullable|exists:m_company,id';
@@ -654,17 +703,16 @@ class FormulaController extends Controller
             }
 
             if ($field === 'trial_no') {
-                $currentFormulaNo = $formula->formula_no;
-                $formulaNoparts = explode('/', $currentFormulaNo);
-                $trialFormatted = str_pad($value, 3, '0', STR_PAD_LEFT);
-                $formulaNoparts[2] = $trialFormatted;
-                $newFormulaNo = implode('/', $formulaNoparts);
+                $resolved = $this->resolveFormulaNoForTrial($formula, $value);
 
                 $formula->update([
                     'trial_no' => $value,
-                    'formula_no' => $newFormulaNo,
+                    'formula_no' => $resolved['formula_no'],
+                    'sequence_no' => $resolved['sequence_no'],
                     'updated_by' => Auth::id()
                 ]);
+
+                $resolvedFormulaNo = $resolved['formula_no'];
             }
             elseif ($field === 'status' && $value !== $formula->status) {
                 $oldStatus = $formula->status;
@@ -686,7 +734,8 @@ class FormulaController extends Controller
                 'success' => true,
                 'message' => 'Field berhasil diperbarui',
                 'field' => $field,
-                'value' => $value
+                'value' => $value,
+                'formula_no' => $resolvedFormulaNo ?? $formula->formula_no
             ];
 
             if ($field === 'status' && $value === 'release') {
@@ -699,7 +748,7 @@ class FormulaController extends Controller
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'product_name' => 'required|string|max:255',
-            'trial_no' => 'required|string|max:50',
+            'trial_no' => 'required|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/',
             'trial_date' => 'required|date',
             'sales_id' => 'nullable|exists:m_company,id',
             'formulator_id' => 'nullable|exists:m_employee,id',
@@ -710,17 +759,16 @@ class FormulaController extends Controller
         ]);
 
         if ($request->trial_no !== $formula->trial_no) {
-            $currentFormulaNo = $formula->formula_no;
-            $formulaNoparts = explode('/', $currentFormulaNo);
-            $trialFormatted = str_pad($request->trial_no, 3, '0', STR_PAD_LEFT);
-            $formulaNoparts[2] = $trialFormatted;
-            $newFormulaNo = implode('/', $formulaNoparts);
+            $resolved = $this->resolveFormulaNoForTrial($formula, $request->trial_no);
+            $newFormulaNo = $resolved['formula_no'];
+            $newSequenceNo = $resolved['sequence_no'];
 
             $formula->update([
                 'customer_id' => $request->customer_id,
                 'product_name' => $request->product_name,
                 'trial_no' => $request->trial_no,
                 'formula_no' => $newFormulaNo,
+                'sequence_no' => $newSequenceNo,
                 'trial_date' => $request->trial_date,
                 'sales_id' => $request->sales_id,
                 'formulator_id' => $request->formulator_id,

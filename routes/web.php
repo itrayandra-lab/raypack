@@ -114,12 +114,12 @@ Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalControl
 Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
 
 # Public Customer Sign for Purchase Order
-Route::get('/po/{po}/customer-sign/{token}', [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
-Route::post('/po/{po}/customer-sign/{token}', [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+    Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
+    Route::post('/po/{po}/customer-sign/{token}',           [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
 
 # Public Invoice Upload Bukti Pembayaran
-Route::get('/invoice/{invoiceId}/upload-payment/{token}', [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
-Route::post('/invoice/{invoiceId}/upload-payment/{token}', [InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
+Route::get('/invoice/{invoiceId}/upload-payment/{token}',   [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
+Route::post('/invoice/{invoiceId}/upload-payment/{token}',  [InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
 
 # Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
@@ -652,14 +652,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Prices (Raw Harga)
     Route::group(['prefix' => 'prices', 'as' => 'prices.'], function () {
-        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw hargas');
-        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw hargas');
-        Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw hargas');
-        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw hargas');
-        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw hargas');
-        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw hargas');
-        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw hargas');
-        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw hargas');
+        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw prices');
+        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw prices');
+        Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw prices');
+        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
+        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
+        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw prices');
+        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw prices');
+        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw prices');
     });
 
     # Marketing Routes
@@ -913,6 +913,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
         Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
         Route::get('/booking-releases',            'bookingReleases')->name('booking-releases')->middleware('permission:wh-ing.stock.view');
+Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('booking-releases.count-pending')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/detail/{id}', 'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/material-check-data', 'bookingReleasesMaterialCheck')->name('booking-releases.material-check-data')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/material-check-detail/{id}', 'bookingReleaseMcDetail')->name('booking-releases.material-check-detail')->middleware('permission:wh-ing.stock.view');
@@ -981,6 +982,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/reserves-by-stock',        'getReservesByStock')->name('api.reserves-by-stock');
         Route::get('/booking-releases',                      'bookingReleases')->name('booking-releases')->middleware('permission:wh-bk.stock.view');
         Route::get('/booking-releases/detail/{id}',          'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-bk.stock.view');
+        Route::post('/booking-releases/detail/{id}/cancel-release', 'cancelRelease')->name('booking-releases.cancel-release')->middleware('permission:wh-bk.stock.release');
         Route::get('/booking-releases/print/{id?}',          'printBookingReleases')->name('print-booking-releases')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}',                              'show')->name('show')->middleware('permission:wh-bk.stock.view');
         Route::get('/{stock}/edit',                 'edit')->name('edit')->middleware('permission:wh-bk.stock.edit');
@@ -1101,8 +1103,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('search-ingredient-usage');
             Route::get('/history', [PpicMaterialCheckController::class, 'history'])->name('history')->middleware('permission:ppic.material-check.view');
             Route::get('/history-status-counts', [PpicMaterialCheckController::class, 'getHistoryStatusCounts'])->name('history-status-counts')->middleware('permission:ppic.material-check.view');
+            Route::get('/calculator-print', [PpicMaterialCheckController::class, 'calculatorPrint'])->name('calculator-print')->middleware('permission:ppic.material-check.view');
             Route::get('/{check}/history', [PpicMaterialCheckController::class, 'getDetailHistory'])->name('detail-history')->middleware('permission:ppic.material-check.view');
             Route::get('/{check}', [PpicMaterialCheckController::class, 'show'])->name('show')->middleware('permission:ppic.material-check.view');
+            Route::get('/{check}/print', [PpicMaterialCheckController::class, 'printMaterialCheck'])->name('print')->middleware('permission:ppic.material-check.view');
             Route::post('/{check}/update-notes', [PpicMaterialCheckController::class, 'updateNotes'])->name('update-notes')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/update', [PpicMaterialCheckController::class, 'update'])->name('update')->middleware('permission:ppic.material-check.manage');
             Route::post('/{check}/create-purchase-request', [PpicMaterialCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.material-check.manage');
@@ -1126,6 +1130,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/create', [PpicPackagingCheckController::class, 'create'])->name('create')->middleware('permission:ppic.packaging-check.create');
             Route::get('/search-packaging-types', [PpicPackagingCheckController::class, 'searchPackagingTypes'])->name('search-packaging-types');
             Route::get('/calculate-preview', [PpicPackagingCheckController::class, 'calculatePreview'])->name('calculate-preview');
+            Route::get('/calculator-print', [PpicPackagingCheckController::class, 'calculatorPrint'])->name('calculator-print')->middleware('permission:ppic.packaging-check.view');
             Route::post('/', [PpicPackagingCheckController::class, 'store'])->name('store')->middleware('permission:ppic.packaging-check.create');
 
             // jangan sentuh duulu dibawha ini 
@@ -1139,11 +1144,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/get-packaging-masters', [PpicPackagingCheckController::class, 'getPackagingMasters'])->name('get-packaging-masters');
             Route::get('/search-packaging-usage', [PpicPackagingCheckController::class, 'searchPackagingUsage'])->name('search-packaging-usage')->middleware('permission:ppic.packaging-check.view');
 
+            Route::get('/calculate-show-preview', [PpicPackagingCheckController::class, 'calculateShowPreview'])->name('calculate-show-preview')->middleware('permission:ppic.packaging-check.view');
             Route::get('/{check}', [PpicPackagingCheckController::class, 'show'])->name('show')->middleware('permission:ppic.packaging-check.view');
             Route::get('/{check}/edit', [PpicPackagingCheckController::class, 'edit'])->name('edit')->middleware('permission:ppic.packaging-check.manage');
             Route::put('/{check}', [PpicPackagingCheckController::class, 'update'])->name('update')->middleware('permission:ppic.packaging-check.manage');
             Route::delete('/{check}', [PpicPackagingCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.packaging-check.manage');
-            Route::post('/{check}/refresh-stock', [PpicPackagingCheckController::class, 'refreshStock'])->name('refresh-stock')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/create-purchase-request', [PpicPackagingCheckController::class, 'createPurchaseRequest'])->name('create-purchase-request')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/bulk-purchase-request', [PpicPackagingCheckController::class, 'bulkCreatePurchaseRequest'])->name('bulk-purchase-request')->middleware('permission:ppic.packaging-check.manage');
             Route::post('/{check}/cancel-purchase-request', [PpicPackagingCheckController::class, 'cancelPurchaseRequest'])->name('cancel-purchase-request')->middleware('permission:ppic.packaging-check.manage');
@@ -1173,13 +1178,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/calculate-production', [ProduksiController::class, 'calculateProduction'])->name('calculate-production')->middleware('permission:ppic.produksi.view');
+            Route::get('/calculate-production-preview', [ProduksiController::class, 'calculateProductionPreview'])->name('calculate-production-preview')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengolahan-batch-calculator', [ProduksiController::class, 'printCatatanPengolahanBatchCalculator'])->name('print-catatan-pengolahan-batch-calculator')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
-            Route::post('/penimbangan/{item}/proses', [PenimbanganController::class, 'store'])->name('penimbangan.store')->middleware('permission:ppic.produksi.create');
             Route::post('/penimbangan/{item}/selesai', [PenimbanganController::class, 'finish'])->name('penimbangan.finish')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/pending', [PenimbanganController::class, 'pending'])->name('penimbangan.pending')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/lanjut-proses', [PenimbanganController::class, 'lanjutProses'])->name('penimbangan.lanjut-proses')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/tandai-ditimbang', [PenimbanganController::class, 'tandaiDitimbang'])->name('penimbangan.tandai')->middleware('permission:ppic.produksi.update');
+            Route::post('/penimbangan/{item}/update-notes', [PenimbanganController::class, 'updateNotes'])->name('penimbangan.update-notes')->middleware('permission:ppic.produksi.update');
 
             # From development
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

@@ -63,7 +63,7 @@ class PurchaseOrderController extends Controller
         
         if ($request->ajax()) {
             $data = PurchaseOrder::where('t_purchase_orders.type', $this->type)
-                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute'])
+                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'latestInvoice'])
                 ->select('t_purchase_orders.*')
                 ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
@@ -118,6 +118,29 @@ class PurchaseOrderController extends Controller
                 $data->whereDate('t_purchase_orders.created_at', '<=', $request->created_at_to);
             }
 
+            // Filter status invoice terakhir (LUNAS / SEBAGIAN / BELUM BAYAR)
+            if ($request->filled('invoice_status') && $request->invoice_status !== 'all') {
+                $data->whereExists(function ($q) use ($request) {
+                    $q->selectRaw('1')
+                      ->from('t_invoices as inv')
+                      ->whereColumn('inv.po_id', 't_purchase_orders.id')
+                      ->whereRaw('inv.id = (SELECT i2.id FROM t_invoices i2 WHERE i2.po_id = t_purchase_orders.id ORDER BY i2.created_at DESC, i2.id DESC LIMIT 1)')
+                      ->where(function ($q2) use ($request) {
+                          switch ($request->invoice_status) {
+                              case 'LUNAS':
+                                  $q2->where('inv.unpaid_balance', '<=', 0)->where('inv.grand_total', '>', 0);
+                                  break;
+                              case 'SEBAGIAN':
+                                  $q2->where('inv.total_paid', '>', 0)->where('inv.unpaid_balance', '>', 0);
+                                  break;
+                              case 'BELUM_BAYAR':
+                                  $q2->where('inv.total_paid', '<=', 0);
+                                  break;
+                          }
+                      });
+                });
+            }
+
             if ($filter = $request->get('filter')) {
                 switch ($filter) {
                     case 'draft':
@@ -132,9 +155,9 @@ class PurchaseOrderController extends Controller
                     case 'confirmed':
                         $data->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id');
                         break;
-                    // case 'proses':
-                    //     $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
-                    //     break;
+                    case 'proses':
+                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
+                        break;
                     // case 'kirim':
                     //     $data->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id');
                     //     break;
@@ -162,8 +185,8 @@ class PurchaseOrderController extends Controller
                     $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
                     $isPending = $row->statusOrder?->code == 'PENDING_PO';
                     $isConfirmed = $row->statusOrder?->code == 'CONFIRM_PO';
-                    // $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
-                    // $isDone = $row->statusOrder?->code == 'DONE_PO';
+                    $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
+                    $isDone = $row->statusOrder?->code == 'DONE_PO';
                     $isCanceled = in_array($row->statusOrder?->code, ['CANCELED_PO', 'CANCEL_PO']);
                     $canModify = ($isDraft || $isPending || $isConfirmed || $isCanceled) && !$hasPendingCR;
                     $canEdit   = $user->can($editPerm);
@@ -240,6 +263,25 @@ class PurchaseOrderController extends Controller
                     if ($hasPendingCR) {
                         $label .= ' <br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
                     }
+
+                    $inv = $row->latestInvoice;
+                    if ($inv) {
+                        if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
+                            $payClass = 'label-success';
+                            $payText  = 'LUNAS';
+                        } elseif ($inv->total_paid > 0) {
+                            $payClass = 'label-info';
+                            $payText  = 'SEBAGIAN';
+                        } else {
+                            $payClass = 'label-danger';
+                            $payText  = 'BELUM BAYAR';
+                        }
+                        $invNo = Auth::user()->can('view invoices')
+                            ? '<a href="' . route('invoices.show', $inv->id) . '" style="color:inherit;">' . $inv->invoice_no . '</a>'
+                            : $inv->invoice_no;
+                        $label .= ' <div class="mt-1"><span class="label ' . $payClass . '"><i class="fa fa-file-text-o"></i> ' . $invNo . ' &middot; ' . $payText . '</span></div>';
+                    }
+
                     return $label;
                 })
                 ->filterColumn('status_label', function($query, $keyword) {
@@ -279,10 +321,10 @@ class PurchaseOrderController extends Controller
             'request' => (clone $baseQuery)->whereHas('poChangeRequests', fn($q) => $q->where('status', 'pending'))->count(),
             'pending' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id')->count(),
             'confirmed' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id')->count(),
-            // 'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
+            'proses' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id')->count(),
             // 'send' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id')->count(),
             'cancel' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']))->count(),
-            // 'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
+            'finish' => (clone $baseQuery)->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'))->count()
         ];
 
         $bankAccounts = [];
@@ -424,7 +466,7 @@ class PurchaseOrderController extends Controller
     {
         $request->validate([
             'type' => 'required|in:in,out',
-            'po_number' => 'required|string', 
+            'po_number' => 'required|string|unique:t_purchase_orders,po_number', 
             'po_date' => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'brand_id' => 'nullable|exists:m_brand,id',
@@ -578,7 +620,9 @@ class PurchaseOrderController extends Controller
             'requests.typeAttribute',
             'requests.statusAttribute',
             'activeRequest.typeAttribute',
-            'activeRequest.statusAttribute'
+            'activeRequest.statusAttribute',
+            'invoices.items',
+            'invoices.paymentLogs',
         ])->findOrFail($id);
         
         $purchaseOrder->load(['category' => function($query) {
@@ -661,6 +705,7 @@ class PurchaseOrderController extends Controller
         $purchaseOrder = PurchaseOrder::with('items')->findOrFail($id);
 
         $request->validate([
+            'po_number'   => 'required|string|unique:t_purchase_orders,po_number,' . $id,
             'po_date'     => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'items'       => 'required|array|min:1',

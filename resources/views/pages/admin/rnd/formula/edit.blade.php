@@ -138,7 +138,7 @@
                 <div class="row">
                     <div class="col-md-12 text-center">
                         <div class="formula-info-header">
-                            <h4><strong>{{ $formula->formula_no }}</strong></h4>
+                            <h4 id="formula-no-header"><strong>{{ $formula->formula_no }}</strong></h4>
                             <div class="status-container-center">
                                 <div class="status-progress">
                                     <div class="status-step {{ $formula->status == 'draft' ? 'active' : ($formula->status == 'checking' || $formula->status == 'release' ? 'completed' : '') }}">
@@ -414,8 +414,13 @@
                                     <td><span class="badge badge-info">{{ $detail->phase }}</span></td>
                                     <td>
                                         {{ $detail->ingredientMaster->name ?? '-' }}
-                                        @php $ingStatus = $detail->ingredientMaster ? ($ingredientStatuses[$detail->ingredientMaster->id] ?? null) : null; @endphp
-                                        @if($detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds))
+                                        @php
+                                            $ingStatus = $detail->ingredientMaster ? ($ingredientStatuses[$detail->ingredientMaster->id] ?? null) : null;
+                                            $detailStock = $detail->supplier_id && isset($typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id])
+                                                ? $typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id]
+                                                : 'gudang';
+                                        @endphp
+                                        @if($detailStock === 'sample')
                                             <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>
                                         @endif
                                         @if($ingStatus == 'Depleted')
@@ -435,6 +440,7 @@
                                             data-phase="{{ $detail->phase }}"
                                             data-ingredient="{{ $detail->ingredient_master_id }}"
                                             data-ingredient-name="{{ $detail->ingredientMaster->name ?? '' }}"
+                                            data-ingredient-stock="{{ $detail->supplier_id && isset($typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id]) ? $typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id] : 'gudang' }}"
                                             data-ingredient-sample="{{ $detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds) ? '1' : '0' }}"
                                             data-ingredient-status="{{ $ingStatus ?? '' }}"
                                             data-supplier="{{ $detail->supplier_id }}"
@@ -721,8 +727,10 @@ $(document).ready(function() {
         templateResult: function(data) {
             if (!data.id) return data.text;
             const $result = $('<span>' + data.text + '</span>');
-            if (data.is_sample) {
+            if (data.type_stock === 'sample') {
                 $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Sample</span>');
+            } else {
+                $result.append(' <span class="badge badge-primary" style="background-color: #007bff; color: #fff; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Gudang</span>');
             }
             if (data.status === 'Depleted') {
                 $result.append(' <span class="badge badge-warning" style="background-color: #e67e22; color: #fff; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Habis</span>');
@@ -733,11 +741,13 @@ $(document).ready(function() {
         },
         templateSelection: function(data) {
             if (!data.id) return data.text;
-            const isSample = data.is_sample || (data.element && $(data.element).data('isSample'));
+            const typeStock = data.type_stock || (data.element && $(data.element).data('type-stock'));
             const status = data.status || (data.element && $(data.element).data('status'));
             const $result = $('<span>' + data.text + '</span>');
-            if (isSample) {
+            if (typeStock === 'sample') {
                 $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Sample</span>');
+            } else if (typeStock === 'gudang') {
+                $result.append(' <span class="badge badge-primary" style="background-color: #007bff; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Gudang</span>');
             }
             if (status === 'Depleted') {
                 $result.append(' <span class="badge badge-warning" style="background-color: #e67e22; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Habis</span>');
@@ -821,6 +831,16 @@ $(document).ready(function() {
                     delete pendingChanges[field];
                     console.log('Auto-save success:', field, value);
 
+                    if (field === 'trial_no' && response.formula_no) {
+                        $('#formula-no-header strong').text(response.formula_no);
+                        $('.panel-title').each(function() {
+                            var t = $(this).text();
+                            if (t.indexOf('{{ $formula->formula_no }}') !== -1) {
+                                $(this).text(t.replace('{{ $formula->formula_no }}', response.formula_no));
+                            }
+                        });
+                    }
+
                     if (field === 'netto') {
                         var newNetto = parseFloat(value);
                         if (!isNaN(newNetto) && newNetto > 0) {
@@ -880,21 +900,45 @@ $(document).ready(function() {
     });
 
     $('select[name="ingredient_master_id"]').on('change', function() {
-        const ingredientId = $(this).val();
+        const raw = $(this).val();
         const supplierSelect = $('select[name="supplier_id"]');
-        
+
         supplierSelect.empty().append('<option value="">Pilih Supplier</option>');
-        
+
+        if (!raw) return;
+
+        const parts = raw.split('|');
+        const ingredientId = parts[0];
+        const selectedStock = parts[1] || 'gudang';
+
         if (ingredientId) {
             $.ajax({
                 url: "{{ route('formula-details.suppliers', ':id') }}".replace(':id', ingredientId),
                 method: 'GET',
                 success: function(suppliers) {
+                    let preferredSupplierId = null;
+                    let sampleSupplierId = null;
                     suppliers.forEach(function(supplier) {
                         const fullName = supplier.full_name || supplier.supplier_name;
-                        supplierSelect.append('<option value="' + supplier.id + '">' + fullName + '</option>');
+                        const stockLabel = supplier.type_stock === 'sample' ? 'Sample' : 'Gudang';
+                        const option = new Option(fullName + ' (' + stockLabel + ')', supplier.id, false, false);
+                        option.setAttribute('data-type-stock', supplier.type_stock || '');
+                        option.setAttribute('data-status', supplier.status || '');
+                        supplierSelect.append(option);
+                        if (supplier.type_stock === 'sample' && sampleSupplierId === null) {
+                            sampleSupplierId = supplier.id;
+                        }
+                        if (supplier.type_stock !== 'sample' && preferredSupplierId === null) {
+                            preferredSupplierId = supplier.id;
+                        }
                     });
                     supplierSelect.select2();
+                    const target = selectedStock === 'sample'
+                        ? (sampleSupplierId || preferredSupplierId)
+                        : (preferredSupplierId || sampleSupplierId);
+                    if (target) {
+                        supplierSelect.val(target).trigger('change');
+                    }
                 }
             });
         }
@@ -918,7 +962,7 @@ $(document).ready(function() {
         const formData = {
             formula_id: {{ $formula->id }},
             phase: $('select[name="phase"]').val(),
-            ingredient_master_id: $('select[name="ingredient_master_id"]').val(),
+            ingredient_master_id: ($('select[name="ingredient_master_id"]').val() || '').split('|')[0],
             supplier_id: $('select[name="supplier_id"]').val(),
             function_id: $('select[name="function_id"]').val(),
             percentage: percentage,
@@ -942,18 +986,21 @@ $(document).ready(function() {
             success: function(response) {
                 $('#no-ingredients-row').remove();
                 
-                const isSample = sampleIngredientIds.includes(response.detail.ingredient_master_id);
                 const ingStatus = getIngredientStatus(response.detail.ingredient_master_id);
                 let statusBadge = '';
                 if (ingStatus === 'Depleted') statusBadge = '<span class="badge badge-warning" style="background-color: #e67e22; color: #fff;">Habis</span>';
                 else if (ingStatus === 'Discontinued') statusBadge = '<span class="badge badge-danger" style="background-color: #e74c3c; color: #fff;">Tidak Dipakai</span>';
+                const detailStock = response.detail.type_stock || 'gudang';
+                const stockBadge = detailStock === 'sample'
+                    ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>'
+                    : '';
                 ingredientCounter++;
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
                         <td><input type="checkbox" class="check-item" value="${response.detail.id}"></td>
                         <td>${ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
-                        <td>${response.detail.ingredient_master?.name || '-'} ${isSample ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>' : ''} ${statusBadge}</td>
+                        <td>${response.detail.ingredient_master?.name || '-'} ${stockBadge} ${statusBadge}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
                         <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
@@ -965,7 +1012,8 @@ $(document).ready(function() {
                                 data-phase="${response.detail.phase}"
                                 data-ingredient="${response.detail.ingredient_master_id}"
                                 data-ingredient-name="${response.detail.ingredient_master?.name || ''}"
-                                data-ingredient-sample="${isSample ? '1' : '0'}"
+                                data-ingredient-stock="${response.detail.type_stock || 'gudang'}"
+                                data-ingredient-sample="${detailStock === 'sample' ? '1' : '0'}"
                                 data-ingredient-status="${ingStatus || ''}"
                                 data-supplier="${response.detail.supplier_id}"
                                 data-function="${response.detail.function_id}"
@@ -1210,7 +1258,10 @@ $(document).ready(function() {
             // Set ingredient select with AJAX option
             const ingredientSelect = $('select[name="ingredient_master_id"]');
             if (data.ingredient && data.ingredientName) {
-                const option = new Option(data.ingredientName, data.ingredient, true, true);
+                const ingredientStock = data.ingredientStock || 'gudang';
+                const variantValue = data.ingredient + '|' + ingredientStock;
+                const option = new Option(data.ingredientName, variantValue, true, true);
+                option.setAttribute('data-type-stock', ingredientStock);
                 option.setAttribute('data-is-sample', data.ingredientSample);
                 option.setAttribute('data-status', data.ingredientStatus || '');
                 ingredientSelect.append(option).trigger('change');

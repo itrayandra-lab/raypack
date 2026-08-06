@@ -141,12 +141,26 @@
                                     $batchNo = $br['batch_no'] ?? '-';
                                     $qty = $br['qty'] ?? 0;
                                     $reserveId = $br['reserve_id'] ?? null;
+                                    $noBooking = $br['no_booking'] ?? false;
+                                    $qtyAvailable = $br['qty_available'] ?? 0;
+                                    $kebutuhan = $br['kebutuhan'] ?? 0;
                                     $defaultQty = $qty;
                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
                                     if ($consumedQty !== null) {
                                         $defaultQty = $consumedQty;
                                     }
                                 @endphp
+                                @if($noBooking)
+                                <tr class="text-muted" style="background:#f9f9f9;">
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;"></td>
+                                    <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $no }}</td>
+                                    <td>{{ $d->packagingType ? $d->packagingType->full_name : '-' }}</td>
+                                    <td>{{ $supplierName }}</td>
+                                    <td>Stok: {{ fmt_qty($qtyAvailable) }}</td>
+                                    <td class="text-right">{{ fmt_qty($kebutuhan) }}</td>
+                                    <td><span class="label label-default"><i class="fa fa-clock-o"></i> Belum Dibooking</span></td>
+                                </tr>
+                                @else
                                 <tr>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
                                         <input type="checkbox" class="check-batch-item" checked
@@ -172,6 +186,7 @@
                                     </td>
                                 </tr>
                                 @php $rowIdx++; @endphp
+                                @endif
                                 @endfor
                                 @endforeach
                             </tbody>
@@ -202,6 +217,12 @@
                         <button type="submit" class="btn btn-danger btn-mass-release">
                             <i class="fa fa-sign-out"></i> Proses Pengeluaran
                         </button>
+                        @if(!empty($consumedReserveIds))
+                        <button type="button" class="btn btn-warning btn-cancel-release"
+                            data-url="{{ route('warehouse.gudang-bk.booking-releases.cancel-release', $check->id) }}">
+                            <i class="fa fa-undo"></i> Batalkan Semua Penurunan
+                        </button>
+                        @endif
                         <a href="{{ route('warehouse.gudang-bk.booking-releases') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
@@ -282,6 +303,58 @@ $(document).ready(function() {
         var checked = $('.check-batch-item:checked').length;
         $('#check-all-batch').prop('indeterminate', checked > 0 && checked < total);
         $('#check-all-batch').prop('checked', checked === total);
+    });
+
+    $(document).on('click', '.btn-cancel-release', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var url = $btn.data('url');
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Batalkan Semua Penurunan?',
+            html: 'Semua stok bahan pengemas yang sudah diturunkan akan <strong>dikembalikan</strong> ke gudang.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}' },
+                dataType: 'json',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            html: res.message,
+                            confirmButtonText: 'OK',
+                            confirmButtonColor: '#00a65a'
+                        }).then(function() {
+                            window.location.reload();
+                        });
+                    } else {
+                        $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message, confirmButtonColor: '#d33' });
+                    }
+                },
+                error: function(xhr) {
+                    $btn.prop('disabled', false).html('<i class="fa fa-undo"></i> Batalkan Semua Penurunan');
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' });
+                }
+            });
+        });
     });
 
     $(document).on('click', '.btn-mass-release', function(e) {

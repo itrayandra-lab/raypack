@@ -53,19 +53,21 @@ class PpicPackagingCheck extends Model
         return $this->hasMany(PpicPackagingCheckDetail::class, 'check_id');
     }
 
+    public function reserves()
+    {
+        return $this->hasMany(StockReserve::class, 'ppic_packaging_check_id');
+    }
+
     public function getBookingStatusAttribute(): string
     {
-        $details = $this->details;
-        $withReserve = $details->filter(function ($detail) {
-            return $detail->stock_reserve_id && optional($detail->stockReserve)->status !== 'Cancelled';
-        });
+        $reserves = $this->reserves;
 
-        if ($withReserve->isEmpty()) {
+        if ($reserves->isEmpty()) {
             return 'Hanya Cek';
         }
 
-        $pendingExists = $withReserve->contains(function ($detail) {
-            return optional($detail->stockReserve)->status === 'Pending';
+        $pendingExists = $reserves->contains(function ($r) {
+            return $r->status === 'Pending';
         });
 
         return $pendingExists ? 'Ada Booking Aktif' : 'Selesai';

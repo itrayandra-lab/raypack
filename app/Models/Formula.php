@@ -110,6 +110,23 @@ class Formula extends Model
         return $this->hasMany(PurchaseOrderItem::class, 'formula_id');
     }
 
+    public static function nextMonthlySequence()
+    {
+        $currentDate = now();
+
+        return (int) self::whereYear('created_at', $currentDate->year)
+            ->whereMonth('created_at', $currentDate->month)
+            ->whereRaw("SUBSTRING(formula_no, -6) = DATE_FORMAT(created_at, '%d%m%y')")
+            ->selectRaw('COALESCE(MAX(CAST(sequence_no AS UNSIGNED)), 0) as max_seq')
+            ->value('max_seq') + 1;
+    }
+
+    public static function formatTrialSegment($trialNo): string
+    {
+        $trialNo = trim((string)$trialNo);
+        return str_pad($trialNo, 3, '0', STR_PAD_LEFT);
+    }
+
     public static function generateFormulaNumber($companyCode = 'LBF', $trialNo = null)
     {
         $currentDate = now();
@@ -117,26 +134,37 @@ class Formula extends Model
         $month = $currentDate->format('m');
         $day = $currentDate->format('d');
 
-        $monthlyCount = self::whereYear('created_at', $currentDate->year)
-            ->whereMonth('created_at', $currentDate->month)
-            ->count() + 1;
+        $monthlyCount = self::nextMonthlySequence();
 
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
-        $trialCounter = $trialNo ? (int)$trialNo : 1;
-        $trialFormatted = str_pad($trialCounter, 3, '0', STR_PAD_LEFT);
+        $trialRaw = ($trialNo === null || trim((string)$trialNo) === '') ? '1' : trim((string)$trialNo);
+        $trialFormatted = self::formatTrialSegment($trialRaw);
+        $isNumericTrial = preg_match('/^\d+$/', $trialRaw);
 
         $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
 
-        while (self::where('formula_no', $formulaNo)->exists()) {
-            $trialCounter++;
-            $trialFormatted = str_pad($trialCounter, 3, '0', STR_PAD_LEFT);
-            $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+        if (self::where('formula_no', $formulaNo)->exists()) {
+            if ($isNumericTrial) {
+                $trialCounter = (int)$trialRaw;
+                do {
+                    $trialCounter++;
+                    $trialFormatted = str_pad($trialCounter, 3, '0', STR_PAD_LEFT);
+                    $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+                } while (self::where('formula_no', $formulaNo)->exists());
+                $trialRaw = (string)$trialCounter;
+            } else {
+                do {
+                    $monthlyCount++;
+                    $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
+                    $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+                } while (self::where('formula_no', $formulaNo)->exists());
+            }
         }
 
         return [
             'formula_no' => $formulaNo,
             'sequence_no' => $monthlyCount,
-            'trial_no' => (string)$trialCounter
+            'trial_no' => $trialRaw
         ];
     }
 
@@ -144,19 +172,24 @@ class Formula extends Model
     {
         $lastTrial = self::where('sample_request_id', $this->sample_request_id)
             ->where('sequence_no', $this->sequence_no)
+            ->whereRaw('trial_no REGEXP "^[0-9]+$"')
             ->selectRaw('COALESCE(MAX(CAST(trial_no AS UNSIGNED)), 0) as max_trial')
             ->value('max_trial');
 
-        $lastTrialNumeric = (int)$lastTrial;
-        $nextTrialNo = $lastTrialNumeric + 1;
-        $trialPadded = str_pad($nextTrialNo, 3, '0', STR_PAD_LEFT);
+        $nextTrialNo = (int)$lastTrial + 1;
 
         $formulaNoBase = explode('/', $this->formula_no);
-        $formulaNoBase[2] = $trialPadded;
+
+        do {
+            $trialSegment = self::formatTrialSegment($nextTrialNo);
+            $formulaNoBase[2] = $trialSegment;
+            $candidate = implode('/', $formulaNoBase);
+            $nextTrialNo++;
+        } while (self::where('formula_no', $candidate)->exists());
 
         return [
-            'formula_no' => implode('/', $formulaNoBase),
-            'trial_no' => (string)$nextTrialNo
+            'formula_no' => $candidate,
+            'trial_no' => (string)($nextTrialNo - 1)
         ];
     }
 

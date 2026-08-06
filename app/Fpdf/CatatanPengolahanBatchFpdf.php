@@ -368,7 +368,6 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
             ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '')],
-            ['Waktu Viscosity', $spec?->viscosity_time_standard ?? ''],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
             ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : ', 1,5 rpm')],

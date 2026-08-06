@@ -20,9 +20,14 @@ class IngredientsTechnicalController extends Controller
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
-                ->filterColumn('master_name', function($query, $keyword) {
-                    $query->whereHas('ingredientMaster', function($q) use ($keyword) {
-                        $q->where('name', 'like', "%{$keyword}%");
+                ->filterColumn('master_supplier', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->whereHas('ingredientMaster', function($subQ) use ($keyword) {
+                            $subQ->where('name', 'like', "%{$keyword}%");
+                        })->orWhereHas('supplier', function($subQ) use ($keyword) {
+                            $subQ->where('supplier_name', 'like', "%{$keyword}%")
+                                 ->orWhere('prefix', 'like', "%{$keyword}%");
+                        });
                     });
                 })
                 ->filterColumn('function_names', function($query, $keyword) {
@@ -30,40 +35,66 @@ class IngredientsTechnicalController extends Controller
                         $q->where('function_name', 'like', "%{$keyword}%");
                     });
                 })
-                ->filterColumn('supplier_name', function($query, $keyword) {
-                    $query->whereHas('supplier', function($q) use ($keyword) {
-                        $q->where('supplier_name', 'like', "%{$keyword}%")
-                          ->orWhere('prefix', 'like', "%{$keyword}%");
+                ->filterColumn('country_manufacturer', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('producer_country', 'like', "%{$keyword}%")
+                          ->orWhere('manufacturer', 'like', "%{$keyword}%");
                     });
                 })
                 ->addColumn('ingredient_code', function($row) {
                     return $row->ingredient_code;
                 })
-                ->addColumn('master_name', function($row) {
-                    return $row->ingredientMaster ? $row->ingredientMaster->name : '-';
-                })
-                ->addColumn('cas_number', function($row) {
-                    return $row->ingredientMaster ? $row->ingredientMaster->cas_number : '-';
+                ->addColumn('master_supplier', function($row) {
+                    $masterName = $row->ingredientMaster ? $row->ingredientMaster->name : '-';
+                    $supplierName = $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
+                    return '<div style="line-height: 1.4;">
+                                <strong>' . $masterName . '</strong><br>
+                                <small class="text-muted"><i class="fa fa-truck"></i> ' . $supplierName . '</small>
+                            </div>';
                 })
                 ->addColumn('function_names', function($row) {
                     return $row->ingredientMaster && $row->ingredientMaster->functions ? 
                            $row->ingredientMaster->functions->pluck('function_name')->implode(', ') : '-';
                 })
-                ->addColumn('supplier_name', function($row) {
-                    return $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
+                ->addColumn('country_manufacturer', function($row) {
+                    // Get country full name from code
+                    $countryCode = $row->producer_country;
+                    $countryName = '-';
+                    if ($countryCode) {
+                        $countries = \App\Models\IngredientsTechnical::getAsianCountries();
+                        $countryName = $countries[$countryCode] ?? $countryCode;
+                    }
+                    
+                    $manufacturer = $row->manufacturer ?: '-';
+                    
+                    if ($countryName === '-' && $manufacturer === '-') {
+                        return '-';
+                    }
+                    
+                    return '<div style="line-height: 1.4;">
+                                <span><i class="fa fa-globe"></i> ' . $countryName . '</span><br>
+                                <small class="text-muted"><i class="fa fa-industry"></i> ' . $manufacturer . '</small>
+                            </div>';
                 })
                 ->addColumn('halal_status', function($row) {
                     return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
                 })
                 ->addColumn('type_stock', function($row) {
-                    if ($row->type_stock == 'gudang') return '<span class="badge badge-primary">Gudang</span>';
-                    if ($row->type_stock == 'sample') return '<span class="badge badge-info">Sample</span>';
-                    return '<span class="badge badge-default">-</span>';
-                })
-                ->addColumn('is_unlimited', function($row) {
-                    return $row->is_unlimited
-                        ? '<span class="badge badge-info"><i class="fa fa-infinity"></i> Unlimited</span>'
-                        : '<span class="badge badge-default">-</span>';
+                    $typeStock = '';
+                    if ($row->type_stock == 'gudang') {
+                        $typeStock = '<span class="badge badge-primary">Gudang</span>';
+                    } elseif ($row->type_stock == 'sample') {
+                        $typeStock = '<span class="badge badge-info">Sample</span>';
+                    } else {
+                        $typeStock = '<span class="badge badge-default">-</span>';
+                    }
+                    
+                    $unlimited = '';
+                    if ($row->is_unlimited) {
+                        $unlimited = '<br><small class="text-muted"><i class="fa fa-infinity"></i> Unlimited</small>';
+                    }
+                    
+                    return '<div style="line-height: 1.4;">' . $typeStock . $unlimited . '</div>';
                 })
                 ->addColumn('status', function($row) {
                     if (!$row->status) return '<span class="badge badge-default">-</span>';
@@ -99,7 +130,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['halal_status', 'type_stock', 'is_unlimited', 'status', 'action'])
+                ->rawColumns(['master_supplier', 'country_manufacturer', 'halal_status', 'type_stock', 'status', 'action'])
                 ->make(true);
         }
 
@@ -135,7 +166,9 @@ class IngredientsTechnicalController extends Controller
             'shelf_life_months' => 'nullable|integer|min:1',
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
+            'halal_certificate_number' => 'nullable|string|max:255',
             'producer_country' => 'nullable|string|max:255',
+            'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
             'status' => 'nullable|string|max:50',
@@ -218,7 +251,9 @@ class IngredientsTechnicalController extends Controller
             'shelf_life_months' => 'nullable|integer|min:1',
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
+            'halal_certificate_number' => 'nullable|string|max:255',
             'producer_country' => 'nullable|string|max:255',
+            'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
             'type_stock' => 'nullable|in:gudang,sample',
             'status' => 'nullable|string|max:50',

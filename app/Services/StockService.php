@@ -685,4 +685,58 @@ StockMovement::create([
             ]);
         });
     }
+
+    public function reverseRelease(StockReserve $reserve, int $userId, ?string $notes = null): void
+    {
+        $movements = StockMovement::where('stock_reserve_id', $reserve->id)
+            ->where('movement_type', 'Keluar')
+            ->get();
+
+        if ($movements->isEmpty()) {
+            return;
+        }
+
+        $date = now()->toDateString();
+        DB::transaction(function () use ($reserve, $movements, $userId, $notes, $date) {
+            foreach ($movements as $mov) {
+                $locked = Stock::lockForUpdate()->find($mov->stock_id);
+                if (!$locked) continue;
+
+                $qty = (float) $mov->converted_qty;
+
+                $isUnlimited = $locked->item_type === 'IngredientsTechnical'
+                    && IngredientsTechnical::where('id', $locked->item_id)
+                        ->where('is_unlimited', true)->exists();
+
+                if (!$isUnlimited) {
+                    $locked->qty_total += $qty;
+                }
+                $locked->qty_available += $qty;
+                $locked->qty_reserved  += $reserve->qty_number;
+                $locked->last_updated   = now();
+                $locked->save();
+
+                StockMovement::create([
+                    'stock_id'         => $locked->id,
+                    'transaction_date' => $date,
+                    'batch_number'     => $locked->batch_number,
+                    'movement_type'    => 'Masuk',
+                    'qty_change'       => $qty,
+                    'original_uom_id'  => $mov->original_uom_id,
+                    'converted_uom_id' => $mov->converted_uom_id,
+                    'original_qty'     => $mov->original_qty,
+                    'converted_qty'    => $qty,
+                    'reference_no'     => $mov->reference_no,
+                    'stock_reserve_id' => $reserve->id,
+                    'notes'            => $notes ?: 'Pembatalan pengeluaran',
+                    'created_by'       => $userId,
+                ]);
+
+                $mov->delete();
+            }
+
+            $reserve->status = 'Pending';
+            $reserve->save();
+        });
+    }
 }

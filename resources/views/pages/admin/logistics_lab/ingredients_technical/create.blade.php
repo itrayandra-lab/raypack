@@ -93,15 +93,6 @@
                                     @enderror
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <div class="checkbox checkbox-primary" style="margin-top:25px;">
-                                    <input type="checkbox" id="is_unlimited" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
-                                    <label for="is_unlimited">
-                                        <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited</strong>
-                                        <small class="text-muted">(Stok otomatis)</small>
-                                    </label>
-                                </div>
-                            </div>
                         </div>
 
                         <div class="row">
@@ -109,9 +100,11 @@
                                 <div class="form-group">
                                     <div class="checkbox checkbox-primary">
                                         <input type="checkbox" id="is_unlimited" name="is_unlimited" value="1" {{ old('is_unlimited') ? 'checked' : '' }}>
-                                        <label for="is_unlimited">Unlimited (Stok otomatis)</label>
+                                        <label for="is_unlimited">
+                                            <i class="fa fa-infinity" style="color:#5bc0de;"></i> <strong>Unlimited (Stok otomatis)</strong>
+                                        </label>
                                     </div>
-                                    <small class="text-muted"><i class="fa fa-infinity"></i> Stok akan dibuat otomatis saat booking jika kurang</small>
+                                    <small class="text-muted"><i class="fa fa-info-circle"></i> Stok akan dibuat otomatis saat booking jika kurang</small>
                                 </div>
                             </div>
                         </div>
@@ -150,6 +143,18 @@
                                         @endforeach
                                     </select>
                                     @error('producer_country')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Manufacturer / Produsen</label>
+                                    <input type="text" name="manufacturer" class="form-control" placeholder="Nama produsen/manufacturer bahan" value="{{ old('manufacturer') }}">
+                                    @error('manufacturer')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
                                 </div>
@@ -226,6 +231,18 @@
                                     <label>Halal Certification Body / Lembaga Sertifikasi Halal</label>
                                     <input type="text" name="halal_certification_body" class="form-control" placeholder="Nama lembaga sertifikasi halal" value="{{ old('halal_certification_body') }}">
                                     @error('halal_certification_body')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Number / Nomor Sertifikat Halal</label>
+                                    <input type="text" name="halal_certificate_number" class="form-control" placeholder="Nomor sertifikat halal" value="{{ old('halal_certificate_number') }}">
+                                    @error('halal_certificate_number')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
                                 </div>

@@ -30,16 +30,6 @@
                         <span style="font-size:11px;font-weight:600;color:#7a9cc6;text-transform:uppercase;letter-spacing:.5px;">Aksi</span>
                         <span style="width:1px;height:20px;background:#c5d9ed;"></span>
                         
-                        <form action="{{ route('ppic.packaging-check.refresh-stock', $check->id) }}" method="POST"
-                            style="display:inline;" id="form-refresh-stock">
-                            @csrf
-                            <button type="button" class="btn btn-warning btn-sm"
-                                style="color:#000 !important;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;" id="btn-refresh-stock"
-                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop=''"
-                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
-                                <i class="fa fa-refresh"></i> Refresh Stok
-                            </button>
-                        </form>
                         <span style="width:1px;height:20px;background:#c5d9ed;margin-left:4px;"></span>
                         @php
                             $_bookingCount = $check->details->filter(function ($d) {
@@ -119,10 +109,9 @@
                             </td>
                         </tr>
                         <tr>
-                            <th>Total Produksi</th>
-                            <td>-</td>
                             <th>Tanggal Cek</th>
                             <td>{{ $check->created_at->format('d/m/Y H:i') }}</td>
+                            <td colspan="2"></td>
                         </tr>
                         <tr>
                             <th style="vertical-align:top;">Catatan</th>
@@ -136,16 +125,12 @@
             </div>
 
             {{-- Ringkasan --}}
-            @php
-                $jumlahCukup = $check->details->where('status_ketersediaan', 'CUKUP')->count();
-                $jumlahKurang = $check->details->where('status_ketersediaan', 'KURANG')->count();
-                $bisaProduksi = $jumlahKurang === 0;
-            @endphp
-            <div class="row" style="margin-bottom:16px;">
+            {{-- Ringkasan — diisi realtime via AJAX --}}
+            <div class="row" id="ringkasan-row" style="margin-bottom:16px;display:none;">
                 <div class="col-md-4">
                     <div class="panel panel-success" style="margin-bottom:0;">
                         <div class="panel-body text-center">
-                            <h2 style="margin:0;color:#3c763d;">{{ $jumlahCukup }}</h2>
+                            <h2 style="margin:0;color:#3c763d;" id="jumlah-cukup">0</h2>
                             <p style="margin:4px 0 0;">Kemasan <strong>CUKUP</strong></p>
                         </div>
                     </div>
@@ -153,230 +138,179 @@
                 <div class="col-md-4">
                     <div class="panel panel-danger" style="margin-bottom:0;">
                         <div class="panel-body text-center">
-                            <h2 style="margin:0;color:#a94442;">{{ $jumlahKurang }}</h2>
+                            <h2 style="margin:0;color:#a94442;" id="jumlah-kurang">0</h2>
                             <p style="margin:4px 0 0;">Kemasan <strong>KURANG</strong></p>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
-                    <div class="panel {{ $bisaProduksi ? 'panel-success' : 'panel-danger' }}" style="margin-bottom:0;">
+                    <div class="panel panel-success" id="panel-produksi" style="margin-bottom:0;">
                         <div class="panel-body text-center">
-                            @if ($bisaProduksi)
-                                <i class="fa fa-check-circle" style="font-size:32px;color:#3c763d;"></i>
-                                <p style="margin:4px 0 0;"><strong>Produksi Dapat Dimulai</strong></p>
-                            @else
-                                <i class="fa fa-times-circle" style="font-size:32px;color:#a94442;"></i>
-                                <p style="margin:4px 0 0;"><strong>Produksi Belum Dapat Dimulai</strong></p>
-                            @endif
+                            <i id="icon-produksi" class="fa fa-check-circle" style="font-size:32px;color:#3c763d;"></i>
+                            <p style="margin:4px 0 0;" id="text-produksi"><strong>Produksi Dapat Dimulai</strong></p>
                         </div>
                     </div>
                 </div>
             </div>
-
             {{-- Tabel Detail Kebutuhan Kemasan --}}
             <div class="panel panel-default">
                 <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                     <h3 class="panel-title"><i class="fa fa-list"></i> Detail Kebutuhan Kemasan</h3>
                     <div style="display: flex; align-items: center; gap: 8px;">
-
-                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan" style="display:none;">
-                            <i class="fa fa-shopping-cart"></i> Ajukan <span class="badge" id="submit-count">0</span>
+                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-ajukan">
+                            <i class="fa fa-shopping-cart"></i> Ajukan Pembelian <span class="badge" id="submit-count" style="background:#fff;color:#f39c12;">0</span>
                         </button>
-                        <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-pr" style="display:none;">
-                            <i class="fa fa-times"></i> Batalkan Pengajuan <span class="badge" id="cancel-count">0</span>
+                        <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking">
+                            <i class="fa fa-bookmark"></i> Ajukan Booking <span class="badge" id="bulk-booking-count" style="background:#fff;color:#00a65a;">0</span>
                         </button>
-                        <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-cancel-booking" style="display:none;">
-                            <i class="fa fa-undo"></i> Batalkan Booking <span class="badge" id="cancel-booking-count">0</span>
+                        <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-pr">
+                            <i class="fa fa-times"></i> Batalkan Pengajuan <span class="badge" id="cancel-count" style="background:#fff;color:#dd4b39;">0</span>
                         </button>
-
-                        @php
-                            $eligibleBulkBooking = $check->details->where('status_ketersediaan', 'CUKUP')->whereNull('stock_reserve_id')->count();
-                        @endphp
-
-                        @if ($eligibleBulkBooking > 0)
-                            <button type="button" class="btn btn-success btn-sm" id="btn-bulk-booking"
-                                data-count="{{ $eligibleBulkBooking }}"
-                                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
-                                onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"
-                                onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,.12)';this.style.marginTop='0'">
-                                <i class="fa fa-bookmark"></i> Booking Semuanya
-                                <span class="badge" style="background:#fff;color:#00a65a;">{{ $eligibleBulkBooking }}</span>
-                            </button>
-                        @endif
-
+                        <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-cancel-booking">
+                            <i class="fa fa-unlock"></i> Batalkan Booking <span class="badge" id="cancel-booking-count" style="background:#fff;color:#dd4b39;">0</span>
+                        </button>
                     </div>
                 </div>
                 <div class="panel-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped">
+                        <table class="table table-bordered table-striped" id="tbl-detail-kemasan">
                             <thead>
-                                <tr>
-                                    <th style="width:35px;">
-                                        <input type="checkbox" id="check-all" title="Pilih semua">
-                                    </th>
+                                <tr style="background:#f5f5f5;">
                                     <th style="width:35px;">#</th>
-                                    <th>Nama Kemasan</th>
-                                    <th>Tipe</th>
-                                    <th>Kebutuhan</th>
-                                    <th>Sisa Stok</th>
-                                    <th>Status</th>
-                                    <th>Kekurangan</th>
-                                    <th>Aksi</th>
+                                    <th><i class="fa fa-cube"></i> Nama Kemasan</th>
+                                    <th><i class="fa fa-tag"></i> Tipe</th>
+                                    <th><i class="fa fa-calculator"></i> Kebutuhan</th>
+                                    <th class="col-stok"><i class="fa fa-cubes"></i> Sisa Stok</th>
+                                    <th class="col-status"><i class="fa fa-info-circle"></i> Status</th>
+                                    <th class="col-kekurangan"><i class="fa fa-exclamation-triangle"></i> Kekurangan</th>
+                                    <th class="col-aksi"><i class="fa fa-gears"></i> Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody id="preview-tbody">
                                 @forelse($check->details as $i => $detail)
                                     @php
-                                        $pt = $detail->packagingType;
-                                        $namaPT = $pt ? $pt->full_name : '-';
-                                        $tipePT = $pt ? $pt->type : '-';
+                                        $pt      = $detail->packagingType;
+                                        $namaPT  = $pt ? $pt->full_name : '-';
+                                        $tipePT  = $pt ? $pt->type : '-';
                                         $supName = $pt && $pt->supplier ? $pt->supplier->full_name : ($detail->supplier ? $detail->supplier->full_name : '-');
-                                        $bisaAlokasi = $detail->status_ketersediaan === 'CUKUP';
-                                        $bisaAjukan = $detail->status_ketersediaan === 'KURANG' && !$detail->pr_item_id;
                                     @endphp
-                                    <tr class="{{ $bisaAjukan ? 'row-bisa-ajukan' : '' }}"
-                                        data-detail-id="{{ $detail->id }}">
-                                        <td>
-                                            @if ($bisaAjukan || $detail->pr_item_id || $detail->stock_reserve_id)
-                                                <input type="checkbox" class="check-detail" value="{{ $detail->id }}"
-                                                    data-nama="{{ $namaPT }}"
-                                                    data-qty="{{ rtrim(rtrim(number_format($detail->selisih_kekurangan, 3, '.', ''), '0'), '.') }}"
-                                                    data-supplier="{{ $detail->supplier_id ?? ($pt->supplier_id ?? '') }}"
-                                                    data-supplier-name="{{ $supName }}"
-                                                    data-required-date="{{ now()->addDays(7)->format('Y-m-d') }}"
-                                                    data-action="{{ $detail->pr_item_id ? 'cancel' : ($detail->stock_reserve_id ? 'cancel-booking' : 'submit') }}">
-                                            @else
-                                                <span class="text-muted">—</span>
-                                            @endif
-                                        </td>
+                                    <tr data-detail-id="{{ $detail->id }}"
+                                        data-packaging-type-id="{{ $detail->packaging_type_id }}"
+                                        data-qty-kebutuhan="{{ (float) $detail->qty_kebutuhan }}"
+                                        data-supplier-id="{{ $detail->supplier_id ?? ($pt?->supplier_id ?? '') }}"
+                                        data-supplier-name="{{ $supName }}">
                                         <td>{{ $i + 1 }}</td>
-                                        <td><strong>{{ $namaPT }}</strong></td>
+                                        <td>
+                                            <strong>{{ $namaPT }}</strong>
+                                            @if($supName && $supName !== '-')
+                                                <br><small class="text-muted"><i class="fa fa-building"></i> {{ $supName }}</small>
+                                            @endif
+                                        </td>
                                         <td>{{ $tipePT }}</td>
-                                        <td>
-                                            {{ fmtNum($detail->qty_kebutuhan) }}
-                                            <small class="text-muted">unit</small>
-                                        </td>
-                                        <td style="white-space:nowrap;">
-                                            @php $sisaStok = $sisaStokByDetail[$detail->id] ?? 0; @endphp
-                                            <span class="{{ $sisaStok > 0 ? 'text-success' : 'text-muted' }}" style="font-weight:600;">
-                                                {{ fmtNum($sisaStok) }} unit
-                                            </span>
-                                            @if ($detail->stock_reserve_id)
-                                                <span class="label label-info" style="font-size:10px;font-weight:400;margin-left:4px;">
-                                                    <i class="fa fa-lock"></i>
-                                                    {{ fmtNum($detail->qty_kebutuhan - $detail->selisih_kekurangan) }} unit dialokasi
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($detail->status_ketersediaan === 'CUKUP')
-                                                <span class="label label-success">CUKUP</span>
-                                            @else
-                                                <span class="label label-danger">KURANG</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($detail->status_ketersediaan === 'KURANG')
-                                                <span class="text-danger">
-                                                    {{ fmtNum($detail->selisih_kekurangan) }}
-                                                    <small>unit</small>
-                                                </span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td style="white-space:nowrap;">
-                                            @php
-                                                $reserveStatus = $detail->stockReserve?->status;
-                                                $reserveConsumed = $reserveStatus && !in_array($reserveStatus, ['Pending', 'Cancelled']);
-                                            @endphp
-                                            @if ($bisaAlokasi)
-                                                @if ($detail->stock_reserve_id && $reserveStatus !== 'Cancelled')
-                                                    @if ($reserveConsumed)
-                                                        <span class="label label-success" style="margin-left:2px;">
-                                                            <i class="fa fa-check-circle"></i> Sudah Diturunkan
-                                                        </span>
-                                                    @else
-                                                        <span class="label label-info" style="margin-left:2px;">
-                                                            <i class="fa fa-check"></i> Sudah Dibooking
-                                                        </span>
-                                                    @endif
-                                                    @if (isset($batchInfoByDetail[$detail->id]) && $batchInfoByDetail[$detail->id])
-                                                        <br><small class="text-primary"
-                                                            style="font-size:10px;margin-left:2px;">
-                                                            <i class="fa fa-cubes"></i>
-                                                            {{ $batchInfoByDetail[$detail->id] }}
-                                                        </small>
-                                                    @endif
-                                                    @if ($reserveStatus === 'Pending')
-                                                        <button type="button" class="btn btn-danger btn-xs btn-batal-alokasi"
-                                                            style="margin-left:2px;" title="Batalkan Booking"
-                                                            data-detail-id="{{ $detail->id }}"
-                                                            data-check-id="{{ $check->id }}"
-                                                            data-url="{{ route('ppic.packaging-check.cancel-booking', $check->id) }}">
-                                                            <i class="fa fa-times"></i>
-                                                        </button>
-                                                    @endif
-                                                @else
-                                                    <button type="button" class="btn btn-success btn-xs"
-                                                        data-toggle="modal"
-                                                        data-target="#modal-alokasi-{{ $detail->id }}"
-                                                        style="margin-left:2px;">
-                                                        <i class="fa fa-bookmark"></i> Booking Sekarang
-                                                    </button>
-                                                @endif
-                                            @elseif($detail->status_ketersediaan === 'KURANG')
-                                                @if ($detail->pr_item_id)
-                                                    <span class="label label-warning" style="margin-left:2px;">
-                                                        <i class="fa fa-check"></i> Sudah Diajukan
-                                                    </span>
-                                                    <button type="button" class="btn btn-info btn-xs btn-pr-progress"
-                                                        style="margin-left:2px;" title="Lihat Progress PR"
-                                                        data-pr-item-id="{{ $detail->pr_item_id }}"
-                                                        data-nama="{{ $namaPT }}">
-                                                        <i class="fa fa-history"></i>
-                                                    </button>
-                                                    <button type="button" class="btn btn-danger btn-xs btn-batal-ajukan"
-                                                        style="margin-left:2px;" title="Batalkan Pengajuan"
-                                                        data-detail-id="{{ $detail->id }}"
-                                                        data-check-id="{{ $check->id }}"
-                                                        data-nama="{{ $namaPT }}">
-                                                        <i class="fa fa-times"></i>
-                                                    </button>
-                                                @else
-                                                    <button type="button" class="btn btn-warning btn-xs"
-                                                        data-toggle="modal"
-                                                        data-target="#modal-ajukan-{{ $detail->id }}"
-                                                        style="margin-left:2px;">
-                                                        <i class="fa fa-shopping-cart"></i> Ajukan
-                                                    </button>
-                                                @endif
-                                            @endif
-                                        </td>
+                                        <td>{{ fmtNum($detail->qty_kebutuhan) }} <small class="text-muted">unit</small></td>
+                                        <td class="col-stok"><i class="fa fa-spinner fa-pulse text-muted"></i></td>
+                                        <td class="col-status"><i class="fa fa-spinner fa-pulse text-muted"></i></td>
+                                        <td class="col-kekurangan"><i class="fa fa-spinner fa-pulse text-muted"></i></td>
+                                        <td class="col-aksi"><i class="fa fa-spinner fa-pulse text-muted"></i></td>
                                     </tr>
                                 @empty
-                                    <tr>
-                                        <td colspan="9" class="text-center text-muted">Tidak ada data kemasan.</td>
-                                    </tr>
+                                    <tr><td colspan="8" class="text-center text-muted">Tidak ada data kemasan.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
-
         </div>
     </div>
 
-    {{-- ===== MODALS ===== --}}
-    @foreach ($check->details as $detail)
-        @php
-            $pt2 = $detail->packagingType;
-            $namaPT2 = $pt2 ? $pt2->full_name : '-';
-        @endphp
+    {{-- ===== MODALS BOOKING & AJUKAN — dirender untuk semua detail, dipanggil via JS --}}
+    {{-- Modal Booking (satu modal universal, diisi via JS) --}}
+    <div class="modal fade" id="modal-booking" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-bookmark"></i> Booking: <span id="booking-nama-title"></span></h4>
+                </div>
+                <form id="form-booking" action="{{ route('ppic.packaging-check.booking-multi', $check->id) }}" method="POST" data-uom="unit">
+                    @csrf
+                    <input type="hidden" name="detail_id" id="booking-detail-id">
+                    <div class="modal-body">
+                        <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
+                            <i class="fa fa-info-circle"></i>
+                            Kebutuhan: <strong id="booking-kebutuhan-info">-</strong> unit
+                            &nbsp;|&nbsp; Sisa Stok: <strong id="booking-sisa-stok-info">-</strong> unit
+                            &nbsp;|&nbsp; Total dialokasi: <strong id="booking-total-alokasi">0</strong> unit
+                        </div>
+                        <div id="booking-batch-rows"></div>
+                        <button type="button" class="btn btn-info btn-xs" id="btn-add-batch-row">
+                            <i class="fa fa-plus"></i> Tambah Batch Lain
+                        </button>
+                        <div id="booking-status" style="margin-top:8px;display:none;"></div>
+                        <hr style="margin:12px 0;">
+                        <div class="form-group" style="margin-top:10px;">
+                            <label>Keterangan</label>
+                            <textarea name="keterangan" class="form-control" rows="2">Booking dari PPIC untuk {{ $prodDisplay }}</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa fa-bookmark"></i> Konfirmasi Booking
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
-        {{-- Modal Alokasi (CUKUP) --}}
-        @if ($detail->status_ketersediaan === 'CUKUP' && !$detail->stock_reserve_id)
+    {{-- Modal Ajukan PR (satu modal universal) --}}
+    <div class="modal fade" id="modal-ajukan" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian: <span id="ajukan-nama-title"></span></h4>
+                </div>
+                <form id="form-ajukan" action="{{ route('ppic.packaging-check.create-purchase-request', $check->id) }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="detail_id" id="ajukan-detail-id">
+                    <div class="modal-body">
+                        <div class="alert alert-warning">
+                            <strong>Kekurangan:</strong> <span id="ajukan-kekurangan-info">-</span> unit
+                        </div>
+                        <div class="form-group">
+                            <label>Qty Pengajuan <span class="text-danger">*</span></label>
+                            <input type="number" name="quantity" id="ajukan-qty" class="form-control" required step="0.001" min="0.001">
+                        </div>
+                        <div class="form-group">
+                            <label>Supplier</label>
+                            <select name="supplier_id" id="ajukan-supplier" class="form-control">
+                                <option value="">-- Pilih Supplier (Opsional) --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Dibutuhkan <span class="text-danger">*</span></label>
+                            <input type="date" name="required_date" class="form-control" required value="{{ now()->addDays(7)->format('Y-m-d') }}">
+                        </div>
+                        <div class="form-group">
+                            <label>Catatan</label>
+                            <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk {{ $prodDisplay }}</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-warning btn-submit-pr">
+                            <i class="fa fa-shopping-cart"></i> Ajukan Pembelian
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+            @foreach($check->details as $detail)
+            @php $namaPT2 = $detail->packagingType ? $detail->packagingType->full_name : '-'; @endphp
             <div class="modal fade" id="modal-alokasi-{{ $detail->id }}" tabindex="-1" role="dialog">
                 <div class="modal-dialog modal-lg" role="document">
                     <div class="modal-content">
@@ -454,13 +388,6 @@
                                 <hr style="margin:12px 0;">
 
                                 <input type="hidden" name="uom_id" value="{{ $check->uom_id }}">
-                                <small class="text-muted"><i class="fa fa-info-circle"></i> Satuan produksi:
-                                    <strong>unit</strong></small>
-
-                                <div class="form-group" style="margin-top:10px;">
-                                    <label>Keterangan</label>
-                                    <textarea name="keterangan" class="form-control" rows="2" placeholder="Keterangan (opsional)">Booking dari PPIC untuk {{ $prodDisplay }}</textarea>
-                                </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -472,78 +399,7 @@
                     </div>
                 </div>
             </div>
-        @endif
-
-        {{-- Modal Ajukan (KURANG) --}}
-        @if ($detail->status_ketersediaan === 'KURANG' && !$detail->pr_item_id)
-            <div class="modal fade" id="modal-ajukan-{{ $detail->id }}" tabindex="-1" role="dialog">
-                <div class="modal-dialog" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian: {{ $namaPT2 }}</h4>
-                        </div>
-                        <form action="{{ route('ppic.packaging-check.create-purchase-request', $check->id) }}"
-                            method="POST" class="form-ajukan-pr" data-detail-id="{{ $detail->id }}">
-                            @csrf
-                            <input type="hidden" name="detail_id" value="{{ $detail->id }}">
-                            <div class="modal-body">
-                                <div class="alert alert-warning">
-                                    <strong>Kekurangan:</strong> {{ fmtNum($detail->selisih_kekurangan) }}
-                                    unit
-                                </div>
-                                <div class="form-group">
-                                    <label>Qty Pengajuan <span class="text-danger">*</span></label>
-                                    <input type="number" name="quantity" class="form-control" required step="0.001"
-                                        min="0.001"
-                                        value="{{ rtrim(rtrim(number_format($detail->selisih_kekurangan, 3, '.', ''), '0'), '.') }}">
-                                </div>
-                                <div class="form-group">
-                                    <label>Supplier</label>
-                                    <select name="supplier_id" class="form-control">
-                                        <option value="">-- Pilih Supplier (Opsional) --</option>
-                                        @if (isset($suppliersByDetail[$detail->id]))
-                                            @foreach ($suppliersByDetail[$detail->id] as $supplier)
-                                                <option value="{{ $supplier->id }}"
-                                                    {{ $detail->supplier_id == $supplier->id ? 'selected' : '' }}>
-                                                    {{ $supplier->full_name }}
-                                                </option>
-                                            @endforeach
-                                        @endif
-                                    </select>
-                                    <small class="text-muted">
-                                        @if ($detail->supplier_id)
-                                            <i class="fa fa-info-circle"></i> Supplier saat ini:
-                                            <strong>{{ $detail->supplier ? $detail->supplier->full_name : '-' }}</strong>
-                                        @else
-                                            <i class="fa fa-info-circle"></i> Pilih supplier jika sudah tahu supplier yang diinginkan
-                                        @endif
-                                    </small>
-                                </div>
-                                <div class="form-group">
-                                    <label>Tanggal Dibutuhkan <span class="text-danger">*</span></label>
-                                    <input type="date" name="required_date" class="form-control" required
-                                        value="{{ now()->addDays(7)->format('Y-m-d') }}">
-                                </div>
-                                <div class="form-group">
-                                    <label>Catatan</label>
-                                    <textarea name="note" class="form-control" rows="2">Pengajuan dari PPIC untuk {{ $check->poItem && $check->poItem->product ? ($check->poItem->product->brand->brand_name ?? '') . ' ' . $check->poItem->product->name : $check->purchaseOrder->po_number }}</textarea>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-warning btn-submit-pr">
-                                    <i class="fa fa-shopping-cart"></i> Ajukan Pembelian
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        @endif
-
-    @endforeach
-
+            @endforeach
     {{-- ===== MODAL BULK AJUKAN ===== --}}
     <div class="modal fade" id="modal-bulk-ajukan" tabindex="-1" role="dialog">
         <div class="modal-dialog modal-lg" role="document">

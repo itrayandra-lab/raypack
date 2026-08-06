@@ -356,15 +356,17 @@ class GudangBKController extends Controller
                     }
                     return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
                 })
-->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
-                ->addColumn('expiry_date_display', function($stock) {
-                    if (!$stock->expiry_date) return '-';
-                    
+->addColumn('date_expiry_display', function($stock) {
+                    $dateIn = $stock->date_in ? $stock->date_in->format('d/m/Y') : '-';
+                    if (!$stock->expiry_date) {
+                        return $dateIn . '<br><small class="text-muted">Exp: -</small>';
+                    }
+
                     $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
                     $isExpired = $daysLeft < 0;
-                    
-                    $html = $stock->expiry_date->format('d/m/Y');
-                    
+
+                    $html = $dateIn . '<br><small>Exp: ' . $stock->expiry_date->format('d/m/Y') . '</small>';
+
                     if ($isExpired) {
                         $html .= ' <span class="label label-danger">KADALUWARSA</span>';
                     } elseif ($daysLeft <= 7) {
@@ -379,7 +381,7 @@ class GudangBKController extends Controller
                         $label = $months . ' bulan lagi exp';
                         $html .= ' <span class="label label-info">' . $label . '</span>';
                     }
-                    
+
                     return $html;
                 })
                 ->addColumn('qty_total_display', function($stock) {
@@ -888,9 +890,12 @@ class GudangBKController extends Controller
         $notes  = $request->notes;
 
         try {
+            $checkId = null;
+            $batchNo = '';
+            $transactionDate = $request->transaction_date ?? now()->toDateString();
+
             if ($request->mode === 'reserve') {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes) {
-                    $transactionDate = $request->transaction_date ?? now()->toDateString();
+                \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId, $notes, $transactionDate) {
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
@@ -916,6 +921,12 @@ class GudangBKController extends Controller
                         }
                     }
                 });
+
+                $firstReserve = StockReserve::with('stock')->find($request->reserves[0]['reserve_id']);
+                if ($firstReserve) {
+                    $checkId = $firstReserve->ppic_packaging_check_id;
+                    $batchNo = $firstReserve->stock?->batch_number ?? '';
+                }
             } else {
                 $stock = Stock::findOrFail($request->stock_id);
                 $this->stockService->directRelease(
@@ -925,6 +936,20 @@ class GudangBKController extends Controller
                     $userId,
                     $notes
                 );
+            }
+
+            if ($request->mode === 'reserve') {
+                $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+                if ($prdDiv) {
+                    \App\Models\Notification::create([
+                        'title'          => 'Penurunan Stok Bahan Pengemas',
+                        'message'        => Auth::user()->name . ' melakukan penurunan stok bahan pengemas' . ($batchNo ? ' dari Batch: ' . $batchNo : '') . ' pada ' . $transactionDate . '.',
+                        'type'           => 'info',
+                        'redirect_url'   => $checkId ? route('ppic.packaging-check.show', $checkId) : route('warehouse.gudang-bk.booking-releases'),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $prdDiv->id,
+                    ]);
+                }
             }
 
             if ($request->expectsJson() || $request->ajax()) {
@@ -938,6 +963,101 @@ class GudangBKController extends Controller
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
             }
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
+        }
+    }
+
+    public function cancelRelease($id)
+    {
+        abort_unless(auth()->user()->can('wh-bk.stock.release'), 403);
+
+        try {
+            $check = \App\Models\PpicPackagingCheck::with('reserves')->findOrFail($id);
+
+            $checkReserveIds = $check->reserves->pluck('id')->filter()->unique()->values()->toArray();
+            if (empty($checkReserveIds)) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada booking bahan pengemas.'], 404);
+            }
+
+            $refNos = StockReserve::whereIn('id', $checkReserveIds)
+                ->pluck('reference_no')->filter()->unique()->values()->toArray();
+
+            $allReserveIds = StockReserve::whereIn('reference_no', $refNos)
+                ->pluck('id')->toArray();
+
+            $movements = StockMovement::with('stock')->whereIn('stock_reserve_id', $allReserveIds)
+                ->where('movement_type', 'Keluar')
+                ->get();
+
+            if ($movements->isEmpty()) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada penurunan stok yang dapat dibatalkan.'], 404);
+            }
+
+            $userId = Auth::id();
+
+            DB::transaction(function () use ($movements, $userId) {
+                foreach ($movements as $mov) {
+                    $stock = Stock::lockForUpdate()->find($mov->stock_id);
+
+                    $qty = (float) $mov->converted_qty;
+                    $reserve = StockReserve::find($mov->stock_reserve_id);
+                    $reserveQty = $reserve ? (float) $reserve->qty_number : $qty;
+
+                    // Saat releaseStock: avail -= excess (keluar > booking) dan avail += sisa (keluar < booking).
+                    // Cancel harus membalik perubahan avail tersebut saja, bukan menambah qty penuh.
+                    $excess = max(0, $qty - $reserveQty);
+                    $sisa   = max(0, $reserveQty - $qty);
+
+                    if ($stock) {
+                        $stock->qty_total += $qty;
+                        $stock->qty_available += $excess - $sisa;
+                        $stock->qty_reserved += $reserveQty;
+                        $stock->last_updated = now();
+                        $stock->save();
+                    }
+
+                    if ($reserve) {
+                        $reserve->status = 'Pending';
+                        $reserve->save();
+                    }
+
+                    StockMovement::create([
+                        'stock_id'         => $mov->stock_id,
+                        'movement_type'    => 'Masuk',
+                        'qty_change'       => $qty,
+                        'converted_qty'    => $qty,
+                        'original_qty'     => $mov->original_qty,
+                        'original_uom_id'  => $mov->original_uom_id,
+                        'converted_uom_id' => $mov->converted_uom_id,
+                        'reference_no'     => $mov->reference_no,
+                        'stock_reserve_id' => $mov->stock_reserve_id,
+                        'notes'            => 'Pembatalan pengeluaran (otomatis oleh sistem)',
+                        'created_by'       => $userId,
+                        'transaction_date' => now()->toDateString(),
+                    ]);
+
+                    $mov->delete();
+                }
+            });
+
+            $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                $batchNo = $movements->first()?->stock?->batch_number ?? '';
+                \App\Models\Notification::create([
+                    'title'          => 'Pembatalan Penurunan Stok Bahan Pengemas',
+                    'message'        => Auth::user()->name . ' membatalkan penurunan stok bahan pengemas untuk PO: ' . ($check->purchaseOrder?->po_number ?? $check->po_id ?? '-') . ($batchNo ? ' (Batch: ' . $batchNo . ')' : '') . '.',
+                    'type'           => 'warning',
+                    'redirect_url'   => route('ppic.packaging-check.show', $id),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua penurunan stok bahan pengemas berhasil dibatalkan. Stok dikembalikan ke gudang.',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 
@@ -1276,19 +1396,11 @@ class GudangBKController extends Controller
 
         if ($request->ajax()) {
             $query = \App\Models\PpicPackagingCheck::query()
-                ->with(['details.stockReserve.stock.item', 'details.packagingType', 'details.supplier'])
                 ->select([
                     't_ppic_packaging_check.*',
                     'u.name as creator_name',
                     'po.po_number',
                 ])
-                ->selectSub(function ($q) {
-                    $q->select('pi.batch_no')
-                      ->from('t_production_items as pi')
-                      ->join('t_production_po_items as ppi', 'pi.production_id', '=', 'ppi.production_id')
-                      ->whereColumn('ppi.po_item_id', 't_ppic_packaging_check.po_item_id')
-                      ->limit(1);
-                }, 'production_batch_no')
                 ->selectSub(function ($q) {
                     $q->select(DB::raw("CONCAT(COALESCE(b.brand_name,''), ' ', pr.name)"))
                       ->from('t_purchase_orders_items as poi')
@@ -1299,10 +1411,7 @@ class GudangBKController extends Controller
                 }, 'product_name')
                 ->from('t_ppic_packaging_check')
                 ->leftJoin('users as u', 't_ppic_packaging_check.created_by', '=', 'u.id')
-                ->leftJoin('t_purchase_orders as po', 't_ppic_packaging_check.po_id', '=', 'po.id')
-                ->whereHas('details', function ($q) {
-                    $q->whereNotNull('stock_reserve_id');
-                });
+                ->leftJoin('t_purchase_orders as po', 't_ppic_packaging_check.po_id', '=', 'po.id');
 
             return \Yajra\DataTables\Facades\DataTables::of($query)
                 ->addIndexColumn()
@@ -1327,15 +1436,14 @@ class GudangBKController extends Controller
                     return $c->production_batch_no ?? '-';
                 })
                 ->addColumn('release_status', function ($c) {
-                    $details = $c->details;
-                    $total = $details->count();
-                    $reserveIds = $details->pluck('stock_reserve_id')->filter()->unique()->values()->toArray();
-                    if (empty($reserveIds)) {
+                    $reserves = \App\Models\StockReserve::where('ppic_packaging_check_id', $c->id)
+                        ->where('status', '!=', 'Cancelled')
+                        ->get();
+                    $total = $reserves->count();
+                    if ($total === 0) {
                         return '<span class="label label-default">-</span>';
                     }
-                    $consumedCount = \App\Models\StockReserve::whereIn('id', $reserveIds)
-                        ->where('status', 'Consumed')
-                        ->count();
+                    $consumedCount = $reserves->where('status', 'Consumed')->count();
                     if ($consumedCount === 0) {
                         $badge = 'warning'; $label = 'Belum';
                     } elseif ($consumedCount >= $total) {
@@ -1368,7 +1476,7 @@ class GudangBKController extends Controller
         $check = \App\Models\PpicPackagingCheck::with([
             'details.packagingType',
             'details.supplier',
-            'details.stockReserve.stock',
+            'reserves.stock',
             'purchaseOrder',
             'creator',
         ])->findOrFail($id);
@@ -1376,22 +1484,60 @@ class GudangBKController extends Controller
         $details = $check->details;
         $canRelease = auth()->user()->can('wh-bk.stock.release');
 
+        // Load all non-cancelled reserves grouped by packaging_type_id (via stock.item_id)
+        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+            ->with('stock')
+            ->get();
+        $reservesByPtId = $reserves->groupBy('stock.item_id');
+
+        // Available stock per packaging_type_id
+        $today = \Carbon\Carbon::today()->toDateString();
+        $packagingTypeIds = $details->pluck('packaging_type_id')->unique()->filter()->values();
+        $stockAvail = \App\Models\Stock::where('status_qc', 'Release')
+            ->where('item_type', 'PackagingType')
+            ->where('warehouses_category', 'Gudang Bahan Pengemas')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereIn('item_id', $packagingTypeIds)
+            ->selectRaw('item_id, SUM(qty_available) as total_available')
+            ->groupBy('item_id')
+            ->pluck('total_available', 'item_id');
+
         // Build per-detail batch rows
         $detailBatchRows = [];
         $allBatchItems = [];
         foreach ($details as $dt) {
-            $rows = [];
-            if ($dt->stockReserve && $dt->stockReserve->stock) {
-                $row = [
-                    'batch_no'   => $dt->stockReserve->stock->batch_number,
-                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
-                    'stock_id'   => $dt->stockReserve->stock_id,
-                    'reserve_id' => $dt->stockReserve->id,
+            $ptId = $dt->packaging_type_id;
+            $ptReserves = $reservesByPtId->get($ptId, collect());
+            $rows = $ptReserves->map(function ($r) {
+                $s = $r->stock;
+                return [
+                    'batch_no'   => $s?->batch_number ?? '-',
+                    'qty'        => (float)($r->qty_number ?? 0),
+                    'stock_id'   => $r->stock_id,
+                    'reserve_id' => $r->id,
                 ];
-                $rows[] = $row;
+            })->values()->toArray();
+
+            // If no reserves, add a no-booking placeholder row
+            if (empty($rows)) {
+                $qtyAvail = (float) ($stockAvail->get($ptId) ?? 0);
+                $rows[] = [
+                    'batch_no'     => '-',
+                    'qty'          => 0,
+                    'stock_id'     => null,
+                    'reserve_id'   => null,
+                    'qty_available'=> $qtyAvail,
+                    'kebutuhan'    => (float) $dt->qty_kebutuhan,
+                    'no_booking'   => true,
+                ];
+            }
+
+            $detailBatchRows[$dt->id] = $rows;
+            foreach ($rows as $row) {
                 $allBatchItems[] = $row;
             }
-            $detailBatchRows[$dt->id] = $rows;
         }
 
         // Determine consumed reserves and their original qty
@@ -1436,18 +1582,17 @@ class GudangBKController extends Controller
         $check = \App\Models\PpicPackagingCheck::with([
             'details.packagingType',
             'details.supplier',
-            'details.stockReserve.stock',
+            'reserves.stock',
             'purchaseOrder',
             'creator',
             'poItem.product.brand',
             'poItem.formula.specification.packagingType',
             'poItem.uom',
             'uom',
-        ])->whereHas('details', function ($q) {
-            $q->whereNotNull('stock_reserve_id');
-        })->when($id, fn($q) => $q->where('id', $id))
+        ])->whereHas('reserves')
+          ->when($id, fn($q) => $q->where('id', $id))
           ->when(!$id && $request->filled('batch'), function ($q) use ($request) {
-              $q->whereHas('details.stockReserve.stock', fn($sq) => $sq->where('batch_number', 'like', '%' . $request->batch . '%'));
+              $q->whereHas('reserves.stock', fn($sq) => $sq->where('batch_number', 'like', '%' . $request->batch . '%'));
           })->when(!$id && $request->filled('po'), function ($q) use ($request) {
               $q->whereHas('purchaseOrder', fn($sq) => $sq->where('po_number', 'like', '%' . $request->po . '%'));
           })->orderByDesc('created_at')
@@ -1459,16 +1604,23 @@ class GudangBKController extends Controller
 
         $details = $check->details;
 
+        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+            ->with('stock')
+            ->get();
+        $reservesByPtId = $reserves->groupBy('stock.item_id');
+
         $detailBatchRows = [];
         foreach ($details as $dt) {
-            $rows = [];
-            if ($dt->stockReserve && $dt->stockReserve->stock) {
-                $rows[] = [
-                    'batch_no'   => $dt->stockReserve->stock->batch_number,
-                    'qty'        => (float)($dt->stockReserve->qty_number ?? 0),
-                    'reserve_id' => $dt->stockReserve->id,
+            $ptId = $dt->packaging_type_id;
+            $ptReserves = $reservesByPtId->get($ptId, collect());
+            $rows = $ptReserves->map(function ($r) {
+                $s = $r->stock;
+                return [
+                    'batch_no'   => $s?->batch_number ?? '-',
+                    'qty'        => (float)($r->qty_number ?? 0),
+                    'reserve_id' => $r->id,
                 ];
-            }
+            })->values()->toArray();
             $detailBatchRows[$dt->id] = $rows;
         }
 

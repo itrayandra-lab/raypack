@@ -16,6 +16,7 @@ class Penimbangan extends Model
         'started_at',
         'completed_at',
         'durasi_menit',
+        'notes',
     ];
 
     protected $casts = [

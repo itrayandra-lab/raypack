@@ -2,62 +2,6 @@
 @section('title', $page)
 @section('content')
 
-<div class="row" style="margin-bottom:15px;">
-    <div class="col-md-12">
-        <div class="status-filter-container">
-            <div class="status-nav-wrapper">
-                <ul class="status-nav">
-                    <li class="status-item">
-                        <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'all']) }}" class="status-link {{ $statusFilter === 'all' ? 'active' : '' }}">
-                            <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Semua QC</span>
-                                <span class="status-count">{{ $totalCount }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'menunggu_qc']) }}" class="status-link {{ $statusFilter === 'menunggu_qc' ? 'active' : '' }}">
-                            <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Menunggu QC</span>
-                                <span class="status-count">{{ $statusCounts['menunggu_qc'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'karantina']) }}" class="status-link {{ $statusFilter === 'karantina' ? 'active' : '' }}">
-                            <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Karantina</span>
-                                <span class="status-count">{{ $statusCounts['karantina'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'release']) }}" class="status-link {{ $statusFilter === 'release' ? 'active' : '' }}">
-                            <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Release</span>
-                                <span class="status-count">{{ $statusCounts['release'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                    <li class="status-item">
-                        <a href="{{ route('ppic.penimbangan.qc.index', ['status' => 'reject']) }}" class="status-link {{ $statusFilter === 'reject' ? 'active' : '' }}">
-                            <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                            <div class="status-info">
-                                <span class="status-label">Reject</span>
-                                <span class="status-count">{{ $statusCounts['reject'] }}</span>
-                            </div>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -66,15 +10,69 @@
             </div>
             <div class="panel-body">
 
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('success') }}
+                <div class="status-filter-container">
+                    <div class="status-nav-wrapper">
+                        <ul class="status-nav">
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link {{ $statusFilter === 'all' ? 'active' : '' }}" data-status="all">
+                                    <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Semua QC</span>
+                                        <span class="status-count">{{ $totalCount }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link {{ $statusFilter === 'menunggu_qc' ? 'active' : '' }}" data-status="menunggu_qc">
+                                    <span class="status-icon bg-info"><i class="fa fa-clock-o"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Menunggu QC</span>
+                                        <span class="status-count">{{ $statusCounts['menunggu_qc'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link {{ $statusFilter === 'karantina' ? 'active' : '' }}" data-status="karantina">
+                                    <span class="status-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Karantina</span>
+                                        <span class="status-count">{{ $statusCounts['karantina'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link {{ $statusFilter === 'release' ? 'active' : '' }}" data-status="release">
+                                    <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Release</span>
+                                        <span class="status-count">{{ $statusCounts['release'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                            <li class="status-item">
+                                <a href="javascript:void(0)" class="status-link {{ $statusFilter === 'reject' ? 'active' : '' }}" data-status="reject">
+                                    <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                    <div class="status-info">
+                                        <span class="status-label">Reject</span>
+                                        <span class="status-count">{{ $statusCounts['reject'] }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                        </ul>
                     </div>
-                @endif
+                </div>
 
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped table-hover" style="width:100%">
+                <div style="margin-top:15px;">
+                    @if(session('success'))
+                        <div class="alert alert-success alert-dismissible">
+                            <button type="button" class="close" data-dismiss="alert">&times;</button>
+                            {{ session('success') }}
+                        </div>
+                    @endif
+                </div>
+
+                <div class="table-responsive" style="margin-top:15px;">
+                    <table id="qc-penimbangan-table" class="table table-bordered table-striped table-hover" style="width:100%">
                         <thead>
                             <tr>
                                 <th style="width:30px;">No</th>
@@ -82,60 +80,10 @@
                                 <th>Produk</th>
                                 <th>Total Produksi</th>
                                 <th>No. Formula</th>
-                                <th>Tanggal Penimbangan</th>
                                 <th>Status</th>
                                 <th style="width:80px;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @forelse($items as $i => $item)
-                            @php
-                                $prod = $item->production;
-                                $check = $prod?->check;
-                                $poItem = $check?->poItem;
-                                $uomSymbol = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
-                                $netto = $prod?->netto ?? 0;
-                                $productName = null;
-                                if ($poItem && $poItem->product) {
-                                    $productName = ($poItem->product->brand->brand_name ?? '') . ' ' . $poItem->product->name;
-                                } elseif ($prod && $prod->product) {
-                                    $productName = ($prod->product->brand->brand_name ?? '') . ' ' . $prod->product->name;
-                                }
-                                $formulaNo = $check?->formula?->formula_no ?? $prod?->formula?->formula_no;
-                            @endphp
-                            <tr>
-                                <td class="text-center">{{ $i + 1 }}</td>
-                                <td><strong>{{ $item->batch_no }}</strong></td>
-                                <td>
-                                    {{ $productName ?? '-' }}
-                                    @if($netto > 0) {{ $fmt($netto) }} {{ $uomSymbol }} @endif
-                                </td>
-                                <td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</td>
-                                <td>{{ $formulaNo ?? '-' }}</td>
-                                <td>{{ $item->penimbangan?->started_at ? date('d/m/Y', strtotime($item->penimbangan->started_at)) : '-' }}</td>
-                                <td>
-                                    @php
-                                        $statusLabels = [
-                                            'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
-                                            'karantina' => ['label' => 'Karantina', 'class' => 'label-warning'],
-                                            'release'   => ['label' => 'Release',   'class' => 'label-success'],
-                                            'reject'    => ['label' => 'Reject',    'class' => 'label-danger'],
-                                        ];
-                                        $qc = $item->penimbangan?->status_qc;
-                                        $s = $qc ? ($statusLabels[$qc] ?? ['label' => 'Revisi', 'class' => 'label-warning']) : ['label' => 'Draft', 'class' => 'label-default'];
-                                    @endphp
-                                    <span class="label {{ $s['class'] }}">{{ $s['label'] }}</span>
-                                </td>
-                                <td class="text-center">
-                                    <a href="{{ route('ppic.penimbangan.qc.detail', $item->id) }}" class="btn btn-info btn-xs"><i class="fa fa-search"></i> Detail</a>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="7" class="text-center text-muted">Tidak ada data penimbangan.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
                     </table>
                 </div>
 
@@ -195,4 +143,56 @@
     .status-count { font-size: 16px; font-weight: 700; color: #333; line-height: 1; }
     .status-link.active .status-label { color: #337ab7; }
 </style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function () {
+    let currentStatus = '{{ $statusFilter }}';
+
+    const table = $('#qc-penimbangan-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: '{{ route('ppic.penimbangan.qc.index') }}',
+            data: function (d) {
+                d.status = currentStatus;
+            }
+        },
+        columns: [
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'batch', name: 'batch', orderable: false },
+            { data: 'produk', name: 'produk', orderable: false },
+            { data: 'total_produksi', name: 'total_produksi', orderable: false, searchable: false },
+            { data: 'formula', name: 'formula', orderable: false },
+            { data: 'status', name: 'status', orderable: false, searchable: false },
+            { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' },
+        ],
+        order: [],
+        language: {
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Tidak ada data penimbangan.",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered: "(disaring dari _MAX_ total data)",
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
+        }
+    });
+
+    $('.status-link').on('click', function (e) {
+        e.preventDefault();
+        $('.status-link').removeClass('active');
+        $(this).addClass('active');
+        currentStatus = $(this).data('status');
+        table.ajax.reload();
+    });
+});
+</script>
 @endpush
