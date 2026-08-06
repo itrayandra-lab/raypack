@@ -507,6 +507,37 @@
                 localStorage.setItem('sidebar_state', $('#wrapper').hasClass('enlarged') ? 'collapsed' : 'expanded');
             }, 0);
         });
+
+        // Auto-scroll sidebar so the active menu item is visible at the middle
+        setTimeout(function () {
+            if ($('#wrapper').hasClass('enlarged')) return;
+            var $active = $('#sidebar-menu a.active').last();
+            if (!$active.length) return;
+            var $scroll = $('.slimscrollleft');
+            if (!$scroll.length) return;
+            var target = $active.offset().top - $scroll.offset().top + $scroll.scrollTop() - ($scroll.height() / 2);
+            target = Math.max(0, target);
+            var $bar = $scroll.siblings('.slimScrollBar');
+            var maxScroll = $scroll[0].scrollHeight - $scroll.outerHeight();
+            var maxTop = $scroll.outerHeight() - $bar.outerHeight();
+            $({ t: 0 }).animate({ t: 1 }, {
+                duration: 400,
+                easing: 'swing',
+                step: function (now) {
+                    var delta = target * now;
+                    $scroll.scrollTop(delta);
+                    if (maxScroll > 0) {
+                        $bar.css('top', (delta / maxScroll) * maxTop + 'px');
+                    }
+                },
+                complete: function () {
+                    $scroll.scrollTop(target);
+                    if (maxScroll > 0) {
+                        $bar.css('top', (target / maxScroll) * maxTop + 'px');
+                    }
+                }
+            });
+        }, 450);
     });
     </script>
 
