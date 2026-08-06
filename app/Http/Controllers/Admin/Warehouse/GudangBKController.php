@@ -356,15 +356,17 @@ class GudangBKController extends Controller
                     }
                     return '<span style="color: #00a65a; font-style: italic;">Manual</span>';
                 })
-->addColumn('date_in_display', fn($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
-                ->addColumn('expiry_date_display', function($stock) {
-                    if (!$stock->expiry_date) return '-';
-                    
+->addColumn('date_expiry_display', function($stock) {
+                    $dateIn = $stock->date_in ? $stock->date_in->format('d/m/Y') : '-';
+                    if (!$stock->expiry_date) {
+                        return $dateIn . '<br><small class="text-muted">Exp: -</small>';
+                    }
+
                     $daysLeft = now()->startOfDay()->diffInDays($stock->expiry_date, false);
                     $isExpired = $daysLeft < 0;
-                    
-                    $html = $stock->expiry_date->format('d/m/Y');
-                    
+
+                    $html = $dateIn . '<br><small>Exp: ' . $stock->expiry_date->format('d/m/Y') . '</small>';
+
                     if ($isExpired) {
                         $html .= ' <span class="label label-danger">KADALUWARSA</span>';
                     } elseif ($daysLeft <= 7) {
@@ -379,7 +381,7 @@ class GudangBKController extends Controller
                         $label = $months . ' bulan lagi exp';
                         $html .= ' <span class="label label-info">' . $label . '</span>';
                     }
-                    
+
                     return $html;
                 })
                 ->addColumn('qty_total_display', function($stock) {

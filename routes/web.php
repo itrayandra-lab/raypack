@@ -658,7 +658,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
         Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
         Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw prices');
-        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw hargas');
+        Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw prices');
         Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw prices');
     });
 

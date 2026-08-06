@@ -215,7 +215,7 @@ class RawHargaController extends Controller
 
     public function destroy(string $contextType, int $contextId, Price $price)
     {
-        abort_unless(auth()->user()->can('delete raw hargas'), 403);
+        abort_unless(auth()->user()->can('delete raw prices'), 403);
 
         $price->update([
             'status'     => 'non_active',

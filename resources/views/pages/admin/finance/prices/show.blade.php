@@ -70,7 +70,7 @@
                                         <i class="fa fa-pencil"></i> Edit
                                     </button>
                                     @endcan
-                                    @can('delete raw hargas')
+                                    @can('delete raw prices')
                                     <button class="btn btn-danger btn-sm btn-delete-moq" data-id="{{ $moq->id }}">
                                         <i class="fa fa-trash"></i> Hapus
                                     </button>
