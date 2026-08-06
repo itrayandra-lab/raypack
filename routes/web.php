@@ -652,14 +652,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Prices (Raw Harga)
     Route::group(['prefix' => 'prices', 'as' => 'prices.'], function () {
-        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw hargas');
-        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw hargas');
-        Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw hargas');
-        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw hargas');
-        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw hargas');
-        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw hargas');
+        Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw prices');
+        Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw prices');
+        Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw prices');
+        Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
+        Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
+        Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw prices');
         Route::delete('{contextType}/{contextId}/{price}', [RawHargaController::class, 'destroy'])->name('destroy')->middleware('permission:delete raw hargas');
-        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw hargas');
+        Route::get('get-context-options', [RawHargaController::class, 'getContextOptions'])->name('context-options')->middleware('permission:view raw prices');
     });
 
     # Marketing Routes

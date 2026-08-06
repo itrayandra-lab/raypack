@@ -31,7 +31,7 @@ class RawHargaController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('view raw hargas'), 403);
+        abort_unless(auth()->user()->can('view raw prices'), 403);
 
         $activeTab = $request->input('tab', 'produk-jadi');
 
@@ -45,7 +45,7 @@ class RawHargaController extends Controller
 
     public function getData(Request $request)
     {
-        abort_unless(auth()->user()->can('view raw hargas'), 403);
+        abort_unless(auth()->user()->can('view raw prices'), 403);
 
         $contextType = $request->input('type');
         $modelClass = $this->contextMap[$contextType] ?? null;
@@ -116,7 +116,7 @@ class RawHargaController extends Controller
 
     public function show(string $contextType, int $contextId)
     {
-        abort_unless(auth()->user()->can('view raw hargas'), 403);
+        abort_unless(auth()->user()->can('view raw prices'), 403);
 
         $modelClass = $this->contextMap[$contextType] ?? null;
         if (!$modelClass) {
@@ -158,7 +158,7 @@ class RawHargaController extends Controller
 
     public function store(Request $request, string $contextType, int $contextId)
     {
-        abort_unless(auth()->user()->can('create raw hargas'), 403);
+        abort_unless(auth()->user()->can('create raw prices'), 403);
 
         $modelClass = $this->contextMap[$contextType] ?? null;
         if (!$modelClass) {
@@ -186,7 +186,7 @@ class RawHargaController extends Controller
 
     public function update(Request $request, string $contextType, int $contextId, Price $price)
     {
-        abort_unless(auth()->user()->can('edit raw hargas'), 403);
+        abort_unless(auth()->user()->can('edit raw prices'), 403);
 
         $request->validate([
             'start_qty' => 'required|numeric|min:0',
@@ -299,7 +299,7 @@ class RawHargaController extends Controller
 
     public function importExcel(Request $request)
     {
-        abort_unless(auth()->user()->can('create raw hargas'), 403);
+        abort_unless(auth()->user()->can('create raw prices'), 403);
 
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',

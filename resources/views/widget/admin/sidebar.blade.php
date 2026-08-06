@@ -433,7 +433,7 @@
                 @endif
 
                 <!-- Finance -->
-                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw hargas'))
+                @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw prices'))
                     <li class="has_sub">
                         <a href="javascript:void(0);"
                             class="waves-effect {{ isActive($page, ['Purchase Order In','Purchase Order Out','Kurs','Cash Flow','Raw Harga']) }}">
@@ -482,7 +482,7 @@
                             </li>
                             @endcan
 
-                            @can('view raw hargas')
+                            @can('view raw prices')
                             <li>
                                 <a class="{{ isActive($page, 'Raw Harga') }}" href="{{ route('prices.index') }}">
                                     <i class="mdi mdi-circle-small"></i> Raw Harga

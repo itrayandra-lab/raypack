@@ -20,7 +20,7 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title" style="display:inline-block;">{{ $page }}</h3>
-                @can('create raw hargas')
+                @can('create raw prices')
                 <button type="button" class="btn btn-white btn-sm pull-right" style="margin-top:-2px;" data-toggle="modal" data-target="#modalImport">
                     <i class="fa fa-upload"></i> Import Excel
                 </button>

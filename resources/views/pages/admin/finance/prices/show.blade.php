@@ -17,7 +17,7 @@
                         </a>
                     </div>
                     <div class="col-md-6 text-right">
-                        @can('create raw hargas')
+                        @can('create raw prices')
                         <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#addMoqModal">
                             <i class="fa fa-plus"></i> Tambah Harga
                         </button>
@@ -61,7 +61,7 @@
                             </td>
                             <td>
                                 @if($moq->status === 'active')
-                                    @can('edit raw hargas')
+                                    @can('edit raw prices')
                                     <button class="btn btn-primary btn-sm btn-edit-moq"
                                         data-id="{{ $moq->id }}"
                                         data-start-qty="{{ $moq->start_qty }}"
@@ -94,7 +94,7 @@
 </div>
 
 {{-- Add MOQ Modal --}}
-@can('create raw hargas')
+@can('create raw prices')
 <div class="modal fade" id="addMoqModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -135,7 +135,7 @@
 @endcan
 
 {{-- Edit MOQ Modal --}}
-@can('edit raw hargas')
+@can('edit raw prices')
 <div class="modal fade" id="editMoqModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
