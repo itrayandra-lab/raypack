@@ -464,25 +464,24 @@ class ProduksiController extends Controller
                     $status = $pi->penimbangan_status ?? 'draft';
                     $statusLabel = $labels[$status] ?? 'Draft';
 
+                    return '<span class="label label-default" style="font-size:11px;">' . $statusLabel . '</span>';
+                })
+                ->addColumn('status_qc', function($pi) {
+                    $qcLabels = [
+                        'revisi'    => ['Revisi', 'label-warning'],
+                        'karantina' => ['Karantina', 'label-danger'],
+                        'release'   => ['Release', 'label-success'],
+                        'reject'    => ['Reject', 'label-danger'],
+                    ];
                     $qc = $pi->penimbangan_status_qc;
-                    if ($qc) {
-                        $qcLabels = [
-                            'revisi'    => 'Revisi',
-                            'karantina' => 'Karantina',
-                            'release'   => 'Release',
-                            'reject'    => 'Reject',
-                        ];
-                        $qcLabel = $qcLabels[$qc] ?? $qc;
-                    } elseif ($status === 'selesai') {
-                        $qcLabel = 'Menunggu QC';
-                    } else {
-                        $qcLabel = '-';
+                    if ($qc && isset($qcLabels[$qc])) {
+                        list($label, $class) = $qcLabels[$qc];
+                        return '<span class="label ' . $class . '" style="font-size:11px;">' . $label . '</span>';
                     }
-
-                    return '<div style="font-size:11px;line-height:1.7;text-align:left;">'
-                        . '<div>Penimbangan : <strong>' . $statusLabel . '</strong></div>'
-                        . '<div>QC : <strong>' . $qcLabel . '</strong></div>'
-                        . '</div>';
+                    if ($pi->penimbangan_status === 'selesai') {
+                        return '<span class="label label-info" style="font-size:11px;">Menunggu QC</span>';
+                    }
+                    return '<span class="text-muted">-</span>';
                 })
                 ->addColumn('action', function($pi) {
                     $status = $pi->penimbangan_status ?? 'draft';
@@ -507,7 +506,7 @@ class ProduksiController extends Controller
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['product_info', 'setup_produksi', 'jumlah_produksi', 'keterangan', 'status', 'action'])
+                ->rawColumns(['product_info', 'setup_produksi', 'jumlah_produksi', 'keterangan', 'status', 'status_qc', 'action'])
                 ->make(true);
         }
 
