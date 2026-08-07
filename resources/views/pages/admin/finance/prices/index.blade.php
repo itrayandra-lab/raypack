@@ -2,6 +2,40 @@
 @section('title', $page)
 
 @section('content')
+<style>
+    .prices-tabs.nav-tabs {
+        border-bottom: 2px solid #00a995;
+        background: #f8f9fa;
+        border-radius: 5px 5px 0 0;
+        padding: 8px 8px 0;
+        margin-bottom: 15px;
+    }
+    .prices-tabs.nav-tabs > li {
+        margin-bottom: -2px;
+    }
+    .prices-tabs.nav-tabs > li > a {
+        border: 1px solid transparent;
+        border-radius: 4px 4px 0 0;
+        padding: 10px 22px;
+        color: #555 !important;
+        font-weight: 600;
+        background: transparent;
+        line-height: 1.5;
+        transition: all .2s ease;
+    }
+    .prices-tabs.nav-tabs > li > a:hover {
+        background: #e9ecef !important;
+        color: #00a995 !important;
+    }
+    .prices-tabs.nav-tabs > li.active > a,
+    .prices-tabs.nav-tabs > li.active > a:focus,
+    .prices-tabs.nav-tabs > li.active > a:hover {
+        background: #00a995;
+        color: #ffffff !important;
+        border: 1px solid #00a995;
+        border-bottom-color: #00a995;
+    }
+</style>
 <div class="row">
     <div class="col-md-12">
         @if(session('success'))
@@ -20,25 +54,27 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title" style="display:inline-block;">{{ $page }}</h3>
-                @can('create raw prices')
-                <button type="button" class="btn btn-white btn-sm pull-right" style="margin-top:-2px;" data-toggle="modal" data-target="#modalImport">
-                    <i class="fa fa-upload"></i> Import Excel
-                </button>
-                @endcan
             </div>
             <div class="panel-body">
 
-                <ul class="nav nav-tabs" role="tablist" style="margin-bottom: 15px;">
-                    <li role="presentation" class="{{ $activeTab === 'produk-jadi' ? 'active' : '' }}">
-                        <a href="#tab-produk-jadi" data-toggle="tab" role="tab">Produk Jadi</a>
-                    </li>
-                    <li role="presentation" class="{{ $activeTab === 'bahan-pengemas' ? 'active' : '' }}">
-                        <a href="#tab-bahan-pengemas" data-toggle="tab" role="tab">Bahan Pengemas</a>
-                    </li>
-                    <li role="presentation" class="{{ $activeTab === 'bahan-baku' ? 'active' : '' }}">
-                        <a href="#tab-bahan-baku" data-toggle="tab" role="tab">Bahan Baku</a>
-                    </li>
-                </ul>
+                <div style="position: relative;">
+                    <ul class="nav nav-tabs prices-tabs" role="tablist" style="margin-bottom: 15px;">
+                        <li role="presentation" class="{{ $activeTab === 'produk-jadi' ? 'active' : '' }}">
+                            <a href="#tab-produk-jadi" data-toggle="tab" role="tab">Produk Jadi</a>
+                        </li>
+                        <li role="presentation" class="{{ $activeTab === 'bahan-pengemas' ? 'active' : '' }}">
+                            <a href="#tab-bahan-pengemas" data-toggle="tab" role="tab">Bahan Pengemas</a>
+                        </li>
+                        <li role="presentation" class="{{ $activeTab === 'bahan-baku' ? 'active' : '' }}">
+                            <a href="#tab-bahan-baku" data-toggle="tab" role="tab">Bahan Baku</a>
+                        </li>
+                    </ul>
+                    @can('create raw prices')
+                    <button type="button" class="btn btn-success btn-sm pull-right" style="position:absolute; top:0; right:0;" data-toggle="modal" data-target="#modalImport">
+                        <i class="fa fa-upload"></i> Import Excel
+                    </button>
+                    @endcan
+                </div>
 
                 <div class="tab-content">
                     <div role="tabpanel" class="tab-pane {{ $activeTab === 'produk-jadi' ? 'active' : '' }}" id="tab-produk-jadi">
@@ -92,9 +128,9 @@
         <div class="modal-content">
             <form action="{{ route('prices.import') }}" method="POST" enctype="multipart/form-data">
                 @csrf
-                <div class="modal-header bg-primary">
+                <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-                    <h4 class="modal-title text-white"><i class="fa fa-upload"></i> Import Harga dari Excel</h4>
+                    <h4 class="modal-title"><i class="fa fa-upload"></i> Import Harga dari Excel</h4>
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
