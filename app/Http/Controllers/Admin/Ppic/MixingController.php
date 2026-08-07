@@ -15,6 +15,7 @@ use App\Models\MixingQcRecord;
 use App\Models\MixingQcItemRecord;
 use App\Models\MixingQcVisco;
 use App\Models\ProductionItem;
+use App\Models\PpicMaterialCheck;
 use App\Models\FormulaProcedure;
 use App\Models\FormulaSpecification;
 use App\Models\OperationActivity;
@@ -26,6 +27,38 @@ use Yajra\DataTables\Facades\DataTables;
 
 class MixingController extends Controller
 {
+    private function resolveCheck(ProductionItem $item): ?PpicMaterialCheck
+    {
+        $prod = $item->production;
+
+        if ($prod?->check) {
+            return $prod->check;
+        }
+
+        return $prod?->poItems->first()?->check;
+    }
+
+    private function loadCheckRelations(ProductionItem $item): void
+    {
+        $item->load([
+            'production.check.poItem.product.brand',
+            'production.check.formula.details.ingredientMaster',
+            'production.check.formula.procedures',
+            'production.check.formula.specification',
+            'production.check.uom',
+            'production.poItems.check.poItem.product.brand',
+            'production.poItems.check.formula.details.ingredientMaster',
+            'production.poItems.check.formula.procedures',
+            'production.poItems.check.formula.specification',
+            'production.poItems.check.uom',
+            'production.formula.details.ingredientMaster',
+            'production.formula.procedures',
+            'production.formula.specification',
+            'production.product.brand',
+            'production.uom',
+        ]);
+    }
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
@@ -140,10 +173,11 @@ class MixingController extends Controller
                 ->addIndexColumn()
                 ->addColumn('batch_produksi', function($pi) use ($fmtQty) {
                     $uomSymbol = $pi->uom_symbol ?? 'gr';
+                    $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
                     $totalProd = (float)($pi->production_total_production ?? 0);
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong><br>'
-                        . '<small class="text-muted">' . $fmtQty($totalProd) . ' ' . $uomSymbol . '</small>'
+                        . '<small class="text-muted">' . $fmtQty($totalProd) . ' ' . $prodUom . '</small>'
                         . '</div>';
                 })
                 ->addColumn('produk', function($pi) use ($fmtQty) {
@@ -240,7 +274,7 @@ class MixingController extends Controller
 
         $statusFilter = $request->get('status', 'all');
 
-        $baseQuery = ProductionItem::whereHas('penimbangan', fn ($q) => $q->where('status', 'release'));
+        $baseQuery = ProductionItem::whereHas('penimbangan', fn ($q) => $q->where('status_qc', 'release'));
 
         $statusCounts = [
             'all'       => (clone $baseQuery)->count(),
@@ -266,12 +300,9 @@ class MixingController extends Controller
 
         abort_if($item->penimbangan?->status_qc !== 'release', 404);
 
+        $this->loadCheckRelations($item);
+
         $item->load([
-            'production.check.poItem.product.brand',
-            'production.check.formula.details.ingredientMaster',
-            'production.check.formula.procedures',
-            'production.check.formula.specification',
-            'production.check.uom',
             'production.machine',
             'machine',
             'penimbangan.items.operator',
@@ -288,9 +319,24 @@ class MixingController extends Controller
         $mixing = $item->mixing;
 
         $prod = $item->production;
-        $check = $prod?->check;
+        $check = $this->resolveCheck($item);
         $poItem = $check?->poItem;
-        $uom = $check?->uom?->symbol ?? 'gr';
+        $formula = $prod?->formula ?? $check?->formula;
+        $product = $prod?->product ?? $poItem?->product;
+        $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
+
+        if ($mixing && $formula && $mixing->bahanBaku()->doesntExist()) {
+            foreach ($formula->details as $fd) {
+                $cd = $check->details->firstWhere('formula_detail_id', $fd->id);
+                MixingBahanBaku::create([
+                    'mixing_id'            => $mixing->id,
+                    'check_detail_id'      => $cd?->id,
+                    'ingredient_master_id' => $fd->ingredient_master_id,
+                    'is_checked'           => false,
+                ]);
+            }
+            $mixing->load('bahanBaku.ingredientMaster', 'bahanBaku.checkDetail');
+        }
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -302,8 +348,8 @@ class MixingController extends Controller
 
         // Map formula procedures + tracking
         $procedures = collect();
-        if ($check?->formula) {
-            $procedures = $check->formula->procedures
+        if ($formula) {
+            $procedures = $formula->procedures
                 ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
                 ->map(function ($proc) use ($mixing) {
                 $tracking = null;
@@ -328,10 +374,10 @@ class MixingController extends Controller
 
         // Map formula details + penimbangan data
         $formulaDetails = collect();
-        if ($check?->formula) {
+        if ($formula) {
             $penimbanganItems = $item->penimbanganItems ?? collect();
 
-            $formulaDetails = $check->formula->details->map(function ($fd) use ($penimbanganItems, $check) {
+            $formulaDetails = $formula->details->map(function ($fd) use ($penimbanganItems, $check) {
                 $cd = $check->details->firstWhere('formula_detail_id', $fd->id);
                 $checkDetailId = $cd?->id;
 
@@ -371,7 +417,7 @@ class MixingController extends Controller
 
         $page = 'PPIC - Mixing Detail';
         return view('pages.admin.ppic.mixing.detail', compact(
-            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'uom', 'fmt',
+            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'formula', 'product', 'uom', 'fmt',
             'procedures', 'formulaDetails', 'availableAdditionalStocks', 'qcHistory'
         ));
     }
@@ -382,12 +428,9 @@ class MixingController extends Controller
 
         abort_if($item->penimbangan?->status_qc !== 'release', 404);
 
+        $this->loadCheckRelations($item);
+
         $item->load([
-            'production.check.poItem.product.brand',
-            'production.check.formula.details.ingredientMaster',
-            'production.check.formula.procedures',
-            'production.check.formula.specification',
-            'production.check.uom',
             'production.machine',
             'machine',
             'penimbangan.items.operator',
@@ -404,9 +447,24 @@ class MixingController extends Controller
         $mixing = $item->mixing;
 
         $prod = $item->production;
-        $check = $prod?->check;
+        $check = $this->resolveCheck($item);
         $poItem = $check?->poItem;
-        $uom = $check?->uom?->symbol ?? 'gr';
+        $formula = $prod?->formula ?? $check?->formula;
+        $product = $prod?->product ?? $poItem?->product;
+        $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
+
+        if ($mixing && $formula && $mixing->bahanBaku()->doesntExist()) {
+            foreach ($formula->details as $fd) {
+                $cd = $check->details->firstWhere('formula_detail_id', $fd->id);
+                MixingBahanBaku::create([
+                    'mixing_id'            => $mixing->id,
+                    'check_detail_id'      => $cd?->id,
+                    'ingredient_master_id' => $fd->ingredient_master_id,
+                    'is_checked'           => false,
+                ]);
+            }
+            $mixing->load('bahanBaku.ingredientMaster', 'bahanBaku.checkDetail');
+        }
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -418,8 +476,8 @@ class MixingController extends Controller
 
         // Map formula procedures + tracking
         $procedures = collect();
-        if ($check?->formula) {
-            $procedures = $check->formula->procedures
+        if ($formula) {
+            $procedures = $formula->procedures
                 ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
                 ->map(function ($proc) use ($mixing) {
                 $tracking = null;
@@ -453,7 +511,9 @@ class MixingController extends Controller
 
                 $penimbangan = $penimbanganItems->firstWhere('ingredient_master_id', $fd->ingredient_master_id);
 
-                $bbMixing = $mixing?->bahanBaku->firstWhere('check_detail_id', $checkDetailId);
+                $bbMixing = $mixing?->bahanBaku->first(fn($bb) => $checkDetailId !== null
+                    ? $bb->check_detail_id === $checkDetailId
+                    : $bb->ingredient_master_id === $fd->ingredient_master_id);
                 $isChecked = $bbMixing?->is_checked ?? false;
 
                 return (object) [
@@ -491,7 +551,7 @@ class MixingController extends Controller
 
         $page = 'PPIC - Mixing Edit';
         return view('pages.admin.ppic.mixing.detail', compact(
-            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'uom', 'fmt',
+            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'formula', 'product', 'uom', 'fmt',
             'procedures', 'formulaDetails', 'availableAdditionalStocks', 'qcHistory'
         ));
     }
@@ -500,13 +560,9 @@ class MixingController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         abort_if($item->penimbangan?->status_qc !== 'release', 404);
+        $this->loadCheckRelations($item);
 
         $item->load([
-            'production.check.poItem.product.brand',
-            'production.check.formula.details.ingredientMaster',
-            'production.check.formula.procedures',
-            'production.check.formula.specification',
-            'production.check.uom',
             'production.machine',
             'machine',
             'penimbangan.items.operator',
@@ -521,10 +577,26 @@ class MixingController extends Controller
         ]);
 
         $mixing = $item->mixing;
+
         $prod = $item->production;
-        $check = $prod?->check;
+        $check = $this->resolveCheck($item);
         $poItem = $check?->poItem;
-        $uom = $check?->uom?->symbol ?? 'gr';
+        $formula = $prod?->formula ?? $check?->formula;
+        $product = $prod?->product ?? $poItem?->product;
+        $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
+
+        if ($mixing && $formula && $mixing->bahanBaku()->doesntExist()) {
+            foreach ($formula->details as $fd) {
+                $cd = $check->details->firstWhere('formula_detail_id', $fd->id);
+                MixingBahanBaku::create([
+                    'mixing_id'            => $mixing->id,
+                    'check_detail_id'      => $cd?->id,
+                    'ingredient_master_id' => $fd->ingredient_master_id,
+                    'is_checked'           => false,
+                ]);
+            }
+            $mixing->load('bahanBaku.ingredientMaster', 'bahanBaku.checkDetail');
+        }
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -535,8 +607,8 @@ class MixingController extends Controller
         };
 
         $procedures = collect();
-        if ($check?->formula) {
-            $procedures = $check->formula->procedures
+        if ($formula) {
+            $procedures = $formula->procedures
                 ->filter(fn($p) => stripos($p->description, 'pengecekan') === false)
                 ->map(function ($proc) use ($mixing) {
                 $tracking = $mixing?->procedureTracking->firstWhere('procedure_id', $proc->id);
@@ -563,7 +635,9 @@ class MixingController extends Controller
 
                 $penimbangan = $penimbanganItems->firstWhere('ingredient_master_id', $fd->ingredient_master_id);
                 // Status dari t_mixing_bahan_baku berdasarkan check_detail_id
-                $bbMixing = $mixing?->bahanBaku->firstWhere('check_detail_id', $checkDetailId);
+                $bbMixing = $mixing?->bahanBaku->first(fn($bb) => $checkDetailId !== null
+                    ? $bb->check_detail_id === $checkDetailId
+                    : $bb->ingredient_master_id === $fd->ingredient_master_id);
                 $isChecked = $bbMixing?->is_checked ?? false;
 
                 return (object) [
@@ -585,7 +659,7 @@ class MixingController extends Controller
 
         $page = 'PPIC - Mixing Detail';
         return view('pages.admin.ppic.mixing.detail_readonly', compact(
-            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'uom', 'fmt',
+            'page', 'item', 'mixing', 'prod', 'check', 'poItem', 'formula', 'product', 'uom', 'fmt',
             'procedures', 'formulaDetails', 'qcHistory'
         ));
     }
@@ -613,7 +687,7 @@ class MixingController extends Controller
                 ->with('info', 'Mixing sudah dimulai sebelumnya.');
         }
 
-        $item->load('production.check.details.ingredientMaster');
+        $item->load('production.check.formula.details', 'production.check.details', 'production.poItems.check.formula.details', 'production.poItems.check.details');
 
         $mixing = Mixing::create([
             'production_item_id' => $item->id,
@@ -622,21 +696,23 @@ class MixingController extends Controller
             'started_at'         => now(),
         ]);
 
-        // Auto-populate bahan baku from check details
-        if ($item->production?->check) {
-            foreach ($item->production->check->details as $detail) {
+        // Auto-populate bahan baku from formula details
+        $check = $this->resolveCheck($item);
+        if ($check?->formula) {
+            foreach ($check->formula->details as $fd) {
+                $cd = $check->details->firstWhere('formula_detail_id', $fd->id);
                 MixingBahanBaku::create([
-                    'mixing_id'           => $mixing->id,
-                    'check_detail_id'     => $detail->id,
-                    'ingredient_master_id' => $detail->ingredient_master_id,
-                    'is_checked'          => false,
+                    'mixing_id'            => $mixing->id,
+                    'check_detail_id'      => $cd?->id,
+                    'ingredient_master_id' => $fd->ingredient_master_id,
+                    'is_checked'           => false,
                 ]);
             }
         }
 
         // Auto-populate procedure tracking
-        if ($item->production?->check?->formula) {
-            foreach ($item->production->check->formula->procedures as $proc) {
+        if ($check?->formula) {
+            foreach ($check->formula->procedures as $proc) {
                 MixingProcedureTracking::create([
                     'mixing_id'    => $mixing->id,
                     'procedure_id' => $proc->id,
@@ -962,19 +1038,27 @@ class MixingController extends Controller
 
         $request->validate([
             'catatan_id' => 'nullable|exists:t_mixing_catatan,id',
-            'note' => 'required|string',
+            'note' => 'nullable|string',
         ]);
 
         $catatan = null;
-        $message = '';
+        $removedId = null;
+        $message = 'Catatan dikosongkan.';
 
         if ($request->filled('catatan_id')) {
             $catatan = $mixing->catatan()->whereKey($request->catatan_id)->firstOrFail();
-            $catatan->update([
-                'note' => $request->note,
-            ]);
-            $message = 'Catatan berhasil diperbarui.';
-        } else {
+            if (!$request->filled('note')) {
+                $removedId = $catatan->id;
+                $catatan->delete();
+                $catatan = null;
+                $message = 'Catatan dihapus.';
+            } else {
+                $catatan->update([
+                    'note' => $request->note,
+                ]);
+                $message = 'Catatan berhasil diperbarui.';
+            }
+        } elseif ($request->filled('note')) {
             $catatan = MixingCatatan::create([
                 'mixing_id' => $mixing->id,
                 'note'      => $request->note,
@@ -987,12 +1071,13 @@ class MixingController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => $message,
-                'item'    => [
+                'item'    => $catatan ? [
                     'id'           => $catatan->id,
                     'note'         => $catatan->note,
                     'created_at'   => $catatan->created_at->format('d/m/Y H:i'),
                     'creator_name' => $catatan->creator->name ?? '-',
-                ],
+                ] : null,
+                'removed_id' => $removedId,
             ]);
         }
 
@@ -1115,12 +1200,35 @@ class MixingController extends Controller
             ->with('success', 'Mixing di-pending.');
     }
 
-    public function selesai(ProductionItem $item)
+    public function selesai(Request $request, ProductionItem $item)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
         $mixing = $item->mixing;
         abort_if(!$mixing || !in_array($mixing->status, ['proses', 'revisi']) || $mixing->step < 3, 404);
+
+        $request->validate([
+            'catatan_id' => 'nullable|exists:t_mixing_catatan,id',
+            'note' => 'nullable|string',
+        ]);
+
+        $catatan = $request->filled('catatan_id')
+            ? $mixing->catatan()->whereKey($request->catatan_id)->first()
+            : null;
+
+        if ($catatan) {
+            if ($request->filled('note')) {
+                $catatan->update(['note' => $request->note]);
+            } else {
+                $catatan->delete();
+            }
+        } elseif ($request->filled('note')) {
+            MixingCatatan::create([
+                'mixing_id' => $mixing->id,
+                'note'      => $request->note,
+                'created_by' => Auth::id(),
+            ]);
+        }
 
         $now = now();
 
@@ -1322,7 +1430,7 @@ class MixingController extends Controller
         $viscoSamples = $request->input('visco_samples', []);
 
         $prod = $item->production;
-        $poItem = $prod?->check?->poItem;
+        $poItem = $this->resolveCheck($item)?->poItem;
         $isFinal = !in_array($request->status, ['draft', 'pending']);
         $requestStatus = $request->status;
 
@@ -1683,12 +1791,9 @@ class MixingController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         abort_if(!$item->mixing || !in_array($item->mixing->status, ['check_qc', 'revisi', 'diterima', 'ditolak', 'pending']), 404);
 
+        $this->loadCheckRelations($item);
+
         $item->load([
-            'production.check.poItem.product.brand',
-            'production.check.formula.details.ingredientMaster',
-            'production.check.formula.procedures',
-            'production.check.formula.specification',
-            'production.check.uom',
             'production.machine',
             'machine',
             'penimbangan.items.operator',
@@ -1699,7 +1804,7 @@ class MixingController extends Controller
 
         $mixing = $item->mixing;
         $prod = $item->production;
-        $check = $prod?->check;
+        $check = $this->resolveCheck($item);
         $poItem = $check?->poItem;
 
         $fmt = function ($v) {
@@ -1714,6 +1819,6 @@ class MixingController extends Controller
         $qcHistory = $mixing->qcRecords()->with('items')->get();
 
         $page = 'QC - Hasil Mixing';
-        return view('pages.admin.ppic.mixing.qc_show', compact('page', 'item', 'mixing', 'prod', 'check', 'poItem', 'fmt', 'qcNo', 'activeQc', 'qcHistory'));
+        return view('pages.admin.ppic.mixing.qc_show', compact('page', 'item', 'mixing', 'prod', 'check', 'poItem', 'formula', 'product', 'fmt', 'qcNo', 'activeQc', 'qcHistory'));
     }
 }

@@ -1704,9 +1704,17 @@ class PurchaseOrderController extends Controller
             ->where('context_id', $variant->id)
             ->whereNull('parent_id')
             ->where('status', 'active')
-            ->where('start_qty', '<=', $qty)
-            ->where('end_qty', '>=', $qty)
-            ->orderBy('start_qty')
+            ->where(function ($q) use ($qty) {
+                $q->where(function ($sq) use ($qty) {
+                    // Range price: start_qty <= qty <= end_qty
+                    $sq->where('start_qty', '<=', $qty)
+                       ->where('end_qty', '>=', $qty);
+                })->orWhere(function ($sq) {
+                    // Default price: start_qty=0 AND end_qty=0 (no range)
+                    $sq->where('start_qty', 0)->where('end_qty', 0);
+                });
+            })
+            ->orderBy('start_qty', 'desc')
             ->first();
 
         return response()->json([

@@ -3,10 +3,11 @@
 @section('content')
 @php
     $prod = $item->production;
-    $check = $prod?->check;
+    $check = $prod?->check ?? $prod?->poItems->first()?->check;
     $poItem = $check?->poItem;
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
-    $spec = $check?->formula?->specification;
+    $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
+    $spec = $formula?->specification;
     $qcItems = $mixing && $mixing->qc ? $mixing->qc->items->keyBy('point_pengecekan') : collect();
     $mixingProcessStatus = [
         'draft'     => 'Draft',
@@ -61,15 +62,15 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
-                                    <tr><th>Produk</th><td>@if($poItem && $poItem->product){{ $poItem->product->brand->brand_name ?? '' }} {{ $poItem->product->name }}@else-@endif</td></tr>
-                                    <tr><th>No. Formula</th><td>{{ $check?->formula?->formula_no ?? '-' }}</td></tr>
+                                    <tr><th>Produk</th><td>@if($product){{ $product->brand->brand_name ?? '' }} {{ $product->name }}@else-@endif</td></tr>
+                                    <tr><th>No. Formula</th><td>{{ $formula?->formula_no ?? '-' }}</td></tr>
                                     <tr><th>Netto</th><td>{{ $fmt($prod?->netto ?? 0) }} {{ $uomSymbol }}</td></tr>
                                     <tr><th>Status Mixing</th><td><span class="label {{ $msc }}">{{ $ms }}</span> @if($showQc && $qs) <span class="label {{ $qs['class'] }}">QC: {{ $qs['label'] }}</span> @endif</td></tr>
                                 </table>
                             </div>
                             <div class="col-md-6">
                                 <table class="table table-bordered">
-                                    <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $uomSymbol }}</td></tr>
+                                    <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $prodUom }}</td></tr>
                                     <tr><th>Waktu Pengerjaan</th><td>@php $dm = (int)($mixing?->durasi_menit ?? 0); @endphp @if($dm > 0) @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit @else - @endif</td></tr>
                                     <tr><th>Tanggal Mixing</th><td>{{ $mixing?->started_at ? date('d/m/Y H:i', strtotime($mixing->started_at)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
