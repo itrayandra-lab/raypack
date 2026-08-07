@@ -241,7 +241,7 @@ class ProcurementOrderController extends Controller
                     $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $html .= '<li><a href="' . route('procurement-orders.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> Print PDF</a></li>';
 
-                    if ($user->can('edit procurement orders') && $r->status === 'Draft') {
+                    if ($user->can('edit procurement orders') && in_array($r->status, ['Draft', 'Received'])) {
                         $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
                     
@@ -735,7 +735,7 @@ class ProcurementOrderController extends Controller
     public function edit(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
-        abort_unless($procurementOrder->status === 'Draft', 403);
+        abort_unless(in_array($procurementOrder->status, ['Draft', 'Received']), 403);
 
         $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
 
@@ -795,7 +795,7 @@ class ProcurementOrderController extends Controller
     public function update(Request $request, ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
-        abort_unless($procurementOrder->status === 'Draft', 403);
+        abort_unless(in_array($procurementOrder->status, ['Draft', 'Received']), 403);
 
         $request->validate([
             'po_number'                    => 'required|string|unique:t_procurement_order,po_number,' . $procurementOrder->id,
@@ -836,6 +836,8 @@ class ProcurementOrderController extends Controller
             ]);
 
             // Hapus semua item lama, ganti dengan yang baru
+            $oldItems = $procurementOrder->items()->get()->keyBy(fn($it) => $it->purchase_request_item_id ?: ($it->item_type . ':' . $it->item_id));
+
             $procurementOrder->items()->delete();
 
             foreach ($request->items as $d) {
@@ -843,13 +845,15 @@ class ProcurementOrderController extends Controller
                 $currency     = $request->currency ?? 'IDR';
                 $d['kurs']    = $exchangeRate;
                 $calc = ProcurementOrderItem::calcTotals($d);
+                $key  = ($d['purchase_request_item_id'] ?? null) ?: (($d['item_type'] ?? '') . ':' . ($d['item_id'] ?? ''));
+                $oldItem = $oldItems->get($key);
                 $procurementOrder->items()->create([
                     'purchase_request_item_id' => $d['purchase_request_item_id'] ?? null,
                     'item_type'                => $d['item_type'] ?? 'OTHER',
                     'item_id'                  => $d['item_id'] ?? null,
                     'item_name'                => $d['item_name'],
                     'quantity'                 => $d['quantity'],
-                    'qty_received'             => 0,
+                    'qty_received'             => $oldItem?->qty_received ?? 0,
                     'uom_id'                   => $d['uom_id'],
                     'converter_id'             => null,
                     'currency_code'            => $currency,
