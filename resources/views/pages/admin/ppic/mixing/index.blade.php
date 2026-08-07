@@ -47,7 +47,7 @@
                         <a href="{{ route('ppic.mixing.index', ['status' => 'check_qc']) }}" class="status-link {{ $statusFilter === 'check_qc' ? 'active' : '' }}" data-status="check_qc">
                             <span class="status-icon bg-primary"><i class="fa fa-flask"></i></span>
                             <div class="status-info">
-                                <span class="status-label">Menunggu QC</span>
+                                <span class="status-label">Cek QC</span>
                                 <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
                             </div>
                         </a>
@@ -165,7 +165,7 @@
                         <div class="col-xs-8">
                             <div class="form-group">
                                 <label>Berat Aktual <span style="color:red;">*</span></label>
-                                <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat" required style="text-align:right;">
+                                <input type="text" name="berat_ruahan_aktual" class="form-control" placeholder="Masukkan berat" required style="text-align:left;">
                             </div>
                         </div>
                         <div class="col-xs-4">

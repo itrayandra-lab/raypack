@@ -4,14 +4,15 @@
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">Detail Stok Gudang Ruahan</h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 class="panel-title" style="margin:0">Detail Stok Gudang Ruahan</h3>
+                <div class="panel-options" style="margin:0">
+                    <a href="{{ route('warehouse.gudang-ruahan.index') }}" class="btn btn-sm btn-default">
+                        <i class="fa fa-arrow-left"></i> Kembali
+                    </a>
+                </div>
             </div>
             <div class="panel-body">
-                <a href="{{ route('warehouse.gudang-ruahan.index') }}" class="btn btn-default" style="margin-bottom:15px;">
-                    <i class="fa fa-arrow-left"></i> Kembali
-                </a>
-
                 @if(session('success'))
                     <div class="alert alert-success">{{ session('success') }}</div>
                 @endif
@@ -20,7 +21,7 @@
                     <div class="col-md-6">
                         <table class="table table-bordered">
                             <tr><th style="width:160px;">Batch Number</th><td>{{ $stock->batch_number }}</td></tr>
-                            <tr><th>Produk</th><td>{{ $stock->produk_label }}</td></tr>
+                            <tr><th>Produk</th><td>{{ $stock->produk_label_no_netto }}</td></tr>
                             <tr><th>Tanggal Masuk</th><td>{{ $stock->date_in ? $stock->date_in->format('d/m/Y') : '-' }}</td></tr>
                             <tr><th>Exp. Date</th><td>{{ $stock->expiry_date ? $stock->expiry_date->format('m/y') : '-' }}</td></tr>
                             <tr><th>Gudang</th><td>{{ optional($stock->warehouse)->wh_name ?? '-' }}</td></tr>
@@ -29,9 +30,9 @@
                     </div>
                     <div class="col-md-6">
                         <table class="table table-bordered">
-                            <tr><th style="width:160px;">Berat Total</th><td>{{ fmt_qty($stock->qty_total) }} {{ uom_lowest_label($stock->uom) }}</td></tr>
-                            <tr><th>Berat Tersedia</th><td>{{ fmt_qty($stock->qty_available) }} {{ uom_lowest_label($stock->uom) }}</td></tr>
-                            <tr><th>Berat Reserved</th><td>{{ fmt_qty($stock->qty_reserved) }} {{ uom_lowest_label($stock->uom) }}</td></tr>
+                            <tr><th style="width:160px;">Berat Total</th><td>{{ fmt_qty($stock->qty_total) }} gr</td></tr>
+                            <tr><th>Berat Tersedia</th><td>{{ fmt_qty($stock->qty_available) }} gr</td></tr>
+                            <tr><th>Berat Reserved</th><td>{{ fmt_qty($stock->qty_reserved) }} gr</td></tr>
                             @if($stock->note)
                             <tr><th>Catatan</th><td>{{ $stock->note }}</td></tr>
                             @endif
@@ -55,7 +56,7 @@
                         <tr>
                             <td>{{ $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-' }}</td>
                             <td>{{ $m->movement_type }}</td>
-                            <td>{{ fmt_qty($m->qty_change) }} {{ uom_lowest_label($stock->uom) }}</td>
+                            <td>{{ fmt_qty($m->qty_change) }} gr</td>
                             <td>{{ $m->reference_no ?? '-' }}</td>
                             <td>{{ $m->notes ?? '-' }}</td>
                         </tr>
@@ -79,7 +80,7 @@
                     <tbody>
                         @foreach($activeReserves as $r)
                         <tr>
-                            <td>{{ fmt_qty($r->qty_number) }} {{ uom_lowest_label($stock->uom) }}</td>
+                            <td>{{ fmt_qty($r->qty_number) }} gr</td>
                             <td>{{ $r->requester?->name ?? '-' }}</td>
                             <td>{{ $r->created_at->format('d/m/Y') }}</td>
                             <td>{{ $r->reference_no ?? '-' }}</td>

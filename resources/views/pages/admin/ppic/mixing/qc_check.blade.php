@@ -1,0 +1,409 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+@php
+    $uomSymbol = $check?->uom?->symbol ?? 'gr';
+    $spec = $formula?->specification;
+    $hasDraft = $activeQc && in_array($activeQc->status, ['draft', 'pending']);
+@endphp
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading"><h3 class="panel-title">{{ $page }}</h3></div>
+            <div class="panel-body">
+
+                @if(session('success'))
+                    <div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('success') }}</div>
+                @endif
+                @if(session('error'))
+                    <div class="alert alert-danger alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('error') }}</div>
+                @endif
+
+                {{-- Info Produksi --}}
+                <div class="panel panel-info">
+                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-info-circle"></i> Info Produksi</h4></div>
+                    <div class="panel-body">
+                        <table class="table table-bordered" style="width:auto;">
+                            <tr><th style="width:160px;">No. Batch</th><td><strong>{{ $item->batch_no }}</strong></td></tr>
+                            <tr><th>Produk</th><td>@if($product){{ $product->brand->brand_name ?? '' }} {{ $product->name }}@else-@endif</td></tr>
+                            <tr><th>No. Formula</th><td>{{ $formula?->formula_no ?? '-' }}</td></tr>
+                            <tr><th>Operator Mixing</th><td>{{ $mixing->operator?->name ?? '-' }}</td></tr>
+                            <tr><th>Tgl Selesai</th><td>{{ $mixing->completed_at ? date('d/m/Y H:i', strtotime($mixing->completed_at)) : '-' }}</td></tr>
+                            <tr><th>Riwayat QC</th><td>{{ $qcHistory->count() > 0 ? $qcHistory->count() . 'x pengecekan' : 'Belum ada' }}</td></tr>
+                        </table>
+                    </div>
+                </div>
+
+                @if($showForm)
+                    {{-- QC Form --}}
+                    <div class="panel panel-info">
+                        <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-edit"></i> {{ $hasFinalizedQc ? 'Edit Hasil QC' : 'Form QC Hasil Mixing' }}</h4></div>
+                        <div class="panel-body">
+                            @if($hasFinalizedQc && !$startRecheck)
+                            <div class="alert alert-warning">
+                                <i class="fa fa-exclamation-triangle"></i> Anda sedang membuka hasil QC yang sudah final ({{ strtoupper($mixing->qc->status) }}).
+                                Gunakan <strong>"Simpan Perbaikan"</strong> untuk memperbaiki data pengecekan ini (tanpa membuat round baru),
+                                atau <strong>"Cek Ulang"</strong> untuk membuat pengecekan baru dari awal (versi lama tersimpan di riwayat).
+                            </div>
+                            @endif
+                            @if($startRecheck)
+                            <div class="alert alert-info">
+                                <i class="fa fa-refresh"></i> Pengecekan baru: form dikosongkan, isi ulang semua data pengecekan dari awal.
+                                Hasil pengecekan sebelumnya ({{ strtoupper($mixing->qc?->status ?? '-') }}) akan tersimpan di riwayat setelah pengecekan ini disimpan.
+                            </div>
+                            @endif
+                            <form method="POST" action="{{ route('ppic.mixing.qc-store', $item->id) }}" id="qc-form">
+                                @csrf
+                                <input type="hidden" name="mode" id="qc-save-mode" value="{{ $startRecheck || !$hasFinalizedQc ? 'recheck' : 'edit' }}" data-start-recheck="{{ $startRecheck ? '1' : '0' }}" data-has-final="{{ $hasFinalizedQc ? '1' : '0' }}">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group"><label>No. QC (Otomatis)</label><input type="text" class="form-control" value="{{ $qcNo }}" disabled></div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group"><label>Quantity Sampel</label><input type="number" step="0.001" name="quantity_sample" class="form-control" value="{{ $activeQc->quantity_sample ?? '' }}"></div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group"><label>Satuan</label>
+                                            <select name="uom" class="form-control">
+                                                <option value="gr" {{ ($activeQc->uom ?? '') === 'gr' ? 'selected' : '' }}>gr</option>
+                                                <option value="ml" {{ ($activeQc->uom ?? '') === 'ml' ? 'selected' : '' }}>ml</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group"><label>Kondisi</label><input type="text" name="kondisi" class="form-control" value="{{ $activeQc->kondisi ?? '' }}"></div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group"><label>Aging</label><input type="text" name="aging" class="form-control" value="{{ $activeQc->aging ?? '' }}"></div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group"><label>Treatment</label><input type="text" name="treatment" class="form-control" value="{{ $activeQc->treatment ?? '' }}"></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Note</label>
+                                            <textarea name="note" class="form-control" rows="1">{{ $activeQc->note ?? '' }}</textarea>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Status</label>
+                                            <select name="status" class="form-control" required>
+                                                <option value="draft" {{ $activeQc && $activeQc->status === 'draft' ? 'selected' : '' }}>Draft</option>
+                                                <option value="pending" {{ $activeQc && $activeQc->status === 'pending' ? 'selected' : '' }}>Ditunda</option>
+                                                <option value="diterima" {{ $activeQc && $activeQc->status === 'diterima' ? 'selected' : '' }}>Diterima</option>
+                                                <option value="revisi" {{ $activeQc && $activeQc->status === 'revisi' ? 'selected' : '' }}>Revisi</option>
+                                                <option value="ditolak" {{ $activeQc && $activeQc->status === 'ditolak' ? 'selected' : '' }}>Ditolak</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <h5>Point Pengecekan</h5>
+                                <table class="table table-bordered table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:30px;">No</th>
+                                            <th>Point Pengecekan</th>
+                                            <th>Standar</th>
+                                            <th>Hasil</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @php
+                                            $points = [
+                                                ['name' => 'Bentuk', 'standar' => $spec->form_types ?? ''],
+                                                ['name' => 'Warna', 'standar' => $spec->color ?? ''],
+                                                ['name' => 'Homogenitas', 'standar' => $spec->homogeneity ?? ''],
+                                                ['name' => 'Viscositas', 'standar' => $spec->viscosity_standard_rotor ?? ($spec->revs_standard ?? '')],
+                                                ['name' => 'pH', 'standar' => $spec->ph_standard ?? ''],
+                                                ['name' => 'Berat Jenis', 'standar' => $spec->density_standard ?? ''],
+                                                ['name' => 'Rotor visco/rpm', 'standar' => $spec->revs_standard ?? ''],
+                                                ['name' => 'Torq/Angle', 'standar' => $spec->angle_standard ?? ''],
+                                                ['name' => 'Bau', 'standar' => $spec->odor ?? ''],
+                                            ];
+                                            $qcItems = $activeQc?->items ?? collect();
+                                        @endphp
+                                        @foreach($points as $i => $p)
+                                        @php
+                                            $existing = $qcItems->firstWhere('point_pengecekan', $p['name']);
+                                        @endphp
+                                        <tr>
+                                            <td>{{ $i + 1 }}</td>
+                                            <td>{{ $p['name'] }}<input type="hidden" name="items[{{ $i }}][point_pengecekan]" value="{{ $p['name'] }}"></td>
+                                            <td>{{ $p['standar'] ?: '-' }}<input type="hidden" name="items[{{ $i }}][standar]" value="{{ $p['standar'] }}"></td>
+                                            <td>
+                                                @if($p['name'] === 'Viscositas')
+                                                    <div style="display:flex;align-items:center;gap:6px;">
+                                                        <input type="text" name="items[{{ $i }}][hasil]" class="form-control visco-hasil-display" placeholder="Rata-rata Visko" style="width:150px;" value="{{ $existing->hasil ?? '' }}" readonly>
+                                                        <button type="button" class="btn btn-primary btn-sm" onclick="openViscoModal({{ $i }})">
+                                                            <i class="fa fa-flask"></i> Masukan Hasil
+                                                        </button>
+                                                    </div>
+                                                    <div id="visco-summary-{{ $i }}" style="margin-top:4px;font-size:11px;color:#666;">
+                                                        @if($existing && $existing->viscoSamples->isNotEmpty())
+                                                            {{ $existing->viscoSamples->count() }} sampel
+                                                        @else
+                                                            Belum ada data visco
+                                                        @endif
+                                                    </div>
+                                                    <div id="visco-container-{{ $i }}"></div>
+                                                @else
+                                                    <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ $existing->hasil ?? '' }}">
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <select name="items[{{ $i }}][status]" class="form-control">
+                                                    <option value="">--</option>
+                                                    <option value="sesuai" {{ ($existing->status ?? '') === 'sesuai' ? 'selected' : '' }}>Sesuai</option>
+                                                    <option value="tidak_sesuai" {{ ($existing->status ?? '') === 'tidak_sesuai' ? 'selected' : '' }}>Tidak Sesuai</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+
+                                <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                                    <button type="submit" class="btn btn-info" name="save_type" value="draft"><i class="fa fa-save"></i> Simpan Draft</button>
+                                    @if($startRecheck)
+                                        <button type="submit" class="btn btn-primary" name="save_type" value="final"><i class="fa fa-check-circle"></i> Simpan Hasil Pengecekan</button>
+                                    @elseif($hasFinalizedQc)
+                                        <button type="submit" class="btn btn-primary" name="save_type" value="final"><i class="fa fa-wrench"></i> Simpan Perbaikan</button>
+                                        <button type="submit" class="btn btn-warning" name="save_type" value="recheck"><i class="fa fa-refresh"></i> Cek Ulang (Pengecekan Baru)</button>
+                                    @else
+                                        <button type="submit" class="btn btn-primary" name="save_type" value="final"><i class="fa fa-check-circle"></i> Simpan & Finalisasi</button>
+                                    @endif
+                                </div>
+                                <small class="text-muted" style="display:block;margin-top:4px;">
+                                    @if($startRecheck)
+                                        Pengecekan baru dihitung sebagai round baru di riwayat. Pilih "Simpan Draft" untuk menyimpan sementara pengecekan baru ini.
+                                    @elseif($hasFinalizedQc)
+                                        "Simpan Perbaikan" hanya memperbaiki data pengecekan ini (tidak menambah round riwayat). "Cek Ulang" mengarsipkan versi saat ini ke riwayat dan membuka form kosong untuk pengecekan baru.
+                                    @else
+                                        Pilih "Simpan Draft" untuk menyimpan sementara, atau "Simpan & Finalisasi" jika semua data sudah lengkap.
+                                    @endif
+                                </small>
+                            </form>
+                        </div>
+                    </div>
+                @else
+                    <div class="alert alert-warning">
+                        <i class="fa fa-lock"></i> Anda tidak memiliki akses untuk input/edit hasil QC.
+                        <a href="{{ route('ppic.mixing-qc.show', $item->id) }}" class="alert-link">Lihat detail QC</a>.
+                    </div>
+                @endif
+
+                <a href="{{ route('ppic.mixing-qc.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
+                <a href="{{ route('ppic.mixing-qc.show', $item->id) }}" class="btn btn-success"><i class="fa fa-file-text-o"></i> Detail QC</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Visco --}}
+<div class="modal fade" id="viscoModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Input Data Viscositas</h4>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted">Masukkan data pengukuran visco untuk setiap sampel. Nilai rata-rata Visko akan otomatis dihitung.</p>
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="visco-table">
+                        <thead>
+                            <tr>
+                                <th style="width:30px;">No</th>
+                                <th>Rotor</th>
+                                <th>Revs</th>
+                                <th>Angle (%)</th>
+                                <th>Visko (mPa.s)</th>
+                                <th style="width:40px;"><button type="button" class="btn btn-success btn-xs" onclick="addViscoRow()"><i class="fa fa-plus"></i></button></th>
+                            </tr>
+                        </thead>
+                        <tbody id="visco-table-body">
+                        </tbody>
+                    </table>
+                </div>
+                <div style="margin-top:12px;font-size:16px;font-weight:bold;">
+                    Rata-rata Visko: <span id="visco-avg-display">0</span> mPa.s
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" onclick="saveViscoData()"><i class="fa fa-check"></i> Simpan Data Visco</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+var currentViscoIdx = -1;
+var viscoRowCount = 0;
+var viscoData = {}; // {idx: [{rotor, revs, angle, visko}, ...]}
+
+function openViscoModal(idx) {
+    currentViscoIdx = idx;
+    $('#visco-table-body').empty();
+    viscoRowCount = 0;
+
+    // Load existing data
+    var existing = viscoData[idx] || [];
+    if (existing.length === 0) {
+        // Try from existing hidden inputs on page
+        var container = $('#visco-container-' + idx);
+        if (container.data('samples')) {
+            existing = container.data('samples');
+        }
+    }
+
+    if (existing.length === 0) {
+        addViscoRow(); // Default 1 row
+    } else {
+        $.each(existing, function(i, s) {
+            // Convert raw number to display format if needed
+            var rowData = {
+                rotor: s.rotor,
+                revs: s.revs,
+                angle: s.angle,
+                visko: s.visko
+            };
+            addViscoRow(rowData);
+        });
+    }
+
+    updateViscoAvg();
+    $('#viscoModal').modal('show');
+}
+
+function addViscoRow(data) {
+    data = data || {};
+    var no = viscoRowCount + 1;
+    var row = '<tr>' +
+        '<td>' + no + '</td>' +
+        '<td><input type="text" class="form-control visco-rotor" value="' + (data.rotor || '') + '" placeholder="Rotor"></td>' +
+        '<td><input type="text" class="form-control visco-revs" value="' + (data.revs || '') + '" placeholder="Revs"></td>' +
+        '<td><input type="text" class="form-control visco-angle" value="' + (data.angle || '') + '" placeholder="Angle (%)"></td>' +
+        '<td><input type="text" class="form-control visco-value" value="' + (data.visko || '') + '" placeholder="cth: 12.042,5" oninput="updateViscoAvg()"></td>' +
+        '<td><button type="button" class="btn btn-danger btn-xs" onclick="removeViscoRow(this)"><i class="fa fa-times"></i></button></td>' +
+        '</tr>';
+    $('#visco-table-body').append(row);
+    viscoRowCount++;
+}
+
+function removeViscoRow(btn) {
+    if ($('#visco-table-body tr').length <= 1) {
+        return;
+    }
+    $(btn).closest('tr').remove();
+    // Renumber
+    $('#visco-table-body tr').each(function(i) {
+        $(this).find('td:first').text(i + 1);
+    });
+    updateViscoAvg();
+}
+
+function formatNumber(num) {
+    var parts = num.toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (parts[1] === '00') {
+        return parts[0];
+    }
+    return parts[0] + ',' + parts[1];
+}
+
+function updateViscoAvg() {
+    var total = 0;
+    var count = 0;
+    $('.visco-value').each(function() {
+        var val = parseFloat($(this).val().replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(val) && val > 0) {
+            total += val;
+            count++;
+        }
+    });
+    var avg = count > 0 ? (total / count) : 0;
+    $('#visco-avg-display').text(formatNumber(avg));
+}
+
+function parseIdr(v) {
+    if (!v) return '';
+    return v.replace(/\./g, '').replace(',', '.');
+}
+
+function saveViscoData() {
+    var samples = [];
+    $('#visco-table-body tr').each(function() {
+        var rotor = parseIdr($(this).find('.visco-rotor').val());
+        var revs = parseIdr($(this).find('.visco-revs').val());
+        var angle = parseIdr($(this).find('.visco-angle').val());
+        var visko = parseIdr($(this).find('.visco-value').val());
+        if (visko || rotor || revs || angle) {
+            samples.push({
+                rotor: rotor,
+                revs: revs,
+                angle: angle,
+                visko: visko
+            });
+        }
+    });
+
+    if (samples.length === 0) {
+        alert('Masukkan minimal 1 sampel visco.');
+        return;
+    }
+
+    viscoData[currentViscoIdx] = samples;
+
+    // Update display
+    var total = 0, count = 0;
+    $.each(samples, function(i, s) {
+        var v = parseFloat(s.visko);
+        if (!isNaN(v) && v > 0) { total += v; count++; }
+    });
+    var avg = count > 0 ? (total / count) : 0;
+    var avgFormatted = formatNumber(avg);
+    $('.visco-hasil-display').each(function() {
+        var name = $(this).attr('name');
+        if (name.indexOf('items[' + currentViscoIdx + ']') !== -1) {
+            $(this).val(avgFormatted + ' mPa.s');
+        }
+    });
+    $('#visco-summary-' + currentViscoIdx).text(samples.length + ' sampel visco');
+
+    // Store in hidden container for form submission (raw values)
+    var container = $('#visco-container-' + currentViscoIdx);
+    container.empty();
+    $.each(samples, function(i, s) {
+        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][rotor]" value="' + s.rotor + '">');
+        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][revs]" value="' + s.revs + '">');
+        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][angle]" value="' + s.angle + '">');
+        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][visko]" value="' + s.visko + '">');
+    });
+
+    $('#viscoModal').modal('hide');
+}
+
+$(document).ready(function() {
+    $('[name="save_type"]').on('click', function(e) {
+        var mode = $('#qc-save-mode');
+        var val = $(this).val();
+        if (val === 'draft') {
+            $('[name="status"]').val('draft');
+            mode.val(mode.data('start-recheck') ? 'recheck' : 'edit');
+        } else if (val === 'recheck') {
+            mode.val('recheck');
+        } else {
+            mode.val(mode.data('start-recheck') ? 'recheck' : (mode.data('has-final') ? 'edit' : 'recheck'));
+        }
+    });
+});
+</script>
+@endpush

@@ -8,33 +8,32 @@
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
     $canEdit = auth()->user()->can('ppic.produksi.update');
+    $canEditSteps = $canEdit && $mixing && in_array($mixing->status, ['proses', 'pending', 'revisi', 'check_qc']);
     $mixingProcessStatus = [
         'draft'     => 'Draft',
         'proses'    => 'Diproses',
         'pending'   => 'Ditunda',
         'check_qc'  => 'Selesai',
-        'revisi'    => 'Selesai',
+        'revisi'    => 'Revisi',
         'diterima'  => 'Selesai',
-        'ditolak'   => 'Selesai',
+        'ditolak'   => 'Ditolak',
     ];
     $mixingProcessClass = [
         'draft'     => 'label-default',
         'proses'    => 'label-warning',
         'pending'   => 'label-info',
         'check_qc'  => 'label-success',
-        'revisi'    => 'label-success',
+        'revisi'    => 'label-warning',
         'diterima'  => 'label-success',
-        'ditolak'   => 'label-success',
+        'ditolak'   => 'label-danger',
     ];
     $qcStatus = [
-        'check_qc'  => ['label' => 'Menunggu QC',  'class' => 'label-primary'],
-        'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
+        'check_qc'  => ['label' => 'Cek QC',  'class' => 'label-primary'],
         'diterima'  => ['label' => 'Diterima',  'class' => 'label-success'],
-        'ditolak'   => ['label' => 'Ditolak',   'class' => 'label-danger'],
     ];
     $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'Draft';
     $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
-    $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
+    $showQc = in_array($mixing?->status, ['check_qc', 'diterima']);
     $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
     $currentStep = $mixing ? min((int)($mixing->step ?? 1), 4) : 1;
     if ($mixing && $mixing->status === 'revisi') {
@@ -135,7 +134,7 @@
     .step-item {
         display: flex;
         align-items: center;
-        cursor: {{ $canEdit && $mixing && in_array($mixing->status, ['proses', 'pending', 'revisi']) ? 'pointer' : 'default' }};
+        cursor: {{ $canEditSteps ? 'pointer' : 'default' }};
     }
 
     .step-circle {
@@ -701,12 +700,19 @@
                     <div class="info-item">
                         <span class="info-label">Waktu Efektif</span>
                         <span class="info-value">
-                            @php $dm = (int)($mixing?->durasi_menit ?? 0); @endphp
-                            @if($dm > 0)
-                                @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp
-                                {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit
-                            @else
+                            @php
+                                $durasiSiklus = $mixing ? $mixing->durasiPerSiklus() : [];
+                                $fmtDurasi = function ($seconds) {
+                                    $dm = (int) round($seconds / 60);
+                                    $h = intdiv($dm, 60);
+                                    $m = $dm % 60;
+                                    return ($h > 0 ? $h . ' jam ' : '') . $m . ' menit';
+                                };
+                            @endphp
+                            @if(count($durasiSiklus) === 0)
                                 -
+                            @else
+                                {{ $fmtDurasi(array_sum($durasiSiklus)) }}
                             @endif
                         </span>
                     </div>
@@ -722,53 +728,15 @@
     </div>
 
     @if($mixing)
-        <!-- Step Indicator -->
-        <div class="row" style="margin-bottom: 24px;">
-            <div class="col-md-12">
-                <div class="step-indicator">
-                    @for($s = 1; $s <= 4; $s++)
-                        @if($s <= 3 || in_array($mixing->status, ['check_qc', 'diterima', 'ditolak']))
-                            <div class="step-item"
-                                 @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']) && $s <= 3)
-                                     onclick="document.getElementById('step-form-{{ $s }}').submit()"
-                                 @endif
-                            >
-                                <div class="step-circle
-                                    @if($currentStep > $s) completed
-                                    @elseif($currentStep === $s) active
-                                    @endif
-                                ">
-                                    @if($currentStep > $s)
-                                        <i class="fa fa-check"></i>
-                                    @else
-                                        {{ $s }}
-                                    @endif
-                                </div>
-                                <span class="step-label
-                                    @if($currentStep > $s) completed
-                                    @elseif($currentStep === $s) active
-                                    @endif
-                                ">{{ $stepTitles[$s] }}</span>
-                            </div>
-                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']) && $s <= 3)
-                                <form id="step-form-{{ $s }}" method="POST" action="{{ route('ppic.mixing.advance-step', $item->id) }}" style="display: none;">
-                                    @csrf
-                                    <input type="hidden" name="step" value="{{ $s }}">
-                                </form>
-                            @endif
-                            @if($s < 3 || ($s == 3 && in_array($mixing->status, ['check_qc', 'diterima', 'ditolak'])))
-                                <div class="step-connector
-                                    @if($currentStep > $s) completed
-                                    @elseif($currentStep === $s + 1) active
-                                    @endif
-                                "></div>
-                            @endif
-                        @endif
-                    @endfor
-                </div>
+        @if($mixing->status === 'check_qc' && $canEditSteps)
+            <div style="background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; display: flex; align-items: center; gap: 10px;">
+                <i class="fa fa-exclamation-triangle"></i>
+                <span>
+                    Proses mixing telah selesai dan siap untuk Cek QC. Perubahan data di halaman ini hanya untuk
+                    <strong>koreksi data</strong> yang salah. Pastikan data benar sebelum QC menindaklanjuti.
+                </span>
             </div>
-        </div>
-
+        @endif
         <!-- Step Content -->
         <div class="row">
             <div class="col-md-12">
@@ -866,26 +834,49 @@
                                     <a href="{{ route('ppic.mixing.detail', $item->id) }}" class="btn btn-primary" style="margin-top:12px;"><i class="fa fa-print"></i> Lihat Detail Rekapan</a>
                                 </div>
                             @endif
-                    @else
-                        @if($qcHistory && $qcHistory->isNotEmpty())
-                        <div class="panel panel-warning" style="margin-bottom:20px;">
-                            <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Riwayat QC ({{ $qcHistory->count() }}x pengecekan)</h4></div>
-                            <div class="panel-body">
-                                @foreach($qcHistory as $rh)
-                                <div style="border-bottom:1px solid #eee;padding:8px 0;">
-                                    <strong>Round #{{ $rh->qc_round }}</strong> &mdash;
-                                    {{ $rh->qc_no }} &mdash;
-                                    <span class="label label-{{ $rh->status === 'diterima' ? 'success' : ($rh->status === 'revisi' ? 'warning' : 'danger') }}">{{ strtoupper($rh->status) }}</span>
-                                    &mdash; {{ $rh->checked_at ? date('d/m/Y H:i', strtotime($rh->checked_at)) : '-' }}
-                                    @if($rh->catatan)
-                                    <br><small><strong>Catatan:</strong> {{ $rh->catatan }}</small>
-                                    @endif
-                                </div>
-                                @endforeach
-                            </div>
-                        </div>
-                        @endif
 
+                            @if(isset($actList) && $actList->isNotEmpty())
+                                <div class="panel panel-default" style="margin-top: 24px;">
+                                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Log Aktivitas</h4></div>
+                                    <div class="panel-body" style="max-height: 300px; overflow-y: auto; padding: 0;">
+                                        <table class="table table-bordered table-striped" style="margin-bottom: 0;">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width: 30px;">#</th>
+                                                    <th>Aktivitas</th>
+                                                    <th>Catatan</th>
+                                                    <th>Waktu</th>
+                                                    <th>Oleh</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($actList->sortBy('started_at') as $i => $act)
+                                                <tr>
+                                                    <td>{{ $i + 1 }}</td>
+                                                    <td>
+                                                        @if($act->activity === 'START')
+                                                            <span class="label label-primary">Mulai</span>
+                                                        @elseif($act->activity === 'PENDING')
+                                                            <span class="label label-warning">Ditunda</span>
+                                                        @elseif($act->activity === 'RESUME')
+                                                            <span class="label label-info">Lanjut</span>
+                                                        @elseif($act->activity === 'FINISH')
+                                                            <span class="label label-success">Selesai</span>
+                                                        @else
+                                                            <span class="label label-default">{{ $act->activity }}</span>
+                                                        @endif
+                                                    </td>
+                                                    <td>{{ $act->note ?? '-' }}</td>
+                                                    <td>{{ $act->started_at ? date('d/m/Y H:i', strtotime($act->started_at)) : '-' }}</td>
+                                                    <td>{{ $act->creator?->name ?? '-' }}</td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
+                    @else
                         <!-- Step 1: Pengecekan Bahan Baku -->
                         <div id="step-1" style="display: {{ $currentStep === 1 ? 'block' : 'none' }};">
                             <div class="card-title">
@@ -902,37 +893,44 @@
                                         <th style="width: 50px;">No</th>
                                         <th>Nama Bahan</th>
                                         <th style="width: 140px;">No. Batch BB</th>
-                                        <th style="width: 140px;">Qty Timbang ({{ $uomSymbol }})</th>
+                                        <th style="width: 140px;">Qty Timbang ({{ $prodUom }})</th>
                                         <th style="width: 320px;">Status Checking</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse($mixing->bahanBaku as $i => $bb)
-                                        @php $p = $item->penimbanganItems?->firstWhere('ingredient_master_id', $bb->ingredient_master_id); @endphp
-                                        <tr>
-                                            <td>{{ $i + 1 }}</td>
-                                            <td>{{ $bb->ingredientMaster?->name ?? '-' }}</td>
-                                            <td>{{ $p?->batch_no ?? '-' }}</td>
-                                            <td>{{ $fmt($p?->qty_actual ?? 0) }}</td>
-                                            <td>
-                                                @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
-                                                    <div class="bb-status"
-                                                         data-id="{{ $bb->id }}"
-                                                         data-check-detail-id="{{ $bb->check_detail_id }}"
-                                                         data-url="{{ route('ppic.mixing.check-bahan-baku', $item->id) }}"
-                                                         data-checked="{{ $bb->is_checked ? '1' : '0' }}"
-                                                    >
-                                                        <button type="button" class="seg-btn bb-single-btn bb-set {{ $bb->is_checked ? 'accepted' : 'pending' }}">
-                                                            {{ $bb->is_checked ? 'Sudah Diterima' : 'Belum Diterima' }}
-                                                        </button>
-                                                    </div>
-                                                @else
-                                                    <span class="status-badge {{ $bb->is_checked ? 'success' : 'default' }}">
-                                                        {{ $bb->is_checked ? 'Sudah' : 'Belum' }}
-                                                    </span>
-                                                @endif
-                                            </td>
-                                        </tr>
+                                    @php $rowNo = 0; @endphp
+                                    @forelse($mixing->bahanBaku as $bb)
+                                        @php
+                                            $ps = $item->penimbanganItems?->where('ingredient_master_id', $bb->ingredient_master_id) ?? collect();
+                                            $ps = $ps->isNotEmpty() ? $ps : collect([null]);
+                                        @endphp
+                                        @foreach($ps as $p)
+                                            @php $rowNo++; @endphp
+                                            <tr>
+                                                <td>{{ $rowNo }}</td>
+                                                <td>{{ $bb->ingredientMaster?->name ?? '-' }}</td>
+                                                <td>{{ $p?->batch_no ?? '-' }}</td>
+                                                <td>{{ $fmt($p?->qty_actual ?? 0) }}</td>
+                                                <td>
+                                                    @if($canEditSteps)
+                                                        <div class="bb-status"
+                                                             data-id="{{ $bb->id }}"
+                                                             data-check-detail-id="{{ $bb->check_detail_id }}"
+                                                             data-url="{{ route('ppic.mixing.check-bahan-baku', $item->id) }}"
+                                                             data-checked="{{ $bb->is_checked ? '1' : '0' }}"
+                                                        >
+                                                            <button type="button" class="seg-btn bb-single-btn bb-set {{ $bb->is_checked ? 'accepted' : 'pending' }}">
+                                                                {{ $bb->is_checked ? 'Sudah Diterima' : 'Belum Diterima' }}
+                                                            </button>
+                                                        </div>
+                                                    @else
+                                                        <span class="status-badge {{ $bb->is_checked ? 'success' : 'default' }}">
+                                                            {{ $bb->is_checked ? 'Sudah' : 'Belum' }}
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
                                     @empty
                                         <tr>
                                             <td colspan="5" class="text-center text-muted">Tidak ada bahan baku.</td>
@@ -941,7 +939,7 @@
                                 </tbody>
                             </table>
 
-                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                            @if($canEditSteps)
                                 <div style="margin-top: 24px; text-align: right; display: flex; justify-content: flex-end; gap: 12px;">
                                     @if($currentStep > 1)
                                         <form method="POST" action="{{ route('ppic.mixing.advance-step', $item->id) }}" style="display: inline;">
@@ -1003,8 +1001,8 @@
                                                 <th>Nama Bahan</th>
                                                 <th style="width: 110px;">Persentase</th>
                                                 <th style="width: 140px;">No. Batch BB</th>
-                                                <th style="width: 140px;">Qty Dibutuhkan ({{ $uomSymbol }})</th>
-                                                <th style="width: 140px;">Qty Ditimbang ({{ $uomSymbol }})</th>
+                                                <th style="width: 140px;">Qty Dibutuhkan ({{ $prodUom }})</th>
+                                                <th style="width: 140px;">Qty Ditimbang ({{ $prodUom }})</th>
                                                 <th style="width: 200px;">Status Checking</th>
                                             </tr>
                                         </thead>
@@ -1062,7 +1060,7 @@
                                                     <td>{{ $proc->step_no }}</td>
                                                     <td>{{ $proc->description }}</td>
                                                     <td style="font-size: 13px;">
-                                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                        @if($canEditSteps)
                                                             <div class="proc-input-grid">
                                                                 <div class="proc-input-item">
                                                                     <span>T (Temperatur)</span>
@@ -1084,7 +1082,7 @@
                                                         @endif
                                                     </td>
                                                     <td>
-                                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                        @if($canEditSteps)
                                                             <div class="proc-status"
                                                                  data-url="{{ route('ppic.mixing.track-procedure', $item->id) }}"
                                                                  data-tracking-id="{{ $proc->tracking_id }}"
@@ -1142,7 +1140,7 @@
                                 </div>
                             </div>
 
-                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                            @if($canEditSteps)
                                 <div style="margin-top: 24px; text-align: right; display: flex; justify-content: flex-end; gap: 12px;">
                                     <form method="POST" action="{{ route('ppic.mixing.advance-step', $item->id) }}" style="display: inline;">
                                         @csrf
@@ -1203,8 +1201,8 @@
                                                     <th>Nama Bahan</th>
                                                     <th style="width: 110px;">Persentase</th>
                                                     <th style="width: 140px;">No. Batch BB</th>
-                                                    <th style="width: 150px;">Qty Dibutuhkan ({{ $uomSymbol }})</th>
-                                                    <th style="width: 150px;">Qty Ditimbang ({{ $uomSymbol }})</th>
+                                                    <th style="width: 150px;">Qty Dibutuhkan ({{ $prodUom }})</th>
+                                                    <th style="width: 150px;">Qty Ditimbang ({{ $prodUom }})</th>
                                                     <th style="width: 140px;">Status Checking</th>
                                                 </tr>
                                             </thead>
@@ -1233,7 +1231,7 @@
                                     <div class="card">
                                         <div class="card-title">
                                             <span>Riwayat Bahan Baku Tambahan</span>
-                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                            @if($canEditSteps)
                                                 <button type="button" class="action-btn sm btn-tambah-bahan-baku" style="background:#ffffff; color:#00a995; border:1px solid #00a995;">
                                                     <i class="fa fa-plus"></i> Tambah Bahan Baku
                                                 </button>
@@ -1247,7 +1245,7 @@
                                                     <th style="width: 140px;">No. Batch</th>
                                                     <th style="width: 110px;">Persentase</th>
                                                     <th style="width: 150px;">Qty Ditambahkan</th>
-                                                    @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                    @if($canEditSteps)
                                                         <th style="width: 160px;">Aksi</th>
                                                     @endif
                                                 </tr>
@@ -1260,7 +1258,7 @@
                                                         <td>{{ $tb->batch_no ?? '-' }}</td>
                                                         <td>{{ $fmtPercent($tb->percentage) }}</td>
                                                         <td>{{ $fmt($tb->qty_added) }} {{ $prodUom }}</td>
-                                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                        @if($canEditSteps)
                                                             <td>
                                                                 <div style="display:flex; gap:8px;">
                                                                     <button type="button"
@@ -1284,7 +1282,7 @@
                                                         @endif
                                                     </tr>
                                                 @empty
-                                                    <tr id="tambahan-bahan-empty-row"><td colspan="{{ $canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']) ? '6' : '5' }}" class="text-muted text-center">Belum ada bahan baku tambahan.</td></tr>
+                                                    <tr id="tambahan-bahan-empty-row"><td colspan="{{ $canEditSteps ? '6' : '5' }}" class="text-muted text-center">Belum ada bahan baku tambahan.</td></tr>
                                                 @endforelse
                                             </tbody>
                                         </table>
@@ -1339,7 +1337,7 @@
                                     <div class="card" style="margin-bottom: 24px;">
                                         <div class="card-title">
                                             <span>Prosedur Tambahan / Perbaikan</span>
-                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                            @if($canEditSteps)
                                                 <button type="button" class="action-btn sm btn-tambah-prosedur" style="background:#ffffff; color:#00a995; border:1px solid #00a995;">
                                                     <i class="fa fa-plus"></i> Tambah Prosedur
                                                 </button>
@@ -1352,7 +1350,7 @@
                                                     <th style="width: 100px;">Tipe</th>
                                                     <th>Prosedur</th>
                                                     <th style="width: 160px;">T / t / V</th>
-                                                    @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                    @if($canEditSteps)
                                                         <th style="width: 160px;">Aksi</th>
                                                     @endif
                                                 </tr>
@@ -1372,7 +1370,7 @@
                                                             t: {{ $tp->waktu !== null ? $fmt($tp->waktu) : '-' }}<br>
                                                             V: {{ $tp->speed !== null ? $fmt($tp->speed) : '-' }}
                                                         </td>
-                                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                        @if($canEditSteps)
                                                             <td>
                                                                 <div style="display:flex; gap:8px;">
                                                                     <button type="button"
@@ -1400,7 +1398,7 @@
                                                     </tr>
                                                 @empty
                                                     <tr id="tambahan-prosedur-empty-row">
-                                                        <td colspan="{{ $canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']) ? '5' : '4' }}" class="text-muted text-center">Belum ada prosedur tambahan / perbaikan.</td>
+                                                        <td colspan="{{ $canEditSteps ? '5' : '4' }}" class="text-muted text-center">Belum ada prosedur tambahan / perbaikan.</td>
                                                     </tr>
                                                 @endforelse
                                             </tbody>
@@ -1417,7 +1415,7 @@
                                             </div>
                                         </div>
 
-                                        @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                        @if($canEditSteps)
                                             <div style="margin-bottom: 20px;">
                                                 <input type="hidden" id="catatan_id">
                                                 <div class="form-group">
@@ -1438,7 +1436,7 @@
                                                                 <i class="fa fa-clock-o" style="margin-right: 4px;"></i>
                                                                 {{ $cat->created_at->format('d/m/Y H:i') }} oleh {{ $cat->creator?->name ?? '-' }}
                                                             </span>
-                                                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                                                            @if($canEditSteps)
                                                                 <div style="display: flex; gap: 8px;">
                                                                     <button type="button" class="action-btn secondary sm btn-edit-catatan"
                                                                             data-id="{{ $cat->id }}"
@@ -1465,7 +1463,7 @@
                                 </div>
                             </div>
 
-                            @if($canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']))
+                            @if($canEditSteps)
                                 <div style="margin-top: 24px; text-align: right; display: flex; justify-content: space-between; align-items: center;">
                                     <div style="display: flex; gap: 12px;">
                                         <form method="POST" action="{{ route('ppic.mixing.advance-step', $item->id) }}" style="display: inline;">
@@ -1487,7 +1485,7 @@
                                     </div>
                                     @if($mixing->status === 'proses' || ($mixing->status === 'revisi' && $revisionStarted))
                                     <form method="POST" action="{{ route('ppic.mixing.selesai', $item->id) }}" style="display: inline;" id="selesai-form"
-                                           onsubmit="return confirm('Selesaikan proses mixing? Status akan berubah menjadi Menunggu QC.');"
+                                           onsubmit="return confirm('Selesaikan proses mixing? Status akan berubah menjadi Cek QC.');"
                                     >
                                         @csrf
                                         <input type="hidden" name="catatan_id" id="selesai_catatan_id">
@@ -1694,7 +1692,6 @@
 $(document).ready(function () {
     var deleteTambahanBaseUrl = @json(route('ppic.mixing.hapus-bahan-baku', [$item->id, '__ID__']));
     var deleteTambahanProsedurBaseUrl = @json(route('ppic.mixing.hapus-prosedur', [$item->id, '__ID__']));
-    @php $canEditSteps = $canEdit && in_array($mixing->status, ['proses', 'pending', 'revisi']); @endphp
     var canEditTambahan = @json($canEditSteps);
 
     function escapeHtml(value) {
@@ -1850,8 +1847,9 @@ $(document).ready(function () {
         var checkDetailId = group.data('check-detail-id');
         var isCheckedNow = String(group.data('checked')) === '1';
         var value = isCheckedNow ? 0 : 1;
+        var groups = $('.bb-status[data-id="' + id + '"]');
 
-        group.find('button').prop('disabled', true);
+        groups.find('button').prop('disabled', true);
 
         $.ajax({
             url: url,
@@ -1863,10 +1861,13 @@ $(document).ready(function () {
             },
             success: function (res) {
                 var isChecked = !!res.is_checked;
-                group.data('checked', isChecked ? '1' : '0');
-                btn.removeClass('pending accepted')
-                    .addClass(isChecked ? 'accepted' : 'pending')
-                    .text(isChecked ? 'Sudah Diterima' : 'Belum Diterima');
+                groups.data('checked', isChecked ? '1' : '0');
+                groups.each(function () {
+                    $(this).find('.bb-set')
+                        .removeClass('pending accepted')
+                        .addClass(isChecked ? 'accepted' : 'pending')
+                        .text(isChecked ? 'Sudah Diterima' : 'Belum Diterima');
+                });
 
                 if (checkDetailId) {
                     var badge = $('span.status-badge[data-check-detail-id="' + checkDetailId + '"]');
@@ -1877,7 +1878,7 @@ $(document).ready(function () {
                 alert('Gagal memperbarui status pengecekan.');
             },
             complete: function () {
-                group.find('button').prop('disabled', false);
+                groups.find('button').prop('disabled', false);
             }
         });
     });
@@ -1887,9 +1888,6 @@ $(document).ready(function () {
     $(document).on('click', '.btn-tambah-bahan-baku', function () {
         resetTambahanBahanForm();
         $('#modalTambahanBahan').modal('show');
-        setTimeout(function () {
-            $('#additional_stock_id').select2('open');
-        }, 300);
     });
 
     $(document).on('click', '.btn-edit-tambahan-bahan', function () {
