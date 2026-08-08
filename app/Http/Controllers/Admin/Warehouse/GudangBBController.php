@@ -21,6 +21,7 @@ use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class GudangBBController extends Controller
@@ -763,6 +764,24 @@ class GudangBBController extends Controller
             $batchQtyList = $request->batch_qty_list;
         }
 
+        // ---- Validasi: Σ Qty kemasan harus = Total Qty (desimal gram/ml tetap diizinkan) ----
+        if ($batchQtyList) {
+            $batchSum = array_sum($batchQtyList);
+            $qtyTotal = (float) $request->qty_input;
+            if (abs($batchSum - $qtyTotal) > 0.0001) {
+                throw ValidationException::withMessages([
+                    'batch_qty_list' => "Total Qty kemasan ({$batchSum}) tidak sama dengan Total Qty ({$qtyTotal}). Nilai tidak disimpan.",
+                ]);
+            }
+            foreach ($batchQtyList as $qtyVal) {
+                if ((float) $qtyVal < 0) {
+                    throw ValidationException::withMessages([
+                        'batch_qty_list' => 'Qty per kemasan tidak boleh negatif.',
+                    ]);
+                }
+            }
+        }
+
         try {
             $data = [
                 'prefix'              => 'BB',
@@ -789,10 +808,11 @@ class GudangBBController extends Controller
             if ($batchQtyList) {
                 $data['qty_list'] = $batchQtyList;
             } else {
-                // qty_input is Total Qty — divide by jumlah_kemasan
-                $perBatch = (float) $request->qty_input / max((int) $request->jumlah_kemasan, 1);
-                $data['qty_input'] = $perBatch;
-                $data['jumlah_kemasan'] = (int) $request->jumlah_kemasan;
+                // Total Qty dibagi rata (desimal gram/ml, kemasan terakhir menyerap selisih pembulatan)
+                $data['qty_list'] = $this->distributeQtyDecimal(
+                    (float) $request->qty_input,
+                    (int) $request->jumlah_kemasan
+                );
             }
 
             $stocks = $this->stockService->receiveStock($data, $userId);
@@ -814,6 +834,31 @@ class GudangBBController extends Controller
 
             return back()->withInput()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Bagi total qty ke sejumlah kemasan secara rata (desimal, gram/ml tetap diizinkan).
+     * Kemasan terakhir menyerap selisih pembulatan agar Σ == total.
+     *
+     * @param  float  $total  Total Qty (sumber kebenaran)
+     * @param  int    $count  Jumlah kemasan (≥ 1)
+     * @return array
+     */
+    private function distributeQtyDecimal(float $total, int $count): array
+    {
+        $count = max($count, 1);
+        $per = $total / $count;
+        $out = [];
+        $assigned = 0;
+        for ($i = 0; $i < $count; $i++) {
+            if ($i === $count - 1) {
+                $out[] = round($total - $assigned, 3);
+            } else {
+                $out[] = round($per, 3);
+                $assigned += $out[$i];
+            }
+        }
+        return $out;
     }
 
     /**

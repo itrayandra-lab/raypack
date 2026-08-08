@@ -19,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class GudangBKController extends Controller
@@ -557,6 +558,26 @@ class GudangBKController extends Controller
             $batchQtyList = $request->batch_qty_list;
         }
 
+        // ---- Validasi distribusi integer: Σ Qty kemasan harus = Total Qty, dan bulat (>= 0) ----
+        $isCountUom = !in_array(strtolower(trim($uomSymbol)), ['kg', 'l'], true);
+        if ($batchQtyList) {
+            $batchSum = array_sum($batchQtyList);
+            $qtyTotal = (float) $request->qty_input;
+            if (abs($batchSum - $qtyTotal) > 0.0001) {
+                throw ValidationException::withMessages([
+                    'batch_qty_list' => "Total Qty kemasan ({$batchSum}) tidak sama dengan Total Qty ({$qtyTotal}). Nilai tidak disimpan.",
+                ]);
+            }
+            foreach ($batchQtyList as $qtyVal) {
+                $qtyNum = (float) $qtyVal;
+                if ($qtyNum < 0 || ($isCountUom && abs($qtyNum - round($qtyNum)) > 0.0001)) {
+                    throw ValidationException::withMessages([
+                        'batch_qty_list' => 'Qty per kemasan harus bilangan bulat (integer) dan ≥ 0 untuk satuan pcs/unit.',
+                    ]);
+                }
+            }
+        }
+
         try {
             $data = [
                 'prefix'              => 'BK',
@@ -583,9 +604,11 @@ class GudangBKController extends Controller
             if ($batchQtyList) {
                 $data['qty_list'] = $batchQtyList;
             } else {
-                $perBatch = (float) $request->qty_input / max((int) $request->jumlah_kemasan, 1);
-                $data['qty_input'] = $perBatch;
-                $data['jumlah_kemasan'] = (int) $request->jumlah_kemasan;
+                $data['qty_list'] = $this->distributeQty(
+                    (float) $request->qty_input,
+                    (int) $request->jumlah_kemasan,
+                    $isCountUom
+                );
             }
 
             $stocks = $this->stockService->receiveStock($data, $userId);
@@ -607,6 +630,42 @@ class GudangBKController extends Controller
 
             return back()->withInput()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Bagi total qty ke sejumlah kemasan tanpa pecahan (bilangan bulat).
+     * Sisa bagi (remainder) didistribusikan +1 ke kemasan awal.
+     * Untuk satuan bobot/volume (kg/L) pecahan tetap diizinkan.
+     *
+     * @param  float  $total          Total Qty (sumber kebenaran)
+     * @param  int    $count          Jumlah kemasan (≥ 1)
+     * @param  bool   $forceInteger   Wajib bilangan bulat (pcs/unit)
+     * @return array
+     */
+    private function distributeQty(float $total, int $count, bool $forceInteger = true): array
+    {
+        $count = max($count, 1);
+
+        if (!$forceInteger) {
+            $per = $total / $count;
+            return array_fill(0, $count, round($per, 3));
+        }
+
+        $base    = (int) floor($total / $count);
+        $rem     = $total - ($base * $count);
+        $remInt  = (int) floor($rem);
+        $out     = [];
+        for ($i = 0; $i < $count; $i++) {
+            $out[] = $i < $remInt ? $base + 1 : $base;
+        }
+
+        // Bagian pecahan tak terbagi (jika total bukan bilangan bulat) dilimpahkan ke kemasan pertama
+        $leftover = $rem - $remInt;
+        if ($leftover > 0) {
+            $out[0] += $leftover;
+        }
+
+        return $out;
     }
 
     /**

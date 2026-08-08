@@ -392,9 +392,30 @@ $(document).ready(function () {
         $('#item_id').val(technicalId || '');
     });
 
-    // Live normalize for batch qty inputs (delegated, since rows are dynamic)
+    // Live re-normalize batch qty inputs (delegated, since rows are dynamic)
     $('#batch-table').on('input', '.batch-qty-input', function () {
         normalizeNumericInput($(this));
+    });
+
+    // Re-distribute ketika user mengubah qty salah satu kemasan secara manual.
+    // Kemasan yang diubah "di-pin", sisa qty dibagi ke kemasan lain agar Σ tetap = Total Qty
+    $('#batch-table').on('change', '.batch-qty-input', function () {
+        var $input = $(this);
+        var rowIdx = $input.closest('tr').index();
+        var raw = ($input.val() || '').replace(/,/g, '.');
+        var v = parseFloat(raw);
+
+        if (isNaN(v) || v < 0) {
+            delete manualQty[rowIdx];
+        } else {
+            manualQty[rowIdx] = v;
+        }
+
+        var batchNumbers = [];
+        $('#batch-table tbody tr').each(function () {
+            batchNumbers.push($(this).find('.batch-number-input').val());
+        });
+        renderBatchList(batchNumbers);
     });
 
     // AJAX form submission with loading button
@@ -410,6 +431,13 @@ $(document).ready(function () {
         var $form = $(this);
         var $btn = $form.find('button[type="submit"]');
         var originalHtml = $btn.html();
+
+        // Validasi wajib: Σ Qty kemasan harus = Total Qty
+        var vRes = validateBatchQuantities();
+        if (!vRes.ok) {
+            $form.prepend('<div class="alert alert-danger">' + vRes.msg + '</div>');
+            return;
+        }
 
         // Remove existing error alerts
         $form.find('.alert-danger').remove();
@@ -454,8 +482,69 @@ $(document).ready(function () {
     });
 
     // ---- Batch List (auto-load, editable) ----
+    // Qty yang sudah diubah user secara manual (index baris -> qty), di-pin agar tidak dibagi ulang
+    var manualQty = {};
+
+    // Pembagian ke 3 desimal; kemasan terakhir menyerap selisih pembulatan agar Σ == total.
+    // Bahan Baku dihitung dalam gram/ml — desimal DIBIARKAN (tidak dibulatkan ke integer).
+    function distributeQty(total, count, pinned) {
+        pinned = pinned || {};
+        var result = [], i, fixedSum = 0, fixedCnt = 0;
+
+        for (i = 0; i < count; i++) {
+            if (typeof pinned[i] === 'number') {
+                result[i] = pinned[i];
+                fixedSum += pinned[i];
+                fixedCnt++;
+            } else {
+                result[i] = null;
+            }
+        }
+
+        var slots = count - fixedCnt;
+        if (slots <= 0) return result;
+
+        var remaining = total - fixedSum;
+        if (remaining < 0) {
+            for (i = 0; i < count; i++) if (result[i] === null) result[i] = 0;
+            return result;
+        }
+
+        if (slots === 1) {
+            for (i = 0; i < count; i++) {
+                if (result[i] === null) { result[i] = remaining; break; }
+            }
+            return result;
+        }
+
+        var per = remaining / slots;
+        var lastFree = -1;
+        for (i = count - 1; i >= 0; i--) {
+            if (result[i] === null) { lastFree = i; break; }
+        }
+
+        var assigned = 0;
+        for (i = 0; i < count; i++) {
+            if (result[i] !== null) continue;
+            if (i === lastFree) {
+                result[i] = Math.round((remaining - assigned) * 1000) / 1000;
+            } else {
+                result[i] = Math.round(per * 1000) / 1000;
+                assigned += result[i];
+            }
+        }
+        return result;
+    }
+
+    function formatQty(v) {
+        if (typeof v !== 'number' || isNaN(v)) return '';
+        if (Number.isInteger(v)) return String(v);
+        return String(Math.round(v * 1000) / 1000);
+    }
+
     function loadBatchList() {
         normalizeNumericInput($('#qty_input'));
+        manualQty = {};
         var jumlahKemasan = parseInt($('#jumlah_kemasan').val()) || 1;
         var dateIn = $('input[name="date_in"]').val();
 
@@ -472,14 +561,16 @@ $(document).ready(function () {
     }
 
     function renderBatchList(batchNumbers) {
-        var rawInput = $('#qty_input').val().replace(/,/g, '.');
-        var totalQty = parseFloat(rawInput) || 0;
+        var rawQty = ($('#qty_input').val() || '').replace(/,/g, '.');
+        var totalQty = parseFloat(rawQty);
+        if (isNaN(totalQty)) totalQty = 0;
         var jumlah = batchNumbers.length;
-        var qtyPerBatch = jumlah > 0 ? parseFloat((totalQty / jumlah).toFixed(3)) : 0;
+        var qtyList = distributeQty(totalQty, jumlah, manualQty);
         var $tbody = $('#batch-table tbody').empty();
 
         $.each(batchNumbers, function (i, bn) {
             var idx = i + 1;
+            var qty = (qtyList[i] !== null && qtyList[i] !== undefined) ? qtyList[i] : '';
             var row = $('<tr>').append(
                 $('<td>').text(idx),
                 $('<td>').append(
@@ -496,7 +587,7 @@ $(document).ready(function () {
                         type: 'text',
                         name: 'batch_qty_list[]',
                         class: 'form-control input-sm batch-qty-input',
-                        value: qtyPerBatch,
+                        value: formatQty(qty),
                         inputmode: 'decimal',
                         style: 'width:150px;'
                     })
@@ -504,6 +595,35 @@ $(document).ready(function () {
             );
             $tbody.append(row);
         });
+    }
+
+    // Validasi wajib: Σ Qty seluruh kemasan === Total Qty (desimal diperbolehkan)
+    function validateBatchQuantities() {
+        var rawT = ($('#qty_input').val() || '').replace(/,/g, '.');
+        var total = parseFloat(rawT);
+        if (isNaN(total)) {
+            return { ok: false, msg: 'Total Qty tidak valid.' };
+        }
+        var $inputs = $('#batch-table tbody .batch-qty-input');
+        if (!$inputs.length) return { ok: true };
+
+        var sum = 0, allOk = true;
+        $inputs.each(function () {
+            var v = parseFloat(($(this).val() || '').replace(/,/g, '.'));
+            if (isNaN(v) || v < 0) allOk = false;
+            sum += v;
+        });
+
+        if (!allOk) {
+            return { ok: false, msg: 'Qty per kemasan tidak valid (angka ≥ 0).' };
+        }
+        if (Math.abs(sum - total) > 0.0001) {
+            return {
+                ok: false,
+                msg: 'Total Qty kemasan (' + formatQty(sum) + ') tidak sama dengan Total Qty (' + formatQty(total) + ').'
+            };
+        }
+        return { ok: true };
     }
 
     // Load batch list on page load and when jumlah_kemasan/qty/uom changes

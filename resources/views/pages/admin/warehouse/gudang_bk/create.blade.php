@@ -24,7 +24,6 @@
                     @php
                         $defaultWh = $warehouses->first(fn($wh) => stripos($wh->wh_name, 'Kemasan') !== false) ?? $warehouses->first();
                     @endphp
-                    <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
                     <input type="hidden" name="warehouse_id" value="{{ $defaultWh->id ?? '' }}">
 
                     {{-- Row 1: Bahan Pengemas | Supplier | Tanggal Masuk --}}
@@ -41,15 +40,14 @@
 <div class="col-md-3">
                             <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
                                 <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select id="uom_id" class="form-control select2" disabled>
-                                    <option value="">-- Pilih Bahan Pengemas Dulu --</option>
+                                <select name="uom_id" id="uom_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Satuan (UOM) --</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}" data-symbol="{{ $uom->symbol }}">
                                             {{ $uom->name }} ({{ $uom->symbol }})
                                         </option>
                                     @endforeach
                                 </select>
-                                <input type="hidden" name="uom_id" id="uom_id_hidden" value="">
                                 @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
@@ -262,10 +260,11 @@ $(document).ready(function () {
     $('#item_id').on('change', function () {
         var packagingId = $(this).val();
         var $supplierSelect = $('#supplier_id');
+        var $uomSelect = $('#uom_id');
 
         $supplierSelect.empty().append('<option value="">-- Memuat... --</option>').prop('disabled', true);
         $('#supplier_id_hidden').val('');
-        $('#uom_id_hidden').val('');
+        $uomSelect.val('');
 
         if (!packagingId) {
             $supplierSelect.empty().append('<option value="">-- Pilih Bahan Pengemas Dulu --</option>');
@@ -288,24 +287,44 @@ $(document).ready(function () {
                 }
                 $supplierSelect.prop('disabled', true);
 
-                // UOM (hidden, auto-fill)
+                // UOM: auto-fill dari kemasan, tetap bisa diubah user
                 if (res.uom && res.has_uom) {
-                    $uomSelect.val(res.uom.id).prop('disabled', true);
-                    $('#uom_id_hidden').val(res.uom.id);
+                    $uomSelect.val(res.uom.id);
                 } else {
-                    $uomSelect.prop('disabled', false).val('');
-                    $('#uom_id_hidden').val('');
+                    $uomSelect.val('');
                 }
+                $uomSelect.trigger('change.select2');
             })
             .fail(function () {
                 $supplierSelect.empty().append('<option value="">-- Gagal memuat --</option>');
-                $('#uom_id_hidden').val('');
+                $uomSelect.val('').trigger('change.select2');
             });
     });
 
     // Live normalize for batch qty inputs (delegated, since rows are dynamic)
     $('#batch-table').on('input', '.batch-qty-input', function () {
         normalizeNumericInput($(this));
+    });
+
+    // Re-distribute ketika user mengubah qty salah satu kemasan secara manual
+    // Kemasan yang diubah "di-pin", sisa qty dibagi rata ke kemasan lain agar Σ tetap = Total Qty
+    $('#batch-table').on('change', '.batch-qty-input', function () {
+        var $input = $(this);
+        var rowIdx = $input.closest('tr').index();
+        var raw = ($input.val() || '').replace(/,/g, '.');
+        var v = parseFloat(raw);
+
+        if (isNaN(v) || v < 0) {
+            delete manualQty[rowIdx];
+        } else {
+            manualQty[rowIdx] = v;
+        }
+
+        var batchNumbers = [];
+        $('#batch-table tbody tr').each(function () {
+            batchNumbers.push($(this).find('.batch-number-input').val());
+        });
+        renderBatchList(batchNumbers);
     });
 
     // AJAX form submission with loading button
@@ -320,6 +339,13 @@ $(document).ready(function () {
         var $form = $(this);
         var $btn = $form.find('button[type="submit"]');
         var originalHtml = $btn.html();
+
+        // Validasi wajib: Σ Qty kemasan harus = Total Qty dan tidak ada pecahan
+        var vRes = validateBatchQuantities();
+        if (!vRes.ok) {
+            $form.prepend('<div class="alert alert-danger">' + vRes.msg + '</div>');
+            return;
+        }
 
         $form.find('.alert-danger').remove();
         $form.find('.has-error').removeClass('has-error');
@@ -362,8 +388,70 @@ $(document).ready(function () {
     });
 
     // ---- Batch List (auto-load, editable) ----
+    // Qty yang sudah diubah user secara manual (index baris -> qty), di-pin agar tidak dibagi ulang
+    var manualQty = {};
+
+    function getUomSymbol() {
+        var $sel = $('#uom_id :selected');
+        return $sel.length ? String($sel.data('symbol') || '').toLowerCase() : '';
+    }
+
+    // Satuan tetap (pcs/unit) wajib bilangan bulat; bobot/volume (kg/L) boleh pecahan
+    function isCountUom() {
+        var s = getUomSymbol();
+        return (s !== 'kg' && s !== 'l');
+    }
+
+    // Pembagian integer: totalQty dibagi rata tanpa pecahan, sisa (remainder) dipecah +1
+    // ke kemasan-kemasan awal. Baris di `pinned` (manual) tidak ikut dibagi.
+    function distributeQty(total, count, pinned) {
+        pinned = pinned || {};
+        var result = [];
+        var i, fixedSum = 0, fixedCnt = 0;
+
+        for (i = 0; i < count; i++) {
+            if (typeof pinned[i] === 'number') {
+                result[i] = pinned[i];
+                fixedSum += pinned[i];
+                fixedCnt++;
+            } else {
+                result[i] = null;
+            }
+        }
+
+        var slots = count - fixedCnt;
+        if (slots <= 0) return result;
+
+        var remaining = total - fixedSum;
+        var base = Math.floor(remaining / slots);
+        var rem = remaining - (base * slots);   // sisa setelah pembagian bulat
+        var boost = Math.floor(rem);            // jumlah kemasan awal yang mendapat +1
+        var leftover = rem - boost;             // bagian pecahan (hanya bila total pecahan)
+
+        for (i = 0; i < count; i++) {
+            if (result[i] === null) {
+                if (boost > 0) { result[i] = base + 1; boost--; }
+                else { result[i] = base; }
+            }
+        }
+        // Pecahan tak terbagi dilimpahkan ke kemasan non-manual terakhir agar Σ == total
+        if (leftover !== 0) {
+            for (i = count - 1; i >= 0; i--) {
+                if (typeof pinned[i] !== 'number') { result[i] = result[i] + leftover; break; }
+            }
+        }
+        return result;
+    }
+
+    function formatQty(v) {
+        if (typeof v !== 'number' || isNaN(v)) return '';
+        if (Number.isInteger(v)) return String(v);
+        return String(Math.round(v * 1000) / 1000);
+    }
+
     function loadBatchList() {
         normalizeNumericInput($('#qty_input'));
+        manualQty = {};
         var jumlahKemasan = parseInt($('#jumlah_kemasan').val()) || 1;
         var dateIn = $('input[name="date_in"]').val();
 
@@ -380,14 +468,16 @@ $(document).ready(function () {
     }
 
     function renderBatchList(batchNumbers) {
-        var rawInput = $('#qty_input').val().replace(/,/g, '.');
-        var totalQty = parseFloat(rawInput) || 0;
+        var rawQty = ($('#qty_input').val() || '').replace(/,/g, '.');
+        var totalQty = parseFloat(rawQty);
+        if (isNaN(totalQty)) totalQty = 0;
         var jumlah = batchNumbers.length;
-        var qtyPerBatch = jumlah > 0 ? parseFloat((totalQty / jumlah).toFixed(3)) : 0;
+        var qtyList = distributeQty(totalQty, jumlah, manualQty);
         var $tbody = $('#batch-table tbody').empty();
 
         $.each(batchNumbers, function (i, bn) {
             var idx = i + 1;
+            var qty = (qtyList[i] !== null && qtyList[i] !== undefined) ? qtyList[i] : '';
             var row = $('<tr>').append(
                 $('<td>').text(idx),
                 $('<td>').append(
@@ -404,7 +494,7 @@ $(document).ready(function () {
                         type: 'text',
                         name: 'batch_qty_list[]',
                         class: 'form-control input-sm batch-qty-input',
-                        value: qtyPerBatch,
+                        value: formatQty(qty),
                         inputmode: 'decimal',
                         style: 'width:150px;'
                     })
@@ -412,6 +502,42 @@ $(document).ready(function () {
             );
             $tbody.append(row);
         });
+    }
+
+    // Validasi wajib: Σ Qty seluruh kemasan === Total Qty, dan (untuk pcs/unit) semua bulat ≥ 0
+    function validateBatchQuantities() {
+        var rawT = ($('#qty_input').val() || '').replace(/,/g, '.');
+        var total = parseFloat(rawT);
+        if (isNaN(total)) {
+            return { ok: false, msg: 'Total Qty tidak valid.' };
+        }
+        var $inputs = $('#batch-table tbody .batch-qty-input');
+        if (!$inputs.length) return { ok: true };
+
+        var countUom = isCountUom();
+        var sum = 0;
+        var allOk = true;
+        $inputs.each(function () {
+            var v = parseFloat(($(this).val() || '').replace(/,/g, '.'));
+            if (isNaN(v) || v < 0 || (countUom && !Number.isInteger(v))) allOk = false;
+            sum += v;
+        });
+
+        if (!allOk) {
+            return {
+                ok: false,
+                msg: countUom
+                    ? 'Qty per kemasan harus bilangan bulat (integer) dan ≥ 0.'
+                    : 'Qty per kemasan tidak valid (angka ≥ 0).'
+            };
+        }
+        if (Math.abs(sum - total) > 0.0001) {
+            return {
+                ok: false,
+                msg: 'Total Qty kemasan (' + formatQty(sum) + ') tidak sama dengan Total Qty (' + formatQty(total) + ').'
+            };
+        }
+        return { ok: true };
     }
 
     // Load batch list on page load and when jumlah_kemasan/qty/uom changes
