@@ -16,7 +16,7 @@
 @endpush
 
 @php
-    $uomSymbol = uom_lowest_label($movement->stock->uom);
+    $uomSymbol = 'gr';
     $currentQty = abs($movement->converted_qty);
     $stockAvailable = $movement->stock->qty_available ?? 0;
 @endphp
@@ -58,7 +58,7 @@
                         </div>
                         <div class="col-md-3">
                             <div class="info-label">Nama Barang</div>
-                            <div class="info-value">{{ $movement->stock->produk_label ?? '-' }}</div>
+                            <div class="info-value">{{ $movement->stock->produk_label_no_netto ?? '-' }}</div>
                         </div>
                         <div class="col-md-3">
                             <div class="info-label">Stok Tersedia Saat Ini</div>

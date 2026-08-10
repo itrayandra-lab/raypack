@@ -1238,6 +1238,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
 
         Route::prefix('mixing-qc')->name('mixing-qc.')->controller(MixingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
             Route::get('/', 'qcIndex')->name('index');
+            Route::get('/{item}/check', 'qcCheck')->name('check')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}', 'qcShow')->name('show');
         });
 

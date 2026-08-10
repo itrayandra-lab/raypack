@@ -5,6 +5,7 @@
     $prod = $item->production;
     $check = $prod?->check ?? $prod?->poItems->first()?->check;
     $poItem = $check?->poItem;
+    $canEdit = auth()->user()->can('ppic.produksi.update');
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
     $spec = $formula?->specification;
@@ -14,45 +15,42 @@
         'proses'    => 'Diproses',
         'pending'   => 'Ditunda',
         'check_qc'  => 'Selesai',
-        'revisi'    => 'Selesai',
+        'revisi'    => 'Revisi',
         'diterima'  => 'Selesai',
-        'ditolak'   => 'Selesai',
+        'ditolak'   => 'Ditolak',
     ];
     $mixingProcessClass = [
         'draft'     => 'label-default',
         'proses'    => 'label-warning',
         'pending'   => 'label-info',
         'check_qc'  => 'label-success',
-        'revisi'    => 'label-success',
+        'revisi'    => 'label-warning',
         'diterima'  => 'label-success',
-        'ditolak'   => 'label-success',
+        'ditolak'   => 'label-danger',
     ];
     $qcStatus = [
-        'check_qc'  => ['label' => 'Menunggu QC',  'class' => 'label-primary'],
-        'revisi'    => ['label' => 'Revisi',    'class' => 'label-warning'],
+        'check_qc'  => ['label' => 'Cek QC',  'class' => 'label-primary'],
         'diterima'  => ['label' => 'Diterima',  'class' => 'label-success'],
-        'ditolak'   => ['label' => 'Ditolak',   'class' => 'label-danger'],
     ];
     $ms = $mixingProcessStatus[$mixing?->status ?? 'draft'] ?? 'Draft';
     $msc = $mixingProcessClass[$mixing?->status ?? 'draft'] ?? 'label-default';
-    $showQc = in_array($mixing?->status, ['check_qc', 'revisi', 'diterima', 'ditolak']);
+    $showQc = in_array($mixing?->status, ['check_qc', 'diterima']);
     $qs = $showQc ? ($qcStatus[$mixing->status] ?? null) : null;
 @endphp
 
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">{{ $page }}</h3>
+            <div class="panel-heading" style="overflow:hidden;">
+                <h3 class="panel-title" style="display:inline-block; line-height:30px;">{{ $page }}</h3>
+                <div style="float:right; line-height:30px;">
+                    <button type="button" onclick="window.print()" class="btn btn-sm btn-success"><i class="fa fa-print"></i> Print</button>
+                    @if($canEdit && $mixing && in_array($mixing->status, ['proses', 'pending', 'revisi', 'check_qc']))
+                        <a href="{{ route('ppic.mixing.show', $item->id) }}" class="btn btn-sm btn-warning"><i class="fa fa-edit"></i> Edit Data Mixing</a>
+                    @endif
+                </div>
             </div>
             <div class="panel-body">
-
-                <a href="{{ route('ppic.mixing.index') }}" class="btn btn-default" style="margin-bottom:15px;">
-                    <i class="fa fa-arrow-left"></i> Kembali
-                </a>
-                <button onclick="window.print()" class="btn btn-success" style="margin-bottom:15px;">
-                    <i class="fa fa-print"></i> Print
-                </button>
 
                 {{-- Info Produksi & Produk --}}
                 <div class="panel panel-info">
@@ -71,7 +69,22 @@
                             <div class="col-md-6">
                                 <table class="table table-bordered">
                                     <tr><th style="width:160px;">Total Produksi</th><td>{{ $fmt($prod?->total_production ?? 0) }} {{ $prodUom }}</td></tr>
-                                    <tr><th>Waktu Pengerjaan</th><td>@php $dm = (int)($mixing?->durasi_menit ?? 0); @endphp @if($dm > 0) @php $h = intdiv($dm, 60); $m = $dm % 60; @endphp {{ $h > 0 ? $h . ' jam ' : '' }}{{ $m }} menit @else - @endif</td></tr>
+                                    <tr><th>Waktu Pengerjaan</th><td>
+                                        @php
+                                            $durasiSiklus = $mixing ? $mixing->durasiPerSiklus() : [];
+                                            $fmtDurasi = function ($seconds) {
+                                                $dm = (int) round($seconds / 60);
+                                                $h = intdiv($dm, 60);
+                                                $m = $dm % 60;
+                                                return ($h > 0 ? $h . ' jam ' : '') . $m . ' menit';
+                                            };
+                                        @endphp
+                                        @if(count($durasiSiklus) === 0)
+                                            -
+                                        @else
+                                            {{ $fmtDurasi(array_sum($durasiSiklus)) }}
+                                        @endif
+                                    </td>
                                     <tr><th>Tanggal Mixing</th><td>{{ $mixing?->started_at ? date('d/m/Y H:i', strtotime($mixing->started_at)) : '-' }}</td></tr>
                                     <tr><th>Mesin</th><td>{{ $item->machine?->machine_name ?? $prod?->machine?->machine_name ?? '-' }}</td></tr>
                                     <tr><th>Operator Mixing</th><td>{{ $mixing?->operator?->name ?? '-' }}</td></tr>
@@ -89,7 +102,7 @@
                             <thead>
                                 <tr>
                                     <th>No</th><th>Fase</th><th>Nama Bahan</th><th>Persentase</th>
-                                    <th>No. Batch BB</th><th>Qty Dibutuhkan</th><th>Qty Ditimbang</th><th>Status Mixing</th>
+                                    <th>No. Batch BB</th><th>Qty Dibutuhkan ({{ $prodUom }})</th><th>Qty Ditimbang ({{ $prodUom }})</th><th>Status Mixing</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -125,15 +138,39 @@
                             </thead>
                             <tbody>
                                 @forelse($procedures as $i => $proc)
+                                @php $ps = $proc->procedure_status ?? 'pending'; @endphp
                                 <tr>
                                     <td>{{ $proc->step_no }}</td>
                                     <td>{{ $proc->description }}</td>
-                                    <td style="font-size:11px;">
-                                        T = {{ $mixing->temp ?? '-' }}<br>
-                                        t = {{ $mixing->waktu ?? '-' }}<br>
-                                        V = {{ $mixing->speed ?? '-' }}
+                                    <td>
+                                        @if($proc->temp !== null || $proc->waktu !== null || $proc->speed !== null)
+                                            <table class="table table-condensed" style="margin-bottom:0;">
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;width:100px;">Temperatur</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $proc->temp !== null ? $fmt($proc->temp) : '-' }} °C</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;">Waktu</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $proc->waktu !== null ? $fmt($proc->waktu) : '-' }} menit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;">Kecepatan</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $proc->speed !== null ? $fmt($proc->speed) : '-' }} rpm</td>
+                                                </tr>
+                                            </table>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
                                     </td>
-                                    <td>{!! $proc->is_done ? '<span class="label label-success">Selesai</span>' : '<span class="label label-default">Belum</span>' !!}</td>
+                                    <td style="white-space:nowrap;">
+                                        @if($ps === 'done' || $proc->is_done)
+                                            <span class="label label-success">Selesai</span>
+                                        @elseif($ps === 'in_progress')
+                                            <span class="label label-warning">Diproses</span>
+                                        @else
+                                            <span class="label label-default">Belum</span>
+                                        @endif
+                                    </td>
                                 </tr>
                                 @empty
                                 <tr><td colspan="4" class="text-center text-muted">Tidak ada data.</td></tr>
@@ -145,7 +182,7 @@
                         <h5>Prosedur Tambahan / Perbaikan</h5>
                         <table class="table table-bordered">
                             <thead>
-                                <tr><th>No</th><th>Tipe</th><th>Prosedur</th></tr>
+                                <tr><th>No</th><th>Tipe</th><th>Prosedur</th><th>Hasil</th><th>Status</th></tr>
                             </thead>
                             <tbody>
                                 @foreach($mixing->tambahanProsedur as $tp)
@@ -153,6 +190,33 @@
                                     <td>{{ $tp->step_no }}</td>
                                     <td><span class="label {{ $tp->type === 'tambah' ? 'label-success' : 'label-warning' }}">{{ $tp->type === 'tambah' ? 'Tambah' : 'Perbaiki' }}</span></td>
                                     <td>{{ $tp->description }}</td>
+                                    <td>
+                                        @if($tp->temp !== null || $tp->waktu !== null || $tp->speed !== null)
+                                            <table class="table table-condensed" style="margin-bottom:0;">
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;width:100px;">Temperatur</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $tp->temp !== null ? $fmt($tp->temp) : '-' }} °C</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;">Waktu</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $tp->waktu !== null ? $fmt($tp->waktu) : '-' }} menit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-muted" style="border:none;padding:1px 4px;">Kecepatan</td>
+                                                    <td style="border:none;padding:1px 4px;text-align:right;font-weight:600;white-space:nowrap;">{{ $tp->speed !== null ? $fmt($tp->speed) : '-' }} rpm</td>
+                                                </tr>
+                                            </table>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td style="white-space:nowrap;">
+                                        @if($tp->temp !== null && $tp->waktu !== null && $tp->speed !== null)
+                                            <span class="label label-success">Selesai</span>
+                                        @else
+                                            <span class="label label-default">Belum</span>
+                                        @endif
+                                    </td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -250,6 +314,53 @@
                 </div>
                 @endif
 
+                {{-- Log Aktivitas Mixing --}}
+                @if($mixing && $mixing->activities && $mixing->activities->count())
+                <div class="panel panel-default">
+                    <div class="panel-heading" role="tab" style="cursor:pointer;" data-toggle="collapse" data-target="#logAktivitasBody" aria-expanded="true">
+                        <h4 class="panel-title"><i class="fa fa-history"></i> Log Aktivitas Mixing <span class="pull-right"><i class="fa fa-chevron-down"></i></span></h4>
+                    </div>
+                    <div id="logAktivitasBody" class="panel-collapse collapse in">
+                        <div class="panel-body" style="max-height:300px;overflow-y:auto;padding:0;">
+                        <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width:30px;">#</th>
+                                    <th>Aktivitas</th>
+                                    <th>Catatan</th>
+                                    <th style="width:150px;">Waktu</th>
+                                    <th>Oleh</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($mixing->activities->sortBy('started_at') as $i => $act)
+                                <tr>
+                                    <td>{{ $i + 1 }}</td>
+                                    <td>
+                                        @if($act->activity === 'START')
+                                            <span class="label label-primary">Mulai</span>
+                                        @elseif($act->activity === 'PENDING')
+                                            <span class="label label-warning">Ditunda</span>
+                                        @elseif($act->activity === 'RESUME')
+                                            <span class="label label-info">Lanjut</span>
+                                        @elseif($act->activity === 'FINISH')
+                                            <span class="label label-success">Selesai</span>
+                                        @else
+                                            <span class="label label-default">{{ $act->activity }}</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $act->note ?? '-' }}</td>
+                                    <td>{{ $act->started_at ? date('d/m/Y H:i', strtotime($act->started_at)) : '-' }}</td>
+                                    <td>{{ $act->creator?->name ?? '-' }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 {{-- QC History --}}
                 @if($qcHistory && $qcHistory->isNotEmpty())
                 <div class="panel panel-success">
@@ -317,6 +428,49 @@
                             </div>
                         </div>
                         @endforeach
+                    </div>
+                </div>
+                @endif
+
+                {{-- Log Aktivitas Mixing --}}
+                @if($mixing && $mixing->activities && $mixing->activities->count())
+                <div class="panel panel-default">
+                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Log Aktivitas Mixing</h4></div>
+                    <div class="panel-body" style="max-height:300px;overflow-y:auto;padding:0;">
+                        <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width:30px;">#</th>
+                                    <th>Aktivitas</th>
+                                    <th>Catatan</th>
+                                    <th style="width:150px;">Waktu</th>
+                                    <th>Oleh</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($mixing->activities->sortBy('started_at') as $i => $act)
+                                <tr>
+                                    <td>{{ $i + 1 }}</td>
+                                    <td>
+                                        @if($act->activity === 'START')
+                                            <span class="label label-primary">Mulai</span>
+                                        @elseif($act->activity === 'PENDING')
+                                            <span class="label label-warning">Ditunda</span>
+                                        @elseif($act->activity === 'RESUME')
+                                            <span class="label label-info">Lanjut</span>
+                                        @elseif($act->activity === 'FINISH')
+                                            <span class="label label-success">Selesai</span>
+                                        @else
+                                            <span class="label label-default">{{ $act->activity }}</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $act->note ?? '-' }}</td>
+                                    <td>{{ $act->started_at ? date('d/m/Y H:i', strtotime($act->started_at)) : '-' }}</td>
+                                    <td>{{ $act->creator?->name ?? '-' }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
                 </div>
                 @endif

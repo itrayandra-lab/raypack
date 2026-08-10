@@ -17,10 +17,10 @@
 
         {{-- Filter Card --}}
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+            <div class="panel-heading" style="cursor:pointer;" data-toggle="collapse" data-target="#filter-collapse">
+                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian <span class="caret"></span></h3>
             </div>
-            <div class="panel-body">
+            <div class="panel-body collapse" id="filter-collapse">
                 <div class="row">
                     <div class="col-md-3">
                         <div class="form-group">
@@ -56,9 +56,9 @@
 
         {{-- Main Card --}}
         <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">Riwayat Pengeluaran Stok Ruahan</h3>
-                <div class="panel-options">
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 class="panel-title" style="margin:0">Riwayat Pengeluaran Stok Ruahan</h3>
+                <div class="panel-options" style="margin:0">
                     <a href="{{ route('warehouse.gudang-ruahan.index') }}" class="btn btn-sm btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali ke Stok
                     </a>

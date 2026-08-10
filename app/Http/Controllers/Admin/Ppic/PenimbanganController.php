@@ -699,9 +699,13 @@ class PenimbanganController extends Controller
             'production.poItems.check.poItem.product.brand',
             'production.poItems.check.formula',
             'production.poItems.check.uom',
+            'production.product.brand',
+            'production.formula',
+            'production.uom',
             'production.machine',
             'machine',
             'penimbangan.operator',
+            'penimbangan.items.operator',
             'penimbangan.activities',
         ]);
 

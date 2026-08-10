@@ -34,6 +34,51 @@ class Mixing extends Model
         return $this->morphMany(OperationActivity::class, 'context');
     }
 
+    /**
+     * Durasi per siklus kerja (detik), dihitung dari timeline OperationActivity.
+     * Siklus 1 = proses awal, siklus berikutnya = perbaikan/revisi.
+     * Waktu pending (tunda) tidak dihitung; siklus yang belum FINISH dihitung live sampai sekarang.
+     */
+    public function durasiPerSiklus(): array
+    {
+        $activities = $this->activities()->orderBy('started_at')->get();
+
+        $cycles = [];
+        $currentStart = null;
+        $currentPendingSeconds = 0;
+        $pendingStarted = null;
+
+        foreach ($activities as $act) {
+            if ($act->activity === 'START') {
+                $currentStart = $act->started_at;
+                $currentPendingSeconds = 0;
+                $pendingStarted = null;
+            } elseif ($act->activity === 'PENDING') {
+                $pendingStarted = $act->started_at;
+            } elseif ($act->activity === 'RESUME' && $pendingStarted) {
+                $currentPendingSeconds += $act->started_at->diffInSeconds($pendingStarted, true);
+                $pendingStarted = null;
+            } elseif ($act->activity === 'FINISH' && $currentStart) {
+                $cycles[] = max(0, $act->started_at->diffInSeconds($currentStart, true) - $currentPendingSeconds);
+                $currentStart = null;
+                $currentPendingSeconds = 0;
+                $pendingStarted = null;
+            }
+        }
+
+        // Siklus yang masih berjalan (belum ada FINISH): hitung sampai sekarang
+        if ($currentStart) {
+            $cycles[] = max(0, now()->diffInSeconds($currentStart, true) - $currentPendingSeconds);
+        }
+
+        return $cycles;
+    }
+
+    public function durasiMenitTotal(): int
+    {
+        return max(0, (int) round(array_sum($this->durasiPerSiklus()) / 60));
+    }
+
     public function productionItem()
     {
         return $this->belongsTo(ProductionItem::class, 'production_item_id');

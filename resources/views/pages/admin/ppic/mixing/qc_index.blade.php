@@ -69,7 +69,7 @@
                         <a href="{{ route('ppic.mixing-qc.index', ['status' => 'check_qc']) }}" class="status-link {{ $statusFilter === 'check_qc' ? 'active' : '' }}" data-status="check_qc">
                             <span class="status-icon bg-primary"><i class="fa fa-hourglass-half"></i></span>
                             <div class="status-info">
-                                <span class="status-label">Menunggu QC</span>
+                                <span class="status-label">Cek QC</span>
                                 <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
                             </div>
                         </a>
@@ -120,12 +120,10 @@
                         <thead>
                             <tr>
                                 <th style="width:30px;">No</th>
-                                <th>No. Batch</th>
+                                <th>Informasi Produksi</th>
                                 <th>Produk</th>
-                                <th>No. Formula</th>
-                                <th>Operator</th>
-                                <th>Tgl Selesai Proses</th>
-                                <th>Status QC</th>
+                                <th>Tanggal Mixing</th>
+                                <th>Status</th>
                                 <th style="width:120px;">Aksi</th>
                             </tr>
                         </thead>
@@ -153,12 +151,10 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'no_batch', name: 'no_batch', orderable: false },
+            { data: 'informasi_produksi', name: 'informasi_produksi', orderable: false },
             { data: 'produk', name: 'produk', orderable: false },
-            { data: 'no_formula', name: 'no_formula', orderable: false, searchable: false },
-            { data: 'operator', name: 'operator', orderable: false, searchable: false },
-            { data: 'tgl_selesai', name: 'tgl_selesai', orderable: false, searchable: false },
-            { data: 'status_qc', name: 'status_qc', orderable: false, searchable: false },
+            { data: 'tgl_mixing', name: 'tgl_mixing', orderable: false, searchable: false },
+            { data: 'status', name: 'status', orderable: false, searchable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
         order: [],

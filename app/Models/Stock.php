@@ -88,6 +88,16 @@ class Stock extends Model
 
     public function getProdukLabelAttribute()
     {
+        return $this->buildProdukLabel(true);
+    }
+
+    public function getProdukLabelNoNettoAttribute()
+    {
+        return $this->buildProdukLabel(false);
+    }
+
+    protected function buildProdukLabel(bool $withNetto): string
+    {
         $product = null;
         $production = null;
 
@@ -118,7 +128,7 @@ class Stock extends Model
         $productName = $product->name ?? $product->ingredient_name ?? '-';
         $label = $brandName ? "{$brandName} {$productName}" : $productName;
 
-        if ($production && $production->netto) {
+        if ($withNetto && $production && $production->netto) {
             $v = (float) $production->netto;
             $netto = ($v == (int) $v) ? number_format($v, 0, ',', '.') : rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
             $uomSymbol = optional($production->uom)->symbol ?? '';

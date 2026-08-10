@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductionItem;
+use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
@@ -46,12 +47,12 @@ class GudangRuahanController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('batch_number_display', fn($s) => $s->batch_number)
-                ->addColumn('produk_label', fn($s) => $s->produk_label)
+                ->addColumn('produk_label', fn($s) => $s->produk_label_no_netto)
                 ->addColumn('tanggal_masuk', fn($s) => $s->date_in ? $s->date_in->format('d/m/Y') : '-')
                 ->addColumn('expiry_display', fn($s) => $s->expiry_date ? $s->expiry_date->format('m/y') : '-')
-                ->addColumn('qty_total_display', fn($s) => fmt_qty($s->qty_total) . ' ' . uom_lowest_label($s->uom))
-                ->addColumn('qty_available_display', fn($s) => fmt_qty($s->qty_available))
-                ->addColumn('qty_reserved_display', fn($s) => fmt_qty($s->qty_reserved))
+                ->addColumn('qty_total_display', fn($s) => fmt_qty($s->qty_total) . ' gr')
+                ->addColumn('qty_available_display', fn($s) => fmt_qty($s->qty_available) . ' gr')
+                ->addColumn('qty_reserved_display', fn($s) => fmt_qty($s->qty_reserved) . ' gr')
                 ->addColumn('action', function ($s) {
                     $showUrl = route('warehouse.gudang-ruahan.show', $s->id);
                     $isExpired = $s->expiry_date && $s->expiry_date->isPast();
@@ -62,10 +63,10 @@ class GudangRuahanController extends Controller
                         $btn .= '<button type="button" class="btn btn-xs btn-danger btn-keluar" ';
                         $btn .= 'data-stock-id="' . $s->id . '" ';
                         $btn .= 'data-batch="' . $s->batch_number . '" ';
-                        $btn .= 'data-item="' . $s->produk_label . '" ';
+                        $btn .= 'data-item="' . $s->produk_label_no_netto . '" ';
                         $btn .= 'data-qty="' . fmt_qty($s->qty_available) . '" ';
                         $btn .= 'data-qty-reserved="' . fmt_qty($s->qty_reserved) . '" ';
-                        $btn .= 'data-uom="' . uom_lowest_label($s->uom) . '" ';
+                        $btn .= 'data-uom="gr" ';
                         $btn .= 'data-toggle="modal" data-target="#modalKeluar">';
                         $btn .= '<i class="fa fa-sign-out"></i></button>';
                     }
@@ -82,18 +83,19 @@ class GudangRuahanController extends Controller
     public function create()
     {
         $uomList = Uom::whereIn('symbol', ['gr', 'kg'])->orderBy('name')->get();
+        $products = Product::with('brand')->orderBy('name')->get();
         $page = 'Gudang Ruahan - Tambah Stok';
-        return view('pages.admin.warehouse.gudang_ruahan.create', compact('uomList', 'page'));
+        return view('pages.admin.warehouse.gudang_ruahan.create', compact('uomList', 'products', 'page'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'batch_number'  => 'required|string|max:100|unique:t_stock,batch_number',
-            'nama_produk'   => 'required|string|max:255',
+            'product_id'    => 'required|exists:m_products,id',
             'qty'           => 'required|numeric|min:0.001',
             'uom_id'        => 'required|exists:m_uom,id',
-            'expired_date'  => 'nullable|date',
+            'expired_date'  => 'nullable|date_format:Y-m',
         ]);
 
         $uom = Uom::findOrFail($request->uom_id);
@@ -104,6 +106,12 @@ class GudangRuahanController extends Controller
                 $qty *= 1000;
                 $request->merge(['uom_id' => $grUom->id]);
             }
+        }
+
+        $expiredDate = null;
+        if ($request->filled('expired_date')) {
+            $base = Carbon::parse($request->expired_date . '-01');
+            $expiredDate = $base->copy()->day(min(now()->day, $base->daysInMonth));
         }
 
         $warehouse = Warehouse::where('type', 'Gudang Ruahan')->first();
@@ -117,14 +125,14 @@ class GudangRuahanController extends Controller
                 'warehouse_id'       => $warehouse->id,
                 'warehouses_category'=> 'Gudang Ruahan',
                 'batch_number'       => $request->batch_number,
-                'item_type'          => 'manual',
-                'item_id'            => null,
+                'item_type'          => 'Product',
+                'item_id'            => $request->product_id,
                 'qty_total'          => $qty,
                 'qty_available'      => $qty,
                 'qty_reserved'       => 0,
                 'uom_id'             => $request->uom_id,
                 'date_in'            => now(),
-                'expiry_date'        => $request->expired_date ? Carbon::parse($request->expired_date) : null,
+                'expiry_date'        => $expiredDate,
                 'status_qc'          => 'Release',
                 'created_by'         => Auth::id(),
                 'last_updated'       => now(),
@@ -198,8 +206,8 @@ class GudangRuahanController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('batch_number_display', fn($m) => $m->batch_number ?? '-')
-                ->addColumn('produk_label', fn($m) => $m->stock?->produk_label ?? '-')
-                ->addColumn('qty_out_display', fn($m) => fmt_qty(abs($m->converted_qty)) . ' ' . uom_lowest_label($m->stock?->uom))
+                ->addColumn('produk_label', fn($m) => $m->stock?->produk_label_no_netto ?? '-')
+                ->addColumn('qty_out_display', fn($m) => fmt_qty(abs($m->converted_qty)) . ' gr')
                 ->addColumn('reference_no_display', fn($m) => $m->reference_no ?? '-')
                 ->addColumn('tanggal_keluar', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
                 ->addColumn('creator_name', fn($m) => optional($m->creator)->name ?? '-')
