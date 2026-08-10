@@ -758,6 +758,7 @@ class InvoiceController extends Controller
         $invoice = Invoice::with('items')->findOrFail($id);
 
         $request->validate([
+            'invoice_no'          => 'required|string|max:255|unique:t_invoices,invoice_no,' . $invoice->id,
             'bank_account_id'     => 'required|exists:m_bank_account,id',
             'company_id'          => 'nullable|exists:m_company,id',
             'ppn_mode'            => 'required|in:0,ppn',
@@ -807,6 +808,7 @@ class InvoiceController extends Controller
 
         DB::transaction(function () use ($invoice, $request, $isPpn, $ppnRate, $isPph23, $pph23Rate, $pph23Amount, $discountAmt, $discountPct, $grandTotal, $unpaidBalance) {
             $invoice->update([
+                'invoice_no'          => $request->invoice_no,
                 'bank_account_id'     => $request->bank_account_id,
                 'company_id'          => $request->company_id,
                 'is_ppn'              => $isPpn,
@@ -910,10 +912,36 @@ class InvoiceController extends Controller
         $pph23Rate   = $pph23Attr ? (float) filter_var($pph23Attr->name, FILTER_SANITIZE_NUMBER_INT) : 2;
 
         $page = 'Buat Invoice';
+        $defaultType = (!$po || $existingProformas->count() == 0) ? 'PROFORMA' : 'FINAL';
+        $defaultInvoiceNo = $po ? $this->invoiceService->generateNumber($defaultType, $po->supplier->supplier_code ?? 'SUPP') : '';
+
+        $poSupplierMap = [];
+        foreach ($pos as $p) {
+            $poSupplierMap[$p->id] = $p->supplier ? ($p->supplier->supplier_code ?? 'SUPP') : 'SUPP';
+        }
+
         return view('pages.admin.finance.invoices.create', compact(
             'page', 'po', 'pos', 'bankAccounts', 'companies',
-            'ppnRate', 'pph23Rate', 'existingProformas', 'totalDpPaid'
+            'ppnRate', 'pph23Rate', 'existingProformas', 'totalDpPaid',
+            'defaultInvoiceNo', 'poSupplierMap'
         ));
+    }
+
+    public function previewInvoiceNo(Request $request)
+    {
+        abort_unless(auth()->user()->can('create invoices'), 403);
+
+        $request->validate([
+            'type'          => 'required|in:PROFORMA,FINAL',
+            'supplier_code' => 'nullable|string|max:50',
+        ]);
+
+        $invoiceNo = $this->invoiceService->generateNumber(
+            $request->type,
+            $request->supplier_code ?: 'SUPP'
+        );
+
+        return response()->json(['invoice_no' => $invoiceNo]);
     }
 
     public function generateFromPO(Request $request, $poId)
@@ -922,6 +950,7 @@ class InvoiceController extends Controller
 
         $rules = [
             'type'               => 'required|in:PROFORMA,FINAL',
+            'invoice_no'         => 'nullable|string|max:255|unique:t_invoices,invoice_no',
             'ppn_mode'           => 'required|in:0,ppn',
             'bank_account_id'    => 'required|exists:m_bank_account,id',
             'company_id'         => 'nullable|exists:m_company,id',
@@ -974,6 +1003,7 @@ class InvoiceController extends Controller
         $discountAmt  = (float)($request->discount_amount ?? 0);
 
         $data = [
+            'invoice_no'          => $request->filled('invoice_no') ? trim($request->invoice_no) : null,
             'is_ppn'              => $isPpn,
             'tax_rate_value'      => $ppnRate,
             'is_pph23'            => $isPph23,

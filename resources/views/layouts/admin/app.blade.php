@@ -65,6 +65,22 @@
     .chat-popup .popup-input-area textarea:focus { border-color:#3498db; }
     .chat-popup .popup-input-area button { border-radius:50%;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px; }
     @keyframes popupIn { from { opacity:0;transform:translateY(20px) scale(0.95); } to { opacity:1;transform:translateY(0) scale(1); } }
+
+    /* Footer responsif (mode HP) */
+    @media (max-width: 767.98px) {
+        .footer .row {
+            display: block;
+        }
+        .footer .row > div {
+            float: none;
+            width: 100%;
+            text-align: center !important;
+            margin-bottom: 4px;
+        }
+        .footer .row > div:last-child {
+            margin-bottom: 0;
+        }
+    }
     </style>
 
 </head>

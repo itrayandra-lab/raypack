@@ -59,7 +59,7 @@ class InvoiceService
     public function createProformaFromPO(PurchaseOrder $po, array $data)
     {
         return DB::transaction(function () use ($po, $data) {
-            $invoiceNo = $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP');
 
             // Item subtotals
             $fullSubtotal = 0;
@@ -147,7 +147,7 @@ class InvoiceService
     public function createFinalFromPO(PurchaseOrder $po, array $data)
     {
         return DB::transaction(function () use ($po, $data) {
-            $invoiceNo = $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
 
             $subtotal = 0;
             foreach ($data['items'] as $itemData) {
@@ -227,7 +227,7 @@ class InvoiceService
 
         return DB::transaction(function () use ($proforma, $data) {
             $po = $proforma->po;
-            $invoiceNo = $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
 
             $grandTotal = 0;
             $itemsSource = (isset($data['items']) && !empty($data['items']))

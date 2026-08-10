@@ -60,6 +60,22 @@
                     <input type="hidden" name="discount_percentage" id="discount_percentage" value="0">
                     <input type="hidden" name="discount_amount" id="discount_amount" value="0">
 
+                    {{-- No. Invoice --}}
+                    <div class="row" id="invoice-no-row" style="display:none;">
+                        <div class="col-md-4">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>No. Invoice</label>
+                                <div class="input-group">
+                                    <input type="text" name="invoice_no" id="invoice_no" class="form-control" value="{{ $defaultInvoiceNo }}" placeholder="Otomatis sesuai format">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn btn-default" id="btn-refresh-no" title="Generate ulang otomatis"><i class="fa fa-refresh"></i></button>
+                                    </span>
+                                </div>
+                                <small class="text-muted">Kosongkan untuk generate otomatis saat simpan.</small>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Baris 1 --}}
                     <div class="row">
                         <div class="col-md-4">
@@ -349,6 +365,7 @@ $(document).ready(function() {
     var pph23Rate = {{ $pph23Rate }};
     var rowIdx    = {{ $po ? $po->items->count() : 0 }};
     var discountAmt = 0, discountPct = 0, discountMode = 'nominal';
+    var poSupplierMap = {!! json_encode($poSupplierMap, JSON_HEX_APOS | JSON_HEX_QUOT) !!};
 
     if ($.fn.select2) { $('#select-po').select2({ placeholder: '-- Pilih PO --', width: '100%', theme: 'bootstrap' }); $('.select2-form').select2(); }
 
@@ -386,6 +403,18 @@ $(document).ready(function() {
     // Manual company change → fetch bank accounts
     $('#company_id').on('change', function() { fetchBankAccounts($(this).val()); });
 
+    // Preview No. Invoice (default format), bisa di-custom user
+    function refreshInvoiceNo() {
+        var poId = $('#select-po').val();
+        if (!poId) { $('#invoice_no').val(''); return; }
+        var type = $('#type').val();
+        var code = poSupplierMap[poId] || 'SUPP';
+        $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code }).done(function(res) {
+            $('#invoice_no').val(res.invoice_no);
+        });
+    }
+    $('#btn-refresh-no').on('click', refreshInvoiceNo);
+
     @if($po)
         $('#form-generate').attr('action', "{{ route('invoices.generate-from-po', $po->id) }}");
         $('#po-title-label').html('dari PO: <strong>{{ $po->po_number }}</strong>');
@@ -395,12 +424,12 @@ $(document).ready(function() {
         matchCompanyBySupplier("{{ strtolower($po->supplier->supplier_name ?? '') }}");
     @endif
 
-    calculateAll(); toggleSections();
+    calculateAll(); toggleSections(); refreshInvoiceNo();
 
     // PO change
     $('#select-po').on('change', function() {
         var poId = $(this).val();
-        if (!poId) { $('#items-body').empty(); $('#po-info-bar').hide(); $('#form-generate').attr('action',''); rowIdx=0; calculateAll(); return; }
+        if (!poId) { $('#items-body').empty(); $('#po-info-bar').hide(); $('#invoice-no-row').hide(); $('#form-generate').attr('action',''); rowIdx=0; calculateAll(); return; }
         $.get("{{ url('portal/purchase-orders-in') }}/" + poId).done(function(res) {
             $('#form-generate').attr('action', "{{ url('portal/invoices/generate-from-po') }}/" + poId);
             $('#po-title-label').html('dari PO: <strong>' + res.po_number + '</strong>');
@@ -439,6 +468,7 @@ $(document).ready(function() {
                 });
             }
             calculateAll();
+            refreshInvoiceNo();
         }).fail(function() { Swal.fire('Error','Gagal memuat data PO.','error'); });
     });
 
@@ -449,6 +479,7 @@ $(document).ready(function() {
         $('#po-grand-total').text('Rp '+fmtRp(d.grand_total));
         $('#po-ppn').html(d.tax_status==1 ? '<span class="label label-success">PPN</span>' : '<span class="label label-default">Non PPN</span>');
         $('#po-info-bar').show();
+        $('#invoice-no-row').show();
     }
 
     // Add row
@@ -484,7 +515,7 @@ $(document).ready(function() {
     });
 
     // Events
-    $('#type').on('change', function() { toggleSections(); calculateAll(); });
+    $('#type').on('change', function() { toggleSections(); calculateAll(); refreshInvoiceNo(); });
     $('#dp_mode').on('change', function() {
         if ($(this).val()==='percentage') { $('#dp-pct-group').show(); $('#dp-nom-group').hide(); }
         else { $('#dp-pct-group').hide(); $('#dp-nom-group').show(); }

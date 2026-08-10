@@ -1193,7 +1193,7 @@ class ProduksiController extends Controller
             $cukupCount = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
             $pct = $cukupCount / $totalIngredients;
 
-            return $pct >= 0.8;
+            return $pct >= 0.6;
         })->map(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');

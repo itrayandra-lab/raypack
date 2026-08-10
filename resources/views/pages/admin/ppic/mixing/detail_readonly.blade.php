@@ -43,14 +43,14 @@
         <div class="panel panel-primary">
             <div class="panel-heading" style="overflow:hidden;">
                 <h3 class="panel-title" style="display:inline-block; line-height:30px;">{{ $page }}</h3>
-                <div style="float:right; line-height:30px;">
-                    <button type="button" onclick="window.print()" class="btn btn-sm btn-success"><i class="fa fa-print"></i> Print</button>
-                    @if($canEdit && $mixing && in_array($mixing->status, ['proses', 'pending', 'revisi', 'check_qc']))
-                        <a href="{{ route('ppic.mixing.show', $item->id) }}" class="btn btn-sm btn-warning"><i class="fa fa-edit"></i> Edit Data Mixing</a>
-                    @endif
-                </div>
             </div>
             <div class="panel-body">
+
+                @if($canEdit && $mixing && in_array($mixing->status, ['proses', 'pending', 'revisi', 'check_qc']))
+                    <div style="margin-bottom: 12px; text-align: right;">
+                        <a href="{{ route('ppic.mixing.show', $item->id) }}" class="btn btn-warning"><i class="fa fa-edit"></i> Edit Data Mixing</a>
+                    </div>
+                @endif
 
                 {{-- Info Produksi & Produk --}}
                 <div class="panel panel-info">
@@ -483,11 +483,5 @@
 @endsection
 
 @push('styles')
-<style>
-@media print {
-    .panel-heading { background: #f5f5f5 !important; -webkit-print-color-adjust: exact; }
-    .label { -webkit-print-color-adjust: exact; }
-    .btn { display: none !important; }
-}
-</style>
+
 @endpush

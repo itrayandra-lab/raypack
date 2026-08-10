@@ -150,7 +150,20 @@
                                                             Belum ada data visco
                                                         @endif
                                                     </div>
-                                                    <div id="visco-container-{{ $i }}"></div>
+                                                    @php
+                                                        $viscoSamplesJson = json_encode(
+                                                            $existing && $existing->viscoSamples->isNotEmpty()
+                                                                ? $existing->viscoSamples->map(fn($vs) => [
+                                                                    'rotor' => $vs->rotor !== null && $vs->rotor !== '' ? $fmt($vs->rotor) : '',
+                                                                    'revs' => $vs->revs !== null && $vs->revs !== '' ? $fmt($vs->revs) : '',
+                                                                    'angle' => $vs->angle !== null && $vs->angle !== '' ? $fmt($vs->angle) : '',
+                                                                    'visko' => $vs->visko !== null && $vs->visko !== '' ? $fmt($vs->visko) : '',
+                                                                ])->values()->all()
+                                                                : [],
+                                                            JSON_HEX_APOS | JSON_HEX_QUOT
+                                                        );
+                                                    @endphp
+                                                    <div id="visco-container-{{ $i }}" data-samples='{{ $viscoSamplesJson }}'></div>
                                                 @else
                                                     <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ $existing->hasil ?? '' }}">
                                                 @endif

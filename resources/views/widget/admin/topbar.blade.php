@@ -69,7 +69,7 @@
                     
                     @if($userCompanies->isNotEmpty())
                         @if($hasMultipleCompanies)
-                            <div class="btn-group" style="margin-left: 10px;">
+                            <div class="btn-group company-selector" style="margin-left: 10px;">
                                 <button type="button" class="btn btn-white btn-sm dropdown-toggle waves-effect" data-toggle="dropdown" aria-expanded="false" style="border: 1px solid #ddd; padding: 6px 12px;">
                                     <i class="fa fa-building text-primary"></i> 
                                     <span id="active-company-name" style="font-weight: 500;">{{ $activeCompanyName }}</span>
@@ -111,10 +111,10 @@
                                 </ul>
                             </div>
                         @else
-                            <div style="margin-left: 10px; display: inline-block;">
+                            <div class="company-selector-static" style="margin-left: 10px; display: inline-block;">
                                 <span style="padding: 6px 12px; border: 1px solid #ddd; border-radius: 3px; background: #fff; display: inline-block;">
                                     <i class="fa fa-building text-primary"></i> 
-                                    <span style="font-weight: 500;">{{ $activeCompanyName }}</span>
+                                    <span class="company-selector-static-name" style="font-weight: 500;">{{ $activeCompanyName }}</span>
                                 </span>
                             </div>
                         @endif
@@ -468,5 +468,71 @@ document.addEventListener('DOMContentLoaded', function() {
 @keyframes echo-blink {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.3; }
+}
+
+/* Responsive topbar: jaga company selector tetap satu baris di HP */
+@media (max-width: 767.98px) {
+    .topbar .navbar .container {
+        padding: 0 10px;
+    }
+
+    .topbar .navbar .container > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+    }
+
+    .topbar .navbar .container > div > .pull-left {
+        float: none;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .topbar .navbar .container > div > .navbar-right {
+        float: none;
+        display: flex;
+        align-items: center;
+        margin: 0;
+        flex: 0 0 auto;
+    }
+
+    .topbar .company-selector,
+    .topbar .company-selector-static {
+        margin-left: 4px !important;
+        max-width: 44vw;
+        min-width: 0;
+    }
+
+    .topbar .company-selector .dropdown-toggle {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 6px 8px !important;
+    }
+
+    .topbar .company-selector .dropdown-menu {
+        left: 0;
+        right: auto;
+        max-width: calc(100vw - 24px);
+    }
+
+    .topbar .company-selector-static > span {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+    }
+
+    .topbar .company-selector-static-name {
+        display: inline-block;
+        max-width: calc(44vw - 36px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+    }
 }
 </style>

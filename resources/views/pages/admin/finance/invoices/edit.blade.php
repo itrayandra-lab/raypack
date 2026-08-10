@@ -54,6 +54,16 @@
                     @method('PUT')
 
                     <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>No. Invoice <span class="text-danger">*</span></label>
+                                <input type="text" name="invoice_no" id="invoice_no" class="form-control" value="{{ $invoice->invoice_no }}" placeholder="No. Invoice" required>
+                                <small class="text-muted">Bisa diubah sesuai kebutuhan.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-md-3" style="display:none;">
                             <div class="form-group">
                                 <label>Company</label>

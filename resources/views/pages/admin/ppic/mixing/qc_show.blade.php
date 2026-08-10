@@ -5,6 +5,14 @@
     $uomSymbol = $prod?->uom?->symbol ?? $check?->uom?->symbol ?? 'gr';
     $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
     $produkName = ($product ? ($product->brand->brand_name ?? '') . ' ' . $product->name . ' ' . $fmt($prod?->netto ?? 0) . ' ' . $uomSymbol : '-');
+    $fmtVisco = function ($vs) use ($fmt) {
+        return [
+            'rotor' => $vs->rotor !== null && $vs->rotor !== '' ? $fmt($vs->rotor) : '',
+            'revs' => $vs->revs !== null && $vs->revs !== '' ? $fmt($vs->revs) : '',
+            'angle' => $vs->angle !== null && $vs->angle !== '' ? $fmt($vs->angle) : '',
+            'visko' => $vs->visko !== null && $vs->visko !== '' ? $fmt($vs->visko) : '',
+        ];
+    };
 @endphp
 <div class="row">
     <div class="col-md-12">
@@ -102,7 +110,7 @@
                                         <td>
                                             {{ $qi->hasil ?? '-' }}
                                             @if($qi->viscoSamples->isNotEmpty())
-                                            <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $f = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $f($vs->rotor) . ", Revs: " . $f($vs->revs) . ", Angle: " . $f($vs->angle) . "%, Visko: " . $f($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
+                                            <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                 <i class="fa fa-eye"></i> Detail Visco
                                             </button>
                                             @endif
@@ -165,7 +173,7 @@
                                             <td>
                                                 {{ $qi->hasil ?? '-' }}
                                                 @if($qi->viscoSamples->isNotEmpty())
-                                                <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $f = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $f($vs->rotor) . ", Revs: " . $f($vs->revs) . ", Angle: " . $f($vs->angle) . "%, Visko: " . $f($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
+                                                <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                     <i class="fa fa-eye"></i> Detail Visco
                                                 </button>
                                                 @endif
@@ -248,7 +256,7 @@
                                                 <td>
                                                     {{ $qi->hasil ?? '-' }}
                                                     @if(method_exists($qi, 'viscoSamples') && $qi->viscoSamples->isNotEmpty())
-                                                    <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $f = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $f($vs->rotor) . ", Revs: " . $f($vs->revs) . ", Angle: " . $f($vs->angle) . "%, Visko: " . $f($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
+                                                    <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                         <i class="fa fa-eye"></i> Detail Visco
                                                     </button>
                                                     @endif
@@ -279,4 +287,81 @@
         </div>
     </div>
 </div>
+{{-- Modal Detail Visco --}}
+<div class="modal fade" id="viscoDetailModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-flask"></i> Detail Data Viscositas</h4>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped">
+                        <thead>
+                            <tr>
+                                <th style="width:30px;">No</th>
+                                <th>Rotor</th>
+                                <th>Revs</th>
+                                <th>Angle (%)</th>
+                                <th>Visko (mPa.s)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="visco-detail-body"></tbody>
+                    </table>
+                </div>
+                <div style="margin-top:12px;font-size:16px;font-weight:bold;">
+                    Rata-rata Visko: <span id="visco-detail-avg">-</span> mPa.s
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<script>
+function formatViscoNumber(num) {
+    var s = num.toFixed(3).replace(/0+$/, '');
+    if (s.charAt(s.length - 1) === '.') {
+        s = s.slice(0, -1);
+    }
+    var parts = s.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return parts.length > 1 ? parts[0] + ',' + parts[1] : parts[0];
+}
+
+function showViscoDetail(samples) {
+    var $body = $('#visco-detail-body');
+    $body.empty();
+    var total = 0, count = 0;
+    if (samples && samples.length) {
+        $.each(samples, function(i, s) {
+            var v = parseFloat(String(s.visko || '').replace(/\./g, '').replace(',', '.'));
+            if (!isNaN(v) && v > 0) {
+                total += v;
+                count++;
+            }
+            $body.append('<tr>' +
+                '<td>' + (i + 1) + '</td>' +
+                '<td>' + (s.rotor || '-') + '</td>' +
+                '<td>' + (s.revs || '-') + '</td>' +
+                '<td>' + (s.angle || '-') + '</td>' +
+                '<td>' + (s.visko || '-') + '</td>' +
+            '</tr>');
+        });
+    }
+    $('#visco-detail-avg').text(count > 0 ? formatViscoNumber(total / count) : '-');
+    $('#viscoDetailModal').modal('show');
+}
+
+$(document).ready(function() {
+    $(document).on('click', '.visco-detail-btn', function() {
+        showViscoDetail($(this).data('samples') || []);
+    });
+});
+</script>
+@endpush
