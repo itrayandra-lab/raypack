@@ -272,7 +272,8 @@ class PenimbangBatchFpdf extends Fpdf
         $brandName          = $pi->brand_name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo            = $pi->batch_no ?? '';
-        $batchSize          = $pi->qty ? $pi->qty . ' gr' : '';
+        $batchSizeVal       = $prod?->total_production ?: ($pi->qty ?: 0);
+        $batchSize          = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
         $formula            = $prod->formula ?? null;
         $spec               = $formula?->specification;
         $formType           = $spec?->form_types ?? '';
@@ -391,6 +392,9 @@ class PenimbangBatchFpdf extends Fpdf
         $uom       = $pi->uom_symbol ?? 'gr';
         $batchSize = (float) $pi->qty;
         $kgFactor  = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
+        $totalProduksiGram = (float) ($prod?->total_production ?? 0) > 0
+            ? (float) $prod->total_production
+            : ($batchSize / $kgFactor);
 
         // Build batch rows per ingredient
         $detailBatchRows = [];
@@ -434,7 +438,6 @@ class PenimbangBatchFpdf extends Fpdf
             $sup          = $fd->supplier;
             $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
-            $totalProduksiGram = $batchSize / $kgFactor;
             $qtyKebutuhanVal   = ((float) $fd->percentage / 100) * $totalProduksiGram;
             $qtyKebutuhan      = $this->fmt($qtyKebutuhanVal);
             $totalKebutuhan   += $qtyKebutuhanVal;
