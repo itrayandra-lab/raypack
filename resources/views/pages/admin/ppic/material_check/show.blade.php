@@ -1127,6 +1127,7 @@
                         html += '<div style="border-left:3px solid ' + color + ';padding:4px 8px;margin-bottom:4px;background:#fff;border-radius:2px;">' +
                             '<div style="font-weight:600;color:' + color + ';">' + label + '</div>' +
                             '<div style="color:#666;">oleh ' + $('<span>').text(a.requester_name || '').html() + ' • ' + a.created_at + '</div>' +
+                            (a.keterangan ? '<div style="color:#555;font-size:11px;white-space:normal;"><b>Keterangan:</b> ' + $('<span>').text(a.keterangan).html() + '</div>' : '') +
                             (a.resolved_by_name ? '<div style="color:#666;font-size:11px;">Direspon oleh ' + $('<span>').text(a.resolved_by_name).html() + (a.resolved_at ? ' • ' + a.resolved_at : '') + '</div>' : '') +
                             '</div>';
                     });

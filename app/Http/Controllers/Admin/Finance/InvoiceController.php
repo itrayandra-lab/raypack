@@ -944,6 +944,25 @@ class InvoiceController extends Controller
         return response()->json(['invoice_no' => $invoiceNo]);
     }
 
+    public function checkInvoiceNo(Request $request)
+    {
+        abort_unless(auth()->check(), 403);
+
+        $request->validate([
+            'invoice_no' => 'required|string|max:255',
+            'id'         => 'nullable|integer',
+        ]);
+
+        $exists = Invoice::where('invoice_no', $request->invoice_no)
+            ->when($request->id, fn ($q) => $q->where('id', '!=', $request->id))
+            ->exists();
+
+        return response()->json([
+            'unique' => !$exists,
+            'exists' => $exists,
+        ]);
+    }
+
     public function generateFromPO(Request $request, $poId)
     {
         $po = PurchaseOrder::with(['items', 'supplier'])->findOrFail($poId);

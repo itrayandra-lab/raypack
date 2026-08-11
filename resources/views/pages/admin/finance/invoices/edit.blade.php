@@ -59,6 +59,7 @@
                                 <label>No. Invoice <span class="text-danger">*</span></label>
                                 <input type="text" name="invoice_no" id="invoice_no" class="form-control" value="{{ $invoice->invoice_no }}" placeholder="No. Invoice" required>
                                 <small class="text-muted">Bisa diubah sesuai kebutuhan.</small>
+                                <small class="text-danger" id="invoice-no-error" style="display:none;"></small>
                             </div>
                         </div>
                     </div>
@@ -349,6 +350,25 @@ $(document).ready(function() {
     $('#form-edit').on('submit', function() {
         $('#btn-save').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
     });
+
+    // Cek keunikan No. Invoice langsung ke database (kecuali invoice ini sendiri)
+    function checkInvoiceNoUnique() {
+        var val = $.trim($('#invoice_no').val());
+        var $err = $('#invoice-no-error');
+        if (!val) { $err.hide(); $('#btn-save').prop('disabled', false); return; }
+        $.get("{{ url('portal/invoices/check-no') }}", { invoice_no: val, id: {{ $invoice->id }} }).done(function(res) {
+            if (res.exists) {
+                $err.text('No. Invoice "' + val + '" sudah digunakan oleh invoice lain. Gunakan nomor lain.');
+                $err.show();
+                $('#btn-save').prop('disabled', true);
+            } else {
+                $err.hide();
+                $('#btn-save').prop('disabled', false);
+            }
+        });
+    }
+    $('#invoice_no').on('blur change', checkInvoiceNoUnique);
+    checkInvoiceNoUnique();
 });
 </script>
 @endpush

@@ -38,8 +38,21 @@ class InvoiceService
             }
         }
 
-        $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
-        return "{$formattedNo}-{$prefix}/{$supplierCode}/P/{$romanMonth}/{$year}";
+        // Generate sampai nomor benar-benar unik (format tetap sama)
+        $maxAttempts = 1000;
+        $attempts = 0;
+        do {
+            $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
+            $candidate = "{$formattedNo}-{$prefix}/{$supplierCode}/P/{$romanMonth}/{$year}";
+            $exists = Invoice::where('invoice_no', $candidate)->exists();
+            if (!$exists) {
+                return $candidate;
+            }
+            $nextNo++;
+            $attempts++;
+        } while ($attempts < $maxAttempts);
+
+        return $candidate;
     }
 
     private function getRomanNumeral($month)

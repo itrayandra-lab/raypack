@@ -234,6 +234,49 @@
         return match ? match[1] : null;
     }
 
+    // ─── Modal keterangan untuk resolve action (Ada/Tidak Ada) ─────────────
+    var konfirmasiKeteranganCallback = null;
+
+    function openKonfirmasiKeterangan(actionId, response, callback) {
+        if (typeof callback === 'function') {
+            konfirmasiKeteranganCallback = callback;
+        }
+        $('#keterangan-action-id').val(actionId);
+        $('#keterangan-response').val(response);
+        $('#keterangan-response-label').text(response === 'available' ? '✅ Ada' : '❌ Tidak Ada');
+        $('#keterangan-textarea').val('');
+        $('#modal-keterangan-konfirmasi').modal('show');
+    }
+
+    $(document).on('submit', '#form-keterangan-konfirmasi', function (e) {
+        e.preventDefault();
+        var actionId = $('#keterangan-action-id').val();
+        var response = $('#keterangan-response').val();
+        var keterangan = $('#keterangan-textarea').val().trim();
+        var $btn = $('#btn-submit-keterangan');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-pulse"></i> Mengirim...');
+
+        $.post('{{ route("discussion.action-request.resolve") }}', {
+            _token: '{{ csrf_token() }}',
+            action_id: actionId,
+            response: response,
+            keterangan: keterangan
+        }).done(function () {
+            $('#modal-keterangan-konfirmasi').modal('hide');
+            if (typeof konfirmasiKeteranganCallback === 'function') {
+                var cb = konfirmasiKeteranganCallback;
+                konfirmasiKeteranganCallback = null;
+                cb(actionId, response, keterangan);
+            }
+        }).fail(function (xhr) {
+            var msg = 'Gagal';
+            if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+            alert(msg);
+        }).always(function () {
+            $btn.prop('disabled', false).html('<i class="fa fa-paper-plane"></i> Kirim Konfirmasi');
+        });
+    });
+
     function showFloatingBubble(convId, senderName, body, otherUserId, avatar, initials) {
         var $existing = $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]');
         if ($existing.length) {
@@ -305,13 +348,16 @@
                             '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Menunggu konfirmasi</div>' +
                             '<div style="font-style:italic;opacity:0.7;">' + escHtml(preview) + '</div></div>';
                     } else if (m.action_request.status === 'approved') {
+                        var ketApproved = m.action_request.payload && m.action_request.payload.keterangan;
                         msgHtml += '<div style="border-left:3px solid #27ae60;background:#eafaf1;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;">' +
                             '<div style="font-weight:700;color:#27ae60;margin-bottom:2px;">✅ Ada</div>' +
                             '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                            (ketApproved ? '<div style="font-size:9px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + escHtml(ketApproved) + '</div>' : '') +
                             (m.action_request.resolved_by_name ? '<div style="font-size:9px;color:#666;margin-top:2px;">oleh ' + escHtml(m.action_request.resolved_by_name) + '</div>' : '') + '</div>';
                     } else if (m.action_request.status === 'rejected') {
                         var fnAction = m.action_request.payload && m.action_request.payload.function_action;
                         var isPrSubmitted = m.action_request.payload && m.action_request.payload.pr_submitted;
+                        var ketRejected = m.action_request.payload && m.action_request.payload.keterangan;
                         var arBtn = '';
                         if (isPrSubmitted) {
                             arBtn = '<div style="margin-top:4px;font-size:10px;color:#27ae60;"><i class="fa fa-check-circle"></i> Sudah diajukan</div>';
@@ -321,6 +367,7 @@
                         msgHtml += '<div style="border-left:3px solid #e74c3c;background:#fdedec;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;color:#333;">' +
                             '<div style="font-weight:700;color:#e74c3c;margin-bottom:2px;">❌ Tidak Ada</div>' +
                             '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                            (ketRejected ? '<div style="font-size:9px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + escHtml(ketRejected) + '</div>' : '') +
                             (m.action_request.resolved_by_name ? '<div style="font-size:9px;color:#666;margin-top:2px;">oleh ' + escHtml(m.action_request.resolved_by_name) + '</div>' : '') +
                             arBtn + '</div>';
                     } else {
@@ -337,35 +384,30 @@
             if (!html) html = '<div style="text-align:center;color:#999;padding:20px 0;">Belum ada pesan</div>';
             $popup.find('.popup-body').html(html).scrollTop(9999);
         });
-        // Resolve action from popup (optimistic)
+        // Resolve action from popup (optsional keterangan via modal)
         $(document).on('click', '.btn-resolve-popup', function () {
             var $btn = $(this);
             var actionId = $btn.data('action-id');
             var response = $btn.data('response');
-            var $popupBody = $btn.closest('.chat-popup').find('.popup-body');
-            var label = response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
             var $actionBlock = $btn.closest('div[style*="border-left"]');
             var preview = $actionBlock.find('div:nth-child(2)').text();
-            // Update action block to resolved status
-            var color = response === 'available' ? '#27ae60' : '#e74c3c';
-            var bg = response === 'available' ? '#eafaf1' : '#fdedec';
-            $actionBlock.replaceWith('<div style="border-left:3px solid ' + color + ';background:' + bg + ';padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;">' +
-                '<div style="font-weight:700;color:' + color + ';margin-bottom:2px;">' + label + '</div>' +
-                '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
-                '<div style="font-size:9px;color:#666;margin-top:2px;">oleh {{ auth()->user()->name }}</div></div>');
-            $.post('{{ route("discussion.action-request.resolve") }}', {
-                _token: '{{ csrf_token() }}',
-                action_id: actionId,
-                response: response
-            }).done(function () {
+            var $popupBody = $btn.closest('.chat-popup').find('.popup-body');
+
+            openKonfirmasiKeterangan(actionId, response, function (resActionId, resResponse, keterangan) {
+                var label = resResponse === 'available' ? '✅ Ada' : '❌ Tidak Ada';
+                var color = resResponse === 'available' ? '#27ae60' : '#e74c3c';
+                var bg = resResponse === 'available' ? '#eafaf1' : '#fdedec';
+                var ketHtml = (keterangan && keterangan !== '')
+                    ? '<div style="font-size:9px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + escHtml(keterangan) + '</div>'
+                    : '';
+                $actionBlock.replaceWith('<div style="border-left:3px solid ' + color + ';background:' + bg + ';padding:6px 8px;border-radius:4px;margin-top:6px;font-size:10px;">' +
+                    '<div style="font-weight:700;color:' + color + ';margin-bottom:2px;">' + label + '</div>' +
+                    '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
+                    '<div style="font-size:9px;color:#666;margin-top:2px;">oleh {{ auth()->user()->name }}</div>' + ketHtml + '</div>');
                 setTimeout(function () {
                     $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]').remove();
                     $('.chat-popup[data-conv="' + convId + '"]').remove();
                 }, 1500);
-            }).fail(function (xhr) {
-                var msg = 'Gagal';
-                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
-                alert(msg);
             });
         });
         // Send reply
@@ -562,6 +604,7 @@
     <div id="chat-bubbles"></div>
 
     @include('components.chat-action-modal-pr')
+    @include('components.chat-action-keterangan')
 
 </body>
 </html>

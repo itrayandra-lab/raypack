@@ -178,6 +178,7 @@ class DiscussionController extends Controller
         $request->validate([
             'action_id' => 'required|integer|exists:t_chat_action_requests,id',
             'response'  => 'required|string|in:available,unavailable',
+            'keterangan' => 'nullable|string|max:1000',
         ]);
 
         $action = \App\Models\ChatActionRequest::findOrFail($request->action_id);
@@ -190,10 +191,14 @@ class DiscussionController extends Controller
             return response()->json(['success' => false, 'message' => 'Anda tidak bisa merespon aksi sendiri'], 403);
         }
 
+        $actionPayload = $action->payload ?? [];
+        $actionPayload['keterangan'] = $request->filled('keterangan') ? trim((string) $request->keterangan) : null;
+
         $action->update([
             'status'      => $request->response === 'available' ? 'approved' : 'rejected',
             'resolved_by' => Auth::id(),
             'resolved_at' => now(),
+            'payload'     => $actionPayload,
         ]);
 
         $cancelQuery = \App\Models\ChatActionRequest::where('context_type', $action->context_type)
@@ -211,6 +216,10 @@ class DiscussionController extends Controller
         $label = $request->response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
         $body = "Status: {$label}\n"
               . "Dikonfirmasi oleh: " . Auth::user()->name;
+
+        if ($request->filled('keterangan') && trim((string) $request->keterangan) !== '') {
+            $body .= "\nKeterangan: " . trim((string) $request->keterangan);
+        }
 
         $message = Message::create([
             'conversation_id' => $action->conversation_id,
@@ -263,6 +272,7 @@ class DiscussionController extends Controller
             'resolved_at' => $a->resolved_at ? $a->resolved_at->format('d/m/Y H:i') : null,
             'created_at'  => $a->created_at->format('d/m/Y H:i'),
             'notes'       => $a->payload['notes'] ?? '',
+            'keterangan'  => $a->payload['keterangan'] ?? null,
         ]);
 
         return response()->json(['actions' => $actions]);

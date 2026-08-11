@@ -72,6 +72,7 @@
                                     </span>
                                 </div>
                                 <small class="text-muted">Kosongkan untuk generate otomatis saat simpan.</small>
+                                <small class="text-danger" id="invoice-no-error" style="display:none;"></small>
                             </div>
                         </div>
                     </div>
@@ -411,9 +412,28 @@ $(document).ready(function() {
         var code = poSupplierMap[poId] || 'SUPP';
         $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code }).done(function(res) {
             $('#invoice_no').val(res.invoice_no);
+            checkInvoiceNoUnique();
         });
     }
     $('#btn-refresh-no').on('click', refreshInvoiceNo);
+
+    // Cek keunikan No. Invoice langsung ke database
+    function checkInvoiceNoUnique() {
+        var val = $.trim($('#invoice_no').val());
+        var $err = $('#invoice-no-error');
+        if (!val) { $err.hide(); $('#btn-submit').prop('disabled', false); return; }
+        $.get("{{ url('portal/invoices/check-no') }}", { invoice_no: val }).done(function(res) {
+            if (res.exists) {
+                $err.text('No. Invoice "' + val + '" sudah digunakan oleh invoice lain. Gunakan nomor lain.');
+                $err.show();
+                $('#btn-submit').prop('disabled', true);
+            } else {
+                $err.hide();
+                $('#btn-submit').prop('disabled', false);
+            }
+        });
+    }
+    $('#invoice_no').on('blur change', checkInvoiceNoUnique);
 
     @if($po)
         $('#form-generate').attr('action', "{{ route('invoices.generate-from-po', $po->id) }}");

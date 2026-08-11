@@ -619,6 +619,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
         Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
         Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
+        Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
         Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
         Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
         Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
@@ -840,6 +841,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
         Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
         Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
+        Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
         Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
         Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
         Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
@@ -1336,6 +1338,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
     Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
         Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
         Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
+        Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
         Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
         Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
         Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
