@@ -60,6 +60,13 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
     }
 
+    protected function fmt($v): string
+    {
+        $v = (float) $v;
+        if ($v == (int) $v) return number_format($v, 0, ',', '.');
+        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -224,7 +231,8 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $brandName = $item?->production?->product?->brand?->brand_name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $batchSize = $item ? $item->qty . ' gr' : '';
+        $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
+        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
@@ -331,7 +339,9 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
         $batchQty = (float) ($item->qty ?? 0);
         $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-        $totalProduksiGram = $batchQty / $kgFactor;
+        $totalProduksiGram = (float) ($item?->production?->total_production ?? 0) > 0
+            ? (float) $item->production->total_production
+            : ($batchQty / $kgFactor);
         $batchSize = $item ? $fmt($totalProduksiGram) . ' ' . $uomSymbol : '150000 gr';
 
         $this->checkPageBreak(60);
