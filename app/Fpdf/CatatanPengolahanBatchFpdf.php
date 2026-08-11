@@ -57,7 +57,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
     public function getFilename()
     {
-        return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
+        return 'CATATAN-PENGOLAHAN-BATCH-' . date('dmy') . '.pdf';
     }
 
     protected function fmt($v): string

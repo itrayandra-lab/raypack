@@ -32,7 +32,7 @@ class PenimbangBatchFpdf extends Fpdf
 
     public function getFilename(): string
     {
-        return 'Cetak_Batch_' . date('Ymd') . '.pdf';
+        return 'CETAK-BATCH-' . date('dmy') . '.pdf';
     }
 
     public function build(): string
