@@ -6,9 +6,11 @@ use App\Http\Middleware\ApiKeyMiddleware;
 # API — General
 use App\Http\Controllers\Api\CategoryProductController;
 use App\Http\Controllers\Api\CustomAiController as ApiCustomAiController;
+use App\Http\Controllers\Api\EmployeeLoginController;
 use App\Http\Controllers\Api\FormulationController;
 use App\Http\Controllers\Api\FormulaSpecificationController;
 use App\Http\Controllers\Api\ProcedureController;
+use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\PurchaseOrderController;
 use App\Http\Controllers\Api\FormulationVerificationController as ApiFormulationVerificationController;
 use App\Http\Controllers\Api\SampleRequestController;
@@ -39,6 +41,10 @@ Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:100,1', 'cache
     Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show']);
     Route::get('/purchase-orders/{id}/items', [PurchaseOrderController::class, 'items']);
 
+    # Productions
+    Route::get('/productions', [ProductionController::class, 'index']);
+    Route::get('/productions/{id}', [ProductionController::class, 'show']);
+
     # Formulation Verification
     Route::get('/formulation-verifications', [ApiFormulationVerificationController::class, 'index']);
     Route::get('/formulation-verifications/{id}', [ApiFormulationVerificationController::class, 'show']);
@@ -67,6 +73,9 @@ Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:100,1', 'cache
 
     # Employees
     Route::get('/employees', [UserController::class, 'employees']);
+
+    # Employee Check
+    Route::post('/employee-check', [EmployeeLoginController::class, 'login']);
 
     # Custom AI (n8n webhook)
     Route::post('/custom-ai/{modul}/brain', [ApiCustomAiController::class, 'updateBrain']);
