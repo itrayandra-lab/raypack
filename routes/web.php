@@ -1029,6 +1029,9 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
         Route::post('/',                             'store')->name('store');
         Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran');
         Route::post('/keluar',                       'prosesKeluar')->name('keluar');
+        Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus');
+        Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page');
+        Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus');
         Route::get('/receiving',                     'receiving')->name('receiving');
         Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail');
         Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box');
@@ -1065,7 +1068,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
     ], function () {
         Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.view');
         Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.view');
-        Route::get('/produk-jadi',      'antrian')->name('produk-jadi')->middleware('permission:qc.view');
+        Route::get('/finish-goods',     'antrian')->name('produk-jadi')->middleware('permission:qc.view');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
@@ -1249,6 +1252,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
         # Filling
         Route::prefix('filling')->name('filling.')->controller(FillingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::get('/{item}/process', 'edit')->name('process')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
             Route::put('/{item}/update', 'update')->name('update')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}', 'show')->name('show');
@@ -1296,6 +1300,13 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::post('/{item}/box/{box}/update-qty', 'updateBoxQty')->name('box.update-qty')->middleware('permission:ppic.produksi.update');
             Route::delete('/{item}/box/{box}', 'destroyBox')->name('box.destroy')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}/print-label', 'printLabel')->name('print-label')->middleware('permission:ppic.produksi.update');
+        });
+
+        # QC Sekunder
+        Route::prefix('sekunder-qc')->name('sekunder-qc.')->controller(\App\Http\Controllers\Admin\Ppic\QcSekunderController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{item}', 'check')->name('check');
+            Route::post('/{item}', 'store')->name('store')->middleware('permission:ppic.produksi.update');
         });
 
         # Scan QR

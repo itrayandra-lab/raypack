@@ -140,7 +140,8 @@ class SekunderLabelFpdf extends Fpdf
         $qrY = $row6y + ($rh * 2 - $qrSize) / 2;
         $qrUrl = url('/portal/ppic/scan/' . ($box->uuid ?? ''));
 
-        $qrFile = $this->generateQrTempFile($qrUrl);
+        $logoPath = $this->resolveCompanyLogo($box);
+        $qrFile = $this->generateQrTempFile($qrUrl, $logoPath);
         if ($qrFile) {
             $this->Image($qrFile, $qrX, $qrY, $qrSize, $qrSize);
         }
@@ -163,31 +164,65 @@ class SekunderLabelFpdf extends Fpdf
         return implode(' ', $parts) ?: $namaProduk;
     }
 
-    protected function generateQrTempFile(string $url): ?string
+    protected function resolveCompanyLogo($box): ?string
     {
         try {
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($url);
+            $pi = $box->productionItem ?? null;
+            $production = $pi?->production ?? null;
+            if (!$production) return null;
+
+            $poItem = $production->poItems->first() ?? null;
+            $supplier = $poItem?->purchaseOrder?->supplier ?? null;
+            if (!$supplier || !$supplier->supplier_code) return null;
+
+            $company = \App\Models\Company::where('code', $supplier->supplier_code)->first();
+            if (!$company || !$company->logo_path) return null;
+
+            $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
+            return file_exists($path) ? $path : null;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    protected function generateQrTempFile(string $url, ?string $logoPath = null): ?string
+    {
+        try {
+            $qrSize = 600;
+            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=' . $qrSize . 'x' . $qrSize . '&ecc=H&data=' . urlencode($url);
             $qrContent = @file_get_contents($qrApiUrl);
             if (!$qrContent) return null;
 
             $qrImage = imagecreatefromstring($qrContent);
-            $logoPath = public_path('assets/logo.png');
+            if (!$logoPath || !file_exists($logoPath)) {
+                $logoPath = public_path('assets/logo.png');
+            }
 
             if (file_exists($logoPath)) {
-                $logo = imagecreatefrompng($logoPath);
-                $qrW = imagesx($qrImage);
-                $qrH = imagesy($qrImage);
-                $logoW = imagesx($logo);
-                $logoH = imagesy($logo);
-                $logoQrW = (int)($qrW / 5);
-                $scale = $logoQrW / $logoW;
-                $logoQrH = (int)($logoH * $scale);
-                $fromW = (int)(($qrW - $logoQrW) / 2);
-                $fromH = (int)(($qrH - $logoQrH) / 2);
-                $white = imagecolorallocate($qrImage, 255, 255, 255);
-                imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $logoQrW + 5, $fromH + $logoQrH + 5, $white);
-                imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
-                imagedestroy($logo);
+                $logo = @imagecreatefromstring((string)file_get_contents($logoPath));
+                if ($logo) {
+                    imagealphablending($logo, true);
+                    imagesavealpha($logo, true);
+                    $qrW = imagesx($qrImage);
+                    $qrH = imagesy($qrImage);
+                    $logoW = imagesx($logo);
+                    $logoH = imagesy($logo);
+                    $logoQrW = (int)($qrW / 2.5);
+                    $scale = $logoQrW / $logoW;
+                    $logoQrH = (int)($logoH * $scale);
+                    if ($logoQrH > $qrH / 2.5) {
+                        $scale = ($qrH / 2.5) / $logoH;
+                        $logoQrW = (int)($logoW * $scale);
+                        $logoQrH = (int)($logoH * $scale);
+                    }
+                    $fromW = (int)(($qrW - $logoQrW) / 2);
+                    $fromH = (int)(($qrH - $logoQrH) / 2);
+                    $pad = 8;
+                    $white = imagecolorallocate($qrImage, 255, 255, 255);
+                    imagefilledrectangle($qrImage, $fromW - $pad, $fromH - $pad, $fromW + $logoQrW + $pad, $fromH + $logoQrH + $pad, $white);
+                    imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
+                    imagedestroy($logo);
+                }
             }
 
             $tmpFile = tempnam(sys_get_temp_dir(), 'qr_po_') . '.png';

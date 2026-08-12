@@ -64,4 +64,9 @@ class ProductionItem extends Model
     {
         return $this->hasOne(SekunderJob::class, 'production_item_id');
     }
+
+    public function qcFinishGoods()
+    {
+        return $this->hasOne(QcFinishGoods::class, 'production_item_id');
+    }
 }

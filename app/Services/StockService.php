@@ -528,8 +528,8 @@ StockMovement::create([
                 ->where('id', $locked->item_id)
                 ->first();
 
-            if ($locked->status_qc !== 'Release') {
-                throw new Exception("Stok tidak dapat dikeluarkan karena status QC: {$locked->status_qc}.");
+            if (!$locked->canReleaseManually()) {
+                throw new Exception("Stok tidak dapat dikeluarkan karena status QC: {$locked->qc_status_display}.");
             }
 
             if ($qty <= 0) {

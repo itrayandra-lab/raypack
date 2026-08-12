@@ -27,7 +27,7 @@ class GudangPJController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Stock::with(['item', 'item.production.product.brand', 'item.production.uom', 'uom', 'warehouse'])
+        $query = Stock::with(['item', 'item.production.product.brand', 'item.production.uom', 'uom', 'warehouse', 'qcFinishGoods'])
             ->byWarehouseCategory('Gudang Produk Jadi')
             ->orderBy('date_in', 'desc');
 
@@ -385,7 +385,7 @@ class GudangPJController extends Controller
     {
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
 
-        $stock->load(['item', 'uom', 'warehouse', 'coa']);
+        $stock->load(['uom', 'warehouse', 'coa']);
 
         $movements = $stock->movements()
             ->orderBy('transaction_date', 'desc')
@@ -473,5 +473,182 @@ class GudangPJController extends Controller
 
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Halaman pengeluaran manual per dus.
+     * Operator gudang menyebut no dus (mis. "1-4" atau "2,4") lalu tabel dus muncul.
+     * Requirements: 10.1
+     */
+    public function pengeluaranDus(Stock $stock)
+    {
+        abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
+        abort_if($stock->item_type !== 'ProductionItem', 404);
+
+        $stock->load(['uom', 'warehouse']);
+
+        $page = 'Gudang Produk Jadi - Pengeluaran Manual (Dus)';
+
+        return view('pages.admin.warehouse.gudang_pj.keluar_dus', compact('stock', 'page'));
+    }
+
+    /**
+     * Ambil daftar dus yang tersedia untuk pengeluaran manual berdasarkan no dus.
+     * Format input: "1-3", "1,3,5", atau kombinasi (sama seperti di sekunder).
+     */
+    public function getBoxesDus(Request $request, Stock $stock)
+    {
+        abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
+        abort_if($stock->item_type !== 'ProductionItem', 404);
+
+        $request->validate([
+            'dus' => 'required|string',
+        ]);
+
+        $isAll = strtolower(trim($request->dus)) === 'all';
+        $noDusList = $isAll ? [] : $this->parseNoDusInput($request->dus);
+
+        $query = SekunderBox::where('production_item_id', $stock->item_id)
+            ->where('status_gudang', 'diterima')
+            ->whereRaw('qty_dus > qty_keluar');
+
+        if (!$isAll) {
+            $query->whereIn('no_dus', $noDusList);
+        }
+
+        $boxes = $query->orderBy('no_dus')->get(['id', 'id_dus', 'no_dus', 'qty_dus', 'qty_keluar']);
+
+        return response()->json([
+            'success' => true,
+            'boxes'   => $boxes->map(fn ($b) => [
+                'id'      => $b->id,
+                'id_dus'  => $b->id_dus,
+                'no_dus'  => $b->no_dus,
+                'qty_dus' => (float) $b->qty_dus,
+                'qty_sisa' => $b->qty_sisa,
+            ]),
+        ]);
+    }
+
+    /**
+     * Proses pengeluaran manual per dus.
+     * - Setiap dus hanya boleh dikeluarkan maksimal sesuai sisa (qty_dus - qty_keluar).
+     * - Jika dus lunas, status_gudang diubah menjadi 'dikeluarkan'.
+     */
+    public function prosesKeluarDus(Request $request)
+    {
+        $request->validate([
+            'stock_id'       => 'required|exists:t_stock,id',
+            'reference_no'   => 'nullable|string|max:255',
+            'items'          => 'required|array|min:1',
+            'items.*.box_id' => 'required|exists:t_sekunder_boxes,id',
+            'items.*.qty'    => 'required|numeric|min:0.001',
+        ]);
+
+        $stock = Stock::findOrFail($request->stock_id);
+        abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
+        abort_if($stock->item_type !== 'ProductionItem', 404);
+
+        $userId = Auth::id();
+        $referenceNo = trim($request->reference_no) ?: 'DUS-MANUAL';
+
+        try {
+            DB::transaction(function () use ($request, $stock, $userId, $referenceNo) {
+                $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+
+                if (!$locked->canReleaseManually()) {
+                    throw new \Exception("Stok tidak dapat dikeluarkan karena hasil QC: {$locked->qc_status_display}.");
+                }
+
+                $items = $request->input('items');
+                $totalQty = 0;
+
+                foreach ($items as $item) {
+                    $box = SekunderBox::lockForUpdate()->findOrFail($item['box_id']);
+
+                    if ($box->production_item_id !== $locked->item_id) {
+                        throw new \Exception("Dus {$box->id_dus} bukan milik stok ini.");
+                    }
+
+                    if ($box->status_gudang !== 'diterima') {
+                        throw new \Exception("Dus {$box->id_dus} tidak dalam status diterima.");
+                    }
+
+                    $qty = (float) $item['qty'];
+                    $sisa = $box->qty_sisa;
+                    if ($qty > $sisa) {
+                        throw new \Exception("Qty keluar dus {$box->id_dus} melebihi sisa ({$sisa} pcs).");
+                    }
+
+                    $totalQty += $qty;
+                }
+
+                if ($totalQty > $locked->qty_available) {
+                    throw new \Exception("Total qty ({$totalQty}) melebihi stok tersedia ({$locked->qty_available}).");
+                }
+
+                foreach ($items as $item) {
+                    $box = SekunderBox::findOrFail($item['box_id']);
+                    $qty = (float) $item['qty'];
+
+                    $box->qty_keluar = (float) $box->qty_keluar + $qty;
+                    if ($box->qty_sisa <= 0) {
+                        $box->status_gudang = 'dikeluarkan';
+                    }
+                    $box->updated_by = $userId;
+                    $box->save();
+
+                    StockMovement::create([
+                        'stock_id'         => $locked->id,
+                        'transaction_date' => now()->toDateString(),
+                        'batch_number'     => $locked->batch_number,
+                        'movement_type'    => 'Keluar',
+                        'qty_change'       => -$qty,
+                        'original_uom_id'  => $locked->uom_id,
+                        'converted_uom_id' => $locked->uom_id,
+                        'original_qty'     => $qty,
+                        'converted_qty'    => $qty,
+                        'reference_no'     => $referenceNo,
+                        'notes'            => 'Manual Dus: ' . $box->id_dus . ' | ' . $locked->batch_number,
+                        'created_by'       => $userId,
+                    ]);
+                }
+
+                $locked->qty_available -= $totalQty;
+                $locked->qty_total -= $totalQty;
+                $locked->last_updated = now();
+                $locked->save();
+            });
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Pengeluaran per dus berhasil diproses.']);
+            }
+
+            return back()->with('success', 'Pengeluaran per dus berhasil diproses.');
+        } catch (\Exception $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
+        }
+    }
+
+    private function parseNoDusInput(string $input): array
+    {
+        $nos = [];
+        foreach (explode(',', $input) as $part) {
+            $part = trim($part);
+            if (preg_match('/^(\d+)\s*-\s*(\d+)$/', $part, $m)) {
+                $start = (int) $m[1];
+                $end   = (int) $m[2];
+                for ($i = $start; $i <= $end; $i++) {
+                    $nos[] = $i;
+                }
+            } elseif (is_numeric($part)) {
+                $nos[] = (int) $part;
+            }
+        }
+        return array_values(array_unique($nos));
     }
 }

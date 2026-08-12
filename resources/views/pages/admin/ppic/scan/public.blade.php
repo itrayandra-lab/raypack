@@ -125,20 +125,6 @@
             padding-top: 20px;
             border-top: 1px solid #e9ecef;
         }
-        .login-prompt a {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: #2c3e50;
-            color: #fff;
-            padding: 10px 24px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            transition: background 0.2s;
-        }
-        .login-prompt a:hover { background: #1a2530; }
         .footer-note {
             text-align: center;
             font-size: 11px;
@@ -166,23 +152,44 @@
 @endphp
 <div class="card">
     <div class="header">
-        <div class="header-icon"><i class="fa-solid fa-qrcode"></i></div>
-        <h1>Informasi Box Produk</h1>
+        <div class="header-icon"><i class="fa-solid fa-box-open"></i></div>
+        <h1>Detail Produk</h1>
         <div class="id-dus">{{ $box->id_dus }}</div>
     </div>
     <div class="content">
+        @php
+            $pi = $box->productionItem;
+            $prod = $pi?->production ?? null;
+            $product = $prod?->product ?? null;
+            $brand = $product?->brand ?? null;
+            $uom = $prod?->uom ?? null;
+            $netto = $prod?->netto ?? 0;
+            $nettoFmt = $netto ? ((float)$netto == (int)$netto ? number_format((float)$netto, 0, ',', '.') : rtrim(rtrim(number_format((float)$netto, 3, ',', '.'), '0'), ',')) : null;
+            $expDate = $pi?->expired_date ?? null;
+            $expStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+            $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->nama_produk));
+        @endphp
+
         <div class="info-grid">
             <span class="info-label">No Dus</span>
             <span class="info-value">{{ $box->no_dus }}</span>
 
             <span class="info-label">Produk</span>
-            <span class="info-value">{{ $box->nama_produk }}</span>
+            <span class="info-value">{{ $productLabel }}</span>
+
+            @if($nettoFmt)
+            <span class="info-label">Berat Bersih</span>
+            <span class="info-value">{{ $nettoFmt }} {{ $uom->symbol ?? 'gr' }}</span>
+            @endif
+
+            <span class="info-label">Qty / Dus</span>
+            <span class="info-value">{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</span>
 
             <span class="info-label">No Batch</span>
             <span class="info-value">{{ $box->no_batch }}</span>
 
-            <span class="info-label">Qty</span>
-            <span class="info-value">{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</span>
+            <span class="info-label">Expired</span>
+            <span class="info-value">{{ $expStr }}</span>
         </div>
 
         <div class="divider"></div>
@@ -200,9 +207,6 @@
         </div>
         @endif
 
-        <div class="login-prompt">
-            <a href="{{ url('/login') }}"><i class="fa-solid fa-sign-in"></i> Login untuk akses penuh</a>
-        </div>
         <div class="footer-note">
             ERP Lunaray &copy; {{ date('Y') }}
         </div>

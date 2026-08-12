@@ -31,6 +31,8 @@ class QcController extends Controller
         ];
         $warehouseFilter = $warehouseMap[$routeName] ?? $request->get('warehouse_filter', '');
 
+        $isProdukJadi = $routeName === 'warehouse.qc.produk-jadi';
+
         $pageMap = [
             'warehouse.qc.bahan-baku'  => 'QC - Bahan Baku',
             'warehouse.qc.kemasan'     => 'QC - Kemasan',
@@ -39,7 +41,12 @@ class QcController extends Controller
         $pageTitle = $pageMap[$routeName] ?? 'QC - Antrian';
 
         if ($request->ajax()) {
-            $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
+            $with = ['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'];
+            if ($isProdukJadi) {
+                $with[] = 'productionItem.production.product.brand';
+                $with[] = 'productionItem.production.uom';
+            }
+            $query = Stock::with($with)
                 ->whereIn('status_qc', ['Check QC', 'Karantina'])
                 ->orderBy('date_in', 'desc');
 
@@ -84,7 +91,10 @@ class QcController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('item_name', function ($stock) {
+                ->addColumn('item_name', function ($stock) use ($isProdukJadi) {
+                    if ($isProdukJadi) {
+                        return $stock->produk_label;
+                    }
                     if ($stock->item_type === 'PackagingType') {
                         return $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-';
                     }
@@ -121,14 +131,20 @@ class QcController extends Controller
                 ->filterColumn('batch_number', function ($query, $keyword) {
                     $query->where('batch_number', 'like', "%{$keyword}%");
                 })
-                ->filterColumn('item_name', function ($query, $keyword) {
-                    $query->where(function ($q) use ($keyword) {
+                ->filterColumn('item_name', function ($query, $keyword) use ($isProdukJadi) {
+                    $query->where(function ($q) use ($keyword, $isProdukJadi) {
                         $q->whereHas('ingredientTechnical', function ($iq) use ($keyword) {
                             $iq->where('ingredient_name', 'like', "%{$keyword}%");
                         })
                         ->orWhereHas('packagingType', function ($pq) use ($keyword) {
                             $pq->where('package_name', 'like', "%{$keyword}%");
                         });
+
+                        if ($isProdukJadi) {
+                            $q->orWhereHas('productionItem.production.product', function ($pq) use ($keyword) {
+                                $pq->where('name', 'like', "%{$keyword}%");
+                            });
+                        }
                     });
                 })
                 ->filterColumn('warehouses_category', function ($query, $keyword) {
@@ -162,7 +178,7 @@ class QcController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $page = $pageTitle;
-        return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter'));
+        return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter', 'isProdukJadi'));
 
     }
 
@@ -172,14 +188,14 @@ class QcController extends Controller
     public function prosesQc(Stock $stock)
     {
         abort_unless(auth()->user()->can('qc.process'), 403);
-        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements']);
-        
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements', 'productionItem.production.product.brand', 'productionItem.production.uom']);
+
         // Ambil data sampling terakhir (jika ada)
         $lastSampling = $stock->movements()
             ->where('movement_type', 'Sampling')
             ->latest()
             ->first();
-        
+
         $page = 'QC - Antrian';
 
         return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling'));

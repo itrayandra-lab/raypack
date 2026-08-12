@@ -758,7 +758,7 @@
                 @canany(['qc.view', 'qc.process', 'view kop-batch-record'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Filling', 'Kop Batch Record']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -793,6 +793,11 @@
                         <li>
                             <a class="{{ isActive($page, 'QC - Filling') }}" href="{{ route('ppic.filling.qc-check.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Filling
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Sekunder') }}" href="{{ route('ppic.sekunder-qc.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Sekunder
                             </a>
                         </li>
                         @endcan

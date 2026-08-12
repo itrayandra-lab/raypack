@@ -154,8 +154,31 @@ class FillingController extends Controller
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     if (!$fillingStatus || $fillingStatus === 'draft') {
                         $btn .= '<li>';
-                        $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
+                        $btn .= '<a href="' . route('ppic.filling.process', $pi->id) . '">';
                         $btn .= '<i class="fa fa-play"></i> Mulai Filling';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
+                        $btn .= '<li class="divider"></li>';
+                    } elseif ($fillingStatus === 'proses') {
+                        $btn .= '<li>';
+                        $btn .= '<a href="' . route('ppic.filling.process', $pi->id) . '">';
+                        $btn .= '<i class="fa fa-play"></i> Lanjut Filling';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
+                        $btn .= '<li class="divider"></li>';
+                    } elseif ($fillingStatus === 'pending') {
+                        $btn .= '<li>';
+                        $btn .= '<form method="POST" action="' . route('ppic.filling.lanjut-proses', $pi->id) . '" style="margin:0;">' . csrf_field();
+                        $btn .= '<button type="submit" style="display:block;width:100%;text-align:left;padding:3px 20px;border:none;background:none;white-space:nowrap;color:#333;">';
+                        $btn .= '<i class="fa fa-play"></i> Lanjut Filling';
+                        $btn .= '</button>';
+                        $btn .= '</form>';
+                        $btn .= '</li>';
+                        $btn .= '<li class="divider"></li>';
+                    } elseif (in_array($fillingStatus, ['selesai', 'revisi'])) {
+                        $btn .= '<li>';
+                        $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
+                        $btn .= '<i class="fa fa-pencil"></i> Edit';
                         $btn .= '</a>';
                         $btn .= '</li>';
                         $btn .= '<li class="divider"></li>';
@@ -163,11 +186,6 @@ class FillingController extends Controller
                     $btn .= '<li>';
                     $btn .= '<a href="' . route('ppic.filling.detail', $pi->id) . '">';
                     $btn .= '<i class="fa fa-eye"></i> Detail';
-                    $btn .= '</a>';
-                    $btn .= '</li>';
-                    $btn .= '<li>';
-                    $btn .= '<a href="' . route('ppic.filling.edit', $pi->id) . '">';
-                    $btn .= '<i class="fa fa-pencil"></i> Edit';
                     $btn .= '</a>';
                     $btn .= '</li>';
                     $btn .= '</ul>';
@@ -364,7 +382,7 @@ class FillingController extends Controller
             $batchStock = Stock::where('batch_number', $filling->batch_ruahan)
                 ->where('warehouses_category', 'Gudang Ruahan')
                 ->first();
-            $batchRuahanLabel = $batchStock?->produk_label;
+            $batchRuahanLabel = $batchStock?->produk_label_no_netto;
         }
 
         return view('pages.admin.ppic.filling.edit', compact(
@@ -417,7 +435,7 @@ class FillingController extends Controller
             'netto_label' => $item->production?->netto,
             'netto_target' => $request->netto_target,
             'toleransi' => $request->toleransi,
-            'metode_ukur' => $request->metode_ukur ?? 'ml',
+            'metode_ukur' => $request->metode_ukur,
             'operators_text' => $request->operators_text,
             'updated_by' => Auth::id(),
         ]);
@@ -440,7 +458,7 @@ class FillingController extends Controller
         $totalKemasanMasuk = $filling->kemasanItems()->sum('qty');
         $filling->update(['kemasan_masuk' => $totalKemasanMasuk]);
 
-        return redirect()->route('ppic.filling.edit', $item->id)
+        return redirect()->route('ppic.filling.process', $item->id)
             ->with('success', 'Data setup produksi filling berhasil disimpan.');
     }
 
@@ -508,7 +526,7 @@ class FillingController extends Controller
             'started_at' => $now,
         ]);
 
-        return redirect()->route('ppic.filling.show', $item->id)
+        return redirect()->route('ppic.filling.index')
             ->with('success', 'Proses filling di-pending.');
     }
 
@@ -535,7 +553,7 @@ class FillingController extends Controller
             'started_at' => $now,
         ]);
 
-        return redirect()->route('ppic.filling.show', $item->id)
+        return redirect()->route('ppic.filling.process', $item->id)
             ->with('success', 'Proses filling dilanjutkan.');
     }
 
@@ -623,6 +641,8 @@ class FillingController extends Controller
         $handover = FillingHandover::where('filling_id', $filling->id)
             ->where('id', $handoverId)
             ->firstOrFail();
+
+        abort_if($handover->status === 'diterima', 403, 'Box yang sudah diterima sekunder tidak dapat dihapus.');
 
         $handover->delete();
 
@@ -734,12 +754,19 @@ class FillingController extends Controller
         $totalFillingQty = 0;
         $filling->rejects()->delete();
         if ($request->packaging_sisa) {
+            $totalDiserahkanKemasan = (int) $filling->handovers->sum('qty');
             foreach ($request->packaging_sisa as $kmId => $sisa) {
                 $km = $filling->kemasanItems()->find($kmId);
                 if (!$km) continue;
                 $rejectQty = (int) ($request->packaging_reject[$kmId] ?? 0);
                 $keterangan = $request->packaging_keterangan[$kmId] ?? null;
                 $sisaVal = (int) ($sisa ?: 0);
+                $maxRemain = max(0, (int) $km->qty - $totalDiserahkanKemasan);
+                if ($sisaVal + $rejectQty > $maxRemain) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['packaging_sisa' => 'Sisa/Reject kemasan ' . ($km->batch_no ?? $km->kemasan_name) . ' melebihi data. Maksimal sisa + reject: ' . $maxRemain . ' pcs.']);
+                }
                 $km->update([
                     'sisa_qty' => $sisaVal,
                     'reject_qty' => $rejectQty,
@@ -1042,7 +1069,7 @@ class FillingController extends Controller
                     'id' => $stock->id,
                     'batch_no' => $stock->batch_number,
                     'qty_available' => (float) $stock->qty_available,
-                    'product_name' => $stock->produk_label,
+                    'product_name' => $stock->produk_label_no_netto,
                 ];
             });
 
@@ -1229,16 +1256,23 @@ class FillingController extends Controller
             'toleransi' => 'nullable|string',
             'metode_ukur' => 'nullable|string|max:50',
             'catatan' => 'nullable|string|max:500',
+            'kemasan_items' => 'nullable|array',
+            'kemasan_items.*.stock_id' => 'nullable|integer|exists:t_stock,id',
+            'kemasan_items.*.kemasan_name' => 'nullable|string|max:255',
+            'kemasan_items.*.qty' => 'nullable|integer|min:1',
         ]);
 
         $data = [];
-        foreach (['operators_text', 'batch_ruahan', 'metode_transfer', 'mesin_filling', 'metode_ukur', 'catatan'] as $field) {
+        foreach (['operators_text', 'batch_ruahan', 'metode_transfer', 'mesin_filling', 'catatan'] as $field) {
             if ($request->has($field)) {
                 $data[$field] = $request->input($field);
             }
         }
 
-        foreach (['berat_ruahan', 'netto_target', 'toleransi'] as $field) {
+        $data['toleransi'] = null;
+        $data['metode_ukur'] = null;
+
+        foreach (['berat_ruahan', 'netto_target'] as $field) {
             if ($request->has($field) && $request->input($field) !== '') {
                 $data[$field] = (float) str_replace(['.', ','], ['', '.'], $request->input($field));
             }
@@ -1257,7 +1291,25 @@ class FillingController extends Controller
 
         $filling->update($data);
 
-        return redirect()->route('ppic.filling.edit', $item->id)
+        if ($request->kemasan_items) {
+            $filling->kemasanItems()->delete();
+            foreach ($request->kemasan_items as $itemKemasan) {
+                if (!empty($itemKemasan['qty'])) {
+                    $filling->kemasanItems()->create([
+                        'stock_id' => $itemKemasan['stock_id'] ?? null,
+                        'kemasan_name' => $itemKemasan['kemasan_name'] ?? '',
+                        'batch_no' => $itemKemasan['batch_no'] ?? '',
+                        'tanggal_terima' => $itemKemasan['tanggal_terima'] ?? now()->format('Y-m-d'),
+                        'qty' => $itemKemasan['qty'],
+                    ]);
+                }
+            }
+        }
+
+        $totalKemasanMasuk = $filling->kemasanItems()->sum('qty');
+        $filling->update(['kemasan_masuk' => $totalKemasanMasuk]);
+
+        return redirect()->route('ppic.filling.process', $item->id)
             ->with('success', 'Data filling berhasil diperbarui.');
     }
 }

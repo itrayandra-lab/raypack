@@ -83,9 +83,6 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $pageTitle }}</h3>
-                <div style="float:right;margin-top:-22px;">
-                    <a href="{{ route('ppic.sekunder.packing-result') }}" class="btn btn-success btn-xs"><i class="fa fa-box"></i> Hasil Packing</a>
-                </div>
             </div>
             <div class="panel-body">
 

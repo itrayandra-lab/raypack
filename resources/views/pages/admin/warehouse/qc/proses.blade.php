@@ -57,17 +57,7 @@
                                     @if($stock->item_type === 'PackagingType')
                                         {{ $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-' }}
                                     @else
-                                        {{ $stock->ingredientTechnical?->ingredient_name ?? '-' }}
-                                    @endif
-                                </span>
-                            </div>
-                            <div class="info-item">
-                                <strong>Supplier:</strong>
-                                <span>
-                                    @if($stock->supplier)
-                                        {{ $stock->supplier->prefix ? $stock->supplier->prefix . ' ' . $stock->supplier->supplier_name : $stock->supplier->supplier_name }}
-                                    @else
-                                        -
+                                        {{ $stock->produk_label }}
                                     @endif
                                 </span>
                             </div>
@@ -89,15 +79,6 @@
                                         → Konversi: {{ $qty }} {{ $stock->convertedUom?->symbol ?? '-' }}
                                     </small>
                                 @endif
-                            </div>
-                            <div class="info-item">
-                                <strong>Qty Reserved:</strong>
-                                <span id="qty-reserved-display">
-                                    @php
-                                        $qtyReserved = rtrim(rtrim(number_format($stock->qty_reserved, 3, '.', ','), '0'), '.');
-                                    @endphp
-                                    {{ $qtyReserved }} {{ $stock->uom?->symbol ?? '-' }}
-                                </span>
                             </div>
                             <div class="info-item">
                                 <strong>Tanggal Masuk:</strong>
@@ -269,7 +250,6 @@
 $(document).ready(function () {
     const stockId = {{ $stock->id }};
     const qtyTotal = parseFloat({{ $stock->qty_total }});
-    const qtyReserved = parseFloat({{ $stock->qty_reserved }});
     const convertedUomSymbol = "{{ $stock->convertedUom?->symbol ?? $stock->uom?->symbol ?? 'gr' }}";
 
     // Function untuk convert qty berdasarkan satuan yang dipilih

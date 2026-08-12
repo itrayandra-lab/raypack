@@ -120,10 +120,10 @@
                         <thead>
                             <tr>
                                 <th style="width:30px;">No</th>
-                                <th>Informasi Produksi</th>
+                                <th style="width:150px;">Informasi Produksi</th>
                                 <th>Produk</th>
-                                <th>Tanggal Mixing</th>
-                                <th>Status</th>
+                                <th style="width:130px;">Tanggal Mixing</th>
+                                <th style="width:120px;">Status</th>
                                 <th style="width:120px;">Aksi</th>
                             </tr>
                         </thead>
@@ -151,10 +151,10 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'informasi_produksi', name: 'informasi_produksi', orderable: false },
+            { data: 'informasi_produksi', name: 'informasi_produksi', orderable: false, width: '150px' },
             { data: 'produk', name: 'produk', orderable: false },
-            { data: 'tgl_mixing', name: 'tgl_mixing', orderable: false, searchable: false },
-            { data: 'status', name: 'status', orderable: false, searchable: false },
+            { data: 'tgl_mixing', name: 'tgl_mixing', orderable: false, searchable: false, width: '130px' },
+            { data: 'status', name: 'status', orderable: false, searchable: false, width: '120px' },
             { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
         order: [],

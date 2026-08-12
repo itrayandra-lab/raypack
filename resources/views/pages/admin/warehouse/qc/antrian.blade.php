@@ -154,10 +154,14 @@
                             <tr>
                                 <th>Batch Number</th>
                                 <th>Nama Item</th>
+                                @unless($isProdukJadi ?? false)
                                 <th>Jenis Gudang</th>
+                                @endunless
                                 <th>Tanggal Masuk</th>
                                 <th>Qty Total</th>
+                                @unless($isProdukJadi ?? false)
                                 <th>Supplier</th>
+                                @endunless
                                 <th>Status QC</th>
                                 <th>Aksi</th>
                             </tr>
@@ -191,14 +195,18 @@ $(document).ready(function () {
         columns: [
             { data: 'batch_number', name: 'batch_number' },
             { data: 'item_name', name: 'item_name' },
+            @unless($isProdukJadi ?? false)
             { data: 'warehouses_category', name: 'warehouses_category' },
+            @endunless
             { data: 'date_in_fmt', name: 'date_in' },
             { data: 'qty_display', name: 'qty_total', orderable: false, searchable: false },
+            @unless($isProdukJadi ?? false)
             { data: 'supplier_name', name: 'supplier_name' },
+            @endunless
             { data: 'status_badge', name: 'status_qc' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
-        order: [[3, 'desc']],
+        order: [[{{ ($isProdukJadi ?? false) ? 2 : 3 }}, 'desc']],
         pageLength: 25,
         language: {
             processing: "Memuat data...",

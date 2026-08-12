@@ -8,11 +8,6 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title">Detail Stok: {{ $stock->batch_number }}</h3>
-                <div class="panel-options">
-                    <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-sm btn-default">
-                        <i class="fa fa-arrow-left"></i> Kembali
-                    </a>
-                </div>
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -24,11 +19,11 @@
                             </tr>
                             <tr>
                                 <th>Nama Produk</th>
-                                <td>{{ optional($stock->item)->ingredient_name ?? '-' }}</td>
+                                <td>{{ $stock->produk_label ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Kategori Item</th>
-                                <td>{{ $stock->item_category ?? '-' }}</td>
+                                <td>{{ $stock->produk_category ?? '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Lokasi Gudang</th>
@@ -57,7 +52,7 @@
                                         {{ $stock->expiry_date->format('d/m/Y') }}
                                         @if($stock->expiry_date->isPast())
                                             <span class="label label-danger">KADALUWARSA</span>
-                                        @elseif($stock->expiry_date->diffInDays(now()) <= 30)
+                                        @elseif(now()->startOfDay()->diffInDays($stock->expiry_date, false) <= 3)
                                             <span class="label label-warning">Segera Exp.</span>
                                         @endif
                                     @else
@@ -73,7 +68,7 @@
                                 <th>Qty Tersedia</th>
                                 <td>
                                     {{ fmt_qty($stock->qty_available) }}
-                                    @if($stock->qty_available <= 0 && $stock->status_qc === 'Release')
+                                    @if($stock->qty_available <= 0 && $stock->canReleaseManually())
                                         <span class="label label-danger">STOK HABIS</span>
                                     @endif
                                 </td>
@@ -87,9 +82,9 @@
                                 <td>
                                     @php
                                         $badgeMap = ['Release'=>'success','Check QC'=>'warning','Tolak'=>'danger','Karantina'=>'info'];
-                                        $badge = $badgeMap[$stock->status_qc] ?? 'default';
+                                        $badge = $badgeMap[$stock->qc_status_display] ?? 'default';
                                     @endphp
-                                    <span class="label label-{{ $badge }}">{{ $stock->status_qc }}</span>
+                                    <span class="label label-{{ $badge }}">{{ $stock->qc_status_display }}</span>
                                 </td>
                             </tr>
                             <tr>
@@ -200,6 +195,12 @@
             </div>
         </div>
         @endif
+
+        <div style="margin-top:15px;">
+            <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-default">
+                <i class="fa fa-arrow-left"></i> Kembali
+            </a>
+        </div>
 
     </div>
 </div>

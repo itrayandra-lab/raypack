@@ -123,7 +123,7 @@
                             @php
                                 $isExpiringSoon = $stock->expiry_date
                                     && !$stock->expiry_date->isPast()
-                                    && $stock->expiry_date->diffInDays(now()) <= 30;
+                                    && now()->startOfDay()->diffInDays($stock->expiry_date, false) <= 3;
                             @endphp
                             <tr>
                                 <td>{{ $stock->batch_number }}</td>
