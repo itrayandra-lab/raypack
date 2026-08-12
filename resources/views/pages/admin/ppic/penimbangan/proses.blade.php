@@ -133,10 +133,24 @@
                                         </td>
                                         @endif
                                         <td>
-                                            @if($batch->batch_no === '-')
-                                                <span class="text-muted"><i class="fa fa-minus"></i> -</span>
+                                            @if(($batch->reserve_id ?? null) && ($batch->reserve_status ?? '') === 'Pending' && ($group->available_stocks ?? collect())->isNotEmpty())
+                                            <select class="form-control input-sm batch-select" data-reserve-id="{{ $batch->reserve_id }}" style="min-width:180px;">
+                                                @foreach($group->available_stocks as $s)
+                                                @php
+                                                    $sFactor = (float) $s->qty_total > 0 ? (float) $s->original_qty / (float) $s->qty_total : 0;
+                                                    $sOrigAvail = $sFactor > 0 ? round($sFactor * (float) $s->qty_available, 3) : 0;
+                                                @endphp
+                                                <option value="{{ $s->id }}" {{ (int) $s->id === (int) $batch->stock_id ? 'selected' : '' }}>
+                                                    {{ $s->batch_number }} ({{ fmt_qty($s->qty_available) }} gr)
+                                                </option>
+                                                @endforeach
+                                            </select>
                                             @else
-                                                {{ $batch->batch_no }}
+                                                @if($batch->batch_no === '-')
+                                                    <span class="text-muted"><i class="fa fa-minus"></i> -</span>
+                                                @else
+                                                    <span class="batch-label">{{ $batch->batch_no }}</span>
+                                                @endif
                                             @endif
                                         </td>
                                         <td class="text-right">{{ fmt_qty($batch->qty_required) }} gr</td>
@@ -151,10 +165,7 @@
                                                 if ($batch->existing_id && $batch->qty_actual > 0) {
                                                     $defaultQty = $batch->qty_actual;
                                                 }
-                                                $raw = rtrim(rtrim(number_format($defaultQty, 10, '.', ''), '0'), '.');
-                                                $parts = explode('.', $raw);
-                                                $intPart = number_format((int)$parts[0], 0, '', '.');
-                                                $qtyVal = isset($parts[1]) ? $intPart . ',' . $parts[1] : $intPart;
+                                                $qtyVal = fmt_qty($defaultQty);
                                             @endphp
                                             <input type="text" name="qty_actual[]" value="{{ $qtyVal }}" class="form-control input-sm input-qty" style="width:150px;text-align:right;" placeholder="0" inputmode="decimal">
                                         </td>
@@ -247,7 +258,12 @@ function parseIdNumber(str) {
 
 function formatIdNumber(val) {
     if (isNaN(val) || val === 0) return '';
-    var s = val.toFixed(10).replace(/\.?0+$/, '');
+    var r = Math.round(val * 100) / 100;
+    var rounded = Math.abs(val - r) < 0.00001 ? r : Math.ceil(val * 100) / 100;
+    if (rounded === Math.floor(rounded)) {
+        return String(Math.floor(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    var s = rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
     var parts = s.split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return parts.length > 1 ? parts.join(',') : parts[0];
@@ -414,6 +430,45 @@ $(document).ready(function() {
 
     checkAllFilled();
 
+    // ===== UPDATE BATCH (pindah batch bahan) =====
+    var updateBatchUrl = '{{ route('ppic.produksi.penimbangan.update-batch', $item->id) }}';
+    $(document).on('change', '.batch-select', function() {
+        var $select = $(this);
+        var $row = $select.closest('tr');
+        var reserveId = $select.data('reserve-id');
+        var stockId = $select.val();
+
+        $select.prop('disabled', true);
+        $.ajax({
+            url: updateBatchUrl,
+            method: 'POST',
+            data: { _token: csrfToken, reserve_id: reserveId, stock_id: stockId },
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            success: function(res) {
+                $row.find('input[name="stock_id[]"]').val(res.data.stock_id);
+                var $btn = $row.find('.btn-weigh');
+                if ($btn.length) {
+                    $btn.data('stock', res.data.stock_id);
+                }
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Batch Diubah',
+                    text: 'Batch menjadi: ' + res.data.batch_number + (res.data.weighed_updated ? '. Data penimbangan ikut diperbarui.' : '.'),
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+            },
+            error: function(xhr) {
+                var msg = 'Gagal mengubah batch.';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' });
+            },
+            complete: function() {
+                $select.prop('disabled', false);
+            }
+        });
+    });
+
     var notesUrl = '{{ route('ppic.produksi.penimbangan.update-notes', $item->id) }}';
     var $notesInput = $('#keterangan-input');
     var $notesStatus = $('#keterangan-status');
@@ -459,7 +514,7 @@ $(document).ready(function() {
             $('#pending-note').val(note);
             $form.attr('action', pendingUrl);
             $('#pending-modal').modal('hide');
-            ajaxSubmitForm(pendingUrl, 'Penimbangan di-pending. Data telah tersimpan.', false);
+            ajaxSubmitForm(pendingUrl, 'Penimbangan di-pending. Data telah tersimpan.', true);
         });
     }
 });

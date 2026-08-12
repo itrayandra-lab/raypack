@@ -1180,6 +1180,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::get('/print-rencana', [ProduksiController::class, 'printRencana'])->name('print-rencana')->middleware('permission:ppic.produksi.view');
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengolahan-batch/v2', [ProduksiController::class, 'printCatatanPengolahanBatchV2'])->name('print-catatan-pengolahan-batch-v2')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/calculate-production', [ProduksiController::class, 'calculateProduction'])->name('calculate-production')->middleware('permission:ppic.produksi.view');
             Route::get('/calculate-production-preview', [ProduksiController::class, 'calculateProductionPreview'])->name('calculate-production-preview')->middleware('permission:ppic.produksi.view');
@@ -1192,6 +1193,7 @@ Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('book
             Route::post('/penimbangan/{item}/lanjut-proses', [PenimbanganController::class, 'lanjutProses'])->name('penimbangan.lanjut-proses')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/tandai-ditimbang', [PenimbanganController::class, 'tandaiDitimbang'])->name('penimbangan.tandai')->middleware('permission:ppic.produksi.update');
             Route::post('/penimbangan/{item}/update-notes', [PenimbanganController::class, 'updateNotes'])->name('penimbangan.update-notes')->middleware('permission:ppic.produksi.update');
+            Route::post('/penimbangan/{item}/update-batch', [PenimbanganController::class, 'updateBatch'])->name('penimbangan.update-batch')->middleware('permission:ppic.produksi.update');
 
             # From development
             Route::post('/{production}/remove-po-item', [ProduksiController::class, 'removePoItem'])->name('remove-po-item')->middleware('permission:ppic.produksi.update');

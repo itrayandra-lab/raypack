@@ -270,12 +270,7 @@
 
                         {{-- Current Details Table --}}
                         @php
-                            $fmtQty2 = function($val) {
-                                $val = (float) $val;
-                                return $val == floor($val)
-                                    ? number_format($val, 0, ',', '.')
-                                    : rtrim(number_format($val, 3, ',', '.'), '0');
-                            };
+                            use App\Helpers\QuantityFormatter;
                         @endphp
                         <div class="panel panel-default" style="margin-top:16px;">
                             <div class="panel-heading">
@@ -296,7 +291,7 @@
                                             <tr>
                                                 <td>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</td>
                                                 <td class="text-center">{{ rtrim(rtrim(number_format($detail->percentage, 3), '0'), '.') }}%</td>
-                                                <td class="text-right">{{ $fmtQty2($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</td>
+                                                <td class="text-right">{{ QuantityFormatter::formatGoogleSheet($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</td>
                                                 <td class="text-center">
                                                     @if($detail->status_ketersediaan === 'CUKUP')
                                                         <span class="label label-success">CUKUP</span>

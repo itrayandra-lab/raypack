@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
+use App\Helpers\QuantityFormatter;
 
 class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
 {
@@ -225,9 +226,7 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         $batchNo = $data['batch_no'] ?? '';
         $totalProduksiGram = (float) ($data['total_produksi'] ?? 0);
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
         $batchSize = $fmt($totalProduksiGram) . ' gr';
         $formType = $formula?->specification?->form_types ?? '';
@@ -315,9 +314,7 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         $colW = $pageW - $margin * 2;
 
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $uomSymbol = 'gr';

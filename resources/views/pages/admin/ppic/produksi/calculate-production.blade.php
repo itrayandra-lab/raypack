@@ -133,14 +133,35 @@
 
         function formatNum(val) {
             val = parseFloat(val) || 0;
+
+            // Cek apakah nilai sudah pas 2 desimal (tidak ada digit ke-3 dst)
+            var rounded = Math.round(val * 100) / 100;
+            if (Math.abs(val - rounded) < 0.00001) {
+                // Sudah pas 2 desimal, gunakan nilai rounded
+                val = rounded;
+            } else {
+                // Ada digit ke-3 atau lebih, bulatkan ke atas (ceil)
+                val = Math.ceil(val * 100) / 100;
+            }
+
+            // Jika nilai bulat (tidak ada desimal), tampilkan tanpa desimal
             if (val % 1 === 0) {
                 return val.toLocaleString('id-ID', {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0
                 });
             }
-            var str = val.toFixed(3).replace('.', ',');
+
+            // Format dengan 2 desimal
+            var str = val.toFixed(2).replace('.', ',');
+
+            // Hapus trailing zeros
             str = str.replace(/,?0+$/, '');
+            if (str.endsWith(',')) {
+                str = str.slice(0, -1);
+            }
+
+            // Tambahkan thousand separator
             var parts = str.split(',');
             parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
             return parts.join(',');

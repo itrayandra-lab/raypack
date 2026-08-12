@@ -1485,6 +1485,46 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function printCatatanPengolahanBatchV2(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+        }
+
+        $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdfV2(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
     public function printCatatanPengemasanBatch(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);

@@ -260,10 +260,10 @@
                     <button type="button" class="btn btn-sm btn-primary" id="btn-modal-direct" onclick="setModalMode('direct')">
                         <i class="fa fa-cubes"></i> Langsung
                     </button>
-                    <button type="button" class="btn btn-sm btn-default" id="btn-modal-reserve" onclick="setModalMode('reserve')">
+                    {{-- <button type="button" class="btn btn-sm btn-default" id="btn-modal-reserve" onclick="setModalMode('reserve')">
                         <i class="fa fa-bookmark"></i> Dari Booking PPIC
                         <span class="badge" id="badge-reserve-count" style="display:none;background:#f39c12;">0</span>
-                    </button>
+                    </button> --}}
                 </div>
 
                 {{-- Section: Langsung --}}

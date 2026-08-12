@@ -1369,6 +1369,7 @@ class GudangBBController extends Controller
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
             'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
+            'reserves.*.stock_id'     => 'nullable|exists:t_stock,id',
             'stock_id' => 'required_if:mode,direct|nullable|exists:t_stock,id',
             'qty'      => 'required_if:mode,direct|nullable|numeric|min:0.001',
         ]);
@@ -1386,6 +1387,13 @@ class GudangBBController extends Controller
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
+                        $overrideStockId = isset($item['stock_id']) && $item['stock_id'] ? (int) $item['stock_id'] : null;
+
+                        if ($overrideStockId && $overrideStockId !== (int) $reserve->stock_id) {
+                            $oldStockId = (int) $reserve->stock_id;
+                            $this->switchReserveStock($reserve, $overrideStockId);
+                            $this->syncPenimbanganItemBatch($reserve, $oldStockId, $overrideStockId);
+                        }
 
                         if ($reserve->status === 'Consumed') {
                             $this->stockService->correctRelease(
@@ -1477,6 +1485,77 @@ class GudangBBController extends Controller
             }
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Pindahkan booking ke stok/batch lain: kembalikan reservasi ke stok asal,
+     * lalu reservasi ulang pada stok tujuan sebelum release.
+     */
+    private function switchReserveStock(StockReserve $reserve, int $newStockId): void
+    {
+        $newStock = Stock::lockForUpdate()->findOrFail($newStockId);
+        if ($newStock->id === (int) $reserve->stock_id) return;
+
+        if ($newStock->status_qc !== 'Release') {
+            throw new \Exception("Stok batch {$newStock->batch_number} belum berstatus Release.");
+        }
+
+        $tech = IngredientsTechnical::where('is_unlimited', true)
+            ->where('id', $newStock->item_id)
+            ->first();
+        if (!$tech && $newStock->qty_available < $reserve->qty_number) {
+            throw new \Exception("Stok batch {$newStock->batch_number} tidak mencukupi. Tersedia: {$newStock->qty_available}.");
+        }
+
+        $origStock = Stock::lockForUpdate()->find($reserve->stock_id);
+        if ($origStock) {
+            $origStock->qty_reserved -= $reserve->qty_number;
+            $origStock->qty_available += $reserve->qty_number;
+            $origStock->save();
+        }
+
+        $newStock->qty_reserved += $reserve->qty_number;
+        $newStock->qty_available -= $reserve->qty_number;
+        $newStock->save();
+
+        $reserve->stock_id = $newStock->id;
+        $reserve->save();
+    }
+
+    /**
+     * Saat batch dipindah pada proses penurunan gudang, data penimbangan
+     * (t_penimbangan_item) untuk production item terkait juga ikut diupdate
+     * agar qty yang sudah ditimbang tetap terikat ke batch baru.
+     */
+    private function syncPenimbanganItemBatch(StockReserve $reserve, int $oldStockId, int $newStockId): void
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return;
+
+        $productionItemIds = \App\Models\ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return;
+
+        $newStock = \App\Models\Stock::with('ingredientTechnical.ingredientMaster', 'supplier')->find($newStockId);
+        if (!$newStock || !$newStock->ingredientTechnical) return;
+
+        \App\Models\PenimbanganItem::whereIn('production_item_id', $productionItemIds)
+            ->where('stock_id', $oldStockId)
+            ->get()
+            ->each(function ($pi) use ($newStock) {
+                $pi->update([
+                    'stock_id'       => $newStock->id,
+                    'nama_bahan'     => $newStock->ingredientTechnical->ingredientMaster?->name ?? $pi->nama_bahan,
+                    'supplier_name'  => $newStock->supplier?->supplier_name ?? $pi->supplier_name,
+                    'batch_no'       => $newStock->batch_number ?? '-',
+                ]);
+            });
     }
 
     /**
@@ -2328,13 +2407,35 @@ class GudangBBController extends Controller
             }
         }
 
+        // Available stocks per ingredient (for batch switching on release)
+        $availableStocksByIngredient = [];
+        foreach ($formulaDetails as $fd) {
+            $ingId = $fd->ingredient_master_id;
+            if (!$ingId) continue;
+            $ingReserves = $reservesByIng->get($ingId, collect());
+            $reservedStockIds = $ingReserves->pluck('stock_id')->filter()
+                ->map(fn($v) => (int) $v)->values()->toArray();
+            $availableStocksByIngredient[$ingId] = Stock::where('item_type', 'IngredientsTechnical')
+                ->whereHas('ingredientTechnical', function ($q) use ($ingId) {
+                    $q->where('ingredient_master_id', $ingId);
+                })
+                ->with('uom', 'originalUom')
+                ->get()
+                ->filter(function ($s) use ($reservedStockIds) {
+                    if ((float) $s->qty_available > 0 && $s->status_qc === 'Release') return true;
+                    return in_array((int) $s->id, $reservedStockIds);
+                })
+                ->sortBy('batch_number')
+                ->values();
+        }
+
         $page = 'Detail Bahan Baku';
         $canRelease = auth()->user()->can('wh-ing.stock.release');
         $defaultRef = $item->production?->purchaseOrder?->po_number
             ?? $item->production?->poItems?->first()?->purchaseOrder?->po_number
             ?? '';
         return view('pages.admin.warehouse.gudang_bb.booking_release_detail', compact(
-            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap', 'consumedByMap'
+            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap', 'consumedByMap', 'availableStocksByIngredient'
         ));
     }
 }

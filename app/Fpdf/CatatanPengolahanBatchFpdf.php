@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
+use App\Helpers\QuantityFormatter;
 
 class CatatanPengolahanBatchFpdf extends Fpdf
 {
@@ -62,9 +63,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
     protected function fmt($v): string
     {
-        $v = (float) $v;
-        if ($v == (int) $v) return number_format($v, 0, ',', '.');
-        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        return QuantityFormatter::formatGoogleSheet($v);
     }
 
     protected function drawKopTable()
@@ -331,9 +330,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $colW = $pageW - $margin * 2;
 
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
@@ -419,7 +416,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '4.  Penimbangan', 0, 1, 'L');
         $this->Ln(2);
 
-        $timbangCols = [7, 7, 65, 25, 20, 20, 24, 13, 13];
+        $timbangCols = [7, 7, 89, 25, 20, 20, 13, 13];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
         $headerY = $this->GetY();
@@ -469,23 +466,18 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell($timbangCols[5], 3, 'Ditimbang', 0, 0, 'C');
         $xCurr += $timbangCols[5];
 
-        // Kolom 6: Keterangan
-        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
-        $this->Cell($timbangCols[6], 5, 'Keterangan', 0, 0, 'C');
+        // Kolom 6: Paraf / Operator — 2 baris teks
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[6], 3, 'Paraf', 0, 0, 'C');
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[6], 3, 'Operator', 0, 0, 'C');
         $xCurr += $timbangCols[6];
 
-        // Kolom 7: Paraf / Operator — 2 baris teks
+        // Kolom 7: Paraf / QC — 2 baris teks
         $this->SetXY($xCurr, $headerY + 1);
         $this->Cell($timbangCols[7], 3, 'Paraf', 0, 0, 'C');
         $this->SetXY($xCurr, $headerY + 4);
-        $this->Cell($timbangCols[7], 3, 'Operator', 0, 0, 'C');
-        $xCurr += $timbangCols[7];
-
-        // Kolom 8: Paraf / QC — 2 baris teks
-        $this->SetXY($xCurr, $headerY + 1);
-        $this->Cell($timbangCols[8], 3, 'Paraf', 0, 0, 'C');
-        $this->SetXY($xCurr, $headerY + 4);
-        $this->Cell($timbangCols[8], 3, 'QC', 0, 0, 'C');
+        $this->Cell($timbangCols[7], 3, 'QC', 0, 0, 'C');
 
         $this->SetY($headerY + $headerH);
 
@@ -560,16 +552,12 @@ class CatatanPengolahanBatchFpdf extends Fpdf
                 }
                 $xCurr += $timbangCols[5];
 
-                // Keterangan
+                // Paraf Operator
                 $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
                 $xCurr += $timbangCols[6];
 
-                // Paraf Operator
-                $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
-                $xCurr += $timbangCols[7];
-
                 // Paraf QC
-                $this->Rect($xCurr, $y0, $timbangCols[8], $rowH);
+                $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
             }
 
             $this->SetY($yStart + $totalH);
@@ -682,13 +670,16 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         // Kolom Pengecekan — "Kesimpulan"
         $xPck = $margin + $mutuCols[0];
         $this->Rect($xPck, $yKes, $mutuCols[1], $rowKesH);
-        $this->SetFont('Arial', '', 8);
+        $this->SetFont('Arial', 'B', 8);
         $this->SetXY($xPck + 1, $yKes + ($rowKesH - 5) / 2);
         $this->Cell($mutuCols[1] - 2, 5, 'Kesimpulan', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Hasil"
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yKes, $mutuCols[2], $rowKesH);
+        $this->SetFont('Arial', 'B', 8);
+        $this->SetXY($xStd + 1, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Hasil', 0, 0, 'L');
 
         // Kolom Hasil — ☐ Diluluskan
         $xHasil = $xStd + $mutuCols[2];
@@ -707,39 +698,72 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $this->SetY($yKes + $rowKesH);
 
-        // Baris keterangan: No(kosong) | Pengecekan(teks italic 2 baris) | Standar(kosong) | Hasil(kosong) | Ket(kosong)
-        $this->checkPageBreak(14);
-        $yKet2    = $this->GetY();
-        $ketLineH = 4;
-        $ketLines = ['- Ditolak, mengisi lampiran penyimpangan.', '- Diluluskan, diserahkan ke gudang produk jadi.'];
-        $rowKetH  = count($ketLines) * $ketLineH + 4;
+        // Baris tambahan: "Paraf QC"
+        $this->checkPageBreak(10);
+        $yParafQC = $this->GetY();
+        $rowParafH = 8;
 
         // Kolom No — kosong
-        $this->Rect($margin, $yKet2, $mutuCols[0], $rowKetH);
+        $this->Rect($margin, $yParafQC, $mutuCols[0], $rowParafH);
 
-        // Kolom Pengecekan — teks italic
+        // Kolom Pengecekan — "- Ditolak, mengisi lampiran penyimpangan."
         $xPck = $margin + $mutuCols[0];
-        $this->Rect($xPck, $yKet2, $mutuCols[1], $rowKetH);
+        $this->Rect($xPck, $yParafQC, $mutuCols[1], $rowParafH);
         $this->SetFont('Arial', 'I', 7);
-        $this->SetXY($xPck + 1, $yKet2 + 2);
-        foreach ($ketLines as $kl) {
-            $this->Cell($mutuCols[1] - 2, $ketLineH, $kl, 0, 1, 'L');
-            $this->SetX($xPck + 1);
-        }
+        $this->SetXY($xPck + 1, $yParafQC + ($rowParafH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Ditolak, mengisi lampiran penyimpangan.', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Paraf QC"
         $xStd = $xPck + $mutuCols[1];
-        $this->Rect($xStd, $yKet2, $mutuCols[2], $rowKetH);
+        $this->Rect($xStd, $yParafQC, $mutuCols[2], $rowParafH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yParafQC + ($rowParafH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Paraf QC', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];
-        $this->Rect($xHasil, $yKet2, $mutuCols[3], $rowKetH);
+        $this->Rect($xHasil, $yParafQC, $mutuCols[3], $rowParafH);
 
         // Kolom Ket — kosong
         $xKet = $xHasil + $mutuCols[3];
-        $this->Rect($xKet, $yKet2, $mutuCols[4], $rowKetH);
+        $this->Rect($xKet, $yParafQC, $mutuCols[4], $rowParafH);
 
-        $this->SetY($yKet2 + $rowKetH);
+        $this->SetY($yParafQC + $rowParafH);
+
+        // Baris tambahan: "Penyerahan ke gudang ruahan"
+        $this->checkPageBreak(10);
+        $yPenyerahan = $this->GetY();
+        $rowPenyerahanH = 8;
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yPenyerahan, $mutuCols[0], $rowPenyerahanH);
+
+        // Kolom Pengecekan — "- Diluluskan, diserahkan ke gudang ruahan."
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
+        $this->SetFont('Arial', 'I', 7);
+        $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke gudang ruahan.', 0, 0, 'L');
+
+        // Kolom Standar — "Penyerahan ke gudang ruahan"
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang ruahan', 0, 0, 'L');
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang ruahan', 0, 0, 'L');
+
+        // Kolom Hasil — kosong
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yPenyerahan, $mutuCols[3], $rowPenyerahanH);
+
+        // Kolom Ket — kosong
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yPenyerahan, $mutuCols[4], $rowPenyerahanH);
+
+        $this->SetY($yPenyerahan + $rowPenyerahanH);
 
         // 7. Rekonsiliasi
         $this->checkPageBreak(44);

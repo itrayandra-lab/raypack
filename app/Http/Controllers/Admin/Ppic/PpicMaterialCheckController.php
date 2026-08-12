@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 use App\Models\ChatActionRequest;
+use App\Helpers\QuantityFormatter;
 
 class PpicMaterialCheckController extends Controller
 {
@@ -1139,6 +1140,7 @@ class PpicMaterialCheckController extends Controller
                         return $group->map(fn($r) => [
                             'batch_number'   => $r->stock->batch_number ?? '-',
                             'qty'            => (float) $r->qty_number,
+                            'qty_formatted'  => QuantityFormatter::formatGoogleSheet($r->qty_number),
                         ]);
                     });
 
@@ -1148,6 +1150,7 @@ class PpicMaterialCheckController extends Controller
                         return $group->map(fn($r) => [
                             'batch_number'   => $r->stock->batch_number ?? '-',
                             'qty'            => (float) $r->qty_number,
+                            'qty_formatted'  => QuantityFormatter::formatGoogleSheet($r->qty_number),
                         ]);
                     });
             }
@@ -1217,9 +1220,12 @@ class PpicMaterialCheckController extends Controller
                 'supplier' => optional($formulaDetail->supplier)->full_name ?? '-',
                 'percentage' => (float) $need['percentage'],
                 'qty_kebutuhan' => round($need['qty_kebutuhan'], 3),
+                'qty_kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($need['qty_kebutuhan']),
                 'stok_gudang' => $isUnlimited ? null : round($need['stok_gudang'], 3),
+                'stok_gudang_formatted' => $isUnlimited ? null : QuantityFormatter::formatGoogleSheet($need['stok_gudang']),
                 'status_ketersediaan' => $status,
                 'selisih_kekurangan' => $kekurangan,
+                'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
                 'is_unlimited' => $isUnlimited,
                 'is_sample' => $isSample,
                 'pr_submitted' => !is_null($existing),
@@ -1227,7 +1233,9 @@ class PpicMaterialCheckController extends Controller
                 'po_sent' => $poSent,
                 'is_booked' => $isBooked,
                 'booked_pending_qty' => $pendingQty,
+                'booked_pending_qty_formatted' => QuantityFormatter::formatGoogleSheet($pendingQty),
                 'booked_consumed_qty' => $consumedQty,
+                'booked_consumed_qty_formatted' => QuantityFormatter::formatGoogleSheet($consumedQty),
                 'booked_pending_details' => $pendingDetails?->toArray() ?? [],
                 'booked_consumed_details' => $consumedDetails?->toArray() ?? [],
                 'action_requests' => (function () use ($actionRequests, $need) {

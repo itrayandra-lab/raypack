@@ -4,6 +4,7 @@ namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
 use Illuminate\Support\Collection;
+use App\Helpers\QuantityFormatter;
 
 class PenimbangBatchFpdf extends Fpdf
 {
@@ -59,9 +60,7 @@ class PenimbangBatchFpdf extends Fpdf
 
     protected function fmt($v): string
     {
-        $v = (float) $v;
-        if ($v == (int) $v) return number_format($v, 0, ',', '.');
-        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        return QuantityFormatter::formatGoogleSheet($v);
     }
 
     protected function wrapText(string $text, float $maxW): array

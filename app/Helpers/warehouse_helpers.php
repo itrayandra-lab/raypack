@@ -2,17 +2,14 @@
 
 if (!function_exists('fmt_qty')) {
     /**
-     * Format qty with Indonesian locale: dot for thousands, comma for decimals.
-     * Trailing zeros after decimal are stripped.
-     * Examples: 1000 → "1.000", 2.5 → "2,5", 1000.5 → "1.000,5"
+     * Format qty with Google Sheet style (smart rounding to 2 decimals).
+     * Delegates to QuantityFormatter::formatGoogleSheet.
+     * Examples: 1000 → "1.000", 2.5 → "2,5", 0.998 → "1", 1.575 → "1,58"
      */
     function fmt_qty(float|int|string|null $value): string
     {
         if ($value === null) return '-';
-        $num = (float) $value;
-        // Format with 3 decimal places, then strip trailing zeros
-        $formatted = rtrim(rtrim(number_format($num, 3, ',', '.'), '0'), ',');
-        return $formatted === '' ? '0' : $formatted;
+        return \App\Helpers\QuantityFormatter::formatGoogleSheet((float) $value);
     }
 }
 

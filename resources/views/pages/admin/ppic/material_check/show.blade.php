@@ -355,14 +355,35 @@
 
         function formatNum(val) {
             val = parseFloat(val) || 0;
+            
+            // Cek apakah nilai sudah pas 2 desimal (tidak ada digit ke-3 dst)
+            var rounded = Math.round(val * 100) / 100;
+            if (Math.abs(val - rounded) < 0.00001) {
+                // Sudah pas 2 desimal, gunakan nilai rounded
+                val = rounded;
+            } else {
+                // Ada digit ke-3 atau lebih, bulatkan ke atas (ceil)
+                val = Math.ceil(val * 100) / 100;
+            }
+            
+            // Jika nilai bulat (tidak ada desimal), tampilkan tanpa desimal
             if (val % 1 === 0) {
                 return val.toLocaleString('id-ID', {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0
                 });
             }
-            var str = val.toFixed(3).replace('.', ',');
+            
+            // Format dengan 2 desimal
+            var str = val.toFixed(2).replace('.', ',');
+            
+            // Hapus trailing zeros
             str = str.replace(/,?0+$/, '');
+            if (str.endsWith(',')) {
+                str = str.slice(0, -1);
+            }
+            
+            // Tambahkan thousand separator
             var parts = str.split(',');
             parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
             return parts.join(',');
@@ -405,7 +426,7 @@
                         namaCell.find('strong').after(' <span class="badge badge-sample" style="background:#8e44ad;color:#fff;font-size:9px;vertical-align:middle;margin-left:4px;">SAMPLE</span>');
                     }
 
-                    $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
+                    $(this).find('.col-kebutuhan').text(detail.qty_kebutuhan_formatted + ' gr');
 
                     var stokHtml = '';
                     if (detail.is_unlimited) {
@@ -414,34 +435,34 @@
                     } else if (detail.is_booked) {
                         stokHtml = '';
                         if (detail.booked_pending_qty > 0) {
-                            stokHtml += '<span class="text-success"><i class="fa fa-lock"></i> <strong>' + fmt(detail.booked_pending_qty) + ' gr dibooking</strong></span>';
+                            stokHtml += '<span class="text-success"><i class="fa fa-lock"></i> <strong>' + detail.booked_pending_qty_formatted + ' gr dibooking</strong></span>';
                             if (detail.booked_pending_details && detail.booked_pending_details.length > 0) {
                                 $.each(detail.booked_pending_details, function(bi, bd) {
-                                    stokHtml += '<br><small class="text-muted" style="font-size:10px;">' + bd.batch_number + ' — ' + fmt(bd.qty) + ' gr</small>';
+                                    stokHtml += '<br><small class="text-muted" style="font-size:10px;">' + bd.batch_number + ' — ' + bd.qty_formatted + ' gr</small>';
                                 });
                             }
                         }
                         if (detail.booked_consumed_qty > 0) {
                             if (stokHtml) stokHtml += '<br>';
-                            stokHtml += '<span class="text-info"><i class="fa fa-check-circle"></i> <strong>' + fmt(detail.booked_consumed_qty) + ' gr diturunkan</strong></span>';
+                            stokHtml += '<span class="text-info"><i class="fa fa-check-circle"></i> <strong>' + detail.booked_consumed_qty_formatted + ' gr diturunkan</strong></span>';
                             if (detail.booked_consumed_details && detail.booked_consumed_details.length > 0) {
                                 $.each(detail.booked_consumed_details, function(bi, bd) {
-                                    stokHtml += '<br><small class="text-muted" style="font-size:10px;">' + bd.batch_number + ' — ' + fmt(bd.qty) + ' gr</small>';
+                                    stokHtml += '<br><small class="text-muted" style="font-size:10px;">' + bd.batch_number + ' — ' + bd.qty_formatted + ' gr</small>';
                                 });
                             }
                         }
                         $(this).find('.col-stok').html(stokHtml);
                     } else if (detail.stok_gudang > 0) {
-                        stokHtml = '<span class="text-success">' + fmt(detail.stok_gudang) + '</span>';
+                        stokHtml = '<span class="text-success">' + detail.stok_gudang_formatted + '</span>';
                         $(this).find('.col-stok').html(stokHtml);
                     } else {
-                        $(this).find('.col-stok').html('<span class="text-muted">' + fmt(detail.stok_gudang) + '</span>');
+                        $(this).find('.col-stok').html('<span class="text-muted">' + detail.stok_gudang_formatted + '</span>');
                     }
 
                     if (detail.pr_submitted) {
                         $(this).find('.col-status').html('<span class="label label-warning">DIAJUKAN</span>');
                         var sisa = Math.max(0, parseFloat((detail.qty_kebutuhan - detail.stok_gudang).toFixed(3)));
-                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + fmt(sisa) + '</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + '</span>');
                         var nama = $(this).find('strong').first().text().trim();
                         var btnBatalkan = detail.po_sent ? '' :
                             '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batalkan</button>';
@@ -473,18 +494,18 @@
                         }
                     } else {
                         $(this).find('.col-status').html('<span class="label label-danger">KURANG</span>');
-                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + fmt(detail
-                            .selisih_kekurangan) + '</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + '</span>');
 
-                        var stokHtml = '<span class="text-danger">' + fmt(detail.stok_gudang) + '</span>';
+                        var stokHtml = '<span class="text-danger">' + detail.stok_gudang_formatted + '</span>';
                         $(this).find('.col-stok').html(stokHtml);
 
                         var suppId = $(this).data('supplier-id');
+                        var suppName = detail.supplier || '-';
                         var qtyKek = detail.selisih_kekurangan;
                         var nama = $(this).find('strong').first().text().trim();
                         $(this).find('.col-aksi').html(
                             '<div style="display:flex;gap:3px;align-items:center;">' +
-                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + detail.stok_gudang + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + detail.stok_gudang + '" data-supplier="' + suppName + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
                             '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
                             '</div>'
                         );
@@ -540,7 +561,7 @@
                 var tr = $('<tr>');
                 tr.append('<td>' + (i + 1) + '</td>');
                 tr.append('<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><strong>' + d.nama_bahan + '</strong></td>');
-                tr.append('<td>' + formatNum(d.selisih_kekurangan) + ' gr</td>');
+                tr.append('<td>' + d.selisih_kekurangan_formatted + ' gr</td>');
                 tr.append('<td><input type="number" name="items[' + i + '][qty]" class="form-control input-sm" value="' + d.selisih_kekurangan + '" step="0.001" min="0.001" style="width:120px;" required></td>');
                 tr.append('<td><select name="items[' + i + '][supplier_id]" class="form-control input-sm bulk-pr-supplier" style="width:100%;" data-ing-master-id="' + (d.ingredient_master_id || '') + '" data-selected-supplier="' + suppId + '"><option value="">-- Pilih --</option></select></td>');
                 tbody.append(tr);
@@ -590,7 +611,7 @@
                 var tr = $('<tr data-detail-id="' + d.id + '" data-ing-master-id="' + (d.ingredient_master_id || '') + '" data-qty-kebutuhan="' + d.qty_kebutuhan + '">');
                 tr.append('<td class="bulk-idx">' + (i + 1) + '</td>');
                 tr.append('<td><strong>' + d.nama_bahan + '</strong></td>');
-                tr.append('<td class="bulk-kebutuhan">' + formatNum(d.qty_kebutuhan) + ' ' + uom + '</td>');
+                tr.append('<td class="bulk-kebutuhan">' + d.qty_kebutuhan_formatted + ' ' + uom + '</td>');
                 tr.append('<td class="bulk-batch-info"><span class="text-muted"><i class="fa fa-spinner fa-pulse"></i> Mencari batch...</span></td>');
                 tr.append('<td class="bulk-qty"></td>');
                 tr.append('<td class="bulk-sisa"></td>');
@@ -1078,11 +1099,12 @@
             var qty = $(this).data('qty');
             var qtyKebutuhan = $(this).data('qty-kebutuhan');
             var stokTersedia = $(this).data('stok-tersedia');
+            var supplier = $(this).data('supplier') || '-';
             $('#konfirmasi-detail-id').val(id);
             $('#konfirmasi-nama-bahan').text(nama);
             $('#konfirmasi-qty').text(formatNum(qty) + ' gr');
             $('#konfirmasi-qty-hidden').val(qty);
-            $('#konfirmasi-notes').val('Mohon cek ketersediaan bahan berikut:\n\n*Bahan:* ' + nama + '\n*Kebutuhan:* ' + formatNum(qtyKebutuhan) + ' gr\n*Kekurangan:* ' + formatNum(qty) + ' gr\n*Stok tersedia saat ini:* ' + formatNum(stokTersedia) + ' gr\n*Produk:* {{ $_prodDisplayModal }}\n*PO:* {{ $_poN }}\n\nTolong cek segera.');
+            $('#konfirmasi-notes').val('Mohon cek ketersediaan bahan berikut:\n\n*Bahan:* ' + nama + '\n*Supplier:* ' + supplier + '\n*Kebutuhan:* ' + formatNum(qtyKebutuhan) + ' gr\n*Kekurangan:* ' + formatNum(qty) + ' gr\n*Stok tersedia saat ini:* ' + formatNum(stokTersedia) + ' gr\n*Produk:* {{ $_prodDisplayModal }}\n*PO:* {{ $_poN }}\n\nTolong cek segera.');
 
             var $sel = $('#konfirmasi-receiver');
             $sel.empty().append('<option value="">-- Pilih Penerima --</option>');
@@ -1461,8 +1483,8 @@
 
             $('#booking-nama-title').text(nama);
             $('#booking-detail-id').val(detailId);
-            $('#booking-kebutuhan-info').text(bookingKebutuhan.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 3 }));
-            $('#booking-sisa-stok-info').text(stok.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 3 }));
+            $('#booking-kebutuhan-info').text(formatNum(bookingKebutuhan));
+            $('#booking-sisa-stok-info').text(formatNum(stok));
             $('#booking-total-alokasi').text('0');
             $('#booking-status').html('').hide();
             $('#form-booking').data('qty-kebutuhan', bookingKebutuhan);
@@ -1790,9 +1812,10 @@
                 if (d.action_requests && d.action_requests.total > 0) {
                     statusTxt = '<span class="text-warning"><i class="fa fa-comment"></i> ' + d.action_requests.total + ' pengajuan</span>';
                 }
+                var supplierName = d.supplier || '-';
                 tbody.append('<tr>' +
                     '<td>' + (i + 1) + '</td>' +
-                    '<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><input type="hidden" name="items[' + i + '][nama]" value="' + $('<span>').text(d.nama_bahan || '').html() + '"><input type="hidden" name="items[' + i + '][qty]" value="' + d.selisih_kekurangan + '"><input type="hidden" name="items[' + i + '][qty_kebutuhan]" value="' + d.qty_kebutuhan + '"><input type="hidden" name="items[' + i + '][stok_tersedia]" value="' + d.stok_gudang + '"><strong>' + $('<span>').text(d.nama_bahan || '').html() + '</strong></td>' +
+                    '<td><input type="hidden" name="items[' + i + '][detail_id]" value="' + d.id + '"><input type="hidden" name="items[' + i + '][nama]" value="' + $('<span>').text(d.nama_bahan || '').html() + '"><input type="hidden" name="items[' + i + '][supplier]" value="' + $('<span>').text(supplierName).html() + '"><input type="hidden" name="items[' + i + '][qty]" value="' + d.selisih_kekurangan + '"><input type="hidden" name="items[' + i + '][qty_kebutuhan]" value="' + d.qty_kebutuhan + '"><input type="hidden" name="items[' + i + '][stok_tersedia]" value="' + d.stok_gudang + '"><strong>' + $('<span>').text(d.nama_bahan || '').html() + '</strong></td>' +
                     '<td>' + formatNum(d.selisih_kekurangan) + ' gr</td>' +
                     '<td>' + statusTxt + '</td>' +
                     '</tr>');
@@ -1872,6 +1895,7 @@
                 var item = items[i];
                 var notes = notesTemplate
                     .replace(/\{nama_bahan\}/g, item.nama)
+                    .replace(/\{supplier\}/g, item.supplier || '-')
                     .replace(/\{qty_kebutuhan\}/g, formatNum(parseFloat(item.qty_kebutuhan)))
                     .replace(/\{qty\}/g, formatNum(parseFloat(item.qty)))
                     .replace(/\{stok_tersedia\}/g, formatNum(parseFloat(item.stok_tersedia)));

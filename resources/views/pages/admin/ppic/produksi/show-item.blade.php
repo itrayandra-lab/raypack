@@ -7,11 +7,7 @@
     $uom = $check?->uom?->symbol ?? $prod?->uom?->symbol ?? 'gr';
     $prodDate = $prod?->production_date ?? $item->production_date;
     $fmt = function($v) {
-        $v = (float) $v;
-        if ($v == (int)$v) {
-            return number_format($v, 0, ',', '.');
-        }
-        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        return \App\Helpers\QuantityFormatter::formatGoogleSheet($v);
     };
     $statusTexts = ['pending' => 'Pending', 'planned' => 'Direncanakan', 'in_progress' => 'Diproses', 'completed' => 'Selesai', 'rejected' => 'Ditolak'];
     $statusLabels = ['pending' => 'label-default', 'planned' => 'label-info', 'in_progress' => 'label-warning', 'completed' => 'label-success', 'rejected' => 'label-danger'];

@@ -580,7 +580,7 @@ $(document).ready(function () {
 
     $('#print-catatan-pengolahan-batch').on('click', function () {
         if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengolahan Batch.'); return; }
-        var url = '{{ route("ppic.produksi.print-catatan-pengolahan-batch") }}'
+        var url = '{{ route("ppic.produksi.print-catatan-pengolahan-batch-v2") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
             + '&status=' + encodeURIComponent($('#print_status').val())

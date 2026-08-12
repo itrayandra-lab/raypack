@@ -648,14 +648,14 @@
                         namaCell.find('strong').after(' <span class="badge badge-sample" style="background:#8e44ad;color:#fff;font-size:9px;vertical-align:middle;margin-left:4px;">SAMPLE</span>');
                     }
 
-                    $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
+                    $(this).find('.col-kebutuhan').text(detail.qty_kebutuhan_formatted + ' gr');
 
                     if (detail.is_unlimited) {
                         $(this).find('.col-stok').html('<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>');
                     } else if (detail.stok_gudang > 0) {
-                        $(this).find('.col-stok').html('<span class="text-success">' + fmt(detail.stok_gudang) + ' gr</span>');
+                        $(this).find('.col-stok').html('<span class="text-success">' + detail.stok_gudang_formatted + ' gr</span>');
                     } else {
-                        $(this).find('.col-stok').html('<span class="text-muted">' + fmt(detail.stok_gudang) + ' gr</span>');
+                        $(this).find('.col-stok').html('<span class="text-muted">' + detail.stok_gudang_formatted + ' gr</span>');
                     }
 
                     if (detail.status_ketersediaan === 'CUKUP') {
@@ -663,7 +663,7 @@
                         $(this).find('.col-kekurangan').html('<span class="text-success">0 gr</span>');
                     } else {
                         $(this).find('.col-status').html('<span class="label label-danger">KURANG</span>');
-                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + fmt(detail.selisih_kekurangan) + ' gr</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + ' gr</span>');
                     }
                 });
             });
