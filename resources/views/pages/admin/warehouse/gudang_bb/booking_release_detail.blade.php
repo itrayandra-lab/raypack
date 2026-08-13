@@ -8,6 +8,13 @@
                 <h3 class="panel-title"><i class="fa fa-list"></i> {{ $page }}</h3>
             </div>
             <div class="panel-body">
+                @php
+                    $p = $item->production;
+                    $prodName = ($p && $p->product)
+                        ? trim(($p->product->brand ? $p->product->brand->brand_name . ' ' : '') . $p->product->name)
+                        : '-';
+                    $batchNo = $item->batch_no ?? '-';
+                @endphp
                 <div class="row" style="margin-bottom:12px;">
                     <div class="col-md-6">
                         <table class="table table-condensed table-borderless" style="margin-bottom:0;">
@@ -17,18 +24,11 @@
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">Nama Produk</th>
-                                <td style="border:none;padding:3px 8px;">: 
-                                    @php $p = $item->production; @endphp
-                                    @if($p && $p->product)
-                                        {{ $p->product->brand ? $p->product->brand->brand_name . ' ' : '' }}{{ $p->product->name }}
-                                    @else
-                                        -
-                                    @endif
-                                </td>
+                                <td style="border:none;padding:3px 8px;">: {{ $prodName }}</td>
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">No. Batch</th>
-                                <td style="border:none;padding:3px 8px;">: {{ $item->batch_no ?? '-' }}</td>
+                                <td style="border:none;padding:3px 8px;">: {{ $batchNo }}</td>
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">Dibooking Oleh</th>
@@ -279,7 +279,8 @@
                         <div class="col-md-12">
                             <div class="form-group">
                                 <label>Keterangan</label>
-                                <textarea id="release_notes" class="form-control" rows="1" data-height="200" placeholder="Catatan pengeluaran..."></textarea>
+                                <textarea id="release_notes" class="form-control" rows="2" data-height="200" placeholder="Catatan pengeluaran...">Nama Produk : {{ $prodName }}
+No. Batch   : {{ $batchNo }}</textarea>
                             </div>
                         </div>
                     </div>
