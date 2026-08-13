@@ -1394,10 +1394,10 @@ class GudangBKController extends Controller
                     return implode(' ', $parts);
                 })
                 ->addColumn('total_available_display', function ($row) {
-                    return number_format($row->total_available, 3, ',', '.');
+                    return fmt_qty($row->total_available);
                 })
                 ->addColumn('total_reserved_display', function ($row) {
-                    return number_format($row->total_reserved, 3, ',', '.');
+                    return fmt_qty($row->total_reserved);
                 })
                 ->addColumn('badge', function ($row) {
                     if ($row->total_available <= 0 && $row->total_reserved <= 0) {

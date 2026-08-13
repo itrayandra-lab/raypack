@@ -265,7 +265,7 @@
                                                 if ($consumedQty !== null) {
                                                     $defaultQty = $consumedQty;
                                                 }
-                                                $selisih = $defaultQty - $qty;
+                                                $selisih = \App\Helpers\QuantityFormatter::roundToTwoDecimals($defaultQty) - \App\Helpers\QuantityFormatter::roundToTwoDecimals($qty);
                                             @endphp
                                             @if($no_booking)
                                             <tr class="text-muted" style="background:#f9f9f9;">
