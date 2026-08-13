@@ -61,6 +61,16 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
     }
 
+    protected function fmtRevs($revs): string
+    {
+        return trim(preg_replace('/\s*rpm$/i', '', (string) ($revs ?? '')));
+    }
+
+    protected function fmtAngle($angle): string
+    {
+        return trim(preg_replace('/%+$/', '', (string) ($angle ?? '')));
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -362,11 +372,11 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '')],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $this->fmtRevs($spec->revs_standard) . ' RPM' : ''))],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : ', 1,5 rpm')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : ', 1,5 rpm')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 
@@ -619,11 +629,11 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s'],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s')],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : '')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 
