@@ -224,7 +224,7 @@
                                         @if($consumedQty !== null)
                                         {{ $batchNo }}
                                         @else
-                                        <select class="form-control input-sm batch-select" data-reserve-id="{{ $reserveId }}">
+                                        <select class="form-control input-sm batch-select" data-reserve-id="{{ $reserveId }}" data-ingredient-id="{{ $d->ingredient_master_id }}">
                                             @foreach($availableStocksByIngredient[$d->ingredient_master_id] ?? [] as $s)
                                             @php
                                                 $sFactor = (float) $s->qty_total > 0 ? (float) $s->original_qty / (float) $s->qty_total : 0;
@@ -320,10 +320,50 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Riwayat Pemakaian Batch --}}
+<div class="modal fade" id="modal-cari-bahan-batch" tabindex="-1" role="dialog" style="z-index:9999;">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-search"></i> <span id="modal-cari-bahan-batch-title">Riwayat Pemakaian Bahan</span></h4>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive" style="max-height:400px;overflow-y:auto;">
+                    <table class="table table-bordered table-striped table-hover" style="width:100%;font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>PO / Produk</th>
+                                <th>Bahan</th>
+                                <th>Qty</th>
+                                <th>Batch</th>
+                                <th>Status Booking</th>
+                                <th>Dibooking Oleh</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-cari-bahan-batch-body">
+                            <tr><td colspan="8" class="text-muted text-center">Pilih batch untuk melihat riwayat</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fa fa-arrow-right"></i> Lanjut</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
 <style>
+.swal2-container {
+    z-index: 99999 !important;
+}
 .qty-keluar-item {
     border: 2px solid #d73925 !important;
     background: #fff8f8 !important;
@@ -413,6 +453,9 @@ $(document).ready(function() {
         return parts.length > 1 ? parts.join(',') : parts[0];
     }
 
+    // Batch-select yang sedang aktif (pembuka modal riwayat)
+    var activeBatchSelect = null;
+
     // Real-time: sisa stok = stok tersedia - qty keluar yang ditimbang
     $(document).on('input', '.qty-keluar-item', function() {
         var $cell = $(this).closest('tr').find('[data-avail-gr]');
@@ -428,8 +471,88 @@ $(document).ready(function() {
         }
     });
 
+    // Muat & render riwayat pemakaian bahan/batch terpilih ke dalam modal
+    function loadBatchUsage(ingredientId, stockId, done) {
+        $('#table-cari-bahan-batch-body').html('<tr><td colspan="8" class="text-muted text-center">Memuat data...</td></tr>');
+
+        $.get('{{ route("warehouse.gudang-bb.api.search-ingredient-usage") }}', {
+            ingredient_id: ingredientId,
+            stock_id: stockId
+        }, function(res) {
+            var $body = $('#table-cari-bahan-batch-body');
+            var activeRows = (res.data || []).filter(function(d) {
+                return d.status_booking === 'Sudah Dibooking';
+            });
+            if (activeRows.length > 0) {
+                var html = '';
+                $.each(activeRows, function(i, d) {
+                    var badge = '<span class="label label-warning">Sudah Dibooking</span>';
+                    if (d.is_weighed) {
+                        badge += ' <span class="label label-info">Sudah Ditimbang</span>';
+                    }
+                    var unbookBtn;
+                    if (d.is_weighed || !d.reserve_id) {
+                        unbookBtn = '<button type="button" class="btn btn-warning btn-xs" disabled title="Batch sudah ditimbang di penimbangan, tidak dapat di-unbooking"><i class="fa fa-undo"></i> Unbooking</button>';
+                    } else {
+                        unbookBtn = '<button type="button" class="btn btn-warning btn-xs btn-unbooking-batch" data-reserve-id="' + d.reserve_id + '" title="Batalkan booking, stok dikembalikan ke gudang"><i class="fa fa-undo"></i> Unbooking</button>';
+                    }
+                    html += '<tr>'
+                        + '<td>' + d.tanggal + '</td>'
+                        + '<td>' + d.po_produk + '</td>'
+                        + '<td><strong>' + d.ingredient + '</strong></td>'
+                        + '<td>' + d.qty_kebutuhan.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 3}) + '</td>'
+                        + '<td>' + (d.batch_numbers || '-') + '</td>'
+                        + '<td>' + badge + '</td>'
+                        + '<td>' + d.dibooking_oleh + '</td>'
+                        + '<td>' + unbookBtn + '</td>'
+                        + '</tr>';
+                });
+                $body.html(html);
+            } else {
+                $body.html('<tr><td colspan="8" class="text-muted text-center">Tidak ada booking aktif untuk batch ini</td></tr>');
+            }
+            if (typeof done === 'function') done();
+        }).fail(function() {
+            $('#table-cari-bahan-batch-body').html('<tr><td colspan="8" class="text-danger text-center">Terjadi kesalahan saat memuat data</td></tr>');
+            if (typeof done === 'function') done();
+        });
+    }
+
+    // Update stok tersedia pada baris parent tanpa reload halaman
+    function updateStockAvailability(data) {
+        if (!data || !data.stock_id) return;
+        var stockId = String(data.stock_id);
+        var qtyAvail = parseFloat(data.qty_available) || 0;
+        var qtyTotal = parseFloat(data.qty_total) || 0;
+        var origQty = parseFloat(data.original_qty) || 0;
+        var factor = qtyTotal > 0 ? origQty / qtyTotal : 0;
+        var origAvail = factor > 0 ? Math.round(factor * qtyAvail * 1000) / 1000 : 0;
+
+        // Perbarui atribut & label option batch di semua select
+        $('.batch-select option[value="' + stockId + '"]').each(function() {
+            var $opt = $(this);
+            $opt.data('stock-avail', qtyAvail)
+                .data('stock-orig', origAvail)
+                .data('stock-factor', factor);
+            $opt.text(($opt.text() || '').split(' (')[0] + ' (' + formatQty(qtyAvail) + ' gr)');
+        });
+
+        // Perbarui kolom Stok Tersedia Saat Ini pada baris yang memilih batch tsb
+        $('.batch-select').each(function() {
+            if (String($(this).val()) !== stockId) return;
+            var reserveId = $(this).data('reserve-id');
+            var $cell = $('#avail-cell-' + reserveId);
+            if (!$cell.length) return;
+            $cell.data('avail-gr', qtyAvail).data('avail-orig', origAvail).data('orig-factor', factor);
+            $cell.find('.avail-gr').text(formatQty(qtyAvail));
+            $cell.find('.avail-orig').text(formatQty(origAvail));
+            $cell.closest('tr').find('.qty-keluar-item').trigger('input');
+        });
+    }
+
     // Ganti batch: update info stok tersedia di kolom Stok Tersedia Saat Ini
     $(document).on('change', '.batch-select', function() {
+        activeBatchSelect = $(this);
         var reserveId = $(this).data('reserve-id');
         var $cell = $('#avail-cell-' + reserveId);
         if (!$cell.length) return;
@@ -441,6 +564,98 @@ $(document).ready(function() {
         $cell.find('.avail-gr').text(formatQty(availGr));
         $cell.find('.avail-orig').text(formatQty(availOrig));
         $cell.closest('tr').find('.qty-keluar-item').trigger('input');
+
+        // Fetch riwayat pemakaian bahan/batch terpilih
+        var ingredientId = $(this).data('ingredient-id');
+        var stockId = $(this).val();
+        var batchLabel = ($opt.text() || '').split(' (')[0];
+        var ingredientName = $(this).closest('tr').find('strong').first().text().trim() || '-';
+
+        $('#modal-cari-bahan-batch-title').text('Riwayat Pemakaian — ' + ingredientName + ' | ' + batchLabel);
+
+        loadBatchUsage(ingredientId, stockId, function() {
+            $('#modal-cari-bahan-batch').modal('show');
+        });
+    });
+
+    // Unbooking: batalkan reserve yang masih aktif (stok kembali ke gudang)
+    $(document).on('click', '.btn-unbooking-batch', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var reserveId = $btn.data('reserve-id');
+
+        // Ambil referensi batch-select yang membuka modal & batch yang dipilih
+        var $batchSelect = activeBatchSelect && activeBatchSelect.length ? activeBatchSelect : $('.batch-select').first();
+        var ingredientId = $batchSelect.data('ingredient-id');
+        var currentStockId = $batchSelect.val();
+        var batchLabel = ($batchSelect.find(':selected').text() || '').split(' (')[0];
+        var ingredientName = $btn.closest('tr').find('strong').first().text().trim() || '-';
+
+        // Tutup modal sementara agar SweetAlert tampil di depan
+        var $modal = $('#modal-cari-bahan-batch');
+        $modal.modal('hide');
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Batalkan Booking?',
+            html: 'Booking ini akan dibatalkan dan stok <strong>dikembalikan</strong> ke gudang.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan Booking',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true
+        }).then(function(result) {
+            if (!result.isConfirmed) {
+                $modal.modal('show');
+                return;
+            }
+
+            // Loading tetap berjalan sampai seluruh proses selesai (batal + refresh data)
+            Swal.fire({
+                title: 'Memproses...',
+                html: 'Booking sedang dibatalkan, mohon tunggu.',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                showConfirmButton: false,
+                didOpen: function() {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: '{{ route("warehouse.gudang-bb.api.cancel-booking") }}',
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}', reserve_id: reserveId },
+                dataType: 'json',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    if (res.success) {
+                        // Refresh stok tersedia pada baris parent tanpa reload halaman
+                        updateStockAvailability(res.data);
+                        // Muat ulang riwayat, lalu selesai → tampilkan kembali modal
+                        $('#modal-cari-bahan-batch-title').text('Riwayat Pemakaian — ' + ingredientName + ' | ' + batchLabel);
+                        loadBatchUsage(ingredientId, currentStockId, function() {
+                            Swal.close();
+                            $modal.modal('show');
+                        });
+                    } else {
+                        Swal.close();
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message, confirmButtonColor: '#d33' }).then(function() {
+                            $modal.modal('show');
+                        });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.close();
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' }).then(function() {
+                        $modal.modal('show');
+                    });
+                }
+            });
+        });
     });
 
     // Mark already-consumed rows as done on load

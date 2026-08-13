@@ -479,7 +479,7 @@ class CatatanPengemasanBatchFpdf extends Fpdf
                 $colData = [
                     $pkgCode,    // Kode bahan
                     $pkgName,    // Nama bahan pengemas
-                    $qtyButuhkan, // Di butuhkan
+                    '',          // Di butuhkan
                     '',          // Di terima
                     '',          // Di tolak
                     '',          // Di pakai

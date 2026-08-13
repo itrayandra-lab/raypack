@@ -916,8 +916,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/api/reserves-by-stock', 'getReservesByStock')->name('api.reserves-by-stock');
         Route::post('/api/preview-batch',   'previewBatch')->name('preview-batch');
         Route::get('/api/search-batches',   'searchBatches')->name('search-batches');
+        Route::get('/api/search-ingredient-usage', [PpicMaterialCheckController::class, 'searchIngredientUsage'])->name('api.search-ingredient-usage');
+        Route::post('/api/cancel-booking', 'cancelBookingReserve')->name('api.cancel-booking');
         Route::get('/booking-releases',            'bookingReleases')->name('booking-releases')->middleware('permission:wh-ing.stock.view');
-Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('booking-releases.count-pending')->middleware('permission:wh-ing.stock.view');
+        Route::get('/booking-releases/count-pending', 'countPendingBooking')->name('booking-releases.count-pending')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/detail/{id}', 'bookingReleaseDetail')->name('booking-releases.detail')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/material-check-data', 'bookingReleasesMaterialCheck')->name('booking-releases.material-check-data')->middleware('permission:wh-ing.stock.view');
         Route::get('/booking-releases/material-check-detail/{id}', 'bookingReleaseMcDetail')->name('booking-releases.material-check-detail')->middleware('permission:wh-ing.stock.view');

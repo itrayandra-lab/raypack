@@ -13,6 +13,9 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
 use App\Models\Supplier;
+use App\Models\Division;
+use App\Models\Notification;
+use App\Models\PenimbanganItem;
 use App\Fpdf\RawMaterialLabelFpdf;
 use Illuminate\Support\Facades\DB;
 use App\Models\Uom;
@@ -1593,6 +1596,102 @@ class GudangBBController extends Controller
                 'message' => 'Gagal mengeluarkan booking: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Batalkan (unbooking) sebuah reserve yang masih berstatus Pending.
+     * Stok dikembalikan ke gudang (qty_available pulih, qty_reserved berkurang).
+     */
+    public function cancelBookingReserve(Request $request)
+    {
+        $request->validate([
+            'reserve_id' => 'required|integer|exists:t_stock_reserve,id',
+        ]);
+
+        try {
+            $reserve = StockReserve::with(['stock.ingredientTechnical.ingredientMaster', 'requester'])
+                ->findOrFail($request->reserve_id);
+
+            if ($reserve->status !== 'Pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Booking sudah tidak berstatus Pending, tidak dapat di-unbooking.'
+                ], 400);
+            }
+
+            if ($this->reserveIsWeighed($reserve)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batch ini sudah ditimbang di penimbangan. Batalkan penimbangan atau pindahkan batch terlebih dahulu.'
+                ], 400);
+            }
+
+            $batchNumber   = $reserve->stock?->batch_number ?? '-';
+            $ingredientName = $reserve->stock?->ingredientTechnical?->ingredientMaster?->name ?? '-';
+            $qty           = (float) $reserve->qty_number;
+            $poNumber      = $reserve->reference_no ?? '-';
+
+            $this->stockService->cancelBooking($reserve, Auth::id());
+
+            $updatedStock = Stock::find($reserve->stock_id);
+
+            $prdDiv = Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                Notification::create([
+                    'title'          => 'Pembatalan Booking Bahan Baku oleh Warehouse',
+                    'message'        => Auth::user()->name . ' membatalkan booking bahan baku <strong>' . e($ingredientName) . '</strong> untuk PO ' . e($poNumber) . ' (Batch: ' . e($batchNumber) . ', Qty: ' . number_format($qty, 2) . '). Stok dikembalikan ke gudang.',
+                    'type'           => 'warning',
+                    'redirect_url'   => $reserve->ppic_material_check_id
+                        ? route('ppic.material-check.show', $reserve->ppic_material_check_id)
+                        : route('ppic.material-check.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Booking berhasil dibatalkan. Stok dikembalikan ke gudang.',
+                'data'    => [
+                    'stock_id'     => $reserve->stock_id,
+                    'batch_number' => $updatedStock?->batch_number ?? $batchNumber,
+                    'qty_available' => (float) ($updatedStock?->qty_available ?? 0),
+                    'qty_reserved'  => (float) ($updatedStock?->qty_reserved ?? 0),
+                    'qty_total'     => (float) ($updatedStock?->qty_total ?? 0),
+                    'original_qty'  => (float) ($updatedStock?->original_qty ?? 0),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membatalkan booking: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Cek apakah batch milik reserve ini sudah ditimbang (SudahDitimbang)
+     * pada produksi terkait material check.
+     */
+    private function reserveIsWeighed(StockReserve $reserve): bool
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return false;
+
+        $productionItemIds = ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return false;
+
+        return PenimbanganItem::where('status', 'SudahDitimbang')
+            ->where('stock_id', $reserve->stock_id)
+            ->whereIn('production_item_id', $productionItemIds)
+            ->exists();
     }
 
     /**

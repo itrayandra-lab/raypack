@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin\Ppic;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Division;
+use App\Models\PenimbanganItem;
+use App\Models\ProductionItem;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\FormulaSpecification;
@@ -1306,6 +1308,7 @@ class PpicMaterialCheckController extends Controller
     public function searchIngredientUsage(Request $request)
     {
         $ingredientId = $request->input('ingredient_id');
+        $stockId = $request->input('stock_id');
         $statusBooking = $request->input('status_booking');
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
@@ -1319,6 +1322,12 @@ class PpicMaterialCheckController extends Controller
             'stockReserve.stock',
             'stockReserve.requester',
         ])->where('ingredient_master_id', $ingredientId);
+
+        if ($stockId) {
+            $detailQuery->whereHas('stockReserve', function ($q) use ($stockId) {
+                $q->where('stock_id', $stockId);
+            });
+        }
 
         if ($dateFrom) {
             $detailQuery->whereHas('check', function ($q) use ($dateFrom) {
@@ -1355,6 +1364,8 @@ class PpicMaterialCheckController extends Controller
             return [
                 'source'         => 'detail',
                 'check_id'       => $check?->id,
+                'reserve_id'     => $reserve?->id,
+                'is_weighed'     => $reserve ? $this->isReserveWeighed($reserve) : false,
                 'tanggal'        => $check ? $check->created_at->format('d/m/Y') : '-',
                 'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
                               . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
@@ -1377,9 +1388,11 @@ class PpicMaterialCheckController extends Controller
                     $sq->where('ingredient_master_id', $ingredientId);
                 })->with('stock.ingredientTechnical.ingredientMaster', 'requester');
             },
-        ])->whereHas('reserves', function ($q) use ($ingredientId) {
+        ])->whereHas('reserves', function ($q) use ($ingredientId, $stockId) {
             $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                 $sq->where('ingredient_master_id', $ingredientId);
+            })->when($stockId, function ($qq) use ($stockId) {
+                $qq->where('stock_id', $stockId);
             });
         });
 
@@ -1391,15 +1404,19 @@ class PpicMaterialCheckController extends Controller
         }
 
         if ($statusBooking === 'booked') {
-            $reserveQuery->whereHas('reserves', function ($q) use ($ingredientId) {
+            $reserveQuery->whereHas('reserves', function ($q) use ($ingredientId, $stockId) {
                 $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                     $sq->where('ingredient_master_id', $ingredientId);
+                })->when($stockId, function ($qq) use ($stockId) {
+                    $qq->where('stock_id', $stockId);
                 })->where('status', '!=', 'Cancelled');
             });
         } elseif ($statusBooking === 'unbooked') {
-            $reserveQuery->whereDoesntHave('reserves', function ($q) use ($ingredientId) {
+            $reserveQuery->whereDoesntHave('reserves', function ($q) use ($ingredientId, $stockId) {
                 $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                     $sq->where('ingredient_master_id', $ingredientId);
+                })->when($stockId, function ($qq) use ($stockId) {
+                    $qq->where('stock_id', $stockId);
                 })->where('status', '!=', 'Cancelled');
             });
         }
@@ -1446,6 +1463,8 @@ class PpicMaterialCheckController extends Controller
                 return [
                     'source'         => 'reserve',
                     'check_id'       => $check->id,
+                    'reserve_id'     => $r->id,
+                    'is_weighed'     => $this->isReserveWeighed($r),
                     'tanggal'        => $check->created_at->format('d/m/Y'),
                     'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
                               . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
@@ -1489,6 +1508,31 @@ class PpicMaterialCheckController extends Controller
             'Cancelled' => 'Dibatalkan',
             default     => 'Belum Dibooking',
         };
+    }
+
+    /**
+     * Cek apakah batch milik reserve ini sudah ditimbang pada penimbangan
+     * (t_penimbangan_item status SudahDitimbang) untuk produksi terkait check.
+     */
+    private function isReserveWeighed(StockReserve $reserve): bool
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return false;
+
+        $productionItemIds = ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return false;
+
+        return PenimbanganItem::where('status', 'SudahDitimbang')
+            ->where('stock_id', $reserve->stock_id)
+            ->whereIn('production_item_id', $productionItemIds)
+            ->exists();
     }
 
     public function getIngredientMasters(Request $request)
