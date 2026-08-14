@@ -177,7 +177,7 @@ class DiscussionController extends Controller
     {
         $request->validate([
             'action_id' => 'required|integer|exists:t_chat_action_requests,id',
-            'response'  => 'required|string|in:available,unavailable',
+            'response'  => 'required|string|in:available,unavailable,sudah,progress,belum',
             'keterangan' => 'nullable|string|max:1000',
         ]);
 
@@ -193,9 +193,18 @@ class DiscussionController extends Controller
 
         $actionPayload = $action->payload ?? [];
         $actionPayload['keterangan'] = $request->filled('keterangan') ? trim((string) $request->keterangan) : null;
+        $actionPayload['response'] = $request->response;
+
+        $statusMap = [
+            'available'   => 'approved',
+            'sudah'       => 'approved',
+            'progress'    => 'approved',
+            'unavailable' => 'rejected',
+            'belum'       => 'rejected',
+        ];
 
         $action->update([
-            'status'      => $request->response === 'available' ? 'approved' : 'rejected',
+            'status'      => $statusMap[$request->response] ?? 'rejected',
             'resolved_by' => Auth::id(),
             'resolved_at' => now(),
             'payload'     => $actionPayload,
@@ -213,7 +222,14 @@ class DiscussionController extends Controller
 
         $cancelQuery->update(['status' => 'cancelled', 'resolved_at' => now()]);
 
-        $label = $request->response === 'available' ? '✅ Ada' : '❌ Tidak Ada';
+        $label = match ($request->response) {
+            'available'   => '✅ Ada',
+            'unavailable' => '❌ Tidak Ada',
+            'sudah'       => '✅ Sudah',
+            'progress'    => '⏳ Progress',
+            'belum'       => '❌ Belum',
+            default       => '✅ Sudah',
+        };
         $body = "Status: {$label}\n"
               . "Dikonfirmasi oleh: " . Auth::user()->name;
 
@@ -242,9 +258,18 @@ class DiscussionController extends Controller
             \Log::warning('Broadcast resolve message skipped: ' . $e->getMessage());
         }
 
+        $statusText = match ($request->response) {
+            'available'   => 'Bahan tersedia',
+            'unavailable' => 'Bahan tidak tersedia',
+            'sudah'       => 'Permintaan prototype sudah dicek',
+            'progress'    => 'Permintaan prototype masih dalam progress',
+            'belum'       => 'Permintaan prototype belum dicek',
+            default       => 'Konfirmasi diterima',
+        };
+
         return response()->json([
             'success' => true,
-            'message' => 'Konfirmasi diterima: ' . ($request->response === 'available' ? 'Bahan tersedia' : 'Bahan tidak tersedia'),
+            'message' => 'Konfirmasi diterima: ' . $statusText,
         ]);
     }
 
@@ -730,6 +755,11 @@ class DiscussionController extends Controller
             'warehouse_material_check' => [
                 ['key' => 'available', 'label' => 'Ada', 'style' => 'success'],
                 ['key' => 'unavailable', 'label' => 'Tidak Ada', 'style' => 'danger'],
+            ],
+            'prototype_rnd_confirmation' => [
+                ['key' => 'sudah', 'label' => 'Sudah', 'style' => 'success'],
+                ['key' => 'progress', 'label' => 'Progress', 'style' => 'info'],
+                ['key' => 'belum', 'label' => 'Belum', 'style' => 'danger'],
             ],
             default => [],
         };

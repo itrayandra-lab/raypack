@@ -276,10 +276,10 @@
                 @endif
 
                 <!-- R&D - Research & Development -->
-                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures') || auth()->user()->can('view formulation verification') || auth()->user()->can('monitoring formulas') || auth()->user()->can('ppic.formula-revision.view') || auth()->user()->can('view rnd expired products'))
+                @if(auth()->user()->can('view pending requests') || auth()->user()->can('view formulas') || auth()->user()->can('view procedures') || auth()->user()->can('view formulation verification') || auth()->user()->can('monitoring formulas') || auth()->user()->can('ppic.formula-revision.view') || auth()->user()->can('view rnd expired products') || auth()->user()->can('view stability headers'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan', 'PPIC - Revisi Formulasi', 'Expired Product']) }}">
+                        class="waves-effect {{ isActive($page, ['Formulasi Lab', 'Request Pending', 'Prosedur Pembuatan', 'PPIC - Revisi Formulasi', 'Expired Product', 'Stability Test']) }}">
                         <i class="fa fa-lightbulb-o"></i> <span>R&D</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -350,6 +350,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Expired Product') }}" href="{{ route('expired-products.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Expired Product
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view stability headers')
+                        <li>
+                            <a class="{{ isActive($page, 'Stability Test') }}" href="{{ route('stability-headers.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stability Test
                             </a>
                         </li>
                         @endcan

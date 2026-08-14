@@ -115,3 +115,9 @@
 
 ## QR CODE GLOBAL
 77. `scan-qr-global.view` — halaman Scan QR (AI ERP)
+
+## R&D — STABILITY TEST
+78. `view stability headers` — akses halaman index, detail (show) stability test
+79. `create stability headers` — membuat stability test baru (halaman create & store)
+80. `edit stability headers` — mengedit stability test (halaman edit & update)
+81. `delete stability headers` — menghapus stability test (tombol hapus)

@@ -3,11 +3,19 @@
 namespace App\Http\Controllers\Admin\PreDevelopment;
 
 use App\Http\Controllers\Controller;
+use App\Models\ChatActionRequest;
+use App\Models\Conversation;
+use App\Models\ConversationParticipant;
+use App\Models\Division;
 use App\Models\Formula;
+use App\Models\Message;
+use App\Models\MessageRead;
+use App\Models\Notification;
 use App\Models\PrototypeRequest;
 use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
 class PrototypeRequestController extends Controller
@@ -17,7 +25,11 @@ class PrototypeRequestController extends Controller
         abort_unless(auth()->user()->can('view prototype requests'), 403);
 
         if ($request->ajax()) {
-            $query = PrototypeRequest::with(['satuan', 'creator'])->orderBy('created_at', 'desc');
+            $query = PrototypeRequest::with(['satuan', 'creator'])
+                ->withCount(['chatActionRequests as rnd_count' => function ($q) {
+                    $q->where('action_type', 'prototype_rnd_confirmation');
+                }])
+                ->orderBy('created_at', 'desc');
 
             if ($request->filled('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
@@ -25,8 +37,7 @@ class PrototypeRequestController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('satuan_name', fn($row) => $row->satuan ? $row->satuan->symbol : '-')
-                ->addColumn('netto_fmt', fn($row) => number_format($row->netto, 0, ',', '.'))
+                ->addColumn('netto_satuan', fn($row) => number_format($row->netto, 0, ',', '.') . ' ' . ($row->satuan ? $row->satuan->symbol : ''))
                 ->addColumn('quantity_fmt', fn($row) => number_format($row->quantity, 0, ',', '.'))
                 ->addColumn('creator_name', fn($row) => $row->creator ? $row->creator->name : '-')
                 ->addColumn('created_date', fn($row) => $row->created_at->format('d/m/Y H:i'))
@@ -38,9 +49,20 @@ class PrototypeRequestController extends Controller
                 ->addColumn('action', function ($row) {
                     $show = route('prototype-requests.show', $row->id);
                     $edit = route('prototype-requests.edit', $row->id);
+                    $count = (int) ($row->rnd_count ?? 0);
+                    $badge = $count > 0
+                        ? ' <span class="badge badge-warning rnd-count-badge" style="margin-left:4px;">' . $count . '</span>'
+                        : '';
                     return '
-                        <a href="' . $show . '" class="btn btn-xs btn-info"><i class="fa fa-eye"></i></a>
-                        <a href="' . $edit . '" class="btn btn-xs btn-warning"><i class="fa fa-edit"></i></a>
+                        <a href="' . $show . '" class="btn btn-xs btn-info" title="Lihat Detail"><i class="fa fa-eye"></i></a>
+                        <a href="' . $edit . '" class="btn btn-xs btn-warning" title="Edit"><i class="fa fa-edit"></i></a>
+                        <button type="button" class="btn btn-xs btn-primary btn-konfirmasi-rnd" title="Konfirmasi RND"
+                            data-id="' . $row->id . '"
+                            data-no-request="' . e($row->no_request) . '"
+                            data-no-formulasi="' . e($row->no_formulasi) . '"
+                            data-produk="' . e($row->nama_produk ?? '-') . '">
+                            <i class="fa fa-comments"></i> Konfirmasi RND' . $badge . '
+                        </button>
                     ';
                 })
                 ->rawColumns(['status_badge', 'action'])
@@ -98,7 +120,21 @@ class PrototypeRequestController extends Controller
         $data['status']      = 'new';
         $data['created_by']  = Auth::id();
 
-        PrototypeRequest::create($data);
+        $prototype = PrototypeRequest::create($data);
+
+        $rndDivision = Division::where('code_div', 'RND')->first();
+        if ($rndDivision) {
+            Notification::create([
+                'title'          => 'Permintaan Prototype Baru',
+                'message'        => Auth::user()->name . ' membuat permintaan prototype baru: ' . $data['no_request']
+                    . ' (' . ($data['no_formulasi'] ?? '-') . ') - ' . ($data['nama_produk'] ?? '-'),
+                'type'           => 'info',
+                'redirect_url'   => route('prototype-requests.show', $prototype->id),
+                'from_user_id'   => Auth::id(),
+                'to_user_id'     => null,
+                'to_division_id' => $rndDivision->id,
+            ]);
+        }
 
         return redirect()->route('prototype-requests.index')
             ->with('success', 'Permintaan Prototype berhasil dibuat.');
@@ -173,8 +209,188 @@ class PrototypeRequestController extends Controller
             'updated_by'  => Auth::id(),
         ]);
 
+        $statusLabel = PrototypeRequest::$statusMap[$request->status]['label'] ?? $request->status;
+        Notification::create([
+            'title'          => 'Status Permintaan Prototype Diperbarui',
+            'message'        => 'Permintaan ' . $prototypeRequest->no_request . ' sekarang berstatus: ' . $statusLabel
+                . ($request->filled('review_note') ? "\nCatatan: " . $request->review_note : ''),
+            'type'           => $request->status === 'rejected' ? 'danger' : 'info',
+            'redirect_url'   => route('prototype-requests.show', $prototypeRequest->id),
+            'from_user_id'   => Auth::id(),
+            'to_user_id'     => $prototypeRequest->created_by,
+            'to_division_id' => null,
+        ]);
+
         return redirect()->route('prototype-requests.show', $prototypeRequest->id)
             ->with('success', 'Status berhasil diperbarui.');
+    }
+
+    public function sendRndConfirmation(Request $request)
+    {
+        abort_unless(auth()->user()->can('view prototype requests'), 403);
+
+        $request->validate([
+            'receiver_id'  => 'required|exists:users,id',
+            'prototype_id' => 'required|integer|exists:t_prototype_request,id',
+            'notes'        => 'required|string|max:2000',
+        ]);
+
+        $myId       = Auth::id();
+        $receiverId = (int)$request->receiver_id;
+        $prototype  = PrototypeRequest::findOrFail((int)$request->prototype_id);
+
+        $contextType = PrototypeRequest::class;
+        $contextId   = $prototype->id;
+
+        // Cari percakapan 2 user yang sudah ada, jika belum ada buat baru
+        $myConvIds = ConversationParticipant::where('participant_type', 'user')
+            ->where('participant_id', $myId)
+            ->pluck('conversation_id');
+
+        $receiverConvIds = ConversationParticipant::where('participant_type', 'user')
+            ->where('participant_id', $receiverId)
+            ->pluck('conversation_id');
+
+        $commonIds = array_intersect($myConvIds->toArray(), $receiverConvIds->toArray());
+
+        $conv = Conversation::whereIn('id', $commonIds)
+            ->whereNull('context_type')
+            ->first();
+
+        if (!$conv) {
+            $conv = Conversation::create([
+                'type'       => 'direct',
+                'created_by' => $myId,
+            ]);
+
+            ConversationParticipant::insert([
+                ['conversation_id' => $conv->id, 'participant_type' => 'user', 'participant_id' => $myId, 'role' => 'member', 'joined_at' => now()],
+                ['conversation_id' => $conv->id, 'participant_type' => 'user', 'participant_id' => $receiverId, 'role' => 'member', 'joined_at' => now()],
+            ]);
+        }
+
+        $payload = [
+            'notes'           => $request->notes,
+            'prototype_id'    => $contextId,
+            'no_formulasi'    => $prototype->no_formulasi,
+            'nama_produk'     => $prototype->nama_produk ?? '-',
+            'redirect_target' => route('prototype-requests.show', $contextId),
+        ];
+
+        // Batalkan permintaan pending lama untuk prototype yang sama
+        ChatActionRequest::where('context_type', $contextType)
+            ->where('context_id', $contextId)
+            ->where('action_type', 'prototype_rnd_confirmation')
+            ->where('status', 'pending')
+            ->update(['status' => 'cancelled', 'resolved_at' => now()]);
+
+        $action = ChatActionRequest::create([
+            'conversation_id' => $conv->id,
+            'context_type'    => $contextType,
+            'context_id'      => $contextId,
+            'action_type'     => 'prototype_rnd_confirmation',
+            'status'          => 'pending',
+            'payload'         => $payload,
+            'requested_by'    => $myId,
+        ]);
+
+        $body = "🧾 *Konfirmasi Permintaan Prototype*\n\n"
+              . $request->notes;
+
+        $message = Message::create([
+            'conversation_id' => $conv->id,
+            'sender_id'       => $myId,
+            'body'            => $body,
+            'type'            => 'text',
+        ]);
+
+        $action->update(['message_id' => $message->id]);
+
+        MessageRead::firstOrCreate(
+            ['message_id' => $message->id, 'user_id' => $myId],
+            ['read_at' => now()]
+        );
+
+        $conv->touch();
+
+        $actionData = [
+            'action_request' => [
+                'id'             => $action->id,
+                'action_type'    => $action->action_type,
+                'status'         => $action->status,
+                'payload'        => $action->payload,
+                'requested_by'   => $action->requested_by,
+                'requester_name' => Auth::user()->name,
+                'can_resolve'    => false,
+                'buttons'        => [],
+            ],
+        ];
+
+        try {
+            broadcast(new \App\Events\MessageSentBroadcast($message, $actionData));
+        } catch (\Throwable $e) {
+            \Log::warning('Broadcast message skipped: ' . $e->getMessage());
+        }
+
+        Notification::create([
+            'title'         => 'Konfirmasi Permintaan Prototype',
+            'message'       => Auth::user()->name . ': ' . Str::limit($request->notes, 100),
+            'type'          => 'info',
+            'redirect_url'  => route('discussion.index', ['conv' => $conv->id]),
+            'from_user_id'  => Auth::id(),
+            'to_user_id'    => $receiverId,
+        ]);
+
+        return response()->json([
+            'success'         => true,
+            'conversation_id' => $conv->id,
+            'message'         => 'Konfirmasi berhasil dikirim ke RND.',
+        ]);
+    }
+
+    public function rndHistory(Request $request)
+    {
+        abort_unless(auth()->user()->can('view prototype requests'), 403);
+
+        $request->validate([
+            'prototype_id' => 'required|integer|exists:t_prototype_request,id',
+        ]);
+
+        $actions = ChatActionRequest::with(['requester:id,name', 'resolver:id,name'])
+            ->where('context_type', PrototypeRequest::class)
+            ->where('context_id', (int) $request->prototype_id)
+            ->where('action_type', 'prototype_rnd_confirmation')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function ($a) {
+                $payload = $a->payload ?? [];
+                $responseMap = [
+                    'sudah'       => ['label' => '✅ Sudah',       'color' => 'success'],
+                    'progress'    => ['label' => '⏳ Progress',    'color' => 'warning'],
+                    'belum'       => ['label' => '❌ Belum',       'color' => 'danger'],
+                    'available'   => ['label' => '✅ Ada',         'color' => 'success'],
+                    'unavailable' => ['label' => '❌ Tidak Ada',   'color' => 'danger'],
+                ];
+                $resp = $payload['response'] ?? null;
+                $responseInfo = $resp ? ($responseMap[$resp] ?? ['label' => ucfirst($resp), 'color' => 'default']) : null;
+
+                return [
+                    'id'             => $a->id,
+                    'status'         => $a->status,
+                    'notes'          => $payload['notes'] ?? null,
+                    'keterangan'     => $payload['keterangan'] ?? null,
+                    'response'       => $resp,
+                    'response_label' => $responseInfo['label'] ?? null,
+                    'response_color' => $responseInfo['color'] ?? null,
+                    'requester_name' => $a->requester?->name ?? '-',
+                    'resolver_name'  => $a->resolver?->name ?? null,
+                    'created_at'     => $a->created_at?->format('d/m/Y H:i'),
+                    'resolved_at'    => $a->resolved_at?->format('d/m/Y H:i'),
+                    'conversation_id'=> $a->conversation_id,
+                ];
+            });
+
+        return response()->json(['success' => true, 'data' => $actions]);
     }
 
     private function getFormulasForActiveCompany()

@@ -68,6 +68,7 @@ use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\FormulationVerificationController;
 use App\Http\Controllers\Admin\RnD\MonitoringRnDController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
+use App\Http\Controllers\Admin\RnD\StabilityHeaderController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
 use App\Http\Controllers\Admin\RnD\ProductCategoryController;
@@ -312,6 +313,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Prototype Requests
     Route::get('prototype-requests/status-counts', [PrototypeRequestController::class, 'getStatusCounts'])->name('prototype-requests.status-counts');
+    Route::post('prototype-requests/send-rnd-confirmation', [PrototypeRequestController::class, 'sendRndConfirmation'])->name('prototype-requests.send-rnd-confirmation')->middleware('permission:view prototype requests');
+    Route::get('prototype-requests/rnd-history', [PrototypeRequestController::class, 'rndHistory'])->name('prototype-requests.rnd-history')->middleware('permission:view prototype requests');
     Route::resource('prototype-requests', PrototypeRequestController::class);
     Route::post('prototype-requests/{prototype_request}/update-status', [PrototypeRequestController::class, 'updateStatus'])->name('prototype-requests.update-status');
 
@@ -472,6 +475,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('procedures/{procedure}/edit', [ProcedureController::class , 'edit'])->name('procedures.edit');
     Route::put('procedures/{procedure}', [ProcedureController::class , 'update'])->name('procedures.update');
     Route::delete('procedures/{procedure}', [ProcedureController::class , 'destroy'])->name('procedures.destroy');
+
+    # Stability Header management (RnD)
+    Route::get('stability-headers', [StabilityHeaderController::class , 'index'])->name('stability-headers.index')->middleware('permission:view stability headers');
+    Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
+    Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability headers');
+    Route::get('stability-headers-formula-info/{id}', [StabilityHeaderController::class , 'getFormulaInfo'])->name('stability-headers.formula-info');
+    Route::post('stability-headers', [StabilityHeaderController::class , 'store'])->name('stability-headers.store');
+    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit');
+    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update');
+    Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
 
     # Product Approval System
     Route::prefix('product-approvals')->name('product-approvals.')->group(function () {

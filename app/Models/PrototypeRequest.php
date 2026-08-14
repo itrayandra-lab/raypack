@@ -76,4 +76,9 @@ class PrototypeRequest extends Model
     {
         return $this->belongsTo(\App\Models\User::class, 'reviewed_by');
     }
+
+    public function chatActionRequests()
+    {
+        return $this->morphMany(\App\Models\ChatActionRequest::class, 'context');
+    }
 }
