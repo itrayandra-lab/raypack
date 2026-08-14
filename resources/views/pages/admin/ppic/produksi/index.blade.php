@@ -35,14 +35,36 @@
             <div class="col-md-4" style="display:flex;align-items:flex-end;padding-bottom:1px;padding-top:15px;">
                 <button type="button" id="btn-print-filter" class="btn btn-primary btn-sm" style="height:30px;"><i class="fa fa-search"></i> Filter</button>
                 <button type="button" id="btn-print-reset" class="btn btn-default btn-sm" style="height:30px;margin-left:6px;"><i class="fa fa-refresh"></i> Reset</button>
-                <div class="btn-group" style="margin-left:6px;">
-                    <button type="button" id="btn-print-pdf" class="btn btn-danger btn-sm dropdown-toggle" style="height:30px;" disabled data-toggle="dropdown"><i class="fa fa-file-pdf-o"></i> Print PDF <span class="caret"></span></button>
-                    <ul class="dropdown-menu dropdown-menu-right">
-                        <li><a href="javascript:void(0)" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</a></li>
-                        <li><a href="javascript:void(0)" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</a></li>
-                        <li><a href="javascript:void(0)" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</a></li>
-                        <li><a href="javascript:void(0)" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</a></li>
-                    </ul>
+                <div class="print-popup-wrap" style="margin-left:6px;">
+                    <button type="button" id="btn-print-pdf" class="btn btn-danger btn-sm" style="height:30px;" disabled><i class="fa fa-file-pdf-o"></i> Print PDF <span class="caret"></span></button>
+                    <div id="print-popup">
+                        <div class="popup-arrow"></div>
+                        <div class="print-popup-header">
+                            <span><i class="fa fa-file-pdf-o"></i> Cetak Dokumen</span>
+                            <button type="button" id="print-popup-close" class="print-popup-close">&times;</button>
+                        </div>
+                        <div class="print-popup-body">
+                            <div class="mega-col">
+                                <div class="mega-col-title"><i class="fa fa-calendar-check-o"></i> Perencanaan</div>
+                                <button type="button" class="print-item" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</button>
+                            </div>
+                            <div class="mega-col">
+                                <div class="mega-col-title"><i class="fa fa-balance-scale"></i> Produksi</div>
+                                <button type="button" class="print-item" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</button>
+                                <button type="button" class="print-item" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</button>
+                            </div>
+                            <div class="mega-col">
+                                <div class="mega-col-title"><i class="fa fa-search"></i> Inspeksi</div>
+                                <button type="button" class="print-item" id="print-pemeriksaan-kesiapan-sarana"><i class="fa fa-file-text-o"></i> Pemeriksaan Kesiapan Sarana</button>
+                                <button type="button" class="print-item" id="print-catatan-pengkajian-batch"><i class="fa fa-file-text-o"></i> Catatan Pengkajian Batch</button>
+                            </div>
+                            <div class="mega-col">
+                                <div class="mega-col-title"><i class="fa fa-cube"></i> Pengemasan</div>
+                                <button type="button" class="print-item" id="print-catatan-inspeksi-jalur-pengemasan"><i class="fa fa-file-text-o"></i> Catatan Inspeksi Jalur Pengemasan</button>
+                                <button type="button" class="print-item" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -257,6 +279,99 @@ td.td-status-rejected { background: #f2dede !important; }
 
 .select2-results__option .batch-subtext { font-size: 11px; color: #777; }
 .select2-results__option--highlighted .batch-subtext { color: #fff; }
+
+/* Custom print popup (mega menu) */
+.print-popup-wrap { position: relative; display: inline-block; }
+#print-popup {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 1060;
+    min-width: 640px;
+    max-width: calc(100vw - 24px);
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+}
+#print-popup.show { display: block; }
+#print-popup .popup-arrow {
+    position: absolute;
+    top: -6px;
+    right: 22px;
+    width: 12px;
+    height: 12px;
+    background: #fff;
+    border-left: 1px solid #ddd;
+    border-top: 1px solid #ddd;
+    transform: rotate(45deg);
+}
+.print-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #d9534f;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+.print-popup-close {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+    opacity: 0.85;
+}
+.print-popup-close:hover { opacity: 1; }
+.print-popup-body {
+    padding: 12px 14px;
+    display: flex;
+    gap: 18px;
+}
+.mega-col { flex: 1; min-width: 0; }
+.mega-col-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #999;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+}
+.print-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: 7px 10px;
+    margin: 2px 0;
+    border: none;
+    border-radius: 6px;
+    background: #fff;
+    color: #333;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: normal;
+    line-height: 1.35;
+}
+.print-item:hover:not(.disabled) { background: #f5f5f5; }
+.print-item .fa {
+    width: 18px;
+    color: #d9534f;
+    margin-right: 8px;
+    text-align: center;
+    flex-shrink: 0;
+}
+.print-item.disabled { color: #b3b3b3; cursor: not-allowed; }
+.print-item.disabled .fa { color: #ccc; }
 </style>
 @endpush
 
@@ -501,12 +616,46 @@ $(document).ready(function () {
         var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || batchVal;
         var hasBatch  = batchVal.trim() !== '';
         $('#btn-print-pdf').prop('disabled', !hasFilter);
-        $('#print-batch').closest('li').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-pengolahan-batch').closest('li').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-pengemasan-batch').closest('li').toggleClass('disabled', !hasBatch);
+        $('#print-batch').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-pengolahan-batch').toggleClass('disabled', !hasBatch);
+        $('#print-pemeriksaan-kesiapan-sarana').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-pengkajian-batch').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-inspeksi-jalur-pengemasan').toggleClass('disabled', !hasBatch);
+        $('#print-catatan-pengemasan-batch').toggleClass('disabled', !hasBatch);
     }
     $('#print_date_start, #print_date_end, #print_status, #print_batch').on('change', enablePrintBtn);
     $('#print_batch').on('select2:select select2:clear', enablePrintBtn);
+
+    // Custom print popup
+    function closePrintPopup() {
+        $('#print-popup').removeClass('show');
+    }
+    $('#btn-print-pdf').on('click', function (e) {
+        e.stopPropagation();
+        $('#print-popup').toggleClass('show');
+    });
+    $('#print-popup-close').on('click', function (e) {
+        e.stopPropagation();
+        closePrintPopup();
+    });
+    $('.print-item').on('click', function () {
+        closePrintPopup();
+    });
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('.print-popup-wrap').length) {
+            closePrintPopup();
+        }
+    });
+    $(document).on('keydown', function (e) {
+        if (e.key === 'Escape') closePrintPopup();
+    });
+    document.addEventListener('click', function (e) {
+        var $item = $(e.target).closest('.print-item');
+        if ($item.length && $item.hasClass('disabled')) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
 
     $('#btn-print-filter').on('click', function () {
         table.ajax.reload();
@@ -591,6 +740,36 @@ $(document).ready(function () {
     $('#print-catatan-pengemasan-batch').on('click', function () {
         if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengemasan Batch.'); return; }
         var url = '{{ route("ppic.produksi.print-catatan-pengemasan-batch") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-pemeriksaan-kesiapan-sarana').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Pemeriksaan Kesiapan Sarana.'); return; }
+        var url = '{{ route("ppic.produksi.print-pemeriksaan-kesiapan-sarana") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-catatan-pengkajian-batch').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengkajian Batch.'); return; }
+        var url = '{{ route("ppic.produksi.print-catatan-pengkajian-batch") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-catatan-inspeksi-jalur-pengemasan').on('click', function () {
+        if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Inspeksi Jalur Pengemasan.'); return; }
+        var url = '{{ route("ppic.produksi.print-catatan-inspeksi-jalur-pengemasan") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
             + '&status=' + encodeURIComponent($('#print_status').val())

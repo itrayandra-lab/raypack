@@ -1183,6 +1183,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/print-batch', [ProduksiController::class, 'printBatch'])->name('print-batch');
             Route::get('/print-catatan-pengolahan-batch', [ProduksiController::class, 'printCatatanPengolahanBatch'])->name('print-catatan-pengolahan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch/v2', [ProduksiController::class, 'printCatatanPengolahanBatchV2'])->name('print-catatan-pengolahan-batch-v2')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-pemeriksaan-kesiapan-sarana', [ProduksiController::class, 'printPemeriksaanKesiapanBatch'])->name('print-pemeriksaan-kesiapan-sarana')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengkajian-batch', [ProduksiController::class, 'printCatatanPengkajianBatch'])->name('print-catatan-pengkajian-batch')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-inspeksi-jalur-pengemasan', [ProduksiController::class, 'printCatatanInspeksiJalurPengemasan'])->name('print-catatan-inspeksi-jalur-pengemasan')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengemasan-batch', [ProduksiController::class, 'printCatatanPengemasanBatch'])->name('print-catatan-pengemasan-batch')->middleware('permission:ppic.produksi.view');
             Route::get('/calculate-production', [ProduksiController::class, 'calculateProduction'])->name('calculate-production')->middleware('permission:ppic.produksi.view');
             Route::get('/calculate-production-preview', [ProduksiController::class, 'calculateProductionPreview'])->name('calculate-production-preview')->middleware('permission:ppic.produksi.view');
