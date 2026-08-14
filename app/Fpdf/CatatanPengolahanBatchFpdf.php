@@ -795,6 +795,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $m = $margin;
         $dataY = $this->GetY();
+        $splitW = 60;
 
         $this->SetX($m);
         $this->Cell($rekonCols[0], 6, 'Hasil teoritis : ' . $batchSize, 1, 0, 'L');
@@ -802,7 +803,8 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Ln();
 
         $this->SetX($m);
-        $this->Cell($rekonCols[0], 6, 'Hasil nyata : ................ gr', 1, 0, 'L');
+        $this->Cell($splitW, 6, 'Hasil nyata : ................ gr', 1, 0, 'L');
+        $this->Cell($rekonCols[0] - $splitW, 6, '..............', 1, 0, 'C');
         $this->SetX($m + $rekonCols[0] + $rekonCols[1] + $rekonCols[2]);
         $this->Ln();
 
