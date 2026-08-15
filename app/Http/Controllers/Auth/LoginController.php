@@ -275,6 +275,16 @@ class LoginController extends Controller
                 'timestamp' => now()->toDateTimeString(),
             ]);
 
+            // Send to Log System Global
+            LogSystemHelper::info('auth', 'Login Google berhasil', [
+                'login_method' => 'Google OAuth',
+                'timestamp' => now()->toDateTimeString(),
+            ], [
+                'user_id' => $user->id,
+                'user_email' => $user->email,
+                'user_name' => $user->name,
+            ]);
+
             return redirect("/portal/home")->with('success', 'Selamat datang kembali, ' . $user->name . '!');
         } catch (\Exception $e) {
             Log::channel('security')->error('Login Google gagal - Exception', [
@@ -299,6 +309,15 @@ class LoginController extends Controller
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
                 'timestamp' => now()->toDateTimeString(),
+            ]);
+
+            // Send to Log System Global
+            LogSystemHelper::info('auth', 'Logout berhasil', [
+                'timestamp' => now()->toDateTimeString(),
+            ], [
+                'user_id' => $user->id,
+                'user_email' => $user->email,
+                'user_name' => $user->name,
             ]);
         }
         
