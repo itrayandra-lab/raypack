@@ -78,12 +78,21 @@ class Stock extends Model
             return $this->belongsTo(Product::class, 'item_id');
         }
 
-        if ($this->item_type === 'ProductionItem') {
+        if ($this->isProdukJadi()) {
             return $this->belongsTo(ProductionItem::class, 'item_id');
         }
 
         // Default: IngredientsTechnical
         return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    /**
+     * Apakah stok ini barang produksi jadi (ruahan ataupun finish good).
+     * FinishGoodItem: Gudang Produk Jadi, ProductionItem: Gudang Ruahan.
+     */
+    public function isProdukJadi(): bool
+    {
+        return in_array($this->item_type, ['ProductionItem', 'FinishGoodItem'], true);
     }
 
     public function getProdukLabelAttribute()
@@ -104,7 +113,7 @@ class Stock extends Model
      */
     public function getQcStatusDisplayAttribute(): string
     {
-        if ($this->item_type !== 'ProductionItem') {
+        if (!$this->isProdukJadi()) {
             return $this->status_qc ?? 'Check QC';
         }
 
@@ -132,7 +141,7 @@ class Stock extends Model
 
         if ($this->item_type === 'Product') {
             $product = $this->item;
-        } elseif ($this->item_type === 'ProductionItem') {
+        } elseif ($this->isProdukJadi()) {
             $product = optional($this->item->production ?? null)->product;
         }
 
@@ -157,7 +166,7 @@ class Stock extends Model
 
         if ($this->item_type === 'Product') {
             $product = $this->item;
-        } elseif ($this->item_type === 'ProductionItem') {
+        } elseif ($this->isProdukJadi()) {
             $prodItem = $this->item;
             $production = optional($prodItem)->production;
             $product = optional($production)->product;

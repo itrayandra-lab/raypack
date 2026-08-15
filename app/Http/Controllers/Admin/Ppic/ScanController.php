@@ -39,7 +39,7 @@ class ScanController extends Controller
         $canGudang = $user && $user->can('gudang-pj.view');
 
         if ($user) {
-            $stocks = Stock::where('item_type', 'ProductionItem')
+            $stocks = Stock::where('item_type', 'FinishGoodItem')
                 ->where('item_id', $box->production_item_id)
                 ->where('warehouses_category', 'Gudang Produk Jadi')
                 ->get(['id', 'batch_number', 'qty_available', 'qty_total', 'status_qc']);
@@ -101,7 +101,7 @@ class ScanController extends Controller
             DB::transaction(function () use ($box, $qty, $request) {
                 $item = $box->productionItem;
 
-                $stock = Stock::where('item_type', 'ProductionItem')
+                $stock = Stock::where('item_type', 'FinishGoodItem')
                     ->where('item_id', $item->id)
                     ->where('warehouses_category', 'Gudang Produk Jadi')
                     ->where('qty_available', '>', 0)

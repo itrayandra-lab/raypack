@@ -109,6 +109,59 @@
             </div>
         </div>
 
+        {{-- Stok per Dus --}}
+        @if($boxes->isNotEmpty())
+        <div class="panel panel-success">
+            <div class="panel-heading">
+                <h3 class="panel-title">Stok per Dus</h3>
+            </div>
+            <div class="panel-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover table-striped">
+                        <thead>
+                            <tr>
+                                <th>No. Dus</th>
+                                <th>ID Dus</th>
+                                <th>Qty Dus</th>
+                                <th>Qty Keluar</th>
+                                <th>Qty Sisa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @php
+                                $sumDus = 0;
+                                $sumKeluar = 0;
+                                $sumSisa = 0;
+                            @endphp
+                            @foreach($boxes as $box)
+                            @php
+                                $sumDus += (float) $box->qty_dus;
+                                $sumKeluar += (float) $box->qty_keluar;
+                                $sumSisa += $box->qty_sisa;
+                            @endphp
+                            <tr>
+                                <td>{{ $box->no_dus }}</td>
+                                <td>{{ $box->id_dus }}</td>
+                                <td>{{ fmt_qty($box->qty_dus) }}</td>
+                                <td class="text-danger">{{ fmt_qty($box->qty_keluar) }}</td>
+                                <td class="text-bold">{{ fmt_qty($box->qty_sisa) }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr class="active">
+                                <th colspan="2">Total</th>
+                                <th>{{ fmt_qty($sumDus) }}</th>
+                                <th>{{ fmt_qty($sumKeluar) }}</th>
+                                <th>{{ fmt_qty($sumSisa) }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endif
+
         {{-- Riwayat Pergerakan Stok --}}
         <div class="panel panel-default">
             <div class="panel-heading">

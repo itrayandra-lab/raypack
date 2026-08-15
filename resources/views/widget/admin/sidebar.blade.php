@@ -357,19 +357,19 @@
                 </li>
                 @endif
 
-                <!-- Surat Jalan -->
+                <!-- Surat Jalan Sampel -->
                 @if(auth()->user()->can('view delivery notes') || auth()->user()->can('view sample feedback') || auth()->user()->can('view delivery monitoring'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Surat Jalan Sampel', 'Feedback Sampel', 'Monitor Surat Jalan Sampel']) }}">
-                        <i class="fa fa-truck"></i> <span>Surat Jalan</span> <span class="pull-right"><i
+                        <i class="fa fa-flask"></i> <span>Surat Jalan Sampel</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
                         @can('view delivery notes')
                         <li>
                             <a class="{{ isActive($page, 'Surat Jalan Sampel') }}" href="{{ route('delivery-note.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Surat Jalan
+                                <i class="mdi mdi-circle-small"></i> Surat Jalan Sampel
                             </a>
                         </li>
                         @endcan
@@ -493,6 +493,24 @@
                         </ul>
                     </li>
                 @endif
+
+                <!-- Surat Jalan -->
+                @can('view surat jalan')
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Surat Jalan Pengiriman', 'Surat Jalan Pengiriman - Buat']) }}">
+                        <i class="fa fa-truck"></i> <span>Surat Jalan</span> <span class="pull-right"><i
+                                class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        <li>
+                            <a class="{{ isActive($page, 'Surat Jalan Pengiriman') }}" href="{{ route('surat-jalan.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Surat Jalan
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endcan
 
                 {{-- <!-- Purchasing -->
                 @can('view purchase orders')

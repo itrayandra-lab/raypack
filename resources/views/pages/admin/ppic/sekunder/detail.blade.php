@@ -42,7 +42,7 @@
     $totalDiterima = $filling ? $filling->handovers->where('status', 'diterima')->sum('qty') : 0;
 
     $gudangJadiQty = $sekunder && $sekunder->productionItem
-        ? \App\Models\Stock::where('item_type', 'ProductionItem')
+        ? \App\Models\Stock::where('item_type', 'FinishGoodItem')
             ->where('item_id', $item->id)
             ->where('warehouses_category', 'Gudang Produk Jadi')
             ->sum('qty_total')

@@ -3,11 +3,13 @@
 use App\Http\Controllers\Admin\AI\CustomAiController;
 use App\Http\Controllers\Admin\AI\ScanQrController;
 use App\Http\Controllers\Admin\CRM\BrandController;
+use App\Http\Controllers\Admin\CRM\CustomerAddressController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
+use App\Http\Controllers\Admin\DeliveryNote\SuratJalanController;
 use App\Http\Controllers\Admin\Finance\CashFlowController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
@@ -270,6 +272,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('customers/import/instructions', [CustomerController::class , 'getImportInstructions'])->name('customers.import.instructions');
     Route::get('customers/by-company', [CustomerController::class , 'getByCompany'])->name('customers.by-company');
 
+    Route::get('customer-addresses', [CustomerAddressController::class, 'index'])->name('customer-addresses.index');
+    Route::post('customer-addresses', [CustomerAddressController::class, 'store'])->name('customer-addresses.store');
+    Route::put('customer-addresses/{id}', [CustomerAddressController::class, 'update'])->name('customer-addresses.update');
+    Route::delete('customer-addresses/{id}', [CustomerAddressController::class, 'destroy'])->name('customer-addresses.destroy');
+
     Route::resource('customer-contacts', CustomerContactController::class)->middleware('permission:view customer contacts');
     Route::get('customer-contacts/template/download', [CustomerContactController::class , 'downloadTemplate'])->name('customer-contacts.template.download');
     Route::post('customer-contacts/import', [CustomerContactController::class , 'import'])->name('customer-contacts.import');
@@ -505,8 +512,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/{item}', 'update')->name('update')->middleware('permission:edit rnd expired products');
     });
 
-    # Delivery Note System
-    Route::prefix('delivery-note')->name('delivery-note.')->group(function () {
+    # Delivery Note System (Sampel)
+    Route::prefix('delivery-note-sample')->name('delivery-note.')->group(function () {
         Route::get('/create', [DeliveryNoteController::class , 'create'])->name('create');
         Route::group(['middleware' => 'permission:view delivery notes'], function () {
             Route::get('/', [DeliveryNoteController::class , 'index'])->name('index');
@@ -547,6 +554,27 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             });
         });
 
+    });
+
+    # Surat Jalan Pengiriman (universal, berbasis PO)
+    Route::prefix('delivery-note')->name('surat-jalan.')->group(function () {
+        Route::get('/create', [SuratJalanController::class, 'create'])->name('create')->middleware('permission:create surat jalan');
+        Route::group(['middleware' => 'permission:view surat jalan'], function () {
+            Route::get('/', [SuratJalanController::class, 'index'])->name('index');
+            Route::get('/generate-number', [SuratJalanController::class, 'generateNumber'])->name('generate-number');
+            Route::get('/search-po', [SuratJalanController::class, 'searchPo'])->name('search-po');
+            Route::get('/get-po-detail', [SuratJalanController::class, 'getPoDetail'])->name('get-po-detail');
+            Route::get('/get-addresses', [SuratJalanController::class, 'getAddresses'])->name('get-addresses');
+            Route::get('/search-items', [SuratJalanController::class, 'searchItems'])->name('search-items');
+            Route::get('/batch-data', [SuratJalanController::class, 'getBatchData'])->name('batch-data');
+            Route::get('/print/{delivery}', [SuratJalanController::class, 'print'])->name('print')->middleware('permission:print surat jalan');
+            Route::get('/{delivery}/edit', [SuratJalanController::class, 'edit'])->name('edit')->middleware('permission:edit surat jalan');
+            Route::post('/{delivery}/link-movement/{movement}', [SuratJalanController::class, 'linkMovement'])->name('link-movement')->middleware('permission:edit surat jalan');
+            Route::get('/{delivery}', [SuratJalanController::class, 'show'])->name('show');
+        });
+        Route::post('/', [SuratJalanController::class, 'store'])->name('store')->middleware('permission:create surat jalan');
+        Route::put('/{delivery}', [SuratJalanController::class, 'update'])->name('update')->middleware('permission:edit surat jalan');
+        Route::delete('/{delivery}', [SuratJalanController::class, 'destroy'])->name('destroy')->middleware('permission:delete surat jalan');
     });
 
     # PO Change Requests (edit dengan approval)

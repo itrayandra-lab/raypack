@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeliveryNote;
+use App\Models\DeliveryNoteItem;
 use App\Models\IngredientsTechnical;
 use App\Models\ProductionItem;
 use App\Models\SekunderBox;
@@ -322,7 +324,7 @@ class GudangPJController extends Controller
 
         $item = $box->productionItem;
 
-        $existing = Stock::where('item_type', 'ProductionItem')
+        $existing = Stock::where('item_type', 'FinishGoodItem')
             ->where('item_id', $item->id)
             ->where('warehouses_category', 'Gudang Produk Jadi')
             ->where('warehouse_id', $warehouse->id)
@@ -341,7 +343,7 @@ class GudangPJController extends Controller
         } else {
             $stock = Stock::create([
                 'batch_number'        => $item->batch_no,
-                'item_type'           => 'ProductionItem',
+                'item_type'           => 'FinishGoodItem',
                 'item_id'             => $item->id,
                 'warehouse_id'        => $warehouse->id,
                 'warehouses_category' => 'Gudang Produk Jadi',
@@ -397,9 +399,16 @@ class GudangPJController extends Controller
             ->with('requester')
             ->get();
 
+        $boxes = ($stock->item_type === 'FinishGoodItem')
+            ? SekunderBox::where('production_item_id', $stock->item_id)
+                ->whereRaw('qty_dus > qty_keluar')
+                ->orderBy('no_dus')
+                ->get(['id', 'id_dus', 'no_dus', 'qty_dus', 'qty_keluar', 'status_qc', 'status_gudang', 'keterangan'])
+            : collect();
+
         $page = 'Gudang Produk Jadi - Stok';
 
-        return view('pages.admin.warehouse.gudang_pj.show', compact('stock', 'movements', 'activeReserves', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.show', compact('stock', 'movements', 'activeReserves', 'boxes', 'page'));
     }
 
     /**
@@ -483,13 +492,35 @@ class GudangPJController extends Controller
     public function pengeluaranDus(Stock $stock)
     {
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
-        abort_if($stock->item_type !== 'ProductionItem', 404);
+        abort_if($stock->item_type !== 'FinishGoodItem', 404);
 
-        $stock->load(['uom', 'warehouse']);
+        $stock->load(['uom', 'warehouse', 'productionItem.production.product']);
+
+        $productId = $stock->productionItem?->production?->product_id;
+        $suratJalans = collect();
+        if ($productId) {
+            $suratJalans = DeliveryNote::with(['items', 'customer'])
+                ->whereIn('status', ['draft', 'released'])
+                ->whereHas('items', fn($q) => $q->where('product_id', $productId)
+                    ->whereRaw('qty > qty_dispatched'))
+                ->orderBy('sj_no')
+                ->get()
+                ->map(function ($sj) use ($productId) {
+                    $item = $sj->items->first(fn($i) => (int) $i->product_id === (int) $productId);
+                    return [
+                        'id'        => $sj->id,
+                        'sj_no'     => $sj->sj_no,
+                        'customer'  => $sj->customer?->nama_customer ?? '-',
+                        'qty_po'    => (float) $item->qty_po,
+                        'qty'       => (float) $item->qty,
+                        'qty_sisa'  => max((float) $item->qty - (float) $item->qty_dispatched, 0),
+                    ];
+                });
+        }
 
         $page = 'Gudang Produk Jadi - Pengeluaran Manual (Dus)';
 
-        return view('pages.admin.warehouse.gudang_pj.keluar_dus', compact('stock', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.keluar_dus', compact('stock', 'page', 'suratJalans'));
     }
 
     /**
@@ -499,7 +530,7 @@ class GudangPJController extends Controller
     public function getBoxesDus(Request $request, Stock $stock)
     {
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
-        abort_if($stock->item_type !== 'ProductionItem', 404);
+        abort_if($stock->item_type !== 'FinishGoodItem', 404);
 
         $request->validate([
             'dus' => 'required|string',
@@ -540,6 +571,7 @@ class GudangPJController extends Controller
         $request->validate([
             'stock_id'       => 'required|exists:t_stock,id',
             'reference_no'   => 'nullable|string|max:255',
+            'surat_jalan_id' => 'nullable|exists:t_delivery_note,id',
             'items'          => 'required|array|min:1',
             'items.*.box_id' => 'required|exists:t_sekunder_boxes,id',
             'items.*.qty'    => 'required|numeric|min:0.001',
@@ -547,7 +579,7 @@ class GudangPJController extends Controller
 
         $stock = Stock::findOrFail($request->stock_id);
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
-        abort_if($stock->item_type !== 'ProductionItem', 404);
+        abort_if($stock->item_type !== 'FinishGoodItem', 404);
 
         $userId = Auth::id();
         $referenceNo = trim($request->reference_no) ?: 'DUS-MANUAL';
@@ -555,6 +587,7 @@ class GudangPJController extends Controller
         try {
             DB::transaction(function () use ($request, $stock, $userId, $referenceNo) {
                 $locked = Stock::lockForUpdate()->findOrFail($stock->id);
+                $locked->load('productionItem.production.product');
 
                 if (!$locked->canReleaseManually()) {
                     throw new \Exception("Stok tidak dapat dikeluarkan karena hasil QC: {$locked->qc_status_display}.");
@@ -587,6 +620,30 @@ class GudangPJController extends Controller
                     throw new \Exception("Total qty ({$totalQty}) melebihi stok tersedia ({$locked->qty_available}).");
                 }
 
+                // ─── Realisasi atas Surat Jalan (jika dipilih) ───
+                $sj = null;
+                $sjItem = null;
+                if ($request->filled('surat_jalan_id')) {
+                    $sj = DeliveryNote::lockForUpdate()->with('items')->find($request->surat_jalan_id);
+                    if (!$sj) {
+                        throw new \Exception('Surat jalan tidak ditemukan.');
+                    }
+
+                    $productId = $locked->productionItem?->production?->product_id;
+                    $sjItem = $sj->items->first(fn($i) => (int) $i->product_id === (int) $productId);
+
+                    if (!$sjItem) {
+                        throw new \Exception("Surat Jalan {$sj->sj_no} tidak memuat produk stok ini.");
+                    }
+
+                    $sjRemaining = (float) $sjItem->qty - (float) $sjItem->qty_dispatched;
+                    if ($totalQty > $sjRemaining) {
+                        throw new \Exception("Qty keluar ({$totalQty}) melebihi sisa Surat Jalan {$sj->sj_no} ({$sjRemaining} pcs).");
+                    }
+
+                    $referenceNo = $sj->sj_no;
+                }
+
                 foreach ($items as $item) {
                     $box = SekunderBox::findOrFail($item['box_id']);
                     $qty = (float) $item['qty'];
@@ -609,8 +666,10 @@ class GudangPJController extends Controller
                         'original_qty'     => $qty,
                         'converted_qty'    => $qty,
                         'reference_no'     => $referenceNo,
+                        'product_id'       => $locked->productionItem?->production?->product_id,
                         'notes'            => 'Manual Dus: ' . $box->id_dus . ' | ' . $locked->batch_number,
                         'created_by'       => $userId,
+                        'surat_jalan_id'   => $sj ? $sj->id : null,
                     ]);
                 }
 
@@ -618,6 +677,20 @@ class GudangPJController extends Controller
                 $locked->qty_total -= $totalQty;
                 $locked->last_updated = now();
                 $locked->save();
+
+                // ─── Perbarui realisasi & status Surat Jalan ───
+                if ($sj) {
+                    if ($sjItem) {
+                        $newDispatched = (float) $sjItem->qty_dispatched + $totalQty;
+                        $sjItem->update(['qty_dispatched' => $newDispatched]);
+                    }
+
+                    $remaining = $sj->items
+                        ->filter(fn($i) => (float) $i->qty > 0)
+                        ->sum(fn($i) => max((float) $i->qty - (float) $i->qty_dispatched, 0));
+
+                    $sj->update(['status' => $remaining > 0 ? 'released' : 'sent']);
+                }
             });
 
             if ($request->expectsJson() || $request->ajax()) {

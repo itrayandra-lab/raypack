@@ -104,11 +104,28 @@
                     </div>
                 </div>
 
-                {{-- Referensi & Submit --}}
+                {{-- Surat Jalan & Referensi --}}
+                <div class="form-group">
+                    <label for="dus_sj">No. Surat Jalan (opsional)</label>
+                    <select id="dus_sj" class="form-control">
+                        <option value="">-- Tanpa Surat Jalan --</option>
+                        @foreach($suratJalans as $sj)
+                            <option value="{{ $sj['id'] }}"
+                                    data-qty-sisa="{{ $sj['qty_sisa'] }}"
+                                    data-qty="{{ $sj['qty'] }}">
+                                {{ $sj['sj_no'] }} — {{ $sj['customer'] }}
+                                (sisa {{ fmt_qty($sj['qty_sisa']) }} pcs)
+                            </option>
+                        @endforeach
+                    </select>
+                    <span style="font-size:11px;color:#888;" id="dus_sj_hint"></span>
+                </div>
+
                 <div class="form-group">
                     <label for="dus_reference">Nomor Referensi (opsional)</label>
                     <input type="text" id="dus_reference" class="form-control"
                            placeholder="Contoh: DO-001 / SPK-001">
+                    <span style="font-size:11px;color:#888;">Jika memilih Surat Jalan, referensi otomatis memakai No. SJ.</span>
                 </div>
 
                 <div class="form-group">
@@ -210,6 +227,18 @@ $(document).ready(function () {
         $('#dus-total-qty').text(fmtNum(total));
     }
 
+    $('#dus_sj').on('change', function () {
+        var $sel = $('#dus_sj option:selected');
+        var sisa = parseFloat($sel.data('qty-sisa'));
+        if (isNaN(sisa)) {
+            $('#dus_sj_hint').text('');
+            $('#dus_reference').prop('disabled', false);
+            return;
+        }
+        $('#dus_sj_hint').text('Sisa qty untuk produk ini di SJ tersebut: ' + fmtNum(sisa) + ' pcs.');
+        $('#dus_reference').prop('disabled', true).val('');
+    });
+
     $('#btn-tampilkan-dus').on('click', function () {
         var input = $('#dus_input').val();
         if (!input.trim()) {
@@ -246,7 +275,9 @@ $(document).ready(function () {
     });
 
     $('#btn-proses-keluar-dus').on('click', function () {
+        var suratJalanId = $('#dus_sj').val() || null;
         var referenceNo = $('#dus_reference').val().trim();
+        if (suratJalanId) referenceNo = '';
 
         var items = [];
         $('.dus-qty-input').each(function () {
@@ -262,6 +293,16 @@ $(document).ready(function () {
             return;
         }
 
+        if (suratJalanId) {
+            var sisa = parseFloat($('#dus_sj option:selected').data('qty-sisa'));
+            var totalQty = 0;
+            items.forEach(function (it) { totalQty += it.qty; });
+            if (totalQty > sisa) {
+                alert('Total qty keluar (' + fmtNum(totalQty) + ' pcs) melebihi sisa Surat Jalan terpilih (' + fmtNum(sisa) + ' pcs).');
+                return;
+            }
+        }
+
         var btn = $(this);
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
 
@@ -271,6 +312,7 @@ $(document).ready(function () {
             data: {
                 _token: '{{ csrf_token() }}',
                 stock_id: stockId,
+                surat_jalan_id: suratJalanId,
                 reference_no: referenceNo,
                 items: items
             },

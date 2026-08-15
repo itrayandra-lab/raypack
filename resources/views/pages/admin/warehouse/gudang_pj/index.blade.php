@@ -145,7 +145,7 @@
                                             <li><a href="{{ route('warehouse.gudang-pj.edit', $stock) }}"><i class="fa fa-edit"></i> Edit</a></li>
                                             @if($canRelease && $stock->qty_available > 0 && !$isExpired)
                                             <li class="divider"></li>
-                                            @if($stock->item_type === 'ProductionItem')
+                                            @if($stock->item_type === 'FinishGoodItem')
                                             <li>
                                                 <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}">
                                                     <i class="fa fa-cube"></i> Pengeluaran Manual

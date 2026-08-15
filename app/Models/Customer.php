@@ -30,6 +30,11 @@ class Customer extends Model
         return $this->hasMany(CustomerContact::class);
     }
 
+    public function addresses()
+    {
+        return $this->hasMany(CustomerAddress::class);
+    }
+
     public function brands()
     {
         return $this->hasMany(Brand::class);

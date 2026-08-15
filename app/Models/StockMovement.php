@@ -24,6 +24,7 @@ class StockMovement extends Model
         'notes',
         'created_by',
         'stock_reserve_id',
+        'surat_jalan_id',
     ];
 
     protected $casts = [
@@ -58,5 +59,10 @@ class StockMovement extends Model
     public function reserve()
     {
         return $this->belongsTo(StockReserve::class, 'stock_reserve_id');
+    }
+
+    public function deliveryNote()
+    {
+        return $this->belongsTo(DeliveryNote::class, 'surat_jalan_id');
     }
 }
