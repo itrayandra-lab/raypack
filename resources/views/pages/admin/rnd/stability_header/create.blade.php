@@ -171,19 +171,13 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="overall_status">Overall Status <span class="text-danger">*</span></label>
+                                        <label for="overall_status">Status</label>
                                         <select id="overall_status" name="overall_status" class="form-control" required>
                                             <option value="">-- Pilih Status --</option>
                                             @foreach(['Stabil','Stabil dg Catatan','Tidak Stabil','Proses','Masih Doc Aja','Tidak Lanjut'] as $status)
-                                            <option value="{{ $status }}" {{ old('overall_status') == $status ? 'selected' : '' }}>{{ $status }}</option>
+                                            <option value="{{ $status }}" {{ (old('overall_status') ?: 'Proses') == $status ? 'selected' : '' }}>{{ $status }}</option>
                                             @endforeach
                                         </select>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="completion_date">Completion Date</label>
-                                        <input type="date" id="completion_date" name="completion_date" class="form-control" value="{{ old('completion_date') }}">
                                     </div>
                                 </div>
                             </div>
