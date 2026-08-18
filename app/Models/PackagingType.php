@@ -55,6 +55,9 @@ class PackagingType extends Model
     {
         $parts = [];
         if ($pt->product) {
+            if ($pt->product->brand) {
+                $parts[] = strtolower($pt->product->brand->brand_name);
+            }
             $parts[] = strtolower($pt->product->name);
         }
         $parts[] = strtolower($pt->package_name);

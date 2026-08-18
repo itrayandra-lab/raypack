@@ -60,4 +60,9 @@ class StabilityHeader extends Model
     {
         return $this->belongsTo(SampleRequest::class, 'request_id');
     }
+
+    public function details()
+    {
+        return $this->hasMany(StabilityDetail::class, 'stability_id');
+    }
 }

@@ -50,15 +50,17 @@
                 <table id="stability-headers-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
+                            <th width="4%"></th>
                             <th width="5%">No</th>
-                            <th width="20%">Formulasi</th>
-                            <th width="15%">Request</th>
+                            <th width="18%">Formulasi</th>
+                            <th width="13%">Request</th>
                             <th width="10%">Data No</th>
                             <th width="10%">Tanggal Develop</th>
                             <th width="10%">Hari</th>
-                            <th width="15%">Overall Status</th>
+                            <th width="10%">Minggu Saat Ini</th>
+                            <th width="13%">Overall Status</th>
                             @if(auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
-                            <th width="15%">Action</th>
+                            <th width="12%">Action</th>
                             @endif
                         </tr>
                     </thead>
@@ -89,19 +91,37 @@ $(document).ready(function() {
             }
         },
         columns: [
+            { data: 'expand', name: 'expand', orderable: false, searchable: false },
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'formula_info', name: 'formula.formula_no' },
             { data: 'request_info', name: 'request.no_request' },
             { data: 'data_no', name: 'data_no' },
             { data: 'dev_date_display', name: 'dev_date' },
             { data: 'day', name: 'day' },
+            { data: 'current_week_display', name: 'current_week_display', orderable: false },
             { data: 'overall_status_display', name: 'overall_status', orderable: false }
             @if(auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endif
         ],
-        order: [[1, 'desc']],
+        order: [[2, 'desc']],
         pageLength: 25
+    });
+
+    // Child row: tampilkan daftar minggu saat tombol + diklik
+    $('#stability-headers-table tbody').on('click', 'td.details-control', function() {
+        const tr = $(this).closest('tr');
+        const row = table.row(tr);
+
+        if (row.child.isShown()) {
+            row.child.hide();
+            tr.removeClass('shown');
+            $(this).find('i').removeClass('fa-minus').addClass('fa-plus');
+        } else {
+            row.child(row.data().details_html).show();
+            tr.addClass('shown');
+            $(this).find('i').removeClass('fa-plus').addClass('fa-minus');
+        }
     });
     @endif
 

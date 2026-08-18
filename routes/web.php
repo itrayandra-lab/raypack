@@ -68,6 +68,7 @@ use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\FormulationVerificationController;
 use App\Http\Controllers\Admin\RnD\MonitoringRnDController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
+use App\Http\Controllers\Admin\RnD\StabilityDetailController;
 use App\Http\Controllers\Admin\RnD\StabilityHeaderController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
@@ -485,6 +486,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit');
     Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update');
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
+
+    # Stability Detail management (RnD)
+    Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
+    Route::put('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'update'])->name('stability-details.update');
+    Route::delete('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'destroy'])->name('stability-details.destroy');
 
     # Product Approval System
     Route::prefix('product-approvals')->name('product-approvals.')->group(function () {
