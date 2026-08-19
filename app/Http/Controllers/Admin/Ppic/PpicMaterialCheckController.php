@@ -1036,8 +1036,7 @@ class PpicMaterialCheckController extends Controller
             $formulaDetail = FormulaDetail::findOrFail($request->formula_detail_id);
             $userId = Auth::id();
 
-            $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
-                ->where('status', 'Pending')
+            $reserves = StockReserve::where('status', 'Pending')
                 ->where('ppic_material_check_id', $checkData->id)
                 ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                     $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
@@ -1107,7 +1106,6 @@ class PpicMaterialCheckController extends Controller
         $consumedIngredientIds = collect();
         $bookedPendingDetails = collect();
         $bookedConsumedDetails = collect();
-        $poNumber = null;
         if ($request->check_id) {
             $existingDetails = PpicMaterialCheckDetail::with('prItem.procurementOrderItems.procurementOrder')
                 ->where('check_id', $request->check_id)
@@ -1116,10 +1114,8 @@ class PpicMaterialCheckController extends Controller
                 ->keyBy('formula_detail_id');
 
             $check = PpicMaterialCheck::find($request->check_id);
-            if ($check && $check->purchaseOrder) {
-                $poNumber = $check->purchaseOrder->po_number;
-                $reserves = StockReserve::where('reference_no', $poNumber)
-                    ->whereIn('status', ['Pending', 'Consumed'])
+            if ($check) {
+                $reserves = StockReserve::whereIn('status', ['Pending', 'Consumed'])
                     ->where('ppic_material_check_id', $request->check_id)
                     ->whereHas('stock.ingredientTechnical')
                     ->with('stock.ingredientTechnical')
@@ -2133,8 +2129,7 @@ class PpicMaterialCheckController extends Controller
                     $formulaDetail = FormulaDetail::with('ingredientMaster')->find($detailId);
                     if (!$formulaDetail) { $errors[] = 'Detail #' . $detailId . ' tidak ditemukan.'; continue; }
 
-                    $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
-                        ->where('status', 'Pending')
+                    $reserves = StockReserve::where('status', 'Pending')
                         ->where('ppic_material_check_id', $checkData->id)
                         ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                             $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
