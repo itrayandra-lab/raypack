@@ -194,16 +194,22 @@
                                 <th>Referensi</th>
                                 <th>Keterangan</th>
                                 <th>Tanggal</th>
+                                <th class="text-center" style="width:150px">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($activeReserves as $reserve)
-                            <tr>
+                            <tr id="reserve-row-{{ $reserve->id }}">
                                 <td>{{ optional($reserve->requester)->name ?? '-' }}</td>
                                 <td>{{ fmt_qty($reserve->qty_number) }}</td>
                                 <td>{{ $reserve->reference_no ?? '-' }}</td>
                                 <td>{{ $reserve->keterangan ?? '-' }}</td>
                                 <td>{{ $reserve->created_at->format('d/m/Y H:i') }}</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-warning btn-xs btn-cancel-booking" data-id="{{ $reserve->id }}" title="Batalkan booking, stok dikembalikan ke gudang">
+                                        <i class="fa fa-undo"></i> Batalkan
+                                    </button>
+                                </td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -216,3 +222,59 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        // Batalkan booking → kembalikan stok + hapus reserve
+        $(document).on('click', '.btn-cancel-booking', function () {
+            var id = $(this).data('id');
+            var $row = $('#reserve-row-' + id);
+
+            Swal.fire({
+                icon: 'warning',
+                title: 'Batalkan Booking?',
+                html: 'Stok akan <strong>dikembalikan</strong> ke gudang dan booking akan dihapus.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan',
+                cancelButtonText: 'Tidak',
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                reverseButtons: true
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+
+                Swal.fire({
+                    title: 'Memproses...',
+                    html: 'Booking sedang dibatalkan, mohon tunggu.',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    didOpen: function () { Swal.showLoading(); }
+                });
+
+                $.ajax({
+                    url: '{{ route("warehouse.gudang-bb.api.cancel-booking") }}',
+                    type: 'POST',
+                    data: { _token: '{{ csrf_token() }}', reserve_id: id },
+                    dataType: 'json',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    success: function (res) {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message })
+                                .then(function () { location.reload(); });
+                        } else {
+                            Swal.fire('Gagal', res.message || 'Terjadi kesalahan.', 'error');
+                        }
+                    },
+                    error: function (xhr) {
+                        var msg = xhr.responseJSON?.message || 'Terjadi kesalahan server.';
+                        Swal.fire('Gagal', msg, 'error');
+                    }
+                });
+            });
+        });
+
+    });
+</script>
+@endpush
