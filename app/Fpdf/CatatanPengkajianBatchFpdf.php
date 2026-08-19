@@ -239,12 +239,14 @@ class CatatanPengkajianBatchFpdf extends Fpdf
         $item = $this->item;
         $m = $this->margin;
 
+        $brandName = $item?->production?->product?->brand?->brand_name ?? '';
         $productName = $item?->production?->product?->name ?? '';
+        $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
 
         $rows = [
-            ['Nama Produk', $productName],
+            ['Nama Produk', $displayProductName],
             ['Nomor Batch', $batchNo],
             ['Tanggal Produksi', $productionDate],
         ];
