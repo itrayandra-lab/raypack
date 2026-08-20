@@ -224,8 +224,7 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $brandName = $item?->production?->product?->brand?->brand_name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
-        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
+        $batchSize = '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';

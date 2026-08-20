@@ -910,6 +910,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('invoice', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'index'])->name('invoice.index');
         Route::get('invoice/export-excel', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'exportExcel'])->name('invoice.export-excel');
         Route::get('invoice/export-list', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'exportListExcel'])->name('invoice.export-list');
+        Route::get('invoice/rekap-detail', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'rekapDetail'])->name('invoice.rekap-detail');
+        Route::get('invoice/invoice-detail', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'rekapInvoiceDetail'])->name('invoice.invoice-detail');
         Route::get('invoice/search-customers', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'searchCustomers'])->name('invoice.search-customers');
     });
 

@@ -100,19 +100,19 @@ class InvoiceReportController extends Controller
                     }
                     $baseTagihan = (float) ($row->subtotal_items ?? 0) - (float) ($row->discount_amount ?? 0);
                     $ppn = $row->is_ppn ? $baseTagihan * (float) $row->tax_rate_value / 100 : 0;
-                    return $ppn > 0 ? number_format($ppn, 0, ',', '.') : '-';
+                    return $ppn > 0 ? 'Rp ' . number_format($ppn, 0, ',', '.') : '-';
                 })
                 ->addColumn('grand_total_display', function ($row) {
                     if (!auth()->user()->can('view purchase order prices')) {
                         return '<span class="text-muted">-</span>';
                     }
-                    return number_format((float) ($row->grand_total ?? 0), 0, ',', '.');
+                    return 'Rp ' . number_format((float) ($row->grand_total ?? 0), 0, ',', '.');
                 })
-                ->addColumn('total_paid_display', fn($r) => number_format((float) ($r->total_paid ?? 0), 0, ',', '.'))
+                ->addColumn('total_paid_display', fn($r) => 'Rp ' . number_format((float) ($r->total_paid ?? 0), 0, ',', '.'))
                 ->addColumn('unpaid_balance_display', function ($row) {
                     $sisa = (float) ($row->unpaid_balance ?? 0);
                     return '<span class="' . ($sisa > 0 ? 'text-danger' : 'text-success') . '">'
-                        . number_format($sisa, 0, ',', '.') . '</span>';
+                        . 'Rp ' . number_format($sisa, 0, ',', '.') . '</span>';
                 })
                 ->rawColumns([
                     'invoice_number_link', 'invoice_date_display', 'po_display',
@@ -165,18 +165,6 @@ class InvoiceReportController extends Controller
             ->select([
                 'm_customer.id as customer_id',
                 'm_customer.nama_customer as customer_name',
-                DB::raw('COUNT(t_invoices.id) as total_invoice'),
-                // ── PROFORMA ──
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'PROFORMA' THEN 1 ELSE 0 END),0) as proforma_count"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'PROFORMA' THEN COALESCE(t_invoices.grand_total,0) ELSE 0 END),0) as proforma_total"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'PROFORMA' THEN COALESCE(t_invoices.total_paid,0) ELSE 0 END),0) as proforma_paid"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'PROFORMA' THEN COALESCE(t_invoices.unpaid_balance,0) ELSE 0 END),0) as proforma_unpaid"),
-                // ── FINAL ──
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'FINAL' THEN 1 ELSE 0 END),0) as final_count"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'FINAL' THEN COALESCE(t_invoices.grand_total,0) ELSE 0 END),0) as final_total"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'FINAL' THEN COALESCE(t_invoices.total_paid,0) ELSE 0 END),0) as final_paid"),
-                DB::raw("COALESCE(SUM(CASE WHEN t_invoices.type = 'FINAL' THEN COALESCE(t_invoices.unpaid_balance,0) ELSE 0 END),0) as final_unpaid"),
-                // ── TOTAL ──
                 DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
                 DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
                 DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
@@ -198,76 +186,189 @@ class InvoiceReportController extends Controller
 
         return DataTables::of($query)
             ->addIndexColumn()
+            ->addColumn('expand', function ($row) {
+                return '<span class="rekap-expand" style="cursor:pointer; user-select:none;" title="Lihat rincian PO"><i class="fa fa-chevron-right" style="color:#2c3e50;"></i></span>';
+            })
             ->addColumn('customer_display', function ($row) {
                 return '<div style="font-weight:600;">' . ($row->customer_name ?? '-') . '</div>';
-            })
-            ->addColumn('proforma_count_display', fn($r) => (int) $r->proforma_count)
-            ->addColumn('proforma_total_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->proforma_total;
-                return $v > 0 ? number_format($v, 0, ',', '.') : '<span class="text-muted">-</span>';
-            })
-            ->addColumn('proforma_paid_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->proforma_paid;
-                return $v > 0 ? number_format($v, 0, ',', '.') : '<span class="text-muted">-</span>';
-            })
-            ->addColumn('proforma_unpaid_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->proforma_unpaid;
-                if ($v <= 0) return '<span class="text-success">LUNAS</span>';
-                return '<span class="text-danger">' . number_format($v, 0, ',', '.') . '</span>';
-            })
-            ->addColumn('final_count_display', fn($r) => (int) $r->final_count)
-            ->addColumn('final_total_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->final_total;
-                return $v > 0 ? number_format($v, 0, ',', '.') : '<span class="text-muted">-</span>';
-            })
-            ->addColumn('final_paid_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->final_paid;
-                return $v > 0 ? number_format($v, 0, ',', '.') : '<span class="text-muted">-</span>';
-            })
-            ->addColumn('final_unpaid_display', function ($r) use ($canViewPrices) {
-                if (!$canViewPrices) return '<span class="text-muted">-</span>';
-                $v = (float) $r->final_unpaid;
-                if ($v <= 0) return '<span class="text-success">LUNAS</span>';
-                return '<span class="text-danger">' . number_format($v, 0, ',', '.') . '</span>';
-            })
-            ->addColumn('total_invoice_display', function ($row) {
-                $count = (int) $row->total_invoice;
-                if (!$row->customer_id) {
-                    return (string) $count;
-                }
-                return '<a href="javascript:void(0);" class="btn-view-customer" data-customer-id="' . e($row->customer_id) . '" data-customer-name="' . e($row->customer_name ?? '') . '" style="font-weight:600; text-decoration:underline;" title="Lihat invoice customer ini">' . $count . '</a>';
             })
             ->addColumn('grand_total_display', function ($row) use ($canViewPrices) {
                 if (!$canViewPrices) {
                     return '<span class="text-muted">-</span>';
                 }
-                return number_format((float) $row->grand_total, 0, ',', '.');
+                return 'Rp ' . number_format((float) $row->grand_total, 0, ',', '.');
             })
             ->addColumn('total_paid_display', function ($row) use ($canViewPrices) {
                 if (!$canViewPrices) {
                     return '<span class="text-muted">-</span>';
                 }
-                return number_format((float) $row->total_paid, 0, ',', '.');
+                return 'Rp ' . number_format((float) $row->total_paid, 0, ',', '.');
             })
             ->addColumn('unpaid_balance_display', function ($row) use ($canViewPrices) {
                 if (!$canViewPrices) {
                     return '<span class="text-muted">-</span>';
                 }
                 $sisa = (float) $row->unpaid_balance;
-                return '<span class="' . ($sisa > 0 ? 'text-danger' : 'text-success') . '">'
-                    . number_format($sisa, 0, ',', '.') . '</span>';
+                if ($sisa <= 0) {
+                    return '<span class="text-success">LUNAS</span>';
+                }
+                return '<span class="text-danger">Rp ' . number_format($sisa, 0, ',', '.') . '</span>';
             })
             ->rawColumns([
-                'customer_display', 'proforma_total_display', 'proforma_paid_display', 'proforma_unpaid_display',
-                'final_total_display', 'final_paid_display', 'final_unpaid_display',
-                'total_invoice_display', 'grand_total_display', 'total_paid_display', 'unpaid_balance_display',
+                'expand', 'customer_display', 'grand_total_display', 'total_paid_display', 'unpaid_balance_display',
             ])
             ->make(true);
+    }
+
+    public function rekapDetail(Request $request)
+    {
+        $customerId = $request->get('customer_id');
+        if (!$customerId) {
+            return response('<tr><td colspan="6" class="text-muted text-center">Customer tidak ditemukan.</td></tr>');
+        }
+
+        $user = Auth::user();
+
+        $query = DB::table('t_invoices')
+            ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id')
+            ->leftJoin('m_attribute', 'm_attribute.id', '=', 't_purchase_orders.po_category')
+            ->where('t_purchase_orders.customer_id', $customerId)
+            ->select([
+                't_purchase_orders.id as po_id',
+                't_purchase_orders.po_number as po_number',
+                'm_attribute.name as po_category_name',
+                DB::raw('COUNT(t_invoices.id) as invoice_count'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
+            ]);
+
+        $this->applyCompanyAccess($query, $user);
+        $this->applyFilters($query, $request);
+
+        $query->groupBy('t_purchase_orders.id', 't_purchase_orders.po_number', 'm_attribute.name')
+            ->orderBy('t_purchase_orders.po_number');
+
+        $canViewPrices = auth()->user()->can('view purchase order prices');
+
+        $rows = $query->get();
+
+        if ($rows->isEmpty()) {
+            return response('<div class="text-center text-muted" style="padding:8px;">Tidak ada data invoice untuk customer ini.</div>');
+        }
+
+        $html = '<table class="table table-condensed table-bordered table-striped po-breakdown-table" style="margin:0; width:100%; background:#fff;">'
+              . '<thead><tr class="active">'
+              . '<th style="width:3%; text-align:center;"></th>'
+              . '<th style="width:4%; text-align:center;">No</th>'
+              . '<th>PO Number</th>'
+              . '<th>Kategori</th>'
+              . '<th style="text-align:center;">Invoice</th>'
+              . '<th style="text-align:right;">Grand Total PO</th>'
+              . '<th style="text-align:right;">Dibayar</th>'
+              . '<th style="text-align:right;">Sisa</th>'
+              . '</tr></thead><tbody>';
+
+        $i = 1;
+        foreach ($rows as $r) {
+            $sisa = (float) $r->unpaid_balance;
+
+            $html .= '<tr class="po-expandable" data-po-id="' . (int) $r->po_id . '" style="cursor:pointer;">'
+                . '<td class="po-expand" style="text-align:center; user-select:none;"><i class="fa fa-chevron-right" style="color:#2c3e50;"></i></td>'
+                . '<td style="text-align:center;">' . $i++ . '</td>'
+                . '<td><a href="' . route('purchase-orders-in.show', $r->po_id) . '" class="text-primary" target="_blank" style="font-weight:600;">' . e($r->po_number ?? '-') . '</a></td>'
+                . '<td>' . e($r->po_category_name ?? '-') . '</td>'
+                . '<td style="text-align:center;">' . (int) $r->invoice_count . '</td>';
+
+            if (!$canViewPrices) {
+                $html .= '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>';
+            } else {
+                $html .= '<td style="text-align:right;">Rp ' . number_format((float) $r->grand_total, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">Rp ' . number_format((float) $r->total_paid, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">' . ($sisa <= 0 ? '<span class="text-success">LUNAS</span>' : '<span class="text-danger">Rp ' . number_format($sisa, 0, ',', '.') . '</span>') . '</td>';
+            }
+
+            $html .= '</tr>';
+        }
+
+        $html .= '</tbody></table>';
+
+        return response($html);
+    }
+
+    public function rekapInvoiceDetail(Request $request)
+    {
+        $poId = $request->get('po_id');
+        if (!$poId) {
+            return response('<tr><td colspan="6" class="text-muted text-center">PO tidak ditemukan.</td></tr>');
+        }
+
+        $user = Auth::user();
+
+        $query = DB::table('t_invoices')
+            ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id')
+            ->where('t_invoices.po_id', $poId)
+            ->select([
+                't_invoices.id as invoice_id',
+                't_invoices.invoice_no as invoice_no',
+                't_invoices.type as type',
+                't_invoices.created_at as created_at',
+                't_invoices.grand_total as grand_total',
+                't_invoices.total_paid as total_paid',
+                't_invoices.unpaid_balance as unpaid_balance',
+            ]);
+
+        $this->applyCompanyAccess($query, $user);
+        $this->applyFilters($query, $request);
+
+        $query->orderBy('t_invoices.created_at');
+
+        $canViewPrices = auth()->user()->can('view purchase order prices');
+
+        $rows = $query->get();
+
+        if ($rows->isEmpty()) {
+            return response('<div class="text-muted text-center" style="padding:6px;">Tidak ada invoice untuk PO ini.</div>');
+        }
+
+        $html = '<table class="table table-condensed table-bordered table-striped invoice-breakdown-table" style="margin:0; width:100%; background:#fff;">'
+              . '<thead><tr class="active">'
+              . '<th style="width:4%; text-align:center;">No</th>'
+              . '<th>No. Invoice</th>'
+              . '<th>Tipe</th>'
+              . '<th style="text-align:right;">Grand Total</th>'
+              . '<th style="text-align:right;">Dibayar</th>'
+              . '<th style="text-align:right;">Sisa</th>'
+              . '</tr></thead><tbody>';
+
+        $i = 1;
+        foreach ($rows as $r) {
+            $sisa = (float) $r->unpaid_balance;
+            $tgl  = $r->created_at ? date('d/m/Y', strtotime($r->created_at)) : '-';
+
+            $html .= '<tr>'
+                . '<td style="text-align:center;">' . $i++ . '</td>'
+                . '<td><a href="' . route('invoices.show', $r->invoice_id) . '" class="text-primary" target="_blank" style="font-weight:600;">' . e($r->invoice_no ?? '-') . '</a><br><small class="text-muted">' . $tgl . '</small></td>'
+                . '<td>' . e($r->type ?? '-') . '</td>';
+
+            if (!$canViewPrices) {
+                $html .= '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>';
+            } else {
+                $html .= '<td style="text-align:right;">Rp ' . number_format((float) $r->grand_total, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">Rp ' . number_format((float) $r->total_paid, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">' . ($sisa <= 0 ? '<span class="text-success">LUNAS</span>' : '<span class="text-danger">Rp ' . number_format($sisa, 0, ',', '.') . '</span>') . '</td>';
+            }
+
+            $html .= '</tr>';
+        }
+
+        $html .= '</tbody></table>';
+
+        return response($html);
     }
 
     private function applyFilters($query, Request $request)
@@ -561,21 +662,86 @@ class InvoiceReportController extends Controller
 
         $user = Auth::user();
 
-        $query = $this->buildRekapQuery()
-            ->groupBy('m_customer.id', 'm_customer.nama_customer')
-            ->orderByRaw('grand_total DESC');
+        $customers = $this->buildNestedRekapData($request, $user);
 
-        $this->applyCompanyAccess($query, $user);
-        $this->applyFilters($query, $request);
-
-        $rekapRows = $query->get();
-
-        if ($rekapRows->isEmpty()) {
+        if ($customers->isEmpty()) {
             return back()->with('error', 'Tidak ada data invoice untuk diexport.');
         }
 
         $export = new \App\Exports\InvoiceReportExport();
-        return $export->download($rekapRows, $dateFrom, $dateTo);
+        return $export->download($customers, $dateFrom, $dateTo);
+    }
+
+    private function buildNestedRekapData(Request $request, $user)
+    {
+        // 1. Rekap per customer
+        $custQuery = $this->buildRekapQuery();
+        $this->applyCompanyAccess($custQuery, $user);
+        $this->applyFilters($custQuery, $request);
+        $customers = $custQuery->groupBy('m_customer.id', 'm_customer.nama_customer')
+            ->orderByRaw('grand_total DESC')
+            ->get();
+
+        $customerIds = $customers->pluck('customer_id')->filter()->unique()->values()->all();
+        if (empty($customerIds)) {
+            return collect();
+        }
+
+        // 2. Rincian PO per customer
+        $poQuery = DB::table('t_invoices')
+            ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id')
+            ->leftJoin('m_attribute', 'm_attribute.id', '=', 't_purchase_orders.po_category')
+            ->whereIn('t_purchase_orders.customer_id', $customerIds)
+            ->select([
+                't_purchase_orders.id as po_id',
+                't_purchase_orders.customer_id as customer_id',
+                't_purchase_orders.po_number as po_number',
+                'm_attribute.name as po_category_name',
+                DB::raw('COUNT(t_invoices.id) as invoice_count'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
+                DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
+            ]);
+        $this->applyCompanyAccess($poQuery, $user);
+        $this->applyFilters($poQuery, $request);
+        $pos = $poQuery->groupBy(
+                't_purchase_orders.id',
+                't_purchase_orders.customer_id',
+                't_purchase_orders.po_number',
+                'm_attribute.name'
+            )
+            ->orderBy('t_purchase_orders.po_number')
+            ->get()
+            ->groupBy('customer_id');
+
+        // 3. Rincian invoice per PO
+        $poIds = $pos->flatten(1)->pluck('po_id')->filter()->unique()->values()->all();
+        $invQuery = DB::table('t_invoices')
+            ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id')
+            ->whereIn('t_invoices.po_id', $poIds)
+            ->select([
+                't_invoices.id as invoice_id',
+                't_invoices.po_id as po_id',
+                't_invoices.invoice_no as invoice_no',
+                't_invoices.type as type',
+                't_invoices.created_at as created_at',
+                't_invoices.grand_total as grand_total',
+                't_invoices.total_paid as total_paid',
+                't_invoices.unpaid_balance as unpaid_balance',
+            ]);
+        $this->applyCompanyAccess($invQuery, $user);
+        $this->applyFilters($invQuery, $request);
+        $invoices = $invQuery->orderBy('t_invoices.created_at')->get()->groupBy('po_id');
+
+        return $customers->map(function ($c) use ($pos, $invoices) {
+            $row = (array) $c;
+            $row['pos'] = ($pos->get($row['customer_id'] ?? null) ?? collect())->map(function ($p) use ($invoices) {
+                $arr = (array) $p;
+                $arr['invoices'] = $invoices->get($arr['po_id'] ?? null) ?? collect();
+                return $arr;
+            });
+            return $row;
+        })->values();
     }
 
     public function exportListExcel(Request $request)

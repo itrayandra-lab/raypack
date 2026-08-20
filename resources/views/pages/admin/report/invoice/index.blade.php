@@ -58,43 +58,47 @@
                             </div>
                         </div>
                         <div class="row" style="margin-top:8px;">
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <label class="control-label" style="font-size:11px;">No. PO</label>
                                 <input type="text" id="filter-po-number" class="form-control input-sm" placeholder="Cari No PO...">
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <label class="control-label" style="font-size:11px;">No. Invoice</label>
                                 <input type="text" id="filter-invoice-no" class="form-control input-sm" placeholder="Cari No Invoice...">
                             </div>
-                            <div class="col-md-6" style="display:flex; align-items:flex-end; justify-content:flex-end; gap:4px; ">
-                                <button id="btn-filter" class="btn btn-primary btn-sm">
-                                    <i class="fa fa-search"></i> Filter
-                                </button>
-                                <button id="btn-reset" class="btn btn-default btn-sm">
-                                    <i class="fa fa-refresh"></i> Reset
-                                </button>
-                                <div class="btn-group">
-                                    <button type="button" id="btn-export-excel" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                        <i class="fa fa-file-excel-o"></i> Export <span class="caret"></span>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-right">
-                                        <li><a href="javascript:void(0);" id="btn-export-list"><i class="fa fa-list"></i> Export List Invoice</a></li>
-                                        <li><a href="javascript:void(0);" id="btn-export-rekap"><i class="fa fa-table"></i> Export Rekap</a></li>
-                                    </ul>
-                                </div>
-                                <span style="border-left:1px solid #ccc; margin:0 8px; height:28px; display:inline-block; vertical-align:middle;"></span>
-                                <div class="btn-group">
-                                    <button id="btn-view-list" class="btn btn-sm btn-primary active">
-                                        <i class="fa fa-list"></i> List
-                                    </button>
-                                    <button id="btn-view-rekap" class="btn btn-sm btn-default">
-                                        <i class="fa fa-table"></i> Rekap
-                                    </button>
-                                    <button id="btn-view-chart" class="btn btn-sm btn-default">
-                                        <i class="fa fa-bar-chart"></i> Grafik
-                                    </button>
-                                </div>
-                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Toolbar (tombol aksi + pindah view) rata kanan di atas tabel --}}
+                <div class="row" style="margin-bottom:6px;">
+                    <div class="col-md-12 text-right">
+                        <button id="btn-filter" class="btn btn-primary btn-sm">
+                            <i class="fa fa-search"></i> Filter
+                        </button>
+                        <button id="btn-reset" class="btn btn-default btn-sm">
+                            <i class="fa fa-refresh"></i> Reset
+                        </button>
+                        <div class="btn-group">
+                            <button type="button" id="btn-export-excel" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="fa fa-file-excel-o"></i> Export <span class="caret"></span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-right">
+                                <li><a href="javascript:void(0);" id="btn-export-list"><i class="fa fa-list"></i> Export List Invoice</a></li>
+                                <li><a href="javascript:void(0);" id="btn-export-rekap"><i class="fa fa-table"></i> Export Rekap</a></li>
+                            </ul>
+                        </div>
+                        <span style="border-left:1px solid #ccc; margin:0 8px; height:28px; display:inline-block; vertical-align:middle;"></span>
+                        <div class="btn-group">
+                            <button id="btn-view-list" class="btn btn-sm btn-primary active">
+                                <i class="fa fa-list"></i> List
+                            </button>
+                            <button id="btn-view-rekap" class="btn btn-sm btn-default">
+                                <i class="fa fa-table"></i> Rekap PerCustomer
+                            </button>
+                            <button id="btn-view-chart" class="btn btn-sm btn-default">
+                                <i class="fa fa-bar-chart"></i> Grafik
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -125,25 +129,12 @@
                     <table id="rekap-table" class="table table-striped table-bordered" style="width:100%">
                         <thead>
                             <tr>
-                                <th rowspan="2" width="4%">No</th>
-                                <th rowspan="2">Customer</th>
-                                <th colspan="4" class="rekap-group-label" style="text-align:center;">PROFORMA</th>
-                                <th colspan="4" class="rekap-group-label" style="text-align:center;">FINAL</th>
-                                <th colspan="4" class="rekap-group-label" style="text-align:center;">TOTAL</th>
-                            </tr>
-                            <tr>
-                                <th>Jml</th>
+                                <th width="3%" style="text-align:center;"></th>
+                                <th width="4%">No</th>
+                                <th>Customer</th>
                                 <th>Grand Total</th>
-                                <th>Dibayar</th>
-                                <th>Sisa</th>
-                                <th>Jml</th>
-                                <th>Grand Total</th>
-                                <th>Dibayar</th>
-                                <th>Sisa</th>
-                                <th>Jml</th>
-                                <th>Grand Total</th>
-                                <th>Dibayar</th>
-                                <th>Sisa</th>
+                                <th>Paid</th>
+                                <th>Kurang Bayar</th>
                             </tr>
                         </thead>
                     </table>
@@ -270,16 +261,33 @@
     text-align: center;
     vertical-align: middle;
 }
-#rekap-table th.rekap-group-label {
-    background-color: #3b6ea5;
-    color: #fff;
-    font-weight: 700 !important;
-    text-align: center !important;
-    letter-spacing: 0.4px;
-}
 #report-table tbody td,
 #rekap-table tbody td {
     white-space: nowrap;
+}
+#rekap-table tbody.rekap-clickable tr:not(.child) {
+    cursor: pointer;
+}
+#rekap-table tbody.rekap-clickable tr:not(.child):hover {
+    background-color: #dceeff;
+}
+#rekap-table tr.po-expandable.po-hover {
+    background-color: #dceeff !important;
+}
+#rekap-table .invoice-breakdown-table tr:hover {
+    background-color: #f0f0f0;
+}
+
+/* Warna header di tiap level tabel */
+#rekap-table .po-breakdown-table thead th {
+    background-color: #1a4b82;
+    color: #ffffff;
+    border-bottom: 2px solid #0d2f52;
+}
+#rekap-table .invoice-breakdown-table thead th {
+    background-color: #166534;
+    color: #ffffff;
+    border-bottom: 2px solid #0b3d20;
 }
 </style>
 @endpush
@@ -320,9 +328,13 @@ $(document).ready(function() {
         }
     });
 
-    const year = new Date().getFullYear();
-    $('#filter-start').val(year + '-01-01');
-    $('#filter-end').val(year + '-06-30');
+    function setDefaultRange() {
+        const year = new Date().getFullYear();
+        $('#filter-start').val(year + '-01-01');
+        $('#filter-end').val(year + '-12-31');
+    }
+
+    setDefaultRange();
 
     function daysBetween(a, b) {
         const d1 = new Date(a), d2 = new Date(b);
@@ -402,22 +414,14 @@ $(document).ready(function() {
                 }
             },
             columns: [
-                { data: 'DT_RowIndex',                name: 'DT_RowIndex', orderable: false, searchable: false },
-                { data: 'customer_display',           name: 'customer_name', orderable: true },
-                { data: 'proforma_count_display',     name: 'proforma_count', orderable: true },
-                { data: 'proforma_total_display',     name: 'proforma_total', orderable: true },
-                { data: 'proforma_paid_display',      name: 'proforma_paid', orderable: true },
-                { data: 'proforma_unpaid_display',    name: 'proforma_unpaid', orderable: true },
-                { data: 'final_count_display',        name: 'final_count', orderable: true },
-                { data: 'final_total_display',        name: 'final_total', orderable: true },
-                { data: 'final_paid_display',         name: 'final_paid', orderable: true },
-                { data: 'final_unpaid_display',       name: 'final_unpaid', orderable: true },
-                { data: 'total_invoice_display',      name: 'total_invoice', orderable: true },
-                { data: 'grand_total_display',        name: 'grand_total', orderable: true },
-                { data: 'total_paid_display',         name: 'total_paid', orderable: true },
-                { data: 'unpaid_balance_display',     name: 'unpaid_balance', orderable: true },
+                { data: 'expand',                   name: 'expand', orderable: false, searchable: false },
+                { data: 'DT_RowIndex',              name: 'DT_RowIndex', orderable: false, searchable: false },
+                { data: 'customer_display',         name: 'customer_name', orderable: true },
+                { data: 'grand_total_display',      name: 'grand_total', orderable: true },
+                { data: 'total_paid_display',       name: 'total_paid', orderable: true },
+                { data: 'unpaid_balance_display',   name: 'unpaid_balance', orderable: true },
             ],
-            order: [[11, 'desc']],
+            order: [[3, 'desc']],
             scrollX: true,
             scrollCollapse: true,
             autoWidth: true,
@@ -430,28 +434,94 @@ $(document).ready(function() {
                 if (err.error) alert(err.error);
             } catch(_) {}
         });
-    }
 
-    // Klik jumlah invoice di Rekap → pindah ke List & filter customer tsb
-    $('#rekap-table').on('click', '.btn-view-customer', function() {
-        const id   = $(this).data('customer-id');
-        const name = $(this).data('customer-name') || '';
+// Expand/collapse rincian PO per customer (fetch on demand)
+    $('#rekap-table tbody').on('click', 'tr', function() {
+        const tr = $(this);
+        if (tr.hasClass('child')) return;
+        const row = rekapTable.row(tr);
+        if (row.length === 0) return;
+        toggleRekapDetail(tr);
+    });
 
-        $('#btn-view-list').addClass('btn-primary active').removeClass('btn-default');
-        $('#btn-view-rekap').addClass('btn-default').removeClass('btn-primary active');
-        $('#btn-view-chart').addClass('btn-default').removeClass('btn-primary active');
-        $('#view-list').show();
-        $('#view-rekap').hide();
-        $('#view-chart').hide();
+    // Expand/collapse daftar invoice per PO (fetch on demand)
+    $('#rekap-table').on('click', 'tr.po-expandable', function(e) {
+        if ($(e.target).closest('a').length) {
+            return;
+        }
+        e.stopPropagation();
+        const tr = $(this);
+        const poId = tr.data('po-id');
+        const next = tr.next();
 
-        if ($('#filter-customer').find('option[value="' + id + '"]').length) {
-            $('#filter-customer').val(id).trigger('change');
-        } else {
-            $('#filter-customer').append(new Option(name, id, true, true)).trigger('change');
+        if (next.hasClass('po-child-row')) {
+            next.remove();
+            tr.find('.po-expand').html('<i class="fa fa-chevron-right" style="color:#2c3e50;"></i>');
+            return;
         }
 
-        table.ajax.reload();
+        if (!poId) return;
+        tr.find('.po-expand').html('<i class="fa fa-chevron-down" style="color:#16a34a;"></i>');
+        $.get("{{ route('report.invoice.invoice-detail') }}", {
+            po_id:       poId,
+            company_id:  $('#filter-company').val(),
+            dtype: 'all',
+            type:        $('#filter-type').val(),
+            payment:     $('#filter-payment').val(),
+            date_from:   $('#filter-start').val(),
+            date_to:     $('#filter-end').val(),
+            po_number:   $('#filter-po-number').val(),
+            invoice_no:  $('#filter-invoice-no').val()
+        })
+        .done(function(html) {
+            tr.after('<tr class="po-child-row"><td colspan="8" style="background:#f3f8fc; padding:6px 10px;">' + html + '</td></tr>');
+        })
+        .fail(function() {
+            tr.find('.po-expand').html('<i class="fa fa-chevron-right" style="color:#2c3e50;"></i>');
+            alert('Gagal memuat invoice. Coba lagi.');
+        });
     });
+
+    $('#rekap-table tbody').addClass('rekap-clickable');
+
+    // Hover state untuk baris PO yang bisa di-expand
+    $('#rekap-table').on('mouseenter mouseleave', 'tr.po-expandable', function() {
+        $(this).toggleClass('po-hover');
+    });
+}
+
+function toggleRekapDetail(tr) {
+    const row = rekapTable.row(tr);
+    if (row.data === undefined) return;
+    if (row.child.isShown()) {
+        row.child.hide();
+        tr.removeClass('shown');
+        tr.find('.rekap-expand').html('<i class="fa fa-chevron-right" style="color:#2c3e50;"></i>');
+    } else {
+        const t = tr;
+        t.find('.rekap-expand').html('<i class="fa fa-chevron-down" style="color:#16a34a;"></i>');
+        const data = row.data();
+        $.get("{{ route('report.invoice.rekap-detail') }}", {
+            customer_id: data.customer_id,
+            company_id:  $('#filter-company').val(),
+            dtype: 'all',
+            type:        $('#filter-type').val(),
+            payment:     $('#filter-payment').val(),
+            date_from:   $('#filter-start').val(),
+            date_to:     $('#filter-end').val(),
+            po_number:   $('#filter-po-number').val(),
+            invoice_no:  $('#filter-invoice-no').val()
+        })
+        .done(function(html) {
+            row.child('<div style="padding:8px; background:#fbfdff;">' + html + '</div>').show();
+            t.addClass('shown');
+        })
+        .fail(function() {
+            t.find('.rekap-expand').html('<i class="fa fa-chevron-right" style="color:#2c3e50;"></i>');
+            alert('Gagal memuat rincian. Coba lagi.');
+        });
+    }
+}
 
     // ── Chart instances ──────────────────────────────────────────────────────
     let barChart  = null;
@@ -755,13 +825,11 @@ $(document).ready(function() {
     });
 
     $('#btn-reset').on('click', function() {
-        const y = new Date().getFullYear();
         $('#filter-company').val(defaultCompanyId).trigger('change');
         $('#filter-customer').val('all').trigger('change');
         $('#filter-type').val('all');
         $('#filter-payment').val('all');
-        $('#filter-start').val(y + '-01-01');
-        $('#filter-end').val(y + '-06-30');
+        setDefaultRange();
         $('#filter-po-number').val('');
         $('#filter-invoice-no').val('');
         if ($('#view-chart').is(':visible')) loadCharts();

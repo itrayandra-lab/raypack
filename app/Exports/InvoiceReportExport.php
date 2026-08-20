@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InvoiceReportExport
 {
-    public function download($rekapRows, $dateFrom, $dateTo)
+    public function download($customers, $dateFrom, $dateTo)
     {
         $spreadsheet = new Spreadsheet();
         $hs = $spreadsheet->getActiveSheet();
@@ -31,12 +31,6 @@ class InvoiceReportExport
                 'font' => ['size' => 10, 'color' => ['rgb' => '555555']],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
             ],
-            'groupHeader' => [
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '3B6EA5']],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-            ],
             'header' => [
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1F4E79']],
@@ -54,19 +48,10 @@ class InvoiceReportExport
             ],
         ];
 
-        $subHeaders = ['Grand Total', 'Dibayar', 'Sisa'];
-
-        $groups = [
-            'PROFORMA' => ['count' => 'proforma_count', 'total' => 'proforma_total', 'paid' => 'proforma_paid', 'unpaid' => 'proforma_unpaid'],
-            'FINAL'    => ['count' => 'final_count',    'total' => 'final_total',    'paid' => 'final_paid',    'unpaid' => 'final_unpaid'],
-            'TOTAL'    => ['count' => 'total_invoice',  'total' => 'grand_total',    'paid' => 'total_paid',    'unpaid' => 'unpaid_balance'],
-        ];
-
-        $colCount = 2 + (count($groups) * count($subHeaders));
+        $headers = ['No', 'Customer', 'Jumlah PO', 'Grand Total', 'Paid', 'Kurang Bayar'];
+        $colCount = count($headers);
         $lastCol = Coordinate::stringFromColumnIndex($colCount);
-
-        $groupRow = 5;
-        $hdrRow   = 6;
+        $hdrRow = 5;
 
         // ── Kop / header laporan ─────────────────────────────────────────────
         $hs->mergeCells('A1:' . $lastCol . '1');
@@ -92,59 +77,45 @@ class InvoiceReportExport
         $hs->getStyle('A3')->applyFromArray($styles['kopInfo']);
         $hs->getRowDimension(3)->setRowHeight(16);
 
-        // ── Group header (PROFORMA / FINAL / TOTAL) ──────────────────────────
-        $hs->setCellValue('A' . $groupRow, 'No');
-        $hs->setCellValue('B' . $groupRow, 'Customer');
-        $hs->getStyle('A' . $groupRow)->applyFromArray($styles['groupHeader']);
-        $hs->getStyle('B' . $groupRow)->applyFromArray($styles['groupHeader']);
-
-        $colIdx = 3;
-        foreach (array_keys($groups) as $label) {
-            $startCol = Coordinate::stringFromColumnIndex($colIdx);
-            $endCol   = Coordinate::stringFromColumnIndex($colIdx + count($subHeaders) - 1);
-            $hs->mergeCells($startCol . $groupRow . ':' . $endCol . $groupRow);
-            $hs->setCellValue($startCol . $groupRow, $label);
-            $hs->getStyle($startCol . $groupRow . ':' . $endCol . $groupRow)->applyFromArray($styles['groupHeader']);
-            $colIdx += count($subHeaders);
-        }
-
-        // ── Sub header (Jml / Grand Total / Dibayar / Sisa) ──────────────────
-        $colIdx = 1;
-        foreach (['No', 'Customer'] as $title) {
-            $cell = Coordinate::stringFromColumnIndex($colIdx) . $hdrRow;
+        // ── Header kolom ─────────────────────────────────────────────────────
+        foreach ($headers as $i => $title) {
+            $cell = Coordinate::stringFromColumnIndex($i + 1) . $hdrRow;
             $hs->setCellValue($cell, $title);
             $hs->getStyle($cell)->applyFromArray($styles['header']);
-            $colIdx++;
-        }
-        foreach ($groups as $g) {
-            foreach ($subHeaders as $sub) {
-                $cell = Coordinate::stringFromColumnIndex($colIdx) . $hdrRow;
-                $hs->setCellValue($cell, $sub);
-                $hs->getStyle($cell)->applyFromArray($styles['header']);
-                $colIdx++;
-            }
         }
 
-        $hs->freezePane('C' . ($hdrRow + 1));
+        $hs->freezePane('B' . ($hdrRow + 1));
 
         // ── Data rows ─────────────────────────────────────────────────────────
         $row = $hdrRow + 1;
         $no = 1;
 
-        foreach ($rekapRows as $r) {
+        foreach ($customers as $c) {
             $useAlt = ($row % 2 == 0);
 
-            $data = [$no++, $r->customer_name ?? '-'];
-            foreach ($groups as $g) {
-                $data[] = (float) ($r->{$g['total']} ?? 0);
-                $data[] = (float) ($r->{$g['paid']} ?? 0);
-                $data[] = (float) ($r->{$g['unpaid']} ?? 0);
-            }
+            $grandTotal  = (float) ($c['grand_total'] ?? 0);
+            $totalPaid   = (float) ($c['total_paid'] ?? 0);
+            $unpaid      = (float) ($c['unpaid_balance'] ?? 0);
+            $jumlahPo    = (int) ($c['pos'] ? $c['pos']->count() : 0);
+
+            $data = [
+                $no++,
+                $c['customer_name'] ?? '-',
+                $jumlahPo,
+                $grandTotal,
+                $totalPaid,
+                $unpaid > 0 ? $unpaid : 'LUNAS',
+            ];
 
             foreach ($data as $j => $val) {
                 $col = Coordinate::stringFromColumnIndex($j + 1);
                 $cell = $col . $row;
-                $hs->setCellValue($cell, $val);
+
+                if (is_numeric($val)) {
+                    $hs->setCellValue($cell, (int) round((float) $val));
+                } else {
+                    $hs->setCellValue($cell, $val);
+                }
                 $hs->getStyle($cell)->applyFromArray($useAlt ? $styles['cellAlt'] : $styles['cell']);
             }
 
