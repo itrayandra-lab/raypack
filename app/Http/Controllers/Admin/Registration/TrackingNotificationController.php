@@ -381,27 +381,29 @@ class TrackingNotificationController extends Controller
     public function updateDetail(Request $request, $id)
     {
         $request->validate([
-            'manufacture_id'    => 'nullable|exists:m_company,id',
-            'status_notif'      => 'required|string',
-            'na_number'         => 'nullable|string|max:100',
-            'no_halal'          => 'nullable|string|max:100',
-            'no_kemenkes'       => 'nullable|string|max:100',
-            'status_pembayaran' => 'nullable|in:sudah,belum',
-            'status_harga'      => 'nullable|in:acc,belum',
-            'notes'             => 'nullable|string'
+            'manufacture_id'                => 'nullable|exists:m_company,id',
+            'notification_applicant_company' => 'nullable|string|max:255',
+            'status_notif'                  => 'required|string',
+            'na_number'                     => 'nullable|string|max:100',
+            'no_halal'                      => 'nullable|string|max:100',
+            'no_kemenkes'                   => 'nullable|string|max:100',
+            'status_pembayaran'             => 'nullable|in:sudah,belum',
+            'status_harga'                  => 'nullable|in:acc,belum',
+            'notes'                         => 'nullable|string'
         ]);
 
         $item = PurchaseOrderItem::findOrFail($id);
 
         $item->update([
-            'status_notif'      => $request->status_notif,
-            'na_number'         => $request->na_number,
-            'no_halal'          => $request->no_halal,
-            'no_kemenkes'       => $request->no_kemenkes,
-            'manufacture_id'    => $request->manufacture_id ?: null,
-            'status_pembayaran' => $request->status_pembayaran,
-            'status_harga'      => $request->status_harga,
-            'notes'             => $request->notes,
+            'status_notif'                  => $request->status_notif,
+            'na_number'                     => $request->na_number,
+            'no_halal'                      => $request->no_halal,
+            'no_kemenkes'                   => $request->no_kemenkes,
+            'manufacture_id'                => $request->manufacture_id ?: null,
+            'notification_applicant_company' => $request->notification_applicant_company,
+            'status_pembayaran'             => $request->status_pembayaran,
+            'status_harga'                  => $request->status_harga,
+            'notes'                         => $request->notes,
         ]);
 
         $messages = [];
@@ -449,6 +451,10 @@ class TrackingNotificationController extends Controller
                     $updateData['pendaftar_bpom'] = $company->nama;
                 }
                 
+                if ($request->notification_applicant_company && (!$product->notification_applicant_company || $product->notification_applicant_company != $request->notification_applicant_company)) {
+                    $updateData['notification_applicant_company'] = $request->notification_applicant_company;
+                }
+                
                 if ($request->status_notif == 'APPROVED_REG' && $product->status != 'Selesai BPOM') {
                     $updateData['status'] = 'Selesai BPOM';
                 }
@@ -470,6 +476,7 @@ class TrackingNotificationController extends Controller
                             'no_halal' => $request->no_halal,
                             'no_kemenkes' => $request->no_kemenkes,
                             'pendaftar_bpom' => $company ? $company->nama : null,
+                            'notification_applicant_company' => $request->notification_applicant_company,
                             'status' => 'Selesai BPOM'
                         ]);
                         $messages[] = '✅ Produk baru berhasil dibuat dengan status "Selesai BPOM"';
@@ -495,16 +502,17 @@ class TrackingNotificationController extends Controller
 
         // Save legal history
         LegalHistory::create([
-            'purchase_order_item_id' => $item->id,
-            'product_id'             => $product ? $product->id : null,
-            'no_bpom'                => $request->na_number,
-            'no_halal'               => $request->no_halal,
-            'no_kemenkes'            => $request->no_kemenkes,
-            'status_notif'           => $request->status_notif,
-            'manufacture_id'         => $request->manufacture_id ?: null,
-            'manufacture_name'       => $company ? $company->nama : null,
-            'notes'                  => $request->notes,
-            'changed_by'             => Auth::id(),
+            'purchase_order_item_id'     => $item->id,
+            'product_id'                 => $product ? $product->id : null,
+            'no_bpom'                    => $request->na_number,
+            'no_halal'                   => $request->no_halal,
+            'no_kemenkes'                => $request->no_kemenkes,
+            'status_notif'               => $request->status_notif,
+            'manufacture_id'             => $request->manufacture_id ?: null,
+            'manufacture_name'           => $company ? $company->nama : null,
+            'notification_applicant_company' => $request->notification_applicant_company,
+            'notes'                      => $request->notes,
+            'changed_by'                 => Auth::id(),
         ]);
 
         // Notify PO creator

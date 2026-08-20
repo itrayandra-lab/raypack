@@ -17,6 +17,7 @@ class LegalHistory extends Model
         'status_notif',
         'manufacture_id',
         'manufacture_name',
+        'notification_applicant_company',
         'notes',
         'changed_by',
     ];

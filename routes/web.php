@@ -907,6 +907,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('purchase-order', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'index'])->name('purchase-order.index');
         Route::get('purchase-order/export-excel', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'exportExcel'])->name('purchase-order.export-excel');
         Route::get('purchase-order/search-customers', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'searchCustomers'])->name('purchase-order.search-customers');
+        Route::get('invoice', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'index'])->name('invoice.index');
+        Route::get('invoice/export-excel', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'exportExcel'])->name('invoice.export-excel');
+        Route::get('invoice/export-list', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'exportListExcel'])->name('invoice.export-list');
+        Route::get('invoice/search-customers', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'searchCustomers'])->name('invoice.search-customers');
     });
 
     # Warehouse Management — Gudang Bahan Baku

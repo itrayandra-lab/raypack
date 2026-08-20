@@ -20,6 +20,7 @@ class Product extends Model
         'name',
         'description',
         'pendaftar_bpom',
+        'notification_applicant_company',
         'no_bpom',
         'no_halal',
         'no_kemenkes',

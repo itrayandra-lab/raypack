@@ -30,6 +30,7 @@ class PurchaseOrderItem extends Model
         'no_halal',
         'no_kemenkes',
         'manufacture_id',
+        'notification_applicant_company',
         'status_pembayaran',
         'status_harga',
         'status_po_ingredient',

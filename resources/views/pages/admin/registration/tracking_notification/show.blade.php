@@ -244,6 +244,14 @@
                                     </div>
 
                                     <div class="form-group">
+                                        <label>Perusahaan Pemohon Notifikasi</label>
+                                        <input type="text" name="notification_applicant_company" id="notification_applicant_company" class="form-control" 
+                                               value="{{ $item->notification_applicant_company }}" 
+                                               placeholder="Contoh: PT Rajawali Nusantara Indonesia">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nama perusahaan yang mengajukan notifikasi BPOM</small>
+                                    </div>
+
+                                    <div class="form-group">
                                         <label>Status Notif <span class="text-danger">*</span></label>
                                         <select name="status_notif" id="status_notif" class="form-control" required>
                                             <option value="">-- Pilih Status --</option>
@@ -365,6 +373,7 @@ $(document).ready(function() {
         e.preventDefault();
         
         var manufactureId = $('#manufacture_id').val();
+        var notificationApplicantCompany = $('#notification_applicant_company').val();
         var statusNotif = $('#status_notif').val();
         var naNumber = $('#na_number').val();
         var noHalal = $('#no_halal').val();
@@ -409,6 +418,7 @@ $(document).ready(function() {
                     data: {
                         _token: '{{ csrf_token() }}',
                         manufacture_id: manufactureId,
+                        notification_applicant_company: notificationApplicantCompany,
                         status_notif: statusNotif,
                         na_number: naNumber,
                         no_halal: noHalal,
