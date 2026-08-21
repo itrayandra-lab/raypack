@@ -458,7 +458,6 @@ class ProcurementOrderController extends Controller
     public function destroy(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('delete procurement orders'), 403);
-        abort_unless($procurementOrder->status === 'Draft', 403);
         $procurementOrder->delete();
         return response()->json(['success' => true, 'message' => 'Pesanan Pembelian berhasil dihapus.']);
     }
