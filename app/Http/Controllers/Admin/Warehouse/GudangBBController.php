@@ -418,6 +418,16 @@ class GudangBBController extends Controller
                     $query->whereDate('date_in', '<=', $request->date_to);
                 }
 
+                // Default: sembunyikan stok habis (qty_available <= 0 & qty_reserved <= 0)
+                // Kecuali user secara eksplisit minta lihat stok habis
+                $showHabis = $request->input('show_habis', '0') === '1';
+                if (!$showHabis && !$request->filled('stock_condition')) {
+                    $query->where(function ($q) {
+                        $q->where('qty_available', '>', 0)
+                          ->orWhere('qty_reserved', '>', 0);
+                    });
+                }
+
                 // Filter kondisi stok (per batch — seperti aslinya)
                 if ($request->filled('stock_condition')) {
                     switch ($request->stock_condition) {

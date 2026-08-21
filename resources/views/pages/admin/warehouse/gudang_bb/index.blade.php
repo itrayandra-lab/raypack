@@ -20,6 +20,52 @@
     color: #fff;
     margin-right: 4px;
 }
+
+.toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 13px;
+    color: #555;
+    background: #f0f0f0;
+    border: 1px solid #d2d6de;
+    border-radius: 20px;
+    padding: 5px 14px 5px 8px;
+    transition: all .2s;
+}
+.toggle-switch:hover {
+    border-color: #3c8dbc;
+    background: #eef6fc;
+}
+.toggle-switch input { display: none; }
+.toggle-track {
+    width: 36px; height: 20px;
+    background: #ccc;
+    border-radius: 20px;
+    position: relative;
+    transition: background .25s;
+    flex-shrink: 0;
+}
+.toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 16px; height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform .25s;
+}
+.toggle-switch input:checked + .toggle-track {
+    background: #00a65a;
+}
+.toggle-switch input:checked + .toggle-track::after {
+    transform: translateX(16px);
+}
+.toggle-switch .toggle-label { font-weight: 500; }
 </style>
 @endpush
 
@@ -167,8 +213,13 @@
 
         {{-- Main Card --}}
         <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">Stok Gudang Bahan Baku</h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 class="panel-title" style="margin:0">Stok Gudang Bahan Baku</h3>
+                <label class="toggle-switch" style="margin:0;">
+                    <input type="checkbox" id="filter-show-habis">
+                    <span class="toggle-track"></span>
+                    <span class="toggle-label">Tampilkan stok habis</span>
+                </label>
             </div>
             <div class="panel-body">
 
@@ -421,6 +472,7 @@ $(document).ready(function () {
     let filterDateFrom = '';
     let filterDateTo = '';
     let filterSort = 'date_desc';
+    let filterShowHabis = '0';
 
     // Toggle threshold input when "Stok Menipis" selected
     $('#filter-stock-condition').on('change', function () {
@@ -441,6 +493,7 @@ $(document).ready(function () {
                 d.date_from        = filterDateFrom;
                 d.date_to          = filterDateTo;
                 d.filter_sort      = filterSort;
+                d.show_habis       = filterShowHabis;
             }
         },
         columns: [
@@ -486,6 +539,7 @@ $(document).ready(function () {
         filterDateFrom       = $('#filter-date-from').val();
         filterDateTo         = $('#filter-date-to').val();
         filterSort           = $('#filter-sort').val();
+        filterShowHabis      = $('#filter-show-habis').is(':checked') ? '1' : '0';
         table.ajax.reload();
     });
 
@@ -498,6 +552,7 @@ $(document).ready(function () {
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
         $('#filter-sort').val('date_desc');
+        $('#filter-show-habis').prop('checked', false);
         filterSupplier       = '';
         filterSource         = '';
         filterStatusQc       = '';
@@ -506,7 +561,14 @@ $(document).ready(function () {
         filterDateFrom       = '';
         filterDateTo         = '';
         filterSort           = 'date_desc';
+        filterShowHabis      = '0';
         $('#filter-batch-label').val(null).trigger('change');
+        table.ajax.reload();
+    });
+
+    // Auto-reload when toggle stok habis checkbox changes
+    $('#filter-show-habis').on('change', function () {
+        filterShowHabis = $(this).is(':checked') ? '1' : '0';
         table.ajax.reload();
     });
 
