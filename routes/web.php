@@ -488,6 +488,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
 
     # Stability Detail management (RnD)
+    Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');
     Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
     Route::put('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'update'])->name('stability-details.update');
     Route::delete('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'destroy'])->name('stability-details.destroy');

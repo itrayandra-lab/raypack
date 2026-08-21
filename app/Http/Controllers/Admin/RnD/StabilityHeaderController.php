@@ -40,11 +40,6 @@ class StabilityHeaderController extends Controller
 
             return DataTables::of($headers)
                 ->addIndexColumn()
-                ->addColumn('expand', function($row) {
-                    return '<button type="button" class="btn btn-default btn-xs details-control" title="Lihat minggu">
-                                <i class="fa fa-plus"></i>
-                            </button>';
-                })
                 ->addColumn('formula_info', function($row) {
                     return '
                         <div>
@@ -76,37 +71,6 @@ class StabilityHeaderController extends Controller
                     $badge = self::OVERALL_STATUSES[$row->overall_status] ?? 'badge-secondary';
                     return '<span class="badge ' . $badge . '">' . $row->overall_status . '</span>';
                 })
-                ->addColumn('details_html', function($row) {
-                    if ($row->details->isEmpty()) {
-                        return '<div class="alert alert-warning" style="margin:0;">Belum ada data observasi.</div>';
-                    }
-
-                    $html = '<div class="table-responsive"><table class="table table-bordered table-condensed table-striped" style="margin:0;width:100%;">';
-                    $html .= '<thead><tr>';
-                    $html .= '<th>Minggu</th><th>Tipe Point</th><th>Tanggal</th><th>Warna</th><th>Bau</th><th>Tekstur</th><th>Suhu</th><th>pH</th><th>Uji Fisik</th><th>Obs. Visual</th><th>Homogenitas</th><th>Status Catatan</th><th>Catatan</th>';
-                    $html .= '</tr></thead><tbody>';
-
-                    foreach ($row->details as $d) {
-                        $html .= '<tr>';
-                        $html .= '<td><span class="badge badge-primary">Minggu ' . e($d->minggu) . '</span></td>';
-                        $html .= '<td>' . e($d->tipe_point) . '</td>';
-                        $html .= '<td>' . ($d->actual_date ? $d->actual_date->format('d/m/Y') : '-') . '</td>';
-                        $html .= '<td>' . e($d->color ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->odor ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->texture ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->suhu ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->ph_result ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->physical_test_result ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->visual_observation_status ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->homogeneity ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->remarks_status ?: '-') . '</td>';
-                        $html .= '<td>' . e($d->remarks ?: '-') . '</td>';
-                        $html .= '</tr>';
-                    }
-
-                    $html .= '</tbody></table></div>';
-                    return $html;
-                })
                 ->addColumn('action', function($row) {
                     $actions = '<div style="display:flex;gap:4px;flex-wrap:wrap;">';
 
@@ -136,7 +100,7 @@ class StabilityHeaderController extends Controller
 
                     return $actions;
                 })
-                ->rawColumns(['expand', 'formula_info', 'current_week_display', 'overall_status_display', 'details_html', 'action'])
+                ->rawColumns(['formula_info', 'current_week_display', 'overall_status_display', 'action'])
                 ->make(true);
         }
 
@@ -195,11 +159,13 @@ class StabilityHeaderController extends Controller
             ]);
 
             $actualDate = $request->detail_actual_date ?: ($request->dev_date ?: now()->toDateString());
+            $tipePoint = $request->detail_tipe_point ?: '1 minggu';
+            $weeks = StabilityDetail::tipePointWeeks($tipePoint);
             $header->details()->create([
                 'actual_date' => $actualDate,
-                'tipe_point' => $request->detail_tipe_point ?: '1 minggu',
-                'tipe_point_weeks' => 1,
-                'minggu' => StabilityDetail::calculateWeek($actualDate, $header->dev_date ?: $actualDate),
+                'tipe_point' => $tipePoint,
+                'tipe_point_weeks' => $weeks,
+                'minggu' => $weeks,
                 'color' => $request->detail_color,
                 'odor' => $request->detail_odor,
                 'texture' => $request->detail_texture,
@@ -244,8 +210,12 @@ class StabilityHeaderController extends Controller
 
         $header = StabilityHeader::with(['formula', 'request', 'details' => fn($q) => $q->orderBy('minggu')])->findOrFail($id);
 
+        $lastDetail = $header->details->last();
+        $lastDetailDate = $lastDetail && $lastDetail->actual_date ? $lastDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
+        $lastDetailTipePoint = $lastDetail ? $lastDetail->tipe_point : '';
+
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.show', compact('page', 'header'));
+        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint'));
     }
 
     public function edit($id)

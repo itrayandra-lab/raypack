@@ -12,14 +12,16 @@
             </div>
             <div class="panel-body">
                 <div class="panel-action mb-4">
-                    @can('edit stability headers')
-                    <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
-                        <i class="fa fa-edit"></i> Edit Stability Test
-                    </a>
-                    @endcan
-                    <a href="{{ route('stability-headers.index') }}" class="btn btn-default btn-sm">
-                        <i class="fa fa-arrow-left"></i> Kembali ke Daftar
-                    </a>
+                    <div style="display:flex;gap:6px;">
+                        @can('edit stability headers')
+                        <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
+                            <i class="fa fa-edit"></i> Edit Stability Test
+                        </a>
+                        @endcan
+                        <a href="{{ route('stability-headers.index') }}" class="btn btn-default btn-sm">
+                            <i class="fa fa-arrow-left"></i> Kembali ke Daftar
+                        </a>
+                    </div>
                 </div>
 
                 <div class="table-responsive">
@@ -80,18 +82,22 @@
                     </table>
                 </div>
 
-                <div class="well well-sm" style="margin-bottom:15px;">
-                    <h4 class="panel-title" style="margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; margin-top: 30px;">
+                    <h4 class="panel-title" style="margin:0;">
                         <i class="fa fa-calendar-check-o"></i> Progress Mingguan
                         <small class="text-muted">(urutan dari Minggu 1)</small>
                     </h4>
+                    <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
+                        <i class="fa fa-plus"></i> Tambah Proses
+                    </button>
+                </div>
+                <div class="well well-sm" style="margin-bottom:15px;">
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped table-condensed" style="margin:0;">
+                        <table class="table table-bordered table-striped table-condensed detail-table" style="margin:0;">
                             <thead>
                                 <tr>
-                                    <th width="6%">Minggu</th>
-                                    <th width="10%">Titik Stabtest</th>
-                                    <th width="10%">Tanggal</th>
+                                    <th>Titik Stabtest</th>
+                                    <th>Tanggal</th>
                                     <th>Warna</th>
                                     <th>Bau/Bocor (Kemasan)</th>
                                     <th>Bentuk</th>
@@ -100,16 +106,15 @@
                                     <th>Viscositas</th>
                                     <th>Hasil yang Terlihat</th>
                                     <th>Homogenitas</th>
-                                    <th>Status Catatan</th>
-                                    <th>Catatan</th>
+                                    <th>Kesimpulan</th>
+                                    <th>Keterangan</th>
                                     <th width="8%">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($header->details as $d)
                                 <tr>
-                                    <td><span class="badge badge-primary">Minggu {{ $d->minggu }}</span></td>
-                                    <td>{{ $d->tipe_point ?: '-' }}</td>
+                                    <td><span class="badge badge-primary">{{ $d->tipe_point ?: '-' }}</span></td>
                                     <td>{{ $d->actual_date ? $d->actual_date->format('d/m/Y') : '-' }}</td>
                                     <td>{{ $d->color ?: '-' }}</td>
                                     <td>{{ $d->odor ?: '-' }}</td>
@@ -136,14 +141,15 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="14" class="text-center">Belum ada data observasi.</td>
+                                    <td colspan="13" class="text-center">Belum ada data observasi.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                    </div>
+                   
                 </div>
-            </div>
         </div>
     </div>
 </div>
@@ -172,13 +178,13 @@
                                 <label for="edit_tipe_point">Titik Stabtest</label>
                                 <select id="edit_tipe_point" name="tipe_point" class="form-control">
                                     <option value="">-- Pilih Titik Stabtest --</option>
-                                    @foreach(['1 minggu','2 minggu','1 bulan','2 bulan','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
+                                    @foreach(['1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
                                     <option value="{{ $tp }}">{{ $tp }}</option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" style="display:none;">
                             <div class="form-group">
                                 <label>Minggu (otomatis)</label>
                                 <input type="text" class="form-control" id="edit_minggu" disabled>
@@ -253,14 +259,14 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label for="edit_remarks_status">Status Catatan</label>
-                                <input type="text" id="edit_remarks_status" name="remarks_status" class="form-control" placeholder="Contoh: OK">
+                                <label for="edit_remarks_status">Kesimpulan</label>
+                                <textarea id="edit_remarks_status" name="remarks_status" class="form-control" rows="3" placeholder="Contoh: Hasil stabilitas yaitu tidak stabil dengan 3 suhu pengujian, dikarenakan adanya perubahan warna di minggu ke-6. Maka dari itu, perlu dilakukan reformulasi."></textarea>
                             </div>
                         </div>
                         <div class="col-md-8">
                             <div class="form-group">
-                                <label for="edit_remarks">Catatan</label>
-                                <textarea id="edit_remarks" name="remarks" class="form-control" rows="2" placeholder="Catatan observasi..."></textarea>
+                                <label for="edit_remarks">Keterangan</label>
+                                <textarea id="edit_remarks" name="remarks" class="form-control" rows="3" placeholder="Keterangan observasi..."></textarea>
                             </div>
                         </div>
                     </div>
@@ -275,6 +281,137 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Tambah Proses (static) -->
+<div class="modal fade" id="addDetailModal" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-plus"></i> Tambah Proses Observasi</h4>
+            </div>
+            <form id="addDetailForm" method="POST">
+                @csrf
+                <input type="hidden" name="stability_id" value="{{ $header->id }}">
+                <div class="modal-body">
+                    <div class="well well-sm" style="margin-bottom:15px;">
+                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis berdasarkan tanggal data terakhir (<strong>{{ $lastDetailDate ? \Carbon\Carbon::parse($lastDetailDate)->format('d/m/Y') : '-' }}</strong>) + jumlah hari dari titik stabtest yang dipilih.</small>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="add_actual_date">Tanggal Observasi</label>
+                                <input type="date" id="add_actual_date" name="actual_date" class="form-control" readonly style="background:#eee;">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="add_tipe_point">Titik Stabtest <span class="text-danger">*</span></label>
+                                <select id="add_tipe_point" name="tipe_point" class="form-control" required>
+                                    <option value="">-- Pilih Titik Stabtest --</option>
+                                    @foreach(['1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
+                                    <option value="{{ $tp }}">{{ $tp }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4" style="display:none;">
+                            <div class="form-group">
+                                <label>Minggu (otomatis)</label>
+                                <input type="text" class="form-control" id="add_minggu" disabled placeholder="Menghitung otomatis...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_color">Warna</label>
+                                <input type="text" id="add_color" name="color" class="form-control" placeholder="Contoh: Putih susu">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_odor">Bau/Bocor (Kemasan)</label>
+                                <input type="text" id="add_odor" name="odor" class="form-control" placeholder="Contoh: Khas">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_texture">Bentuk</label>
+                                <input type="text" id="add_texture" name="texture" class="form-control" placeholder="Contoh: Lembut">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_suhu">Suhu</label>
+                                <select id="add_suhu" name="suhu" class="form-control">
+                                    <option value="">-- Pilih Suhu --</option>
+                                    @foreach(['Suhu Ruangan','Climatic Chamber','Suhu Matahari','Suhu Kulkas'] as $suhu)
+                                    <option value="{{ $suhu }}">{{ $suhu }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_ph_result">PH/Fungsi (Kemasan)</label>
+                                <input type="text" id="add_ph_result" name="ph_result" class="form-control" placeholder="Contoh: 5.81">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_physical_test_result">Viscositas</label>
+                                <input type="text" id="add_physical_test_result" name="physical_test_result" class="form-control" placeholder="Contoh: Memenuhi syarat">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_visual_observation_status">Hasil yang Terlihat</label>
+                                <select id="add_visual_observation_status" name="visual_observation_status" class="form-control">
+                                    <option value="">-- Pilih Hasil --</option>
+                                    @foreach(['Tidak Stabil','Stabil'] as $hasil)
+                                    <option value="{{ $hasil }}">{{ $hasil }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="add_homogeneity">Homogenitas</label>
+                                <input type="text" id="add_homogeneity" name="homogeneity" class="form-control" placeholder="Contoh: Homogen">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="add_remarks_status">Kesimpulan</label>
+                                <textarea id="add_remarks_status" name="remarks_status" class="form-control" rows="3" placeholder="Contoh: Hasil stabilitas yaitu tidak stabil dengan 3 suhu pengujian, dikarenakan adanya perubahan warna di minggu ke-6. Maka dari itu, perlu dilakukan reformulasi."></textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="form-group">
+                                <label for="add_remarks">Keterangan</label>
+                                <textarea id="add_remarks" name="remarks" class="form-control" rows="3" placeholder="Keterangan observasi..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnAddDetail" class="btn btn-success">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -282,6 +419,18 @@
     .table-borderless td, .table-borderless th {
         border: none !important;
         padding: 5px 8px !important;
+    }
+    .detail-table th {
+        white-space: nowrap;
+        font-size: 12px;
+        vertical-align: middle !important;
+        text-align: center;
+        background: #3c8dbc;
+        color: #fff;
+    }
+    .detail-table td {
+        font-size: 12px;
+        vertical-align: middle !important;
     }
 </style>
 @endpush
@@ -400,6 +549,93 @@ $(document).ready(function() {
                         Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghapus observasi', 'error');
                     }
                 });
+            }
+        });
+    });
+
+    const lastDetailDate = '{{ $lastDetailDate }}';
+    const devDate = '{{ $header->dev_date ? $header->dev_date->format("Y-m-d") : "" }}';
+    const tipePointDays = {
+        '1 minggu': 0, '2 minggu': 7, '4 minggu': 21, '6 minggu': 35, '8 minggu': 49,
+        '3 bulan': 77, '6 bulan': 161, '9 bulan': 245, '12 bulan': 329, '18 bulan': 497, '24 bulan': 665, '36 bulan': 993
+    };
+
+    function addDays(dateStr, days) {
+        var d = new Date(dateStr);
+        d.setDate(d.getDate() + days);
+        return d.toISOString().split('T')[0];
+    }
+    function diffInDays(a, b) {
+        return Math.floor((new Date(a) - new Date(b)) / 86400000);
+    }
+
+    // Auto hitung tanggal observasi berdasarkan tanggal terakhir + tipe_point (form Tambah)
+    $('#add_tipe_point').on('change', function() {
+        var tipeVal = $(this).val();
+        $('#add_actual_date').val('');
+        if (!tipeVal || !lastDetailDate) return;
+
+        var days = tipePointDays[tipeVal] || 0;
+        var nextDate = addDays(lastDetailDate, days);
+        $('#add_actual_date').val(nextDate);
+    });
+
+    // Auto hitung tanggal observasi saat tipe_point berubah di form Edit
+    $('#edit_tipe_point').on('change', function() {
+        var tipeVal = $(this).val();
+        if (!tipeVal || !lastDetailDate) return;
+
+        var days = tipePointDays[tipeVal] || 0;
+        var nextDate = addDays(lastDetailDate, days);
+        $('#edit_actual_date').val(nextDate);
+    });
+
+    // Reset form saat modal ditutup
+    $('#addDetailModal').on('hidden.bs.modal', function () {
+        $('#addDetailForm')[0].reset();
+        $('#add_minggu').val('');
+    });
+
+    // Simpan data baru via AJAX
+    $('#addDetailForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const $btn = $('#btnAddDetail');
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: "{{ route('stability-details.store') }}",
+            method: 'POST',
+            data: $(this).serialize(),
+            dataType: 'json',
+            success: function(response) {
+                if (response.success) {
+                    $('#addDetailModal').modal('hide');
+                    Swal.fire({
+                        title: 'Berhasil',
+                        text: response.message,
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false,
+                    }).then(function() {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire('Error', response.message, 'error');
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            },
+            error: function(xhr) {
+                let message = 'Terjadi kesalahan, silakan coba lagi';
+                if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                    const errors = Object.values(xhr.responseJSON.errors).flat();
+                    message = errors.join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
+                Swal.fire('Gagal', message, 'error');
+                $btn.prop('disabled', false).html(originalHtml);
             }
         });
     });

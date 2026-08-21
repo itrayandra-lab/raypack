@@ -2,173 +2,197 @@
 @section('title', $page)
 @section('content')
 
-@cannot('view stability headers')
-<div class="row">
-    <div class="col-md-12">
-        <div class="panel panel-warning">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
-            </div>
-            <div class="panel-body">
-                <div class="alert alert-warning">
-                    <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk mengakses halaman ini</h4>
-                    <p>Silakan hubungi administrator untuk mendapatkan akses ke modul <strong>{{ $page }}</strong>.</p>
-                    <hr>
-                    <p class="mb-0">
-                        <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
-                            <i class="fa fa-home"></i> Kembali ke Dashboard
-                        </a>
-                    </p>
+    @cannot('view stability headers')
+        <div class="row">
+            <div class="col-md-12">
+                <div class="panel panel-warning">
+                    <div class="panel-heading">
+                        <h3 class="panel-title"><i class="fa fa-exclamation-triangle"></i> Akses Ditolak</h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="alert alert-warning">
+                            <h4><i class="fa fa-lock"></i> Anda tidak memiliki izin untuk mengakses halaman ini</h4>
+                            <p>Silakan hubungi administrator untuk mendapatkan akses ke modul
+                                <strong>{{ $page }}</strong>.
+                            </p>
+                            <hr>
+                            <p class="mb-0">
+                                <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
+                                    <i class="fa fa-home"></i> Kembali ke Dashboard
+                                </a>
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-</div>
-@else
-<div class="row">
-    <div class="col-md-12">
-        <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-thermometer-half"></i> {{ $page }}
-                </h3>
-            </div>
-            <div class="panel-body">
-                <div class="alert alert-info">
-                    <i class="fa fa-info-circle"></i>
-                    <strong>Informasi:</strong> Halaman ini menampilkan semua stability test yang telah dibuat, dikelompokkan berdasarkan nomor formulasi. Anda dapat menambah stability test baru, melihat detail, atau mengedit data yang sudah ada.
-                </div>
+    @else
+        <div class="row">
+            <div class="col-md-12">
+                <div class="panel panel-primary">
+                    <div class="panel-heading">
+                        <h3 class="panel-title">
+                            <i class="fa fa-thermometer-half"></i> {{ $page }}
+                        </h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="alert alert-info">
+                            <i class="fa fa-info-circle"></i>
+                            <strong>Informasi:</strong> Halaman ini menampilkan semua stability test yang telah dibuat,
+                            dikelompokkan berdasarkan nomor formulasi. Anda dapat menambah stability test baru, melihat detail,
+                            atau mengedit data yang sudah ada.
+                        </div>
 
-                <div class="panel-action mb-3">
-                    @can('create stability headers')
-                    <a href="{{ route('stability-headers.create') }}" class="btn btn-success">
-                        <i class="fa fa-plus"></i> Buat Stability Test Baru
-                    </a>
-                    @endcan
-                </div>
+                        <div class="panel-action mb-3">
+                            @can('create stability headers')
+                                <a href="{{ route('stability-headers.create') }}" class="btn btn-success">
+                                    <i class="fa fa-plus"></i> Buat Stability Test Baru
+                                </a>
+                            @endcan
+                        </div>
 
-                <table id="stability-headers-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
-                    <thead>
-                        <tr>
-                            <th width="4%"></th>
-                            <th width="5%">No</th>
-                            <th width="18%">Formulasi</th>
-                            <th width="13%">Request</th>
-                            <th width="10%">Data No</th>
-                            <th width="10%">Tanggal Develop</th>
-                            <th width="10%">Hari</th>
-                            <th width="10%">Minggu Saat Ini</th>
-                            <th width="13%">Overall Status</th>
-                            @if(auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
-                            <th width="12%">Action</th>
-                            @endif
-                        </tr>
-                    </thead>
-                </table>
+                        <table id="stability-headers-table" class="table table-striped table-bordered dt-responsive nowrap"
+                            style="width:100%">
+                            <thead>
+                                <tr>
+                                    <th width="5%">No</th>
+                                    <th width="18%">Formulasi</th>
+                                    <th width="13%">Request</th>
+                                    <th width="10%">Data No</th>
+                                    <th width="10%">Tanggal Develop</th>
+                                    <th width="10%">Hari</th>
+                                    <th width="10%">Minggu Saat Ini</th>
+                                    <th width="13%">Overall Status</th>
+                                    @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
+                                        <th width="12%">Action</th>
+                                    @endif
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
-</div>
-@endcannot
+    @endcannot
 @endsection
 
 @push('scripts')
-<script>
-$(document).ready(function() {
-    @if(auth()->user()->can('view stability headers'))
-    const table = $('#stability-headers-table').DataTable({
-        processing: true,
-        serverSide: true,
-        ajax: {
-            url: "{{ route('stability-headers.index') }}",
-            error: function(xhr, error, code) {
-                console.log('Ajax error:', xhr.responseText);
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: 'Terjadi kesalahan saat memuat data: ' + xhr.status + ' ' + xhr.statusText
+    <script>
+        $(document).ready(function() {
+            @if (auth()->user()->can('view stability headers'))
+                const table = $('#stability-headers-table').DataTable({
+                    processing: true,
+                    serverSide: true,
+                    ajax: {
+                        url: "{{ route('stability-headers.index') }}",
+                        error: function(xhr, error, code) {
+                            console.log('Ajax error:', xhr.responseText);
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'Terjadi kesalahan saat memuat data: ' + xhr.status +
+                                    ' ' + xhr.statusText
+                            });
+                        }
+                    },
+                    columns: [{
+                            data: 'DT_RowIndex',
+                            name: 'DT_RowIndex',
+                            orderable: false,
+                            searchable: false
+                        },
+                        {
+                            data: 'formula_info',
+                            name: 'formula.formula_no'
+                        },
+                        {
+                            data: 'request_info',
+                            name: 'request.no_request'
+                        },
+                        {
+                            data: 'data_no',
+                            name: 'data_no'
+                        },
+                        {
+                            data: 'dev_date_display',
+                            name: 'dev_date'
+                        },
+                        {
+                            data: 'day',
+                            name: 'day'
+                        },
+                        {
+                            data: 'current_week_display',
+                            name: 'current_week_display',
+                            orderable: false
+                        },
+                        {
+                            data: 'overall_status_display',
+                            name: 'overall_status',
+                            orderable: false
+                        }
+                        @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
+                            , {
+                                data: 'action',
+                                name: 'action',
+                                orderable: false,
+                                searchable: false
+                            }
+                        @endif
+                    ],
+                    order: [
+                        [2, 'desc']
+                    ],
+                    pageLength: 25
                 });
-            }
-        },
-        columns: [
-            { data: 'expand', name: 'expand', orderable: false, searchable: false },
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'formula_info', name: 'formula.formula_no' },
-            { data: 'request_info', name: 'request.no_request' },
-            { data: 'data_no', name: 'data_no' },
-            { data: 'dev_date_display', name: 'dev_date' },
-            { data: 'day', name: 'day' },
-            { data: 'current_week_display', name: 'current_week_display', orderable: false },
-            { data: 'overall_status_display', name: 'overall_status', orderable: false }
-            @if(auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
-            ,{ data: 'action', name: 'action', orderable: false, searchable: false }
+
+                @if (auth()->user()->can('delete stability headers'))
+                    // Delete stability test
+                    $(document).on('click', '.delete-stability-header', function() {
+                        const id = $(this).data('id');
+
+                        Swal.fire({
+                            title: 'Hapus Stability Test?',
+                            text: 'Stability test ini akan dihapus dan tidak dapat dikembalikan!',
+                            icon: 'warning',
+                            showCancelButton: true,
+                            confirmButtonColor: '#d33',
+                            cancelButtonColor: '#3085d6',
+                            confirmButtonText: 'Ya, Hapus!',
+                            cancelButtonText: 'Batal'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                $.ajax({
+                                    url: "{{ route('stability-headers.destroy', ':id') }}"
+                                        .replace(':id', id),
+                                    method: 'DELETE',
+                                    data: {
+                                        _token: '{{ csrf_token() }}'
+                                    },
+                                    success: function(response) {
+                                        table.ajax.reload();
+                                        Swal.fire({
+                                            icon: 'success',
+                                            title: 'Terhapus!',
+                                            text: response.message,
+                                            timer: 2000,
+                                            showConfirmButton: false
+                                        });
+                                    },
+                                    error: function(xhr) {
+                                        Swal.fire({
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: xhr.responseJSON?.message ||
+                                                'Gagal menghapus stability test'
+                                        });
+                                    }
+                                });
+                            }
+                        });
+                    });
+                @endif
             @endif
-        ],
-        order: [[2, 'desc']],
-        pageLength: 25
-    });
-
-    // Child row: tampilkan daftar minggu saat tombol + diklik
-    $('#stability-headers-table tbody').on('click', 'td.details-control', function() {
-        const tr = $(this).closest('tr');
-        const row = table.row(tr);
-
-        if (row.child.isShown()) {
-            row.child.hide();
-            tr.removeClass('shown');
-            $(this).find('i').removeClass('fa-minus').addClass('fa-plus');
-        } else {
-            row.child(row.data().details_html).show();
-            tr.addClass('shown');
-            $(this).find('i').removeClass('fa-plus').addClass('fa-minus');
-        }
-    });
-    @endif
-
-    @if(auth()->user()->can('delete stability headers'))
-    // Delete stability test
-    $(document).on('click', '.delete-stability-header', function() {
-        const id = $(this).data('id');
-
-        Swal.fire({
-            title: 'Hapus Stability Test?',
-            text: 'Stability test ini akan dihapus dan tidak dapat dikembalikan!',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: "{{ route('stability-headers.destroy', ':id') }}".replace(':id', id),
-                    method: 'DELETE',
-                    data: {
-                        _token: '{{ csrf_token() }}'
-                    },
-                    success: function(response) {
-                        table.ajax.reload();
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Terhapus!',
-                            text: response.message,
-                            timer: 2000,
-                            showConfirmButton: false
-                        });
-                    },
-                    error: function(xhr) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus stability test'
-                        });
-                    }
-                });
-            }
         });
-    });
-    @endif
-});
-</script>
+    </script>
 @endpush

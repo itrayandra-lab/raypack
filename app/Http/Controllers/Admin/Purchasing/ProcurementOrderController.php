@@ -241,7 +241,7 @@ class ProcurementOrderController extends Controller
                     $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $html .= '<li><a href="' . route('procurement-orders.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> Print PDF</a></li>';
 
-                    if ($user->can('edit procurement orders') && in_array($r->status, ['Draft', 'Received'])) {
+                    if ($user->can('edit procurement orders')) {
                         $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
                     
@@ -257,7 +257,7 @@ class ProcurementOrderController extends Controller
                             $html .= '<li><a href="' . route('warehouse.retur-barang.show', $retur->id) . '"><i class="fa fa-undo text-warning"></i> Lihat Retur</a></li>';
                         }
                     }
-                    if ($user->can('delete procurement orders') && $r->status === 'Draft') {
+                    if ($user->can('delete procurement orders')) {
                         $html .= '<li class="divider"></li>';
                         $html .= '<li><a href="#" onclick="deletePO(' . $r->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
