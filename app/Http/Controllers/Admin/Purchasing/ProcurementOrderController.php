@@ -458,6 +458,9 @@ class ProcurementOrderController extends Controller
     public function destroy(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('delete procurement orders'), 403);
+        if ($procurementOrder->status === 'Received') {
+            return response()->json(['success' => false, 'message' => 'PO yang sudah diterima tidak dapat dihapus.'], 403);
+        }
         $procurementOrder->delete();
         return response()->json(['success' => true, 'message' => 'Pesanan Pembelian berhasil dihapus.']);
     }

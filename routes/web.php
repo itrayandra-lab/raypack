@@ -970,6 +970,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/{penerimaanPo}/edit-batch', 'editBatch')->name('edit-batch');
         Route::put('/{penerimaanPo}/batch',      'updateBatch')->name('update-batch');
         Route::get('/{penerimaanPo}',            'show')->name('show');
+        Route::delete('/{penerimaanPo}',         'destroy')->name('destroy');
+        Route::delete('/item/{poItemId}/all',    'destroyAllForItem')->name('destroy-all-for-item');
     });
 
     # Retur Barang ke Supplier
