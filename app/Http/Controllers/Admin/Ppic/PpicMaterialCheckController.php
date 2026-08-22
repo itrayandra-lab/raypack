@@ -202,7 +202,7 @@ class PpicMaterialCheckController extends Controller
                         $totalItems = $ingredientIds->count();
                         foreach ($checks as $i => $c) {
                             $reserves = $c->reserves->where('status', '!=', 'Cancelled');
-                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
+                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->merge($unlimitedIds)->unique()->intersect($ingredientIds)->count();
                             $consumedCount = $reserves->where('status', 'Consumed')->count();
 
                             $allBooked = $bookedItems >= $totalItems;

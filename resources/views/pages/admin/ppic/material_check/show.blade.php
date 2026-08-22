@@ -459,20 +459,7 @@
                         $(this).find('.col-stok').html('<span class="text-muted">' + detail.stok_gudang_formatted + '</span>');
                     }
 
-                    if (detail.pr_submitted) {
-                        $(this).find('.col-status').html('<span class="label label-warning">DIAJUKAN</span>');
-                        var sisa = Math.max(0, parseFloat((detail.qty_kebutuhan - detail.stok_gudang).toFixed(3)));
-                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + '</span>');
-                        var nama = $(this).find('strong').first().text().trim();
-                        var btnBatalkan = detail.po_sent ? '' :
-                            '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batalkan</button>';
-                        $(this).find('.col-aksi').html(
-                            '<div style="display:flex;gap:3px;align-items:center;">' +
-                            '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + detail.pr_item_id + '" data-nama="' + nama + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>' +
-                            btnBatalkan +
-                            '</div>'
-                        );
-                    } else if (detail.is_booked) {
+                    if (detail.is_booked) {
                         $(this).find('.col-status').html('<span class="label label-success">SUDAH DIBOOKING</span>');
                         $(this).find('.col-kekurangan').html('<span class="text-muted">-</span>');
                         if (detail.booked_consumed_qty > 0) {
@@ -482,6 +469,24 @@
                                 '<button type="button" class="btn btn-danger btn-xs btn-batal-booking" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batal Booking</button>'
                             );
                         }
+                    } else if (detail.pr_submitted && detail.status_ketersediaan === 'CUKUP') {
+                        $(this).find('.col-status').html('<span class="label label-warning">DIAJUKAN</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-muted">-</span>');
+                        $(this).find('.col-aksi').html(
+                            '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" title="Bahan sudah ready di gudang, silakan booking"><i class="fa fa-bookmark"></i> Ajukan Booking</button>'
+                        );
+                    } else if (detail.pr_submitted) {
+                        $(this).find('.col-status').html('<span class="label label-warning">DIAJUKAN</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + '</span>');
+                        var namaPr = $(this).find('strong').first().text().trim();
+                        var btnBatalkan = detail.po_sent ? '' :
+                            '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batalkan</button>';
+                        $(this).find('.col-aksi').html(
+                            '<div style="display:flex;gap:3px;align-items:center;">' +
+                            '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + detail.pr_item_id + '" data-nama="' + namaPr + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>' +
+                            btnBatalkan +
+                            '</div>'
+                        );
                     } else if (detail.is_unlimited || detail.status_ketersediaan === 'CUKUP') {
                         $(this).find('.col-status').html('<span class="label label-success">' + (detail.is_unlimited ? 'UNLIMITED' : 'CUKUP') + '</span>');
                         $(this).find('.col-kekurangan').html('<span class="text-muted">-</span>');
@@ -516,7 +521,7 @@
                 var kurang = res.details.filter(function(d) { return d.status_ketersediaan === 'KURANG'; }).length;
                 var eligiblePr = res.details.filter(function(d) { return d.status_ketersediaan === 'KURANG' && !d.pr_submitted; }).length;
                 var eligibleBooking = res.details.filter(function(d) { return d.status_ketersediaan === 'CUKUP' && !d.is_unlimited && !d.is_booked; }).length;
-                var eligibleCancelPr = res.details.filter(function(d) { return d.pr_submitted && !d.po_sent; }).length;
+                var eligibleCancelPr = res.details.filter(function(d) { return d.pr_submitted && !d.po_sent && d.status_ketersediaan !== 'CUKUP'; }).length;
                 var eligibleCancelBooking = res.details.filter(function(d) { return d.booked_pending_qty > 0; }).length;
                 var eligibleKonfirmasi = res.details.filter(function(d) { return d.status_ketersediaan === 'KURANG'; }).length;
                 $('#bulk-pr-count').text(eligiblePr);
@@ -803,7 +808,7 @@
                 return;
             }
             var eligible = lastPreviewData.details.filter(function(d) {
-                return d.pr_submitted && !d.po_sent;
+                return d.pr_submitted && !d.po_sent && d.status_ketersediaan !== 'CUKUP';
             });
             if (eligible.length === 0) {
                 Swal.fire('Info', 'Tidak ada pengajuan yang bisa dibatalkan.', 'info');
