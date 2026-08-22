@@ -27,7 +27,7 @@ function loadPreview() {
 
             // ── Sisa Stok ───────────────────────────────────────────────
             var stokHtml = '';
-            if (d.is_booked) {
+            if (d.is_booked || d.is_partially_booked) {
                 if (d.booked_pending_qty > 0) {
                     stokHtml += '<span class="text-success"><i class="fa fa-lock"></i> <strong>' + fmtNum(d.booked_pending_qty) + ' unit dibooking</strong></span>';
                     $.each(d.booked_pending_details, function(j, bd) {
@@ -53,6 +53,12 @@ function loadPreview() {
                 } else {
                     statusHtml = '<span class="label label-info"><i class="fa fa-bookmark"></i> Dibooking</span>';
                 }
+            } else if (d.is_partially_booked) {
+                var statusPartialHtml = '<span class="label label-info"><i class="fa fa-bookmark"></i> BOOKING SEBAGIAN</span>';
+                if (d.pr_submitted) {
+                    statusPartialHtml = '<span class="label label-warning">DIAJUKAN</span> <span class="label label-info"><i class="fa fa-bookmark"></i> BOOKING SEBAGIAN</span>';
+                }
+                statusHtml = statusPartialHtml;
             } else if (d.status_ketersediaan === 'CUKUP') {
                 statusHtml = '<span class="label label-success">CUKUP</span>';
             } else if (d.pr_submitted) {
@@ -79,19 +85,50 @@ function loadPreview() {
                 } else {
                     aksiHtml = '<button type="button" class="btn btn-danger btn-xs btn-batal-alokasi" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-url="{{ route('ppic.packaging-check.cancel-booking', $check->id) }}"><i class="fa fa-times"></i> Batal Booking</button>';
                 }
+            } else if (d.is_partially_booked) {
+                aksiHtml = '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">';
+                if (!d.reserve_consumed) {
+                    aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batal-alokasi" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-url="{{ route('ppic.packaging-check.cancel-booking', $check->id) }}"><i class="fa fa-times"></i> Batal Booking</button>';
+                }
+                if (d.stok_gudang > 0 && d.sisa_kebutuhan > 0) {
+                    var maxTopUpPk = d.sisa_kebutuhan !== null && d.sisa_kebutuhan !== undefined ? d.sisa_kebutuhan : d.selisih_kekurangan;
+                    aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + d.id + '" data-packaging-type-id="' + d.packaging_type_id + '" data-qty="' + maxTopUpPk + '" data-stok="' + d.stok_gudang + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" title="Booking sisa stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
+                }
+                if (!d.pr_submitted && d.selisih_kekurangan > 0) {
+                    aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + d.id + '" data-qty="' + d.selisih_kekurangan + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" data-supplier-id="' + (d.supplier_id || '') + '" data-packaging-type-id="' + d.packaging_type_id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                }
+                if (d.pr_submitted) {
+                    aksiHtml += '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + d.pr_item_id + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-history"></i> Progress</button>';
+                    aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batal-ajukan" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-times"></i></button>';
+                }
+                aksiHtml += '</div>';
             } else if (d.status_ketersediaan === 'CUKUP') {
                 aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + d.id + '" data-packaging-type-id="' + d.packaging_type_id + '" data-qty="' + d.qty_kebutuhan + '" data-stok="' + d.stok_gudang + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-bookmark"></i> Booking</button>';
             } else if (d.pr_submitted) {
-                var batalBtn = '<button type="button" class="btn btn-danger btn-xs btn-batal-ajukan" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-times"></i></button>';
-                var progressBtn = '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + d.pr_item_id + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-history"></i> Progress</button>';
-                aksiHtml = '<div style="display:flex;gap:3px;">' + progressBtn + batalBtn + '</div>';
+                aksiHtml = '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">';
+                if (d.stok_gudang > 0 && d.selisih_kekurangan > 0) {
+                    var maxPrBook = Math.min(d.selisih_kekurangan, d.stok_gudang);
+                    aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + d.id + '" data-packaging-type-id="' + d.packaging_type_id + '" data-qty="' + maxPrBook + '" data-stok="' + d.stok_gudang + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" title="Booking sisa stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
+                }
+                aksiHtml += '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + d.pr_item_id + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-history"></i> Progress</button>';
+                aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batal-ajukan" data-detail-id="' + d.id + '" data-check-id="{{ $check->id }}" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '"><i class="fa fa-times"></i></button>';
+                aksiHtml += '</div>';
             } else {
-                aksiHtml = '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + d.id + '" data-qty="' + d.selisih_kekurangan + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" data-supplier-id="' + (d.supplier_id || '') + '" data-packaging-type-id="' + d.packaging_type_id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                aksiHtml = '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">';
+                if (d.stok_gudang > 0) {
+                    var maxPartialPk = Math.min(d.selisih_kekurangan, d.stok_gudang);
+                    aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + d.id + '" data-packaging-type-id="' + d.packaging_type_id + '" data-qty="' + maxPartialPk + '" data-stok="' + d.stok_gudang + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" title="Booking sebagian dari stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
+                }
+                aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + d.id + '" data-qty="' + d.selisih_kekurangan + '" data-nama="' + $('<span>').text(d.nama_kemasan).html() + '" data-supplier-id="' + (d.supplier_id || '') + '" data-packaging-type-id="' + d.packaging_type_id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                aksiHtml += '</div>';
             }
             $tr.find('.col-aksi').html(aksiHtml);
 
             // ── Counter ────────────────────────────────────────────────
             if (d.is_booked) { cukup++; }
+            else if (d.is_partially_booked) {
+                if (d.status_ketersediaan === 'CUKUP') { cukup++; } else { kurang++; }
+            }
             else if (d.status_ketersediaan === 'CUKUP') { cukup++; eligibleBooking++; }
             else if (d.pr_submitted) { /* sudah diajukan */ }
             else { kurang++; eligiblePr++; }
@@ -1556,7 +1593,7 @@ $('#btn-bulk-booking').on('click', function() {
 
     var eligibleRows = [];
     $.each(lastPreviewData.details, function(i, d) {
-        if (d.is_booked) return;
+        if (d.is_booked || d.is_partially_booked) return;
         if (d.status_ketersediaan !== 'CUKUP') return;
 
         eligibleRows.push({

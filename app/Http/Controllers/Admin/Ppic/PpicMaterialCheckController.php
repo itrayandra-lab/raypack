@@ -1203,9 +1203,18 @@ class PpicMaterialCheckController extends Controller
             $consumedQty = (float) ($consumedIngredientIds->get($need['ingredient_master_id']) ?? 0);
             $totalBooked = $pendingQty + $consumedQty;
             $isBooked = $totalBooked >= round($need['qty_kebutuhan'], 3);
+            $isPartiallyBooked = !$isBooked && !$isUnlimited && $totalBooked > 0;
             if ($isBooked) {
                 $status = 'CUKUP';
                 $kekurangan = 0;
+            } elseif ($isPartiallyBooked) {
+                $sisaKebutuhan = round($need['qty_kebutuhan'], 3) - $totalBooked;
+                if ($sisaKebutuhan <= round((float) $need['stok_gudang'], 3)) {
+                    $status = 'CUKUP';
+                    $kekurangan = 0;
+                } else {
+                    $kekurangan = round($sisaKebutuhan - (float) $need['stok_gudang'], 3);
+                }
             }
 
             $pendingDetails = $bookedPendingDetails ? $bookedPendingDetails->get($need['ingredient_master_id']) : collect();
@@ -1224,12 +1233,14 @@ class PpicMaterialCheckController extends Controller
                 'status_ketersediaan' => $status,
                 'selisih_kekurangan' => $kekurangan,
                 'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
+                'sisa_kebutuhan' => $totalBooked > 0 ? round(max(0, $need['qty_kebutuhan'] - $totalBooked), 3) : null,
                 'is_unlimited' => $isUnlimited,
                 'is_sample' => $isSample,
                 'pr_submitted' => !is_null($existing),
                 'pr_item_id' => $existing?->pr_item_id,
                 'po_sent' => $poSent,
                 'is_booked' => $isBooked,
+                'is_partially_booked' => $isPartiallyBooked,
                 'booked_pending_qty' => $pendingQty,
                 'booked_pending_qty_formatted' => QuantityFormatter::formatGoogleSheet($pendingQty),
                 'booked_consumed_qty' => $consumedQty,
@@ -2373,7 +2384,7 @@ class PpicMaterialCheckController extends Controller
                         ->where('status', '!=', 'Cancelled')
                         ->pluck('stock.ingredientTechnical.ingredient_master_id')
                         ->unique();
-                    $terbooking = $bookedIngredientIds->count() + $unlimitedIds->count();
+                    $terbooking = $bookedIngredientIds->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $kurang = $total - $terbooking;
                     $cukup = $terbooking;
 
@@ -2394,7 +2405,7 @@ class PpicMaterialCheckController extends Controller
                         : collect();
                     $activeReserves = $check->reserves->where('status', '!=', 'Cancelled');
                     $bookedIds = $activeReserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique();
-                    $terbooking = $bookedIds->count() + $unlimitedIds->count();
+                    $terbooking = $bookedIds->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
                     $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
 
@@ -2423,7 +2434,7 @@ class PpicMaterialCheckController extends Controller
                         ? IngredientsTechnical::whereIn('ingredient_master_id', $allIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique()
                         : collect();
                     $reserves = $check->reserves->where('status', '!=', 'Cancelled');
-                    $bookedCount = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
+                    $bookedCount = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $totalCount = $allIds->count();
                     $consumedCount = $reserves->where('status', 'Consumed')->count();
                     $allBooked = $bookedCount >= $totalCount;
