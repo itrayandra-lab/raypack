@@ -41,7 +41,7 @@ class QcController extends Controller
         if ($request->ajax()) {
             $statusFilter = $request->get('status_filter', 'antrian');
             $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
-                ->orderBy('date_in', 'desc');
+                ->orderBy('last_updated', 'desc');
 
             // Filter status dari card
             if ($statusFilter === 'antrian') {
@@ -148,14 +148,17 @@ class QcController extends Controller
 
         $statusFilter = $request->get('status_filter', 'antrian');
 
-        $baseQuery = Stock::whereIn('status_qc', ['Check QC', 'Karantina']);
+        $countQuery = Stock::query();
+        if ($warehouseFilter) {
+            $countQuery->where('warehouses_category', $warehouseFilter);
+        }
         $statusCounts = [
-            'check_qc'  => (clone $baseQuery)->where('status_qc', 'Check QC')->count(),
-            'karantina' => (clone $baseQuery)->where('status_qc', 'Karantina')->count(),
-            'release'   => Stock::where('status_qc', 'Release')->count(),
-            'tolak'     => Stock::where('status_qc', 'Tolak')->count(),
+            'check_qc'  => (clone $countQuery)->where('status_qc', 'Check QC')->count(),
+            'karantina' => (clone $countQuery)->where('status_qc', 'Karantina')->count(),
+            'release'   => (clone $countQuery)->where('status_qc', 'Release')->count(),
+            'tolak'     => (clone $countQuery)->where('status_qc', 'Tolak')->count(),
         ];
-        $totalCount = (clone $baseQuery)->count();
+        $totalCount = (clone $countQuery)->whereIn('status_qc', ['Check QC', 'Karantina'])->count();
 
         $page = $pageTitle;
         return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter'));
