@@ -548,9 +548,6 @@ class PpicMaterialCheckController extends Controller
         $emptyResponse = [
             'match_by' => null,
             'match_label' => null,
-            'total_po' => 0,
-            'total_qty' => 0,
-            'current_po_ke' => null,
             'pos' => [],
         ];
 
@@ -565,43 +562,11 @@ class PpicMaterialCheckController extends Controller
         $matchBy = 'name';
         $matchLabel = 'nama produk sama';
 
-        $nameCondition = [mb_strtolower($currentName)];
-
-        $aggregateQuery = function () use ($nameCondition, $statusCodes) {
-            return DB::table('t_purchase_orders_items')
-                ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
-                ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', $nameCondition)
-                ->whereIn('t_purchase_orders_items.purchase_orders_id', function ($q) use ($statusCodes) {
-                    $q->select('id')
-                        ->from('t_purchase_orders')
-                        ->whereIn('status_order_id', function ($q2) use ($statusCodes) {
-                            $q2->select('id')->from('m_attribute')->whereIn('code', $statusCodes);
-                        });
-                });
-        };
-
-        $totalPo = (clone $aggregateQuery())->distinct()->count('t_purchase_orders_items.purchase_orders_id');
-        if ($totalPo === 0) {
-            return response()->json($emptyResponse + ['match_by' => $matchBy, 'match_label' => $matchLabel]);
-        }
-
-        $totalQty = (clone $aggregateQuery())->sum('t_purchase_orders_items.qty');
-
-        $currentDate = optional($poItem->purchaseOrder->po_date)->format('Y-m-d');
-        $newerCount = 0;
-        if ($currentDate) {
-            $newerCount = (clone $aggregateQuery())
-                ->join('t_purchase_orders', 't_purchase_orders.id', '=', 't_purchase_orders_items.purchase_orders_id')
-                ->where('t_purchase_orders.po_date', '>', $currentDate)
-                ->distinct()
-                ->count('t_purchase_orders_items.purchase_orders_id');
-        }
-
         $maxRows = 500;
         $otherItems = PurchaseOrderItem::query()
             ->select('t_purchase_orders_items.*')
             ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
-            ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', $nameCondition)
+            ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', [mb_strtolower($currentName)])
             ->whereHas('purchaseOrder.statusOrder', function ($q) use ($statusCodes) {
                 $q->whereIn('code', $statusCodes);
             })
@@ -611,6 +576,9 @@ class PpicMaterialCheckController extends Controller
             ->get();
 
         $productIds = $otherItems->pluck('product_id')->filter()->unique()->values();
+        if ($otherItems->isEmpty()) {
+            return response()->json($emptyResponse + ['match_by' => $matchBy, 'match_label' => $matchLabel]);
+        }
         $latestHistory = $productIds->isNotEmpty()
             ? ProductHistory::whereIn('product_id', $productIds)
                 ->select('product_id', 'status', 'no_bpom', 'no_halal', 'no_kemenkes', 'created_at')
@@ -659,10 +627,6 @@ class PpicMaterialCheckController extends Controller
         return response()->json([
             'match_by' => $matchBy,
             'match_label' => $matchLabel,
-            'total_po' => $totalPo,
-            'total_qty' => (float) $totalQty,
-            'current_po_ke' => $newerCount + 1,
-            'truncated' => $pos->count() < $totalPo,
             'pos' => $pos,
         ]);
     }
