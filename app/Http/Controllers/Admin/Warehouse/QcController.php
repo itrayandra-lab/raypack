@@ -111,9 +111,6 @@ class QcController extends Controller
                 if (auth()->user()->can('qc.process')) {
                     $btn .= '<a href="' . route('warehouse.qc.proses', $stock) . '" class="btn btn-xs btn-primary"><i class="fa fa-flask"></i> Proses QC</a>';
                 }
-                if (auth()->user()->can('qc.view')) {
-                    $btn .= ' <a href="' . route('warehouse.qc.riwayat') . '?search=' . $stock->batch_number . '" class="btn btn-xs btn-default" title="Lihat Riwayat"><i class="fa fa-history"></i></a>';
-                }
                 return $btn;
             })
                 // Filter untuk pencarian bawaan DataTables (kolom "Cari:")
