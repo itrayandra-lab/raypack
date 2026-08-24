@@ -39,12 +39,11 @@ class QcController extends Controller
         $pageTitle = $pageMap[$routeName] ?? 'QC - Antrian';
 
         if ($request->ajax()) {
+            $statusFilter = $request->get('status_filter', 'antrian');
             $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
-                ->whereIn('status_qc', ['Check QC', 'Karantina'])
                 ->orderBy('date_in', 'desc');
 
             // Filter status dari card
-            $statusFilter = $request->get('status_filter', 'antrian');
             if ($statusFilter === 'antrian') {
                 $query->whereIn('status_qc', ['Check QC', 'Karantina']);
             } elseif ($statusFilter === 'semua') {
@@ -103,7 +102,7 @@ class QcController extends Controller
                         : $s->supplier->supplier_name;
                 })
                 ->addColumn('status_badge', function ($stock) {
-                    $badgeMap = ['Check QC' => 'warning', 'Karantina' => 'info'];
+                    $badgeMap = ['Check QC' => 'warning', 'Karantina' => 'info', 'Release' => 'success', 'Tolak' => 'danger'];
                     $badge = $badgeMap[$stock->status_qc] ?? 'default';
                     return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
                 })

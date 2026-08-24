@@ -216,23 +216,7 @@ class StockService
             if ($status === 'Release') {
                 $stock->qty_available = max(0, $stock->qty_total - $stock->qty_reserved);
             } elseif ($status === 'Tolak') {
-                $qtyTotal = $stock->qty_total;
                 $stock->qty_available = 0;
-
-StockMovement::create([
-                 'stock_id'         => $locked->id,
-                 'transaction_date' => now()->toDateString(),
-                 'batch_number'     => $locked->batch_number,
-                 'movement_type'    => 'Keluar',
-                 'qty_change'       => -$qty,
-                 'original_qty'     => $qty,
-                 'converted_qty'    => $qty,
-                 'original_uom_id'  => $locked->uom_id,
-                 'converted_uom_id' => $locked->uom_id,
-                 'reference_no'     => $referenceNo,
-                 'notes'            => $sisa > 0 ? "Partial release. Sisa {$sisa} dikembalikan ke stok." : null,
-                 'created_by'       => $userId,
-             ]);
             } elseif ($status === 'Karantina') {
                 $stock->qty_available = 0;
             }

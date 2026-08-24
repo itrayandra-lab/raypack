@@ -161,7 +161,8 @@ class PpicMaterialCheckController extends Controller
                     $nettoFormatted = $netto == floor($netto) ? number_format($netto, 0, ',', '.') : rtrim(number_format($netto, 3, ',', '.'), '0');
                     $satuan = $item->uom ? $item->uom->symbol : '';
 
-                    $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>';
+                    $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>'
+                        . ' <button type="button" class="btn btn-default btn-xs btn-repeat-history" data-po-item="' . $item->id . '" title="Lihat Repeat Order" style="padding:1px 5px;font-size:11px;"><i class="fa fa-history" style="color:#8bc34a;"></i></button>';
 
                     $statusIcon = match ($item->status_po_ingredient) {
                         'pending' => '<i class="fa fa-clock-o" style="color:#6c757d;"></i> Pending',
@@ -177,7 +178,10 @@ class PpicMaterialCheckController extends Controller
                     $formulaNo = $item->formula ? $item->formula->formula_no : '-';
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
                     $badge = $isVerified ? '<span class="label label-success">Terverifikasi</span>' : '<span class="label label-warning">Verifikasi RND</span>';
-                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge;
+                    $noteHtml = !empty($item->notes)
+                        ? '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' . e($item->notes) . '</div>'
+                        : '';
+                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge . $noteHtml;
                 })
                 ->addColumn('progress', function ($item) {
                     $checks = $item->materialChecks;
@@ -562,7 +566,7 @@ class PpicMaterialCheckController extends Controller
         $matchBy = 'name';
         $matchLabel = 'nama produk sama';
 
-        $maxRows = 500;
+        $maxRows = 1000;
         $otherItems = PurchaseOrderItem::query()
             ->select('t_purchase_orders_items.*')
             ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
@@ -614,6 +618,7 @@ class PpicMaterialCheckController extends Controller
                     'produk' => $produkDisplay,
                     'formula_no' => optional($first->formula)->formula_no,
                     'status_verif' => $first->status_verif,
+                    'verif_note' => $first->notes,
                     'notif_status' => $notifStatus,
                     'notif_no' => $notifNo,
                     'notif_date' => optional($hist?->created_at)->format('d/m/Y'),

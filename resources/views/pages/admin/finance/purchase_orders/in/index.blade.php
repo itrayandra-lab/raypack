@@ -739,11 +739,19 @@ function deleteData(id) {
                 },
                 success: function(response) {
                     $('#po-table').DataTable().ajax.reload();
-                    Swal.fire(
-                        'Deleted!',
-                        'Your file has been deleted.',
-                        'success'
-                    )
+                    if (response.success) {
+                        Swal.fire(
+                            'Deleted!',
+                            response.message || 'Your file has been deleted.',
+                            'success'
+                        );
+                    } else {
+                        Swal.fire(
+                            'Gagal!',
+                            response.message || 'Something went wrong.',
+                            'error'
+                        );
+                    }
                 },
                 error: function(xhr) {
                     Swal.fire(

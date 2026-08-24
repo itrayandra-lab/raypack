@@ -683,6 +683,9 @@
                         : (p.status_verif
                             ? '<span class="label label-warning" style="font-size:10px;">Verifikasi RND</span>'
                             : '<span class="text-muted">-</span>');
+                    if (p.verif_note) {
+                        verifBadge += '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;white-space:normal;text-align:left;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' + esc(p.verif_note) + '</div>';
+                    }
                     var nettoVal = parseFloat(p.netto) || 0;
                     var nettoFmt = nettoVal % 1 === 0 ? formatNum(nettoVal) : ('' + nettoVal).replace('.', ',');
 

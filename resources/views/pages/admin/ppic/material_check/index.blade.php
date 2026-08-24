@@ -266,6 +266,38 @@
         </div>
     </div>
 </div>
+<div class="modal fade" id="modal-repeat-history" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document" style="width:96%;max-width:1500px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-history" style="color:#8bc34a;"></i> Riwayat Repeat Order</h4>
+            </div>
+            <div class="modal-body">
+                <div id="repeat-history-info" style="margin-bottom:8px;font-size:12px;color:#555;"></div>
+                <div id="repeat-history-scroll" style="max-height:65vh;overflow:auto;">
+                    <table class="table table-condensed table-striped" style="font-size:12px;margin-bottom:0;">
+                        <thead>
+                            <tr>
+                                <th>No PO</th>
+                                <th>Kat.</th>
+                                <th>Tanggal</th>
+                                <th class="text-right">Qty</th>
+                                <th class="text-right">Netto</th>
+                                <th>Produk</th>
+                                <th>Formulasi</th>
+                                <th>Verif</th>
+                                <th>Notif</th>
+                            </tr>
+                        </thead>
+                        <tbody id="repeat-history-body"></tbody>
+                    </table>
+                </div>
+                <div id="repeat-history-pager"></div>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 
@@ -424,6 +456,113 @@ $(document).ready(function () {
             var short = words.slice(0, 3).join(' ') + '…';
             $span.text(short).append(' <span class="notes-toggle" style="color:#337ab7;cursor:pointer;text-decoration:none;">lagi</span>');
         }
+    });
+
+    function escRepeat(s) {
+        return $('<div>').text(s == null ? '' : String(s)).html();
+    }
+
+    var repeatData = [];
+    var repeatPage = 1;
+    var repeatTotalPages = 1;
+    var REPEAT_PAGE_SIZE = 10;
+
+    function renderRepeatRows() {
+        repeatTotalPages = Math.max(1, Math.ceil(repeatData.length / REPEAT_PAGE_SIZE));
+        if (repeatPage > repeatTotalPages) repeatPage = repeatTotalPages;
+        var start = (repeatPage - 1) * REPEAT_PAGE_SIZE;
+        var slice = repeatData.slice(start, start + REPEAT_PAGE_SIZE);
+        var rows = '';
+        $.each(slice, function (i, p) {
+            var s = (p.status || '').toLowerCase();
+            var stColor = s.indexOf('selesai') === 0 ? '#5cb85c' : (s.indexOf('proses') === 0 ? '#f0ad4e' : '#337ab7');
+            var verifBadge = p.status_verif === 'VERIFIED_FORM'
+                ? '<span class="label label-success" style="font-size:10px;">Terverifikasi</span>'
+                : (p.status_verif
+                    ? '<span class="label label-warning" style="font-size:10px;">Verifikasi RND</span>'
+                    : '<span class="text-muted">-</span>');
+            if (p.verif_note) {
+                verifBadge += '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;white-space:normal;text-align:left;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' + escRepeat(p.verif_note) + '</div>';
+            }
+            var nettoVal = parseFloat(p.netto) || 0;
+            var nettoFmt = nettoVal % 1 === 0 ? Number(nettoVal).toLocaleString('id-ID') : ('' + nettoVal).replace('.', ',');
+            var qtyVal = parseFloat(p.qty) || 0;
+            var notifHtml = '<span class="text-muted">-</span>';
+            if (p.notif_status) {
+                var ns = p.notif_status.toLowerCase();
+                var nColor = ns.indexOf('selesai') === 0 ? '#5cb85c' : (ns.indexOf('proses') === 0 ? '#f0ad4e' : '#999');
+                notifHtml = '<span class="label label-default" style="font-size:10px;background:' + nColor + ';color:#fff;">' + escRepeat(p.notif_status) + '</span>';
+                var sub = [];
+                if (p.notif_no) sub.push(escRepeat(p.notif_no));
+                if (p.notif_date) sub.push(escRepeat(p.notif_date));
+                if (sub.length) notifHtml += '<div style="font-size:10px;color:#888;">' + sub.join(' · ') + '</div>';
+            }
+            rows += '<tr' + (p.is_current ? ' style="background-color:#fcf8e3;"' : '') + '>';
+            rows += '<td style="white-space:nowrap;"><a href="' + p.url + '" target="_blank"><i class="fa fa-file-text-o"></i> ' + escRepeat(p.po_number) + '</a>' +
+                (p.is_current
+                    ? ' <span class="label label-success" style="font-size:10px;"><i class="fa fa-hand-o-left"></i> PO ini</span>'
+                    : ' <span class="label label-default" style="font-size:10px;background:' + stColor + ';color:#fff;">' + escRepeat(p.status) + '</span>') + '</td>';
+            rows += '<td style="text-align:center;white-space:nowrap;"><span class="label label-default" style="font-size:10px;">' + escRepeat(p.kategori || '-') + '</span></td>';
+            rows += '<td style="white-space:nowrap;">' + escRepeat(p.po_date) + '</td>';
+            rows += '<td style="text-align:right;white-space:nowrap;"><strong>' + qtyVal.toLocaleString('id-ID') + '</strong> pcs</td>';
+            rows += '<td style="text-align:right;white-space:nowrap;">' + nettoFmt + ' ' + escRepeat(p.uom || '') + '</td>';
+            rows += '<td>' + escRepeat(p.produk) + '</td>';
+            rows += '<td style="white-space:nowrap;">' + (p.formula_no ? '<strong>' + escRepeat(p.formula_no) + '</strong>' : '<span class="text-muted">-</span>') + '</td>';
+            rows += '<td>' + verifBadge + '</td>';
+            rows += '<td>' + notifHtml + '</td>';
+            rows += '</tr>';
+        });
+        $('#repeat-history-body').html(rows);
+
+        var $pager = $('#repeat-history-pager');
+        if (repeatTotalPages <= 1) {
+            $pager.empty();
+        } else {
+            var from = start + 1;
+            var to = Math.min(start + REPEAT_PAGE_SIZE, repeatData.length);
+            var html = '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:12px;">';
+            html += '<div class="text-muted">Menampilkan ' + from.toLocaleString('id-ID') + '&ndash;' + to.toLocaleString('id-ID') + ' dari <strong>' + repeatData.length.toLocaleString('id-ID') + '</strong> PO · Halaman <strong>' + repeatPage + '</strong> / ' + repeatTotalPages + '</div>';
+            html += '<div>';
+            html += '<button type="button" class="btn btn-default btn-xs rp-prev"' + (repeatPage <= 1 ? ' disabled' : '') + '><i class="fa fa-angle-left"></i> Sebelumnya</button> ';
+            html += '<button type="button" class="btn btn-default btn-xs rp-next"' + (repeatPage >= repeatTotalPages ? ' disabled' : '') + '>Berikutnya <i class="fa fa-angle-right"></i></button>';
+            html += '</div></div>';
+            $pager.html(html);
+        }
+    }
+
+    $(document).on('click', '#repeat-history-pager .rp-prev', function () {
+        if (repeatPage > 1) { repeatPage--; renderRepeatRows(); $('#repeat-history-scroll').scrollTop(0); }
+    });
+    $(document).on('click', '#repeat-history-pager .rp-next', function () {
+        if (repeatPage < repeatTotalPages) { repeatPage++; renderRepeatRows(); $('#repeat-history-scroll').scrollTop(0); }
+    });
+
+    $(document).on('click', '.btn-repeat-history', function () {
+        var poItemId = $(this).data('po-item');
+        var $icon = $(this).find('i.fa-history');
+        $icon.addClass('fa-spin');
+        $('#repeat-history-body').html('<tr><td colspan="9" class="text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</td></tr>');
+        $('#repeat-history-info').text('');
+        $('#repeat-history-pager').empty();
+        $.getJSON('{{ route('ppic.material-check.repeat-orders') }}', { po_item_id: poItemId }, function (res) {
+            repeatData = res.pos || [];
+            repeatPage = 1;
+            $('#repeat-history-info').html(repeatData.length && res.match_label
+                ? '<i class="fa fa-info-circle"></i> Kecocokan: <strong>' + escRepeat(res.match_label) + '</strong> · Total <strong>' + repeatData.length.toLocaleString('id-ID') + '</strong> PO'
+                : '');
+            if (!repeatData.length) {
+                $('#repeat-history-body').html('<tr><td colspan="9" class="text-muted text-center">Belum ada riwayat repeat order</td></tr>');
+                $('#repeat-history-pager').empty();
+            } else {
+                renderRepeatRows();
+            }
+            $('#modal-repeat-history').modal('show');
+        }).fail(function () {
+            $('#repeat-history-body').html('<tr><td colspan="9" class="text-danger text-center">Gagal memuat riwayat repeat order.</td></tr>');
+            $('#modal-repeat-history').modal('show');
+        }).always(function () {
+            $icon.removeClass('fa-spin');
+        });
     });
 });
 </script>
