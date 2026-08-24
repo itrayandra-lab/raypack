@@ -1128,6 +1128,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/', [PpicMaterialCheckController::class, 'index'])->name('index')->middleware('permission:ppic.material-check.view');
             Route::get('/create', [PpicMaterialCheckController::class, 'create'])->name('create')->middleware('permission:ppic.material-check.create');
             Route::get('/get-formula-spec/{formulaId}', [PpicMaterialCheckController::class, 'getFormulaSpec'])->name('get-formula-spec');
+            Route::get('/repeat-orders', [PpicMaterialCheckController::class, 'getRepeatOrders'])->name('repeat-orders');
             Route::get('/calculate-preview', [PpicMaterialCheckController::class, 'calculatePreview'])->name('calculate-preview');
             Route::post('/store', [PpicMaterialCheckController::class, 'store'])->name('store');
             Route::get('/get-pr-progress', [PpicMaterialCheckController::class, 'getPrProgress'])->name('get-pr-progress');

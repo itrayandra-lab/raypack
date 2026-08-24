@@ -19,6 +19,7 @@ use App\Models\PpicMaterialCheckDetail;
 use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\ProcurementOrder;
 use App\Models\Product;
+use App\Models\ProductHistory;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
@@ -529,6 +530,141 @@ class PpicMaterialCheckController extends Controller
             });
 
         return response()->json($history);
+    }
+
+    public function getRepeatOrders(Request $request)
+    {
+        $request->validate([
+            'po_item_id' => 'required|integer',
+        ]);
+
+        $poItem = PurchaseOrderItem::with('purchaseOrder.category', 'purchaseOrder.statusOrder', 'purchaseOrder.customer')
+            ->find($request->po_item_id);
+        if (!$poItem) {
+            return response()->json(['error' => 'PO item tidak ditemukan'], 404);
+        }
+
+        $statusCodes = ['CONFIRMED_PO', 'PROCESSING_PO', 'DONE_PO', 'CONFIRM_PO', 'PROCESS_PO'];
+        $emptyResponse = [
+            'match_by' => null,
+            'match_label' => null,
+            'total_po' => 0,
+            'total_qty' => 0,
+            'current_po_ke' => null,
+            'pos' => [],
+        ];
+
+        if ($poItem->product?->name && trim($poItem->product->name) !== '') {
+            $currentName = trim($poItem->product->name);
+        } elseif ($poItem->description && trim($poItem->description) !== '') {
+            $currentName = trim($poItem->description);
+        } else {
+            return response()->json($emptyResponse);
+        }
+
+        $matchBy = 'name';
+        $matchLabel = 'nama produk sama';
+
+        $nameCondition = [mb_strtolower($currentName)];
+
+        $aggregateQuery = function () use ($nameCondition, $statusCodes) {
+            return DB::table('t_purchase_orders_items')
+                ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
+                ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', $nameCondition)
+                ->whereIn('t_purchase_orders_items.purchase_orders_id', function ($q) use ($statusCodes) {
+                    $q->select('id')
+                        ->from('t_purchase_orders')
+                        ->whereIn('status_order_id', function ($q2) use ($statusCodes) {
+                            $q2->select('id')->from('m_attribute')->whereIn('code', $statusCodes);
+                        });
+                });
+        };
+
+        $totalPo = (clone $aggregateQuery())->distinct()->count('t_purchase_orders_items.purchase_orders_id');
+        if ($totalPo === 0) {
+            return response()->json($emptyResponse + ['match_by' => $matchBy, 'match_label' => $matchLabel]);
+        }
+
+        $totalQty = (clone $aggregateQuery())->sum('t_purchase_orders_items.qty');
+
+        $currentDate = optional($poItem->purchaseOrder->po_date)->format('Y-m-d');
+        $newerCount = 0;
+        if ($currentDate) {
+            $newerCount = (clone $aggregateQuery())
+                ->join('t_purchase_orders', 't_purchase_orders.id', '=', 't_purchase_orders_items.purchase_orders_id')
+                ->where('t_purchase_orders.po_date', '>', $currentDate)
+                ->distinct()
+                ->count('t_purchase_orders_items.purchase_orders_id');
+        }
+
+        $maxRows = 500;
+        $otherItems = PurchaseOrderItem::query()
+            ->select('t_purchase_orders_items.*')
+            ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
+            ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', $nameCondition)
+            ->whereHas('purchaseOrder.statusOrder', function ($q) use ($statusCodes) {
+                $q->whereIn('code', $statusCodes);
+            })
+            ->orderBy(PurchaseOrder::select('po_date')->whereColumn('id', 't_purchase_orders_items.purchase_orders_id'), 'desc')
+            ->with(['purchaseOrder.customer', 'purchaseOrder.statusOrder', 'purchaseOrder.category', 'product.brand', 'formula', 'uom'])
+            ->limit($maxRows)
+            ->get();
+
+        $productIds = $otherItems->pluck('product_id')->filter()->unique()->values();
+        $latestHistory = $productIds->isNotEmpty()
+            ? ProductHistory::whereIn('product_id', $productIds)
+                ->select('product_id', 'status', 'no_bpom', 'no_halal', 'no_kemenkes', 'created_at')
+                ->orderBy('id')
+                ->get()
+                ->keyBy('product_id')
+            : collect();
+
+        $pos = $otherItems
+            ->groupBy(fn ($i) => $i->purchase_orders_id)
+            ->map(function ($items) use ($latestHistory, $poItem) {
+                $first = $items->first();
+                $po = $first->purchaseOrder;
+                $prod = $first->product;
+                $brandName = $prod && $prod->brand ? $prod->brand->brand_name : null;
+                $productName = $prod ? $prod->name : ($first->description ?: '-');
+                $produkDisplay = trim(($brandName ? $brandName . ' ' : '') . $productName);
+
+                $hist = $first->product_id ? ($latestHistory[$first->product_id] ?? null) : null;
+                $notifStatus = $hist?->status ?? $prod?->status;
+                $notifNo = $hist?->no_bpom ?: ($prod?->no_bpom ?: ($prod?->no_halal ?: ($hist?->no_halal ?: $prod?->no_kemenkes)));
+
+                return [
+                    'purchase_order_id' => $po->id,
+                    'is_current' => $po->id === (int) $poItem->purchase_orders_id,
+                    'po_number' => $po->po_number,
+                    'po_date_raw' => optional($po->po_date)->format('Y-m-d'),
+                    'po_date' => optional($po->po_date)->format('d/m/Y'),
+                    'customer' => $po->customer ? $po->customer->full_name : '-',
+                    'qty' => (float) $items->sum('qty'),
+                    'netto' => (float) $first->netto,
+                    'uom' => optional($first->uom)->symbol,
+                    'produk' => $produkDisplay,
+                    'formula_no' => optional($first->formula)->formula_no,
+                    'status_verif' => $first->status_verif,
+                    'notif_status' => $notifStatus,
+                    'notif_no' => $notifNo,
+                    'notif_date' => optional($hist?->created_at)->format('d/m/Y'),
+                    'kategori' => optional($po->category)->code ?: optional($po->category)->name,
+                    'status' => $po->statusOrder ? $po->statusOrder->name : '-',
+                    'url' => route('purchase-orders-in.show', $po->id),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'match_by' => $matchBy,
+            'match_label' => $matchLabel,
+            'total_po' => $totalPo,
+            'total_qty' => (float) $totalQty,
+            'current_po_ke' => $newerCount + 1,
+            'truncated' => $pos->count() < $totalPo,
+            'pos' => $pos,
+        ]);
     }
 
     public function getFormulaSpec($formulaId)

@@ -499,11 +499,14 @@
 
                         var suppIdPartial = $(this).data('supplier-id');
                         var namaPartial = $(this).find('strong').first().text().trim();
+                        var maxTopUp = detail.sisa_kebutuhan !== null && detail.sisa_kebutuhan !== undefined ? detail.sisa_kebutuhan : detail.selisih_kekurangan;
+                        if (detail.stok_gudang !== null && detail.stok_gudang !== undefined) {
+                            maxTopUp = Math.min(maxTopUp, detail.stok_gudang);
+                        }
                         var aksiHtml = '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">';
                         aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batal-booking" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batal Booking</button>';
                         if (detail.stok_gudang > 0) {
-                            var maxTopUp = detail.sisa_kebutuhan !== null && detail.sisa_kebutuhan !== undefined ? detail.sisa_kebutuhan : detail.selisih_kekurangan;
-                            aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxTopUp + '" data-stok="' + (detail.stok_gudang || 0) + '" title="Booking sisa stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
+                            aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxTopUp + '" data-stok="' + (detail.stok_gudang || 0) + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
                         }
                         if (!detail.pr_submitted && detail.selisih_kekurangan > 0) {
                             aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppIdPartial + '" data-qty="' + detail.selisih_kekurangan + '" data-nama="' + namaPartial + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
@@ -528,8 +531,9 @@
                         var namaPr = $(this).find('strong').first().text().trim();
                         var btnBatalkan = detail.po_sent ? '' :
                             '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batalkan</button>';
+                        var maxBookingSebagian = Math.min(detail.qty_kebutuhan || 0, detail.stok_gudang || 0);
                         var btnBookingSebagian = (detail.stok_gudang > 0 && !detail.is_unlimited) ?
-                            '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + detail.selisih_kekurangan + '" data-stok="' + detail.stok_gudang + '" title="Booking stok yang tersedia dulu"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '';
+                            '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxBookingSebagian + '" data-stok="' + detail.stok_gudang + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '';
                         $(this).find('.col-aksi').html(
                             '<div style="display:flex;gap:3px;align-items:center;">' +
                             '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + detail.pr_item_id + '" data-nama="' + namaPr + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>' +
@@ -558,10 +562,11 @@
                         var suppName = detail.supplier || '-';
                         var qtyKek = detail.selisih_kekurangan;
                         var nama = $(this).find('strong').first().text().trim();
+                        var maxBookingSebagian = Math.min(detail.qty_kebutuhan || 0, detail.stok_gudang || 0);
                         $(this).find('.col-aksi').html(
                             '<div style="display:flex;gap:3px;align-items:center;">' +
                             '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + detail.stok_gudang + '" data-supplier="' + suppName + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
-                            (detail.stok_gudang > 0 ? '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + qtyKek + '" data-stok="' + detail.stok_gudang + '" title="Booking stok yang tersedia dulu"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '') +
+                            (detail.stok_gudang > 0 ? '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxBookingSebagian + '" data-stok="' + detail.stok_gudang + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '') +
                             '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
                             '</div>'
                         );

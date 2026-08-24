@@ -87,6 +87,16 @@
                 </div>
             </div>
 
+            {{-- Riwayat PO Produk/Formulasi --}}
+            <div class="panel" id="repeat-po-panel" style="margin-bottom:16px;display:none;border-color:#3c8dbc;">
+                <div class="panel-heading" style="padding:8px 15px;background-color:#3c8dbc;border-color:#3c8dbc;">
+                    <h4 class="panel-title" style="font-size:13px;color:#ffffff;" id="repeat-po-title">
+                        <i class="fa fa-spinner fa-spin"></i> Memuat riwayat PO…
+                    </h4>
+                </div>
+                <div class="panel-body" style="padding:8px 15px;" id="repeat-po-body"></div>
+            </div>
+
             {{-- Existing Checks --}}
             @if ($existingChecks->isNotEmpty())
                 @php
@@ -611,6 +621,157 @@
             }
             updatePreview();
         }
+
+        (function () {
+            var panel = $('#repeat-po-panel');
+            if (!panel.length) return;
+
+            var PAGE_SIZE = 10;
+            var allPos = [];
+            var page = 1;
+            var totalPages = 1;
+
+            function esc(s) {
+                return $('<div>').text(s == null ? '' : String(s)).html();
+            }
+
+            function renderRows() {
+                var start = (page - 1) * PAGE_SIZE;
+                var slice = allPos.slice(start, start + PAGE_SIZE);
+                var rows = '';
+
+                $.each(slice, function (i, p) {
+                    var s = (p.status || '').toLowerCase();
+                    var stColor = s.indexOf('selesai') === 0 ? '#5cb85c' : (s.indexOf('proses') === 0 ? '#f0ad4e' : '#337ab7');
+                    var verifBadge = p.status_verif === 'VERIFIED_FORM'
+                        ? '<span class="label label-success" style="font-size:10px;">Terverifikasi</span>'
+                        : (p.status_verif
+                            ? '<span class="label label-warning" style="font-size:10px;">Verifikasi RND</span>'
+                            : '<span class="text-muted">-</span>');
+                    var nettoVal = parseFloat(p.netto) || 0;
+                    var nettoFmt = nettoVal % 1 === 0 ? formatNum(nettoVal) : ('' + nettoVal).replace('.', ',');
+
+                    var notifHtml = '<span class="text-muted">-</span>';
+                    if (p.notif_status) {
+                        var ns = p.notif_status.toLowerCase();
+                        var nColor = ns.indexOf('selesai') === 0 ? '#5cb85c' : (ns.indexOf('proses') === 0 ? '#f0ad4e' : '#999');
+                        notifHtml = '<span class="label label-default" style="font-size:10px;background:' + nColor + ';color:#fff;">' + esc(p.notif_status) + '</span>';
+                        var sub = [];
+                        if (p.notif_no) sub.push(esc(p.notif_no));
+                        if (p.notif_date) sub.push(esc(p.notif_date));
+                        if (sub.length) notifHtml += '<div style="font-size:10px;color:#888;">' + sub.join(' · ') + '</div>';
+                    }
+
+                    rows += '<tr' + (p.is_current ? ' style="background-color:#fcf8e3;"' : '') + '>';
+                    rows += '<td style="white-space:nowrap;"><a href="' + p.url + '" target="_blank"><i class="fa fa-file-text-o"></i> ' + esc(p.po_number) + '</a>' +
+                        (p.is_current
+                            ? ' <span class="label label-success" style="font-size:10px;"><i class="fa fa-hand-o-left"></i> PO ini</span>'
+                            : ' <span class="label label-default" style="font-size:10px;background:' + stColor + ';color:#fff;">' + esc(p.status) + '</span>') + '</td>';
+                    rows += '<td style="text-align:center;white-space:nowrap;"><span class="label label-default" style="font-size:10px;">' + esc(p.kategori || '-') + '</span></td>';
+                    rows += '<td style="white-space:nowrap;">' + esc(p.po_date) + '</td>';
+                    rows += '<td style="text-align:right;white-space:nowrap;"><strong>' + formatNum(p.qty) + '</strong> pcs</td>';
+                    rows += '<td style="text-align:right;white-space:nowrap;">' + nettoFmt + ' ' + esc(p.uom || '') + '</td>';
+                    rows += '<td>' + esc(p.produk) + '</td>';
+                    rows += '<td>' + (p.formula_no ? esc(p.formula_no) : '<span class="text-muted">-</span>') + '</td>';
+                    rows += '<td style="text-align:center;">' + verifBadge + '</td>';
+                    rows += '<td>' + notifHtml + '</td>';
+                    rows += '</tr>';
+                });
+
+                if (allPos.length === 0) {
+                    rows = '<tr><td colspan="9" class="text-muted" style="text-align:center;">Tidak ada data</td></tr>';
+                }
+
+                $('#repeat-po-tbody').html(rows);
+                $('#repeat-po-pageinfo').text(
+                    allPos.length === 0 ? '-' :
+                    'Menampilkan ' + (start + 1).toLocaleString('id-ID') + '\u2013' +
+                    Math.min(start + PAGE_SIZE, allPos.length).toLocaleString('id-ID') + ' dari ' +
+                    allPos.length.toLocaleString('id-ID') + ' PO'
+                );
+                $('#repeat-po-pagecur').text(page + '/' + totalPages);
+                $('#repeat-po-prev').prop('disabled', page <= 1);
+                $('#repeat-po-next').prop('disabled', page >= totalPages);
+            }
+
+            $.getJSON('{{ route('ppic.material-check.repeat-orders') }}', { po_item_id: {{ $poItem->id }} })
+                .done(function (res) {
+                    if (!res || !res.match_by || !res.total_po) {
+                        return;
+                    }
+
+                    $('#repeat-po-title').html(
+                        '<i class="fa fa-repeat"></i> Produk/formulasi ini ada di <strong>' +
+                        Number(res.total_po).toLocaleString('id-ID') + ' PO</strong>' +
+                        (res.current_po_ke ? ' &mdash; ini PO ke-' + Number(res.current_po_ke).toLocaleString('id-ID') : '')
+                    );
+
+                    var statusLabel = {
+                        name: 'Nama produk sama'
+                    };
+
+                    var html =
+                        '<table class="table table-condensed table-bordered" style="margin-bottom:10px;font-size:12px;">' +
+                        '<tr>' +
+                        '<th style="text-align:center;width:33%;">Jumlah PO</th>' +
+                        '<th style="text-align:center;width:33%;">Total Qty Semua PO</th>' +
+                        '<th style="text-align:center;width:34%;">Kecocokan</th>' +
+                        '</tr>' +
+                        '<tr>' +
+                        '<td style="text-align:center;"><strong>' + Number(res.total_po).toLocaleString('id-ID') + '</strong></td>' +
+                        '<td style="text-align:center;"><strong>' + formatNum(res.total_qty) + '</strong> pcs</td>' +
+                        '<td style="text-align:center;">' + esc(statusLabel[res.match_by] || res.match_label || '-') + '</td>' +
+                        '</tr>' +
+                        '</table>';
+
+                    html +=
+                        '<div style="max-height:320px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #ddd;">' +
+                        '<table class="table table-condensed table-bordered" style="margin-bottom:0;font-size:12px;min-width:900px;">' +
+                        '<thead><tr>' +
+                        '<th style="width:20%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">No PO</th>' +
+                        '<th style="width:6%;text-align:center;position:sticky;top:0;background:#f4f6f7;z-index:2;">Kat.</th>' +
+                        '<th style="width:8%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Tanggal</th>' +
+                        '<th style="width:7%;text-align:right;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Qty</th>' +
+                        '<th style="width:8%;text-align:right;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Netto</th>' +
+                        '<th style="position:sticky;top:0;background:#f4f6f7;z-index:2;">Produk</th>' +
+                        '<th style="width:12%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Formulasi</th>' +
+                        '<th style="width:8%;text-align:center;position:sticky;top:0;background:#f4f6f7;z-index:2;">Verif</th>' +
+                        '<th style="width:11%;position:sticky;top:0;background:#f4f6f7;z-index:2;">Notif</th>' +
+                        '</tr></thead><tbody id="repeat-po-tbody"></tbody>' +
+                        '</table></div>';
+
+                    html +=
+                        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px;">' +
+                        '<small class="text-muted" id="repeat-po-pageinfo"></small>' +
+                        '<div style="display:flex;align-items:center;gap:4px;">' +
+                        '<button type="button" class="btn btn-default btn-xs" id="repeat-po-prev"><i class="fa fa-chevron-left"></i></button>' +
+                        '<span style="font-size:12px;padding:0 6px;" id="repeat-po-pagecur"></span>' +
+                        '<button type="button" class="btn btn-default btn-xs" id="repeat-po-next"><i class="fa fa-chevron-right"></i></button>' +
+                        '</div></div>';
+
+                    if (res.truncated) {
+                        html += '<small class="text-muted" style="display:block;margin-top:4px;"><i class="fa fa-info-circle"></i> Daftar dibatasi 500 PO terbaru; angka ringkasan menghitung semua.</small>';
+                    }
+
+                    $('#repeat-po-body').html(html);
+
+                    allPos = res.pos || [];
+                    totalPages = Math.max(1, Math.ceil(allPos.length / PAGE_SIZE));
+                    page = 1;
+                    renderRows();
+
+                    $('#repeat-po-prev').on('click', function () { if (page > 1) { page--; renderRows(); } });
+                    $('#repeat-po-next').on('click', function () { if (page < totalPages) { page++; renderRows(); } });
+
+                    panel.show();
+                })
+                .fail(function () {
+                    panel.css('border-color', '#f39c12');
+                    panel.find('.panel-heading').css({'background-color': '#f39c12', 'border-color': '#f39c12'});
+                    $('#repeat-po-title').html('<i class="fa fa-exclamation-triangle"></i> Gagal memuat riwayat PO');
+                    panel.show();
+                });
+        })();
 
         var previewTimer = null;
 
