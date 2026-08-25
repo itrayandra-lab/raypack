@@ -16,6 +16,18 @@
             </div>
             <div class="panel-body">
 
+                {{-- Banner: PO ini adalah barang pengganti dari retur --}}
+                @if($po->original_po_id)
+                <div class="alert alert-info" style="margin-bottom:12px">
+                    <i class="fa fa-link"></i>
+                    <strong>PO Pengganti.</strong> Dibuat karena penggantian barang dari
+                    <a href="{{ route('procurement-orders.show', $po->original_po_id) }}" style="font-weight:600">{{ $po->originalPo?->po_number }}</a>
+                    @if($po->sourceReturn)
+                        — return <a href="{{ route('warehouse.retur-barang.show', $po->source_return_id) }}" style="font-weight:600">{{ $po->sourceReturn->nomor_retur }}</a>
+                    @endif
+                </div>
+                @endif
+
                 {{-- Info Header --}}
                 <div class="row">
                     <div class="col-md-6">
@@ -318,6 +330,81 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Riwayat Retur & Penggantian --}}
+                @if($po->returBarang->isNotEmpty() || $po->replacements->isNotEmpty() || $po->original_po_id)
+                <hr>
+                <h4><i class="fa fa-history"></i> Riwayat Retur &amp; Penggantian</h4>
+
+                {{-- Ringkasan perjalanan qty (satuan item PO) --}}
+                <div class="row" style="margin-bottom:12px">
+                    @php
+                        $fmt = fn($v) => rtrim(rtrim(number_format((float) $v, 3, '.', ','), '0'), '.');
+                        $uomList = $po->items->map(fn($i) => $i->uom?->symbol)->unique()->filter()->implode('/');
+                    @endphp
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">DIBELI</div><strong>{{ $fmt($qtySummary['dibeli']) }}</strong> <small>{{ $uomList }}</small></div></div>
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">DITERIMA</div><strong class="text-info">{{ $fmt($qtySummary['diterima']) }}</strong> <small>{{ $uomList }}</small></div></div>
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">LOLOS QC</div><strong class="text-success">{{ $fmt($qtySummary['lolosQc']) }}</strong> <small>{{ $uomList }}</small></div></div>
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">DIRETUR</div><strong class="text-warning">{{ $fmt($qtySummary['diretur']) }}</strong> <small>{{ $uomList }}</small></div></div>
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">DIGANTI</div><strong class="text-primary">{{ $fmt($qtySummary['diganti']) }}</strong> <small>{{ $uomList }}</small></div></div>
+                    <div class="col-md-2 col-sm-4"><div class="well well-sm text-center" style="margin-bottom:8px"><div style="font-size:11px;color:#888">UANG KEMBALI</div><strong class="text-success">{{ $qtySummary['refundRp'] > 0 ? 'Rp' . number_format($qtySummary['refundRp'], 0, ',', '.') : '-' }}</strong>@if($qtySummary['refundQty'] > 0)<small> ({{ $fmt($qtySummary['refundQty']) }})</small>@endif</div></div>
+                </div>
+
+                {{-- Daftar retur + keputusannya --}}
+                @foreach($po->returBarang as $retur)
+                <div class="panel panel-warning" style="margin-bottom:10px">
+                    <div class="panel-heading" style="padding:8px 12px">
+                        <i class="fa fa-undo"></i> <a href="{{ route('warehouse.retur-barang.show', $retur->id) }}" style="color:#fff;font-weight:600">{{ $retur->nomor_retur }}</a>
+                        — {{ \Carbon\Carbon::parse($retur->tanggal_retur)->format('d/m/Y') }}
+                        <span class="pull-right" style="font-weight:normal;font-size:12px">{{ $retur->alasan }}</span>
+                    </div>
+                    <div class="panel-body" style="padding:10px">
+                        <table class="table table-condensed table-bordered" style="margin:0">
+                            <thead><tr style="background:#fafafa">
+                                <th>Item</th><th class="text-right">Qty Diretur</th><th>Keputusan Supplier</th>
+                            </tr></thead>
+                            <tbody>
+                            @foreach($retur->items as $ri)
+                                <tr>
+                                    <td>{{ $ri->procurementOrderItem?->item_name ?? '-' }}</td>
+                                    <td class="text-right">
+                                        {{ rtrim(rtrim(number_format($ri->konversiKeSatuanPo((float) $ri->qty_retur), 3, '.', ','), '0'), '.') }}
+                                        {{ $ri->procurementOrderItem?->uom?->symbol ?? '' }}
+                                        <small class="text-muted">(batch: {{ rtrim(rtrim(number_format((float) $ri->qty_retur, 3, '.', ','), '0'), '.') }} {{ $ri->stock?->convertedUom?->symbol ?? '' }})</small>
+                                    </td>
+                                    <td>
+                                        @forelse ($ri->resolutions as $res)
+                                            @php
+                                                $lbl = ['Replacement' => 'Diganti', 'Refund' => 'Uang Kembali', 'NoAction' => 'Tidak Diganti'][$res->resolution_type] ?? $res->resolution_type;
+                                            @endphp
+                                            <span class="label label-{{ $res->resolution_type === 'Replacement' ? 'primary' : ($res->resolution_type === 'Refund' ? 'success' : 'default') }}">{{ $lbl }} {{ rtrim(rtrim(number_format($ri->konversiKeSatuanPo((float) $res->qty), 3, '.', ','), '0'), '.') }}</span>
+                                            @if ($res->replacementPo)
+                                                <a href="{{ route('procurement-orders.show', $res->replacement_po_id) }}">{{ $res->replacementPo->po_number }}</a>
+                                            @endif
+                                            @if (!$loop->last) &nbsp; @endif
+                                        @empty
+                                            <span class="label label-warning">Menunggu Keputusan Supplier</span>
+                                        @endforelse
+                                    </td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @endforeach
+
+                {{-- PO pengganti yang lahir dari PO ini --}}
+                @if($po->replacements->isNotEmpty())
+                <p style="margin-top:6px"><i class="fa fa-link"></i> PO pengganti dari retur di atas:
+                    @foreach($po->replacements as $k => $rp)
+                        @if(!$loop->first) · @endif
+                        <a href="{{ route('procurement-orders.show', $rp->id) }}" style="font-weight:600">{{ $rp->po_number }}</a>
+                        <span class="badge badge-{{ $rp->status === 'Draft' ? 'default' : 'info' }}">{{ $rp->status }}</span>
+                    @endforeach
+                </p>
+                @endif
+                @endif
 
             </div>
             <div class="panel-footer text-right">

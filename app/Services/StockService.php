@@ -594,9 +594,9 @@ class StockService
                 $locked->qty_available = max(0, $locked->qty_available - $qty);
             }
             
-            // Update status QC menjadi Tolak jika qty_total = 0
+            // Stok habis → available pasti 0. status_qc TIDAK diubah:
+            // vonis QC hanya boleh berubah lewat updateQcStatus().
             if ($locked->qty_total <= 0) {
-                $locked->status_qc = 'Tolak';
                 $locked->qty_available = 0;
             }
             
@@ -639,12 +639,11 @@ class StockService
             // Kembalikan qty_total
             $locked->qty_total += $qty;
             
-            // Jika status Tolak dan qty_total > 0, kembalikan ke Check QC
-            if ($locked->status_qc === 'Tolak' && $locked->qty_total > 0) {
-                $locked->status_qc = 'Check QC';
-            }
+            // status_qc TIDAK diubah — vonis QC asli (Release/Tolak/Karantina/Check QC)
+            // dipertahankan persis seperti sebelum retur terjadi.
             
-            // Jika status Release, kembalikan juga qty_available
+            // Jika status Release, kembalikan juga qty_available.
+            // Status non-Release memang selalu qty_available = 0, jadi tidak perlu restorasi.
             if ($locked->status_qc === 'Release') {
                 $locked->qty_available += $qty;
             }

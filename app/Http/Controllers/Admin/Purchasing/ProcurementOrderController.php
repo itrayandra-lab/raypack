@@ -241,6 +241,11 @@ class ProcurementOrderController extends Controller
                     $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $html .= '<li><a href="' . route('procurement-orders.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> Print PDF</a></li>';
 
+                    // Menu Retur Barang — hanya untuk PO yang eligible diretur
+                    if (in_array($r->status, ['Partial', 'Received', 'Return']) && $user->can('wh-ing.return.create')) {
+                        $html .= '<li><a href="' . route('warehouse.retur-barang.create', ['po_id' => $r->id]) . '"><i class="fa fa-undo text-warning"></i> Retur Barang</a></li>';
+                    }
+
                     if ($user->can('edit procurement orders')) {
                         $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
@@ -443,15 +448,50 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts', 'items.ingredientTechnical', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
-        
+        // Rantai retur & penggantian
+        $procurementOrder->load([
+            'originalPo',
+            'sourceReturn',
+            'replacements.supplier',
+            'returBarang.items.procurementOrderItem.uom',
+            'returBarang.items.stock.convertedUom',
+            'returBarang.items.resolutions.replacementPo',
+        ]);
+
         // Hitung qty retur per item
         foreach ($procurementOrder->items as $item) {
             $item->qty_retur = \App\Models\ReturBarangItem::where('procurement_order_item_id', $item->id)->sum('qty_retur');
         }
 
+        // Ringkasan alur qty (satuan item PO)
+        $qtySummary = [
+            'dibeli'     => (float) $procurementOrder->items->sum('quantity'),
+            'diterima'   => (float) $procurementOrder->items->sum('qty_received'),
+            'diretur'    => 0.0,
+            'diganti'    => 0.0,
+            'refundQty'  => 0.0,
+            'refundRp'   => 0.0,
+        ];
+        foreach ($procurementOrder->returBarang as $retur) {
+            foreach ($retur->items as $ri) {
+                $qtySummary['diretur'] += $ri->konversiKeSatuanPo((float) $ri->qty_retur);
+                foreach ($ri->resolutions as $res) {
+                    $konv = $ri->konversiKeSatuanPo((float) $res->qty);
+                    if ($res->resolution_type === \App\Models\ReturnResolution::TYPE_REPLACEMENT) {
+                        $qtySummary['diganti']   += $konv;
+                    } elseif ($res->resolution_type === \App\Models\ReturnResolution::TYPE_REFUND) {
+                        $qtySummary['refundQty'] += $konv;
+                        $qtySummary['refundRp']  += (float) ($res->refund_amount ?? 0);
+                    }
+                }
+            }
+        }
+        $qtySummary['lolosQc'] = max(0, $qtySummary['diterima'] - $qtySummary['diretur']);
+
         return view('pages.admin.purchasing.procurement_order.show', [
-            'page' => 'Detail Pesanan Pembelian',
-            'po'   => $procurementOrder,
+            'page'       => 'Detail Pesanan Pembelian',
+            'po'         => $procurementOrder,
+            'qtySummary' => $qtySummary,
         ]);
     }
 
@@ -989,7 +1029,7 @@ class ProcurementOrderController extends Controller
         return response()->json(['message' => 'Info pengiriman berhasil diupdate.']);
     }
 
-    private function generatePoNumber(): string
+    public function generatePoNumber(): string
     {
         // Ambil code company dari session active_company_id
         $companyCode = 'PCO';

@@ -165,6 +165,14 @@ class Stock extends Model
         return $this->hasOne(StockCoa::class, 'stock_id');
     }
 
+    /**
+     * Item retur barang yang mengacu batch ini (barang diretur ke supplier).
+     */
+    public function returBarangItems()
+    {
+        return $this->hasMany(ReturBarangItem::class, 'stock_id');
+    }
+
     public function originalUom()
     {
         return $this->belongsTo(Uom::class, 'original_uom_id');

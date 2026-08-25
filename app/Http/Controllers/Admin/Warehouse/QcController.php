@@ -40,12 +40,15 @@ class QcController extends Controller
 
         if ($request->ajax()) {
             $statusFilter = $request->get('status_filter', 'antrian');
-            $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse'])
+            $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'returBarangItems.returBarang'])
                 ->orderBy('last_updated', 'desc');
 
             // Filter status dari card
             if ($statusFilter === 'antrian') {
-                $query->whereIn('status_qc', ['Check QC', 'Karantina']);
+                // Antrian hanya batch yang benar-benar ada (qty > 0):
+                // batch habis diretur tetap membawa status lamanya, tapi tidak perlu diproses lagi.
+                $query->whereIn('status_qc', ['Check QC', 'Karantina'])
+                      ->where('qty_total', '>', 0);
             } elseif ($statusFilter === 'semua') {
                 // semua status
             } else {
@@ -103,8 +106,17 @@ class QcController extends Controller
                 })
                 ->addColumn('status_badge', function ($stock) {
                     $badgeMap = ['Check QC' => 'warning', 'Karantina' => 'info', 'Release' => 'success', 'Tolak' => 'danger'];
-                    $badge = $badgeMap[$stock->status_qc] ?? 'default';
-                    return '<span class="label label-' . $badge . '">' . $stock->status_qc . '</span>';
+                    $badge = '<span class="label label-' . ($badgeMap[$stock->status_qc] ?? 'default') . '">' . $stock->status_qc . '</span>';
+
+                    // Badge "Diretur" jika batch pernah dikembalikan ke supplier
+                    if ($stock->returBarangItems->isNotEmpty()) {
+                        $totalRetur  = $stock->returBarangItems->sum('qty_retur');
+                        $nomorRetur  = $stock->returBarangItems->map(fn($ri) => $ri->returBarang?->nomor_retur)->filter()->unique()->implode(', ');
+                        $title       = $nomorRetur ? "No. Retur: {$nomorRetur}" : '';
+                        $badge .= ' <span class="label label-default" title="' . e($title) . '" style="margin-left:4px"><i class="fa fa-undo"></i> Diretur (' . rtrim(rtrim(number_format($totalRetur, 3, '.', ','), '0'), '.') . ')</span>';
+                    }
+
+                    return $badge;
                 })
             ->addColumn('action', function ($stock) {
                 $btn = '';
@@ -153,12 +165,12 @@ class QcController extends Controller
             $countQuery->where('warehouses_category', $warehouseFilter);
         }
         $statusCounts = [
-            'check_qc'  => (clone $countQuery)->where('status_qc', 'Check QC')->count(),
-            'karantina' => (clone $countQuery)->where('status_qc', 'Karantina')->count(),
+            'check_qc'  => (clone $countQuery)->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->count(),
+            'karantina' => (clone $countQuery)->where('status_qc', 'Karantina')->where('qty_total', '>', 0)->count(),
             'release'   => (clone $countQuery)->where('status_qc', 'Release')->count(),
             'tolak'     => (clone $countQuery)->where('status_qc', 'Tolak')->count(),
         ];
-        $totalCount = (clone $countQuery)->whereIn('status_qc', ['Check QC', 'Karantina'])->count();
+        $totalCount = (clone $countQuery)->whereIn('status_qc', ['Check QC', 'Karantina'])->where('qty_total', '>', 0)->count();
 
         $page = $pageTitle;
         return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter'));

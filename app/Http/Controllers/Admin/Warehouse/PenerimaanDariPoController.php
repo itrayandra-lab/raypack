@@ -102,7 +102,14 @@ class PenerimaanDariPoController extends Controller
      */
     public function create(Request $request)
     {
-        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])->findOrFail($request->po_id);
+        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])
+            ->findOrFail($request->po_id);
+        // PO Return tidak bisa diterima langsung — barang pengganti harus lewat PO pengganti baru
+        abort_unless(
+            in_array($po->status, ['Sent', 'InDelivery', 'Partial']),
+            403,
+            "PO {$po->po_number} berstatus {$po->status} dan tidak dapat menerima barang. Barang pengganti harus dibuatkan PO pengganti dari menu Retur."
+        );
 
         // Jika ada item_id, filter hanya item tersebut
         if ($request->filled('item_id')) {
@@ -208,6 +215,10 @@ class PenerimaanDariPoController extends Controller
         ]);
 
         $po = ProcurementOrder::with('items')->findOrFail($request->procurement_order_id);
+        // Guard status: PO Return tidak bisa diterima langsung — pengganti harus lewat PO baru
+        if (!in_array($po->status, ['Sent', 'InDelivery', 'Partial'])) {
+            return back()->withInput()->with('error', "PO dengan status {$po->status} tidak dapat menerima barang. Barang pengganti harus dibuatkan PO pengganti dari retur.");
+        }
         $userId = Auth::id();
 
 

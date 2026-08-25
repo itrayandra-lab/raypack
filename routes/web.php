@@ -984,6 +984,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/create',               'create')->name('create')->middleware('permission:wh-ing.return.create');
         Route::post('/',                    'store')->name('store')->middleware('permission:wh-ing.return.create');
         Route::get('/api/po-items',         'getPoItems')->name('po-items');
+        // Keputusan supplier atas retur + PO pengganti
+        Route::post('/{returBarang}/resolutions',  'storeResolution')->name('resolutions.store')->middleware('permission:edit procurement orders');
+        Route::delete('/resolutions/{resolution}', 'destroyResolution')->name('resolutions.destroy')->middleware('permission:edit procurement orders');
+        Route::post('/{returBarang}/replacements', 'storeReplacement')->name('replacements.store')->middleware('permission:create procurement orders');
         Route::get('/{returBarang}',        'show')->name('show')->middleware('permission:wh-ing.return.view');
         Route::delete('/{returBarang}',     'destroy')->name('destroy')->middleware('permission:wh-ing.return.delete');
     });
@@ -1044,6 +1048,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('/create',               'create')->name('create')->middleware('permission:wh-bk.return.create');
     Route::post('/',                    'store')->name('store')->middleware('permission:wh-bk.return.create');
     Route::get('/api/po-items',         'getPoItems')->name('po-items');
+    // Keputusan supplier atas retur + PO pengganti (sama dengan modul BB)
+    Route::post('/{returBarang}/resolutions',  'storeResolution')->name('resolutions.store')->middleware('permission:edit procurement orders');
+    Route::delete('/resolutions/{resolution}', 'destroyResolution')->name('resolutions.destroy')->middleware('permission:edit procurement orders');
+    Route::post('/{returBarang}/replacements', 'storeReplacement')->name('replacements.store')->middleware('permission:create procurement orders');
     Route::get('/{returBarang}',        'show')->name('show')->middleware('permission:wh-bk.return.view');
     Route::delete('/{returBarang}',     'destroy')->name('destroy')->middleware('permission:wh-bk.return.delete');
     });

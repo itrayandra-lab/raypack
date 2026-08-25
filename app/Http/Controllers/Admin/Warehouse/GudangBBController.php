@@ -96,9 +96,10 @@ class GudangBBController extends Controller
             $item->load('packagingType');
         }
 
-        // Cek apakah item masih ada sisa yang belum diterima
+        // Cek apakah item masih ada sisa yang belum diterima.
+        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO pengganti baru.
         $sisa = max(0, $item->quantity - $item->qty_received);
-        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']);
+        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial']);
 
         // Load stok yang sudah masuk untuk item ini
         $stocks = Stock::where('po_reference', $po->po_number)
@@ -199,14 +200,12 @@ class GudangBBController extends Controller
                         $po = $item->procurementOrder;
                         $sisa = max(0, $item->quantity - $item->qty_received);
                         $user = auth()->user();
-                        
+
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
-                            $label = '<i class="fa fa-inbox"></i> Terima';
-                            $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                            // Pass po_id dan item_id untuk penerimaan per item
-                            $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                            $btn .= $label . '</a> ';
+                        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO baru
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial']) && $user->can('wh-ing.purchase.receive')) {
+                            $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs btn-primary">';
+                            $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
                         }
                         
                         // Detail per item, bukan per PO
@@ -303,6 +302,11 @@ class GudangBBController extends Controller
                             $badge .= ' <span class="badge badge-warning" title="PO ini pernah ada retur barang"><i class="fa fa-undo"></i> Ada Retur</span>';
                         }
                     }
+
+                    // PO Return menunggu keputusan supplier (refund / dibuatkan PO pengganti)
+                    if ($r->status === 'Return') {
+                        $badge .= ' <div style="font-size:10px;color:#8a6d3b;margin-top:3px"><i class="fa fa-hourglass-half"></i> Menunggu Keputusan Supplier</div>';
+                    }
                     return $badge;
                 })
                 ->addColumn('action', function ($r) {
@@ -313,12 +317,11 @@ class GudangBBController extends Controller
                         $ingredientItems->every(fn($i) => $i->qty_received >= $i->quantity);
 
                     $btn = '';
-                    // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas
-                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
-                        $label = $r->status === 'Return' ? '<i class="fa fa-inbox"></i> Terima Pengganti' : '<i class="fa fa-inbox"></i> Terima';
-                        $btnClass = $r->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                        $btn .= $label . '</a> ';
+                    // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas.
+                    // PO Return tidak bisa diterima langsung — barang pengganti harus lewat PO pengganti baru.
+                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'InDelivery', 'Partial']) && $user->can('wh-ing.purchase.receive')) {
+                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs btn-primary">';
+                        $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
                     }
                     // Tampilkan tombol Lihat Retur hanya jika status bukan Received
                     if ($r->status !== 'Received') {

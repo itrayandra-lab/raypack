@@ -19,6 +19,7 @@ class ProcurementOrder extends Model
         'status', 'payment_terms', 'delivery_address', 'note', 'created_by',
         'received_date', 'delivery_note', 'sender_name', 'delivery_attachment', 'delivery_notes',
         'sent_date',
+        'original_po_id', 'source_return_id',
     ];
 
     protected $casts = [
@@ -66,6 +67,26 @@ class ProcurementOrder extends Model
     public function returBarang()
     {
         return $this->hasMany(\App\Models\ReturBarang::class, 'procurement_order_id');
+    }
+
+    // ─── Rantai Penggantian (replacement chain) ───
+
+    /** PO asal, jika PO ini adalah barang pengganti hasil retur. */
+    public function originalPo()
+    {
+        return $this->belongsTo(self::class, 'original_po_id');
+    }
+
+    /** Return penyebab dibuatnya PO pengganti ini. */
+    public function sourceReturn()
+    {
+        return $this->belongsTo(\App\Models\ReturBarang::class, 'source_return_id');
+    }
+
+    /** PO-PO pengganti yang lahir dari PO ini. */
+    public function replacements()
+    {
+        return $this->hasMany(self::class, 'original_po_id');
     }
 
     public function recalculateTotals(): void
