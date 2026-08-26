@@ -210,16 +210,18 @@
                     </ul>
                 </div>
 
-                @can('create purchase orders in')
                 <div class="panel-action mb-3">
+                    @can('create purchase orders in')
                     <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
+                    @endcan
+                    @can('export purchase orders in')
                     <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#modalExportExcel">
                         <i class="fa fa-file-excel-o"></i> Export Excel
                     </button>
+                    @endcan
                 </div>
-                @endcan
 
                 <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>

@@ -79,15 +79,17 @@
                         <button id="btn-reset" class="btn btn-default btn-sm">
                             <i class="fa fa-refresh"></i> Reset
                         </button>
-                        <div class="btn-group">
-                            <button type="button" id="btn-export-excel" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                <i class="fa fa-file-excel-o"></i> Export <span class="caret"></span>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-right">
-                                <li><a href="javascript:void(0);" id="btn-export-list"><i class="fa fa-list"></i> Export List Invoice</a></li>
-                                <li><a href="javascript:void(0);" id="btn-export-rekap"><i class="fa fa-table"></i> Export Rekap</a></li>
-                            </ul>
-                        </div>
+                        @can('export report invoices')
+                            <div class="btn-group">
+                                <button type="button" id="btn-export-excel" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="fa fa-file-excel-o"></i> Export <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-right">
+                                    <li><a href="javascript:void(0);" id="btn-export-list"><i class="fa fa-list"></i> Export List Invoice</a></li>
+                                    <li><a href="javascript:void(0);" id="btn-export-rekap"><i class="fa fa-table"></i> Export Rekap</a></li>
+                                </ul>
+                            </div>
+                        @endcan
                         <span style="border-left:1px solid #ccc; margin:0 8px; height:28px; display:inline-block; vertical-align:middle;"></span>
                         <div class="btn-group">
                             <button id="btn-view-list" class="btn btn-sm btn-primary active">

@@ -64,9 +64,11 @@
                                 <button id="btn-reset" class="btn btn-default btn-sm">
                                     <i class="fa fa-refresh"></i> Reset
                                 </button>
-                                <button id="btn-export-excel" class="btn btn-success btn-sm">
-                                    <i class="fa fa-file-excel-o"></i> Export
-                                </button>
+                                @can('export report feedback sample')
+                                    <button id="btn-export-excel" class="btn btn-success btn-sm">
+                                        <i class="fa fa-file-excel-o"></i> Export
+                                    </button>
+                                @endcan
                                 <span style="border-left:1px solid #ccc; margin:0 8px; height:28px; display:inline-block; vertical-align:middle;"></span>
                                 <div class="btn-group">
                                     <button id="btn-view-list" class="btn btn-sm btn-primary active">

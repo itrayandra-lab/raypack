@@ -648,7 +648,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
         Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
         Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
         Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
         Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
         Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
@@ -657,7 +656,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
         Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
 
-        Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
+        Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view invoices');
     });
 
     # Cash Flow
@@ -855,27 +854,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('{id}/reject-finance',  [PurchaseOrderRequestController::class , 'rejectFinance'])->name('reject-finance');
 
         Route::resource('/', PurchaseOrderController::class)->parameters(['' => 'purchase_order'])->middleware('permission:view purchase orders out');
-    });
-
-    # Invoices
-    Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
-        Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
-        Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
-        Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
-        Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
-        Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
-        Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
-        Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
-        Route::put('payment-logs/{id}',                  [InvoiceController::class, 'updatePaymentLog'])->name('update-payment-log');
-        Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
-        Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
-        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-        Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
-        Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
-        Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
-        Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
-
-        Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
     });
 
     # Currency Converter
@@ -1376,30 +1354,5 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::resource('kop-batch-records', KopBatchRecordController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('permission:view kop-batch-record');
-    });
-
-    # Invoices
-    Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
-        Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
-        Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
-        Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
-        Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
-        Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
-        Route::post('{invoice}/upload-payment',         [InvoiceController::class, 'uploadPaymentProof'])->name('upload-payment');
-        Route::post('payment-logs/{id}/verify',         [InvoiceController::class, 'verifyPayment'])->name('verify-payment');
-        Route::put('payment-logs/{id}',                  [InvoiceController::class, 'updatePaymentLog'])->name('update-payment-log');
-        Route::delete('payment-logs/{id}',               [InvoiceController::class, 'deletePaymentLog'])->name('delete-payment-log');
-        Route::get('bank-accounts',                     [InvoiceController::class, 'getBankAccounts'])->name('bank-accounts');
-        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-        Route::get('bank-accounts-by-company/{companyId}', [InvoiceController::class, 'getBankAccountsByCompany'])->name('bank-accounts-by-company');
-        Route::get('{invoice}/export-pdf',              [InvoiceController::class, 'exportPdf'])->name('export-pdf');
-        Route::get('export/excel',                     [InvoiceController::class, 'exportExcel'])->name('export-excel');
-        Route::get('search/invoices',                 [InvoiceController::class, 'searchInvoices'])->name('search-invoices');
-        Route::get('search/pos',                      [InvoiceController::class, 'searchPos'])->name('search-pos');
-        Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
-        Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
-        Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
-
-        Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view purchase orders in');
     });
 });
