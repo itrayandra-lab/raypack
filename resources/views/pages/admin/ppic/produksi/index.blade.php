@@ -511,6 +511,53 @@ $(document).ready(function () {
         updateRencana($(this), id, { status: val });
     });
 
+    // ── Dropdown Kemasan (formula specification) ──
+    var kemasanOptions = null;
+    function renderKemasanSelect($sel) {
+        var current = $sel.find('option:selected').val();
+        if ($sel.data('select2')) $sel.select2('destroy');
+        $sel.empty();
+        $sel.append($('<option/>', { value: '', text: '-- Pilih Kemasan --' }));
+        $.each(kemasanOptions || [], function (i, o) {
+            $sel.append($('<option/>', { value: o.id, text: o.text, selected: String(o.id) === String(current) }));
+        });
+        $sel.select2({
+            placeholder: '-- Pilih Kemasan --',
+            allowClear: true,
+            width: '100%'
+        });
+    }
+    $.get('{{ route("ppic.produksi.api.packaging-options") }}', function (res) {
+        kemasanOptions = res.results || [];
+        $('.kemasan-select').each(function () { renderKemasanSelect($(this)); });
+    });
+    table.on('draw', function () {
+        if (kemasanOptions) {
+            $('.kemasan-select').each(function () { renderKemasanSelect($(this)); });
+        }
+    });
+    $(document).on('change', '.kemasan-select', function () {
+        const $sel = $(this);
+        const id = $sel.data('id');
+        if ($sel.data('busy')) return;
+        $sel.data('busy', true).prop('disabled', true);
+        $.ajax({
+            url: '{{ route("ppic.produksi.update-packaging", ":id") }}'.replace(':id', id),
+            method: 'POST',
+            data: { _token: '{{ csrf_token() }}', packaging_type_id: $sel.val() },
+            success: function (res) {
+                $sel.data('busy', false).prop('disabled', false);
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1200, showConfirmButton: false });
+            },
+            error: function (xhr) {
+                $sel.data('busy', false).prop('disabled', false);
+                const msg = xhr.responseJSON?.message || 'Terjadi kesalahan.';
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+                table.ajax.reload(null, false);
+            }
+        });
+    });
+
     // Edit Item Modal
     var editItemId = null;
     $(document).on('click', '.btn-edit-item', function () {

@@ -6,8 +6,10 @@ use App\Fpdf\CatatanPengolahanBatchCalculatorFpdf;
 use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
+use App\Models\FormulaSpecification;
 use App\Models\IngredientsTechnical;
 use App\Models\KopBatchRecord;
+use App\Models\PackagingType;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicPackagingCheck;
 use App\Models\PpicPackagingCheckDetail;
@@ -68,6 +70,9 @@ class ProduksiController extends Controller
                     'u.symbol as uom_symbol',
                     'mc.machine_name as batch_machine_name',
                     'mp.machine_name as prod_machine_name',
+                    'pt.package_name as packaging_name',
+                    'fs.packaging_type_id',
+                    DB::raw('COALESCE(p.formula_id, c.formula_id) as resolved_formula_id'),
                     DB::raw('(SELECT po2.po_number FROM t_production_po_items ppi JOIN t_purchase_orders po2 ON ppi.po_id = po2.id WHERE ppi.production_id = p.id LIMIT 1) as multi_po_number'),
                 ])
                 ->from('t_production_items as pi')
@@ -85,6 +90,8 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('t_formula_specification as fs', 'f.id', '=', 'fs.formula_id')
+                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->orderByRaw('CASE WHEN pi.production_date IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('pi.created_at');
 
@@ -163,9 +170,17 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('setup_produksi', function($pi) {
                     $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    $kemasan = '<div style="margin-top:4px;">'
+                        . '<select class="form-control input-sm kemasan-select" data-id="' . $pi->id . '" style="width:100%;">'
+                        . '<option value="">-- Pilih Kemasan --</option>';
+                    if ($pi->packaging_type_id) {
+                        $kemasan .= '<option value="' . $pi->packaging_type_id . '" selected>' . e($pi->packaging_name ?? '-') . '</option>';
+                    }
+                    $kemasan .= '</select></div>';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong>'
                         . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . $kemasan
                         . '</div>';
                 })
                 ->addColumn('informasi_produksi', function($pi) use ($fmtQty) {
@@ -343,6 +358,7 @@ class ProduksiController extends Controller
                     'u.symbol as uom_symbol',
                     'mc.machine_name as batch_machine_name',
                     'mp.machine_name as prod_machine_name',
+                    'pt.package_name as packaging_name',
                     'pn.status as penimbangan_status',
                     'pn.status_qc as penimbangan_status_qc',
                 ])
@@ -361,6 +377,8 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('t_formula_specification as fs', 'f.id', '=', 'fs.formula_id')
+                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->leftJoin('t_penimbangan as pn', 'pn.production_item_id', '=', 'pi.id')
                 ->where(function($q) {
                     $q->where('pi.status', 'in_progress')
@@ -422,9 +440,11 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('setup_produksi', function($pi) {
                     $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    $kemasan = $pi->packaging_name ? '<br><small class="text-muted"><i class="fa fa-archive"></i> ' . e($pi->packaging_name) . '</small>' : '';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong>'
                         . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . $kemasan
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
@@ -1326,6 +1346,49 @@ class ProduksiController extends Controller
         return response()->json(['success' => true, 'message' => 'Rencana produksi berhasil diperbarui.']);
     }
 
+    public function packagingOptions()
+    {
+        $items = PackagingType::where('type', 'Primary Master')
+            ->where('is_active', true)
+            ->orderBy('package_name')
+            ->get(['id', 'package_name']);
+
+        return response()->json([
+            'results' => $items->map(fn($p) => ['id' => $p->id, 'text' => $p->package_name]),
+        ]);
+    }
+
+    public function updatePackaging(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate([
+            'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
+        ]);
+
+        $item = ProductionItem::with(['production.check'])->findOrFail($id);
+        $formulaId = $item->production->formula_id ?? $item->production->check?->formula_id;
+        if (!$formulaId) {
+            return response()->json(['message' => 'Formula tidak ditemukan pada produksi ini.'], 422);
+        }
+
+        $spec = FormulaSpecification::firstOrNew(['formula_id' => $formulaId]);
+        if (!$spec->exists) {
+            $spec->dev_rnd_date = now()->toDateString();
+            $spec->status = 'process';
+        }
+        $spec->packaging_type_id = $request->packaging_type_id ?: null;
+        $spec->save();
+
+        $name = $request->packaging_type_id ? optional(PackagingType::find($request->packaging_type_id))->package_name : null;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kemasan berhasil diperbarui.',
+            'packaging_type_id' => $spec->packaging_type_id,
+            'packaging_name' => $name,
+        ]);
+    }
+
     public function updateNotes(Request $request, $id)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
@@ -1844,8 +1907,12 @@ class ProduksiController extends Controller
             })
             ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
             ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
-            ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
-            ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
+                ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('t_formula_specification as fs', function($j) {
+                    $j->on('f.id', '=', 'fs.formula_id');
+                })
+                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
             ->orderBy('pi.created_at')
 
             ->when($request->filled('date_start'), fn($q) => $q->where('pi.production_date', '>=', $request->date_start))
