@@ -631,7 +631,11 @@ $(document).ready(function() {
         } else {
             $('.description-input').prop('readonly', false).css('background', '');
             if (categoryCode) {
-                $('.description-input').val(categoryCode);
+                $('.description-input').each(function() {
+                    if (!$(this).val()) {
+                        $(this).val(categoryCode);
+                    }
+                });
             }
         }
 

@@ -149,6 +149,7 @@ class PurchaseOrderExcelSeeder extends Seeder
                         'po_category' => $categoryId,
                         'status_order_id' => $this->statusOrderId,
                         'is_locked' => 0,
+                        'is_import' => 1,
                         'note' => $note,
                         'subtotal' => round($subtotal, 2),
                         'tax_status' => 0,
@@ -434,8 +435,6 @@ class PurchaseOrderExcelSeeder extends Seeder
             $code = 'UJI';
         } elseif ($kategori === 'watermaking merk') {
             $code = 'HKI';
-        } elseif ($kategori !== '') {
-            $code = 'ADMIN';
         }
 
         if ($code === null || !isset($this->categoryMap[$code])) {

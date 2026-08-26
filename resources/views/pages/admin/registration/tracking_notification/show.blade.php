@@ -43,6 +43,13 @@
                                 <td>:</td>
                                 <td>{{ $item->purchaseOrder && $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
                             </tr>
+                            @if($item->purchaseOrder && $item->purchaseOrder->note)
+                            <tr>
+                                <td><strong>Keterangan</strong></td>
+                                <td>:</td>
+                                <td>{!! nl2br(e($item->purchaseOrder->note)) !!}</td>
+                            </tr>
+                            @endif
                         </table>
 
                         <h4 class="text-primary" style="margin-top: 20px;">Informasi Formula & Produk</h4>

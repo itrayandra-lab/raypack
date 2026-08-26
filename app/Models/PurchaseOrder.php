@@ -32,6 +32,7 @@ class PurchaseOrder extends Model
         'currency_id',
         'created_by',
         'note',
+        'is_import',
     ];
 
     protected $casts = [
@@ -40,6 +41,7 @@ class PurchaseOrder extends Model
         'tax' => 'decimal:2',
         'grand_total' => 'decimal:2',
         'is_locked' => 'boolean',
+        'is_import' => 'boolean',
         'tax_status' => 'integer',
     ];
 
