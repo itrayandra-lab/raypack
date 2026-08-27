@@ -1069,6 +1069,7 @@ class ProduksiController extends Controller
                     $convTotal  = (float)($s?->converted_qty ?? 1);
                     $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
                     $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
+                    $reserveIds = $group->pluck('id')->filter()->values()->toArray();
                     $totalWeighed = 0;
                     foreach ($group as $r) {
                         $totalWeighed += (float)($weighedByStock->get($r->stock_id) ?? 0);
@@ -1077,7 +1078,8 @@ class ProduksiController extends Controller
                         'batch_no'        => $s?->batch_number ?? '-',
                         'qty'             => $totalQty,
                         'stock_id'        => $first->stock_id,
-                        'reserve_id'      => $first->id,
+                        'reserve_id'      => count($reserveIds) === 1 ? $reserveIds[0] : null,
+                        'reserve_ids'     => $reserveIds,
                         'qty_available'   => (float)($s?->qty_available ?? 0),
                         'qty_total'       => (float)($s?->qty_total ?? 0),
                         'orig_available'  => $origAvail,
@@ -1142,6 +1144,11 @@ class ProduksiController extends Controller
 
             // Determine consumed reserves (sudah diturunkan ke gudang)
             $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+            // Also collect all reserve_ids from merged groups (reserve_ids array)
+            $allReserveIdsMerged = collect($allBatchItems)
+                ->flatMap(fn($item) => isset($item['reserve_ids']) ? $item['reserve_ids'] : ($item['reserve_id'] ? [$item['reserve_id']] : []))
+                ->filter()->unique()->values()->toArray();
+            $allReserveIds = array_unique(array_merge($allReserveIds, $allReserveIdsMerged));
             if (count($allReserveIds)) {
                 $consumedReserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
                     ->where('status', 'Consumed')
@@ -1160,6 +1167,37 @@ class ProduksiController extends Controller
                     }
                 }
             }
+
+            // Apply merged consumed qty to batch rows (sum all reserves in each group)
+            foreach ($allBatchItems as &$batchItem) {
+                $rids = $batchItem['reserve_ids'] ?? ($batchItem['reserve_id'] ? [$batchItem['reserve_id']] : []);
+                $totalConsumed = 0;
+                foreach ($rids as $rid) {
+                    if (isset($consumedQtyMap[(int) $rid])) {
+                        $totalConsumed += $consumedQtyMap[(int) $rid];
+                    }
+                }
+                if ($totalConsumed > 0) {
+                    $batchItem['_consumed_qty'] = $totalConsumed;
+                }
+            }
+            unset($batchItem);
+
+            foreach ($detailBatchRows as &$rows) {
+                foreach ($rows as &$row) {
+                    $rids = $row['reserve_ids'] ?? ($row['reserve_id'] ? [$row['reserve_id']] : []);
+                    $totalConsumed = 0;
+                    foreach ($rids as $rid) {
+                        if (isset($consumedQtyMap[(int) $rid])) {
+                            $totalConsumed += $consumedQtyMap[(int) $rid];
+                        }
+                    }
+                    if ($totalConsumed > 0) {
+                        $row['_consumed_qty'] = $totalConsumed;
+                    }
+                }
+            }
+            unset($row, $rows);
         }
 
         $page = 'PPIC - Detail Batch';

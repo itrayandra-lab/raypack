@@ -13,7 +13,7 @@
                     $prodName = ($p && $p->product)
                         ? trim(($p->product->brand ? $p->product->brand->brand_name . ' ' : '') . $p->product->name)
                         : '-';
-                    $batchNo = $item->batch_no ?? '-';
+                    $itemBatchNo = $item->batch_no ?? '-';
                 @endphp
                 <div class="row" style="margin-bottom:12px;">
                     <div class="col-md-6">
@@ -28,7 +28,7 @@
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">No. Batch</th>
-                                <td style="border:none;padding:3px 8px;">: {{ $batchNo }}</td>
+                                <td style="border:none;padding:3px 8px;">: {{ $itemBatchNo }}</td>
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">Dibooking Oleh</th>
@@ -281,8 +281,16 @@
                         <div class="col-md-12">
                             <div class="form-group">
                                 <label>Keterangan</label>
-                                <textarea id="release_notes" class="form-control" rows="2" data-height="200" placeholder="Catatan pengeluaran...">Nama Produk : {{ $prodName }}
-No. Batch   : {{ $batchNo }}</textarea>
+                                @php
+                                    $allPoNums = $item->production?->poItems
+                                        ?->load('purchaseOrder')
+                                        ->map(fn($p) => $p->purchaseOrder?->po_number)
+                                        ->filter()->unique()->values()->toArray();
+                                    $poLine = !empty($allPoNums) ? implode(' | ', $allPoNums) : ($item->production?->purchaseOrder?->po_number ?? '-');
+                                @endphp
+                                <textarea id="release_notes" class="form-control" rows="3" data-height="200" placeholder="Catatan pengeluaran...">Nama Produk : {{ $prodName }}
+No. Batch   : {{ $itemBatchNo }}
+No. PO      : {{ $poLine }}</textarea>
                             </div>
                         </div>
                     </div>
