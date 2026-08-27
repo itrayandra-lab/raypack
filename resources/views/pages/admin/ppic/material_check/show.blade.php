@@ -258,13 +258,15 @@
                                                     data-uom="gr"
                                                     @if($hasBreakdown) data-has-breakdown="1" @endif
                                                     class="@if($hasBreakdown) has-breakdown-row @endif">
-                                                    <td>{{ $loop->iteration }}</td>
-                                                    <td class="col-nama">
+                                                    <td>
+                                                    {{ $loop->iteration }}
                                                     @if($hasBreakdown)
-                                                        <span class="breakdown-toggle" data-master-id="{{ $masterId }}" style="cursor:pointer;color:#6f42c1;margin-right:6px;" title="Lihat komponen breakdown">
-                                                            <i class="fa fa-chevron-right breakdown-arrow" style="font-size:11px;transition:transform .2s;"></i>
+                                                        <span class="breakdown-toggle" data-master-id="{{ $masterId }}" style="cursor:pointer;color:#6f42c1;margin-left:4px;" title="Lihat komponen breakdown">
+                                                            <i class="fa fa-chevron-right breakdown-arrow open" style="transition:transform .2s;"></i>
                                                         </span>
                                                     @endif
+                                                    </td>
+                                                    <td class="col-nama">
                                                     <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
                                                     @if ($detail->supplier)
                                                             <br><small class="text-muted"><i class="fa fa-building"></i>
@@ -283,23 +285,39 @@
                                                 @if($hasBreakdown)
                                                     @foreach($breakdownMap[$masterId] as $techBreakdown)
                                                         @foreach($techBreakdown['breakdowns'] as $bd)
-                                                    <tr class="breakdown-sub-row" data-master-id="{{ $masterId }}" style="display:none;background:#f9f5ff;">
+                                                    <tr class="breakdown-sub-row" data-master-id="{{ $masterId }}" style="background:#f9f5ff;">
                                                         <td></td>
                                                         <td class="col-nama" style="padding-left:40px;">
-                                                            <small>
-                                                                <i class="fa fa-level-down-alt" style="color:#6f42c1;margin-right:4px;"></i>
-                                                                <strong style="color:#6f42c1;">{{ $bd['child_name'] }}</strong>
-                                                                <span class="text-muted"> — {{ $bd['child_supplier'] }}</span>
-                                                            </small>
+                                                            <span style="color:#6f42c1;margin-right:4px;font-weight:bold;">↳</span>
+                                                            <strong style="color:#6f42c1;">{{ strtoupper($bd['child_name']) }}</strong>
+                                                            <br><small class="text-muted"><i class="fa fa-building"></i> {{ $bd['child_supplier'] }}</small>
                                                         </td>
                                                         <td>
-                                                            <small><strong>{{ rtrim(rtrim(number_format($bd['percentage'], 3, ',', '.'), '0'), ',') }}%</strong></small>
+                                                            <strong>{{ rtrim(rtrim(number_format($bd['percentage'], 3, ',', '.'), '0'), ',') }}%</strong>
                                                         </td>
-                                                        <td></td>
-                                                        <td></td>
-                                                        <td></td>
-                                                        <td></td>
-                                                        <td></td>
+                                                        <td class="col-kebutuhan">{{ fmt_qty($bd['kebutuhan']) }} gr</td>
+                                                        <td class="col-stok">
+                                                            @if($bd['stok_tersedia'] > 0)
+                                                                <span class="text-success">{{ fmt_qty($bd['stok_tersedia']) }} gr</span>
+                                                            @else
+                                                                <span class="text-muted">0 gr</span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="col-status">
+                                                            @if($bd['status'] === 'CUKUP')
+                                                                <span class="label label-success">CUKUP</span>
+                                                            @else
+                                                                <span class="label label-danger">KURANG</span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="col-kekurangan">
+                                                            @if($bd['kekurangan'] > 0)
+                                                                <span class="text-danger">{{ fmt_qty($bd['kekurangan']) }} gr</span>
+                                                            @else
+                                                                -
+                                                            @endif
+                                                        </td>
+                                                        <td class="col-aksi">-</td>
                                                     </tr>
                                                         @endforeach
                                                     @endforeach
@@ -432,6 +450,7 @@
         var lastPreviewData = null;
 
         // Breakdown toggle
+        var breakdownOpenState = {};
         $(document).on('click', '.breakdown-toggle', function() {
             var masterId = $(this).data('master-id');
             var $arrow = $(this).find('.breakdown-arrow');
@@ -440,9 +459,11 @@
             if (isOpen) {
                 $subRows.hide();
                 $arrow.removeClass('open');
+                breakdownOpenState[masterId] = false;
             } else {
                 $subRows.show();
                 $arrow.addClass('open');
+                breakdownOpenState[masterId] = true;
             }
         });
 
@@ -625,6 +646,100 @@
                             '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
                             '</div>'
                         );
+                    }
+                });
+
+                // Update breakdown sub-rows and parent actions from AJAX response
+                $('#preview-tbody tr.has-breakdown-row').each(function() {
+                    var parentRow = $(this);
+                    var detailId = parentRow.data('detail-id');
+                    var detail = res.details.find(function(d) { return d.id == detailId; });
+                    if (!detail || !detail.breakdown) return;
+
+                    var masterId = parentRow.data('ingredient-id');
+                    var bp = detail.breakdown.parent;
+                    var bc = detail.breakdown.children;
+
+                    // Update parent row status & kekurangan using parent data
+                    if (bp.status_ketersediaan === 'KURANG') {
+                        parentRow.find('.col-status').html('<span class="label label-danger">KURANG</span>');
+                        parentRow.find('.col-kekurangan').html('<span class="text-danger">' + bp.selisih_kekurangan_formatted + '</span>');
+                    } else if (bp.is_unlimited || bp.status_ketersediaan === 'CUKUP') {
+                        parentRow.find('.col-status').html('<span class="label label-success">' + (bp.is_unlimited ? 'UNLIMITED' : 'CUKUP') + '</span>');
+                        parentRow.find('.col-kekurangan').html('<span class="text-muted">-</span>');
+                    }
+
+                    // Update parent row action buttons
+                    var suppId = parentRow.data('supplier-id');
+                    var nama = parentRow.find('strong').first().text().trim();
+                    var aksiHtml = '';
+                    if (bp.status_ketersediaan === 'KURANG') {
+                        aksiHtml = '<div style="display:flex;gap:3px;align-items:center;">' +
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + detailId + '" data-nama="' + nama + '" data-qty="' + bp.selisih_kekurangan + '" data-qty-kebutuhan="' + bp.qty_kebutuhan + '" data-stok-tersedia="' + (bp.stok_gudang || 0) + '" data-supplier="' + (detail.supplier || '-') + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> Konfirmasi Gudang</button>' +
+                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
+                            '</div>';
+                    } else if (bp.is_booked) {
+                        if (bp.booked_consumed_qty > 0) {
+                            aksiHtml = '<span class="text-muted"><i class="fa fa-check-circle text-info"></i> Telah diturunkan</span>';
+                        } else {
+                            aksiHtml = '<button type="button" class="btn btn-danger btn-xs btn-batal-booking" data-detail-id="' + detailId + '"><i class="fa fa-times"></i> Batal Booking</button>';
+                        }
+                    } else if (bp.is_partially_booked) {
+                        aksiHtml = '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">';
+                        aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batal-booking" data-detail-id="' + detailId + '"><i class="fa fa-times"></i> Batal Booking</button>';
+                        if ((bp.stok_gudang || 0) > 0) {
+                            aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '" title="Booking stok tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
+                        }
+                        if (!bp.pr_submitted && bp.selisih_kekurangan > 0) {
+                            aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                        }
+                        aksiHtml += '</div>';
+                    } else if (bp.pr_submitted && bp.status_ketersediaan === 'CUKUP') {
+                        aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '" title="Bahan sudah ready di gudang, silakan booking"><i class="fa fa-bookmark"></i> Ajukan Booking</button>';
+                    } else if (bp.pr_submitted) {
+                        aksiHtml = '<div style="display:flex;gap:3px;align-items:center;">' +
+                            '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + bp.pr_item_id + '" data-nama="' + nama + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>';
+                        if (!bp.po_sent) {
+                            aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + detailId + '"><i class="fa fa-times"></i> Batalkan</button>';
+                        }
+                        aksiHtml += '</div>';
+                    } else if (bp.status_ketersediaan === 'CUKUP') {
+                        aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '"><i class="fa fa-bookmark"></i> Booking</button>';
+                    }
+                    parentRow.find('.col-aksi').html(aksiHtml);
+
+                    // Remove existing breakdown sub-rows for this parent
+                    $('#preview-tbody tr.breakdown-sub-row[data-master-id="' + masterId + '"]').remove();
+
+                    // Insert new breakdown sub-rows after the parent row
+                    var insertAfter = parentRow;
+                    var isOpen = breakdownOpenState[masterId] !== false;
+                    $.each(bc, function(i, bd) {
+                        var statusClass = bd.status === 'CUKUP' ? 'success' : 'danger';
+                        var stokDisplay = bd.is_unlimited
+                            ? '<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>'
+                            : (bd.stock > 0 ? '<span class="text-success">' + bd.stock_formatted + ' gr</span>' : '<span class="text-muted">0</span>');
+                        var subRow = $(
+                            '<tr class="breakdown-sub-row" data-master-id="' + masterId + '" style="background:#f9f5ff;' + (isOpen ? '' : 'display:none;') + '">' +
+                                '<td></td>' +
+                                '<td class="col-nama" style="padding-left:40px;">' +
+                                    '<span style="color:#6f42c1;margin-right:4px;font-weight:bold;">↳</span>' +
+                                    '<strong style="color:#6f42c1;">' + bd.child_name.toUpperCase() + '</strong>' +
+                                    '<br><small class="text-muted"><i class="fa fa-building"></i> ' + bd.child_supplier + '</small>' +
+                                '</td>' +
+                                '<td><strong>' + formatNum(bd.percentage) + '%</strong></td>' +
+                                '<td class="col-kebutuhan">' + bd.kebutuhan_formatted + ' gr</td>' +
+                                '<td class="col-stok">' + stokDisplay + '</td>' +
+                                '<td class="col-status"><span class="label label-' + statusClass + '">' + bd.status + '</span></td>' +
+                                '<td class="col-kekurangan">' + (bd.kekurangan > 0 ? '<span class="text-danger">' + bd.kekurangan_formatted + ' gr</span>' : '<span class="text-muted">-</span>') + '</td>' +
+                                '<td></td>' +
+                            '</tr>'
+                        );
+                        insertAfter.after(subRow);
+                        insertAfter = subRow;
+                    });
+                    if (!isOpen) {
+                        parentRow.find('.breakdown-arrow').removeClass('open');
                     }
                 });
 

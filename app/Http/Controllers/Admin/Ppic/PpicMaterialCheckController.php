@@ -11,6 +11,7 @@ use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\FormulaSpecification;
 use App\Models\GoodsReceipt;
+use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\Notification;
@@ -424,20 +425,70 @@ class PpicMaterialCheckController extends Controller
                 ->whereIn('ingredient_master_id', $ingredientMasterIds)
                 ->get();
 
+            // Collect all child ingredient IDs for stock lookup
+            $childTechIds = [];
+            foreach ($technicals as $tech) {
+                foreach ($tech->breakdowns as $bd) {
+                    if ($bd->child_ingredient_id) {
+                        $childTechIds[] = $bd->child_ingredient_id;
+                    }
+                }
+            }
+            $childTechIds = array_unique($childTechIds);
+
+            // Query stock for all child ingredients
+            $childStockMap = [];
+            if (!empty($childTechIds)) {
+                $childStocks = \App\Models\Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('status_qc', 'Release')
+                    ->whereIn('item_id', $childTechIds)
+                    ->where('qty_available', '>', 0)
+                    ->selectRaw('item_id, SUM(qty_available) as total_available')
+                    ->groupBy('item_id')
+                    ->pluck('total_available', 'item_id')
+                    ->toArray();
+                $childStockMap = $childStocks;
+            }
+
+            // Also need parent kebutuhan to calculate child kebutuhan
+            $totalProduksiGram = (float) ($data->total_produksi ?? 0);
+
             foreach ($technicals as $tech) {
                 if ($tech->breakdowns->isNotEmpty()) {
                     $masterId = $tech->ingredient_master_id;
                     if (!isset($breakdownMap[$masterId])) {
                         $breakdownMap[$masterId] = [];
                     }
+
+                    // Find parent formula detail for kebutuhan calculation
+                    $parentFd = $formula->details->firstWhere('ingredient_master_id', $masterId);
+                    $parentPercentage = $parentFd ? (float) $parentFd->percentage : 0;
+                    $parentKebutuhan = round($totalProduksiGram * $parentPercentage / 100, 3);
+                    $parentKebutuhanRounded = \App\Helpers\QuantityFormatter::roundToTwoDecimals($parentKebutuhan);
+
                     $breakdownMap[$masterId][] = [
                         'technical_name' => $tech->ingredient_name,
                         'supplier_name' => optional($tech->supplier)->full_name ?? '-',
-                        'breakdowns' => $tech->breakdowns->map(fn($bd) => [
-                            'child_name' => optional($bd->childIngredient)->ingredient_name ?? '-',
-                            'child_supplier' => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
-                            'percentage' => $bd->percentage,
-                        ]),
+                        'parent_kebutuhan' => $parentKebutuhan,
+                        'breakdowns' => $tech->breakdowns->map(function ($bd) use ($childStockMap, $parentKebutuhanRounded) {
+                            $childTechId = $bd->child_ingredient_id;
+                            $childStock = (float) ($childStockMap[$childTechId] ?? 0);
+                            $childPercentage = (float) $bd->percentage;
+                            $childKebutuhan = round($parentKebutuhanRounded * $childPercentage / 100, 2);
+                            $status = $childStock >= $childKebutuhan ? 'CUKUP' : 'KURANG';
+                            $kekurangan = max(0, round($childKebutuhan - $childStock, 3));
+
+                            return [
+                                'child_id'         => $childTechId,
+                                'child_name'       => optional($bd->childIngredient)->ingredient_name ?? '-',
+                                'child_supplier'   => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
+                                'percentage'       => $childPercentage,
+                                'kebutuhan'        => $childKebutuhan,
+                                'stok_tersedia'    => $childStock,
+                                'status'           => $status,
+                                'kekurangan'       => $kekurangan,
+                            ];
+                        }),
                     ];
                 }
             }
@@ -1306,6 +1357,58 @@ class PpicMaterialCheckController extends Controller
             ->unique()
             ->toArray();
 
+        // Load breakdown data for ingredients with children
+        $ingredientMasterIds = $materialNeeds->pluck('ingredient_master_id')->unique()->toArray();
+
+        // Get IngredientsTechnical IDs for these ingredient_master_ids
+        $techRecords = IngredientsTechnical::whereIn('ingredient_master_id', $ingredientMasterIds)
+            ->select('id', 'ingredient_master_id')
+            ->get();
+        $techIdsByMasterId = $techRecords->groupBy('ingredient_master_id')->map(fn($g) => $g->pluck('id')->toArray())->toArray();
+        $allTechIds = $techRecords->pluck('id')->toArray();
+
+        // Load breakdowns by parent_ingredient_id (= IngredientsTechnical.id)
+        $breakdowns = IngredientBreakdown::whereIn('parent_ingredient_id', $allTechIds)
+            ->with('childIngredient')
+            ->get()
+            ->groupBy('parent_ingredient_id');
+        $childIngredientIds = $breakdowns->flatten()->pluck('child_ingredient_id')->unique()->toArray();
+
+        // Query stock for child ingredients (Stock.item_id = IngredientsTechnical.id)
+        $childStockMap = [];
+        $today = Carbon::today()->toDateString();
+        if (!empty($childIngredientIds)) {
+            $childStocks = Stock::where('item_type', 'IngredientsTechnical')
+                ->where('status_qc', 'Release')
+                ->whereIn('item_id', $childIngredientIds)
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('expiry_date')
+                      ->orWhere('expiry_date', '>=', $today);
+                })
+                ->selectRaw('item_id, SUM(qty_available) as total_available')
+                ->groupBy('item_id')
+                ->pluck('total_available', 'item_id')
+                ->toArray();
+            $childStockMap = $childStocks;
+        }
+
+        // Unlimited child IDs
+        $unlimitedChildIds = IngredientsTechnical::whereIn('id', $childIngredientIds)
+            ->where('is_unlimited', true)
+            ->pluck('id')
+            ->unique()
+            ->toArray();
+
+        // Map: IngredientsTechnical.id → parent_ingredient_id breakdowns
+        // We also need a map from ingredient_master_id → breakdowns
+        $breakdownsByMasterId = [];
+        foreach ($breakdowns as $techId => $bdList) {
+            $techRec = $techRecords->firstWhere('id', $techId);
+            if ($techRec) {
+                $breakdownsByMasterId[$techRec->ingredient_master_id] = $bdList;
+            }
+        }
+
         $actionRequests = collect();
         if ($request->check_id) {
             $actionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
@@ -1314,9 +1417,7 @@ class PpicMaterialCheckController extends Controller
                 ->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
         }
 
-        $today = Carbon::today()->toDateString();
-
-        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today) {
+        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today, $breakdownsByMasterId, $childStockMap, $unlimitedChildIds) {
             $formulaDetail = $poItem->formula->details->firstWhere('id', $need['formula_detail_id']);
             $existing = $existingDetails->get($need['formula_detail_id']);
             $poSent = false;
@@ -1382,6 +1483,65 @@ class PpicMaterialCheckController extends Controller
                 'action_requests' => (function () use ($actionRequests, $need) {
                     $items = $actionRequests->get($need['formula_detail_id'], collect());
                     return ['total' => $items->count()];
+                })(),
+                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $totalBooked, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited) {
+                    $ingredientBreakdowns = $breakdownsByMasterId[$need['ingredient_master_id']] ?? null;
+                    if (!$ingredientBreakdowns || $ingredientBreakdowns->isEmpty()) {
+                        return null;
+                    }
+                    return [
+                        'parent' => [
+                            'ingredient_master_id' => $need['ingredient_master_id'],
+                            'qty_kebutuhan' => round($need['qty_kebutuhan'], 3),
+                            'qty_kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($need['qty_kebutuhan']),
+                            'stok_gudang' => $isUnlimited ? null : round($need['stok_gudang'], 3),
+                            'stok_gudang_formatted' => $isUnlimited ? null : QuantityFormatter::formatGoogleSheet($need['stok_gudang']),
+                            'status_ketersediaan' => $status,
+                            'selisih_kekurangan' => $kekurangan,
+                            'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
+                            'is_unlimited' => $isUnlimited,
+                            'is_booked' => $isBooked,
+                            'is_partially_booked' => $isPartiallyBooked,
+                            'booked_pending_qty' => $pendingQty,
+                            'booked_pending_qty_formatted' => QuantityFormatter::formatGoogleSheet($pendingQty),
+                            'booked_consumed_qty' => $consumedQty,
+                            'booked_consumed_qty_formatted' => QuantityFormatter::formatGoogleSheet($consumedQty),
+                            'pr_submitted' => !is_null($existing),
+                            'pr_item_id' => $existing?->pr_item_id,
+                            'po_sent' => $poSent,
+                        ],
+                        'children' => $ingredientBreakdowns->map(function ($bd) use ($childStockMap, $unlimitedChildIds, $need) {
+                            $childIngId = $bd->child_ingredient_id;
+                            $childStock = (float) ($childStockMap[$childIngId] ?? 0);
+                            $isChildUnlimited = in_array($childIngId, $unlimitedChildIds);
+                            $parentKebutuhanRounded = QuantityFormatter::roundToTwoDecimals($need['qty_kebutuhan']);
+                            $childKebutuhan = round($parentKebutuhanRounded * $bd->percentage / 100, 2);
+                            if ($isChildUnlimited) {
+                                $childStatus = 'CUKUP';
+                                $childKekurangan = 0;
+                            } elseif ($childKebutuhan <= $childStock) {
+                                $childStatus = 'CUKUP';
+                                $childKekurangan = 0;
+                            } else {
+                                $childStatus = 'KURANG';
+                                $childKekurangan = round($childKebutuhan - $childStock, 3);
+                            }
+                            return [
+                                'child_ingredient_id' => $childIngId,
+                                'child_name' => optional($bd->childIngredient)->ingredient_name ?? '-',
+                                'child_supplier' => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
+                                'percentage' => $bd->percentage,
+                                'kebutuhan' => $childKebutuhan,
+                                'kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($childKebutuhan),
+                                'stock' => $isChildUnlimited ? null : round($childStock, 3),
+                                'stock_formatted' => $isChildUnlimited ? null : QuantityFormatter::formatGoogleSheet($childStock),
+                                'status' => $childStatus,
+                                'kekurangan' => $childKekurangan,
+                                'kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($childKekurangan),
+                                'is_unlimited' => $isChildUnlimited,
+                            ];
+                        }),
+                    ];
                 })(),
             ];
         });

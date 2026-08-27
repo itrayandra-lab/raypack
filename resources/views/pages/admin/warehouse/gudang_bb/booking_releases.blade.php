@@ -28,7 +28,7 @@
             </div>
         </div>
 
-        <div class="panel panel-warning">
+        {{-- <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-download"></i> Rencana Penurunan Bahan</h3>
             </div>
@@ -50,7 +50,7 @@
                     </table>
                 </div>
             </div>
-        </div>
+        </div> --}}
 
         <div style="margin-top:12px;">
             <a href="{{ route('warehouse.gudang-bb.index') }}" class="btn btn-default">
