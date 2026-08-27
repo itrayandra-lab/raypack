@@ -301,11 +301,18 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $formula = $item?->production?->formula;
         $spec = $formula?->specification;
         $check = $item?->production?->check ?? $item?->production?->poItems->first()?->check;
+        $prod = $item?->production;
 
-        // Build from StockReserve grouped by ingredient_master_id (like printBatch)
-        $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+        // Collect ALL reserves from ALL checks (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
-            ->get() ?? collect();
+            ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         $formulaDetails = $formula?->details ?? collect();

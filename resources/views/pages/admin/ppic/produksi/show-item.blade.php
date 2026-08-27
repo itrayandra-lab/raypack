@@ -23,6 +23,8 @@
     $statusLabel = $statusLabels[$item->status] ?? 'label-default';
     $statusText = $statusTexts[$item->status] ?? $item->status;
     $statusIcon = $statusIcons[$item->status] ?? 'fa-question-circle';
+    $poItemsList = $prod->poItems->load('check', 'purchaseOrder.customer');
+    $isMerged = $poItemsList->count() > 1;
 @endphp
 @section('content')
 <div class="row">
@@ -69,7 +71,11 @@
                                 -
                             @endif
                         </div>
-                        <div style="font-size:11px;color:#666;">Overhead</div>
+                        <div style="font-size:11px;color:#666;">Overhead
+                            @if(isset($poItemsList) && $poItemsList->count() > 1)
+                                <span class="label label-info" style="font-size:9px;"><i class="fa fa-link"></i> {{ $poItemsList->count() }} PO</span>
+                            @endif
+                        </div>
                     </div>
                     <div class="small-box text-center" style="flex:1 1 170px;background:#eafaf1;border-radius:6px;padding:14px 10px;margin:0;">
                         <div style="font-size:20px;font-weight:bold;color:#27ae60;white-space:nowrap;"><i class="fa fa-balance-scale" style="font-size:16px;"></i> {{ $fmt($prod?->total_production ?? 0) }} gr <span style="font-weight:normal;color:#bbb;">/</span> {{ $fmt($item->qty) }} kg</div>
@@ -97,7 +103,19 @@
                                         </tr>
                                         <tr>
                                             <td style="padding-left:16px;"><i class="fa fa-shopping-cart text-primary" style="width:22px;"></i> No. PO</td>
-                                            <td><strong>{{ $poNumber }}</strong></td>
+                                            <td>
+                                                @php
+                                                    $allPoNumbers = $poItemsList->map(fn($p) => $p->purchaseOrder?->po_number ?? '-')->filter()->unique()->values();
+                                                @endphp
+                                                @if($allPoNumbers->count() > 1)
+                                                    @foreach($allPoNumbers as $pn)
+                                                        <strong>{{ $pn }}</strong><br>
+                                                    @endforeach
+                                                    <span class="label label-info" style="font-size:9px;"><i class="fa fa-link"></i> Merge {{ $allPoNumbers->count() }} PO</span>
+                                                @else
+                                                    <strong>{{ $poNumber }}</strong>
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
                                             <td style="padding-left:16px;"><i class="fa fa-building-o text-primary" style="width:22px;"></i> Customer</td>
@@ -185,6 +203,9 @@
                                                 @else
                                                     -
                                                 @endif
+                                                @if($isMerged)
+                                                    <span class="label label-info" style="font-size:9px;"><i class="fa fa-link"></i> {{ $poItemsList->count() }} PO digabung</span>
+                                                @endif
                                             </td>
                                         </tr>
                                         <tr>
@@ -211,6 +232,102 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Rincian PO Merge --}}
+                @if($isMerged)
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="panel panel-info">
+                            <div class="panel-heading">
+                                <h4 class="panel-title"><i class="fa fa-link"></i> Rincian PO Merge ({{ $poItemsList->count() }} PO digabung)</h4>
+                            </div>
+                            <div class="panel-body" style="padding:0;">
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover" style="margin-bottom:0;">
+                                        <thead>
+                                            <tr style="background:#d9edf7;">
+                                                <th style="width:5%;text-center;">No</th>
+                                                <th style="width:20%;">No. PO</th>
+                                                <th style="width:20%;">Customer</th>
+                                                <th style="width:10%;" class="text-right">Qty PO (unit)</th>
+                                                <th style="width:10%;" class="text-right">Overhead</th>
+                                                <th style="width:12%;" class="text-right">Total Produksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @php
+                                                $baseQty = 0;
+                                                $overheadVal = 0;
+                                                $overheadType = 'None';
+                                            @endphp
+                                            @foreach($poItemsList as $idx => $poi)
+                                            @php
+                                                $poCheck = $poi->check;
+                                                $poCustomer = $poi->purchaseOrder?->customer?->full_name ?? '-';
+                                                $poNumber = $poi->purchaseOrder?->po_number ?? '-';
+                                                $poQty = $poi->qty ?? 0;
+                                                $poTotalProdGr = $poCheck?->total_produksi ?? 0;
+                                                $poOverheadType = $poCheck?->overhead_type ?? 'None';
+                                                $poOverheadVal = $poCheck?->overhead_value ?? 0;
+                                                $overheadType = $poOverheadType;
+                                                $overheadVal = $poOverheadVal;
+                                                $baseQty += $poQty;
+                                            @endphp
+                                            <tr>
+                                                <td class="text-center">{{ $idx + 1 }}</td>
+                                                <td><strong>{{ $poNumber }}</strong></td>
+                                                <td>{{ $poCustomer }}</td>
+                                                <td class="text-right">{{ fmt_qty($poQty) }}</td>
+                                                <td class="text-right">
+                                                    @if($poOverheadType === 'Persentase')
+                                                        {{ fmt_qty($poOverheadVal) }}%
+                                                    @elseif($poOverheadType === 'Nominal')
+                                                        {{ fmt_qty($poOverheadVal) }} {{ $uom }}
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </td>
+                                                <td class="text-right"><strong>{{ fmt_qty($poTotalProdGr) }} gr</strong></td>
+                                            </tr>
+                                            @endforeach
+                                        </tbody>
+                                        <tfoot>
+                                            <tr style="background:#e8f8f5;font-weight:bold;">
+                                                <td colspan="3" class="text-right"><strong>Total Gabungan</strong></td>
+                                                <td class="text-right">{{ fmt_qty($baseQty) }}</td>
+                                                <td class="text-right">
+                                                    @if($overheadType === 'Persentase')
+                                                        {{ fmt_qty($overheadVal) }}%
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </td>
+                                                <td class="text-right" style="color:#27ae60;"><strong>{{ fmt_qty($prod->total_production) }} gr</strong></td>
+                                            </tr>
+                                            @if($overheadType === 'Persentase')
+                                            <tr style="background:#fef9e7;">
+                                                <td colspan="3"></td>
+                                                <td colspan="3" style="font-size:11px;color:#888;">
+                                                    @php
+                                                        $nettoPerUnit = $overheadVal > 0
+                                                            ? ($prod->total_production / (1 + $overheadVal / 100)) / max($baseQty, 1)
+                                                            : ($prod->total_production / max($baseQty, 1));
+                                                    @endphp
+                                                    <i class="fa fa-info-circle"></i>
+                                                    Base: {{ fmt_qty($baseQty) }} unit &times; {{ fmt_qty($nettoPerUnit) }} gr/unit = {{ fmt_qty($baseQty * $nettoPerUnit) }} gr
+                                                    &nbsp;+&nbsp; Overhead {{ fmt_qty($overheadVal) }}% = <strong>{{ fmt_qty($prod->total_production) }} gr</strong>
+                                                    &nbsp;&nbsp;<span class="label label-info" style="font-size:9px;"><i class="fa fa-link"></i> Merge {{ $poItemsList->count() }} PO</span>
+                                                </td>
+                                            </tr>
+                                            @endif
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @endif
 
                 {{-- Bahan Baku --}}
                 @if($formulaDetails->isNotEmpty())

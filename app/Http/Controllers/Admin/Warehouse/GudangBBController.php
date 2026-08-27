@@ -2293,8 +2293,15 @@ class GudangBBController extends Controller
             abort(404, 'Check tidak ditemukan');
         }
 
-        // Load all non-cancelled StockReserves grouped by ingredient_master_id
-        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+        // Collect ALL check IDs from production (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+        // Load all non-cancelled StockReserves from ALL checks grouped by ingredient_master_id
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -2308,6 +2315,7 @@ class GudangBBController extends Controller
             ->pluck('ingredient_master_id')
             ->unique()
             ->toArray();
+        
 
         // Auto-create or update StockReserve for unlimited ingredients
         foreach ($formulaDetails as $fd) {
@@ -2329,6 +2337,7 @@ class GudangBBController extends Controller
                 . ($prodName !== '-' ? " Produk {$prodName}" : '');
 
             $ingReserves = $reservesByIng->get($fd->ingredient_master_id, collect());
+
             if ($ingReserves->isNotEmpty()) {
                 // Update existing reserves' metadata
                 foreach ($ingReserves as $existingReserve) {
@@ -2394,8 +2403,9 @@ class GudangBBController extends Controller
             }
         }
 
-        // Re-fetch reserves after auto-creation
-        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+        // Re-fetch reserves after auto-creation (from ALL checks)
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -2417,30 +2427,53 @@ class GudangBBController extends Controller
         });
 
         // Build per-detail batch rows keyed by formula detail ID
+        // Merge reserves with the same batch_number into one row (for merged checks)
         $detailBatchRows = [];
         $allBatchItems = [];
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
             $ingReserves = $reservesByIng->get($ingId, collect());
-            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
-                $s = $r->stock;
+
+            // Group reserves by batch_number to merge duplicates from multiple checks
+            $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+            $rows = $grouped->map(function ($group) use ($ingId, $unlimitedIngIds, $weighedByStock) {
+                $first = $group->first();
+                $s = $first->stock;
                 $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                 $origTotal  = (float)($s?->original_qty ?? 0);
                 $convTotal  = (float)($s?->converted_qty ?? 1);
                 $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
+                $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
+
+                // Collect all reserve IDs in this batch group
+                $reserveIds = $group->pluck('id')->filter()->values()->toArray();
+                $reserveId  = count($reserveIds) === 1 ? $reserveIds[0] : null;
+
+                // Weighed qty: sum across all reserves in this batch group
+                $totalWeighed = 0;
+                $weighedBy = null;
+                foreach ($group as $r) {
+                    $w = (float)($weighedByStock->get($r->stock_id)?->qty_actual ?? 0);
+                    $totalWeighed += $w;
+                    if ($w > 0 && !$weighedBy) {
+                        $weighedBy = $weighedByStock->get($r->stock_id)?->operator?->name ?? null;
+                    }
+                }
+
                 return [
                     'batch_no'            => $s?->batch_number ?? '-',
-                    'qty'                 => (float)($r->qty_number ?? 0),
-                    'stock_id'            => $r->stock_id,
-                    'reserve_id'          => $r->id,
+                    'qty'                 => $totalQty,
+                    'stock_id'            => $first->stock_id,
+                    'reserve_id'          => $reserveId,
+                    'reserve_ids'         => $reserveIds,
                     'qty_available'       => (float)($s?->qty_available ?? 0),
                     'qty_total'           => (float)($s?->qty_total ?? 0),
                     'orig_available'      => $origAvail,
                     'orig_total'          => $origTotal,
                     'orig_uom_symbol'     => $origSymbol,
                     'is_unlimited'        => in_array($ingId, $unlimitedIngIds),
-                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id)?->qty_actual ?? 0),
-                    'weighed_by'          => $weighedByStock->get($r->stock_id)?->operator?->name ?? null,
+                    'weighed_qty'         => $totalWeighed,
+                    'weighed_by'          => $weighedBy,
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->values()
@@ -2498,7 +2531,9 @@ class GudangBBController extends Controller
         }
 
         // Determine consumed reserves
-        $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+        $allReserveIds = collect($allBatchItems)
+            ->flatMap(fn($item) => isset($item['reserve_ids']) ? $item['reserve_ids'] : [$item['reserve_id']])
+            ->filter()->unique()->values()->toArray();
         $consumedReserveIds = [];
         $consumedQtyMap = [];
         $consumedByMap = [];
@@ -2525,6 +2560,29 @@ class GudangBBController extends Controller
                 }
             }
         }
+
+        // Build merged consumed map keyed by reserve_id or by first reserve_id for merged batches
+        $consumedQtyByRow = [];
+        $consumedByByRow = [];
+        foreach ($allBatchItems as &$batchItem) {
+            $rids = $batchItem['reserve_ids'] ?? [$batchItem['reserve_id']];
+            $rids = array_filter($rids);
+            $totalConsumedQty = 0;
+            $consumedBy = null;
+            $anyConsumed = false;
+            foreach ($rids as $rid) {
+                if (isset($consumedQtyMap[$rid])) {
+                    $totalConsumedQty += $consumedQtyMap[$rid];
+                    $consumedBy = $consumedByMap[$rid] ?? $consumedBy;
+                    $anyConsumed = true;
+                }
+            }
+            if ($anyConsumed) {
+                $batchItem['_consumed_qty'] = $totalConsumedQty;
+                $batchItem['_consumed_by'] = $consumedBy;
+            }
+        }
+        unset($batchItem);
 
         // Available stocks per ingredient (for batch switching on release)
         $availableStocksByIngredient = [];

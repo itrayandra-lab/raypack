@@ -382,10 +382,19 @@ class PenimbangBatchFpdf extends Fpdf
         $formula = $prod->formula ?? null;
         $check  = $prod?->check ?? $prod?->poItems->first()?->check;
 
+        // Collect formula details from the primary check (same formula across checks)
         $formulaDetails = $check?->formula?->details ?? collect();
-        $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+
+        // Collect ALL reserves from ALL checks (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi2) => $allCheckIds->push($pi2->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values();
+
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds->toArray())
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
-            ->get() ?? collect();
+            ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         $uom       = $pi->uom_symbol ?? 'gr';
@@ -395,17 +404,19 @@ class PenimbangBatchFpdf extends Fpdf
             ? (float) $prod->total_production
             : ($batchSize / $kgFactor);
 
-        // Build batch rows per ingredient
+        // Build batch rows per ingredient — merge reserves with same batch_number
         $detailBatchRows = [];
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
-            $rows  = $reservesByIng->get($ingId, collect())
-                ->map(fn($r) => [
-                    'batch_no' => $r->stock?->batch_number ?? '-',
-                    'qty'      => (float) ($r->qty_number ?? 0),
-                ])
+            $ingReserves = $reservesByIng->get($ingId, collect());
+            $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+            $rows = $grouped->map(function ($group) {
+                return [
+                    'batch_no' => $group->first()->stock?->batch_number ?? '-',
+                    'qty'      => (float) $group->sum(fn($r) => $r->qty_number ?? 0),
+                ];
+            })
                 ->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
-                ->unique('batch_no')
                 ->values()
                 ->toArray();
             $detailBatchRows[$fd->id] = $rows;

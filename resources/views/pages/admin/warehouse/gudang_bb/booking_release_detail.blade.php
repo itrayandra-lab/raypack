@@ -181,18 +181,19 @@
                                     $qtyTotal = $br['qty_total'] ?? 0;
                                     $origAvail = $br['orig_available'] ?? 0;
                                     $origTotal = $br['orig_total'] ?? 0;
-                                    $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
-                                    $reserveId = $br['reserve_id'] ?? null;
-                                     $is_unlimited = $br['is_unlimited'] ?? false;
-                                     $no_booking = $br['no_booking'] ?? false;
-                                     $kebutuhan = $br['kebutuhan'] ?? 0;
-                                     $weighedQty = (float)($br['weighed_qty'] ?? 0);
-                                     $weighedBy = $br['weighed_by'] ?? null;
-                                     $isWeighed = $weighedQty > 0;
-                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
-                                     $consumedBy = $reserveId && isset($consumedByMap[$reserveId]) ? $consumedByMap[$reserveId] : null;
-                                     $defaultQty = $consumedQty !== null ? $consumedQty : $qty;
-                                     $selisih = \App\Helpers\QuantityFormatter::roundToTwoDecimals($weighedQty) - \App\Helpers\QuantityFormatter::roundToTwoDecimals($qty);
+                                     $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
+                                     $reserveId = $br['reserve_id'] ?? null;
+                                     $reserveIds = $br['reserve_ids'] ?? [];
+                                      $is_unlimited = $br['is_unlimited'] ?? false;
+                                      $no_booking = $br['no_booking'] ?? false;
+                                      $kebutuhan = $br['kebutuhan'] ?? 0;
+                                      $weighedQty = (float)($br['weighed_qty'] ?? 0);
+                                      $weighedBy = $br['weighed_by'] ?? null;
+                                      $isWeighed = $weighedQty > 0;
+                                      $consumedQty = $br['_consumed_qty'] ?? ($reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null);
+                                      $consumedBy = $br['_consumed_by'] ?? ($reserveId && isset($consumedByMap[$reserveId]) ? $consumedByMap[$reserveId] : null);
+                                      $defaultQty = $consumedQty !== null ? $consumedQty : $qty;
+                                      $selisih = \App\Helpers\QuantityFormatter::roundToTwoDecimals($weighedQty) - \App\Helpers\QuantityFormatter::roundToTwoDecimals($qty);
                                 @endphp
                                 @if($no_booking)
                                 <tr class="text-muted" style="background:#f9f9f9;">
@@ -215,6 +216,7 @@
                                             value="1"
                                             checked
                                             data-reserve-id="{{ $reserveId }}"
+                                            data-reserve-ids="{{ json_encode($reserveIds) }}"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}">
                                         <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
                                     </td>
@@ -662,13 +664,23 @@ $(document).ready(function() {
     // Mark already-consumed rows as done on load
     var consumedIds = @json($consumedReserveIds);
     if (consumedIds.length > 0) {
-        $.each(consumedIds, function(i, rid) {
-            var $cb = $('.check-batch-item[data-reserve-id="' + rid + '"]');
-            if ($cb.length) {
+        // Also mark rows with merged reserve_ids as consumed if any of their ids are consumed
+        $('.check-batch-item').each(function() {
+            var $cb = $(this);
+            var rid = $cb.data('reserve-id');
+            var rids = $cb.data('reserve-ids');
+            var isConsumed = false;
+            if (rid && consumedIds.indexOf(rid) !== -1) {
+                isConsumed = true;
+            } else if (rids && Array.isArray(rids)) {
+                for (var j = 0; j < rids.length; j++) {
+                    if (consumedIds.indexOf(rids[j]) !== -1) { isConsumed = true; break; }
+                }
+            }
+            if (isConsumed) {
                 var $tr = $cb.closest('tr');
                 $tr.addClass('row-done').removeClass('row-checked');
-                $cb.prop('checked', false); // uncheck consumed rows by default
-                // checkbox & qty input tetap ada, bisa diedit & di-submit ulang untuk koreksi
+                $cb.prop('checked', false);
             }
         });
     }
@@ -754,15 +766,25 @@ $(document).ready(function() {
         e.preventDefault();
         var $btn = $(this);
 
-        // Collect checked items
+        // Collect checked items - handle merged reserves (multiple reserve_ids per row)
         var selected = [];
         $('.check-batch-item:checked').each(function() {
             var $row = $(this).closest('tr');
             var reserveId = $(this).data('reserve-id');
+            var reserveIds = $(this).data('reserve-ids');
             var qty = parseFloat($row.find('.qty-keluar-item').val()) || 0;
             var $select = $row.find('.batch-select');
             var stockId = $select.length ? String($select.val() || '') : '';
-            if (reserveId && qty > 0) {
+
+            if (reserveIds && Array.isArray(reserveIds) && reserveIds.length > 1 && !reserveId) {
+                // Merged batch: expand into individual entries, each gets proportional qty
+                var perReserveQty = qty / reserveIds.length;
+                $.each(reserveIds, function(_, rid) {
+                    if (rid && perReserveQty > 0) {
+                        selected.push({ reserve_id: rid, qty: perReserveQty, stock_id: stockId });
+                    }
+                });
+            } else if (reserveId && qty > 0) {
                 selected.push({ reserve_id: reserveId, qty: qty, stock_id: stockId });
             }
         });

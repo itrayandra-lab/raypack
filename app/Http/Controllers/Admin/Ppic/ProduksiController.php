@@ -1031,8 +1031,15 @@ class ProduksiController extends Controller
             $formula = $check?->formula ?? $prod?->formula;
             $formulaDetails = $formula ? $formula->details()->with('ingredientMaster', 'supplier')->get() : collect();
 
-            // Load all non-cancelled StockReserves grouped by ingredient_master_id
-            $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+            // Collect ALL check IDs from production (merged batches may have multiple checks)
+            $allCheckIds = collect();
+            if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+            $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+            $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+            // Load all non-cancelled StockReserves from ALL checks grouped by ingredient_master_id
+            $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+                ->where('status', '!=', 'Cancelled')
                 ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
                 ->get();
             $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -1049,28 +1056,35 @@ class ProduksiController extends Controller
                 ->where('qty_actual', '>', 0)
                 ->pluck('qty_actual', 'stock_id');
 
-            // Per-detail batch rows keyed by formula detail ID
+            // Per-detail batch rows keyed by formula detail ID — merge by batch_number
             foreach ($formulaDetails as $fd) {
                 $ingId = $fd->ingredient_master_id;
                 $ingReserves = $reservesByIng->get($ingId, collect());
-                $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
-                    $s = $r->stock;
+                $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+                $rows = $grouped->map(function ($group) use ($ingId, $unlimitedIngIds, $weighedByStock) {
+                    $first = $group->first();
+                    $s = $first->stock;
                     $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                     $origTotal  = (float)($s?->original_qty ?? 0);
                     $convTotal  = (float)($s?->converted_qty ?? 1);
                     $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
+                    $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
+                    $totalWeighed = 0;
+                    foreach ($group as $r) {
+                        $totalWeighed += (float)($weighedByStock->get($r->stock_id) ?? 0);
+                    }
                     return [
                         'batch_no'        => $s?->batch_number ?? '-',
-                        'qty'             => (float)($r->qty_number ?? 0),
-                        'stock_id'        => $r->stock_id,
-                        'reserve_id'      => $r->id,
+                        'qty'             => $totalQty,
+                        'stock_id'        => $first->stock_id,
+                        'reserve_id'      => $first->id,
                         'qty_available'   => (float)($s?->qty_available ?? 0),
                         'qty_total'       => (float)($s?->qty_total ?? 0),
                         'orig_available'  => $origAvail,
                         'orig_total'      => $origTotal,
                         'orig_uom_symbol' => $origSymbol,
                         'is_unlimited'    => in_array($ingId, $unlimitedIngIds),
-                        'weighed_qty'     => (float)($weighedByStock->get($r->stock_id) ?? 0),
+                        'weighed_qty'     => $totalWeighed,
                     ];
                 })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
                   ->values()
@@ -1104,7 +1118,10 @@ class ProduksiController extends Controller
                             $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
                         }
                     }
-                    $kebutuhan = round((float) ($check->total_produksi ?? 0) * (float) $fd->percentage / 100, 3);
+                    $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
+                        ? (float) $prod->total_production
+                        : (float) ($item->qty ?? 0);
+                    $kebutuhan = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
                     $detailBatchRows[$fd->id] = [[
                         'batch_no'        => '-',
                         'qty'             => 0,
@@ -1489,6 +1506,10 @@ class ProduksiController extends Controller
             'production.check.formula.details.supplier',
             'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
             'production.check.reserves.stock.uom',
+            'production.poItems.check.formula.details.ingredientMaster',
+            'production.poItems.check.formula.details.supplier',
+            'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+            'production.poItems.check.reserves.stock.uom',
             'production.poItems.check.purchaseOrder',
         ]);
 
