@@ -367,7 +367,7 @@
                                 <div class="col-md-1">
                                     <div class="form-group">
                                         <label>&nbsp;</label>
-                                        <button type="submit" class="btn btn-success btn-block">
+                                        <button type="submit" id="btn-submit-ingredient" class="btn btn-success btn-block">
                                             <i class="fa fa-plus"></i>
                                         </button>
                                     </div>
@@ -767,6 +767,7 @@ $(document).ready(function() {
     let ingredientCounter = {{ $formula->details->count() }};
     let isAutoSaving = false;
     let pendingChanges = {};
+    let editingDetailId = null;
     
     function formatNumber(val, decimals = 3) {
         if (val === null || val === undefined || isNaN(val)) return '0';
@@ -948,16 +949,14 @@ $(document).ready(function() {
         e.preventDefault();
         
         let percentage = $('input[name="percentage"]').val();
-        // Convert comma to dot for backend processing
         if (percentage) {
             percentage = percentage.replace(',', '.');
         }
         
-        // Get current total percentage
-        const currentTotalText = $('#total-percentage').text();
-        const currentTotal = parseFloat(currentTotalText.replace('%', '').replace(',', '.')) || 0;
-        const newPercentage = parseFloat(percentage) || 0;
-        const projectedTotal = currentTotal + newPercentage;
+        const isEdit = editingDetailId !== null;
+        const url = isEdit
+            ? "{{ route('formula-details.update', 0) }}".replace('/0', '/' + editingDetailId)
+            : "{{ route('formula-details.store') }}";
         
         const formData = {
             formula_id: {{ $formula->id }},
@@ -969,18 +968,24 @@ $(document).ready(function() {
             note_change: $('input[name="note_change"]').val(),
             _token: '{{ csrf_token() }}'
         };
+        if (isEdit) {
+            formData._method = 'PUT';
+        }
 
         Swal.fire({
             position: 'bottom-end',
             icon: 'info',
-            title: 'Menambahkan bahan...',
+            title: isEdit ? 'Memperbarui bahan...' : 'Menambahkan bahan...',
             showConfirmButton: false,
             toast: true,
             timer: 500
         });
 
+        const $btn = $('#btn-submit-ingredient');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
         $.ajax({
-            url: "{{ route('formula-details.store') }}",
+            url: url,
             method: 'POST',
             data: formData,
             success: function(response) {
@@ -994,11 +999,11 @@ $(document).ready(function() {
                 const stockBadge = detailStock === 'sample'
                     ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>'
                     : '';
-                ingredientCounter++;
+
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
                         <td><input type="checkbox" class="check-item" value="${response.detail.id}"></td>
-                        <td>${ingredientCounter}</td>
+                        <td>${isEdit ? $(`#ingredient-row-${editingDetailId}`).find('td:nth-child(2)').text() : ++ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
                         <td>${response.detail.ingredient_master?.name || '-'} ${stockBadge} ${statusBadge}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
@@ -1028,7 +1033,11 @@ $(document).ready(function() {
                     </tr>
                 `;
                 
-                $('#ingredients-tbody').append(newRow);
+                if (isEdit) {
+                    $(`#ingredient-row-${editingDetailId}`).replaceWith(newRow);
+                } else {
+                    $('#ingredients-tbody').append(newRow);
+                }
                 
                 const totalQty = calculateTotalQuantity();
                 
@@ -1052,10 +1061,10 @@ $(document).ready(function() {
                 
                 $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
                 
+                editingDetailId = null;
                 $('#add-ingredient-form')[0].reset();
                 $('.select2').val(null).trigger('change');
                 
-                // Reset panel to normal mode
                 const formPanel = $('#add-ingredient-form').closest('.panel');
                 formPanel.removeClass('panel-edit-mode');
                 formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-plus"></i> Tambah Bahan Baku</h4>');
@@ -1063,17 +1072,19 @@ $(document).ready(function() {
                 Swal.fire({
                     position: 'bottom-end',
                     icon: 'success',
-                    title: 'Bahan berhasil ditambahkan',
+                    title: isEdit ? 'Bahan berhasil diperbarui' : 'Bahan berhasil ditambahkan',
                     showConfirmButton: false,
                     toast: true,
                     timer: 2000
                 });
+                $btn.prop('disabled', false).html('<i class="fa fa-plus"></i>');
             },
             error: function(xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-plus"></i>');
                 Swal.fire({
                     icon: 'error',
                     title: 'Error!',
-                    text: xhr.responseJSON?.message || 'Gagal menambahkan bahan',
+                    text: xhr.responseJSON?.message || 'Gagal memproses bahan',
                     confirmButtonText: 'OK'
                 });
             }
@@ -1226,6 +1237,53 @@ $(document).ready(function() {
         });
     });
 
+    function populateEditForm(data) {
+        editingDetailId = data.id;
+
+        const formPanel = $('#add-ingredient-form').closest('.panel');
+        formPanel.addClass('panel-edit-mode');
+        formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-edit"></i> Edit Bahan Baku</h4>');
+
+        $('html, body').animate({ scrollTop: formPanel.offset().top - 100 }, 500);
+
+        $('select[name="phase"]').val(data.phase).trigger('change');
+
+        const ingredientSelect = $('select[name="ingredient_master_id"]');
+        if (data.ingredient && data.ingredientName) {
+            const ingredientStock = data.ingredientStock || 'gudang';
+            const variantValue = data.ingredient + '|' + ingredientStock;
+            const option = new Option(data.ingredientName, variantValue, true, true);
+            option.setAttribute('data-type-stock', ingredientStock);
+            option.setAttribute('data-is-sample', data.ingredientSample);
+            option.setAttribute('data-status', data.ingredientStatus || '');
+            ingredientSelect.append(option).trigger('change');
+        } else {
+            ingredientSelect.val(data.ingredient).trigger('change');
+        }
+
+        $('select[name="function_id"]').val(data.function).trigger('change');
+        $('input[name="percentage"]').val(data.percentage);
+        $('input[name="note_change"]').val(data.note);
+
+        if (data.ingredient) {
+            $(document).ajaxComplete(function(event, xhr, settings) {
+                if (settings.url.includes('formula-details/suppliers/')) {
+                    $('select[name="supplier_id"]').val(data.supplier).trigger('change');
+                    $(document).off('ajaxComplete');
+                }
+            });
+        }
+
+        Swal.fire({
+            position: 'top-end',
+            icon: 'info',
+            title: 'Mode Edit — ubah data lalu klik Simpan',
+            showConfirmButton: false,
+            toast: true,
+            timer: 2000
+        });
+    }
+
     $(document).on('click', '.edit-ingredient', function() {
         const btn = $(this);
         const data = btn.data();
@@ -1234,109 +1292,26 @@ $(document).ready(function() {
         $.get(checkUrl, function(checkData) {
             if (checkData.blocked) {
                 Swal.fire({
+                    title: 'Bahan Memiliki Booking Aktif',
+                    html: checkData.message + '<br><br>Apakah Anda yakin ingin mengubahnya?',
                     icon: 'warning',
-                    title: 'Tidak Dapat Diedit',
-                    text: checkData.message,
-                    confirmButtonText: 'OK'
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Tetap Edit',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        populateEditForm(data);
+                    }
                 });
                 return;
             }
 
-            // Highlight the form panel with green color
-            const formPanel = $('#add-ingredient-form').closest('.panel');
-            formPanel.addClass('panel-edit-mode');
-            formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-edit"></i> Edit Bahan Baku</h4>');
-            
-            // Scroll to form
-            $('html, body').animate({
-                scrollTop: formPanel.offset().top - 100
-            }, 500);
-            
-            // Populate the form fields
-            $('select[name="phase"]').val(data.phase).trigger('change');
-
-            // Set ingredient select with AJAX option
-            const ingredientSelect = $('select[name="ingredient_master_id"]');
-            if (data.ingredient && data.ingredientName) {
-                const ingredientStock = data.ingredientStock || 'gudang';
-                const variantValue = data.ingredient + '|' + ingredientStock;
-                const option = new Option(data.ingredientName, variantValue, true, true);
-                option.setAttribute('data-type-stock', ingredientStock);
-                option.setAttribute('data-is-sample', data.ingredientSample);
-                option.setAttribute('data-status', data.ingredientStatus || '');
-                ingredientSelect.append(option).trigger('change');
-            } else {
-                ingredientSelect.val(data.ingredient).trigger('change');
-            }
-
-            $('select[name="function_id"]').val(data.function).trigger('change');
-            $('input[name="percentage"]').val(data.percentage);
-            $('input[name="note_change"]').val(data.note);
-
-            // Handle dependent supplier dropdown
-            if (data.ingredient) {
-                // Wait for the supplier AJAX to finish or set a flag
-                $(document).ajaxComplete(function(event, xhr, settings) {
-                    if (settings.url.includes('formula-details/suppliers/')) {
-                        $('select[name="supplier_id"]').val(data.supplier).trigger('change');
-                        $(document).off('ajaxComplete'); // Unbind after one use
-                    }
-                });
-            }
-
-            // Silent delete the item to refresh percentage
-            $.ajax({
-                url: "{{ route('formula-details.destroy', ':id') }}".replace(':id', data.id),
-                method: 'DELETE',
-                data: { _token: '{{ csrf_token() }}' },
-                success: function(response) {
-                    $(`#ingredient-row-${data.id}`).remove();
-                    
-                    if ($('#ingredients-tbody tr').length === 0) {
-                        $('#ingredients-tbody').append(`
-                            <tr id="no-ingredients-row">
-                                <td colspan="10" class="text-center text-muted">Belum ada komposisi bahan</td>
-                            </tr>
-                        `);
-                        $('#ingredients-footer').remove();
-                    } else {
-                        const totalQty = calculateTotalQuantity();
-                        $('#total-percentage').text(formatNumber(response.total_percentage) + '%');
-                        $('#total-quantity').text(formatNumber(totalQty) + ' / ' + formatNumber(response.netto) + ' {{ $formula->unit }}');
-                        $('#total-percentage-header').val(formatNumber(response.total_percentage) + '%');
-
-                        $('#ingredients-tbody tr').each(function(index) {
-                            $(this).find('td:nth-child(2)').text(index + 1);
-                        });
-                    }
-
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'success',
-                        title: 'Bahan dipindahkan ke form edit',
-                        showConfirmButton: false,
-                        toast: true,
-                        timer: 2000
-                    });
-                },
-                error: function(xhr) {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Warning!',
-                        text: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Gagal memproses bahan',
-                        confirmButtonText: 'OK'
-                    });
-                }
-            });
+            populateEditForm(data);
         });
     });
-    
-    // Reset form panel when form is submitted or reset
-    $('#add-ingredient-form').on('submit', function() {
-        const formPanel = $(this).closest('.panel');
-        formPanel.removeClass('panel-edit-mode');
-        formPanel.find('.panel-heading').html('<h4 class="panel-title"><i class="fa fa-plus"></i> Tambah Bahan Baku</h4>');
-    });
+
 });
 </script>
 
