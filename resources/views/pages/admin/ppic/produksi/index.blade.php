@@ -44,24 +44,22 @@
                             <button type="button" id="print-popup-close" class="print-popup-close">&times;</button>
                         </div>
                         <div class="print-popup-body">
-                            <div class="mega-col">
-                                <div class="mega-col-title"><i class="fa fa-calendar-check-o"></i> Perencanaan</div>
-                                <button type="button" class="print-item" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</button>
+                            <div class="print-popup-row print-row-produksi">
+                                <div class="mega-col-title-full"><i class="fa fa-cogs"></i> Produksi</div>
+                                <div class="print-row-items">
+                                    <button type="button" class="print-item" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</button>
+                                    <button type="button" class="print-item" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</button>
+                                    <button type="button" class="print-item" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</button>
+                                    <button type="button" class="print-item" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</button>
+                                </div>
                             </div>
-                            <div class="mega-col">
-                                <div class="mega-col-title"><i class="fa fa-balance-scale"></i> Produksi</div>
-                                <button type="button" class="print-item" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</button>
-                                <button type="button" class="print-item" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</button>
-                            </div>
-                            <div class="mega-col">
-                                <div class="mega-col-title"><i class="fa fa-search"></i> Inspeksi</div>
-                                <button type="button" class="print-item" id="print-pemeriksaan-kesiapan-sarana"><i class="fa fa-file-text-o"></i> Pemeriksaan Kesiapan Sarana</button>
-                                <button type="button" class="print-item" id="print-catatan-pengkajian-batch"><i class="fa fa-file-text-o"></i> Catatan Pengkajian Batch</button>
-                            </div>
-                            <div class="mega-col">
-                                <div class="mega-col-title"><i class="fa fa-cube"></i> Pengemasan</div>
-                                <button type="button" class="print-item" id="print-catatan-inspeksi-jalur-pengemasan"><i class="fa fa-file-text-o"></i> Catatan Inspeksi Jalur Pengemasan</button>
-                                <button type="button" class="print-item" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</button>
+                            <div class="print-popup-row print-row-inspeksi">
+                                <div class="mega-col-title-full"><i class="fa fa-search"></i> Inspeksi</div>
+                                <div class="print-row-items">
+                                    <button type="button" class="print-item" id="print-pemeriksaan-kesiapan-sarana"><i class="fa fa-file-text-o"></i> Pemeriksaan Kesiapan Sarana</button>
+                                    <button type="button" class="print-item" id="print-catatan-pengkajian-batch"><i class="fa fa-file-text-o"></i> Catatan Pengkajian Batch</button>
+                                    <button type="button" class="print-item" id="print-catatan-inspeksi-jalur-pengemasan"><i class="fa fa-file-text-o"></i> Catatan Inspeksi Jalur Pengemasan</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -332,8 +330,34 @@ td.td-status-rejected { background: #f2dede !important; }
 .print-popup-close:hover { opacity: 1; }
 .print-popup-body {
     padding: 12px 14px;
-    display: flex;
-    gap: 18px;
+}
+.print-popup-row {
+    margin-bottom: 8px;
+}
+.print-popup-row:last-child { margin-bottom: 0; }
+.print-popup-row + .print-popup-row {
+    padding-top: 8px;
+    border-top: 1px solid #f0f0f0;
+}
+.mega-col-title-full {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #999;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+}
+.print-row-produksi .mega-col-title-full { border-bottom-color: #d9534f; color: #d9534f; }
+.print-row-inspeksi .mega-col-title-full { border-bottom-color: #5bc0de; color: #5bc0de; }
+.print-row-items {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+@media (max-width: 480px) {
+    .print-row-items { grid-template-columns: 1fr; }
 }
 .mega-col { flex: 1; min-width: 0; }
 .mega-col-title {
