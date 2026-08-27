@@ -528,12 +528,8 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
             $this->Rect($xCurr, $yStart, $timbangCols[3], $rowH);
             $xCurr += $timbangCols[3];
 
-            // Dibutuhkan (gr) — gunakan total_qty atau hitung dari percentage
-            if ($batchData['total_qty'] > 0) {
-                $qtyVal = $fmt($batchData['total_qty']);
-            } else {
-                $qtyVal = $fmt(((float)$fd->percentage / 100) * $totalProduksiGram);
-            }
+            // Dibutuhkan (gr) — hitung dari percentage × totalProduksiGram (sama seperti PenimbangBatchFpdf)
+            $qtyVal = $fmt(((float)$fd->percentage / 100) * $totalProduksiGram);
             $this->Rect($xCurr, $yStart, $timbangCols[4], $rowH);
             $this->SetXY($xCurr, $yStart + ($rowH - 5) / 2);
             $this->Cell($timbangCols[4], 5, $qtyVal, 0, 0, 'C');
