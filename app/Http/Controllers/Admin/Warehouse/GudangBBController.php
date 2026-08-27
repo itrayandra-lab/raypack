@@ -612,8 +612,9 @@ class GudangBBController extends Controller
                 'supplier_name'  => $tech->supplier->full_name,
                 'technical_id'   => $tech->id,
                 'ingredient_name'=> $tech->ingredient_name,
+                'text'           => $tech->supplier->full_name . ' — ' . $tech->ingredient_name,
             ];
-        })->unique('id')->values();
+        })->values();
 
         return response()->json($suppliers);
     }
@@ -640,13 +641,16 @@ class GudangBBController extends Controller
     public function searchIngredientMasters(Request $request)
     {
         $search = $request->get('search', '');
+        $id     = (int) $request->get('id', 0);
         $page   = (int) $request->get('page', 1);
         $limit  = 10;
         $offset = ($page - 1) * $limit;
 
         $query = IngredientMaster::orderBy('name');
 
-        if ($search) {
+        if ($id > 0) {
+            $query->where('id', $id);
+        } elseif ($search) {
             $query->where('name', 'like', '%' . $search . '%');
         }
 
@@ -823,7 +827,6 @@ class GudangBBController extends Controller
             if ($batchQtyList) {
                 $data['qty_list'] = $batchQtyList;
             } else {
-                // Total Qty dibagi rata (desimal gram/ml, kemasan terakhir menyerap selisih pembulatan)
                 $data['qty_list'] = $this->distributeQtyDecimal(
                     (float) $request->qty_input,
                     (int) $request->jumlah_kemasan
@@ -833,12 +836,14 @@ class GudangBBController extends Controller
             $stocks = $this->stockService->receiveStock($data, $userId);
 
             if ($request->expectsJson()) {
+                
                 return response()->json([
                     'success'  => true,
                     'message'  => 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.',
-                    'redirect' => route('warehouse.gudang-bb.index'),
+                    'redirect' => $request->redirect_back ?? route('warehouse.gudang-bb.index'),
                 ]);
             }
+
 
             return redirect()->route('warehouse.gudang-bb.index')
                 ->with('success', 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.');
@@ -2469,7 +2474,10 @@ class GudangBBController extends Controller
                         $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
                     }
                 }
-                $kebutuhan = round((float) ($check->total_produksi ?? 0) * (float) $fd->percentage / 100, 3);
+                $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
+                    ? (float) $prod->total_production
+                    : (float) ($item->qty ?? 0);
+                $kebutuhan = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
                 $detailBatchRows[$fd->id] = [[
                     'batch_no'            => '-',
                     'qty'                 => 0,

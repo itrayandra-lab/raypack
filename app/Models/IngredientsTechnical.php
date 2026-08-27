@@ -49,6 +49,16 @@ class IngredientsTechnical extends Model
         return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
+    public function breakdowns()
+    {
+        return $this->hasMany(IngredientBreakdown::class, 'parent_ingredient_id');
+    }
+
+    public function getHasBreakdownAttribute(): bool
+    {
+        return $this->breakdowns()->exists();
+    }
+
     public function getHalalStatusLabelAttribute()
     {
         return $this->halal_status === 'Halal' ? 'Halal' : 'Belum Halal';

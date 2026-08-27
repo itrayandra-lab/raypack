@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin\LogisticsLab;
 
 use App\Http\Controllers\Controller;
 use App\Models\IngredientsTechnical;
+use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
+use App\Models\Stock;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class IngredientsTechnicalController extends Controller
@@ -16,7 +19,8 @@ class IngredientsTechnicalController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier']);
+            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier'])
+                ->withCount('breakdowns');
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
@@ -47,8 +51,11 @@ class IngredientsTechnicalController extends Controller
                 ->addColumn('master_supplier', function($row) {
                     $masterName = $row->ingredientMaster ? $row->ingredientMaster->name : '-';
                     $supplierName = $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
+                    $antaraBadge = ($row->breakdowns_count ?? 0) > 0
+                        ? ' <span class="badge" style="background:#6f42c1;color:#fff;"><i class="fa fa-flask"></i> Antara</span>'
+                        : '';
                     return '<div style="line-height: 1.4;">
-                                <strong>' . $masterName . '</strong><br>
+                                <strong>' . $masterName . '</strong>' . $antaraBadge . '<br>
                                 <small class="text-muted"><i class="fa fa-truck"></i> ' . $supplierName . '</small>
                             </div>';
                 })
@@ -114,7 +121,13 @@ class IngredientsTechnicalController extends Controller
                     
                     // View action - always available
                     $actions .= '<li><a href="'.route('ingredients-technical.show', $row->id).'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    
+
+                    // Bahan antara / breakdown management
+                    if (auth()->user()->can('edit ingredients technical')) {
+                        $antaraLabel = ($row->breakdowns_count ?? 0) > 0 ? 'Kelola Breakdown' : 'Jadikan Bahan Antara';
+                        $actions .= '<li><a href="'.route('ingredients-technical.breakdown', $row->id).'"><i class="fa fa-sitemap" style="color:#6f42c1;"></i> '.$antaraLabel.'</a></li>';
+                    }
+                                        
                     // Edit action
                     if (auth()->user()->can('edit ingredients technical')) {
                         $actions .= '<li><a href="'.route('ingredients-technical.edit', $row->id).'"><i class="fa fa-edit"></i> Edit</a></li>';
@@ -175,7 +188,11 @@ class IngredientsTechnicalController extends Controller
             'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'has_breakdown' => 'nullable|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
@@ -201,7 +218,8 @@ class IngredientsTechnicalController extends Controller
             $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
         }
 
-        IngredientsTechnical::create($data);
+        $ingredient = IngredientsTechnical::create($data);
+        $this->syncBreakdown($request, $ingredient);
 
         if ($request->ajax()) {
             return response()->json([
@@ -217,9 +235,21 @@ class IngredientsTechnicalController extends Controller
 
     public function show(IngredientsTechnical $ingredientsTechnical)
     {
-        $ingredientsTechnical->load(['ingredientMaster.functions', 'supplier']);
+        $ingredientsTechnical->load(['ingredientMaster.functions', 'supplier', 'breakdowns.childIngredient.supplier']);
         $page = 'Detail Bahan Teknis';
-        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page'));
+
+        $stockData = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $ingredientsTechnical->id)
+            ->where('status_qc', 'Release')
+            ->selectRaw('SUM(qty_available) as total_available, SUM(qty_total) as total_qty, SUM(qty_reserved) as total_reserved')
+            ->first();
+        $stockInfo = [
+            'total_available' => $stockData ? (float) $stockData->total_available : 0,
+            'total_qty'       => $stockData ? (float) $stockData->total_qty : 0,
+            'total_reserved'  => $stockData ? (float) $stockData->total_reserved : 0,
+        ];
+
+        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page', 'stockInfo'));
     }
 
     public function edit(IngredientsTechnical $ingredientsTechnical)
@@ -232,6 +262,7 @@ class IngredientsTechnicalController extends Controller
         $suppliers = Supplier::all();
         $page = 'Bahan Teknis';
         $ingredient = $ingredientsTechnical;
+        $ingredient->load('breakdowns.childIngredient.supplier');
         return view('pages.admin.logistics_lab.ingredients_technical.edit', compact('page', 'ingredientMasters', 'suppliers', 'ingredient'));
     }
 
@@ -260,7 +291,11 @@ class IngredientsTechnicalController extends Controller
             'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'has_breakdown' => 'nullable|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
@@ -288,6 +323,7 @@ class IngredientsTechnicalController extends Controller
         }
 
         $ingredientsTechnical->update($data);
+        $this->syncBreakdown($request, $ingredientsTechnical);
 
         if ($request->ajax()) {
             return response()->json([
@@ -299,6 +335,155 @@ class IngredientsTechnicalController extends Controller
 
         return redirect()->route('ingredients-technical.index')
             ->with('success', 'Bahan teknis berhasil diperbarui');
+    }
+
+    public function searchIngredients(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        $exclude = (int) $request->get('exclude', 0);
+
+        $query = IngredientsTechnical::query()->with('supplier:id,prefix,supplier_name');
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('ingredient_name', 'like', "%{$q}%")
+                    ->orWhere('ingredient_code', 'like', "%{$q}%");
+            });
+        }
+
+        if ($exclude > 0) {
+            $query->where('id', '!=', $exclude);
+        }
+
+        $items = $query->orderBy('ingredient_name')->limit(20)->get();
+
+        return response()->json([
+            'results' => $items->map(fn($i) => [
+                'id' => $i->id,
+                'text' => ($i->ingredient_code ? $i->ingredient_code . ' — ' : '') . $i->ingredient_name . ($i->supplier?->full_name ? ' — ' . $i->supplier->full_name : ''),
+                'supplier_id' => $i->supplier_id,
+                'supplier_name' => $i->supplier?->full_name,
+            ]),
+        ]);
+    }
+
+    public function breakdown($id)
+    {
+        if (!auth()->user()->can('view ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $ingredient = IngredientsTechnical::with(['ingredientMaster', 'supplier', 'breakdowns.childIngredient.supplier'])
+            ->findOrFail($id);
+
+        $existingRows = $ingredient->breakdowns->map(fn($b) => [
+            'id' => $b->child_ingredient_id,
+            'text' => ($b->childIngredient->ingredient_code ? $b->childIngredient->ingredient_code . ' - ' : '') . $b->childIngredient->ingredient_name,
+            'percentage' => (float) $b->percentage,
+            'supplier_name' => optional($b->childIngredient->supplier)->full_name,
+        ])->values()->all();
+
+        $parentStockQuery = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $id)
+            ->where('status_qc', 'Release')
+            ->with(['warehouse', 'uom']);
+
+        $parentStockInfo = [
+            'total_available' => (float) $parentStockQuery->clone()->sum('qty_available'),
+            'total_qty'       => (float) $parentStockQuery->clone()->sum('qty_total'),
+        ];
+        $parentStockBatches = $parentStockQuery->clone()
+            ->select('id', 'batch_number', 'qty_total', 'qty_available', 'qty_reserved', 'status_qc', 'warehouse_id', 'uom_id', 'date_in', 'expiry_date')
+            ->orderBy('date_in')
+            ->get();
+
+        $page = 'Bahan Antara';
+        return view('pages.admin.logistics_lab.ingredients_technical.breakdown', compact('page', 'ingredient', 'existingRows', 'parentStockInfo', 'parentStockBatches'));
+    }
+
+    public function storeBreakdown(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'has_breakdown' => 'required|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
+        ]);
+
+        $ingredient = IngredientsTechnical::findOrFail($id);
+
+        try {
+            $this->syncBreakdown($request, $ingredient);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Validasi gagal.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $ingredient->load('breakdowns.childIngredient.supplier');
+        $total = $ingredient->breakdowns->sum(fn($b) => (float) $b->percentage);
+
+        return response()->json([
+            'success' => true,
+            'message' => $ingredient->breakdowns->isNotEmpty()
+                ? 'Breakdown bahan antara berhasil disimpan'
+                : 'Status bahan antara dinonaktifkan, breakdown dikosongkan',
+            'count' => $ingredient->breakdowns->count(),
+            'total' => round($total, 3),
+        ]);
+    }
+
+    protected function syncBreakdown(Request $request, IngredientsTechnical $ingredient): void
+    {
+        if (!$request->boolean('has_breakdown')) {
+            $ingredient->breakdowns()->delete();
+            return;
+        }
+
+        $rows = collect($request->input('breakdown', []))
+            ->filter(fn($r) => is_array($r) && !empty($r['child_ingredient_id']))
+            ->values();
+
+        if ($rows->isEmpty()) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Bahan antara minimal harus punya 1 komponen breakdown.'],
+            ]);
+        }
+
+        $selfRef = $rows->first(fn($r) => (int) $r['child_ingredient_id'] === $ingredient->id);
+        if ($selfRef) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Bahan antara tidak bisa menjadi komponen dirinya sendiri.'],
+            ]);
+        }
+
+        if ($rows->pluck('child_ingredient_id')->unique()->count() !== $rows->count()) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Komponen breakdown tidak boleh duplikat.'],
+            ]);
+        }
+
+        $total = $rows->sum(fn($r) => (float) $r['percentage']);
+        if (abs($total - 100) > 0.001) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Total persentase breakdown harus tepat 100% (saat ini: ' . rtrim(rtrim(number_format($total, 3, '.', ''), '0'), '.') . '%).'],
+            ]);
+        }
+
+        $payload = $rows->map(fn($r) => [
+            'parent_ingredient_id' => $ingredient->id,
+            'child_ingredient_id' => (int) $r['child_ingredient_id'],
+            'percentage' => (float) $r['percentage'],
+        ])->all();
+
+        $ingredient->breakdowns()->delete();
+        $ingredient->breakdowns()->createMany($payload);
     }
 
     public function destroy(IngredientsTechnical $ingredientsTechnical)

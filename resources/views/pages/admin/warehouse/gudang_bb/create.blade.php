@@ -230,6 +230,7 @@
 
                     {{-- Kategori Gudang: hidden --}}
                     <input type="hidden" name="warehouses_category_display" value="Gudang Bahan Baku">
+                    <input type="hidden" name="redirect_back" value="{{ request('redirect_back') }}">
 
                     <hr>
                     <a href="{{ route('warehouse.gudang-bb.index') }}" class="btn btn-default">
@@ -373,6 +374,7 @@ $(document).ready(function () {
                             $('<option>')
                                 .val(sup.id)
                                 .text(sup.supplier_name)
+                                .attr('data-technical-id', sup.technical_id)
                                 .data('technical-id', sup.technical_id)
                                 .data('ingredient-name', sup.ingredient_name)
                         );
@@ -386,11 +388,18 @@ $(document).ready(function () {
     });
 
     // Saat supplier dipilih, set item_id (technical ingredient ID)
+    var _preItemId = new URLSearchParams(window.location.search).get('item_id');
     $('#supplier_id').on('change', function () {
+        if (_preItemId) {
+            $('#item_id').val(_preItemId);
+            return;
+        }
         var selectedOption = $(this).find('option:selected');
         var technicalId = selectedOption.data('technical-id');
         $('#item_id').val(technicalId || '');
     });
+
+    // Live re-normalize batch qty inputs (delegated, since rows are dynamic)
 
     // Live re-normalize batch qty inputs (delegated, since rows are dynamic)
     $('#batch-table').on('input', '.batch-qty-input', function () {
@@ -455,9 +464,32 @@ $(document).ready(function () {
             contentType: false,
             dataType: 'json',
             success: function (res) {
-                if (res.redirect) {
-                    window.location.href = res.redirect;
-                }
+                $btn.prop('disabled', false).html(originalHtml);
+
+                $form.prepend(
+                    '<div class="alert alert-success"><i class="fa fa-check"></i> Stok berhasil disimpan!</div>'
+                );
+
+                // Reset batch list & qty fields
+                $('#batchTableBody').html('');
+                $('#total_batches').val(0);
+                $('#packaging_type').val('').trigger('change.select2');
+                $('#batchConfigSection').hide();
+
+                // Keep bahan baku & supplier selected; clear date/qty
+                $('#stock_date').val('');
+                $('#qty_total').val('');
+                $('#notes').val('');
+
+                // Scroll to top
+                $('html, body').animate({ scrollTop: 0 }, 300);
+
+                // Redirect 300ms setelah response success
+                setTimeout(function () {
+                    if (res.redirect) {
+                        window.location.href = res.redirect;
+                    }
+                }, 300);
             },
             error: function (xhr) {
                 $btn.prop('disabled', false).html(originalHtml);
@@ -629,6 +661,57 @@ $(document).ready(function () {
     // Load batch list on page load and when jumlah_kemasan/qty/uom changes
     loadBatchList();
     $('#jumlah_kemasan, #qty_input, #uom_id').on('change input', loadBatchList);
+
+    // Pre-selection from query params (from Bahan Antara breakdown/show page)
+    var urlParams = new URLSearchParams(window.location.search);
+    var preMasterId = urlParams.get('ingredient_master_id');
+    var preSupplierId = urlParams.get('supplier_id');
+    var preItemId = urlParams.get('item_id');
+
+    if (preMasterId) {
+        $('#status_qc_release').prop('checked', true);
+
+        $.get('{{ route("warehouse.gudang-bb.search-ingredient-masters") }}', { id: preMasterId })
+            .done(function (data) {
+                if (data.results && data.results.length > 0) {
+                    var found = data.results[0];
+                    var opt = new Option(found.text, found.id, true, true);
+                    $('#ingredient_master_id').append(opt).val(found.id).trigger('change.select2');
+                }
+            });
+
+        if (preItemId) {
+            $.get('{{ route("warehouse.gudang-bb.suppliers-by-ingredient") }}', { ingredient_master_id: preMasterId })
+                .done(function (data) {
+                    var $sel = $('#supplier_id');
+                    $sel.empty().append('<option value="">-- Pilih Supplier --</option>');
+                    var $matched = null;
+
+                    $.each(data, function (i, sup) {
+                        var $opt = $('<option>')
+                            .val(sup.id)
+                            .text(sup.supplier_name)
+                            .attr('data-technical-id', sup.technical_id)
+                            .data('technical-id', sup.technical_id)
+                            .data('ingredient-name', sup.ingredient_name);
+                        $sel.append($opt);
+
+                        if (String(sup.technical_id) === String(preItemId)) {
+                            $matched = $opt;
+                        }
+                    });
+
+                    if ($matched) {
+                        $matched.prop('selected', true);
+                    } else if (preSupplierId) {
+                        $sel.val(preSupplierId);
+                    }
+
+                    $sel.prop('disabled', false).trigger('change.select2').trigger('change');
+                    $('#item_id').val(preItemId);
+                });
+        }
+    }
 });
 </script>
 @endpush

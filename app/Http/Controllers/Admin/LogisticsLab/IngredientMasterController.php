@@ -238,6 +238,10 @@ class IngredientMasterController extends Controller
             $ingredient->functions()->sync($request->function_ids);
         }
 
+        $ingredient->technicalIngredients()->update([
+            'ingredient_name' => $request->name,
+        ]);
+
         return response()->json(['message' => 'Master bahan berhasil diperbarui']);
     }
 

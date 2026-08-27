@@ -416,7 +416,34 @@ class PpicMaterialCheckController extends Controller
         $formula = $poItem->formula;
         $page = 'PPIC - Detail Pengecekan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page'));
+        $ingredientMasterIds = $formula->details->pluck('ingredient_master_id')->filter()->unique()->toArray();
+
+        $breakdownMap = [];
+        if (!empty($ingredientMasterIds)) {
+            $technicals = \App\Models\IngredientsTechnical::with(['breakdowns.childIngredient.supplier', 'supplier'])
+                ->whereIn('ingredient_master_id', $ingredientMasterIds)
+                ->get();
+
+            foreach ($technicals as $tech) {
+                if ($tech->breakdowns->isNotEmpty()) {
+                    $masterId = $tech->ingredient_master_id;
+                    if (!isset($breakdownMap[$masterId])) {
+                        $breakdownMap[$masterId] = [];
+                    }
+                    $breakdownMap[$masterId][] = [
+                        'technical_name' => $tech->ingredient_name,
+                        'supplier_name' => optional($tech->supplier)->full_name ?? '-',
+                        'breakdowns' => $tech->breakdowns->map(fn($bd) => [
+                            'child_name' => optional($bd->childIngredient)->ingredient_name ?? '-',
+                            'child_supplier' => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
+                            'percentage' => $bd->percentage,
+                        ]),
+                    ];
+                }
+            }
+        }
+
+        return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page', 'breakdownMap'));
     }
 
     public function calculatorPrint(Request $request)

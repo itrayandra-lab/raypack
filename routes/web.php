@@ -757,6 +757,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('resource-machines/import/instructions', [ResourceMachineController::class , 'getImportInstructions'])->name('resource-machines.import.instructions');
 
     Route::resource('ingredients-technical', IngredientsTechnicalController::class)->middleware('permission:view ingredients technical');
+    Route::get('ingredients-technical/api/search', [IngredientsTechnicalController::class, 'searchIngredients'])->name('ingredients-technical.api.search');
+    Route::get('ingredients-technical/{ingredient}/breakdown', [IngredientsTechnicalController::class, 'breakdown'])->name('ingredients-technical.breakdown');
+    Route::post('ingredients-technical/{ingredient}/breakdown', [IngredientsTechnicalController::class, 'storeBreakdown'])->name('ingredients-technical.breakdown.store');
     Route::resource('packaging-types', PackagingTypeController::class)->middleware('permission:view packaging types');
     Route::post('packaging-types/{id}/restore',      [PackagingTypeController::class , 'restore'])->name('packaging-types.restore')->middleware('permission:delete packaging types');
     Route::get('packaging-types/{id}/toggle',        [PackagingTypeController::class , 'toggleActive'])->name('packaging-types.toggle-active')->middleware('permission:delete packaging types');

@@ -167,6 +167,87 @@
                     </div>
                 </div>
                 
+                @if($ingredientsTechnical->breakdowns->isNotEmpty())
+                <div class="row">
+                    <div class="col-12">
+                        <hr>
+                        <h5><strong><i class="fa fa-sitemap" style="color:#6f42c1;"></i> Bahan Antara — Breakdown Komponen:</strong></h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-condensed">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">No</th>
+                                        <th width="40%">Bahan Baku Komponen</th>
+                                        <th width="15%">%</th>
+                                        <th width="30%">Supplier</th>
+                                        <th width="10%">Kode</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($ingredientsTechnical->breakdowns as $i => $bd)
+                                    <tr>
+                                        <td>{{ $i + 1 }}</td>
+                                        <td>{{ $bd->childIngredient?->ingredient_name ?? '-' }}</td>
+                                        <td>{{ rtrim(rtrim(number_format((float) $bd->percentage, 3, '.', ''), '0'), '.') }}%</td>
+                                        <td>{{ optional($bd->childIngredient?->supplier)->full_name ?? '-' }}</td>
+                                        <td><span class="badge badge-primary">{{ $bd->childIngredient?->ingredient_code ?? '-' }}</span></td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
+                <div class="row">
+                    <div class="col-12">
+                        <hr>
+                        <h5><strong><i class="fa fa-cubes" style="color:#5cb85c;"></i> Stok Gudang:</strong></h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-condensed" style="max-width:500px;">
+                                <thead>
+                                    <tr>
+                                        <th>Keterangan</th>
+                                        <th class="text-right">Jumlah</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Stok Tersedia (Release)</td>
+                                        <td class="text-right">
+                                            @if($stockInfo['total_available'] > 0)
+                                                <span class="text-success"><strong>{{ number_format($stockInfo['total_available'], 0, ',', '.') }}</strong></span>
+                                            @else
+                                                <span class="text-danger">0</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Stok Total (All Status)</td>
+                                        <td class="text-right">{{ number_format($stockInfo['total_qty'], 0, ',', '.') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Stok Ter-reserve</td>
+                                        <td class="text-right">{{ number_format($stockInfo['total_reserved'], 0, ',', '.') }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        @php
+                            $addStockUrl = route('warehouse.gudang-bb.create') . '?' . http_build_query([
+                                'ingredient_master_id' => $ingredientsTechnical->ingredient_master_id,
+                                'supplier_id' => $ingredientsTechnical->supplier_id,
+                                'item_id' => $ingredientsTechnical->id,
+                                'redirect_back' => route('ingredients-technical.show', $ingredientsTechnical->id),
+                            ]);
+                        @endphp
+                        <a href="{{ $addStockUrl }}" class="btn btn-success btn-sm">
+                            <i class="fa fa-plus-circle"></i> Tambahkan Stok ke Gudang
+                        </a>
+                    </div>
+                </div>
+
                 @if($ingredientsTechnical->technical_note)
                 <div class="row">
                     <div class="col-12">

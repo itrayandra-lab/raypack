@@ -4,6 +4,11 @@
 @section('content')
 <style>
     .editable-view:hover { background:#fff8e1; border-color:#e67e22 !important; transition:all .2s; }
+    .breakdown-toggle:hover { opacity:.7; }
+    .breakdown-arrow { display:inline-block; transition:transform .2s; }
+    .breakdown-arrow.open { transform:rotate(90deg); }
+    .has-breakdown-row td { border-bottom: 1px solid #e8daf5 !important; }
+    .breakdown-sub-row td { border-bottom: 1px solid #f0e6f9 !important; }
 </style>
     <div class="row">
         <div class="col-md-12">
@@ -242,13 +247,24 @@
                                         </thead>
                                         <tbody id="preview-tbody">
                                             @foreach ($formula->details as $detail)
+                                                @php
+                                                    $masterId = $detail->ingredient_master_id;
+                                                    $hasBreakdown = isset($breakdownMap[$masterId]);
+                                                @endphp
                                                 <tr data-detail-id="{{ $detail->id }}"
                                                     data-ingredient-id="{{ $detail->ingredient_master_id }}"
                                                     data-percentage="{{ (float) $detail->percentage }}"
                                                     data-supplier-id="{{ $detail->supplier_id ?? '' }}"
-                                                    data-uom="gr">
+                                                    data-uom="gr"
+                                                    @if($hasBreakdown) data-has-breakdown="1" @endif
+                                                    class="@if($hasBreakdown) has-breakdown-row @endif">
                                                     <td>{{ $loop->iteration }}</td>
                                                     <td class="col-nama">
+                                                    @if($hasBreakdown)
+                                                        <span class="breakdown-toggle" data-master-id="{{ $masterId }}" style="cursor:pointer;color:#6f42c1;margin-right:6px;" title="Lihat komponen breakdown">
+                                                            <i class="fa fa-chevron-right breakdown-arrow" style="font-size:11px;transition:transform .2s;"></i>
+                                                        </span>
+                                                    @endif
                                                     <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
                                                     @if ($detail->supplier)
                                                             <br><small class="text-muted"><i class="fa fa-building"></i>
@@ -264,6 +280,30 @@
                                                     <td class="col-kekurangan">-</td>
                                                     <td class="col-aksi">-</td>
                                                 </tr>
+                                                @if($hasBreakdown)
+                                                    @foreach($breakdownMap[$masterId] as $techBreakdown)
+                                                        @foreach($techBreakdown['breakdowns'] as $bd)
+                                                    <tr class="breakdown-sub-row" data-master-id="{{ $masterId }}" style="display:none;background:#f9f5ff;">
+                                                        <td></td>
+                                                        <td class="col-nama" style="padding-left:40px;">
+                                                            <small>
+                                                                <i class="fa fa-level-down-alt" style="color:#6f42c1;margin-right:4px;"></i>
+                                                                <strong style="color:#6f42c1;">{{ $bd['child_name'] }}</strong>
+                                                                <span class="text-muted"> — {{ $bd['child_supplier'] }}</span>
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <small><strong>{{ rtrim(rtrim(number_format($bd['percentage'], 3, ',', '.'), '0'), ',') }}%</strong></small>
+                                                        </td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                    </tr>
+                                                        @endforeach
+                                                    @endforeach
+                                                @endif
                                             @endforeach
                                         </tbody>
                                     </table>
@@ -390,6 +430,21 @@
         }
 
         var lastPreviewData = null;
+
+        // Breakdown toggle
+        $(document).on('click', '.breakdown-toggle', function() {
+            var masterId = $(this).data('master-id');
+            var $arrow = $(this).find('.breakdown-arrow');
+            var $subRows = $('.breakdown-sub-row[data-master-id="' + masterId + '"]');
+            var isOpen = $subRows.is(':visible');
+            if (isOpen) {
+                $subRows.hide();
+                $arrow.removeClass('open');
+            } else {
+                $subRows.show();
+                $arrow.addClass('open');
+            }
+        });
 
         function calculatePreview() {
             var qty = parseFloat($('#input-qty').val()) || {{ $data->qty_produksi }};

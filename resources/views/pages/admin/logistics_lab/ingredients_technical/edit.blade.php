@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title', 'Edit ' . $page)
 @section('content')
 <div class="row">
@@ -41,7 +41,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label>Ingredient Name / Nama Bahan <span class="text-danger">*</span></label>
-                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Pilih Master Bahan terlebih dahulu" value="{{ old('ingredient_name', $ingredient->ingredient_name) }}" readonly required>
+                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Pilih Master Bahan terlebih dahulu" value="{{ old('ingredient_name', $ingredient->ingredient_name) }}" required>
                                     @error('ingredient_name')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
