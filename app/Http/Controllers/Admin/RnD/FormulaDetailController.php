@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
+use App\Models\Division;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\IngredientsTechnical;
@@ -330,6 +331,39 @@ class FormulaDetailController extends Controller
                     'from_user_id' => Auth::id(),
                     'to_user_id' => $check->creator->id,
                 ]);
+            }
+
+            // Notifikasi ke WHS dan PRD jika stock reserve di-adjust
+            if ($stockAdjusted) {
+                $productName = $formula->product_name ?? '-';
+                $poNumber = $check->purchaseOrder->po_number ?? '-';
+                $detailName = $newIngredient;
+                $oldPct = $oldPercentage;
+                $newPct = $request->percentage;
+
+                $whsDiv = Division::where('code_div', 'WHS')->first();
+                if ($whsDiv) {
+                    Notification::create([
+                        'title' => 'Adjust Stock Reserve oleh RnD',
+                        'message' => Auth::user()->name.' mengubah persentase bahan <strong>'.$detailName.'</strong> dari '.$oldPct.'% ke '.$newPct.'% pada formula produk <strong>'.$productName.'</strong> ('.$formula->formula_no.', PO: '.$poNumber.'). Stock reserve dan stok gudang telah disesuaikan otomatis. Silakan cek penurunan stok.',
+                        'type' => 'info',
+                        'redirect_url' => route('warehouse.gudang-bb.booking-releases'),
+                        'from_user_id' => Auth::id(),
+                        'to_division_id' => $whsDiv->id,
+                    ]);
+                }
+
+                $prdDiv = Division::where('code_div', 'PRD')->first();
+                if ($prdDiv) {
+                    Notification::create([
+                        'title' => 'Adjust Stock Reserve oleh RnD',
+                        'message' => Auth::user()->name.' mengubah persentase bahan <strong>'.$detailName.'</strong> dari '.$oldPct.'% ke '.$newPct.'% pada formula produk <strong>'.$productName.'</strong> ('.$formula->formula_no.', PO: '.$poNumber.'). Stock reserve telah disesuaikan otomatis.',
+                        'type' => 'info',
+                        'redirect_url' => route('ppic.material-check.show', $check->id),
+                        'from_user_id' => Auth::id(),
+                        'to_division_id' => $prdDiv->id,
+                    ]);
+                }
             }
         }
 
